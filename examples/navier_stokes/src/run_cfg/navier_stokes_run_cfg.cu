@@ -19,7 +19,10 @@ int run_cfg_open(const char *path, RunCfg *cfg, VerbaLinea *line)
     const int rewound = (end >= 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0);
     // Explicit cast takes the length of a file that ftell measured, which is not negative here
     const size_t size = rewound ? (size_t)end : 0u;
-    cfg->text = rewound ? (char *)platform_cell_taken(size + 1u, platform_place_g_program_owner, 0) : NULL;
+    // The program reads its cfg once and keeps it to its end: the persistent tier
+    cfg->text = rewound
+                    ? (char *)platform_cell_taken(size + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+                    : NULL;
     const int read = (cfg->text != NULL) && (platform_file_read_items(cfg->text, 1u, size, file) == size);
     platform_file_close(file);
     if (!read)
@@ -32,8 +35,9 @@ int run_cfg_open(const char *path, RunCfg *cfg, VerbaLinea *line)
     // a token takes at least one byte of the text. Explicit cast takes a count of the bytes of a cfg, far below what an
     // unsigned int counts
     cfg->token_room = (unsigned int)(size + 1u);
-    cfg->tokens =
-        (CfgJsonToken *)platform_cell_cleared(cfg->token_room, sizeof(CfgJsonToken), platform_place_g_program_owner, 0);
+    // The tokens of the cfg last with its text to the end of the program: the persistent tier
+    cfg->tokens = (CfgJsonToken *)platform_cell_cleared(cfg->token_room, sizeof(CfgJsonToken),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (cfg->tokens == NULL)
     {
         mmgr_line_put(line, "  the cfg's tokens have no room\n");
@@ -120,8 +124,11 @@ int run_cfg_rationals(const RunCfg *cfg, const char *path, SimRational **values,
     {
         return 0;
     }
-    SimRational *const list = (SimRational *)platform_cell_taken(
-        (unsigned long long)cfg->tokens[at].count * sizeof(SimRational), platform_place_g_program_owner, 0);
+    // The list lasts past this call until the caller gives it back. No call below the caller holds that life: the
+    // persistent tier
+    SimRational *const list =
+        (SimRational *)platform_cell_taken((unsigned long long)cfg->tokens[at].count * sizeof(SimRational),
+                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (list == NULL)
     {
         return 0;

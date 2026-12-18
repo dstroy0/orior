@@ -51,7 +51,8 @@ static int write_png_rgb(const char *path, const unsigned char *rgb, unsigned in
     const size_t raw = row * height;
     const size_t blocks = (raw + 65534u) / 65535u;
     const size_t stream_bytes = 2u + blocks * 5u + raw + 4u;
-    unsigned char *const stream = (unsigned char *)platform_cell_taken(stream_bytes, platform_place_g_program_owner, 0);
+    unsigned char *const stream =
+        (unsigned char *)platform_cell_taken(stream_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PlatformFile *const handle = platform_file_open(path, "wb");
     if ((stream == NULL) || (handle == NULL))
     {
@@ -171,16 +172,19 @@ int render_case(const EngineBuffers *buffers, const CoherenceInputs *inputs, con
     const unsigned int width = 2u * panel + VIS_GAP;
     const unsigned int height = panel;
     unsigned char *const rgb =
-        (unsigned char *)platform_cell_cleared((size_t)width * height * 3u, 1u, platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_cleared((size_t)width * height * 3u, 1u, platform_place_g_program_owner,
+                                               PLATFORM_TIER_TEMPORARY);
     unsigned short *const raw[2] = {(unsigned short *)platform_cell_taken((size_t)plane * sizeof(unsigned short),
-                                                                          platform_place_g_program_owner, 0),
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_TEMPORARY),
                                     (unsigned short *)platform_cell_taken((size_t)plane * sizeof(unsigned short),
-                                                                          platform_place_g_program_owner, 0)};
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_TEMPORARY)};
     unsigned int *const object[2] = {
         (unsigned int *)platform_cell_taken((size_t)VIS_CROP * VIS_CROP * sizeof(unsigned int),
-                                            platform_place_g_program_owner, 0),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
         (unsigned int *)platform_cell_taken((size_t)VIS_CROP * VIS_CROP * sizeof(unsigned int),
-                                            platform_place_g_program_owner, 0)};
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)};
     int ok = (rgb != NULL) && (raw[0] != NULL) && (raw[1] != NULL) && (object[0] != NULL) && (object[1] != NULL);
 
     const int top =

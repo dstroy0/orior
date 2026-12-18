@@ -5,6 +5,7 @@
 #define QASM_CIRCUIT_H
 
 #include "../../../includes/exact_types/integers/exact_integer.h"
+#include "../../../includes/platform/platform.h"
 #include "../../../src/cu/engine/engine_config.h"
 
 #include "embed_types.h"
@@ -87,13 +88,14 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
     {
         unsigned int qubits;
         unsigned int clbits;
-        QasmGate *gates;
+        // The gates, a QasmGate each, in their order. The table grows across the read and outlasts it: the movable
+        // tier
+        PlatformArray gates;
         unsigned int gate_count;
-        unsigned int gate_capacity;
         // for each qubit, the clbit it is measured into plus one, or 0 when it is not measured
         unsigned int measure[QASM_QUBITS_MAX];
         unsigned int measured;
-        // no measure statement: every qubit is read into the clbit of its own number
+        // no measure statement: the run reads every qubit into the clbit of its own number
         unsigned int measured_all_by_default;
         unsigned int rounded_gates;
         unsigned int exact_gates;
@@ -143,7 +145,9 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
 
     long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome);
 
-    // the device bytes a run of this circuit occupies at once
+    // The most bytes of the pool of the device that a run of this circuit holds at once, each cell as
+    // platform_cell_bytes counts it. That is each load of a program beside the records before it, then the records and
+    // the space with the run of each program beside them. 0 where the host build of a program fails
     unsigned long long qasm_device_bytes(const QasmCircuit *circuit);
 
     // the bitstring over the clbits in Qiskit's order, c[clbits - 1] first; capacity has room for clbits + 1

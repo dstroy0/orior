@@ -258,10 +258,12 @@ static unsigned long long qasm_test_host(QasmResults *results)
         EngineError error;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         // widening: at max 2^10 numbers
-        QasmNumber *const outputs = (QasmNumber *)platform_cell_cleared(
-            (size_t)amplitudes * amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, 0);
-        QasmNumber *const general = (QasmNumber *)platform_cell_cleared(
-            (size_t)QASM_TEST_GENERAL_LANES * amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, 0);
+        QasmNumber *const outputs =
+            (QasmNumber *)platform_cell_cleared((size_t)amplitudes * amplitudes, sizeof(QasmNumber),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        QasmNumber *const general =
+            (QasmNumber *)platform_cell_cleared((size_t)QASM_TEST_GENERAL_LANES * amplitudes, sizeof(QasmNumber),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         QasmSelfMeasurement measurement;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &measurement, .bytes = sizeof(measurement), .val = 0);
         const int basis = (outputs != NULL) && (general != NULL) &&
@@ -331,10 +333,10 @@ static void qasm_test_agree(QasmResults *results, const QasmTestCircuit *circuit
     const unsigned int amplitudes = 1u << circuit->qubits;
     // the lanes are at max 2^5: the numbers are at max 2^10, represented by a size_t
     const size_t numbers = (size_t)(lanes * amplitudes);
-    QasmNumber *const host_outputs =
-        (QasmNumber *)platform_cell_cleared(numbers, sizeof(QasmNumber), platform_place_g_program_owner, 0);
-    QasmNumber *const device_outputs =
-        (QasmNumber *)platform_cell_cleared(numbers, sizeof(QasmNumber), platform_place_g_program_owner, 0);
+    QasmNumber *const host_outputs = (QasmNumber *)platform_cell_cleared(
+        numbers, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    QasmNumber *const device_outputs = (QasmNumber *)platform_cell_cleared(
+        numbers, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmSelfMeasurement host;
     QasmSelfMeasurement device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &host, .bytes = sizeof(host), .val = 0);
@@ -346,11 +348,11 @@ static void qasm_test_agree(QasmResults *results, const QasmTestCircuit *circuit
     // at max 2^5 records of a layout the host just arranged, represented by a size_t
     unsigned int *const host_records =
         agree ? (unsigned int *)platform_cell_cleared((size_t)capacity, sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 0)
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
               : NULL;
     unsigned int *const device_records =
         agree ? (unsigned int *)platform_cell_cleared((size_t)capacity, sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 0)
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
               : NULL;
     agree = agree && (host_records != NULL) && (device_records != NULL) &&
             qasm_test_run(circuit, inputs, lanes, 1, host_outputs, host_records, capacity, &host) &&
@@ -403,8 +405,9 @@ static void qasm_test_device(QasmResults *results)
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
         qasm_test_agree(results, circuit, NULL, amplitudes, "basis");
         // widening: at max 2^5 amplitudes a lane
-        QasmNumber *const general = (QasmNumber *)platform_cell_cleared(
-            (size_t)QASM_TEST_GENERAL_LANES * amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, 0);
+        QasmNumber *const general =
+            (QasmNumber *)platform_cell_cleared((size_t)QASM_TEST_GENERAL_LANES * amplitudes, sizeof(QasmNumber),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((general != NULL) && qasm_test_general(circuit->qubits, general, &error))
         {
             qasm_test_agree(results, circuit, general, QASM_TEST_GENERAL_LANES, "general");
@@ -448,10 +451,10 @@ static void qasm_test_errors(QasmResults *results)
     // A state whose fields are 201 bits wide: 128 of them take 7 limbs each, past the register file's 256, and the
     // layout errors on the program before any lane runs.
     const unsigned int amplitudes = 1u << QASM_SELF_QUBITS_MAX;
-    QasmNumber *const wide =
-        (QasmNumber *)platform_cell_cleared(amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, 0);
-    QasmNumber *const landed =
-        (QasmNumber *)platform_cell_cleared(amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, 0);
+    QasmNumber *const wide = (QasmNumber *)platform_cell_cleared(
+        amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    QasmNumber *const landed = (QasmNumber *)platform_cell_cleared(
+        amplitudes, sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int errored = 0;
     if ((wide != NULL) && (landed != NULL))
     {

@@ -123,12 +123,14 @@ int program_main(int argument_count, char **arguments)
     pair_print(&height, height.places, out);
     platform_file_text_put(", each alone in a box symmetric about Re(s) = 1/2\n", out);
 
-    DecimalPair *const lows =
-        (DecimalPair *)platform_cell_taken((found.count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, 0);
-    DecimalPair *const highs =
-        (DecimalPair *)platform_cell_taken((found.count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, 0);
-    char **const paths =
-        (char **)platform_cell_taken((found.count + 1u) * sizeof(char *), platform_place_g_program_owner, 0);
+    DecimalPair *const lows = (DecimalPair *)platform_cell_taken((found.count + 1u) * sizeof(DecimalPair),
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
+    DecimalPair *const highs = (DecimalPair *)platform_cell_taken((found.count + 1u) * sizeof(DecimalPair),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_TEMPORARY);
+    char **const paths = (char **)platform_cell_taken((found.count + 1u) * sizeof(char *),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((lows == NULL) || (highs == NULL) || (paths == NULL))
     {
         zeta_stop("out of memory");
@@ -248,5 +250,12 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     platform_file_flush(out);
+    for (size_t at = 0u; at < found.count; at += 1u)
+    {
+        platform_cell_released(paths[at], platform_place_g_program_owner);
+    }
+    platform_cell_released(paths, platform_place_g_program_owner);
+    platform_cell_released(highs, platform_place_g_program_owner);
+    platform_cell_released(lows, platform_place_g_program_owner);
     return (int)(1 - (zeta_two * every * apart * counted));
 }

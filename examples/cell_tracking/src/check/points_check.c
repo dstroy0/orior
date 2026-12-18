@@ -182,10 +182,14 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
              (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "samples ") &&
               platform_field_u32(&scanned, &set->count) && platform_fields_ended(&scanned)) &&
              (set->count != 0u);
-    set->names =
-        ok ? (char **)platform_cell_cleared(set->count, sizeof(char *), platform_place_g_program_owner, 0) : NULL;
+    // The set lasts past this call until points_check_set_free. No call below the caller holds that life: the
+    // persistent tier
+    set->names = ok ? (char **)platform_cell_cleared(set->count, sizeof(char *), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_PERSISTENT)
+                    : NULL;
     set->totals = ok ? (unsigned long long *)platform_cell_cleared(set->count, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0)
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_PERSISTENT)
                      : NULL;
     ok = ok && (set->names != NULL) && (set->totals != NULL);
     for (unsigned int at = 0u; ok && (at < set->count); at += 1u)
@@ -194,7 +198,7 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
         set->names[at] =
             ok ? (char *)platform_cell_taken(
                      EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
-                     platform_place_g_program_owner, 0)
+                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                : NULL;
         ok = ok && (set->names[at] != NULL);
         if (ok)
@@ -225,12 +229,14 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
 // every sample's .readings summed; the set's readings, bits and C rebuilt from the sum; the footings' ranges printed
 static int points_check_rebuild(const char *root, PointsCheckSet *set, unsigned long long *faults)
 {
+    // The counts and the contrast last past this call until points_check_set_free. No call below the caller holds
+    // that life: the persistent tier
     set->counts = (unsigned long long *)platform_cell_cleared(POINTS_CHECK_READINGS, sizeof(unsigned long long),
-                                                              platform_place_g_program_owner, 0);
-    set->contrast = (unsigned long long *)platform_cell_cleared(POINTS_CHECK_READINGS, sizeof(unsigned long long),
-                                                                platform_place_g_program_owner, 0);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    set->contrast = (unsigned long long *)platform_cell_cleared(
+        POINTS_CHECK_READINGS, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned long long *const one = (unsigned long long *)platform_cell_taken(
-        POINTS_CHECK_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        POINTS_CHECK_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((set->counts == NULL) || (set->contrast == NULL) || (one == NULL))
     {
         {
@@ -364,9 +370,11 @@ static int points_check_reserve(PointsCheckWorkspace *capacity, size_t voxels, s
 {
     if (voxels > capacity->voxel_capacity)
     {
+        // The workspace grows across the samples until program_main gives it back. The temporary tier would leave a
+        // hole at each growth: the persistent tier
         unsigned int *const grown = (unsigned int *)platform_cell_grown(
             capacity->voxels, (capacity->voxel_capacity + 1u) * sizeof(unsigned int),
-            (voxels + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (voxels + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         capacity->voxels = (grown != NULL) ? grown : capacity->voxels;
         capacity->voxel_capacity = (grown != NULL) ? voxels : capacity->voxel_capacity;
     }
@@ -374,7 +382,7 @@ static int points_check_reserve(PointsCheckWorkspace *capacity, size_t voxels, s
     {
         unsigned int *const grown = (unsigned int *)platform_cell_grown(
             capacity->levels, (capacity->level_capacity + 1u) * sizeof(unsigned int),
-            (levels + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (levels + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         capacity->levels = (grown != NULL) ? grown : capacity->levels;
         capacity->level_capacity = (grown != NULL) ? levels : capacity->level_capacity;
     }
@@ -404,7 +412,7 @@ static int points_check_sample(const char *root, const char *sample, const Point
     unsigned int head[POINTS_CHECK_HEAD_WORDS];
     unsigned long long readings = 0ULL;
     unsigned long long *const contrast = (unsigned long long *)platform_cell_taken(
-        POINTS_CHECK_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        POINTS_CHECK_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (file != NULL) && (contrast != NULL) && points_check_read(file, head, sizeof(head)) &&
              points_check_read(file, &readings, sizeof(readings)) &&
              points_check_read(file, contrast, POINTS_CHECK_READINGS * sizeof(unsigned long long));
@@ -614,7 +622,7 @@ int program_main(int count, char **arguments)
     PointsCheckFirst first;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &first, .bytes = sizeof(first), .val = 0);
     first.contrast = (unsigned long long *)platform_cell_taken(POINTS_CHECK_READINGS * sizeof(unsigned long long),
-                                                               platform_place_g_program_owner, 0);
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PointsCheckWorkspace workspace;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &workspace, .bytes = sizeof(workspace), .val = 0);
     if (first.contrast == NULL)

@@ -94,10 +94,10 @@ static void lift_axis(Integer *data, const unsigned long long *stride, const uns
                       unsigned int axis)
 {
     // a line of the axis and the lift's room, cells of the temporary tier that the call gives back
-    Integer *const line =
-        (Integer *)platform_cell_taken(extent[axis] * sizeof(Integer), platform_place_g_program_owner, 1);
+    Integer *const line = (Integer *)platform_cell_taken(extent[axis] * sizeof(Integer), platform_place_g_program_owner,
+                                                         PLATFORM_TIER_TEMPORARY);
     Integer *const scratch = (Integer *)platform_cell_taken((extent[axis] * 2ULL + 2ULL) * sizeof(Integer),
-                                                            platform_place_g_program_owner, 1);
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((line == NULL) || (scratch == NULL))
     {
         platform_cell_released(line, platform_place_g_program_owner);
@@ -202,7 +202,8 @@ static int scan_golden_order(const void *left, const void *right)
 // a cell of the temporary tier of `count` elements of `size` bytes, NULL where the pool cannot meet it
 static void *scan_cell(unsigned long long count, unsigned long long size)
 {
-    return platform_cell_taken((count != 0ULL) ? (count * size) : size, platform_place_g_program_owner, 1);
+    return platform_cell_taken((count != 0ULL) ? (count * size) : size, platform_place_g_program_owner,
+                               PLATFORM_TIER_TEMPORARY);
 }
 
 int program_main(int argc, char **argv)
@@ -236,11 +237,12 @@ int program_main(int argc, char **argv)
     const unsigned long long lanes = extent[0] * voxels;
     // the stack's lanes, its integers and their naturals, each a cell of the persistent tier: the program reads the
     // stack once and keeps it to its end
-    unsigned short *const raw =
-        (unsigned short *)platform_cell_taken(lanes * sizeof(unsigned short), platform_place_g_program_owner, 0);
-    Integer *const data = (Integer *)platform_cell_taken(lanes * sizeof(Integer), platform_place_g_program_owner, 0);
-    unsigned int *const naturals =
-        (unsigned int *)platform_cell_taken(lanes * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned short *const raw = (unsigned short *)platform_cell_taken(
+        lanes * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    Integer *const data = (Integer *)platform_cell_taken(lanes * sizeof(Integer), platform_place_g_program_owner,
+                                                         PLATFORM_TIER_PERSISTENT);
+    unsigned int *const naturals = (unsigned int *)platform_cell_taken(
+        lanes * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((raw == NULL) || (data == NULL) || (naturals == NULL))
     {
         {

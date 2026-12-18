@@ -58,12 +58,12 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
     levels->levels = NULL;
     levels->count = 0u;
     unsigned int *const key_voxels = (unsigned int *)platform_cell_taken(
-        ((size_t)key->node_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)key->node_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int keys = 0u;
     for (unsigned int node = 0u; (key_voxels != NULL) && (node < key->node_count); node += 1u)
     {
         const int *const place = &key->node_coordinates[(size_t)node * 4u];
-        // the time re-signs to unsigned int only after it is checked non-negative
+        // the time re-signs to unsigned int only after the test finds it non-negative
         if ((place[0] < 0) || ((unsigned int)place[0] != time))
         {
             continue;
@@ -81,11 +81,11 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
     }
     const unsigned int step_capacity = (2u * keys) + 2u;
     MaxTreeSlideStep *const steps = (MaxTreeSlideStep *)platform_cell_taken(
-        (size_t)step_capacity * sizeof(MaxTreeSlideStep), platform_place_g_program_owner, 0);
+        (size_t)step_capacity * sizeof(MaxTreeSlideStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const partitions = (unsigned int *)platform_cell_taken(
-        (size_t)step_capacity * keys * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)step_capacity * keys * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const ever_alone =
-        (unsigned char *)platform_cell_cleared(keys, 1u, platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_cleared(keys, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int step_count = 0u;
     unsigned int top = 0u;
     unsigned int threshold = 0u;
@@ -174,8 +174,10 @@ static int score_slide_frame(const AnswerKey *key, unsigned int time, const Engi
         results->separable += separable;
         results->best_alone += best_alone;
         results->labelings += labelings;
+        // The levels last past this call until the caller gives them back. No call below the caller holds that
+        // life: the persistent tier
         levels->levels = (unsigned int *)platform_cell_taken(((size_t)step_count + 1u) * sizeof(unsigned int),
-                                                             platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     }
     for (unsigned int step = 0u; (levels->levels != NULL) && (step < step_count); step += 1u)
     {
@@ -235,9 +237,11 @@ static int score_code_descending(const void *left, const void *right)
 static int score_peak_levels(const EngineBuffers *buffers, const TreeFrame *frame, ScoreSlideLevels *levels)
 {
     levels->count = 0u;
-    // leaf_count widens from unsigned int to size_t; leaf_count + 1 cannot wrap before malloc sees it
+    // leaf_count widens from unsigned int to size_t. leaf_count + 1 cannot wrap before the take sees it
+    // The levels last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     levels->levels = (unsigned int *)platform_cell_taken(((size_t)frame->leaf_count + 1u) * sizeof(unsigned int),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     MaxTreeSlideStep no_step;
     unsigned int step_count = 0u;
     unsigned int threshold = 0u;
@@ -305,9 +309,12 @@ static unsigned int *score_key_division_voxels(const ScoreKeyDivisions *division
                                                unsigned int later_time, unsigned int *count)
 {
     const AnswerKey *const key = divisions->key;
-    // node_count widens from unsigned int to size_t; (node_count + 1) * 3 cannot wrap before malloc sees it
+    // node_count widens from unsigned int to size_t. (node_count + 1) * 3 cannot wrap before the take sees it
+    // The voxels last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     unsigned int *const voxels = (unsigned int *)platform_cell_taken(
-        ((size_t)key->node_count + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)key->node_count + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     *count = 0u;
     for (unsigned int node = 0u; (voxels != NULL) && (node < key->node_count); node += 1u)
     {
@@ -315,7 +322,7 @@ static unsigned int *score_key_division_voxels(const ScoreKeyDivisions *division
         const int *const place = &key->node_coordinates[(size_t)node * 4u];
         const int *const one = &key->node_coordinates[(size_t)successors[1] * 4u];
         const int *const other = &key->node_coordinates[(size_t)successors[2] * 4u];
-        // each time re-signs to unsigned int only after it is checked non-negative
+        // each time re-signs to unsigned int only after the test finds it non-negative
         const int ok = (successors[0] == 2u) && (place[0] >= 0) && ((unsigned int)place[0] == earlier_time) &&
                        (one[0] >= 0) && ((unsigned int)one[0] == later_time) && (other[0] >= 0) &&
                        ((unsigned int)other[0] == later_time);
@@ -333,14 +340,17 @@ static unsigned int *score_key_division_voxels(const ScoreKeyDivisions *division
 static unsigned int *score_key_cell_voxels(const ScoreKeyDivisions *divisions, unsigned int time, unsigned int *count)
 {
     const AnswerKey *const key = divisions->key;
-    // node_count widens from unsigned int to size_t; node_count + 1 cannot wrap before malloc sees it
+    // node_count widens from unsigned int to size_t. node_count + 1 cannot wrap before the take sees it
+    // The voxels last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     unsigned int *const voxels = (unsigned int *)platform_cell_taken(
-        ((size_t)key->node_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)key->node_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     *count = 0u;
     for (unsigned int node = 0u; (voxels != NULL) && (node < key->node_count); node += 1u)
     {
         const int *const place = &key->node_coordinates[(size_t)node * 4u];
-        // the time re-signs to unsigned int only after it is checked non-negative
+        // the time re-signs to unsigned int only after the test finds it non-negative
         if ((place[0] >= 0) && ((unsigned int)place[0] == time))
         {
             voxels[*count] = score_key_voxel(divisions, node);
@@ -418,17 +428,19 @@ static int score_overlap_pair(const TreeFrame *earlier, const TreeFrame *later, 
     const size_t probes_a_step = (size_t)earlier_probes + later_probes;
     const unsigned int link_count = 2u * key_divisions;
     unsigned int *const earlier_voxels = (unsigned int *)platform_cell_taken(
-        ((size_t)earlier_probes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)earlier_probes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const later_voxels = (unsigned int *)platform_cell_taken(
-        ((size_t)later_probes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)later_probes + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const links = (unsigned int *)platform_cell_taken(
-        ((size_t)link_count + 1u) * 2u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)link_count + 1u) * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MaxTreeOverlapStep *const steps = (MaxTreeOverlapStep *)platform_cell_taken(
-        (size_t)step_capacity * sizeof(MaxTreeOverlapStep), platform_place_g_program_owner, 0);
+        (size_t)step_capacity * sizeof(MaxTreeOverlapStep), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     MaxTreeOverlapProbe *const probes = (MaxTreeOverlapProbe *)platform_cell_taken(
-        ((size_t)step_capacity * probes_a_step + 1u) * sizeof(MaxTreeOverlapProbe), platform_place_g_program_owner, 0);
+        ((size_t)step_capacity * probes_a_step + 1u) * sizeof(MaxTreeOverlapProbe), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned char *const links_present = (unsigned char *)platform_cell_taken(((size_t)step_capacity * link_count) + 1u,
-                                                                              platform_place_g_program_owner, 0);
+                                                                              platform_place_g_program_owner,
+                                                                              PLATFORM_TIER_TEMPORARY);
     const int buffers_ok = (earlier_voxels != NULL) && (later_voxels != NULL) && (links != NULL) && (steps != NULL) &&
                            (probes != NULL) && (links_present != NULL);
     for (unsigned int division = 0u; buffers_ok && (division < key_divisions); division += 1u)

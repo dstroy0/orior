@@ -37,8 +37,12 @@ int qasm_lex(QasmParser *parser)
 {
     const char *const text = parser->text;
     const size_t length = parser->length;
-    size_t capacity = 1024u;
-    parser->tokens = (QasmToken *)platform_cell_taken(capacity * sizeof(QasmToken), platform_place_g_program_owner, 0);
+    // Each token takes one byte of the text at least, and the end token follows them. The text thus bounds the
+    // tokens. The tokens last past this call until the parser goes back. No call below the caller holds that life:
+    // the persistent tier
+    const size_t capacity = length + 1u;
+    parser->tokens = (QasmToken *)platform_cell_taken(capacity * sizeof(QasmToken), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_PERSISTENT);
     if (!QASM_CHECK(parser->tokens != NULL, parser, parser->error))
     {
         parser->failed = 1;
@@ -99,19 +103,6 @@ int qasm_lex(QasmParser *parser)
             {
                 break;
             }
-        }
-        if (parser->token_count + 1u >= capacity)
-        {
-            capacity *= 2u;
-            QasmToken *const grown =
-                (QasmToken *)platform_cell_grown(parser->tokens, (capacity / 2u) * sizeof(QasmToken),
-                                                 capacity * sizeof(QasmToken), platform_place_g_program_owner, 0);
-            if (!QASM_CHECK(grown != NULL, parser, parser->error))
-            {
-                parser->failed = 1;
-                return 0;
-            }
-            parser->tokens = grown;
         }
         QasmToken *const token = &parser->tokens[parser->token_count];
         token->start = (unsigned int)at;

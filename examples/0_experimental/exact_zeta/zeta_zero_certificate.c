@@ -161,8 +161,9 @@ static embed_i64 certify(const ZetaBox *box, Steering *store, Certificate *certi
     box_list_free(&boxes);
     PointList path;
     refined(store, &store->last_paths[0], &path);
-    certificate->entries = (CertificateEntry *)certificate_memory(
-        platform_cell_taken((path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, 0));
+    // The entries last in the certificate until the caller gives them back: the persistent tier
+    certificate->entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
+        (path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     certificate->count = path.count;
     for (size_t at = 0u; at < path.count; at += 1u)
     {
@@ -199,7 +200,8 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
     record.agree = 1;
     const size_t edges = certificate->count;
     CheckReading *const reads = (CheckReading *)certificate_memory(
-        platform_cell_taken((edges + 1u) * sizeof(CheckReading), platform_place_g_program_owner, 0));
+        platform_cell_taken((edges + 1u) * sizeof(CheckReading), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < edges; at += 1u)
     {
         const CertificateEntry *const entry = &certificate->entries[at];
@@ -300,8 +302,9 @@ static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, em
         point_list_free(&path);
         path = finer;
     }
-    certificate->entries = (CertificateEntry *)certificate_memory(
-        platform_cell_taken((path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, 0));
+    // The entries last in the certificate until the caller gives them back: the persistent tier
+    certificate->entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
+        (path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     certificate->count = path.count;
     for (size_t at = 0u; at < path.count; at += 1u)
     {
@@ -520,7 +523,8 @@ static int report_rejection(PlatformFile *out)
     Certificate shallow;
     shallow.count = certificate.count;
     shallow.entries = (CertificateEntry *)certificate_memory(
-        platform_cell_taken((shallow.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, 0));
+        platform_cell_taken((shallow.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < shallow.count; at += 1u)
     {
         shallow.entries[at].point = certificate.entries[at].point;

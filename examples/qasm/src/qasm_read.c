@@ -57,21 +57,36 @@ static int qasm_declare(QasmParser *parser, int quantum)
     return 1;
 }
 
+// The definitions taken in one cell, at the count of the gate tokens. Each definition starts at a gate token. The
+// tokens thus bound them. The definitions last past this call until the read gives back the parser: the persistent tier
+static int qasm_definitions_taken(QasmParser *parser)
+{
+    unsigned int gates = 0u;
+    for (unsigned int at = 0u; at < parser->token_count; at += 1u)
+    {
+        gates += ((parser->tokens[at].type == QASM_TOKEN_IDENT) && qasm_token_is(parser, &parser->tokens[at], "gate"))
+                     ? 1u
+                     : 0u;
+    }
+    // one definition at least, so that a text of no gate still takes a cell
+    parser->definition_capacity = (gates != 0u) ? gates : 1u;
+    parser->definitions = (QasmDefinition *)platform_cell_taken(
+        (size_t)parser->definition_capacity * sizeof(QasmDefinition), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
+    if (!QASM_CHECK(parser->definitions != NULL, parser, parser->error))
+    {
+        parser->failed = 1;
+        return 0;
+    }
+    return 1;
+}
+
 static int qasm_define(QasmParser *parser)
 {
-    if (parser->definition_count == parser->definition_capacity)
+    if (!QASM_CHECK(parser->definition_count < parser->definition_capacity, parser, parser->error))
     {
-        const unsigned int capacity = (parser->definition_capacity == 0u) ? 32u : (parser->definition_capacity * 2u);
-        QasmDefinition *const grown = (QasmDefinition *)platform_cell_grown(
-            parser->definitions, (size_t)parser->definition_capacity * sizeof(QasmDefinition),
-            (size_t)capacity * sizeof(QasmDefinition), platform_place_g_program_owner, 0);
-        if (!QASM_CHECK(grown != NULL, parser, parser->error))
-        {
-            parser->failed = 1;
-            return 0;
-        }
-        parser->definitions = grown;
-        parser->definition_capacity = capacity;
+        parser->failed = 1;
+        return 0;
     }
     QasmDefinition *const definition = &parser->definitions[parser->definition_count];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = definition, .bytes = sizeof(*definition), .val = 0);
@@ -282,6 +297,7 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
         return QASM_ERROR;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = circuit, .bytes = sizeof(*circuit), .val = 0);
+    platform_array_begun(&circuit->gates, sizeof(QasmGate), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     char *owned = NULL;
     const char *text = request->text;
     size_t length = request->length;
@@ -299,25 +315,19 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
             }
             return QASM_ERROR;
         }
-        size_t capacity = 65536u;
-        owned = (char *)platform_cell_taken(capacity, platform_place_g_program_owner, 0);
-        length = 0u;
-        while (owned != NULL)
+        // the file's byte count first, then one cell of that count and one byte more, so that an empty file has a cell
+        int sized = platform_file_seek(file, 0L, PLATFORM_FILE_FROM_END) == 0;
+        const long size = sized ? platform_file_tell(file) : -1L;
+        sized = sized && (size >= 0L) && (platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START) == 0);
+        // a size checked non-negative above is the file's byte count
+        length = sized ? (size_t)size : 0u;
+        owned = sized ? (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY)
+                      : NULL;
+        if ((owned != NULL) && (platform_file_read_items(owned, 1u, length, file) != length))
         {
-            const size_t got = platform_file_read_items(owned + length, 1u, capacity - length, file);
-            length += got;
-            if (length < capacity)
-            {
-                break;
-            }
-            capacity *= 2u;
-            char *const grown = (char *)platform_cell_grown(owned, length, capacity, platform_place_g_program_owner, 0);
-            if (grown == NULL)
-            {
-                platform_cell_released(owned, platform_place_g_program_owner);
-                owned = NULL;
-            }
-            owned = grown;
+            platform_cell_released(owned, platform_place_g_program_owner);
+            owned = NULL;
         }
         platform_file_close(file);
         if (!QASM_CHECK(owned != NULL, request, error))
@@ -327,7 +337,8 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
         text = owned;
     }
     QasmParser *const parser =
-        (QasmParser *)platform_cell_cleared(1u, sizeof(QasmParser), platform_place_g_program_owner, 0);
+        (QasmParser *)platform_cell_cleared(1u, sizeof(QasmParser), platform_place_g_program_owner,
+                                            PLATFORM_TIER_TEMPORARY);
     if (!QASM_CHECK(parser != NULL, request, error))
     {
         platform_cell_released(owned, platform_place_g_program_owner);
@@ -340,8 +351,8 @@ long qasm_read(const QasmReadRequest *request, QasmCircuit *circuit)
     parser->reason = request->reason;
     parser->reason_capacity = request->reason_capacity;
     parser->error = error;
-    int ok = qasm_fixed_constants(parser) && qasm_lex(parser) && qasm_header(parser) &&
-             qasm_statements(parser, NULL, 0xFFFFFFFFu);
+    int ok = qasm_fixed_constants(parser) && qasm_lex(parser) && qasm_definitions_taken(parser) &&
+             qasm_header(parser) && qasm_statements(parser, NULL, 0xFFFFFFFFu);
     if (ok && (circuit->qubits == 0u))
     {
         qasm_error(parser, qasm_peek(parser), "no qreg is declared");
@@ -384,10 +395,8 @@ void qasm_release(QasmCircuit *circuit)
     {
         return;
     }
-    platform_cell_released(circuit->gates, platform_place_g_program_owner);
-    circuit->gates = NULL;
+    platform_array_ended(&circuit->gates);
     circuit->gate_count = 0u;
-    circuit->gate_capacity = 0u;
 }
 
 void qasm_bitstring(const QasmCircuit *circuit, unsigned long long outcome, char *text, size_t capacity)

@@ -165,8 +165,10 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
 {
     size_t capacity = 4096u;
     size_t count = 0u;
-    *points = (BracketedPoint *)demon_memory(
-        platform_cell_taken(capacity * sizeof(BracketedPoint), platform_place_g_program_owner, 0));
+    // The points grow across the cells and last past this call until the caller gives them back. The temporary tier
+    // would leave a hole at each growth: the persistent tier
+    *points = (BracketedPoint *)demon_memory(platform_cell_taken(
+        capacity * sizeof(BracketedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         const embed_i64 p = turing_lattice(nu, 4) + extra;
@@ -217,7 +219,8 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
                 capacity *= 2u;
                 *points = (BracketedPoint *)demon_memory(
                     platform_cell_grown(*points, (capacity / 2u) * sizeof(BracketedPoint),
-                                        capacity * sizeof(BracketedPoint), platform_place_g_program_owner, 0));
+                                        capacity * sizeof(BracketedPoint), platform_place_g_program_owner,
+                                        PLATFORM_TIER_PERSISTENT));
             }
             BracketedPoint *const point = &(*points)[count];
             point->nu = nu;
@@ -302,8 +305,10 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
     OriorExactInteger one;
     z_two_to(TURING_SCALE_BITS, &one);
     size_t capacity = (end - start) + 64u;
+    // The records grow across the crossings and last past this call until the caller gives them back. The temporary
+    // tier would leave a hole at each growth: the persistent tier
     *records = (ZeroRecord *)demon_memory(
-        platform_cell_taken(capacity * sizeof(ZeroRecord), platform_place_g_program_owner, 0));
+        platform_cell_taken(capacity * sizeof(ZeroRecord), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     size_t count = 0u;
     embed_i64 previous = -1;
     for (size_t i = start; i <= end; i += 1u)
@@ -330,7 +335,8 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
     }
     const size_t crossings = count;
     ExactDip *const dips = (ExactDip *)demon_memory(
-        platform_cell_taken(((end - start) + 1u) * sizeof(ExactDip), platform_place_g_program_owner, 0));
+        platform_cell_taken(((end - start) + 1u) * sizeof(ExactDip), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     size_t dip_count = 0u;
     for (size_t i = start + 1u; i < end; i += 1u)
     {
@@ -381,14 +387,14 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
         }
         const size_t total = (size_t)2 << FINER;
         embed_i64 *const js = (embed_i64 *)demon_memory(
-            platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, 0));
+            platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (size_t k = 0u; k < total; k += 1u)
         {
             // k is below 128.
             js[k] = ((point->lane_index - 1) << FINER) + (embed_i64)k;
         }
         TuringPoint *const rows = (TuringPoint *)demon_memory(
-            platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, 0));
+            platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         *failed += turing_run_points(binary, constants, point->nu, p + FINER, js, total, 1, rows);
         listed += 1;
         embed_i64 last = -1;
@@ -405,7 +411,8 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
                     capacity *= 2u;
                     *records = (ZeroRecord *)demon_memory(
                         platform_cell_grown(*records, (capacity / 2u) * sizeof(ZeroRecord),
-                                            capacity * sizeof(ZeroRecord), platform_place_g_program_owner, 0));
+                                            capacity * sizeof(ZeroRecord), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT));
                 }
                 ZeroRecord *const record = &(*records)[count];
                 z_add(&rows[last].extra[0], &one, &record->low);
@@ -473,11 +480,11 @@ static embed_i64 narrowed(const char *binary, const TuringConstants *constants, 
     z_two_to(TURING_SCALE_BITS, &one);
     *failed = 0;
     embed_i64 retained = 0;
-    unsigned char *const grouped =
-        (unsigned char *)demon_memory(platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, 0));
+    unsigned char *const grouped = (unsigned char *)demon_memory(
+        platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     // The original records stay as the source of every group, as the list of Python keeps them.
-    ZeroRecord *const before = (ZeroRecord *)demon_memory(
-        platform_cell_taken((count + 1u) * sizeof(ZeroRecord), platform_place_g_program_owner, 0));
+    ZeroRecord *const before = (ZeroRecord *)demon_memory(platform_cell_taken(
+        (count + 1u) * sizeof(ZeroRecord), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < count; at += 1u)
     {
         before[at] = records[which[at]];
@@ -498,14 +505,14 @@ static embed_i64 narrowed(const char *binary, const TuringConstants *constants, 
                 total += (size_t)(((before[at].jb - before[at].ja) << NARROW) + 1);
             }
         }
-        embed_i64 *const js = (embed_i64 *)demon_memory(
-            platform_cell_taken((total + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
-        size_t *const members = (size_t *)demon_memory(
-            platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
-        size_t *const starts = (size_t *)demon_memory(
-            platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
-        size_t *const spans = (size_t *)demon_memory(
-            platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
+        embed_i64 *const js = (embed_i64 *)demon_memory(platform_cell_taken(
+            (total + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        size_t *const members = (size_t *)demon_memory(platform_cell_taken(
+            (count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        size_t *const starts = (size_t *)demon_memory(platform_cell_taken(
+            (count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        size_t *const spans = (size_t *)demon_memory(platform_cell_taken(
+            (count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         size_t member_count = 0u;
         size_t filled = 0u;
         for (size_t at = lead; at < count; at += 1u)
@@ -526,7 +533,8 @@ static embed_i64 narrowed(const char *binary, const TuringConstants *constants, 
             member_count += 1u;
         }
         TuringPoint *const rows = (TuringPoint *)demon_memory(
-            platform_cell_cleared(total + 1u, sizeof(TuringPoint), platform_place_g_program_owner, 0));
+            platform_cell_cleared(total + 1u, sizeof(TuringPoint), platform_place_g_program_owner,
+                                  PLATFORM_TIER_TEMPORARY));
         *failed += turing_run_points(binary, constants, nu, p + NARROW, js, total, 1, rows);
         for (size_t m = 0u; m < member_count; m += 1u)
         {
@@ -630,7 +638,8 @@ static void curves_of(const OriorExactInteger *positions, size_t count, embed_i6
     OriorExactInteger wide;
     z_two_to(TURING_SCALE_BITS + 2, &wide);
     OriorExactInteger *const x = (OriorExactInteger *)demon_memory(
-        platform_cell_taken((n + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+        platform_cell_taken((n + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     OriorExactInteger total;
     orior_exact_zero(&total);
     for (size_t k = 0u; k < n; k += 1u)
@@ -696,7 +705,8 @@ static void curves_of(const OriorExactInteger *positions, size_t count, embed_i6
     OriorExactInteger at = positions[0];
     size_t window_capacity = 1024u;
     OriorExactInteger *starts = (OriorExactInteger *)demon_memory(
-        platform_cell_taken(window_capacity * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+        platform_cell_taken(window_capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     while (z_cmp(&at, &stop) < 0)
     {
         if (window_count >= window_capacity)
@@ -704,7 +714,8 @@ static void curves_of(const OriorExactInteger *positions, size_t count, embed_i6
             window_capacity *= 2u;
             starts = (OriorExactInteger *)demon_memory(
                 platform_cell_grown(starts, (window_capacity / 2u) * sizeof(OriorExactInteger),
-                                    window_capacity * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+                                    window_capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                                    PLATFORM_TIER_TEMPORARY));
         }
         starts[window_count] = at;
         window_count += 1u;
@@ -798,7 +809,8 @@ static void permuted(const OriorExactInteger *positions, size_t count, ZetaTwist
 {
     const size_t gap_count = count - 1u;
     OriorExactInteger *const gaps = (OriorExactInteger *)demon_memory(
-        platform_cell_taken(gap_count * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+        platform_cell_taken(gap_count * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (size_t k = 0u; k < gap_count; k += 1u)
     {
         z_sub(&positions[k + 1u], &positions[k], &gaps[k]);
@@ -850,10 +862,10 @@ static int exact_order(const void *left, const void *right)
 static int runs_hold_gaps(const OriorExactInteger *positions, const OriorExactInteger *drawn, size_t count,
                           size_t block)
 {
-    OriorExactInteger *const one = (OriorExactInteger *)demon_memory(
-        platform_cell_taken((block + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
-    OriorExactInteger *const two = (OriorExactInteger *)demon_memory(
-        platform_cell_taken((block + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+    OriorExactInteger *const one = (OriorExactInteger *)demon_memory(platform_cell_taken(
+        (block + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const two = (OriorExactInteger *)demon_memory(platform_cell_taken(
+        (block + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     int stored = 1;
     for (size_t at = 0u; (at + 1u) < count; at += block)
     {
@@ -922,7 +934,8 @@ static size_t pair_ranges(const ZeroRecord *intervals, size_t count, embed_i64 d
     OriorExactInteger reach;
     z_mul_small(&one, REACH, &reach);
     OriorExactInteger *const lows = (OriorExactInteger *)demon_memory(
-        platform_cell_taken((count + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+        platform_cell_taken((count + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < count; at += 1u)
     {
         lows[at] = intervals[at].low;
@@ -1486,7 +1499,8 @@ int program_main(int argument_count, char **arguments)
     TuringConstants constants;
     turing_constants(&constants);
     TuringCell *const cells = (TuringCell *)demon_memory(
-        platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, 0));
+        platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     BracketedPoint *points = NULL;
     const size_t point_count = bracketed_points(binary, &constants, first, last, extra, cells, &points);
     embed_i64 start_nu = first;
@@ -1582,10 +1596,10 @@ int program_main(int argument_count, char **arguments)
     }
     static embed_i64 decided[REACH * BINS];
     static embed_i64 across[REACH * BINS];
-    unsigned char *const open =
-        (unsigned char *)demon_memory(platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, 0));
-    size_t *const which =
-        (size_t *)demon_memory(platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
+    unsigned char *const open = (unsigned char *)demon_memory(
+        platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    size_t *const which = (size_t *)demon_memory(
+        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (int turn = 0; turn <= ROUNDS; turn += 1)
     {
         const size_t open_count = pair_ranges(records, count, decided, across, open);
@@ -1676,8 +1690,8 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    OriorExactInteger *const positions = (OriorExactInteger *)demon_memory(
-        platform_cell_taken(count * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+    OriorExactInteger *const positions = (OriorExactInteger *)demon_memory(platform_cell_taken(
+        count * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < count; at += 1u)
     {
         z_add(&records[at].low, &records[at].high, &positions[at]);
@@ -1685,8 +1699,8 @@ int program_main(int argument_count, char **arguments)
     }
     static Curves real;
     curves_of(positions, count, n_start, &real);
-    OriorExactInteger *const drawn = (OriorExactInteger *)demon_memory(
-        platform_cell_taken(count * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+    OriorExactInteger *const drawn = (OriorExactInteger *)demon_memory(platform_cell_taken(
+        count * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     permuted(positions, count, NULL, 1u, drawn);
     static Curves identity_curves;
     curves_of(drawn, count, n_start, &identity_curves);
@@ -1701,7 +1715,8 @@ int program_main(int argument_count, char **arguments)
     for (int arm = 0; arm < 2; arm += 1)
     {
         arms[arm].draws =
-            (Curves *)demon_memory(platform_cell_taken(DRAWS * sizeof(Curves), platform_place_g_program_owner, 0));
+            (Curves *)demon_memory(platform_cell_taken(DRAWS * sizeof(Curves), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY));
         for (int d = 0; d < DRAWS; d += 1)
         {
             permuted(positions, count, &twister, blocks[arm], drawn);

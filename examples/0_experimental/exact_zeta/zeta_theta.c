@@ -49,8 +49,9 @@ static void pi_route(embed_i32 digits, int machin, OriorExactInteger *result)
     }
     if (retained[machin][digits] == NULL)
     {
+        // The value lasts for the whole run in a static table, and nothing gives it back: the persistent tier
         retained[machin][digits] = (OriorExactInteger *)theta_memory(
-            platform_cell_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+            platform_cell_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
         OriorExactInteger scale;
         z_ten_to(digits, &scale);
         if (machin)
@@ -210,98 +211,8 @@ static void arctan_taylor(const OriorExactInteger *x, const OriorExactInteger *y
     }
 }
 
-/** @brief One kept value, by a text key. */
-typedef struct
-{
-    char *key;               /**< The key [OWNS]. */
-    OriorExactInteger value; /**< The value. */
-} CachedValue;
-
-/** @brief A table of kept values by text key. A full bucket passes a key to the next one. */
-typedef struct
-{
-    CachedValue *entries; /**< The entries [OWNS]. */
-    size_t capacity;    /**< How many entries, a power of two. */
-    size_t count;       /**< How many hold a value. */
-} CacheTable;
-
 /**
- * @brief The hash of a text, by FNV-1a.
- *
- * @param[in] text The text [BORROWS].
- * @return         The hash.
- */
-static embed_u64 text_hash(const char *text)
-{
-    embed_u64 hash = 1469598103934665603u;
-    for (const char *at = text; *at != '\0'; at += 1)
-    {
-        hash = (hash ^ (embed_u64)(unsigned char)*at) * 1099511628211u;
-    }
-    return hash;
-}
-
-/**
- * @brief The entry of a key, with its key NULL where the key is new.
- *
- * @param[in,out] table The table [BORROWS].
- * @param[in]     key   The key [BORROWS].
- * @return              The entry [BORROWS].
- */
-static CachedValue *cache_find(CacheTable *table, const char *key)
-{
-    if ((table->count * 2u) >= table->capacity)
-    {
-        const size_t grown = (table->capacity == 0u) ? 256u : (table->capacity * 2u);
-        CachedValue *const entries = (CachedValue *)theta_memory(
-            platform_cell_cleared(grown, sizeof(CachedValue), platform_place_g_program_owner, 0));
-        for (size_t at = 0u; at < table->capacity; at += 1u)
-        {
-            if (table->entries[at].key != NULL)
-            {
-                size_t place = (size_t)(text_hash(table->entries[at].key) & (grown - 1u));
-                while (entries[place].key != NULL)
-                {
-                    place = (place + 1u) & (grown - 1u);
-                }
-                entries[place] = table->entries[at];
-            }
-        }
-        platform_cell_released(table->entries, platform_place_g_program_owner);
-        table->entries = entries;
-        table->capacity = grown;
-    }
-    size_t place = (size_t)(text_hash(key) & (table->capacity - 1u));
-    while ((table->entries[place].key != NULL) &&
-           (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = table->entries[place].key,
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = key, .ci = EMBED_FALSE)))
-    {
-        place = (place + 1u) & (table->capacity - 1u);
-    }
-    return &table->entries[place];
-}
-
-/**
- * @brief Keeps a value at a new entry.
- *
- * @param[in,out] table The table [BORROWS].
- * @param[in,out] entry The new entry [BORROWS].
- * @param[in]     key   The key [BORROWS].
- * @param[in]     value The value [BORROWS].
- */
-static void cache_store(CacheTable *table, CachedValue *entry, const char *key, const OriorExactInteger *value)
-{
-    entry->key = (char *)theta_memory(platform_cell_taken(
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
-        platform_place_g_program_owner, 0));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = entry->key, .src = key,
-               .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
-    entry->value = *value;
-    table->count += 1u;
-}
-
-/**
- * @brief arctan(x / y) at the places, by the two series that must agree, kept by its arguments.
+ * @brief arctan(x / y) at the places, by the two series that must agree.
  *
  * @param[in]  x      The numerator, positive [BORROWS].
  * @param[in]  y      The denominator, positive [BORROWS].
@@ -311,27 +222,6 @@ static void cache_store(CacheTable *table, CachedValue *entry, const char *key, 
 static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y, embed_i32 places,
                           OriorExactInteger *result)
 {
-    static CacheTable table = {NULL, 0u, 0u};
-    static char x_text[8192];
-    static char y_text[8192];
-    static char key[16448];
-    z_text(x, x_text, sizeof(x_text));
-    z_text(y, y_text, sizeof(y_text));
-    {
-        VerbaLinea buffer_line = mmgr_line_over(key, sizeof(key));
-        mmgr_line_put(&buffer_line, x_text);
-        mmgr_line_put(&buffer_line, "/");
-        mmgr_line_put(&buffer_line, y_text);
-        mmgr_line_put(&buffer_line, "/");
-        mmgr_line_decimal_signed(&buffer_line, (int)places);
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    CachedValue *const entry = cache_find(&table, key);
-    if (entry->key != NULL)
-    {
-        *result = entry->value;
-        return;
-    }
     if (places < 1)
     {
         zeta_stop("places must be at least 1");
@@ -346,6 +236,10 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
     z_floor_div(&two, &drop, &two);
     if (!orior_exact_equal(&one, &two))
     {
+        static char x_text[8192];
+        static char y_text[8192];
+        z_text(x, x_text, sizeof(x_text));
+        z_text(y, y_text, sizeof(y_text));
         {
             EngineNote engine_note;
             engine_note_begun(&engine_note);
@@ -361,7 +255,6 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
         }
         platform_process_ended(2);
     }
-    cache_store(&table, entry, key, &one);
     *result = one;
 }
 

@@ -110,29 +110,37 @@ static int faces_frame_reserve(FacesFrame *frame, unsigned int count)
         return 1;
     }
     const size_t capacity = (size_t)count + 1u;
+    // The frame lasts past this call until faces_frame_released, and it grows across the files of a set. The
+    // temporary tier would leave a hole at each growth: the persistent tier
     unsigned int *const voxels =
         (unsigned int *)platform_cell_grown(frame->voxels, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT);
     frame->voxels = (voxels != NULL) ? voxels : frame->voxels;
     int *const places =
         (int *)platform_cell_grown(frame->places, ENGINE_AXES * ((size_t)frame->capacity + 1u) * sizeof(int),
-                                   ENGINE_AXES * capacity * sizeof(int), platform_place_g_program_owner, 0);
+                                   ENGINE_AXES * capacity * sizeof(int), platform_place_g_program_owner,
+                                   PLATFORM_TIER_PERSISTENT);
     frame->places = (places != NULL) ? places : frame->places;
     unsigned int *const hessian =
         (unsigned int *)platform_cell_grown(frame->hessian, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT);
     frame->hessian = (hessian != NULL) ? hessian : frame->hessian;
     unsigned int *const in =
         (unsigned int *)platform_cell_grown(frame->in, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT);
     frame->in = (in != NULL) ? in : frame->in;
     unsigned int *const out =
         (unsigned int *)platform_cell_grown(frame->out, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT);
     frame->out = (out != NULL) ? out : frame->out;
     unsigned int *const ahead =
         (unsigned int *)platform_cell_grown(frame->ahead, ((size_t)frame->capacity + 1u) * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                            capacity * sizeof(unsigned int), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT);
     frame->ahead = (ahead != NULL) ? ahead : frame->ahead;
     const int ok =
         (voxels != NULL) && (places != NULL) && (hessian != NULL) && (in != NULL) && (out != NULL) && (ahead != NULL);
@@ -157,9 +165,12 @@ static int faces_words_reserve(FacesWalk *walk, size_t words)
     {
         return 1;
     }
+    // The words grow across the files of a set. The temporary tier would leave a hole at each growth: the persistent
+    // tier
     unsigned int *const grown =
         (unsigned int *)platform_cell_grown(walk->words, (walk->word_capacity + 1u) * sizeof(unsigned int),
-                                            (words + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                            (words + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT);
     walk->words = (grown != NULL) ? grown : walk->words;
     walk->word_capacity = (grown != NULL) ? words : walk->word_capacity;
     return grown != NULL;
@@ -805,7 +816,7 @@ extern "C" long faces_find_set(const FacesRequest *request)
     FacesWalk walk;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
     walk.chunk = (unsigned int *)platform_cell_taken((size_t)FACES_CHUNK * sizeof(unsigned int),
-                                                     platform_place_g_program_owner, 0);
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (walk.chunk == NULL)
     {
         {

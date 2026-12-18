@@ -285,21 +285,11 @@ static int qasm_bound_gate(QasmParser *parser, const QasmGate *gate)
 int qasm_push_gate(QasmParser *parser, const QasmGate *gate)
 {
     QasmCircuit *const circuit = parser->circuit;
-    if (circuit->gate_count == circuit->gate_capacity)
+    if (!QASM_CHECK(platform_array_appended(&circuit->gates, gate) != 0, circuit, parser->error))
     {
-        const unsigned int capacity = (circuit->gate_capacity == 0u) ? 256u : (circuit->gate_capacity * 2u);
-        QasmGate *const grown =
-            (QasmGate *)platform_cell_grown(circuit->gates, (size_t)circuit->gate_capacity * sizeof(QasmGate),
-                                            (size_t)capacity * sizeof(QasmGate), platform_place_g_program_owner, 0);
-        if (!QASM_CHECK(grown != NULL, circuit, parser->error))
-        {
-            parser->failed = 1;
-            return 0;
-        }
-        circuit->gates = grown;
-        circuit->gate_capacity = capacity;
+        parser->failed = 1;
+        return 0;
     }
-    circuit->gates[circuit->gate_count] = *gate;
     circuit->gate_count += 1u;
     return qasm_bound_gate(parser, gate);
 }

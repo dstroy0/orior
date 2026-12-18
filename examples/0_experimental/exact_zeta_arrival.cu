@@ -67,10 +67,14 @@ static int arrival_program_taken(ArrivalProgram *program, unsigned int floors)
     program->full = 0;
     program->room = 11u + (32u * floors);
     program->output_room = (2u * floors) + 4u;
+    // The program lasts past this call until arrival_program_released. No call below the caller holds that life: the
+    // persistent tier
     program->steps = (EngineRecordStep *)platform_cell_taken(
-        (unsigned long long)program->room * sizeof(EngineRecordStep), platform_place_g_program_owner, 0);
+        (unsigned long long)program->room * sizeof(EngineRecordStep), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     program->outputs = (unsigned int *)platform_cell_taken(
-        (unsigned long long)program->output_room * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (unsigned long long)program->output_room * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     return (program->steps != NULL) && (program->outputs != NULL);
 }
 
@@ -108,7 +112,8 @@ static void arrival_output(ArrivalProgram *program, unsigned int step)
 // a cell of `count` elements of `size` bytes, cleared, on the temporary tier, NULL where the pool cannot meet it
 static void *arrival_cleared(unsigned long long count, unsigned long long size)
 {
-    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, 1);
+    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner,
+                                 PLATFORM_TIER_TEMPORARY);
 }
 
 // (re, im) times (c_re + i c_im), each product divided by S and wrapped to 64 bits
@@ -259,7 +264,8 @@ int program_main(int count, char **arguments)
     // the seeds, a cell of the persistent tier: the program reads its input once and keeps it to its end
     const unsigned long long seed_count = read ? (lanes * 7ULL) : 0ULL;
     long long *const seeds = (long long *)platform_cell_taken(
-        ((seed_count != 0ULL) ? seed_count : 1ULL) * sizeof(long long), platform_place_g_program_owner, 0);
+        ((seed_count != 0ULL) ? seed_count : 1ULL) * sizeof(long long), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     read = read && (seeds != NULL) &&
            (platform_file_read_items(seeds, sizeof(long long), (size_t)seed_count, in) == seed_count);
     if (in != NULL)

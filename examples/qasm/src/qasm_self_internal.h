@@ -56,9 +56,9 @@ QasmRational *qasm_self_part_at(QasmNumber *value, unsigned int part);
 
 typedef struct
 {
-    EngineRecordStep *steps;
+    // The steps, an EngineRecordStep each, in their order. The table grows across many calls: the movable tier
+    PlatformArray steps;
     unsigned int count;
-    unsigned int capacity;
     // the list could not grow, and every later step errors with it
     int spent;
 } QasmSelfSteps;

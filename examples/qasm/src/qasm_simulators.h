@@ -93,7 +93,8 @@ extern "C"
         unsigned int in_limbs;
         unsigned int out_limbs;
         unsigned long long lanes;
-        // the records and the step table the device stores
+        // the most bytes of the pool of the device that the run holds at once. That is the load of the record, or the
+        // record with its input, output and run beside it
         unsigned long long device_bytes;
         unsigned long long microseconds;
     } QasmSelfMeasurement;

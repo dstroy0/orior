@@ -62,8 +62,9 @@ size_t gram_intern(GramSearch *search, const DecimalPair *t)
     if ((search->count * 2u) >= search->bucket_count)
     {
         const size_t grown = (search->bucket_count == 0u) ? 1024u : (search->bucket_count * 2u);
-        size_t *const buckets =
-            (size_t *)walk_memory(platform_cell_cleared(grown, sizeof(size_t), platform_place_g_program_owner, 0));
+        // The buckets last in the search for the whole run: the persistent tier
+        size_t *const buckets = (size_t *)walk_memory(
+            platform_cell_cleared(grown, sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
         for (size_t at = 0u; at < search->count; at += 1u)
         {
             size_t place = (size_t)(walk_text_hash(search->points[at].key) & (grown - 1u));
@@ -101,16 +102,19 @@ size_t gram_intern(GramSearch *search, const DecimalPair *t)
     if (search->count >= search->capacity)
     {
         search->capacity = (search->capacity == 0u) ? 256u : (search->capacity * 2u);
+        // The points last in the search for the whole run: the persistent tier
         search->points = (GramPoint *)walk_memory(platform_cell_grown(search->points, search->count * sizeof(GramPoint),
                                                                       search->capacity * sizeof(GramPoint),
-                                                                      platform_place_g_program_owner, 0));
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_PERSISTENT));
     }
     GramPoint *const point = &search->points[search->count];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = point, .bytes = sizeof(*point), .val = 0);
     point->t = *t;
+    // The key lasts in the search for the whole run: the persistent tier
     point->key = (char *)walk_memory(platform_cell_taken(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
-        platform_place_g_program_owner, 0));
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = point->key, .src = key,
                .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
     search->buckets[place] = search->count + 1u;
@@ -135,10 +139,10 @@ typedef struct
  */
 void gram_sweep(GramSearch *search, const size_t *points, size_t count)
 {
-    unsigned char *const seen =
-        (unsigned char *)walk_memory(platform_cell_cleared(search->count + 1u, 1u, platform_place_g_program_owner, 0));
+    unsigned char *const seen = (unsigned char *)walk_memory(
+        platform_cell_cleared(search->count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     GramOpen *const open = (GramOpen *)walk_memory(
-        platform_cell_taken((count + 1u) * sizeof(GramOpen), platform_place_g_program_owner, 0));
+        platform_cell_taken((count + 1u) * sizeof(GramOpen), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t open_count = 0u;
     for (size_t at = 0u; at < count; at += 1u)
     {
@@ -211,8 +215,11 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
 {
     size_t found_count = 0u;
     size_t found_capacity = 16u;
+    // The brackets last past this call until the caller gives them back. No call below the caller holds that life:
+    // the persistent tier
     *found = (GramBracket *)walk_memory(
-        platform_cell_taken(found_capacity * sizeof(GramBracket), platform_place_g_program_owner, 0));
+        platform_cell_taken(found_capacity * sizeof(GramBracket), platform_place_g_program_owner,
+                            PLATFORM_TIER_PERSISTENT));
     DecimalPair *cells = NULL;
     size_t cell_count = 0u;
     DecimalPair low;
@@ -227,7 +234,8 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
         const DecimalPair high = pair_below(&reach, height) ? reach : *height;
         const size_t asked_count = cell_count + (top ? 1u : 0u);
         DecimalPair *const asked = (DecimalPair *)walk_memory(
-            platform_cell_taken((2u * asked_count + 2u) * sizeof(DecimalPair), platform_place_g_program_owner, 0));
+            platform_cell_taken((2u * asked_count + 2u) * sizeof(DecimalPair), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = asked, .src = cells, .bytes = 2u * cell_count * sizeof(DecimalPair));
         if (top)
         {
@@ -237,7 +245,8 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
         platform_cell_released(cells, platform_place_g_program_owner);
         cells = NULL;
         size_t *const indices = (size_t *)walk_memory(
-            platform_cell_taken((2u * asked_count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
+            platform_cell_taken((2u * asked_count + 1u) * sizeof(size_t), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (size_t at = 0u; at < (2u * asked_count); at += 1u)
         {
             indices[at] = gram_intern(search, &asked[at]);
@@ -245,7 +254,8 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
         gram_sweep(search, indices, 2u * asked_count);
         size_t next_cells = 0u;
         cells = (DecimalPair *)walk_memory(
-            platform_cell_taken((4u * asked_count + 2u) * sizeof(DecimalPair), platform_place_g_program_owner, 0));
+            platform_cell_taken((4u * asked_count + 2u) * sizeof(DecimalPair), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         embed_i64 last = 0;
         for (size_t cell = 0u; cell < asked_count; cell += 1u)
         {
@@ -260,7 +270,8 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
                     found_capacity *= 2u;
                     *found = (GramBracket *)walk_memory(
                         platform_cell_grown(*found, (found_capacity / 2u) * sizeof(GramBracket),
-                                            found_capacity * sizeof(GramBracket), platform_place_g_program_owner, 0));
+                                            found_capacity * sizeof(GramBracket), platform_place_g_program_owner,
+                                            PLATFORM_TIER_PERSISTENT));
                 }
                 (*found)[found_count].low = asked[2u * cell];
                 (*found)[found_count].high = asked[(2u * cell) + 1u];
@@ -326,8 +337,8 @@ size_t gram_walk(GramSearch *search, const DecimalPair *height, GramBracket **fo
  */
 void gram_cut(GramSearch *search, GramBracket *brackets, size_t count)
 {
-    size_t *const mids =
-        (size_t *)walk_memory(platform_cell_cleared(count + 1u, sizeof(size_t), platform_place_g_program_owner, 0));
+    size_t *const mids = (size_t *)walk_memory(
+        platform_cell_cleared(count + 1u, sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < count; at += 1u)
     {
         DecimalPair centre;

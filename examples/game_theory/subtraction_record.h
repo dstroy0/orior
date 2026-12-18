@@ -251,12 +251,15 @@ static inline int subtraction_open(SimResults *results, SubtractionGames *set, c
             results,
             !platform_device_room_taken(set->room * 4ULL * 4ULL, platform_place_g_program_owner, 1, (void **)&set->out),
             "out");
-    set->host_index =
-        (unsigned int *)platform_cell_taken((size_t)(set->room * 3ULL * 4ULL), platform_place_g_program_owner, 0);
-    set->sums =
-        (unsigned int *)platform_cell_taken((size_t)((games + 1ULL) * 2ULL * 4ULL), platform_place_g_program_owner, 0);
-    unsigned int *const places =
-        (unsigned int *)platform_cell_taken((size_t)(positions * 4ULL), platform_place_g_program_owner, 0);
+    // The index and the sums last past this call until subtraction_close. No call below the caller holds that life:
+    // the persistent tier
+    set->host_index = (unsigned int *)platform_cell_taken((size_t)(set->room * 3ULL * 4ULL),
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    set->sums = (unsigned int *)platform_cell_taken((size_t)((games + 1ULL) * 2ULL * 4ULL),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    unsigned int *const places = (unsigned int *)platform_cell_taken((size_t)(positions * 4ULL),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     ok = ok && (set->host_index != NULL) && (set->sums != NULL) && (places != NULL);
     for (unsigned int place = 0u; ok && (place < positions); place += 1u)
     {
@@ -322,7 +325,8 @@ static inline int subtraction_periods(SimResults *results, SubtractionGames *set
     const unsigned int length = set->positions;
     const unsigned long long records = (unsigned long long)length * games;
     unsigned int *const open =
-        (unsigned int *)platform_cell_taken((games + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (unsigned int *)platform_cell_taken((games + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                                            PLATFORM_TIER_TEMPORARY);
     int ok = open != NULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = periods, .bytes = games * sizeof(unsigned int), .val = 0);
     unsigned int settled = 0u;

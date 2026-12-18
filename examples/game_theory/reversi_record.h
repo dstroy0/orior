@@ -391,21 +391,23 @@ static inline int reversi_play(SimResults *results, const unsigned int *players,
                                                       platform_place_g_program_owner, 1, (void **)&counted),
                           "counts");
     unsigned int *const host = (unsigned int *)platform_cell_cleared(
-        (size_t)games * REVERSI_LIMBS, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)games * REVERSI_LIMBS, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_index = (unsigned int *)platform_cell_taken((size_t)games * 2u * sizeof(unsigned int),
-                                                                         platform_place_g_program_owner, 0);
+                                                                         platform_place_g_program_owner,
+                                                                         PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_counted = (unsigned int *)platform_cell_taken((size_t)games * count.layout.out_limbs * 4u,
-                                                                           platform_place_g_program_owner, 0);
-    unsigned int *const host_choices =
-        (unsigned int *)platform_cell_cleared(games, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const passes =
-        (unsigned int *)platform_cell_cleared(games, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const which =
-        (unsigned int *)platform_cell_taken((size_t)games * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const bounds =
-        (unsigned int *)platform_cell_taken((size_t)games * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const draws =
-        (unsigned int *)platform_cell_taken((size_t)games * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                                                                           platform_place_g_program_owner,
+                                                                           PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_choices = (unsigned int *)platform_cell_cleared(
+        games, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const passes = (unsigned int *)platform_cell_cleared(
+        games, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const which = (unsigned int *)platform_cell_taken(
+        (size_t)games * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const bounds = (unsigned int *)platform_cell_taken(
+        (size_t)games * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const draws = (unsigned int *)platform_cell_taken(
+        (size_t)games * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (host != NULL) && (host_index != NULL) && (host_counted != NULL) && (host_choices != NULL) &&
          (passes != NULL) && (which != NULL) && (bounds != NULL) && (draws != NULL);
     // the opening: white on d4 and e5, black on e4 and d5, and black to move

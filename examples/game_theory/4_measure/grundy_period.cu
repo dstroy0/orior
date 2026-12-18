@@ -104,9 +104,9 @@ int program_main(int argc, char **argv)
         return sim_close(&results, "grundy period");
     }
     const unsigned int width = exact_record_bits_of(most);
-    // the move sets, in the order of itertools.combinations, each as a mask of its moves
-    unsigned int games = 0u;
-    unsigned int *masks = NULL;
+    // the move sets, in the order of itertools.combinations, each as a mask of its moves. The first pass counts the
+    // sets, and the masks then take their cell once at that count
+    unsigned int sets = 0u;
     for (unsigned int size = 1u; size <= most; size += 1u)
     {
         unsigned int chosen[32];
@@ -116,15 +116,25 @@ int program_main(int argc, char **argv)
         }
         do
         {
-            unsigned int *const grown = (unsigned int *)platform_cell_grown(masks, (size_t)games * sizeof(unsigned int),
-                                                                            (games + 1u) * sizeof(unsigned int),
-                                                                            platform_place_g_program_owner, 0);
-            if (grown == NULL)
-            {
-                platform_cell_released(masks, platform_place_g_program_owner);
-                return sim_close(&results, "grundy period");
-            }
-            masks = grown;
+            sets += 1u;
+        } while (grundy_next(chosen, size, largest));
+    }
+    unsigned int *const masks = (unsigned int *)platform_cell_taken(
+        ((size_t)sets + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (masks == NULL)
+    {
+        return sim_close(&results, "grundy period");
+    }
+    unsigned int games = 0u;
+    for (unsigned int size = 1u; size <= most; size += 1u)
+    {
+        unsigned int chosen[32];
+        for (unsigned int slot = 0u; slot < size; slot += 1u)
+        {
+            chosen[slot] = slot + 1u;
+        }
+        do
+        {
             masks[games] = 0u;
             for (unsigned int slot = 0u; slot < size; slot += 1u)
             {
@@ -165,12 +175,13 @@ int program_main(int argc, char **argv)
          sim_status_check(
              &results, !platform_device_filled(device.values, (unsigned char)(0), ((series_max * whole) + 1ULL) * 4ULL),
              "values cleared");
-    unsigned int *const host_index =
-        (unsigned int *)platform_cell_taken((size_t)(lag_lanes * 2ULL * 4ULL), platform_place_g_program_owner, 0);
-    unsigned int *const period =
-        (unsigned int *)platform_cell_cleared(games + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const host_index = (unsigned int *)platform_cell_taken(
+        (size_t)(lag_lanes * 2ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const period = (unsigned int *)platform_cell_cleared(
+        games + 1u, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const sums = (unsigned int *)platform_cell_taken(
-        (size_t)((series_max + 1ULL) * (GRUNDY_LAGS + 1ULL) * 2ULL * 4ULL), platform_place_g_program_owner, 0);
+        (size_t)((series_max + 1ULL) * (GRUNDY_LAGS + 1ULL) * 2ULL * 4ULL), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     // the Grundy sequence of every game and its exact period, on the record machine
     SubtractionGames heaps;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = sizeof(heaps), .val = 0);
@@ -210,8 +221,8 @@ int program_main(int argc, char **argv)
     // the rows that the widest window reads, and their shuffles at the seeds 0 to 11 by the twister of CPython
     const unsigned int widest = GRUNDY_WINDOWS[GRUNDY_WINDOW_COUNT - 1u];
     unsigned int rows = 0u;
-    unsigned int *const row_game =
-        (unsigned int *)platform_cell_taken((games + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const row_game = (unsigned int *)platform_cell_taken(
+        (games + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (row_game != NULL);
     for (unsigned int game = 0u; ok && (game < games); game += 1u)
     {
@@ -231,14 +242,14 @@ int program_main(int argc, char **argv)
         seeds[draw] = draw;
     }
     unsigned int *const orders = (unsigned int *)platform_cell_taken(
-        (size_t)(GRUNDY_DRAWS * whole * sizeof(unsigned int)), platform_place_g_program_owner, 0);
+        (size_t)(GRUNDY_DRAWS * whole * sizeof(unsigned int)), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TwisterSet twister;
     ok = ok && (orders != NULL) && twister_open(&results, &twister, seeds, GRUNDY_DRAWS) &&
          twister_shuffle(&results, &twister, GRUNDY_POSITIONS, orders);
     twister_close(&twister);
     // the twister of the host, as a second route: every order of the device equals its order
-    unsigned int *const order =
-        (unsigned int *)platform_cell_taken(whole * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const order = (unsigned int *)platform_cell_taken(
+        whole * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (order != NULL);
     unsigned long long mismatches = 0ULL;
     for (unsigned int draw = 0u; ok && (draw < GRUNDY_DRAWS); draw += 1u)
@@ -292,7 +303,8 @@ int program_main(int argc, char **argv)
     sim_check(&results, ok, "the gather writes every series and shuffle");
     // the lag sums of every series at lags 0 to 64
     DetectorLagSums *const lag_sums = (DetectorLagSums *)platform_cell_cleared(
-        (size_t)(series * (GRUNDY_LAGS + 1ULL)), sizeof(DetectorLagSums), platform_place_g_program_owner, 0);
+        (size_t)(series * (GRUNDY_LAGS + 1ULL)), sizeof(DetectorLagSums), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     ok = ok && (lag_sums != NULL);
     const DetectorSweep sweep = {&lag,        lag_steps,  device.values, series,     whole,
                                  GRUNDY_LAGS, host_index, device.index,  device.out, sums};
@@ -300,7 +312,8 @@ int program_main(int argc, char **argv)
     sim_check(&results, ok, "the lag program sweeps and sums every series on the device");
     // the detector at every window on every row in range, and its floor from the shuffles at the widest
     DetectorReading *const readings = (DetectorReading *)platform_cell_cleared(
-        (size_t)games * GRUNDY_WINDOW_COUNT, sizeof(DetectorReading), platform_place_g_program_owner, 0);
+        (size_t)games * GRUNDY_WINDOW_COUNT, sizeof(DetectorReading), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     ok = ok && (readings != NULL);
     unsigned long long undecided = 0ULL;
     if (ok)
@@ -346,12 +359,12 @@ int program_main(int argc, char **argv)
         }
         mmgr_line_put(line, text);
     }
-    GameInterval *const live =
-        (GameInterval *)platform_cell_cleared(rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, 0);
-    GameInterval *const floors =
-        (GameInterval *)platform_cell_cleared(rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, 0);
-    GameInterval *const ratios =
-        (GameInterval *)platform_cell_cleared(rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, 0);
+    GameInterval *const live = (GameInterval *)platform_cell_cleared(
+        rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    GameInterval *const floors = (GameInterval *)platform_cell_cleared(
+        rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    GameInterval *const ratios = (GameInterval *)platform_cell_cleared(
+        rows + 1u, sizeof(GameInterval), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (live != NULL) && (floors != NULL) && (ratios != NULL);
     unsigned long long ratio_count = 0ULL;
     unsigned long long uncleared = 0ULL;

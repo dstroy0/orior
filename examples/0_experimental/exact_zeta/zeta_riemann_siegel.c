@@ -53,9 +53,11 @@ void row_push(ZetaRow *row, const OriorExactInteger *value)
     if (row->count >= row->capacity)
     {
         row->capacity = (row->capacity == 0u) ? 16u : (row->capacity * 2u);
+        // The values last in the row until row_free. No call below the caller holds that life: the persistent tier
         row->values = (OriorExactInteger *)rs_memory(
             platform_cell_grown(row->values, row->count * sizeof(OriorExactInteger),
-                                row->capacity * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+                                row->capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                                PLATFORM_TIER_PERSISTENT));
     }
     row->values[row->count] = *value;
     row->count += 1u;
@@ -651,7 +653,9 @@ const ZetaRow *rs_d_row(embed_i64 n)
 {
     if (d_row_count == 0u)
     {
-        d_rows = (ZetaRow *)rs_memory(platform_cell_cleared(1u, sizeof(ZetaRow), platform_place_g_program_owner, 0));
+        // The rows last for the whole run in a static table, and nothing gives them back: the persistent tier
+        d_rows = (ZetaRow *)rs_memory(
+            platform_cell_cleared(1u, sizeof(ZetaRow), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
         OriorExactInteger one;
         z_set(&one, 1);
         row_push(&d_rows[0], &one);
@@ -662,7 +666,7 @@ const ZetaRow *rs_d_row(embed_i64 n)
         const embed_i64 m = (embed_i64)d_row_count - 1;
         d_rows = (ZetaRow *)rs_memory(platform_cell_grown(d_rows, d_row_count * sizeof(ZetaRow),
                                                           (d_row_count + 1u) * sizeof(ZetaRow),
-                                                          platform_place_g_program_owner, 0));
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
         ZetaRow *const row = &d_rows[d_row_count];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
         const ZetaRow *const before = &d_rows[d_row_count - 1u];
@@ -745,11 +749,12 @@ ZetaCurve *rs_curve(embed_i32 digits)
             return curves[at];
         }
     }
+    // The curves last for the whole run in a static table, and nothing gives them back: the persistent tier
     curves = (ZetaCurve **)rs_memory(platform_cell_grown(curves, curve_count * sizeof(ZetaCurve *),
                                                          (curve_count + 1u) * sizeof(ZetaCurve *),
-                                                         platform_place_g_program_owner, 0));
-    curves[curve_count] =
-        (ZetaCurve *)rs_memory(platform_cell_taken(sizeof(ZetaCurve), platform_place_g_program_owner, 0));
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    curves[curve_count] = (ZetaCurve *)rs_memory(
+        platform_cell_taken(sizeof(ZetaCurve), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     rs_curve_begin(curves[curve_count], digits);
     curve_count += 1u;
     return curves[curve_count - 1u];
@@ -883,9 +888,10 @@ const ZetaRow *rs_gamma(embed_i64 n, embed_i64 count, embed_i32 digits)
     if (gamma_count >= gamma_capacity)
     {
         gamma_capacity = (gamma_capacity == 0u) ? 64u : (gamma_capacity * 2u);
+        // The entries last for the whole run in a static table, and nothing gives them back: the persistent tier
         gammas = (GammaEntry *)rs_memory(platform_cell_grown(gammas, gamma_count * sizeof(GammaEntry),
                                                              gamma_capacity * sizeof(GammaEntry),
-                                                             platform_place_g_program_owner, 0));
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     }
     GammaEntry *const entry = &gammas[gamma_count];
     entry->n = n;

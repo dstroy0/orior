@@ -88,7 +88,8 @@ int ingest_run(SimResults *results, int count, char **arguments)
     EngineSetReport report;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &report, .bytes = sizeof(report), .val = 0);
     report.samples = ok ? (EngineSampleRecord *)platform_cell_cleared((size_t)members + 1u, sizeof(EngineSampleRecord),
-                                                                      platform_place_g_program_owner, 0)
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY)
                         : NULL;
     ok = ok && (report.samples != NULL);
     const EngineIngestRequest ingest = {path, set, names, members, NULL, 0u, &error, &report};

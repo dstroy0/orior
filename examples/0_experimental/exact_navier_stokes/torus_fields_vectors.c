@@ -210,8 +210,11 @@ void modes_of(const TorusVector *vector, ModeList *list)
     {
         total += vector->axis[axis].count;
     }
+    // The modes last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     list->modes = (total > 0u) ? (embed_i32(*)[TORUS_AXES])ring_memory(platform_cell_taken(
-                                     total * sizeof(*list->modes), platform_place_g_program_owner, 0))
+                                     total * sizeof(*list->modes), platform_place_g_program_owner,
+                                     PLATFORM_TIER_PERSISTENT))
                                : NULL;
     size_t made = 0u;
     for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)

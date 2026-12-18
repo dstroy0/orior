@@ -66,20 +66,24 @@ static int rank_leaf_read(const char *path, unsigned int group, long long leaf, 
     s_load_leaf = s_footer.leaf[leaf].path;
     s_load_reason = ok ? "" : "the footer gives the leaf no bound";
     column->row_start = ok ? (unsigned long long *)platform_cell_taken((size_t)(column->row_start_room * 8ULL) + 8u,
-                                                                       platform_place_g_program_owner, 1)
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY)
                            : NULL;
     column->value_bytes = ok ? (unsigned char *)platform_cell_taken((size_t)column->value_bytes_room + 8u,
-                                                                    platform_place_g_program_owner, 1)
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY)
                              : NULL;
     column->value_offset = ok ? (unsigned long long *)platform_cell_taken(
-                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner, 1)
+                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner,
+                                    PLATFORM_TIER_TEMPORARY)
                               : NULL;
     column->value_length = ok ? (unsigned long long *)platform_cell_taken(
-                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner, 1)
+                                    (size_t)(column->value_offset_room * 8ULL) + 8u, platform_place_g_program_owner,
+                                    PLATFORM_TIER_TEMPORARY)
                               : NULL;
-    column->scratch =
-        ok ? (unsigned char *)platform_cell_taken((size_t)column->scratch_room + 8u, platform_place_g_program_owner, 1)
-           : NULL;
+    column->scratch = ok ? (unsigned char *)platform_cell_taken((size_t)column->scratch_room + 8u,
+                                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                         : NULL;
     const int taken = ok && (column->row_start != NULL) && (column->value_bytes != NULL) &&
                       (column->value_offset != NULL) && (column->value_length != NULL) && (column->scratch != NULL);
     s_load_reason = (ok && !taken) ? "the pool refused a cell of the leaf" : s_load_reason;

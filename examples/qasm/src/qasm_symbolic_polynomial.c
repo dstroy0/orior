@@ -72,9 +72,11 @@ long qasm_polynomial_alloc(long long low, unsigned long long count, QasmPolynomi
     {
         return 0L;
     }
-    // the count is within the exponent bound, below 2^31. It fits in a size_t
-    QasmNumber *const coefficients =
-        (QasmNumber *)platform_cell_taken((size_t)count * sizeof(QasmNumber), platform_place_g_program_owner, 0);
+    // The count is within the exponent bound, below 2^31. It fits in a size_t. The coefficients last past this call
+    // with the polynomial, until the caller gives it back. No call below the caller holds that life: the persistent
+    // tier
+    QasmNumber *const coefficients = (QasmNumber *)platform_cell_taken(
+        (size_t)count * sizeof(QasmNumber), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (QASM_CHECK(coefficients != NULL, polynomial, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;

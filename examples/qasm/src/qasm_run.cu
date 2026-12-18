@@ -144,7 +144,8 @@ static int qasm_probabilities(QasmSpace *space, const QasmProgram *program, Qasm
     }
     const unsigned long long chunk = (lanes < QASM_CHUNK_LANES) ? lanes : QASM_CHUNK_LANES;
     unsigned int *const staging = (unsigned int *)platform_cell_taken((size_t)(chunk * limbs * sizeof(unsigned int)),
-                                                                      platform_place_g_program_owner, 0);
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     if (!QASM_CHECK(staging != NULL, space, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -175,7 +176,7 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     const QasmCircuit *const circuit = request->circuit;
     if (!QASM_CHECK((outcome != NULL) && (circuit != NULL) && (circuit->qubits != 0u) &&
                         (circuit->qubits <= QASM_QUBITS_MAX) && (circuit->measured != 0u) &&
-                        ((circuit->gate_count == 0u) || (circuit->gates != NULL)),
+                        (circuit->gates.count == circuit->gate_count),
                     request, error, ENGINE_ERROR_REQUEST))
     {
         return QASM_ERROR;
@@ -195,7 +196,11 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     ok = ok && qasm_space_reserve(&space, circuit, on_host, error);
     for (unsigned int gate = 0u; ok && (gate < circuit->gate_count); gate += 1u)
     {
-        ok = qasm_sweep(&space, programs, &circuit->gates[gate], error);
+        // the gate copied out of its movable cell, which a move of the pool can move
+        QasmGate applied;
+        ok = QASM_CHECK(platform_array_read(&circuit->gates, gate, &applied) != 0, circuit, error,
+                        ENGINE_ERROR_RESOURCE) &&
+             qasm_sweep(&space, programs, &applied, error);
     }
     if (ok && (on_host == 0))
     {
@@ -233,7 +238,7 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
     if (ok && (results.full == 0))
     {
         results.bins = (QasmWide *)platform_cell_cleared((size_t)(1ULL << results.measured_count), sizeof(QasmWide),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = QASM_CHECK(results.bins != NULL, &results, error, ENGINE_ERROR_RESOURCE);
     }
     ok = ok && qasm_probabilities(&space, &programs[QASM_PROGRAM_PROBABILITY], &results, error);
@@ -282,7 +287,7 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     }
     *job = NULL;
     // The declaration sizes the pool of the device, and the call takes the pool before the job requests. The daemon
-    // measures it with the process, so the process holds all that the run needs as it requests
+    // measures it with the process. The process thus holds all that the run needs as it requests
     if (!QASM_CHECK(platform_device_pool_declared(declared) && platform_device_storage_taken(), &declared, error,
                     ENGINE_ERROR_RESOURCE))
     {
@@ -306,7 +311,7 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
 #if defined(_WIN32)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &submit.luid, .src = properties.luid, .bytes = sizeof(submit.luid));
 #endif
-    // the process already holds its pool, so the run asks for no bytes past what the daemon measures
+    // the process already holds its pool. The run asks for no bytes past what the daemon measures
     submit.declared = 0ULL;
     submit.grace_microseconds = QASM_JOB_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = QASM_JOB_SWEEP_MICROSECONDS;
@@ -319,7 +324,10 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
         engine_error_frame(error);
         return QASM_ERROR;
     }
-    QasmJob *const new_job = (QasmJob *)platform_cell_cleared(1u, sizeof(QasmJob), platform_place_g_program_owner, 0);
+    // The job lasts past this call until qasm_job_release. No call below the caller holds that life: the persistent
+    // tier
+    QasmJob *const new_job = (QasmJob *)platform_cell_cleared(1u, sizeof(QasmJob), platform_place_g_program_owner,
+                                                              PLATFORM_TIER_PERSISTENT);
     if (!QASM_CHECK(new_job != NULL, job, error, ENGINE_ERROR_RESOURCE))
     {
         TesseraTicket released;
@@ -357,7 +365,8 @@ long qasm_job_release(QasmJob *job, EngineError *error)
         mmgr_line_put(&engine_note.line, "tessera: released, peak ");
         mmgr_line_decimal(&engine_note.line, ticket.last_peak, 1u);
         mmgr_line_put(&engine_note.line, " bytes");
-        mmgr_line_put(&engine_note.line, (ticket.last_peak > job->declared) ? ", more than it held as it requested" : "");
+        mmgr_line_put(&engine_note.line,
+                      (ticket.last_peak > job->declared) ? ", more than it held as it requested" : "");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }

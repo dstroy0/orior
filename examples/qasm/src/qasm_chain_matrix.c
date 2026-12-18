@@ -41,9 +41,10 @@ long qasm_matrix_alloc(const QasmField *field, unsigned int rows, unsigned int c
     matrix->field = field;
     matrix->rows = rows;
     matrix->columns = columns;
-    // an empty matrix still contains one zero-byte element. Its storage is never a zero-byte allocation
+    // An empty matrix still contains one zero-byte element. Its storage is never a zero-byte allocation. The elements
+    // last past this call until qasm_matrix_release. No call below the caller holds that life: the persistent tier
     matrix->elements = (unsigned char *)platform_cell_cleared((count > 0u) ? count : 1u, field->element_bytes,
-                                                              platform_place_g_program_owner, 0);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (QASM_CHECK(matrix->elements != NULL, matrix, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
@@ -188,9 +189,10 @@ long qasm_matrix_factor(const QasmMatrix *matrix, QasmMatrix *pivot_columns, Qas
     const unsigned int width = matrix->columns;
     QasmMatrix rows = QASM_MATRIX_EMPTY;
     unsigned int *const pivots = (unsigned int *)platform_cell_taken(((width > 0u) ? width : 1u) * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     unsigned char *const swap_row = (unsigned char *)platform_cell_taken(
-        ((width > 0u) ? width : 1u) * field->element_bytes, platform_place_g_program_owner, 0);
+        ((width > 0u) ? width : 1u) * field->element_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     long status = (QASM_CHECK((pivots != NULL) && (swap_row != NULL), matrix, error, ENGINE_ERROR_RESOURCE) != 0)
                       ? qasm_matrix_copy(matrix, &rows, error)
                       : QASM_ERROR;
@@ -263,8 +265,10 @@ long qasm_chain_alloc(QasmChain *chain, const QasmField *field, unsigned int sit
         return QASM_ERROR;
     }
     // the sites widen to size_t exactly
-    QasmMatrix *const tensors =
-        (QasmMatrix *)platform_cell_cleared(2u * (size_t)sites, sizeof(QasmMatrix), platform_place_g_program_owner, 0);
+    // The tensors last past this call until qasm_chain_release. No call below the caller holds that life: the
+    // persistent tier
+    QasmMatrix *const tensors = (QasmMatrix *)platform_cell_cleared(
+        2u * (size_t)sites, sizeof(QasmMatrix), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (QASM_CHECK(tensors != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;

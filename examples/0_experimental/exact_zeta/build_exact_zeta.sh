@@ -72,6 +72,10 @@ if [ "$STACK" -gt 0 ]; then
 fi
 "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra -DORIOR_EXACT_LIMBS="$LIMBS" "${DIGITS[@]}" "${EXACT_TYPES_FLAGS[@]}" \
     -o "$OUT/$PROGRAM" "$HERE/$PROGRAM.c" "${SOURCES[@]}" "${LINK[@]}" "${EXACT_TYPES_LIBRARIES[@]}" -lm || exit 1
+if [ "${BUILD_ONLY:-0}" = "1" ]; then
+    echo "  built $OUT/$PROGRAM"
+    exit 0
+fi
 # The programs read and write paths from the top of the tree.
 cd "$TOP" || exit 1
 "$OUT/$PROGRAM" "$@"

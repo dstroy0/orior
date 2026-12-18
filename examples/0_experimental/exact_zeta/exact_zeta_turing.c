@@ -433,7 +433,7 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, emb
     size_t row_count = 0u;
     size_t capacity = 1024u;
     ListedRow *rows = (ListedRow *)machine_memory(
-        platform_cell_taken(capacity * sizeof(ListedRow), platform_place_g_program_owner, 0));
+        platform_cell_taken(capacity * sizeof(ListedRow), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     static char line[1 << 16];
     while (platform_file_text_read(line, (int)sizeof(line), handle) != NULL)
     {
@@ -474,7 +474,8 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, emb
             capacity *= 2u;
             rows = (ListedRow *)machine_memory(platform_cell_grown(rows, (capacity / 2u) * sizeof(ListedRow),
                                                                    capacity * sizeof(ListedRow),
-                                                                   platform_place_g_program_owner, 0));
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY));
         }
         OriorExactInteger flag;
         z_set(&rows[row_count].sign, signed_hex(words[0]));
@@ -487,10 +488,13 @@ static size_t flagged_spans(const TuringCell *cell, int check, Span **spans, emb
         row_count += 1u;
     }
     (void)platform_file_close(handle);
-    *spans =
-        (Span *)machine_memory(platform_cell_cleared(row_count + 1u, sizeof(Span), platform_place_g_program_owner, 0));
-    *counters = (embed_i64 *)machine_memory(
-        platform_cell_cleared(row_count + 1u, sizeof(embed_i64), platform_place_g_program_owner, 0));
+    // The spans and the counters last past this call until fetch gives them back. No call below the caller holds that
+    // life: the persistent tier
+    *spans = (Span *)machine_memory(
+        platform_cell_cleared(row_count + 1u, sizeof(Span), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    *counters = (embed_i64 *)machine_memory(platform_cell_cleared(row_count + 1u, sizeof(embed_i64),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT));
     size_t found = 0u;
     embed_i64 previous = -1;
     for (embed_i64 j = cell->first; j < (embed_i64)row_count; j += 1)
@@ -589,7 +593,8 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
     embed_i64 added = 0;
     embed_i64 failed = 0;
     Span *open =
-        (Span *)machine_memory(platform_cell_taken((count + 1u) * sizeof(Span), platform_place_g_program_owner, 0));
+        (Span *)machine_memory(platform_cell_taken((count + 1u) * sizeof(Span), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open, .src = spans, .bytes = count * sizeof(Span));
     size_t open_count = count;
     embed_i64 p = cell->p;
@@ -603,11 +608,12 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
             total += (size_t)(((open[at].b - open[at].a) << REFINE_BITS) + 1);
         }
         embed_i64 *const js = (embed_i64 *)machine_memory(
-            platform_cell_taken((total + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
-        size_t *const lows = (size_t *)machine_memory(
-            platform_cell_taken((open_count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
-        size_t *const highs = (size_t *)machine_memory(
-            platform_cell_taken((open_count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
+            platform_cell_taken((total + 1u) * sizeof(embed_i64), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
+        size_t *const lows = (size_t *)machine_memory(platform_cell_taken(
+            (open_count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        size_t *const highs = (size_t *)machine_memory(platform_cell_taken(
+            (open_count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         size_t filled = 0u;
         for (size_t at = 0u; at < open_count; at += 1u)
         {
@@ -620,12 +626,14 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
             highs[at] = filled;
         }
         TuringPoint *const rows = (TuringPoint *)machine_memory(
-            platform_cell_cleared(total + 1u, sizeof(TuringPoint), platform_place_g_program_owner, 0));
+            platform_cell_cleared(total + 1u, sizeof(TuringPoint), platform_place_g_program_owner,
+                                  PLATFORM_TIER_TEMPORARY));
         failed += turing_run_points(binary, constants, cell->nu, p, js, total, 0, rows);
         // The count of listed points fits a machine integer.
         listed += (embed_i64)total;
         Span *const opened =
-            (Span *)machine_memory(platform_cell_taken((total + 1u) * sizeof(Span), platform_place_g_program_owner, 0));
+            (Span *)machine_memory(platform_cell_taken((total + 1u) * sizeof(Span), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY));
         size_t opened_count = 0u;
         for (size_t at = 0u; at < open_count; at += 1u)
         {
@@ -633,7 +641,8 @@ static void refine(const char *binary, const TuringConstants *constants, TuringC
             const size_t length = highs[at] - lows[at];
             // The coarser run already certified the ends of the span.
             ListedRow *const run = (ListedRow *)machine_memory(
-                platform_cell_taken((length + 1u) * sizeof(ListedRow), platform_place_g_program_owner, 0));
+                platform_cell_taken((length + 1u) * sizeof(ListedRow), platform_place_g_program_owner,
+                                    PLATFORM_TIER_TEMPORARY));
             OriorExactInteger lifted;
             OriorExactInteger power;
             z_two_to(REFINE_BITS, &power);
@@ -983,7 +992,8 @@ static int main_em(const char *binary, embed_i64 first, embed_i64 last, embed_i6
     TuringConstants constants;
     turing_constants(&constants);
     TuringCell *const above_cells =
-        (TuringCell *)machine_memory(platform_cell_cleared(3u, sizeof(TuringCell), platform_place_g_program_owner, 0));
+        (TuringCell *)machine_memory(platform_cell_cleared(3u, sizeof(TuringCell), platform_place_g_program_owner,
+                                                           PLATFORM_TIER_TEMPORARY));
     OriorExactInteger bound;
     for (embed_i64 at = 0; at < 3; at += 1)
     {
@@ -1013,10 +1023,10 @@ static int main_em(const char *binary, embed_i64 first, embed_i64 last, embed_i6
         platform_line_out_ended();
     }
     platform_line_flushed();
-    TuringCell *const cells = (TuringCell *)machine_memory(
-        platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, 0));
-    embed_i64 *const levels = (embed_i64 *)machine_memory(
-        platform_cell_cleared((size_t)last + 2u, sizeof(embed_i64), platform_place_g_program_owner, 0));
+    TuringCell *const cells = (TuringCell *)machine_memory(platform_cell_cleared(
+        (size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const levels = (embed_i64 *)machine_memory(platform_cell_cleared(
+        (size_t)last + 2u, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         turing_run_cell(binary, &constants, nu, turing_lattice(nu, rate), TURING_EM, 0, 0, &cells[nu], &bound);
@@ -1173,10 +1183,11 @@ static int main_machine(const char *binary, embed_i64 first, embed_i64 last, emb
     machine.method = method;
     machine.check = check;
     machine.control = (rate == 0) ? &control_state : NULL;
-    machine.cells = (TuringCell *)machine_memory(
-        platform_cell_cleared((size_t)last + 3u, sizeof(TuringCell), platform_place_g_program_owner, 0));
-    machine.present =
-        (int *)machine_memory(platform_cell_cleared((size_t)last + 3u, sizeof(int), platform_place_g_program_owner, 0));
+    machine.cells = (TuringCell *)machine_memory(platform_cell_cleared(
+        (size_t)last + 3u, sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    machine.present = (int *)machine_memory(platform_cell_cleared((size_t)last + 3u, sizeof(int),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_TEMPORARY));
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
         const embed_i64 p =
@@ -1268,7 +1279,8 @@ static int main_machine(const char *binary, embed_i64 first, embed_i64 last, emb
         platform_line_flushed();
     }
     embed_i64(*const window)[2] = (embed_i64(*)[2])machine_memory(
-        platform_cell_cleared((size_t)last + 3u, sizeof(embed_i64[2]), platform_place_g_program_owner, 0));
+        platform_cell_cleared((size_t)last + 3u, sizeof(embed_i64[2]), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     embed_i64 count = 0;
     for (embed_i64 round = 0; round <= TURING_ROUNDS; round += 1)
     {
@@ -1326,7 +1338,7 @@ static int main_machine(const char *binary, embed_i64 first, embed_i64 last, emb
             break;
         }
         unsigned char *const coarse = (unsigned char *)machine_memory(
-            platform_cell_cleared((size_t)last + 3u, 1u, platform_place_g_program_owner, 0));
+            platform_cell_cleared((size_t)last + 3u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (size_t at = 0u; at < short_count; at += 1u)
         {
             coarse[short_list[at]] = 1u;

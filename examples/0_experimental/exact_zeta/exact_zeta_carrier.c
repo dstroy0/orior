@@ -223,8 +223,8 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
 {
     // The bits of a lattice are small.
     const embed_i64 p = (embed_i64)arith_ceil(arith_log2(16.0 * turing_rises(nu)));
-    TuringCell *const cell =
-        (TuringCell *)carrier_memory(platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner, 0));
+    TuringCell *const cell = (TuringCell *)carrier_memory(
+        platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger bound;
     turing_run_cell(binary, constants, nu, p, TURING_TRANSFORM, 0, 3, cell, &bound);
     PlatformFile *const handle = platform_file_open(cell->path, "r");
@@ -233,10 +233,12 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
         zeta_stop("the listing of the cell is gone");
     }
     size_t capacity = 1024u;
-    listing->ws = (OriorExactInteger(*)[2])carrier_memory(
-        platform_cell_taken(capacity * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, 0));
-    listing->lows = (OriorExactInteger *)carrier_memory(
-        platform_cell_taken(capacity * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+    // The listing lasts past this call until program_main gives it back. No call below the caller holds that life:
+    // the persistent tier
+    listing->ws = (OriorExactInteger(*)[2])carrier_memory(platform_cell_taken(
+        capacity * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    listing->lows = (OriorExactInteger *)carrier_memory(platform_cell_taken(
+        capacity * sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     listing->count = 0u;
     static char line[1 << 16];
     while (platform_file_text_read(line, sizeof(line), handle) != NULL)
@@ -277,10 +279,12 @@ static void listed(const char *binary, const TuringConstants *constants, embed_i
             capacity *= 2u;
             listing->ws = (OriorExactInteger(*)[2])carrier_memory(
                 platform_cell_grown(listing->ws, (capacity / 2u) * sizeof(OriorExactInteger[2]),
-                                    capacity * sizeof(OriorExactInteger[2]), platform_place_g_program_owner, 0));
+                                    capacity * sizeof(OriorExactInteger[2]), platform_place_g_program_owner,
+                                    PLATFORM_TIER_PERSISTENT));
             listing->lows = (OriorExactInteger *)carrier_memory(
                 platform_cell_grown(listing->lows, (capacity / 2u) * sizeof(OriorExactInteger),
-                                    capacity * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+                                    capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
+                                    PLATFORM_TIER_PERSISTENT));
         }
         turing_parse_hex(words[3], &listing->ws[listing->count][0]);
         turing_parse_hex(words[4], &listing->ws[listing->count][1]);
@@ -319,8 +323,10 @@ static void carrier_begin(Carrier *carrier, int which, double rate, const ZetaRa
     carrier->den = exact->under;
     // The count of marks is small, and a double holds it.
     carrier->count = ((size_t)((double)span * rate) * 2u) + 8u;
+    // The characters last past this call until program_main gives them back. No call below the caller holds that
+    // life: the persistent tier
     carrier->characters = (unsigned char *)carrier_memory(
-        platform_cell_cleared(carrier->count + 1u, 1u, platform_place_g_program_owner, 0));
+        platform_cell_cleared(carrier->count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (size_t k = 0u; k < carrier->count; k += 1u)
     {
         if (carrier->n != 0)
@@ -687,12 +693,12 @@ int program_main(int argument_count, char **arguments)
         {
             Carrier carrier;
             carrier_begin(&carrier, which, rate, &exact_rate, span);
-            size_t *const idx = (size_t *)carrier_memory(
-                platform_cell_taken((carrier.count + 2u) * sizeof(size_t), platform_place_g_program_owner, 0));
-            size_t *const drawn = (size_t *)carrier_memory(
-                platform_cell_taken((carrier.count + 2u) * sizeof(size_t), platform_place_g_program_owner, 0));
+            size_t *const idx = (size_t *)carrier_memory(platform_cell_taken(
+                (carrier.count + 2u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+            size_t *const drawn = (size_t *)carrier_memory(platform_cell_taken(
+                (carrier.count + 2u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
             unsigned char *const characters = (unsigned char *)carrier_memory(
-                platform_cell_taken(carrier.count + 1u, platform_place_g_program_owner, 0));
+                platform_cell_taken(carrier.count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
             ZetaRational zero;
             rational_small(0, 1, &zero);
             const size_t idx_count = carrier_points(&carrier, &listing, carrier.characters, &zero, idx);

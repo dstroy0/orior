@@ -212,8 +212,7 @@ examples/cell_tracking/src/run_cfg/cell_tracking_run_cfg.cu	15
 examples/cell_tracking/src/scan/cell_tracking_scan.cu	5
 examples/cell_tracking/src/scan/drift.cu	1
 examples/cell_tracking/src/scan/drift.h	1
-examples/cell_tracking/src/score_sample/score_sample.cu	2
-examples/cell_tracking/src/slide/slide_score.cu	3
+examples/cell_tracking/src/slide/slide_score.cu	2
 examples/cell_tracking/src/sort/sort.h	14
 examples/cell_tracking/src/sort/sort_link.cu	32
 examples/cell_tracking/src/track_driver/track_driver.cu	12
@@ -335,7 +334,7 @@ examples/navier_stokes/src/jet_rule/jet_rule.cu	2
 examples/navier_stokes/src/jet_rule/jet_rule.h	11
 examples/navier_stokes/src/matching_rule/matching_rule.cu	9
 examples/navier_stokes/src/record/navier_stokes_record.cu	1
-examples/navier_stokes/src/record/record.h	8
+examples/navier_stokes/src/record/navier_stokes_record.h	8
 examples/navier_stokes/src/series_rule/series_rule.cu	1
 examples/navier_stokes/src/series_rule/series_rule.h	12
 examples/particle_physics/1_represent/an_atom_as_exact_shells.py	12
@@ -394,7 +393,7 @@ examples/qasm/src/qasm_number.h	6
 examples/qasm/src/qasm_pi.h	2
 examples/qasm/src/qasm_read.c	1
 examples/qasm/src/qasm_self_internal.h	8
-examples/qasm/src/qasm_self_program.cu	10
+examples/qasm/src/qasm_self_program.cu	8
 examples/qasm/src/qasm_self_run.cu	5
 examples/qasm/src/qasm_simulators.h	8
 examples/qasm/src/qasm_symbolic_function.c	2

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// navier_stokes_record.cu: a run's record (record.h)
+// navier_stokes_record.cu: a run's record (navier_stokes_record.h)
 #include "../../../../includes/platform/platform.h"
-#include "record.h"
+#include "navier_stokes_record.h"
 
 #include "verba_scribo/verba_linea.h"
 

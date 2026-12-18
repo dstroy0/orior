@@ -3,6 +3,7 @@
 // qasm_self_program.cu: the self program built
 #include "../../../includes/platform/platform.h"
 #include "embed_types.h"
+#include "memoria_operor/memoria_operor.h"
 #include "qasm_self_internal.h"
 
 // Part p of e x, for an entry e and an amplitude x, is the sum over x's parts q of e's part qasm_self_entry_part[p][q]
@@ -34,30 +35,24 @@ QasmRational *qasm_self_part_at(QasmNumber *value, unsigned int part)
 unsigned int qasm_self_step(QasmSelfSteps *list, EngineRecordOperation operation, unsigned int left, unsigned int right,
                             unsigned int member)
 {
-    if ((list->spent == 0) && (list->count == list->capacity))
+    // A count at the top of an unsigned int cannot take one step more, and errors as a list that cannot grow
+    if ((list->spent != 0) || (list->count == ~0u))
     {
-        const unsigned int wanted = (list->capacity == 0u) ? 1024u : (list->capacity * 2u);
-        // a doubling that wraps requests less than it has, and errors as a list that cannot grow. The count is
-        // widened to size_t, which represents any unsigned int
-        EngineRecordStep *const grown =
-            (wanted > list->capacity)
-                ? (EngineRecordStep *)platform_cell_grown(
-                      list->steps, (size_t)list->capacity * sizeof(EngineRecordStep),
-                      (size_t)wanted * sizeof(EngineRecordStep), platform_place_g_program_owner, 0)
-                : NULL;
-        list->spent = (grown == NULL) ? 1 : 0;
-        list->steps = (grown != NULL) ? grown : list->steps;
-        list->capacity = (grown != NULL) ? wanted : list->capacity;
+        list->spent = 1;
+        return 0u;
     }
-    if (list->spent != 0)
+    EngineRecordStep made;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &made, .bytes = sizeof(made), .val = 0);
+    made.operation = operation;
+    made.left = left;
+    made.right = right;
+    made.member = member;
+    if (platform_array_appended(&list->steps, &made) == 0)
     {
+        list->spent = 1;
         return 0u;
     }
     const unsigned int step = list->count;
-    list->steps[step].operation = operation;
-    list->steps[step].left = left;
-    list->steps[step].right = right;
-    list->steps[step].member = member;
     list->count += 1u;
     return step;
 }

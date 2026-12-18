@@ -834,13 +834,15 @@ CASMI_ALWAYS_INLINE long long parquet_footer_decode(const CasmiParquetFooterRead
     {
         return ENGINE_BYTES_ERROR;
     }
-    unsigned char *const footer_text = platform_cell_taken(footer_bytes, platform_place_g_program_owner, 0);
+    unsigned char *const footer_text =
+        platform_cell_taken(footer_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (footer_text == NULL)
     {
         return ENGINE_BYTES_ERROR;
     }
     // The footer is decoded into a local copy first; a refusal leaves the caller's footer untouched.
-    CasmiParquetFooter *const decoded = platform_cell_taken(sizeof(*decoded), platform_place_g_program_owner, 0);
+    CasmiParquetFooter *const decoded =
+        platform_cell_taken(sizeof(*decoded), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const ParquetFileRange footer_range = {args->path, file_size - CASMI_PARQUET_TRAILER_BYTES - footer_bytes,
                                            footer_bytes, footer_text};
     ParquetCursor cursor = {footer_text, footer_bytes, 0ULL, 0u};

@@ -480,8 +480,10 @@ static void run_device(const char *binary, int r_bits, int u_bits, SphericalRun 
     embed_i64 offsets[3];
     embed_i64 widths[3];
     size_t place_count = 0u;
-    run->values = (OriorExactInteger(*)[3])spherical_memory(
-        platform_cell_cleared(run->lanes + 1u, sizeof(OriorExactInteger[3]), platform_place_g_program_owner, 0));
+    // The values last past this call until program_main gives them back. No call below the caller holds that life:
+    // the persistent tier
+    run->values = (OriorExactInteger(*)[3])spherical_memory(platform_cell_cleared(
+        run->lanes + 1u, sizeof(OriorExactInteger[3]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     size_t row = 0u;
     run->host = 0;
     run->steps[0] = '\0';

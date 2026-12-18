@@ -350,7 +350,8 @@ static int spherical_read_constant(PlatformFile *in, SphericalConstant *constant
     // the magnitude, a cell of the persistent tier at the count the input gives: the program reads it once and keeps it
     constant->limbs = read ? (unsigned int)limbs : 0u;
     constant->magnitude = (unsigned int *)platform_cell_cleared(
-        (constant->limbs != 0u) ? constant->limbs : 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (constant->limbs != 0u) ? constant->limbs : 1u, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     read =
         read && (constant->magnitude != NULL) &&
         (platform_file_read_items(constant->magnitude, sizeof(unsigned int), constant->limbs, in) == constant->limbs);
@@ -371,7 +372,8 @@ static void spherical_put(unsigned int *record, unsigned int offset, unsigned in
     // the value's words, a cell of the temporary tier at the width the field takes, that the call gives back
     const unsigned int words = (bits + 31u) / 32u + 1u;
     unsigned int *const word =
-        (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int), platform_place_g_program_owner, 1);
+        (unsigned int *)platform_cell_cleared(words, sizeof(unsigned int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     if (word == NULL)
     {
         return;
@@ -438,10 +440,12 @@ static int spherical_sweep(SimResults *job, SphericalStage *stage, unsigned long
     // the records and the host's records, cells of the temporary tier, each 0 before it fills
     stage->record_count = ok ? (lanes * out_limbs) : 0ULL;
     stage->records = (unsigned int *)platform_cell_cleared((stage->record_count != 0ULL) ? stage->record_count : 1ULL,
-                                                           sizeof(unsigned int), platform_place_g_program_owner, 1);
+                                                           sizeof(unsigned int), platform_place_g_program_owner,
+                                                           PLATFORM_TIER_TEMPORARY);
     unsigned int *const host_out =
         (unsigned int *)platform_cell_cleared(((checked * out_limbs) != 0ULL) ? (checked * out_limbs) : 1ULL,
-                                              sizeof(unsigned int), platform_place_g_program_owner, 1);
+                                              sizeof(unsigned int), platform_place_g_program_owner,
+                                              PLATFORM_TIER_TEMPORARY);
     ok = ok && (stage->records != NULL) && (host_out != NULL) &&
          (platform_device_crossed_out(stage->records, device_out, stage->record_count * sizeof(unsigned int)));
     const CycleRecordHostRequest host = {
@@ -491,7 +495,8 @@ int program_main(int count, char **arguments)
     // them to its end
     const unsigned int constant_count = read ? (3u + artanh_terms + cos_terms) : 0u;
     SphericalConstant *const constants = (SphericalConstant *)platform_cell_cleared(
-        (constant_count != 0u) ? constant_count : 1u, sizeof(SphericalConstant), platform_place_g_program_owner, 0);
+        (constant_count != 0u) ? constant_count : 1u, sizeof(SphericalConstant), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     read = read && (constants != NULL);
     for (unsigned int k = 0u; read && (k < constant_count); k += 1u)
     {
@@ -535,11 +540,14 @@ int program_main(int count, char **arguments)
     program->room = program->count;
     program->field_room = program->field_count;
     program->steps = (EngineRecordStep *)platform_cell_taken(
-        (unsigned long long)program->room * sizeof(EngineRecordStep), platform_place_g_program_owner, 0);
+        (unsigned long long)program->room * sizeof(EngineRecordStep), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     program->field_bits = (unsigned int *)platform_cell_taken(
-        (unsigned long long)program->field_room * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (unsigned long long)program->field_room * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     program->field_offset = (unsigned int *)platform_cell_taken(
-        (unsigned long long)program->field_room * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (unsigned long long)program->field_room * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     program->count = 0u;
     program->field_count = 0u;
     program->shared_bits = 0u;
@@ -557,7 +565,7 @@ int program_main(int count, char **arguments)
     // the shared record, a cell of the temporary tier, 0 before it fills
     stage.shared_count = (program->shared_bits + 31u) / 32u + 1u;
     stage.shared = (unsigned int *)platform_cell_cleared(stage.shared_count, sizeof(unsigned int),
-                                                         platform_place_g_program_owner, 1);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int grid[2] = {(unsigned int)header[2], 0u};
     if (taken && (stage.shared != NULL) && !program->full)
     {

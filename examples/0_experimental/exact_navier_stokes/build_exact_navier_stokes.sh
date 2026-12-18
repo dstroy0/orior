@@ -33,6 +33,10 @@ for report in exact_navier_stokes_on_torus exact_navier_stokes_cascade; do
     esac
     "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${WIDTH[@]}" "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/$report" "$HERE/$report.c" \
         "${SOURCES[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
+    if [ "${BUILD_ONLY:-0}" = "1" ]; then
+        echo "  built $OUT/$report"
+        continue
+    fi
     "$OUT/$report" || STATUS=1
 done
 exit "$STATUS"

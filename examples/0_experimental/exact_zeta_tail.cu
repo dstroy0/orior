@@ -190,8 +190,8 @@ int program_main(int count, char **arguments)
                (terms > 0u) && (fields == terms + 2u);
     // the input's fields, its points' records and the shared record, cells of the persistent tier: the program reads
     // its input once and keeps it to its end
-    unsigned int *const field_bits = tail_words_taken(fields, 0);
-    unsigned int *const field_offset = tail_words_taken(fields, 0);
+    unsigned int *const field_bits = tail_words_taken(fields, PLATFORM_TIER_PERSISTENT);
+    unsigned int *const field_offset = tail_words_taken(fields, PLATFORM_TIER_PERSISTENT);
     read = read && (field_bits != NULL) && (field_offset != NULL);
     for (unsigned int at = 0u; read && (at < fields); at += 1u)
     {
@@ -207,8 +207,8 @@ int program_main(int count, char **arguments)
            (points > 0ULL);
     const unsigned long long point_words = read ? (points * in_limbs[0]) : 0ULL;
     const unsigned long long shared_words = read ? in_limbs[1] : 0ULL;
-    unsigned int *const point_records = tail_words_taken(point_words, 0);
-    unsigned int *const shared = tail_words_taken(shared_words, 0);
+    unsigned int *const point_records = tail_words_taken(point_words, PLATFORM_TIER_PERSISTENT);
+    unsigned int *const shared = tail_words_taken(shared_words, PLATFORM_TIER_PERSISTENT);
     read = read && (point_records != NULL) && (shared != NULL);
     for (unsigned long long at = 0ULL; read && (at < points); at += 1ULL)
     {
@@ -232,7 +232,7 @@ int program_main(int count, char **arguments)
 
     TailProgram program = {NULL, 0u, tail_steps(terms), 0};
     program.steps = (EngineRecordStep *)platform_cell_taken((unsigned long long)program.room * sizeof(EngineRecordStep),
-                                                            platform_place_g_program_owner, 0);
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     program.room = (program.steps != NULL) ? program.room : 0u;
     unsigned int outputs[2];
     tail_build(&program, terms, width, outputs);
@@ -259,9 +259,9 @@ int program_main(int count, char **arguments)
 
     // the sweep's index and the device's and the host's records, cells of the temporary tier that the run gives back
     const unsigned long long out_words = points * out_limbs;
-    unsigned int *const index = tail_words_taken(points * 2ULL, 1);
-    unsigned int *const device_out = tail_words_taken(out_words, 1);
-    unsigned int *const host_out = tail_words_taken(out_words, 1);
+    unsigned int *const index = tail_words_taken(points * 2ULL, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const device_out = tail_words_taken(out_words, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_out = tail_words_taken(out_words, PLATFORM_TIER_TEMPORARY);
     ok = ok && (index != NULL) && (device_out != NULL) && (host_out != NULL);
     for (unsigned long long lane = 0ULL; ok && (lane < points); lane += 1ULL)
     {

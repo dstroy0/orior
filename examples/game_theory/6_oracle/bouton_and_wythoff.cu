@@ -335,10 +335,10 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
                               "cells cleared") &&
              sim_status_check(results, !platform_device_filled(device_flags[0], (unsigned char)(0), flags * 4ULL),
                               "flags cleared");
-    unsigned int *const index =
-        (unsigned int *)platform_cell_taken((size_t)(flags * 3ULL * 4ULL), platform_place_g_program_owner, 0);
+    unsigned int *const index = (unsigned int *)platform_cell_taken(
+        (size_t)(flags * 3ULL * 4ULL), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const start = (unsigned long long *)platform_cell_taken(
-        (2ULL * side) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (2ULL * side) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (index != NULL) && (start != NULL);
     unsigned long long place = 0ULL;
     for (unsigned int diagonal = 0u; ok && (diagonal < ((2u * side) - 1u)); diagonal += 1u)
@@ -410,8 +410,9 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
         ok = ok && (cycle_record_run(&run_flags) == (long)flags);
         current = 1 - current;
     }
-    unsigned int *const read =
-        (unsigned int *)platform_cell_taken((size_t)(cells * 4ULL), platform_place_g_program_owner, 0);
+    unsigned int *const read = (unsigned int *)platform_cell_taken((size_t)(cells * 4ULL),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     ok = ok && (read != NULL) &&
          sim_status_check(results, !platform_device_crossed_out(read, device_cells, cells * 4ULL), "cells read");
     for (unsigned int diagonal = 0u; ok && (diagonal < ((2u * side) - 1u)); diagonal += 1u)
@@ -485,7 +486,8 @@ int program_main(int argc, char **argv)
         unsigned int *device_index = NULL;
         unsigned int *device_out = NULL;
         unsigned int *const sums = (unsigned int *)platform_cell_taken((size_t)((cells / side) + 1ULL) * 2ULL * 4ULL,
-                                                                       platform_place_g_program_owner, 0);
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
         ok =
             ok && (sums != NULL) &&
             sim_status_check(
@@ -618,9 +620,11 @@ int program_main(int argc, char **argv)
     GameInterval phi;
     ok = ok && wythoff_phi(WYTHOFF_BITS, &phi);
     unsigned char *const lost = (unsigned char *)platform_cell_taken(
-        (size_t)((unsigned long long)largest_side * largest_side), platform_place_g_program_owner, 0);
+        (size_t)((unsigned long long)largest_side * largest_side), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const firsts = (unsigned int *)platform_cell_taken((size_t)largest_side * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     ok = ok && (lost != NULL) && (firsts != NULL);
     unsigned int first_count = 0u;
     for (unsigned int shape = 0u; ok && (shape < WYTHOFF_SIDE_COUNT); shape += 1u)

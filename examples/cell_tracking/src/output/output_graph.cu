@@ -128,9 +128,11 @@ static int output_first_reserve(OutputGraph *graph, unsigned int frames)
     {
         return 1;
     }
+    // The graph grows across the frames of a set until output_graph_free. The temporary tier would leave a hole at
+    // each growth: the persistent tier
     unsigned long long *const first = (unsigned long long *)platform_cell_grown(
         graph->first, graph->first_capacity * sizeof(unsigned long long), wanted * sizeof(unsigned long long),
-        platform_place_g_program_owner, 0);
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->first = (first != NULL) ? first : graph->first;
     graph->first_capacity = (first != NULL) ? wanted : graph->first_capacity;
     return first != NULL;
@@ -150,32 +152,34 @@ static int output_points_reserve(OutputGraph *graph, unsigned long long needed)
         return 0;
     }
     const size_t capacity = (size_t)wanted;
-    unsigned int *const voxels =
-        (unsigned int *)platform_cell_grown(graph->voxels, graph->capacity * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    // The graph grows across the frames of a set until output_graph_free. The temporary tier would leave a hole at
+    // each growth: the persistent tier
+    unsigned int *const voxels = (unsigned int *)platform_cell_grown(
+        graph->voxels, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->voxels = (voxels != NULL) ? voxels : graph->voxels;
-    unsigned int *const forward =
-        (unsigned int *)platform_cell_grown(graph->forward, graph->capacity * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const forward = (unsigned int *)platform_cell_grown(
+        graph->forward, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->forward = (forward != NULL) ? forward : graph->forward;
-    unsigned int *const second =
-        (unsigned int *)platform_cell_grown(graph->second, graph->capacity * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const second = (unsigned int *)platform_cell_grown(
+        graph->second, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->second = (second != NULL) ? second : graph->second;
-    unsigned int *const backward =
-        (unsigned int *)platform_cell_grown(graph->backward, graph->capacity * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const backward = (unsigned int *)platform_cell_grown(
+        graph->backward, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->backward = (backward != NULL) ? backward : graph->backward;
     unsigned long long *const departure = (unsigned long long *)platform_cell_grown(
         graph->departure, graph->capacity * sizeof(unsigned long long), capacity * sizeof(unsigned long long),
-        platform_place_g_program_owner, 0);
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->departure = (departure != NULL) ? departure : graph->departure;
-    unsigned char *const outside = (unsigned char *)platform_cell_grown(graph->outside, graph->capacity, capacity,
-                                                                        platform_place_g_program_owner, 0);
+    unsigned char *const outside = (unsigned char *)platform_cell_grown(
+        graph->outside, graph->capacity, capacity, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->outside = (outside != NULL) ? outside : graph->outside;
-    unsigned int *const faces =
-        (unsigned int *)platform_cell_grown(graph->faces, graph->capacity * sizeof(unsigned int),
-                                            capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const faces = (unsigned int *)platform_cell_grown(
+        graph->faces, graph->capacity * sizeof(unsigned int), capacity * sizeof(unsigned int),
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     graph->faces = (faces != NULL) ? faces : graph->faces;
     const int ok = (voxels != NULL) && (forward != NULL) && (second != NULL) && (backward != NULL) &&
                    (departure != NULL) && (outside != NULL) && (faces != NULL);
@@ -1443,9 +1447,10 @@ extern "C" long output_graph_set(const OutputRequest *request)
     }
     PlatformFile *const report = request->report;
     unsigned int *const words = (unsigned int *)platform_cell_taken(
-        (size_t)OUTPUT_CHUNK * SORT_GATE_WORDS * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    OutputResults *const tallies = (OutputResults *)platform_cell_cleared(request->count, sizeof(OutputResults),
-                                                                          platform_place_g_program_owner, 0);
+        (size_t)OUTPUT_CHUNK * SORT_GATE_WORDS * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    OutputResults *const tallies = (OutputResults *)platform_cell_cleared(
+        request->count, sizeof(OutputResults), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((words == NULL) || (tallies == NULL))
     {
         {

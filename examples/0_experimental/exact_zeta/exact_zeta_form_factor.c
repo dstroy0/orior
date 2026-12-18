@@ -201,8 +201,10 @@ static Binned pairs(const double *u, size_t m, double reach, size_t low, size_t 
     Binned binned;
     // The reach times 2^10 is small, and a machine integer holds it.
     binned.count = (size_t)(reach * (double)(1 << WIDTH)) + 1u;
-    binned.bins = (embed_i64 *)form_memory(
-        platform_cell_cleared(binned.count, sizeof(embed_i64), platform_place_g_program_owner, 0));
+    // The bins last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    binned.bins = (embed_i64 *)form_memory(platform_cell_cleared(
+        binned.count, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     binned.counted = 0;
     for (size_t n = low; n < high; n += 1u)
     {
@@ -246,10 +248,10 @@ static double gauss(double sigma, double x)
 static void smoothed(const Binned *binned, double sigma, const double *taus, size_t count, double *out)
 {
     const double a = (2.0 * (PI_DOUBLE * PI_DOUBLE)) * (sigma * sigma);
-    double *const distances =
-        (double *)form_memory(platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, 0));
-    double *const weights =
-        (double *)form_memory(platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, 0));
+    double *const distances = (double *)form_memory(
+        platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    double *const weights = (double *)form_memory(
+        platform_cell_taken(binned->count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t held = 0u;
     for (size_t b = 0u; b < binned->count; b += 1u)
     {
@@ -313,10 +315,10 @@ static void primes_model(double sigma, const double *taus, size_t count, double 
     embed_i64(*powers)[2] = NULL;
     // e^L is the height over 2 pi, far below 2^63.
     const size_t power_count = tension_prime_powers((embed_i64)arith_exp(length), &powers);
-    double *const weights = (double *)form_memory(
-        platform_cell_taken((power_count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
-    double *const places = (double *)form_memory(
-        platform_cell_taken((power_count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+    double *const weights = (double *)form_memory(platform_cell_taken(
+        (power_count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    double *const places = (double *)form_memory(platform_cell_taken(
+        (power_count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < power_count; at += 1u)
     {
         const double log_p = arith_log((double)powers[at][0]);
@@ -365,7 +367,8 @@ static int near_whole(double value)
  */
 static int analyse(const double *zeros, size_t m)
 {
-    double *const u = (double *)form_memory(platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, 0));
+    double *const u = (double *)form_memory(
+        platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < m; at += 1u)
     {
         u[at] = tension_theta_pi(zeros[at]) + 1.0;
@@ -407,8 +410,8 @@ static int analyse(const double *zeros, size_t m)
 
     ZetaTwister twister;
     twister_seed(&twister, FORM_SEED);
-    double *const gaps =
-        (double *)form_memory(platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, 0));
+    double *const gaps = (double *)form_memory(
+        platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t k = 0u; (k + 1u) < m; k += 1u)
     {
         gaps[k] = u[k + 1u] - u[k];
@@ -421,8 +424,8 @@ static int analyse(const double *zeros, size_t m)
         gaps[at] = gaps[other];
         gaps[other] = held;
     }
-    double *const shuffled =
-        (double *)form_memory(platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, 0));
+    double *const shuffled = (double *)form_memory(
+        platform_cell_taken(m * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     shuffled[0] = u[0];
     for (size_t k = 0u; (k + 1u) < m; k += 1u)
     {

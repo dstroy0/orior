@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // A parquet file's double columns read as the bytes they are stored as, each byte pair one 16-bit lane: lifted by the
 // tower on the device, coded and decoded by the crystal's code on the host, lowered, and the lowered lanes checked
-// against the stored bytes lane for lane. The lowered lanes are then the records a record program reads on the device, two limbs to a
-// double, with no host step between: the program reads the mantissa, exponent and sign fields in place and writes
-// x = M 2^(E - E_min) on the column's one unit, and the device's records are checked word for word against the host
-// reference and against x worked out apart from the record machine. Each column is positioned two ways, as one line of
-// lanes and as rows of a double's four lanes, and the coded bits of each are printed against the raw bits.
+// against the stored bytes lane for lane. The lowered lanes are then the records a record program reads on the device,
+// two limbs to a double, with no host step between: the program reads the mantissa, exponent and sign fields in place
+// and writes x = M 2^(E - E_min) on the column's one unit, and the device's records are checked word for word against
+// the host reference and against x worked out apart from the record machine. Each column is positioned two ways, as
+// one line of lanes and as rows of a double's four lanes, and the coded bits of each are printed against the raw bits.
 // The run is one job on the device's tessera daemon.
 #include "../../../../../includes/exact_types/integerfloats/edouble/edouble_record.h"
 #include "../../../../../includes/exact_types/integers/exact_integer.h"
@@ -137,9 +137,12 @@ static int lane_column_read(const char *path, const char *leaf_path, LaneColumn 
     {
         room += s_footer.row_group[group].chunk[leaf].level_count;
     }
-    out->bytes = (unsigned char *)platform_cell_taken((size_t)(room * 8ULL) + 8u, platform_place_g_program_owner, 0);
-    out->row_start =
-        (unsigned long long *)platform_cell_taken((size_t)(room * 8ULL) + 8u, platform_place_g_program_owner, 0);
+    // The column lasts past this call until program_main gives it back. No call below the caller holds that life: the
+    // persistent tier
+    out->bytes = (unsigned char *)platform_cell_taken((size_t)(room * 8ULL) + 8u, platform_place_g_program_owner,
+                                                      PLATFORM_TIER_PERSISTENT);
+    out->row_start = (unsigned long long *)platform_cell_taken(
+        (size_t)(room * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = (out->bytes != NULL) && (out->row_start != NULL);
     for (unsigned int group = 0u; ok && (group < s_footer.row_group_count); group += 1u)
     {
@@ -149,21 +152,24 @@ static int lane_column_read(const char *path, const char *leaf_path, LaneColumn 
         const CasmiParquetColumnRead read = {path, &s_footer, group, (unsigned int)leaf, &column};
         ok = casmi_parquet_column_bound(&read) >= 0LL;
         column.row_start = ok ? (unsigned long long *)platform_cell_taken((size_t)(column.row_start_room * 8ULL) + 8u,
-                                                                          platform_place_g_program_owner, 0)
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_TEMPORARY)
                               : NULL;
         column.value_bytes = ok ? (unsigned char *)platform_cell_taken((size_t)column.value_bytes_room + 8u,
-                                                                       platform_place_g_program_owner, 0)
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY)
                                 : NULL;
         column.value_offset =
             ok ? (unsigned long long *)platform_cell_taken((size_t)(column.value_offset_room * 8ULL) + 8u,
-                                                           platform_place_g_program_owner, 0)
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                : NULL;
         column.value_length =
             ok ? (unsigned long long *)platform_cell_taken((size_t)(column.value_offset_room * 8ULL) + 8u,
-                                                           platform_place_g_program_owner, 0)
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                : NULL;
         column.scratch = ok ? (unsigned char *)platform_cell_taken((size_t)column.scratch_room + 8u,
-                                                                   platform_place_g_program_owner, 0)
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY)
                             : NULL;
         ok = ok && (column.row_start != NULL) && (column.value_bytes != NULL) && (column.value_offset != NULL) &&
              (column.value_length != NULL) && (column.scratch != NULL) && (casmi_parquet_column_read(&read) >= 0LL) &&
@@ -219,8 +225,8 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &stream, .bytes = sizeof(stream), .val = 0);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream.extent, .src = extent, .bytes = sizeof(stream.extent));
     // the crystal's code runs on the host: the coefficients cross out, and the decoded ones cross back in
-    int *const host_coefficients =
-        (int *)platform_cell_taken((size_t)lanes * sizeof(int), platform_place_g_program_owner, 0);
+    int *const host_coefficients = (int *)platform_cell_taken((size_t)lanes * sizeof(int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CompressionContextEncodeRequest code;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &code, .bytes = sizeof(code), .val = 0);
     code.coefficients = host_coefficients;
@@ -261,8 +267,8 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
          (platform_device_crossed_into(decoded, host_coefficients, (size_t)lanes * sizeof(int)) != 0);
     compression_cells_release(&cells);
     platform_cell_released(host_coefficients, platform_place_g_program_owner);
-    unsigned short *const rebuilt =
-        (unsigned short *)platform_cell_taken((size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, 0);
+    unsigned short *const rebuilt = (unsigned short *)platform_cell_taken(
+        (size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long mismatches = ~0ULL;
     TowerLowerRequest lower;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &lower, .bytes = sizeof(lower), .val = 0);
@@ -380,10 +386,10 @@ static void lane_exponents(const LaneColumn *column, unsigned long long *least, 
 static int lane_reading(SimResults *results, const LaneColumn *column)
 {
     const unsigned long long values = column->values;
-    unsigned long long *const words =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
-    unsigned long long *const tally = (unsigned long long *)platform_cell_cleared(65536u, sizeof(unsigned long long),
-                                                                                  platform_place_g_program_owner, 0);
+    unsigned long long *const words = (unsigned long long *)platform_cell_taken(
+        (size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const tally = (unsigned long long *)platform_cell_cleared(
+        65536u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((words == NULL) || (tally == NULL) || (values == 0ULL))
     {
         platform_cell_released(words, platform_place_g_program_owner);
@@ -437,7 +443,7 @@ static int lane_reading(SimResults *results, const LaneColumn *column)
 static int lane_rank_edge(const unsigned short *plane, unsigned long long values, unsigned int *forward)
 {
     unsigned long long *const keys = (unsigned long long *)platform_cell_cleared(
-        LANE_CHECK_EDGE_ENTRIES, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        LANE_CHECK_EDGE_ENTRIES, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (keys == NULL)
     {
         return 0;
@@ -775,10 +781,11 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     const unsigned long long checked = ((s_host_lanes != 0ULL) && (s_host_lanes < values)) ? s_host_lanes : values;
     const size_t words = (size_t)(values * out_limbs);
     unsigned int *device_out = NULL;
-    unsigned int *const device =
-        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
+    unsigned int *const device = (unsigned int *)platform_cell_taken(
+        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host = (unsigned int *)platform_cell_taken(
-        (size_t)(checked * out_limbs) * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
+        (size_t)(checked * out_limbs) * sizeof(unsigned int) + 4u, platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     int ok = (device != NULL) && (host != NULL) &&
              (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&device_out));
@@ -987,10 +994,10 @@ static int lane_records(SimResults *results, const LaneColumn *column, const uns
     const unsigned long long values = column->values;
     const size_t words = (size_t)(values * out_limbs);
     unsigned int *device_out = NULL;
-    unsigned int *const device =
-        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
-    unsigned int *const host =
-        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
+    unsigned int *const device = (unsigned int *)platform_cell_taken(
+        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host = (unsigned int *)platform_cell_taken(
+        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (device != NULL) && (host != NULL) &&
              (platform_device_room_taken(words * sizeof(unsigned int), platform_place_g_program_owner, 1,
                                          (void **)&device_out));
@@ -1123,10 +1130,10 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
 {
     const unsigned long long values = column->values;
     const unsigned long long raw = values * 64ULL;
-    unsigned short *const plane =
-        (unsigned short *)platform_cell_taken((size_t)(values * 2ULL) + 2u, platform_place_g_program_owner, 0);
-    unsigned short *const codes =
-        (unsigned short *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
+    unsigned short *const plane = (unsigned short *)platform_cell_taken(
+        (size_t)(values * 2ULL) + 2u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned short *const codes = (unsigned short *)platform_cell_taken(
+        (size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned short *device = NULL;
     int ok = (plane != NULL) && (codes != NULL) &&
              (platform_device_room_taken((size_t)(values * 8ULL), platform_place_g_program_owner, 1, (void **)&device));
@@ -1215,10 +1222,11 @@ static int lane_decimal_trips(SimResults *results, const LaneColumn *column, con
         ten[power] = ten[power - 1u] * 10ULL;
     }
     const unsigned long long values = column->values;
-    unsigned long long *const unit =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
-    unsigned char *const forms =
-        (unsigned char *)platform_cell_taken((size_t)values + 1u, platform_place_g_program_owner, 0);
+    unsigned long long *const unit = (unsigned long long *)platform_cell_taken(
+        (size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const forms = (unsigned char *)platform_cell_taken((size_t)values + 1u,
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     int ok = (unit != NULL) && (forms != NULL);
     unsigned int max = 0u;
     for (unsigned long long value = 0ULL; value < values; value += 1ULL)
@@ -1374,15 +1382,17 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     const unsigned long long checked = ((s_host_lanes != 0ULL) && (s_host_lanes < values)) ? s_host_lanes : values;
     // the bases, and a 0 past them for a row with none; each value's index pair, its own record and its row's base
     const unsigned long long base_records = bases->values + 1ULL;
-    unsigned char *const base_bytes =
-        (unsigned char *)platform_cell_cleared((size_t)(base_records * 8ULL), 1u, platform_place_g_program_owner, 0);
+    unsigned char *const base_bytes = (unsigned char *)platform_cell_cleared(
+        (size_t)(base_records * 8ULL), 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const index = (unsigned int *)platform_cell_taken((size_t)(values * 2ULL) * sizeof(unsigned int) + 8u,
-                                                                    platform_place_g_program_owner, 0);
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY);
     const size_t words = (size_t)(values * out_limbs);
-    unsigned int *const device =
-        (unsigned int *)platform_cell_taken(words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
+    unsigned int *const device = (unsigned int *)platform_cell_taken(
+        words * sizeof(unsigned int) + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const host = (unsigned int *)platform_cell_taken(
-        (size_t)(checked * out_limbs) * sizeof(unsigned int) + 4u, platform_place_g_program_owner, 0);
+        (size_t)(checked * out_limbs) * sizeof(unsigned int) + 4u, platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *device_out = NULL;
     unsigned int *device_bases = NULL;
     unsigned int *device_index = NULL;
@@ -1446,10 +1456,11 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     }
     const int same = ok && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = device, .other = host,
                                        .bytes = (size_t)(checked * out_limbs) * sizeof(unsigned int)) == 0);
-    unsigned long long *const unit =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
-    unsigned char *const forms =
-        (unsigned char *)platform_cell_taken((size_t)values + 1u, platform_place_g_program_owner, 0);
+    unsigned long long *const unit = (unsigned long long *)platform_cell_taken(
+        (size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const forms = (unsigned char *)platform_cell_taken((size_t)values + 1u,
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     ok = ok && (unit != NULL) && (forms != NULL);
     unsigned long long count = 0ULL;
     unsigned long long apart = 0ULL;
@@ -1520,10 +1531,11 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
     {
         ten[power] = ten[power - 1u] * 10ULL;
     }
-    unsigned long long *const second =
-        (unsigned long long *)platform_cell_taken((size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, 0);
-    unsigned char *const form =
-        (unsigned char *)platform_cell_taken((size_t)values + 1u, platform_place_g_program_owner, 0);
+    unsigned long long *const second = (unsigned long long *)platform_cell_taken(
+        (size_t)(values * 8ULL) + 8u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const form = (unsigned char *)platform_cell_taken((size_t)values + 1u,
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     ok = ok && (second != NULL) && (form != NULL);
     unsigned long long fewest = ~0ULL;
     unsigned int fewest_unit = 0u;
@@ -1709,10 +1721,12 @@ int program_main(int count, char **arguments)
         int allocated = 1;
         for (unsigned int form = 0u; form <= LANE_CHECK_DIVISORS; form += 1u)
         {
-            places_of[form] =
-                (unsigned char *)platform_cell_taken((size_t)column->values + 1u, platform_place_g_program_owner, 0);
+            places_of[form] = (unsigned char *)platform_cell_taken((size_t)column->values + 1u,
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
             k_of[form] = (unsigned long long *)platform_cell_taken((size_t)(column->values * 8ULL) + 8u,
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
             allocated = allocated && (places_of[form] != NULL) && (k_of[form] != NULL);
         }
         int places_read = 0;
@@ -1759,8 +1773,8 @@ int program_main(int count, char **arguments)
         }
         // the same lanes as planes: plane j contains lane j of every value, in value order. Each significance lies
         // beside its own type; positioned once as four rows and once as four lattices of their own
-        unsigned short *const planes =
-            (unsigned short *)platform_cell_taken((size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, 0);
+        unsigned short *const planes = (unsigned short *)platform_cell_taken(
+            (size_t)(lanes * 2ULL) + 2u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         unsigned short *device_planes = NULL;
         int planar = placed && (planes != NULL) &&
                      (platform_device_room_taken((size_t)(lanes * 2ULL), platform_place_g_program_owner, 1,
@@ -1787,7 +1801,8 @@ int program_main(int count, char **arguments)
             unsigned long long plane_bits = 0ULL;
             unsigned long long better_bits = 0ULL;
             unsigned int *const forward = (unsigned int *)platform_cell_taken(
-                LANE_CHECK_EDGE_ENTRIES * sizeof(unsigned int), platform_place_g_program_owner, 0);
+                LANE_CHECK_EDGE_ENTRIES * sizeof(unsigned int), platform_place_g_program_owner,
+                PLATFORM_TIER_TEMPORARY);
             for (unsigned long long plane = 0ULL; plane < LANE_CHECK_LANES_PER_VALUE; plane += 1ULL)
             {
                 const unsigned long long alone[4] = {1ULL, 1ULL, 1ULL, column->values};
@@ -1834,6 +1849,11 @@ int program_main(int count, char **arguments)
         platform_device_given(device_planes, platform_place_g_program_owner);
         platform_cell_released(planes, platform_place_g_program_owner);
         platform_device_given(device_lanes, platform_place_g_program_owner);
+        for (unsigned int form = 0u; form <= LANE_CHECK_DIVISORS; form += 1u)
+        {
+            platform_cell_released(k_of[form], platform_place_g_program_owner);
+            platform_cell_released(places_of[form], platform_place_g_program_owner);
+        }
         platform_cell_released(columns[each].bytes, platform_place_g_program_owner);
         platform_cell_released(columns[each].row_start, platform_place_g_program_owner);
     }

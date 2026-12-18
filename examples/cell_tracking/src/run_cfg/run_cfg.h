@@ -3,6 +3,7 @@
 #ifndef RUN_CFG_H
 #define RUN_CFG_H
 
+#include "../../../../includes/platform/platform.h"
 #include "track.h"
 
 // the outputs a .cfg names: edges, coherence, export, object, vis, pool, nodes and submission
@@ -25,13 +26,8 @@ typedef struct
     bool floor_entropy;
 } RunInputs;
 
-typedef struct
-{
-    char *bytes;
-    size_t length;
-    size_t capacity;
-    bool ok;
-} CfgText;
+// the most bytes of the cfg that write_cfg writes. A cfg past it is a refusal
+#define CFG_TEXT_BYTES (16ULL << 20u)
 
 char *cfg_copy(const char *piece);
 
@@ -45,6 +41,8 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs);
 
 bool first_samples(RunInputs *inputs, bool from_source);
 
-bool write_cfg(const TreeRules *rules, const RunInputs *inputs, CfgText *out);
+// The effective cfg written at the end of `out`. The caller begins that text on the movable tier and ends it. true,
+// or false where the text passes CFG_TEXT_BYTES
+bool write_cfg(const TreeRules *rules, const RunInputs *inputs, PlatformText *out);
 
 #endif

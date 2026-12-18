@@ -160,12 +160,14 @@ static int peaks_test_reserve(PeaksTestField *field, unsigned int depth, unsigne
     field->width = width;
     field->voxels = depth * height * width;
     field->limbs = limbs;
+    // The field's cells last past this call until peaks_test_release. No call below the caller holds that life: the
+    // persistent tier
     field->residual = (unsigned int *)platform_cell_taken(((size_t)field->voxels * limbs + 1u) * sizeof(unsigned int),
-                                                          platform_place_g_program_owner, 0);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     field->values = (OriorExactInteger *)platform_cell_taken(((size_t)field->voxels + 1u) * sizeof(OriorExactInteger),
-                                                             platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     field->expected = (unsigned int *)platform_cell_taken(((size_t)field->voxels + 1u) * sizeof(unsigned int),
-                                                          platform_place_g_program_owner, 0);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     return (field->residual != NULL) && (field->values != NULL) && (field->expected != NULL);
 }
 
@@ -193,9 +195,11 @@ static void peaks_test_prove(SimResults *results, PeaksTestField *field, const c
              sim_status_check(results, !platform_device_crossed_into(device, field->residual, bytes),
                               "the residual reaches the device");
     unsigned int *const voxels = (unsigned int *)platform_cell_taken(
-        ((size_t)field->expected_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)field->expected_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const levels = (unsigned int *)platform_cell_taken(
-        ((size_t)field->expected_count * limbs + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)field->expected_count * limbs + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     ok = ok && (voxels != NULL) && (levels != NULL);
     PeaksRequest request = {device, field->depth, field->height, field->width, limbs, 0u, NULL, NULL};
     const long counted = ok ? peaks_find(&request) : PEAKS_ERROR;

@@ -281,8 +281,10 @@ static void poly_reserve(PiPoly *poly, size_t count)
         return;
     }
     const size_t grown = (count > (poly->capacity * 2u)) ? count : (poly->capacity * 2u);
+    // The terms last in the polynomial until poly_free. No call below the caller holds that life: the persistent tier
     poly->terms = (PiTerm *)ring_memory(platform_cell_grown(poly->terms, poly->capacity * sizeof(PiTerm),
-                                                            grown * sizeof(PiTerm), platform_place_g_program_owner, 0));
+                                                            grown * sizeof(PiTerm), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_PERSISTENT));
     poly->capacity = grown;
 }
 
@@ -404,10 +406,10 @@ void poly_mul(const PiPoly *left, const PiPoly *right, PiPoly *product)
     const embed_i32 highest = left->terms[left->count - 1u].power + right->terms[right->count - 1u].power;
     // The span is at least one, because highest is never below lowest.
     const size_t span = (size_t)(highest - lowest) + 1u;
-    OriorExactInteger *const real = (OriorExactInteger *)ring_memory(
-        platform_cell_cleared(span, sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
-    OriorExactInteger *const imaginary = (OriorExactInteger *)ring_memory(
-        platform_cell_cleared(span, sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+    OriorExactInteger *const real = (OriorExactInteger *)ring_memory(platform_cell_cleared(
+        span, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger *const imaginary = (OriorExactInteger *)ring_memory(platform_cell_cleared(
+        span, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t left_at = 0u; left_at < left->count; left_at += 1u)
     {
         const PiTerm *const one = &left->terms[left_at];
@@ -805,9 +807,11 @@ void scalar_reserve(TorusScalar *scalar, size_t count)
         return;
     }
     const size_t grown = (count > (scalar->capacity * 2u)) ? count : (scalar->capacity * 2u);
+    // The entries last in the scalar until scalar_free. No call below the caller holds that life: the persistent tier
     scalar->entries =
         (ModeEntry *)ring_memory(platform_cell_grown(scalar->entries, scalar->capacity * sizeof(ModeEntry),
-                                                     grown * sizeof(ModeEntry), platform_place_g_program_owner, 0));
+                                                     grown * sizeof(ModeEntry), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_PERSISTENT));
     scalar->capacity = grown;
 }
 
@@ -1089,9 +1093,11 @@ void scalar_times(const TorusScalar *scalar, const RingRatio *ratio, TorusScalar
 void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusScalar *product)
 {
     const size_t pairs = left->count * right->count;
-    ModeEntry *const terms = (pairs > 0u) ? (ModeEntry *)ring_memory(platform_cell_taken(
-                                                pairs * sizeof(ModeEntry), platform_place_g_program_owner, 0))
-                                          : NULL;
+    ModeEntry *const terms =
+        (pairs > 0u) ? (ModeEntry *)ring_memory(platform_cell_taken(pairs * sizeof(ModeEntry),
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY))
+                     : NULL;
     size_t made = 0u;
     for (size_t left_at = 0u; left_at < left->count; left_at += 1u)
     {

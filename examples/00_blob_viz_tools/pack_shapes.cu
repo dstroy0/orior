@@ -42,7 +42,7 @@ static int pack_gap_order(const void *left, const void *right)
 // a cell of the temporary tier of `count` elements of `size` bytes, NULL where the pool cannot meet it
 static void *pack_cell(unsigned long long count, unsigned long long size)
 {
-    return platform_cell_taken(count * size, platform_place_g_program_owner, 1);
+    return platform_cell_taken(count * size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
 }
 
 #define SPHERE 0

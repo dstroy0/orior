@@ -83,7 +83,8 @@ static void inverse_fourier(void)
     const unsigned int n = 12u;
     const unsigned int k = 2741u;
     const unsigned int size = 1u << n;
-    char *const text = (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, 0);
+    char *const text =
+        (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     Text built = {text, 0u};
     {
         VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
@@ -372,7 +373,8 @@ static void device_against_host(void)
     static const char *const TWO_ANGLE[] = {"crx", "cry", "crz", "cu1", "cp", "rzz", "rxx", "ryy"};
     const unsigned int n = 8u;
     const unsigned int gates = 200u;
-    char *const text = (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, 0);
+    char *const text =
+        (char *)platform_cell_taken(TEXT_CAPACITY, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     Text built = {text, 0u};
     {
         VerbaLinea formed_line = mmgr_line_over(built.text + built.length, TEXT_CAPACITY - built.length);
@@ -521,10 +523,12 @@ static void device_against_host(void)
     QasmCircuit circuit;
     const int read = read_text("random.qasm", text, &circuit, reason, sizeof(reason));
     const unsigned long long lanes = 1ULL << n;
-    unsigned int *const device_state = (unsigned int *)platform_cell_cleared(
-        (size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const host_state = (unsigned int *)platform_cell_cleared(
-        (size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const device_state =
+        (unsigned int *)platform_cell_cleared((size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_state =
+        (unsigned int *)platform_cell_cleared((size_t)(lanes * QASM_STATE_LIMBS), sizeof(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     QasmOutcome device;
     QasmOutcome host;
     const int ran = read && run(&circuit, 0, &device, device_state) && run(&circuit, 1, &host, host_state);

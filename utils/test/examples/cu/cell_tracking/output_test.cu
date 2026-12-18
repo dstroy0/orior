@@ -792,7 +792,10 @@ static int output_test_second_faces(const char *set, int moved)
 static char *output_test_text(const char *path)
 {
     PlatformFile *const file = platform_file_open(path, "rb");
-    char *const text = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, 0);
+    // The text lasts past this call until the caller gives it back. No call below the caller holds that life: the
+    // persistent tier
+    char *const text = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_PERSISTENT);
     if ((file == NULL) || (text == NULL))
     {
         if (file != NULL)
@@ -1159,7 +1162,8 @@ static void output_test_complete(OutputTestResults *results, const char *set)
     output_test_check(results, output_test_same(files.submission, OUTPUT_TEST_SUBMISSION),
                       "the submission is the hand's to the character: ids from 0 over the set, node ids from 1 in a"
                       " sample, its nodes and then its edges");
-    char *const expected = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, 0);
+    char *const expected =
+        (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     output_test_check(results,
                       (expected != NULL) && output_test_report(expected, OUTPUT_TEST_TEXT) &&
                           output_test_same(files.report, expected),
@@ -1229,7 +1233,8 @@ static void output_test_divided(OutputTestResults *results, const char *set)
     output_test_check(results, closed_all && output_test_same(files.submission, OUTPUT_TEST_DIVIDED_SUBMISSION),
                       "the divided submission is the hand's to the character: a parent's edge to daughter one and then"
                       " its edge to daughter two, and none from the point daughter two left");
-    char *const expected = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, 0);
+    char *const expected =
+        (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     output_test_check(results,
                       closed_all && (expected != NULL) && output_test_divided_report(expected, OUTPUT_TEST_TEXT) &&
                           output_test_same(files.report, expected),
@@ -1278,7 +1283,8 @@ static void output_test_faced(OutputTestResults *results, const char *set)
                       " a start whose back-prediction crosses one entered, and a point with its link in did neither");
     output_test_check(results, closed_all && output_test_same(files.submission, OUTPUT_TEST_SUBMISSION),
                       "the faced submission is the undivided set's byte for byte: the state is the nodes' alone");
-    char *const expected = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, 0);
+    char *const expected =
+        (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     output_test_check(results,
                       closed_all && (expected != NULL) && output_test_faced_report(expected, OUTPUT_TEST_TEXT) &&
                           output_test_same(files.report, expected),
@@ -1638,8 +1644,10 @@ static void output_test_crossed_counts(OutputTestResults *results, const char *s
     const OutputRequest request = {set, samples, 3u, NULL, NULL, files.files[2]};
     const long result = written ? output_graph_set(&request) : OUTPUT_ERROR;
     const int closed = written && output_test_close(&files);
-    char *const worked = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, 0);
-    char *const counts = (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, 0);
+    char *const worked =
+        (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    char *const counts =
+        (char *)platform_cell_taken(OUTPUT_TEST_TEXT, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const char *const tail = "  the nodes: no output named, none written\n"
                              "  the submission: no output named, none written\n";
     const int expected = (worked != NULL) && (counts != NULL) && output_test_report(worked, OUTPUT_TEST_TEXT) &&

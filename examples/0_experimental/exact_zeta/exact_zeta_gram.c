@@ -97,8 +97,8 @@ static void *gram_memory(void *block)
 static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_t count, Steering *zeta,
                           embed_i64 *signs, GramBracket *settled)
 {
-    GramBracket *open = (GramBracket *)gram_memory(
-        platform_cell_taken((count + 1u) * sizeof(GramBracket), platform_place_g_program_owner, 0));
+    GramBracket *open = (GramBracket *)gram_memory(platform_cell_taken(
+        (count + 1u) * sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = open, .src = brackets, .bytes = count * sizeof(GramBracket));
     size_t open_count = count;
     size_t cuts = 0u;
@@ -108,7 +108,8 @@ static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_
     {
         PointList asked = {NULL, 0u, 0u};
         size_t *const ends = (size_t *)gram_memory(
-            platform_cell_taken((2u * open_count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
+            platform_cell_taken((2u * open_count + 1u) * sizeof(size_t), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (size_t at = 0u; at < open_count; at += 1u)
         {
             ZetaPoint point;
@@ -252,8 +253,8 @@ int program_main(int argument_count, char **arguments)
     }
     platform_file_flush(out);
 
-    GramBracket *const placed = (GramBracket *)gram_memory(
-        platform_cell_taken(found_count * sizeof(GramBracket), platform_place_g_program_owner, 0));
+    GramBracket *const placed = (GramBracket *)gram_memory(platform_cell_taken(
+        found_count * sizeof(GramBracket), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = placed, .src = found, .bytes = found_count * sizeof(GramBracket));
     for (int bit = 0; bit < bits; bit += 1)
     {
@@ -321,12 +322,14 @@ int program_main(int argument_count, char **arguments)
     steering_begin(&zeta);
     // The indices run 0 to last_index, one bracket each, as the consecutive verdict checks.
     embed_i64 *const signs = (embed_i64 *)gram_memory(
-        platform_cell_cleared((size_t)last_index + 1u, sizeof(embed_i64), platform_place_g_program_owner, 0));
+        platform_cell_cleared((size_t)last_index + 1u, sizeof(embed_i64), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     GramBracket *const settled = (GramBracket *)gram_memory(
-        platform_cell_cleared((size_t)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner, 0));
+        platform_cell_cleared((size_t)last_index + 1u, sizeof(GramBracket), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     const size_t cuts = gram_settle(&search, placed, found_count, &zeta, signs, settled);
     embed_i64 *const ordered = (embed_i64 *)gram_memory(
-        platform_cell_taken(found_count * sizeof(embed_i64), platform_place_g_program_owner, 0));
+        platform_cell_taken(found_count * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < found_count; at += 1u)
     {
         ordered[at] = signs[found[at].index];
@@ -406,8 +409,8 @@ int program_main(int argument_count, char **arguments)
     }
     platform_file_flush(out);
 
-    unsigned char *const seats =
-        (unsigned char *)gram_memory(platform_cell_taken(found_count + 1u, platform_place_g_program_owner, 0));
+    unsigned char *const seats = (unsigned char *)gram_memory(
+        platform_cell_taken(found_count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t plus_count = 0u;
     for (size_t at = 0u; at < found_count; at += 1u)
     {
@@ -418,8 +421,8 @@ int program_main(int argument_count, char **arguments)
     }
     const size_t live_one = zeta_agreement(seats, found_count, 1u);
     const size_t live_two = zeta_agreement(seats, found_count, 2u);
-    unsigned char *const drawn =
-        (unsigned char *)gram_memory(platform_cell_taken(found_count + 1u, platform_place_g_program_owner, 0));
+    unsigned char *const drawn = (unsigned char *)gram_memory(
+        platform_cell_taken(found_count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t reach = 0u;
     size_t most = 0u;
     for (unsigned draw = 0u; draw < DRAWS; draw += 1u)
@@ -498,5 +501,13 @@ int program_main(int argument_count, char **arguments)
         mmgr_line_put(platform_file_line(out), "\n");
     }
     platform_file_flush(out);
+    steering_free(&zeta);
+    platform_cell_released(drawn, platform_place_g_program_owner);
+    platform_cell_released(seats, platform_place_g_program_owner);
+    platform_cell_released(ordered, platform_place_g_program_owner);
+    platform_cell_released(settled, platform_place_g_program_owner);
+    platform_cell_released(signs, platform_place_g_program_owner);
+    platform_cell_released(placed, platform_place_g_program_owner);
+    platform_cell_released(found, platform_place_g_program_owner);
     return (int)(1 - (consecutive * every * first * alternates * apart));
 }

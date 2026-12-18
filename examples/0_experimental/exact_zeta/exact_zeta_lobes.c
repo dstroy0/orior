@@ -132,7 +132,7 @@ static void curve_coefficients(ZetaRow gammas[CURVES + 1])
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &gammas[n], .bytes = sizeof(gammas[n]), .val = 0);
         size_t last = 0u;
         OriorExactInteger *const binary = (OriorExactInteger *)lobes_memory(
-            platform_cell_taken(raw.count * sizeof(*binary), platform_place_g_program_owner, 0));
+            platform_cell_taken(raw.count * sizeof(*binary), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (size_t j = 0u; j < raw.count; j += 1u)
         {
             OriorExactInteger shifted;
@@ -349,8 +349,10 @@ static void parse(const char *path, Stage *curves, Stage *logs)
                                          .other = "curves", .ci = EMBED_FALSE))
                                  ? curves
                                  : logs;
-        stage->rows = (OriorExactInteger *)lobes_memory(
-            platform_cell_cleared(LANES, sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+        // The rows last past this call until program_main gives them back. No call below the caller holds that life:
+        // the persistent tier
+        stage->rows = (OriorExactInteger *)lobes_memory(platform_cell_cleared(
+            LANES, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
         while (platform_file_text_read(line, sizeof(line), handle) != NULL)
         {
             char field[32] = {0};

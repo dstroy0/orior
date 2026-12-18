@@ -363,7 +363,7 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
     char path[CHECK_TEST_PATH];
     int ok = check_test_directory(set, sample);
     unsigned long long *const words = (unsigned long long *)platform_cell_cleared(
-        CHECK_TEST_READINGS + 5u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        CHECK_TEST_READINGS + 5u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (words != NULL);
     if (ok && (points->no_readings == 0))
     {
@@ -387,7 +387,8 @@ static int check_test_points_write(const char *set, const char *sample, const Ch
     }
     // the .points whole, in one buffer: the head, the readings, C, then the frames and a trailing word
     const size_t capacity = (6u * 4u) + 8u + (CHECK_TEST_READINGS * 8u) + (4u * (2u + 4u + 12u + 1u));
-    unsigned char *const bytes = (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, 0);
+    unsigned char *const bytes =
+        (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (bytes == NULL)
     {
         return 0;
@@ -531,7 +532,7 @@ static int check_test_points_case(const char *root, PointsCase which)
     // the set's C and readings from the counts the samples contain (at values 10, 11 and 12), as the scan sums them; in
     // sum_past_64 the sum wraps.
     unsigned long long *const contrast = (unsigned long long *)platform_cell_cleared(
-        CHECK_TEST_READINGS, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        CHECK_TEST_READINGS, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (contrast == NULL)
     {
         return 0;
@@ -652,7 +653,8 @@ static int check_test_graph_points(const char *set, const char *sample, const un
         check_test_put(&frames, 0u);
     }
     const size_t length = 24u + 8u + (CHECK_TEST_READINGS * 8u) + ((size_t)frames.count * 4u);
-    unsigned char *const bytes = (unsigned char *)platform_cell_cleared(length, 1u, platform_place_g_program_owner, 0);
+    unsigned char *const bytes =
+        (unsigned char *)platform_cell_cleared(length, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((bytes == NULL) || (frames.count > CHECK_TEST_WORDS))
     {
         platform_cell_released(bytes, platform_place_g_program_owner);
@@ -681,7 +683,8 @@ static int check_test_text(const char *path, const char *text, OutputCase which,
                            char becomes)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    char *const copy = (char *)platform_cell_taken((2u * length) + 64u, platform_place_g_program_owner, 0);
+    char *const copy =
+        (char *)platform_cell_taken((2u * length) + 64u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (copy == NULL)
     {
         return 0;

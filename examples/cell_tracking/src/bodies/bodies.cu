@@ -14,18 +14,22 @@ int assign_bodies(TreeFrame *frames, unsigned int frame_count, unsigned int by_b
     {
         TreeFrame *const tree = &frames[frame];
         const size_t capacity = (size_t)tree->leaf_count + 1u;
-        tree->body_id =
-            (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-        tree->body_parent =
-            (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-        tree->body_state =
-            (unsigned int *)platform_cell_cleared(capacity, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        // The bodies last in the tree until its frames go back. No call below the caller holds that life: the
+        // persistent tier
+        tree->body_id = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        tree->body_parent = (unsigned int *)platform_cell_taken(
+            capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        tree->body_state = (unsigned int *)platform_cell_cleared(capacity, sizeof(unsigned int),
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_PERSISTENT);
         ok = (tree->body_id != NULL) && (tree->body_parent != NULL) && (tree->body_state != NULL);
         widest = (tree->leaf_count > widest) ? tree->leaf_count : widest;
     }
-    int *const heaviest = (int *)platform_cell_taken((size_t)widest * sizeof(int), platform_place_g_program_owner, 0);
-    unsigned int *const arrivals =
-        (unsigned int *)platform_cell_taken((size_t)widest * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    int *const heaviest = (int *)platform_cell_taken((size_t)widest * sizeof(int), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned int *const arrivals = (unsigned int *)platform_cell_taken(
+        (size_t)widest * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (heaviest != NULL) && (arrivals != NULL);
     unsigned int next_id = 0u;
     for (unsigned int body = 0u; ok && (frame_count != 0u) && (body < frames[0].leaf_count); body += 1u)

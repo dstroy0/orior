@@ -648,9 +648,12 @@ int program_main(int argc, char **argv)
     }
     const float milliseconds = (float)((double)(ended_ns - began_ns) / 1.0e6);
 
-    unsigned char *host_image = (unsigned char *)platform_cell_taken(image_bytes, platform_place_g_program_owner, 0);
-    float *host_sampled = (float *)platform_cell_taken(sampled_bytes, platform_place_g_program_owner, 0);
-    float *host_directions = (float *)platform_cell_taken(direction_bytes, platform_place_g_program_owner, 0);
+    unsigned char *host_image =
+        (unsigned char *)platform_cell_taken(image_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    float *host_sampled =
+        (float *)platform_cell_taken(sampled_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    float *host_directions =
+        (float *)platform_cell_taken(direction_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!host_image || !host_sampled || !host_directions)
     {
         raster_refused("the pool of the host refused a cell", NULL);

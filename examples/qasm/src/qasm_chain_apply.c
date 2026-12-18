@@ -230,7 +230,8 @@ long qasm_chain_norm(const QasmChain *chain, void *norm, EngineError *error)
     // the sites widen to size_t exactly. Four entries a site cannot wrap an unsigned int
     const size_t count = 4u * (size_t)chain->sites;
     unsigned char *const identities =
-        (unsigned char *)platform_cell_cleared(count, field->element_bytes, platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_cleared(count, field->element_bytes, platform_place_g_program_owner,
+                                               PLATFORM_TIER_TEMPORARY);
     if (QASM_CHECK(identities != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
@@ -296,7 +297,8 @@ long qasm_chain_seal(const QasmChain *chain, unsigned char *signum, EngineError 
     }
     // a chain whose every bond fell to rank 0 contains no entries and seals an empty stream, as the Python digests one
     unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((total > 0u) ? total : 1u, platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_taken((total > 0u) ? total : 1u, platform_place_g_program_owner,
+                                             PLATFORM_TIER_TEMPORARY);
     if (QASM_CHECK(bytes != NULL, chain, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;

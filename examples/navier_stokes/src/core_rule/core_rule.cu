@@ -6,7 +6,7 @@
 #include "run_cfg.h"
 
 #include "../../../../includes/platform/platform.h"
-#include "record.h"
+#include "navier_stokes_record.h"
 #include "series_rule.h"
 
 // The system of OpenAI 2026, eq. (4.13), in the paper's profile variables with nu = 1, A = 1/2 + h, D = 1/2 - h,

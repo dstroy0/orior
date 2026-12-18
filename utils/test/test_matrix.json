@@ -373,6 +373,126 @@
         "examples/qasm"
       ]
     },
+    "examples_experimental": {
+      "desc": "The record programs of 0_experimental and the Navier-Stokes reports, built.",
+      "script": "examples/0_experimental/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/0_experimental"
+      ]
+    },
+    "exact_zeta": {
+      "desc": "The exact zeta programs, built.",
+      "script": "examples/0_experimental/exact_zeta/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/0_experimental/exact_zeta"
+      ]
+    },
+    "game_theory": {
+      "desc": "The game theory programs, built.",
+      "script": "examples/game_theory/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/game_theory"
+      ]
+    },
+    "navier_stokes": {
+      "desc": "The Navier-Stokes drivers, built.",
+      "script": "examples/navier_stokes/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/navier_stokes"
+      ]
+    },
+    "casmi": {
+      "desc": "The casmi lane check and driver, built.",
+      "script": "examples/chemistry/casmi/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/chemistry/casmi"
+      ]
+    },
+    "knee_period": {
+      "desc": "The knee period program, built.",
+      "script": "examples/medical_imaging/knee_abnormality/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/medical_imaging/knee_abnormality"
+      ]
+    },
+    "salishan_measure": {
+      "desc": "The Salishan record programs, built.",
+      "script": "examples/Salishan/4_measure/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/Salishan/4_measure"
+      ]
+    },
+    "blob_viz_tools": {
+      "desc": "The CUDA tools of the blob viewers, built.",
+      "script": "examples/00_blob_viz_tools/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/00_blob_viz_tools"
+      ]
+    },
+    "track_driver": {
+      "desc": "The cell tracking driver, built.",
+      "script": "examples/cell_tracking/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/cell_tracking"
+      ]
+    },
+    "cell_tracking_faces_test": {
+      "desc": "",
+      "script": "utils/test/examples/cu/cell_tracking/faces_test.sh",
+      "src": [],
+      "tests": [
+        "examples/cu/cell_tracking"
+      ]
+    },
+    "cell_tracking_hessian_test": {
+      "desc": "",
+      "script": "utils/test/examples/cu/cell_tracking/hessian_test.sh",
+      "src": [],
+      "tests": [
+        "examples/cu/cell_tracking"
+      ]
+    },
+    "cell_tracking_output_test": {
+      "desc": "",
+      "script": "utils/test/examples/cu/cell_tracking/output_test.sh",
+      "src": [],
+      "tests": [
+        "examples/cu/cell_tracking"
+      ]
+    },
+    "cell_tracking_peaks_test": {
+      "desc": "",
+      "script": "utils/test/examples/cu/cell_tracking/peaks_test.sh",
+      "src": [],
+      "tests": [
+        "examples/cu/cell_tracking"
+      ]
+    },
+    "cell_tracking_sort_test": {
+      "desc": "",
+      "script": "utils/test/examples/cu/cell_tracking/sort_test.sh",
+      "src": [],
+      "tests": [
+        "examples/cu/cell_tracking"
+      ]
+    },
+    "cell_tracking_check_test": {
+      "desc": "",
+      "script": "utils/test/examples/c/cell_tracking/check_test.sh",
+      "src": [],
+      "tests": [
+        "examples/c/cell_tracking"
+      ]
+    },
     "sim_nbody_lattice": {
       "desc": "",
       "script": "src/sims/run.sh",

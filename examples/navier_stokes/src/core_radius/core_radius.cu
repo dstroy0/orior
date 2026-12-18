@@ -5,7 +5,7 @@
 #include "../../../../includes/error_frame/error_note.h"
 #include "run_cfg.h"
 
-#include "record.h"
+#include "navier_stokes_record.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -1595,7 +1595,8 @@ int program_main(int count, char **arguments)
         }
         // the walls of a medium and the room their sort writes, cells of the temporary tier at the walls' max
         CoreRadiusWall *const walls = (CoreRadiusWall *)platform_cell_taken(
-            2ULL * ((unsigned long long)mach.count + 4ULL) * sizeof(CoreRadiusWall), platform_place_g_program_owner, 1);
+            2ULL * ((unsigned long long)mach.count + 4ULL) * sizeof(CoreRadiusWall), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         for (unsigned int index = 0u; (walls != NULL) && (index < count_media); index += 1u)
         {
             const unsigned int walls_count =

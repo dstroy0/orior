@@ -245,15 +245,18 @@ static int scan_load(const ScanRequest *request, const char *sample, ScanVolume 
 
 static int scan_points_reserve(ScanPoints *points, unsigned int capacity, unsigned int limbs)
 {
+    // The points grow across the frames of a set until scan_set gives them back. The temporary tier would leave a
+    // hole at each growth: the persistent tier
     unsigned int *const voxels = (unsigned int *)platform_cell_grown(
         points->voxels, ((size_t)points->capacity + 1u) * sizeof(unsigned int),
-        ((size_t)capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     points->voxels = (voxels != NULL) ? voxels : points->voxels;
     unsigned int *const levels =
         (voxels != NULL)
             ? (unsigned int *)platform_cell_grown(
                   points->levels, (((size_t)points->capacity * limbs) + 1u) * sizeof(unsigned int),
-                  (((size_t)capacity * limbs) + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0)
+                  (((size_t)capacity * limbs) + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+                  PLATFORM_TIER_PERSISTENT)
             : NULL;
     points->levels = (levels != NULL) ? levels : points->levels;
     points->capacity = (levels != NULL) ? capacity : points->capacity;
@@ -266,9 +269,11 @@ static int scan_hessian_reserve(ScanPoints *points, unsigned int count, unsigned
     {
         return 1;
     }
+    // The faces and their differences grow across the frames of a set until scan_set gives them back. The temporary
+    // tier would leave a hole at each growth: the persistent tier
     unsigned int *const faces = (unsigned int *)platform_cell_grown(
         points->faces, ((size_t)points->hessian_capacity + 1u) * sizeof(unsigned int),
-        ((size_t)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     points->faces = (faces != NULL) ? faces : points->faces;
     const size_t words = ((size_t)count * HESSIAN_ENTRIES * ((size_t)limbs + 1u)) + 1u;
     unsigned int *const differences =
@@ -276,7 +281,8 @@ static int scan_hessian_reserve(ScanPoints *points, unsigned int count, unsigned
                               points->differences,
                               (((size_t)points->hessian_capacity * HESSIAN_ENTRIES * ((size_t)limbs + 1u)) + 1u) *
                                   sizeof(unsigned int),
-                              words * sizeof(unsigned int), platform_place_g_program_owner, 0)
+                              words * sizeof(unsigned int), platform_place_g_program_owner,
+                              PLATFORM_TIER_PERSISTENT)
                         : NULL;
     points->differences = (differences != NULL) ? differences : points->differences;
     points->hessian_capacity = (differences != NULL) ? count : points->hessian_capacity;
@@ -291,10 +297,12 @@ static int scan_positive_reserve(ScanPoints *points, size_t words)
     }
     platform_cell_released(points->before, platform_place_g_program_owner);
     platform_cell_released(points->after, platform_place_g_program_owner);
-    points->before = (unsigned long long *)platform_cell_taken(words * sizeof(unsigned long long),
-                                                               platform_place_g_program_owner, 0);
+    // The positive words last across the frames of a set until scan_set gives them back. No call below scan_set
+    // holds that life: the persistent tier
+    points->before = (unsigned long long *)platform_cell_taken(
+        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     points->after = (unsigned long long *)platform_cell_taken(words * sizeof(unsigned long long),
-                                                              platform_place_g_program_owner, 0);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     const int ok = (points->before != NULL) && (points->after != NULL);
     points->positive_capacity = ok ? words : 0u;
     return ok;
@@ -477,10 +485,13 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         header[0], header[1], header[2], header[3], contrast->weights[0], contrast->weights[1], contrast->weights[2]};
     const size_t voxels = (size_t)volume->voxels;
     const size_t plane_words = voxels * contrast->input_limbs;
+    // The planes grow across the frames of a set until scan_set gives them back. The temporary tier would leave a
+    // hole at each growth: the persistent tier
     unsigned int *const planes =
         (plane_words > contrast->plane_capacity)
             ? (unsigned int *)platform_cell_grown(contrast->planes, contrast->plane_capacity * sizeof(unsigned int),
-                                                  plane_words * sizeof(unsigned int), platform_place_g_program_owner, 0)
+                                                  plane_words * sizeof(unsigned int), platform_place_g_program_owner,
+                                                  PLATFORM_TIER_PERSISTENT)
             : contrast->planes;
     contrast->planes = (planes != NULL) ? planes : contrast->planes;
     contrast->plane_capacity =
@@ -739,9 +750,9 @@ extern "C" long scan_set(const ScanRequest *request)
         platform_line_out_ended();
     }
     unsigned long long *const cumulative = (unsigned long long *)platform_cell_cleared(
-        SCAN_READINGS, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        SCAN_READINGS, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const sample_counts = (unsigned long long *)platform_cell_taken(
-        SCAN_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        SCAN_READINGS * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (cumulative != NULL) && (sample_counts != NULL);
     for (unsigned int at = 0u; ok && (at < request->count); at += 1u)
     {

@@ -207,7 +207,8 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
         return 0;
     }
     QasmAngle *const angles =
-        (QasmAngle *)platform_cell_taken(QASM_GATE_PARAMS_MAX * sizeof(QasmAngle), platform_place_g_program_owner, 0);
+        (QasmAngle *)platform_cell_taken(QASM_GATE_PARAMS_MAX * sizeof(QasmAngle), platform_place_g_program_owner,
+                                         PLATFORM_TIER_TEMPORARY);
     if (!QASM_CHECK(angles != NULL, parser, parser->error))
     {
         parser->failed = 1;

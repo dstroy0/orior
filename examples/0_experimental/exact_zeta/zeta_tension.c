@@ -41,13 +41,15 @@ double tension_theta_pi(double s)
 
 size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
 {
-    unsigned char *const sieve =
-        (unsigned char *)tension_memory(platform_cell_taken((size_t)limit + 1u, platform_place_g_program_owner, 0));
+    unsigned char *const sieve = (unsigned char *)tension_memory(
+        platform_cell_taken((size_t)limit + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sieve, .bytes = (size_t)limit + 1u, .val = 1);
     size_t capacity = 256u;
     size_t count = 0u;
+    // The powers last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     *powers = (embed_i64(*)[2])tension_memory(
-        platform_cell_taken(capacity * sizeof(embed_i64[2]), platform_place_g_program_owner, 0));
+        platform_cell_taken(capacity * sizeof(embed_i64[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_i64 p = 2; p <= limit; p += 1)
     {
         if (!sieve[p])
@@ -66,7 +68,8 @@ size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
                 capacity *= 2u;
                 *powers = (embed_i64(*)[2])tension_memory(
                     platform_cell_grown(*powers, (capacity / 2u) * sizeof(embed_i64[2]),
-                                        capacity * sizeof(embed_i64[2]), platform_place_g_program_owner, 0));
+                                        capacity * sizeof(embed_i64[2]), platform_place_g_program_owner,
+                                        PLATFORM_TIER_PERSISTENT));
             }
             (*powers)[count][0] = p;
             (*powers)[count][1] = r;
@@ -144,8 +147,10 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
 {
     size_t capacity = 4096u;
     size_t count = 0u;
+    // The points last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
     *points = (ListedPoint *)tension_memory(
-        platform_cell_taken(capacity * sizeof(ListedPoint), platform_place_g_program_owner, 0));
+        platform_cell_taken(capacity * sizeof(ListedPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     OriorExactInteger unit;
     z_two_to(TURING_SCALE_BITS, &unit);
     for (embed_i64 nu = first; nu <= last; nu += 1)
@@ -198,7 +203,7 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
                 capacity *= 2u;
                 *points = (ListedPoint *)tension_memory(
                     platform_cell_grown(*points, (capacity / 2u) * sizeof(ListedPoint), capacity * sizeof(ListedPoint),
-                                        platform_place_g_program_owner, 0));
+                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
             }
             ListedPoint *const point = &(*points)[count];
             point->nu = nu;
@@ -242,8 +247,10 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
                           size_t end, embed_i64 wanted, embed_i64 extra, double **zeros)
 {
     size_t capacity = (end - start) + 64u;
-    *zeros =
-        (double *)tension_memory(platform_cell_taken(capacity * sizeof(double), platform_place_g_program_owner, 0));
+    // The zeros last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    *zeros = (double *)tension_memory(
+        platform_cell_taken(capacity * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     size_t count = 0u;
     for (size_t i = start; i < end; i += 1u)
     {
@@ -258,8 +265,8 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         }
     }
     const size_t crossings = count;
-    Dip *const dips = (Dip *)tension_memory(
-        platform_cell_taken(((end - start) + 1u) * sizeof(Dip), platform_place_g_program_owner, 0));
+    Dip *const dips = (Dip *)tension_memory(platform_cell_taken(
+        ((end - start) + 1u) * sizeof(Dip), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t dip_count = 0u;
     for (size_t i = start + 1u; i < end; i += 1u)
     {
@@ -305,14 +312,14 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         }
         const size_t total = (size_t)2 << FINER;
         embed_i64 *const js = (embed_i64 *)tension_memory(
-            platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, 0));
+            platform_cell_taken(total * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (size_t k = 0u; k < total; k += 1u)
         {
             // k is below 128.
             js[k] = ((point->lane_index - 1) << FINER) + (embed_i64)k;
         }
         TuringPoint *const rows = (TuringPoint *)tension_memory(
-            platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, 0));
+            platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         const embed_i64 failed = turing_run_points(binary, constants, point->nu, p + FINER, js, total, 0, rows);
         if (failed != 0)
         {
@@ -344,7 +351,8 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
                     capacity *= 2u;
                     *zeros = (double *)tension_memory(platform_cell_grown(*zeros, (capacity / 2u) * sizeof(double),
                                                                           capacity * sizeof(double),
-                                                                          platform_place_g_program_owner, 0));
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_PERSISTENT));
                 }
                 (*zeros)[count] = (0.5 * (double)(previous_s + s)) / (double)((embed_i64)1 << (p + FINER));
                 count += 1u;
@@ -391,7 +399,8 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
     TuringConstants constants;
     turing_constants(&constants);
     TuringCell *const cells = (TuringCell *)tension_memory(
-        platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner, 0));
+        platform_cell_cleared((size_t)last + 2u, sizeof(TuringCell), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     ListedPoint *points = NULL;
     const size_t count = listed_points(binary, &constants, first, last, extra, cells, &points);
     embed_i64 start_nu = first;

@@ -59,15 +59,21 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
     const size_t unified = inputs->unified_first[inputs->frame_count];
     const unsigned int link_total = inputs->unified_start[unified];
     unsigned long long *const cells = (unsigned long long *)platform_cell_cleared(
-        (unified + 1u) * 12u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (unified + 1u) * 12u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const frame_table = (unsigned int *)platform_cell_cleared(
-        ((size_t)inputs->frame_count + 1u) * 12u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)inputs->frame_count + 1u) * 12u, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const links = (unsigned int *)platform_cell_taken(
-        ((size_t)link_total + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    size_t contact_capacity = 1u << 16u;
+        ((size_t)link_total + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    // The count pass: each joined pair of a frame gives at most one contact
+    size_t contact_capacity = 0u;
+    for (unsigned int frame = 0u; frame < inputs->frame_count; frame += 1u)
+    {
+        contact_capacity += inputs->frames[frame].joined_count;
+    }
     size_t contact_total = 0u;
-    unsigned int *contacts = (unsigned int *)platform_cell_taken(contact_capacity * 3u * sizeof(unsigned int),
-                                                                 platform_place_g_program_owner, 0);
+    unsigned int *const contacts = (unsigned int *)platform_cell_taken(
+        (contact_capacity + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (written > 0) && ((size_t)written < sizeof(path)) && (cells != NULL) && (frame_table != NULL) &&
              (links != NULL) && (contacts != NULL);
 
@@ -90,7 +96,8 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
             cell[11] += (tree->exposed != NULL) ? tree->exposed[leaf] : 0u;
         }
         unsigned long long *const keys = (unsigned long long *)platform_cell_taken(
-            ((size_t)tree->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            ((size_t)tree->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         ok = (keys != NULL);
         unsigned int key_count = 0u;
         for (unsigned int pair = 0u; (ok != 0) && (tree->contact_faces != NULL) && (pair < tree->joined_count);
@@ -133,16 +140,8 @@ int export_capacity(const EngineBuffers *buffers, const CoherenceInputs *inputs,
             }
             if (contact_total == contact_capacity)
             {
-                contact_capacity *= 2u;
-                unsigned int *const grown = (unsigned int *)platform_cell_grown(
-                    contacts, (contact_capacity / 2u) * 3u * sizeof(unsigned int),
-                    contact_capacity * 3u * sizeof(unsigned int), platform_place_g_program_owner, 0);
-                if (grown == NULL)
-                {
-                    ok = 0;
-                    break;
-                }
-                contacts = grown;
+                ok = 0;
+                break;
             }
             contacts[contact_total * 3u] = (unsigned int)(pair >> 22u);
             contacts[contact_total * 3u + 1u] = (unsigned int)(pair & 0x3FFFFFULL);
@@ -297,17 +296,19 @@ int export_object(const EngineBuffers *buffers, const CoherenceInputs *inputs, c
         edge_count += (unsigned int)(inputs->edge_status[edge] >= 0);
     }
     unsigned int *const frame_table = (unsigned int *)platform_cell_cleared(
-        ((size_t)frame_count + 1u) * 10u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)frame_count + 1u) * 10u, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const leaves = (unsigned int *)platform_cell_taken(
-        ((size_t)leaf_count + 1u) * 4u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)leaf_count + 1u) * 4u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const sums = (unsigned long long *)platform_cell_cleared(
-        ((size_t)cell_count + 1u) * 4u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        ((size_t)cell_count + 1u) * 4u, sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const cells = (unsigned int *)platform_cell_taken(
-        ((size_t)cell_count + 1u) * 4u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)cell_count + 1u) * 4u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const links = (unsigned int *)platform_cell_taken(
-        ((size_t)link_count + 1u) * 2u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)link_count + 1u) * 2u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const edges = (unsigned int *)platform_cell_taken(
-        ((size_t)edge_count + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)edge_count + 1u) * 3u * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
         (written > 0) && ((size_t)written < sizeof(path)) && frame_table && leaves && sums && cells && links && edges;
 
@@ -451,23 +452,28 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
     const size_t voxels = (size_t)buffers->depth * buffers->height * buffers->width;
     const size_t words = (voxels + 63u) / 64u;
     const unsigned int plane = buffers->height * buffers->width;
-    unsigned char *const failing_time = (unsigned char *)platform_cell_cleared((size_t)inputs->volume_frames + 1u, 1u,
-                                                                               platform_place_g_program_owner, 0);
-    int *const leaf_at_peak[2] = {(int *)platform_cell_taken(voxels * sizeof(int), platform_place_g_program_owner, 0),
-                                  (int *)platform_cell_taken(voxels * sizeof(int), platform_place_g_program_owner, 0)};
-    unsigned long long *const mask = (unsigned long long *)platform_cell_taken(words * sizeof(unsigned long long),
-                                                                               platform_place_g_program_owner, 0);
-    unsigned char *const leaf_in_cell =
-        (unsigned char *)platform_cell_taken(voxels / 8u + 1u, platform_place_g_program_owner, 0);
+    unsigned char *const failing_time = (unsigned char *)platform_cell_cleared(
+        (size_t)inputs->volume_frames + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int *const leaf_at_peak[2] = {
+        (int *)platform_cell_taken(voxels * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY),
+        (int *)platform_cell_taken(voxels * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)};
+    unsigned long long *const mask = (unsigned long long *)platform_cell_taken(
+        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const leaf_in_cell = (unsigned char *)platform_cell_taken(
+        voxels / 8u + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const unified_size = (unsigned int *)platform_cell_cleared(
-        (size_t)inputs->unified_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)inputs->unified_count + 1u, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const landing = (unsigned int *)platform_cell_cleared(
-        (size_t)inputs->unified_count + 1u, sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (size_t)inputs->unified_count + 1u, sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned int *const touched = (unsigned int *)platform_cell_taken(
-        ((size_t)inputs->unified_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    size_t cell_capacity = 1u << 16u;
-    unsigned int *cell_voxels =
-        (unsigned int *)platform_cell_taken(cell_capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)inputs->unified_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    // the voxels of one cell, which the volume bounds
+    const size_t cell_capacity = voxels + 1u;
+    unsigned int *const cell_voxels = (unsigned int *)platform_cell_taken(
+        cell_capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (failing_time != NULL) && (leaf_at_peak[0] != NULL) && (leaf_at_peak[1] != NULL) && (mask != NULL) &&
              (leaf_in_cell != NULL) && (unified_size != NULL) && (landing != NULL) && (touched != NULL) &&
              (cell_voxels != NULL) && (inputs->volume != NULL);
@@ -574,19 +580,6 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
                     continue;
                 }
                 mask[voxel / 64u] |= 1ULL << (voxel % 64u);
-                if (cell_size == cell_capacity)
-                {
-                    cell_capacity *= 2u;
-                    unsigned int *const grown = (unsigned int *)platform_cell_grown(
-                        cell_voxels, (cell_capacity / 2u) * sizeof(unsigned int), cell_capacity * sizeof(unsigned int),
-                        platform_place_g_program_owner, 0);
-                    if (grown == NULL)
-                    {
-                        ok = 0;
-                        break;
-                    }
-                    cell_voxels = grown;
-                }
                 cell_voxels[cell_size] = (unsigned int)voxel;
                 cell_size += 1u;
             }

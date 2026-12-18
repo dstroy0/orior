@@ -46,7 +46,7 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
     int ok = (truth->nodes < 0xFFFFFFFFULL) && (truth->edges < 0xFFFFFFFFULL);
     AnswerKeyNode *const nodes =
         ok ? (AnswerKeyNode *)platform_cell_taken(((size_t)truth->nodes + 1u) * sizeof(AnswerKeyNode),
-                                                  platform_place_g_program_owner, 0)
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && (nodes != NULL);
     for (unsigned long long node = 0ULL; ok && (node < truth->nodes); node += 1ULL)
@@ -83,14 +83,16 @@ int answer_key_build(const AnswerKeyTruth *truth, AnswerKey *key)
     }
     key->node_count = ok ? (unsigned int)truth->nodes : 0u;
     key->edge_count = ok ? (unsigned int)truth->edges : 0u;
+    // The key lasts past this call until release_answer_key. No call below the caller holds that life: the persistent
+    // tier
     key->node_identity = ok ? (long long *)platform_cell_taken(((size_t)key->node_count + 1u) * sizeof(long long),
-                                                               platform_place_g_program_owner, 0)
+                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                             : NULL;
     key->node_coordinates = ok ? (int *)platform_cell_taken(((size_t)key->node_count + 1u) * 4u * sizeof(int),
-                                                            platform_place_g_program_owner, 0)
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                                : NULL;
     key->edge_ends = ok ? (long long *)platform_cell_taken(((size_t)key->edge_count + 1u) * 2u * sizeof(long long),
-                                                           platform_place_g_program_owner, 0)
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                         : NULL;
     ok = ok && (key->node_identity != NULL) && (key->node_coordinates != NULL) && (key->edge_ends != NULL);
     for (unsigned int node = 0u; ok && (node < key->node_count); node += 1u)

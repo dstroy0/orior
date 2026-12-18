@@ -382,8 +382,11 @@ void core_radius_orders_taken(CoreRadiusOrders *orders, unsigned int room)
     CoreRadiusWeights **const fields[4] = {&orders->f, &orders->g, &orders->q, &orders->inflow};
     for (unsigned int field = 0u; field < 4u; field += 1u)
     {
+        // The orders last past this call until core_radius_orders_released. No call below the caller holds that
+        // life: the persistent tier
         *fields[field] = (CoreRadiusWeights *)platform_cell_cleared(room, sizeof(CoreRadiusWeights),
-                                                                    platform_place_g_program_owner, 0);
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_PERSISTENT);
         s_core_radius_unmet |= (*fields[field] == NULL) ? 1 : 0;
     }
     const int whole = (orders->f != NULL) && (orders->g != NULL) && (orders->q != NULL) && (orders->inflow != NULL);
@@ -600,12 +603,15 @@ void core_radius_device_open(CoreRadiusDevice *device, unsigned int orders, unsi
     device->sums = NULL;
     // the host's lengths, primes and inverses, each a cell sized at its count, the lengths and the inverses all 0
     const unsigned long long lengths_count = (unsigned long long)CORE_RADIUS_TYPES * orders;
-    device->lengths =
-        (embed_u32 *)platform_cell_cleared(lengths_count, sizeof(embed_u32), platform_place_g_program_owner, 0);
-    device->primes =
-        (embed_u32 *)platform_cell_cleared(primes_count, sizeof(embed_u32), platform_place_g_program_owner, 0);
-    device->inverse = (embed_u32 *)platform_cell_cleared((unsigned long long)primes_count * primes_count,
-                                                         sizeof(embed_u32), platform_place_g_program_owner, 0);
+    // They last past this call until core_radius_device_close. No call below the caller holds that life: the
+    // persistent tier
+    device->lengths = (embed_u32 *)platform_cell_cleared(lengths_count, sizeof(embed_u32),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    device->primes = (embed_u32 *)platform_cell_cleared(primes_count, sizeof(embed_u32),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    device->inverse =
+        (embed_u32 *)platform_cell_cleared((unsigned long long)primes_count * primes_count, sizeof(embed_u32),
+                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     const int host = (device->lengths != NULL) && (device->primes != NULL) && (device->inverse != NULL);
     s_core_radius_unmet |= host ? 0 : 1;
     // the largest primes below 2^31, each tested by trial division
@@ -681,8 +687,9 @@ void core_radius_device_put(CoreRadiusDevice *device, unsigned int type, unsigne
     }
     // the residues of one order, every prime's modes, in a cell of the temporary tier that the call gives back
     const unsigned long long residues_count = (unsigned long long)device->primes_count * device->modes;
-    embed_u32 *const residues =
-        (embed_u32 *)platform_cell_cleared(residues_count, sizeof(embed_u32), platform_place_g_program_owner, 1);
+    embed_u32 *const residues = (embed_u32 *)platform_cell_cleared(residues_count, sizeof(embed_u32),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     if (residues == NULL)
     {
         s_core_radius_unmet = 1;
@@ -786,10 +793,11 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
     // the sums' residues and one sum's mixed radix digits, in cells of the temporary tier that the call gives back
     const unsigned long long residues_count =
         (unsigned long long)CORE_RADIUS_SUMS * device->primes_count * device->modes;
-    embed_u32 *const residues =
-        (embed_u32 *)platform_cell_taken(residues_count * sizeof(embed_u32), platform_place_g_program_owner, 1);
+    embed_u32 *const residues = (embed_u32 *)platform_cell_taken(
+        residues_count * sizeof(embed_u32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const digits = (unsigned long long *)platform_cell_taken(
-        (unsigned long long)device->primes_count * sizeof(unsigned long long), platform_place_g_program_owner, 1);
+        (unsigned long long)device->primes_count * sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     s_core_radius_unmet |= ((residues == NULL) || (digits == NULL)) ? 1 : 0;
     device->available =
         (residues != NULL) && (digits != NULL) && (platform_device_waited()) &&
@@ -922,9 +930,11 @@ void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned in
     orders->inflow_count = 0u;
     // the Z parts of each order to `order`, in cells of the temporary tier that the call gives back before it returns
     CoreRadiusWeights *const angular_turned = (CoreRadiusWeights *)platform_cell_cleared(
-        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
+        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     CoreRadiusWeights *const along_turned = (CoreRadiusWeights *)platform_cell_cleared(
-        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
+        (unsigned long long)order + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     // the orders hold order + 2 orders of each field, and the inflow order + 1
     const int room =
         (angular_turned != NULL) && (along_turned != NULL) && (orders->room >= order + 2u) && (orders->count != 0u);

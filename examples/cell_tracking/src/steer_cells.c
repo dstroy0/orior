@@ -60,41 +60,38 @@ int program_main(int argc, char **argv)
         return 1;
     }
 
-    size_t capacity = 1u << 16;
-    size_t count = 0u;
-    unsigned int *levels = platform_cell_taken(capacity * sizeof(*levels), platform_place_g_program_owner, 0);
-    unsigned int *zs = platform_cell_taken(capacity * sizeof(*zs), platform_place_g_program_owner, 0);
-    unsigned int *ys = platform_cell_taken(capacity * sizeof(*ys), platform_place_g_program_owner, 0);
-    unsigned int *xs = platform_cell_taken(capacity * sizeof(*xs), platform_place_g_program_owner, 0);
-    if ((levels == NULL) || (zs == NULL) || (ys == NULL) || (xs == NULL))
-    {
-        return 1;
-    }
-
     unsigned int z = 0u;
     unsigned int y = 0u;
     unsigned int x = 0u;
     unsigned int value = 0u;
     PlatformFields scanned;
+    // The first pass counts the rows, and the columns then take their cells once at that count
+    size_t rows = 0u;
     while (platform_fields_file(&scanned, handle) && platform_field_u32(&scanned, &z) &&
            platform_field_u32(&scanned, &y) && platform_field_u32(&scanned, &x) && platform_field_u32(&scanned, &value))
     {
-        if (count == capacity)
-        {
-            capacity *= 2u;
-            levels = platform_cell_grown(levels, (capacity / 2u) * sizeof(*levels), capacity * sizeof(*levels),
-                                         platform_place_g_program_owner, 0);
-            zs = platform_cell_grown(zs, (capacity / 2u) * sizeof(*zs), capacity * sizeof(*zs),
-                                     platform_place_g_program_owner, 0);
-            ys = platform_cell_grown(ys, (capacity / 2u) * sizeof(*ys), capacity * sizeof(*ys),
-                                     platform_place_g_program_owner, 0);
-            xs = platform_cell_grown(xs, (capacity / 2u) * sizeof(*xs), capacity * sizeof(*xs),
-                                     platform_place_g_program_owner, 0);
-            if ((levels == NULL) || (zs == NULL) || (ys == NULL) || (xs == NULL))
-            {
-                return 1;
-            }
-        }
+        rows += 1u;
+    }
+    const size_t capacity = (rows != 0u) ? rows : 1u;
+    unsigned int *const levels =
+        platform_cell_taken(capacity * sizeof(*levels), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const zs =
+        platform_cell_taken(capacity * sizeof(*zs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const ys =
+        platform_cell_taken(capacity * sizeof(*ys), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const xs =
+        platform_cell_taken(capacity * sizeof(*xs), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((levels == NULL) || (zs == NULL) || (ys == NULL) || (xs == NULL) ||
+        (platform_file_seek(handle, 0LL, PLATFORM_FILE_FROM_START) != 0))
+    {
+        platform_file_close(handle);
+        return 1;
+    }
+
+    size_t count = 0u;
+    while ((count < rows) && platform_fields_file(&scanned, handle) && platform_field_u32(&scanned, &z) &&
+           platform_field_u32(&scanned, &y) && platform_field_u32(&scanned, &x) && platform_field_u32(&scanned, &value))
+    {
         zs[count] = z;
         ys[count] = y;
         xs[count] = x;
@@ -103,7 +100,7 @@ int program_main(int argc, char **argv)
     }
     platform_file_close(handle);
 
-    embed_u8 *field = platform_cell_taken(count, platform_place_g_program_owner, 0);
+    embed_u8 *const field = platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (field == NULL)
     {
         return 1;
@@ -250,5 +247,10 @@ int program_main(int argc, char **argv)
             platform_line_out_ended();
         }
     }
+    platform_cell_released(field, platform_place_g_program_owner);
+    platform_cell_released(xs, platform_place_g_program_owner);
+    platform_cell_released(ys, platform_place_g_program_owner);
+    platform_cell_released(zs, platform_place_g_program_owner);
+    platform_cell_released(levels, platform_place_g_program_owner);
     return 0;
 }

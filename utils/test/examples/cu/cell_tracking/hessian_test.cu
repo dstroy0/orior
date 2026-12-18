@@ -206,10 +206,12 @@ static int hessian_test_reserve(HessianTestField *field, unsigned int depth, uns
     field->width = width;
     field->voxels = depth * height * width;
     field->limbs = limbs;
+    // The field's cells last past this call until hessian_test_release. No call below the caller holds that life:
+    // the persistent tier
     field->residual = (unsigned int *)platform_cell_taken(((size_t)field->voxels * limbs + 1u) * sizeof(unsigned int),
-                                                          platform_place_g_program_owner, 0);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     field->values = (OriorExactInteger *)platform_cell_taken(((size_t)field->voxels + 1u) * sizeof(OriorExactInteger),
-                                                             platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     return (field->residual != NULL) && (field->values != NULL);
 }
 
@@ -238,15 +240,18 @@ static void hessian_test_prove(SimResults *results, HessianTestField *field)
              sim_status_check(results, !platform_device_crossed_into(device, field->residual, bytes),
                               "the residual reaches the device");
     unsigned int *const points = (unsigned int *)platform_cell_taken(((size_t)voxels + 1u) * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     unsigned int *const faces = (unsigned int *)platform_cell_taken(((size_t)voxels + 1u) * sizeof(unsigned int),
-                                                                    platform_place_g_program_owner, 0);
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY);
     unsigned int *const differences = (unsigned int *)platform_cell_taken(
-        (((size_t)voxels * HESSIAN_ENTRIES * wide) + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        (((size_t)voxels * HESSIAN_ENTRIES * wide) + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     unsigned long long *const packed = (unsigned long long *)platform_cell_taken(
-        (words + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (words + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const expected = (unsigned long long *)platform_cell_cleared(
-        words + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        words + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (points != NULL) && (faces != NULL) && (differences != NULL) && (packed != NULL) && (expected != NULL);
     sim_check(results, ok, "the points and their records are allocated on the host");
     for (unsigned int point = 0u; ok && (point < voxels); point += 1u)
@@ -380,10 +385,10 @@ static int hessian_test_agree(const unsigned int extents[3], const unsigned int 
                               const unsigned long long *before, const unsigned long long *after, int lag[3])
 {
     const size_t total = hessian_test_padded_total(extents);
-    unsigned int *const device_counts =
-        (unsigned int *)platform_cell_taken((total + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const host_counts =
-        (unsigned int *)platform_cell_taken((total + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const device_counts = (unsigned int *)platform_cell_taken(
+        (total + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const host_counts = (unsigned int *)platform_cell_taken(
+        (total + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ShiftAgreementRequest device;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
     device.axes = 3u;
@@ -418,7 +423,8 @@ static void hessian_test_chains(SimResults *results)
     const unsigned int weights[3] = {16u, 1u, 1u};
     const size_t words = (size_t)DRIFT_WORDS(HESSIAN_TEST_VOXELS_MAX);
     unsigned long long *const frames = (unsigned long long *)platform_cell_taken(
-        ((HESSIAN_TEST_FRAMES * words) + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        ((HESSIAN_TEST_FRAMES * words) + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     sim_check(results, frames != NULL, "the drawn frames are allocated on the host");
     unsigned long long pairs = 0ULL;
     unsigned long long agreed = 0ULL;
@@ -466,9 +472,9 @@ static void hessian_test_known_shift(SimResults *results)
     const unsigned int voxels = extents[0] * extents[1] * extents[2];
     const size_t words = (size_t)DRIFT_WORDS(voxels);
     unsigned long long *const before = (unsigned long long *)platform_cell_taken(
-        (words + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        (words + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const after = (unsigned long long *)platform_cell_cleared(
-        words + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        words + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (before != NULL) && (after != NULL);
     sim_check(results, ok, "the shifted sets are allocated on the host");
     if (ok)
@@ -518,7 +524,7 @@ static void hessian_test_retained(SimResults *results)
     const unsigned int voxels = second[0] * second[1] * second[2];
     const size_t words = (size_t)DRIFT_WORDS(voxels);
     unsigned long long *const sets = (unsigned long long *)platform_cell_taken(
-        ((3u * words) + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+        ((3u * words) + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int ok = (sets != NULL) && (DRIFT_WORDS(first[0] * first[1] * first[2]) == words);
     sim_check(results, ok, "the retained sets are allocated on the host, with one word count for both extents");
     if (ok)

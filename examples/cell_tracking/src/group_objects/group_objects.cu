@@ -18,16 +18,20 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
 {
     const unsigned int count = frame->leaf_count;
     unsigned int *const parent = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     platform_cell_released(frame->object_of, platform_place_g_program_owner);
     platform_cell_released(frame->member_start, platform_place_g_program_owner);
     platform_cell_released(frame->members, platform_place_g_program_owner);
+    // The objects last past this call with the frame, until the frame goes back. No call below the caller holds
+    // that life: the persistent tier
     frame->object_of = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                           platform_place_g_program_owner, 0);
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     frame->member_start = (unsigned int *)platform_cell_cleared((size_t)count + 2u, sizeof(unsigned int),
-                                                                platform_place_g_program_owner, 0);
+                                                                platform_place_g_program_owner,
+                                                                PLATFORM_TIER_PERSISTENT);
     frame->members = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((parent == NULL) || (frame->object_of == NULL) || (frame->member_start == NULL) || (frame->members == NULL))
     {
         platform_cell_released(parent, platform_place_g_program_owner);
@@ -109,10 +113,12 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
                 break;
             }
         }
-        unsigned char *const is =
-            (unsigned char *)platform_cell_taken((size_t)count + 1u, platform_place_g_program_owner, 0);
+        unsigned char *const is = (unsigned char *)platform_cell_taken((size_t)count + 1u,
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
         unsigned int *const leans_on = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                                           platform_place_g_program_owner, 0);
+                                                                           platform_place_g_program_owner,
+                                                                           PLATFORM_TIER_TEMPORARY);
         if ((is == NULL) || (leans_on == NULL))
         {
             platform_cell_released(is, platform_place_g_program_owner);
@@ -167,7 +173,8 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
     {
         const unsigned int gathered = (unsigned int)((rules->accrue != 0) && (frame->backward_lag != NULL));
         unsigned long long *const apart = (unsigned long long *)platform_cell_taken(
-            ((size_t)frame->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            ((size_t)frame->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         if (apart == NULL)
         {
             platform_cell_released(parent, platform_place_g_program_owner);
@@ -211,9 +218,10 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
             apart[pair] = between;
         }
         unsigned long long *const order = (unsigned long long *)platform_cell_taken(
-            ((size_t)frame->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            ((size_t)frame->joined_count + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         unsigned long long *const absorbed = (unsigned long long *)platform_cell_cleared(
-            (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((order == NULL) || (absorbed == NULL))
         {
             platform_cell_released(apart, platform_place_g_program_owner);
@@ -229,9 +237,10 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         }
         radix_sort_keys(order, frame->joined_count);
         long long *const motion = (long long *)platform_cell_cleared(((size_t)count + 1u) * 3u, sizeof(long long),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
         unsigned long long *const mass = (unsigned long long *)platform_cell_cleared(
-            (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+            (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((motion == NULL) || (mass == NULL))
         {
             platform_cell_released(apart, platform_place_g_program_owner);
@@ -291,7 +300,7 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         platform_cell_released(absorbed, platform_place_g_program_owner);
     }
     unsigned int *const number_of_root = (unsigned int *)platform_cell_taken(
-        ((size_t)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (number_of_root == NULL)
     {
         platform_cell_released(parent, platform_place_g_program_owner);
@@ -316,7 +325,8 @@ int group_objects(TreeFrame *frame, const TreeFrame *previous, const TreeFrame *
         frame->member_start[object + 1u] += frame->member_start[object];
     }
     unsigned int *const fill = (unsigned int *)platform_cell_taken(((size_t)objects + 1u) * sizeof(unsigned int),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     if (fill == NULL)
     {
         platform_cell_released(parent, platform_place_g_program_owner);

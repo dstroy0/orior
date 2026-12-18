@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// record.h: a run's record, the cfg text and every line written whole
-#ifndef RECORD_H
-#define RECORD_H
+// navier_stokes_record.h: a run's record, the cfg text and every line written whole
+#ifndef NAVIER_STOKES_RECORD_H
+#define NAVIER_STOKES_RECORD_H
 
 // A record is plain text. It opens with the cfg as it was read, then each line as the run gives it. Nothing is
 // truncated; two runs that give the same lines give the same bytes.

@@ -21,9 +21,12 @@ long qasm_dense_alloc(QasmDense *state, unsigned int qubits, EngineError *error)
     const unsigned long long count = 1ULL << qubits;
     // the count is at max 2^30. It fits in a size_t on every target the capacity test admits
     const int fits = (count <= ((~(size_t)0) / sizeof(QasmNumber)));
-    QasmNumber *const amplitudes =
-        fits ? (QasmNumber *)platform_cell_taken((size_t)count * sizeof(QasmNumber), platform_place_g_program_owner, 0)
-             : NULL;
+    // The amplitudes last past this call until qasm_dense_release. No call below the caller holds that life: the
+    // persistent tier
+    QasmNumber *const amplitudes = fits ? (QasmNumber *)platform_cell_taken((size_t)count * sizeof(QasmNumber),
+                                                                            platform_place_g_program_owner,
+                                                                            PLATFORM_TIER_PERSISTENT)
+                                        : NULL;
     if (QASM_CHECK(amplitudes != NULL, state, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;
@@ -319,7 +322,8 @@ long qasm_dense_seal(const QasmDense *state, unsigned char *signum, EngineError 
     {
         total += qasm_number_bytes(&state->amplitudes[index], NULL);
     }
-    unsigned char *const bytes = (unsigned char *)platform_cell_taken(total, platform_place_g_program_owner, 0);
+    unsigned char *const bytes =
+        (unsigned char *)platform_cell_taken(total, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (QASM_CHECK(bytes != NULL, state, error, ENGINE_ERROR_RESOURCE) == 0)
     {
         return QASM_ERROR;

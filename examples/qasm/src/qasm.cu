@@ -221,6 +221,24 @@ void qasm_outcome_close(const QasmResults *results, QasmOutcome *outcome)
 // ---------------------------------------------------------------------------------------------------------------
 // the run
 
+// The seven cells of the space of a run over `lanes`, each cell as platform_cell_bytes counts it. They are the state,
+// the widest program's outputs, the widest index, the three gate records and the overflow word
+static unsigned long long qasm_space_bytes(unsigned long long lanes)
+{
+    return platform_cell_bytes(lanes * QASM_STATE_LIMBS * sizeof(unsigned int)) +
+           platform_cell_bytes(lanes * QASM_WIDE_LIMBS * sizeof(unsigned int)) +
+           platform_cell_bytes(lanes * ENGINE_RECORD_MEMBERS_MAX * sizeof(unsigned int)) +
+           platform_cell_bytes(QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS * sizeof(unsigned int)) +
+           platform_cell_bytes(QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS * sizeof(unsigned int)) +
+           platform_cell_bytes(QASM_PHASES * QASM_PHASE_LIMBS * sizeof(unsigned int)) +
+           platform_cell_bytes(sizeof(unsigned int));
+}
+
+static void qasm_most(unsigned long long *most, unsigned long long bytes)
+{
+    *most = (bytes > *most) ? bytes : *most;
+}
+
 unsigned long long qasm_device_bytes(const QasmCircuit *circuit)
 {
     if ((circuit == NULL) || (circuit->qubits == 0u) || (circuit->qubits > QASM_QUBITS_MAX))
@@ -228,13 +246,36 @@ unsigned long long qasm_device_bytes(const QasmCircuit *circuit)
         return 0ULL;
     }
     const unsigned long long lanes = 1ULL << circuit->qubits;
-    // the state, the widest program's outputs, the widest index, and the gate records
-    const unsigned long long per_lane =
-        (QASM_STATE_LIMBS + QASM_WIDE_LIMBS + ENGINE_RECORD_MEMBERS_MAX) * sizeof(unsigned int);
-    const unsigned long long records = (QASM_PAIR_ROWS * QASM_PAIR_ROW_LIMBS) +
-                                       (QASM_DIAGONAL_ENTRIES * QASM_DIAGONAL_ENTRY_LIMBS) +
-                                       (QASM_PHASES * QASM_PHASE_LIMBS);
-    return (lanes * per_lane) + (records * sizeof(unsigned int)) + sizeof(unsigned int);
+    // The programs as qasm_run makes them, built on the host. The host build gives the layouts and loads no record
+    QasmProgram programs[QASM_PROGRAMS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = programs, .bytes = sizeof(programs), .val = 0);
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    int ok = 1;
+    for (unsigned int which = 0u; ok && (which < QASM_PROGRAMS); which += 1u)
+    {
+        ok = qasm_program_load(&programs[which], which, 1, &error);
+    }
+    unsigned long long most = 0ULL;
+    // The loads in the order that qasm_run makes them, each beside the records before it
+    unsigned long long held = 0ULL;
+    for (unsigned int which = 0u; ok && (which < QASM_PROGRAMS); which += 1u)
+    {
+        qasm_most(&most, held + cycle_record_load_bytes(&programs[which].layout));
+        held += cycle_record_bytes(&programs[which].layout);
+    }
+    held += qasm_space_bytes(lanes);
+    qasm_most(&most, held);
+    // each sweep and the probabilities, one run over the lanes beside the records and the space
+    for (unsigned int which = 0u; ok && (which < QASM_PROGRAMS); which += 1u)
+    {
+        qasm_most(&most, held + cycle_record_run_bytes(programs[which].layout.out_limbs, lanes));
+    }
+    for (unsigned int which = 0u; which < QASM_PROGRAMS; which += 1u)
+    {
+        qasm_program_release(&programs[which]);
+    }
+    return (ok != 0) ? most : 0ULL;
 }
 
 void qasm_space_release(QasmSpace *space)
@@ -285,7 +326,7 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
     {
         unsigned long long free_bytes = 0ULL;
         if (!QASM_STATUS_CHECK(!platform_device_free_read(&free_bytes), space, error) ||
-            !QASM_CHECK(qasm_device_bytes(circuit) <= free_bytes, space, error, ENGINE_ERROR_RESOURCE))
+            !QASM_CHECK(qasm_space_bytes(space->lanes) <= free_bytes, space, error, ENGINE_ERROR_RESOURCE))
         {
             return 0;
         }
@@ -294,7 +335,10 @@ int qasm_space_reserve(QasmSpace *space, const QasmCircuit *circuit, int on_host
     {
         if (on_host != 0)
         {
-            *buffers[at] = (unsigned int *)platform_cell_cleared(1u, sizes[at], platform_place_g_program_owner, 0);
+            // The space lasts past this call until qasm_space_release. No call below the caller holds that life: the
+            // persistent tier
+            *buffers[at] = (unsigned int *)platform_cell_cleared(1u, sizes[at], platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_PERSISTENT);
             if (!QASM_CHECK(*buffers[at] != NULL, buffers[at], error, ENGINE_ERROR_RESOURCE))
             {
                 qasm_space_release(space);

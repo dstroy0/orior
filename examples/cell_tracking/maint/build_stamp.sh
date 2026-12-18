@@ -14,6 +14,10 @@ if [ ! -f "$ENGINE/engine_config.h" ]; then
     exit 1
 fi
 
+# This tree's imp finds the nvcc and the host compiler (ui/cli/toolchain_where.sh). Where imp finds none, no function
+# of that name exists, and a build's own check of the compiler finds none
+source "$ENGINE/../../../ui/cli/toolchain_where.sh"
+
 # The folder of a path that a build names. Paths under engine/, c/, cu/, sims/ and ../includes/ are the repository's.
 # They start at its src folder, as the build of the engine reads them. Each other path is the project's
 build_path()

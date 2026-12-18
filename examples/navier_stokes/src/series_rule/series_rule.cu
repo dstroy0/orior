@@ -5,7 +5,7 @@
 
 #include "../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
-#include "record.h"
+#include "navier_stokes_record.h"
 
 // 1 where the pool did not meet a cell of a polynomial or an expression
 static int s_series_rule_unmet;
@@ -26,7 +26,8 @@ static void series_rule_polynomial_taken(SeriesRulePolynomial *polynomial, unsig
     polynomial->count = 0u;
     polynomial->term = (room != 0u)
                            ? (SeriesRuleTerm *)platform_cell_taken((unsigned long long)room * sizeof(SeriesRuleTerm),
-                                                                   platform_place_g_program_owner, 1)
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY)
                            : NULL;
     s_series_rule_unmet |= ((room != 0u) && (polynomial->term == NULL)) ? 1 : 0;
     polynomial->room = (polynomial->term != NULL) ? room : 0u;
@@ -67,7 +68,8 @@ static void series_rule_polynomial_settled(SeriesRulePolynomial *made, SeriesRul
     if (made->count > 1u)
     {
         SeriesRuleTerm *const room = (SeriesRuleTerm *)platform_cell_taken(
-            (unsigned long long)made->count * sizeof(SeriesRuleTerm), platform_place_g_program_owner, 1);
+            (unsigned long long)made->count * sizeof(SeriesRuleTerm), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         s_series_rule_unmet |= (room == NULL) ? 1 : 0;
         if (room != NULL)
         {
@@ -302,7 +304,8 @@ static void series_rule_taken(SeriesRule *rule, unsigned int room)
 {
     rule->count = 0u;
     rule->part = (room != 0u) ? (SeriesRulePart *)platform_cell_cleared(room, sizeof(SeriesRulePart),
-                                                                        platform_place_g_program_owner, 1)
+                                                                        platform_place_g_program_owner,
+                                                                        PLATFORM_TIER_TEMPORARY)
                               : NULL;
     s_series_rule_unmet |= ((room != 0u) && (rule->part == NULL)) ? 1 : 0;
     rule->room = (rule->part != NULL) ? room : 0u;
@@ -389,7 +392,8 @@ static void series_rule_settled(SeriesRule *made, SeriesRule *out)
     if (made->count > 1u)
     {
         SeriesRulePart *const room = (SeriesRulePart *)platform_cell_taken(
-            (unsigned long long)made->count * sizeof(SeriesRulePart), platform_place_g_program_owner, 1);
+            (unsigned long long)made->count * sizeof(SeriesRulePart), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         s_series_rule_unmet |= (room == NULL) ? 1 : 0;
         if (room != NULL)
         {

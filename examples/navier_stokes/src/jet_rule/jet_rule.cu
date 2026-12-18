@@ -6,7 +6,7 @@
 #include "../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "record.h"
+#include "navier_stokes_record.h"
 
 // the places of the factors: the fixed ones, then constants and the derivatives of stored functions as they are named
 enum
@@ -310,7 +310,8 @@ static void jet_rule_settled(JetRule *made, JetRule *out)
     if (made->count > 1u)
     {
         JetRuleTerm *const room = (JetRuleTerm *)platform_cell_taken(
-            (unsigned long long)made->count * sizeof(JetRuleTerm), platform_place_g_program_owner, 1);
+            (unsigned long long)made->count * sizeof(JetRuleTerm), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         s_jet_rule_wide |= (room == NULL) ? 1 : 0;
         if (room != NULL)
         {

@@ -161,7 +161,7 @@ static double number_variance(ZetaTwister *twister, const double *positions, siz
     const double low = positions[0];
     const double high = positions[count - 1u] - length;
     embed_i64 *const counts = (embed_i64 *)analysis_memory(
-        platform_cell_taken(samples * sizeof(embed_i64), platform_place_g_program_owner, 0));
+        platform_cell_taken(samples * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i64 total = 0;
     for (size_t at = 0u; at < samples; at += 1u)
     {
@@ -194,8 +194,8 @@ static int analyse(const TensionZeros *zeros)
     const double *const s_values = zeros->zeros;
     // The count of zeros fits a machine integer.
     const embed_i64 n_end = zeros->n_start + (embed_i64)count;
-    double *const u =
-        (double *)analysis_memory(platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, 0));
+    double *const u = (double *)analysis_memory(
+        platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < count; at += 1u)
     {
         u[at] = tension_theta_pi(s_values[at]) + 1.0;
@@ -227,8 +227,8 @@ static int analyse(const TensionZeros *zeros)
         platform_line_out_ended();
     }
     const size_t s_count = count - 1u;
-    double *const s_series =
-        (double *)analysis_memory(platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, 0));
+    double *const s_series = (double *)analysis_memory(
+        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     double mean = 0.0;
     double least = 0.0;
     double most = 0.0;
@@ -267,10 +267,10 @@ static int analyse(const TensionZeros *zeros)
 
     ZetaTwister twister;
     twister_seed(&twister, TENSION_SEED);
-    double *const gaps =
-        (double *)analysis_memory(platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, 0));
-    double *const shuffled =
-        (double *)analysis_memory(platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, 0));
+    double *const gaps = (double *)analysis_memory(
+        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    double *const shuffled = (double *)analysis_memory(
+        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t k = 0u; k < s_count; k += 1u)
     {
         gaps[k] = u[k + 1u] - u[k];
@@ -284,15 +284,15 @@ static int analyse(const TensionZeros *zeros)
         shuffled[at] = shuffled[other];
         shuffled[other] = held;
     }
-    double *const u_shuffled =
-        (double *)analysis_memory(platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, 0));
+    double *const u_shuffled = (double *)analysis_memory(
+        platform_cell_taken(count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     u_shuffled[0] = u[0];
     for (size_t k = 0u; k < s_count; k += 1u)
     {
         u_shuffled[k + 1u] = u_shuffled[k] + shuffled[k];
     }
-    double *const s_shuffled =
-        (double *)analysis_memory(platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, 0));
+    double *const s_shuffled = (double *)analysis_memory(
+        platform_cell_taken(s_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t k = 0u; k < s_count; k += 1u)
     {
         // k fits a machine integer.
@@ -384,7 +384,7 @@ static int analyse(const TensionZeros *zeros)
         const size_t power_count = tension_prime_powers(LIMITS[which], &powers);
         double weight = 0.0;
         double *const sizes = (double *)analysis_memory(
-            platform_cell_taken(power_count * sizeof(double), platform_place_g_program_owner, 0));
+            platform_cell_taken(power_count * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (size_t at = 0u; at < power_count; at += 1u)
         {
             embed_i64 value = 1;

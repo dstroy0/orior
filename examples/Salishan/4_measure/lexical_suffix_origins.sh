@@ -77,6 +77,10 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$HERE/lexical_suffix_origins.cu" "$SIMS_CU/sim_job.cu" "$CYCLE_CU"/cycle*.cu "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build lexical_suffix_origins"; exit 1; }
+if [ "${BUILD_ONLY:-0}" = "1" ]; then
+    echo "  built $BINARY"
+    exit 0
+fi
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) PYTHON=python ;;

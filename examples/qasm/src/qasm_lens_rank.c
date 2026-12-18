@@ -195,16 +195,17 @@ long qasm_lens_read(const QasmLensRequest *request, QasmLensMeasurement *measure
     }
     const unsigned int size = 1u << request->bits;
     const unsigned int generators = 2u * (size - 1u);
-    QasmLensState *const forward_table =
-        (QasmLensState *)platform_cell_cleared(size, sizeof(QasmLensState), platform_place_g_program_owner, 0);
-    QasmLensState *const backward_table =
-        (QasmLensState *)platform_cell_cleared(size, sizeof(QasmLensState), platform_place_g_program_owner, 0);
+    QasmLensState *const forward_table = (QasmLensState *)platform_cell_cleared(
+        size, sizeof(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    QasmLensState *const backward_table = (QasmLensState *)platform_cell_cleared(
+        size, sizeof(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *const generator_bytes =
         (generators != 0u) ? (unsigned char *)platform_cell_cleared(generators, QASM_LENS_GENERATOR_BYTES,
-                                                                    platform_place_g_program_owner, 0)
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY)
                            : NULL;
-    QasmLensBasis *const basis =
-        (QasmLensBasis *)platform_cell_cleared(1u, sizeof(QasmLensBasis), platform_place_g_program_owner, 0);
+    QasmLensBasis *const basis = (QasmLensBasis *)platform_cell_cleared(
+        1u, sizeof(QasmLensBasis), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!QASM_HAD((forward_table != NULL) && (backward_table != NULL) &&
                       ((generators == 0u) || (generator_bytes != NULL)) && (basis != NULL),
                   request, error))
@@ -277,10 +278,10 @@ long qasm_lens_seal_check(const QasmLensRequest *request, unsigned char *clean, 
     }
     const unsigned int size = 1u << request->bits;
     const unsigned int generators = size - 1u;
-    QasmLensState *const table =
-        (QasmLensState *)platform_cell_cleared(size, sizeof(QasmLensState), platform_place_g_program_owner, 0);
-    unsigned char *const generator_bytes = (unsigned char *)platform_cell_cleared(generators, QASM_LENS_GENERATOR_BYTES,
-                                                                                  platform_place_g_program_owner, 0);
+    QasmLensState *const table = (QasmLensState *)platform_cell_cleared(
+        size, sizeof(QasmLensState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const generator_bytes = (unsigned char *)platform_cell_cleared(
+        generators, QASM_LENS_GENERATOR_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!QASM_HAD((table != NULL) && (generator_bytes != NULL), request, error))
     {
         platform_cell_released(table, platform_place_g_program_owner);

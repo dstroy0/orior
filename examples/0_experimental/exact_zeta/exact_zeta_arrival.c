@@ -233,7 +233,8 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
     const embed_i32 digits = digits_for(n0);
     // The sieve of least prime factors.
     embed_i64 *const least = (embed_i64 *)arrival_memory(
-        platform_cell_taken(((size_t)top + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
+        platform_cell_taken(((size_t)top + 1u) * sizeof(embed_i64), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (embed_i64 m = 0; m <= top; m += 1)
     {
         least[m] = m;
@@ -253,7 +254,8 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
     }
     // Each wave keeps u, r, q (two parts each) and m^(-1/2) at the work scale.
     OriorExactInteger(*const retained)[7] = (OriorExactInteger(*)[7])arrival_memory(
-        platform_cell_taken(((size_t)top + 1u) * sizeof(OriorExactInteger[7]), platform_place_g_program_owner, 0));
+        platform_cell_taken(((size_t)top + 1u) * sizeof(OriorExactInteger[7]), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     OriorExactInteger one;
     z_two_to(WORK_BITS, &one);
     for (unsigned part = 0u; part < 7u; part += 1u)
@@ -299,8 +301,10 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
             shift_right(&retained[m][6], WORK_BITS, &retained[m][6]);
         }
     }
-    embed_i64 *const rows = (embed_i64 *)arrival_memory(
-        platform_cell_taken((size_t)top * 7u * sizeof(embed_i64), platform_place_g_program_owner, 0));
+    // The rows last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    embed_i64 *const rows = (embed_i64 *)arrival_memory(platform_cell_taken(
+        (size_t)top * 7u * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (embed_i64 m = 1; m <= top; m += 1)
     {
         for (unsigned part = 0u; part < 7u; part += 1u)
@@ -375,10 +379,11 @@ static void run_device(const char *binary, embed_i64 n0, embed_i64 top, embed_i6
     }
     values->first = n0;
     values->count = (size_t)(sweeps * FLOORS) + 2u;
-    values->present =
-        (unsigned char *)arrival_memory(platform_cell_cleared(values->count, 1u, platform_place_g_program_owner, 0));
-    values->value = (OriorExactInteger(*)[2])arrival_memory(
-        platform_cell_cleared(values->count, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, 0));
+    // The values last past this call until values_free. No call below the caller holds that life: the persistent tier
+    values->present = (unsigned char *)arrival_memory(
+        platform_cell_cleared(values->count, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    values->value = (OriorExactInteger(*)[2])arrival_memory(platform_cell_cleared(
+        values->count, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     *same = 0;
     steps[0] = '\0';
     static char line[65536];
@@ -579,12 +584,13 @@ static void tally_begin(Tally *tally, embed_i64 first, size_t count)
     tally->run = 0;
     tally->first = first;
     tally->count = count;
-    tally->present =
-        (unsigned char *)arrival_memory(platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, 0));
-    tally->mean = (OriorExactInteger(*)[2])arrival_memory(
-        platform_cell_cleared(count + 1u, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, 0));
+    // The tally lasts past this call until tally_free. No call below the caller holds that life: the persistent tier
+    tally->present = (unsigned char *)arrival_memory(
+        platform_cell_cleared(count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    tally->mean = (OriorExactInteger(*)[2])arrival_memory(platform_cell_cleared(
+        count + 1u, sizeof(OriorExactInteger[2]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     tally->runs = (embed_i64 *)arrival_memory(
-        platform_cell_cleared(count + 1u, sizeof(embed_i64), platform_place_g_program_owner, 0));
+        platform_cell_cleared(count + 1u, sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
 }
 
 /**
@@ -993,7 +999,8 @@ static int main_stretch(PlatformFile *out, embed_i64 n0, embed_i64 count)
     Tally whole;
     tally_begin(&whole, n0, (size_t)(count * WINDOW) + 2u);
     double *const spreads = (double *)arrival_memory(
-        platform_cell_cleared((size_t)count + 1u, sizeof(double), platform_place_g_program_owner, 0));
+        platform_cell_cleared((size_t)count + 1u, sizeof(double), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     int every = 1;
     const double begun = seconds_now();
     OriorExactInteger bar;

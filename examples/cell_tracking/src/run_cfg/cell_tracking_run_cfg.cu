@@ -58,57 +58,38 @@ static const CfgSwitch CFG_SWITCHES[CFG_SWITCH_COUNT] = {
     {"motion_check", &TreeRules::motion_check},
 };
 
-static void cfg_append(CfgText *text, const char *piece, size_t size)
-{
-    const size_t wanted = text->length + size + 1u;
-    const size_t capacity = text->capacity + ((size_t)(wanted > text->capacity) * ((2u * wanted) - text->capacity));
-    char *const grown =
-        (char *)platform_cell_grown(text->bytes, text->capacity, capacity, platform_place_g_program_owner, 0);
-    text->ok = text->ok && grown;
-    text->bytes = grown ? grown : text->bytes;
-    text->capacity = grown ? capacity : text->capacity;
-    if (text->ok)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &text->bytes[text->length], .src = piece, .bytes = size);
-        text->length += size;
-        text->bytes[text->length] = '\0';
-    }
-}
-
-static void cfg_append_text(CfgText *text, const char *piece)
-{
-    cfg_append(text, piece, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-}
-
-static void cfg_append_quoted(CfgText *text, const char *piece)
+// `piece` as a JSON string at the end of `line`, or null where there is no piece
+static void cfg_quoted(VerbaLinea *line, const char *piece)
 {
     if (!piece)
     {
-        cfg_append_text(text, "null");
+        mmgr_line_put(line, "null");
         return;
     }
-    cfg_append_text(text, "\"");
+    mmgr_line_ch(line, '"');
     // each run of plain bytes as it is, then a quote or a back slash after a back slash of its own
     for (const char *at = piece; *at != '\0';)
     {
         const size_t plain = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                         .other = "\"\\");
-        cfg_append(text, at, plain);
+        (void)mmgr_line_put_n(line, at, plain);
         at += plain;
         if (*at != '\0')
         {
-            cfg_append(text, "\\", 1u);
-            cfg_append(text, at, 1u);
+            mmgr_line_ch(line, '\\');
+            mmgr_line_ch(line, *at);
             at += 1u;
         }
     }
-    cfg_append_text(text, "\"");
+    mmgr_line_ch(line, '"');
 }
 
 char *cfg_copy(const char *piece)
 {
     const size_t size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = piece, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u;
-    char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, 0);
+    // The copy lasts past this call until the caller gives it back. No call below the caller holds that life: the
+    // persistent tier
+    char *const copy = (char *)platform_cell_taken(size, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (copy != NULL)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = piece, .bytes = size);
@@ -374,10 +355,11 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
     const long size = platform_file_tell(file);
     platform_file_seek(file, 0L, PLATFORM_FILE_FROM_START);
     const size_t length = (size_t)((size > 0L) ? size : 0L);
-    char *const text = (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, 0);
+    char *const text =
+        (char *)platform_cell_taken(length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int capacity = (unsigned int)(length / 2u) + 4u;
-    CfgJsonToken *const tokens =
-        (CfgJsonToken *)platform_cell_taken((size_t)capacity * sizeof(CfgJsonToken), platform_place_g_program_owner, 0);
+    CfgJsonToken *const tokens = (CfgJsonToken *)platform_cell_taken(
+        (size_t)capacity * sizeof(CfgJsonToken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     bool ok = text && tokens && (platform_file_read_items(text, 1u, length, file) == length);
     platform_file_close(file);
     CfgJsonParse parse;
@@ -559,8 +541,10 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
                 }
                 platform_cell_released(inputs->samples, platform_place_g_program_owner);
                 inputs->count = 0u;
+                // The samples last in the inputs until first_samples or the next cfg: the persistent tier
                 inputs->samples = (char **)platform_cell_cleared((size_t)tokens[samples].count + 1u, sizeof(char *),
-                                                                 platform_place_g_program_owner, 0);
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_PERSISTENT);
                 for (unsigned int at = 0u; ok && (at < tokens[samples].count); at += 1u)
                 {
                     const unsigned int element = samples + 1u + at;
@@ -599,8 +583,9 @@ bool apply_cfg(const char *path, TreeRules *rules, RunInputs *inputs)
         else if (cfg_json_names(text, &tokens[key], "view") && (token->type == CFG_JSON_OBJECT))
         {
             platform_cell_released(inputs->view, platform_place_g_program_owner);
-            inputs->view =
-                (char *)platform_cell_taken(token->end - token->start + 1u, platform_place_g_program_owner, 0);
+            // The view lasts in the inputs for the run: the persistent tier
+            inputs->view = (char *)platform_cell_taken(token->end - token->start + 1u, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_PERSISTENT);
             ok = inputs->view;
             if (ok)
             {
@@ -645,96 +630,63 @@ bool first_samples(RunInputs *inputs, bool from_source)
     return taken != 0u;
 }
 
-bool write_cfg(const TreeRules *rules, const RunInputs *inputs, CfgText *out)
+bool write_cfg(const TreeRules *rules, const RunInputs *inputs, PlatformText *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
-    out->ok = true;
-    cfg_append_text(out,
-                    "{\n  \"scheme\": \"cell_tracking.cfg\",\n  \"version\": 1,\n  \"floor\": {\n    \"entropy\": ");
-    cfg_append_text(out, inputs->floor_entropy ? "true" : "false");
-    cfg_append_text(out, "\n  },\n  \"track\": {\n");
+    VerbaLinea *const line = &out->line;
+    mmgr_line_put(line, "{\n  \"scheme\": \"cell_tracking.cfg\",\n  \"version\": 1,\n");
+    mmgr_line_put(line, "  \"floor\": {\n    \"entropy\": ");
+    mmgr_line_put(line, inputs->floor_entropy ? "true" : "false");
+    mmgr_line_put(line, "\n  },\n  \"track\": {\n");
     for (unsigned int at = 0u; at < CFG_SWITCH_COUNT; at += 1u)
     {
-        char line[128];
-        {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put(&buffer_line, "    \"");
-            mmgr_line_put(&buffer_line, CFG_SWITCHES[at].name);
-            mmgr_line_put(&buffer_line, "\": ");
-            mmgr_line_put(&buffer_line, (rules->*CFG_SWITCHES[at].rule) ? "true" : "false");
-            mmgr_line_put(&buffer_line, ",\n");
-            (void)mmgr_line_finish(&buffer_line);
-        }
-        cfg_append_text(out, line);
+        mmgr_line_put(line, "    \"");
+        mmgr_line_put(line, CFG_SWITCHES[at].name);
+        mmgr_line_put(line, "\": ");
+        mmgr_line_put(line, (rules->*CFG_SWITCHES[at].rule) ? "true" : "false");
+        mmgr_line_put(line, ",\n");
     }
-    char line[128];
-    {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-        mmgr_line_put(&buffer_line, "    \"climb\": \"");
-        mmgr_line_put(&buffer_line, CLIMB_NAMES[(unsigned int)rules->climb & 3u]);
-        mmgr_line_put(&buffer_line, "\",\n    \"null_draws\": ");
-        mmgr_line_decimal(&buffer_line, rules->null_draws, 1u);
-        mmgr_line_put(&buffer_line, "\n  },\n");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    cfg_append_text(out, line);
-    cfg_append_text(out, "  \"input\": {\n    \"source\": ");
-    cfg_append_quoted(out, inputs->source);
-    cfg_append_text(out, ",\n    \"set\": ");
-    cfg_append_quoted(out, inputs->set);
-    cfg_append_text(out, ",\n    \"axes\": ");
-    cfg_append_quoted(out, inputs->axes);
-    {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-        mmgr_line_put(&buffer_line, ",\n    \"channel\": ");
-        mmgr_line_decimal(&buffer_line, inputs->channel, 1u);
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    cfg_append_text(out, line);
-    cfg_append_text(out, ",\n    \"samples\": [");
+    mmgr_line_put(line, "    \"climb\": \"");
+    mmgr_line_put(line, CLIMB_NAMES[(unsigned int)rules->climb & 3u]);
+    mmgr_line_put(line, "\",\n    \"null_draws\": ");
+    mmgr_line_decimal(line, rules->null_draws, 1u);
+    mmgr_line_put(line, "\n  },\n");
+    mmgr_line_put(line, "  \"input\": {\n    \"source\": ");
+    cfg_quoted(line, inputs->source);
+    mmgr_line_put(line, ",\n    \"set\": ");
+    cfg_quoted(line, inputs->set);
+    mmgr_line_put(line, ",\n    \"axes\": ");
+    cfg_quoted(line, inputs->axes);
+    mmgr_line_put(line, ",\n    \"channel\": ");
+    mmgr_line_decimal(line, inputs->channel, 1u);
+    mmgr_line_put(line, ",\n    \"samples\": [");
     for (unsigned int at = 0u; at < inputs->count; at += 1u)
     {
-        cfg_append_text(out, at ? ", " : "");
-        cfg_append_quoted(out, inputs->samples[at]);
+        mmgr_line_put(line, at ? ", " : "");
+        cfg_quoted(line, inputs->samples[at]);
     }
-    {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-        mmgr_line_put(&buffer_line, "],\n    \"first\": ");
-        mmgr_line_decimal(&buffer_line, inputs->first, 1u);
-        mmgr_line_put(&buffer_line, ",\n    \"species\": ");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    cfg_append_text(out, line);
-    cfg_append_quoted(out, inputs->species);
-    {
-        VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-        mmgr_line_put(&buffer_line, ",\n    \"voxel_pm\": [");
-        mmgr_line_decimal(&buffer_line, inputs->voxel_pm[0], 1u);
-        mmgr_line_put(&buffer_line, ", ");
-        mmgr_line_decimal(&buffer_line, inputs->voxel_pm[1], 1u);
-        mmgr_line_put(&buffer_line, ", ");
-        mmgr_line_decimal(&buffer_line, inputs->voxel_pm[2], 1u);
-        mmgr_line_put(&buffer_line, "],\n    \"membrane_pm\": ");
-        mmgr_line_decimal(&buffer_line, inputs->membrane_pm, 1u);
-        mmgr_line_put(&buffer_line, "\n  },\n  \"output\": {\n");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    cfg_append_text(out, line);
+    mmgr_line_put(line, "],\n    \"first\": ");
+    mmgr_line_decimal(line, inputs->first, 1u);
+    mmgr_line_put(line, ",\n    \"species\": ");
+    cfg_quoted(line, inputs->species);
+    mmgr_line_put(line, ",\n    \"voxel_pm\": [");
+    mmgr_line_decimal(line, inputs->voxel_pm[0], 1u);
+    mmgr_line_put(line, ", ");
+    mmgr_line_decimal(line, inputs->voxel_pm[1], 1u);
+    mmgr_line_put(line, ", ");
+    mmgr_line_decimal(line, inputs->voxel_pm[2], 1u);
+    mmgr_line_put(line, "],\n    \"membrane_pm\": ");
+    mmgr_line_decimal(line, inputs->membrane_pm, 1u);
+    mmgr_line_put(line, "\n  },\n  \"output\": {\n");
     for (unsigned int at = 0u; at < RUN_OUTPUTS; at += 1u)
     {
-        {
-            VerbaLinea buffer_line = mmgr_line_over(line, sizeof(line));
-            mmgr_line_put(&buffer_line, "    \"");
-            mmgr_line_put(&buffer_line, OUTPUT_NAMES[at]);
-            mmgr_line_put(&buffer_line, "\": ");
-            (void)mmgr_line_finish(&buffer_line);
-        }
-        cfg_append_text(out, line);
-        cfg_append_quoted(out, inputs->outputs[at]);
-        cfg_append_text(out, ((at + 1u) < RUN_OUTPUTS) ? ",\n" : "\n  },\n");
+        mmgr_line_put(line, "    \"");
+        mmgr_line_put(line, OUTPUT_NAMES[at]);
+        mmgr_line_put(line, "\": ");
+        cfg_quoted(line, inputs->outputs[at]);
+        mmgr_line_put(line, ((at + 1u) < RUN_OUTPUTS) ? ",\n" : "\n  },\n");
     }
-    cfg_append_text(out, "  \"view\": ");
-    cfg_append_text(out, inputs->view ? inputs->view : "{}");
-    cfg_append_text(out, "\n}\n");
-    return out->ok;
+    mmgr_line_put(line, "  \"view\": ");
+    mmgr_line_put(line, inputs->view ? inputs->view : "{}");
+    mmgr_line_put(line, "\n}\n");
+    return mmgr_line_ok(line) != 0;
 }

@@ -98,7 +98,8 @@ static unsigned int s_stage_wide;
 // a cell of `count` elements of `size` bytes, each byte 0, on the temporary tier; NULL where the pool cannot meet it
 static void *stage_cell(unsigned long long count, unsigned long long size)
 {
-    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner, 1);
+    return platform_cell_cleared((count != 0ULL) ? count : 1ULL, size, platform_place_g_program_owner,
+                                 PLATFORM_TIER_TEMPORARY);
 }
 
 static void stage_cell_released(void *cell)

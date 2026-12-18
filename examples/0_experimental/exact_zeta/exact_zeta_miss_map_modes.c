@@ -974,9 +974,12 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         if (out->count >= out->capacity)
         {
             out->capacity = (out->capacity == 0u) ? 64u : (out->capacity * 2u);
+            // The pulses grow across the lanes and last past this call until the caller gives them back. The
+            // temporary tier would leave a hole at each growth: the persistent tier
             out->values = (Pulse *)map_memory(platform_cell_grown(out->values, out->count * sizeof(Pulse),
                                                                   out->capacity * sizeof(Pulse),
-                                                                  platform_place_g_program_owner, 0));
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT));
         }
         Pulse *const pulse = &out->values[out->count];
         pulse->delta = delta;
@@ -1035,7 +1038,8 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         const size_t before = pulses.count;
         pulses_of(fine.points, fine.count, squares, &pulses);
         unsigned char *const marks =
-            (unsigned char *)map_memory(platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner, 0));
+            (unsigned char *)map_memory(platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner,
+                                                              PLATFORM_TIER_TEMPORARY));
         for (size_t pulse = before; pulse < pulses.count; pulse += 1u)
         {
             for (size_t lane = pulses.values[pulse].low; lane <= pulses.values[pulse].high; lane += 1u)
@@ -1420,7 +1424,8 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
                 source_capacity = (source_capacity == 0u) ? 256u : (source_capacity * 2u);
                 sources = (Source *)map_memory(platform_cell_grown(sources, source_count * sizeof(Source),
                                                                    source_capacity * sizeof(Source),
-                                                                   platform_place_g_program_owner, 0));
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY));
             }
             sources[source_count].time = TWO_PI * squares[lane];
             sources[source_count].delta = delta;
@@ -1582,10 +1587,12 @@ static double *sieve_mangoldt(embed_i64 top)
 {
     // The top is a small count, and a negative top holds no values.
     const size_t size = (size_t)((top > 0) ? top : 0) + 1u;
-    double *const out =
-        (double *)map_memory(platform_cell_cleared(size + 1u, sizeof(double), platform_place_g_program_owner, 0));
-    unsigned char *const composite =
-        (unsigned char *)map_memory(platform_cell_cleared(size + 1u, 1u, platform_place_g_program_owner, 0));
+    // The weights last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    double *const out = (double *)map_memory(
+        platform_cell_cleared(size + 1u, sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    unsigned char *const composite = (unsigned char *)map_memory(
+        platform_cell_cleared(size + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t prime = 2u; prime < size; prime += 1u)
     {
         if (composite[prime] != 0u)
@@ -1899,7 +1906,8 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     const embed_i64 reach = (embed_i64)(span / (4.0 * PI_DOUBLE));
     double *const lam = sieve_mangoldt(reach);
     double *const weights = (double *)map_memory(
-        platform_cell_taken((gammas.count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+        platform_cell_taken((gammas.count + 1u) * sizeof(double), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < gammas.count; at += 1u)
     {
         weights[at] = arith_pow(arith_sin((PI_DOUBLE * (gammas.values[at] - t_low)) / span), 2.0);
@@ -1920,7 +1928,8 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     }
     // The reach is a small positive count.
     double *const reading = (double *)map_memory(platform_cell_cleared(
-        (size_t)((reach > 0) ? reach : 0) + 2u, sizeof(double), platform_place_g_program_owner, 0));
+        (size_t)((reach > 0) ? reach : 0) + 2u, sizeof(double), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY));
     for (embed_i64 integer = 2; integer <= reach; integer += 1)
     {
         const double lx = arith_log((double)integer);
@@ -2448,12 +2457,12 @@ static double slope_at(const MapPoint *point, double clock)
 static void figure_of(const MapPoint *fine, const double *squares, size_t low, size_t high, Shapes *shapes)
 {
     const size_t count = (high - low) + 1u;
-    Complex *const portrait =
-        (Complex *)map_memory(platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, 0));
-    Complex *const track =
-        (Complex *)map_memory(platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, 0));
-    Complex *const frame =
-        (Complex *)map_memory(platform_cell_taken((count + 1u) * sizeof(Complex), platform_place_g_program_owner, 0));
+    Complex *const portrait = (Complex *)map_memory(platform_cell_taken(
+        (count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Complex *const track = (Complex *)map_memory(platform_cell_taken(
+        (count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Complex *const frame = (Complex *)map_memory(platform_cell_taken(
+        (count + 1u) * sizeof(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t lane = low; lane <= high; lane += 1u)
     {
         const double clock = 0.5 * arith_log(squares[lane]);
@@ -2462,7 +2471,10 @@ static void figure_of(const MapPoint *fine, const double *squares, size_t low, s
         const double phase = -theta_at(TWO_PI * squares[lane]);
         frame[lane - low] = c_mul(fine[lane].w, cx(arith_cos(phase), arith_sin(phase)));
     }
-    char *const signs = (char *)map_memory(platform_cell_taken(count + 2u, platform_place_g_program_owner, 0));
+    // The signs last past this call until shapes_free gives them back. No call below the caller holds that life: the
+    // persistent tier
+    char *const signs =
+        (char *)map_memory(platform_cell_taken(count + 2u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     size_t sign_count = 0u;
     for (size_t at = 0u; (at + 1u) < count; at += 1u)
     {
@@ -2479,9 +2491,12 @@ static void figure_of(const MapPoint *fine, const double *squares, size_t low, s
     if (shapes->count >= shapes->capacity)
     {
         shapes->capacity = (shapes->capacity == 0u) ? 64u : (shapes->capacity * 2u);
+        // The shapes grow across the calls and last until shapes_free gives them back. The temporary tier would leave
+        // a hole at each growth: the persistent tier
         shapes->values = (Shape *)map_memory(platform_cell_grown(shapes->values, shapes->count * sizeof(Shape),
                                                                  shapes->capacity * sizeof(Shape),
-                                                                 platform_place_g_program_owner, 0));
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_PERSISTENT));
     }
     Shape *const shape = &shapes->values[shapes->count];
     shape->in_w = crossings_of(track, count);
@@ -2556,9 +2571,12 @@ static void complexes_push(Complexes *list, Complex value)
     if (list->count >= list->capacity)
     {
         list->capacity = (list->capacity == 0u) ? 64u : (list->capacity * 2u);
+        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
+        // hole at each growth: the persistent tier
         list->values = (Complex *)map_memory(platform_cell_grown(list->values, list->count * sizeof(Complex),
                                                                  list->capacity * sizeof(Complex),
-                                                                 platform_place_g_program_owner, 0));
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_PERSISTENT));
     }
     list->values[list->count] = value;
     list->count += 1u;
@@ -2612,10 +2630,10 @@ static void shape_rows(const char *label, const Shapes *rows)
     size_t in_w = 0u;
     size_t in_f = 0u;
     size_t in_portrait = 0u;
-    const char **const keys = (const char **)map_memory(
-        platform_cell_taken((rows->count + 1u) * sizeof(char *), platform_place_g_program_owner, 0));
-    embed_i64 *const tallies = (embed_i64 *)map_memory(
-        platform_cell_taken((rows->count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, 0));
+    const char **const keys = (const char **)map_memory(platform_cell_taken(
+        (rows->count + 1u) * sizeof(char *), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    embed_i64 *const tallies = (embed_i64 *)map_memory(platform_cell_taken(
+        (rows->count + 1u) * sizeof(embed_i64), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t key_count = 0u;
     for (size_t at = 0u; at < rows->count; at += 1u)
     {
@@ -2658,7 +2676,8 @@ static void shape_rows(const char *label, const Shapes *rows)
     }
     // The usual: the four largest tallies, ties in the order of first sight, as the stable sort of Python leaves them.
     unsigned char *const shown =
-        (unsigned char *)map_memory(platform_cell_cleared(key_count + 1u, 1u, platform_place_g_program_owner, 0));
+        (unsigned char *)map_memory(platform_cell_cleared(key_count + 1u, 1u, platform_place_g_program_owner,
+                                                          PLATFORM_TIER_TEMPORARY));
     for (size_t rank = 0u; (rank < 4u) && (rank < key_count); rank += 1u)
     {
         size_t best = key_count;
@@ -2953,9 +2972,12 @@ static void twist_halves(const MapPoint *fine, size_t count, const double *squar
         if (tally->half_count >= tally->half_capacity)
         {
             tally->half_capacity = (tally->half_capacity == 0u) ? 64u : (tally->half_capacity * 2u);
+            // The halves grow across the cells of the run until main_twist gives them back. The temporary tier would
+            // leave a hole at each growth: the persistent tier
             tally->halves = (Half *)map_memory(platform_cell_grown(tally->halves, tally->half_count * sizeof(Half),
                                                                    tally->half_capacity * sizeof(Half),
-                                                                   platform_place_g_program_owner, 0));
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_PERSISTENT));
         }
         Half *const half = &tally->halves[tally->half_count];
         half->depth = arith_abs(delta) * clock;
@@ -2989,9 +3011,12 @@ static void twist_slips(const MapPoint *fine, size_t count, const double *square
         if (tally->slip_count >= tally->slip_capacity)
         {
             tally->slip_capacity = (tally->slip_capacity == 0u) ? 64u : (tally->slip_capacity * 2u);
+            // The slips grow across the cells of the run until main_twist gives them back. The temporary tier would
+            // leave a hole at each growth: the persistent tier
             tally->slips = (Slip *)map_memory(platform_cell_grown(tally->slips, tally->slip_count * sizeof(Slip),
                                                                   tally->slip_capacity * sizeof(Slip),
-                                                                  platform_place_g_program_owner, 0));
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT));
         }
         const double size = c_abs(fine[dip].w);
         Slip *const slip = &tally->slips[tally->slip_count];
@@ -3139,7 +3164,8 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
         figure_of(fine, squares, low, low + span, &tally->lots);
     }
     unsigned char (*const marked)[TWIST_RULE_COUNT] = (unsigned char (*)[TWIST_RULE_COUNT])map_memory(
-        platform_cell_cleared(idx.count + 1u, TWIST_RULE_COUNT, platform_place_g_program_owner, 0));
+        platform_cell_cleared(idx.count + 1u, TWIST_RULE_COUNT, platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     twist_flags(fine, squares, &idx, rate, marked, tally);
     for (int rule = 0; rule < TWIST_RULE_COUNT; rule += 1)
     {

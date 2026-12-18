@@ -513,9 +513,12 @@ void doubles_push(Doubles *list, double value)
     if (list->count >= list->capacity)
     {
         list->capacity = (list->capacity == 0u) ? 256u : (list->capacity * 2u);
+        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
+        // hole at each growth: the persistent tier
         list->values = (double *)map_memory(platform_cell_grown(list->values, list->count * sizeof(double),
                                                                 list->capacity * sizeof(double),
-                                                                platform_place_g_program_owner, 0));
+                                                                platform_place_g_program_owner,
+                                                                PLATFORM_TIER_PERSISTENT));
     }
     list->values[list->count] = value;
     list->count += 1u;
@@ -559,8 +562,10 @@ void doubles_sort(Doubles *list)
  */
 double *sorted_copy(const double *values, size_t count)
 {
-    double *const copy =
-        (double *)map_memory(platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+    // The copy lasts past this call until the caller gives it back. No call below the caller holds that life: the
+    // persistent tier
+    double *const copy = (double *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     if (count > 0u)
     {
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy, .src = values, .bytes = count * sizeof(double));
@@ -639,9 +644,12 @@ void places_push(Places *list, size_t value)
     if (list->count >= list->capacity)
     {
         list->capacity = (list->capacity == 0u) ? 256u : (list->capacity * 2u);
+        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
+        // hole at each growth: the persistent tier
         list->values = (size_t *)map_memory(platform_cell_grown(list->values, list->count * sizeof(size_t),
                                                                 list->capacity * sizeof(size_t),
-                                                                platform_place_g_program_owner, 0));
+                                                                platform_place_g_program_owner,
+                                                                PLATFORM_TIER_PERSISTENT));
     }
     list->values[list->count] = value;
     list->count += 1u;
@@ -740,8 +748,10 @@ static void read_listing(const char *path, int listing, Listing *out)
         zeta_stop("the listing of the cell is gone");
     }
     size_t capacity = 4096u;
-    out->points =
-        (MapPoint *)map_memory(platform_cell_taken(capacity * sizeof(MapPoint), platform_place_g_program_owner, 0));
+    // The points grow across the lines of the listing and last past this call until the caller gives them back. The
+    // temporary tier would leave a hole at each growth: the persistent tier
+    out->points = (MapPoint *)map_memory(
+        platform_cell_taken(capacity * sizeof(MapPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = 0u;
     out->shift = 0;
     static char line[1 << 16];
@@ -771,7 +781,8 @@ static void read_listing(const char *path, int listing, Listing *out)
             capacity *= 2u;
             out->points = (MapPoint *)map_memory(platform_cell_grown(out->points, (capacity / 2u) * sizeof(MapPoint),
                                                                      capacity * sizeof(MapPoint),
-                                                                     platform_place_g_program_owner, 0));
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_PERSISTENT));
         }
         MapPoint *const point = &out->points[out->count];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = point, .bytes = sizeof(*point), .val = 0);
@@ -815,7 +826,8 @@ embed_i64 run_listed(const char *binary, const TuringConstants *constants, embed
 {
     platform_line_flushed();
     TuringCell *const cell =
-        (TuringCell *)map_memory(platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner, 0));
+        (TuringCell *)map_memory(platform_cell_taken(sizeof(TuringCell), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY));
     OriorExactInteger bound;
     turing_run_cell(binary, constants, nu, bits, TURING_TRANSFORM, 0, listing, cell, &bound);
     read_listing(cell->path, listing, out);
@@ -849,8 +861,10 @@ embed_i64 coarse_step(embed_i64 bits, double rate, double rise)
  */
 double *squares_of(embed_i64 nu, size_t count)
 {
-    double *const values =
-        (double *)map_memory(platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+    // The squares last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    double *const values = (double *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (size_t lane_index = 0u; lane_index < count; lane_index += 1u)
     {
         // The numerator stays below 2^53, and the quotient rounds once.
@@ -880,8 +894,10 @@ void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certif
             places_push(&retained, lane_index);
         }
     }
-    zeros->values = (Zero *)map_memory(
-        platform_cell_taken((retained.count + 1u) * sizeof(Zero), platform_place_g_program_owner, 0));
+    // The zeros last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    zeros->values = (Zero *)map_memory(platform_cell_taken((retained.count + 1u) * sizeof(Zero),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     zeros->count = 0u;
     for (size_t at = 0u; (at + 1u) < retained.count; at += 1u)
     {
@@ -954,12 +970,12 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
     misses->values = NULL;
     misses->count = 0u;
     misses->capacity = 0u;
-    Zero *const inside = (Zero *)map_memory(
-        platform_cell_taken((fine_zeros.count + 1u) * sizeof(Zero), platform_place_g_program_owner, 0));
-    Gap *const gaps = (Gap *)map_memory(
-        platform_cell_taken((fine_zeros.count + 1u) * sizeof(Gap), platform_place_g_program_owner, 0));
+    Zero *const inside = (Zero *)map_memory(platform_cell_taken(
+        (fine_zeros.count + 1u) * sizeof(Zero), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    Gap *const gaps = (Gap *)map_memory(platform_cell_taken(
+        (fine_zeros.count + 1u) * sizeof(Gap), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     unsigned char *const taken = (unsigned char *)map_memory(
-        platform_cell_cleared(fine_zeros.count + 2u, 1u, platform_place_g_program_owner, 0));
+        platform_cell_cleared(fine_zeros.count + 2u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t at = 0u;
     for (size_t pair = 0u; (pair + 1u) < certified.count; pair += 1u)
     {
@@ -1022,9 +1038,12 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
             if (misses->count >= misses->capacity)
             {
                 misses->capacity = (misses->capacity == 0u) ? 64u : (misses->capacity * 2u);
+                // The misses grow across the gaps and last past this call until the caller gives them back. The
+                // temporary tier would leave a hole at each growth: the persistent tier
                 misses->values = (Miss *)map_memory(platform_cell_grown(misses->values, misses->count * sizeof(Miss),
                                                                         misses->capacity * sizeof(Miss),
-                                                                        platform_place_g_program_owner, 0));
+                                                                        platform_place_g_program_owner,
+                                                                        PLATFORM_TIER_PERSISTENT));
             }
             Miss *const miss = &misses->values[misses->count];
             miss->start = start;
@@ -1054,8 +1073,8 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
 static void misses_of(const MapPoint *coarse, size_t coarse_count, const MapPoint *fine, size_t fine_count, size_t lift,
                       Misses *misses)
 {
-    size_t *const places = (size_t *)map_memory(
-        platform_cell_taken((coarse_count + 1u) * sizeof(size_t), platform_place_g_program_owner, 0));
+    size_t *const places = (size_t *)map_memory(platform_cell_taken(
+        (coarse_count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < coarse_count; at += 1u)
     {
         places[at] = at * lift;
@@ -1074,8 +1093,8 @@ static void misses_of(const MapPoint *coarse, size_t coarse_count, const MapPoin
  */
 void misses_on(const Places *places, const MapPoint *fine, size_t fine_count, Misses *misses)
 {
-    MapPoint *const coarse = (MapPoint *)map_memory(
-        platform_cell_taken((places->count + 1u) * sizeof(MapPoint), platform_place_g_program_owner, 0));
+    MapPoint *const coarse = (MapPoint *)map_memory(platform_cell_taken(
+        (places->count + 1u) * sizeof(MapPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < places->count; at += 1u)
     {
         coarse[at] = fine[places->values[at]];
@@ -1168,9 +1187,12 @@ void placements_push(Placements *list, const Placed *value)
     if (list->count >= list->capacity)
     {
         list->capacity = (list->capacity == 0u) ? 64u : (list->capacity * 2u);
+        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
+        // hole at each growth: the persistent tier
         list->values = (Placed *)map_memory(platform_cell_grown(list->values, list->count * sizeof(Placed),
                                                                 list->capacity * sizeof(Placed),
-                                                                platform_place_g_program_owner, 0));
+                                                                platform_place_g_program_owner,
+                                                                PLATFORM_TIER_PERSISTENT));
     }
     list->values[list->count] = *value;
     list->count += 1u;
@@ -1198,8 +1220,10 @@ void placements_free(Placements *list)
  */
 static void field_values(const Placements *misses, PlacedField field, Doubles *out)
 {
-    out->values = (double *)map_memory(
-        platform_cell_taken((misses->count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+    // The values last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier
+    out->values = (double *)map_memory(platform_cell_taken((misses->count + 1u) * sizeof(double),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = misses->count;
     out->capacity = misses->count + 1u;
     for (size_t at = 0u; at < misses->count; at += 1u)
@@ -1337,8 +1361,10 @@ static void place(embed_i64 nu, const MapPoint *coarse, const MapPoint *fine, co
         has_prior = 1;
     }
     placed->curve_count = ((finish - start) * lift) + 1u;
-    placed->curve = (double (*)[3])map_memory(
-        platform_cell_taken(placed->curve_count * sizeof(double[3]), platform_place_g_program_owner, 0));
+    // The curve lasts past this call until its list gives it back. No call below the caller holds that life: the
+    // persistent tier
+    placed->curve = (double (*)[3])map_memory(platform_cell_taken(
+        placed->curve_count * sizeof(double[3]), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     for (size_t lane_index = start * lift; lane_index <= (finish * lift); lane_index += 1u)
     {
         const Complex shifted = in_frame(&frame, c_sub(fine[lane_index].w, frame.center));
@@ -2024,7 +2050,8 @@ static void draw(const Placements *misses, const Doubles *radii, const char *fol
     double span = 0.0;
     int any = 0;
     double *const heights =
-        (double *)map_memory(platform_cell_taken((displayed + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+        (double *)map_memory(platform_cell_taken((displayed + 1u) * sizeof(double), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < displayed; at += 1u)
     {
         const Placed *const miss = &misses->values[at];
@@ -2338,7 +2365,8 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
             platform_line_out_ended();
         }
         double *const own = (double *)map_memory(
-            platform_cell_taken((misses.count + 1u) * sizeof(double), platform_place_g_program_owner, 0));
+            platform_cell_taken((misses.count + 1u) * sizeof(double), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (size_t at = 0u; at < misses.count; at += 1u)
         {
             own[at] = arith_abs(misses.values[at].true_turn);
@@ -2456,7 +2484,8 @@ static void fold_cells(const char *binary, const TuringConstants *constants, emb
         const size_t lift = (size_t)step;
         const size_t coarse_count = (fine.count + lift - 1u) / lift;
         MapPoint *const coarse = (MapPoint *)map_memory(
-            platform_cell_taken((coarse_count + 1u) * sizeof(MapPoint), platform_place_g_program_owner, 0));
+            platform_cell_taken((coarse_count + 1u) * sizeof(MapPoint), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (size_t point = 0u; point < coarse_count; point += 1u)
         {
             coarse[point] = fine.points[point * lift];
@@ -2887,7 +2916,8 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
         const Box box = axes(&out, (panel + 1) * PANEL, 0, TITLES[panel], "in the height's own units, to 4", "share");
         const size_t curve_count = 2u * shown;
         double (*const curves)[40] = (double (*)[40])map_memory(
-            platform_cell_taken((curve_count + 1u) * sizeof(double[40]), platform_place_g_program_owner, 0));
+            platform_cell_taken((curve_count + 1u) * sizeof(double[40]), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         double tallest = 0.0;
         int any = 0;
         for (size_t fold = 0u; fold < shown; fold += 1u)
@@ -2998,7 +3028,8 @@ int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 fo
     // The count of heights is small and positive.
     const size_t height_count = (size_t)folds;
     Fold *const found =
-        (Fold *)map_memory(platform_cell_cleared(height_count + 1u, sizeof(Fold), platform_place_g_program_owner, 0));
+        (Fold *)map_memory(platform_cell_cleared(height_count + 1u, sizeof(Fold), platform_place_g_program_owner,
+                                                 PLATFORM_TIER_TEMPORARY));
     embed_i64 failed = 0;
     for (size_t height = 0u; height < height_count; height += 1u)
     {
@@ -3034,7 +3065,8 @@ int main_folds(const char *binary, embed_i64 base, embed_i64 count, embed_i64 fo
         failed += found[height].failed;
     }
     char (*const rows)[FOLD_ROWS][64] = (char (*)[FOLD_ROWS][64])map_memory(
-        platform_cell_taken((height_count + 1u) * sizeof(*rows), platform_place_g_program_owner, 0));
+        platform_cell_taken((height_count + 1u) * sizeof(*rows), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY));
     for (size_t height = 0u; height < height_count; height += 1u)
     {
         fold_row(&found[height], rows[height]);

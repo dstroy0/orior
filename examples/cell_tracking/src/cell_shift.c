@@ -40,41 +40,36 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
         return 0;
     }
 
-    size_t capacity = 1024u;
-    frame->positions = platform_cell_taken(capacity * sizeof(*frame->positions), platform_place_g_program_owner, 0);
-    frame->values = platform_cell_taken(capacity * sizeof(*frame->values), platform_place_g_program_owner, 0);
-    frame->count = 0u;
-    if ((frame->positions == NULL) || (frame->values == NULL))
-    {
-        platform_file_close(handle);
-        return 0;
-    }
-
     unsigned long long z = 0u;
     unsigned long long y = 0u;
     unsigned long long x = 0u;
     unsigned long long value = 0u;
     PlatformFields scanned;
+    // The first pass counts the rows, and the frame then takes its cells once at that count
+    size_t rows = 0u;
     while (platform_fields_file(&scanned, handle) && platform_field_u64(&scanned, &z) &&
            platform_field_u64(&scanned, &y) && platform_field_u64(&scanned, &x) && platform_field_u64(&scanned, &value))
     {
-        if (frame->count == capacity)
-        {
-            capacity *= 2u;
-            OriorExactInteger *grown =
-                platform_cell_grown(frame->positions, frame->count * sizeof(*frame->positions),
-                                    capacity * sizeof(*grown), platform_place_g_program_owner, 0);
-            embed_u64 *grown_values =
-                platform_cell_grown(frame->values, frame->count * sizeof(*frame->values),
-                                    capacity * sizeof(*grown_values), platform_place_g_program_owner, 0);
-            if ((grown == NULL) || (grown_values == NULL))
-            {
-                platform_file_close(handle);
-                return 0;
-            }
-            frame->positions = grown;
-            frame->values = grown_values;
-        }
+        rows += 1u;
+    }
+    // The frame lasts past this call until program_main gives it back. No call below the caller holds that life: the
+    // persistent tier
+    const size_t capacity = (rows != 0u) ? rows : 1u;
+    frame->positions = platform_cell_taken(capacity * sizeof(*frame->positions), platform_place_g_program_owner,
+                                           PLATFORM_TIER_PERSISTENT);
+    frame->values = platform_cell_taken(capacity * sizeof(*frame->values), platform_place_g_program_owner,
+                                        PLATFORM_TIER_PERSISTENT);
+    frame->count = 0u;
+    if ((frame->positions == NULL) || (frame->values == NULL) ||
+        (platform_file_seek(handle, 0LL, PLATFORM_FILE_FROM_START) != 0))
+    {
+        platform_file_close(handle);
+        return 0;
+    }
+
+    while ((frame->count < rows) && platform_fields_file(&scanned, handle) && platform_field_u64(&scanned, &z) &&
+           platform_field_u64(&scanned, &y) && platform_field_u64(&scanned, &x) && platform_field_u64(&scanned, &value))
+    {
         const unsigned long long index = (z * side_y * side_x) + (y * side_x) + x;
         if (!shift_from_unsigned(index, &frame->positions[frame->count]))
         {
@@ -145,8 +140,10 @@ int program_main(int argc, char **argv)
     }
 
     const size_t total = first.count + second.count;
-    OriorExactInteger *positions = platform_cell_taken(total * sizeof(*positions), platform_place_g_program_owner, 0);
-    embed_u64 *values = platform_cell_taken(total * sizeof(*values), platform_place_g_program_owner, 0);
+    OriorExactInteger *positions =
+        platform_cell_taken(total * sizeof(*positions), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    embed_u64 *values =
+        platform_cell_taken(total * sizeof(*values), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((positions == NULL) || (values == NULL))
     {
         {
@@ -288,5 +285,11 @@ int program_main(int argc, char **argv)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
+    platform_cell_released(values, platform_place_g_program_owner);
+    platform_cell_released(positions, platform_place_g_program_owner);
+    platform_cell_released(second.values, platform_place_g_program_owner);
+    platform_cell_released(second.positions, platform_place_g_program_owner);
+    platform_cell_released(first.values, platform_place_g_program_owner);
+    platform_cell_released(first.positions, platform_place_g_program_owner);
     return 0;
 }

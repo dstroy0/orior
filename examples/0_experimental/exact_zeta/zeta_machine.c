@@ -490,7 +490,8 @@ static ZetaRational transform_error(embed_i64 nu, embed_i64 p, ZetaRational e_th
     // The poles lie in pos within [0, (2 nu + 1) ln nu], and at level l in at most this many boxes.
     const ZetaRational reach = qk(ln_high(qn(nu, 1)), (2 * nu) + 1);
     embed_i64 *const holding = (embed_i64 *)turing_memory(
-        platform_cell_cleared((size_t)(top + 2), sizeof(embed_i64), platform_place_g_program_owner, 0));
+        platform_cell_cleared((size_t)(top + 2), sizeof(embed_i64), platform_place_g_program_owner,
+                              PLATFORM_TIER_TEMPORARY));
     for (embed_i64 level = 0; level <= top; level += 1)
     {
         OriorExactInteger value;
@@ -642,8 +643,8 @@ void turing_em_bounds(embed_i64 nu, embed_i64 heads, embed_i64 terms, OriorExact
     ZetaRational e_tau = qadd(qn(2, 1), qdiv(e_t, qn(12 * heads, 1)));
     held = qadd(held, a);
     ZetaRational e_c = qadd(qk(e_inverse, heads), e_tau);
-    OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(
-        platform_cell_cleared((size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+    OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(platform_cell_cleared(
+        (size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     em_ratios(terms, ratios);
     const ZetaRational heads_q = qn(heads, 1);
     for (embed_i64 k = 2; k <= terms; k += 1)
@@ -758,12 +759,14 @@ void turing_constants(TuringConstants *constants)
         (embed_i32)(((TURING_SCALE_BITS * 30103) / 100000) + ((61 * GAMMA_TERMS) / 100) + (3 * curves) + 40);
     ZetaCurve curve;
     rs_curve_begin(&curve, places);
-    constants->gamma = (OriorExactInteger *)turing_memory(platform_cell_cleared(
-        (size_t)(curves * GAMMA_TERMS), sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
-    constants->sizes = (ZetaRational *)turing_memory(
-        platform_cell_cleared((size_t)curves, sizeof(ZetaRational), platform_place_g_program_owner, 0));
-    constants->slopes = (ZetaRational *)turing_memory(
-        platform_cell_cleared((size_t)curves, sizeof(ZetaRational), platform_place_g_program_owner, 0));
+    // The constants last past this call for the whole run, and nothing gives them back: the persistent tier
+    constants->gamma = (OriorExactInteger *)turing_memory(
+        platform_cell_cleared((size_t)(curves * GAMMA_TERMS), sizeof(OriorExactInteger), platform_place_g_program_owner,
+                              PLATFORM_TIER_PERSISTENT));
+    constants->sizes = (ZetaRational *)turing_memory(platform_cell_cleared(
+        (size_t)curves, sizeof(ZetaRational), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    constants->slopes = (ZetaRational *)turing_memory(platform_cell_cleared(
+        (size_t)curves, sizeof(ZetaRational), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     OriorExactInteger scale;
     z_ten_to(places, &scale);
     OriorExactInteger unit;
@@ -1603,8 +1606,8 @@ void turing_run_cell(const char *binary, const TuringConstants *constants, embed
     put_constants(handle, constants, bound, &theta_bound);
     if (method == TURING_EM)
     {
-        OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(
-            platform_cell_cleared((size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
+        OriorExactInteger *const ratios = (OriorExactInteger *)turing_memory(platform_cell_cleared(
+            (size_t)terms + 1u, sizeof(OriorExactInteger), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         em_ratios(terms, ratios);
         for (embed_i64 k = 0; k < (terms - 1); k += 1)
         {

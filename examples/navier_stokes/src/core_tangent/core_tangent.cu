@@ -5,7 +5,7 @@
 #include "../../../../includes/error_frame/error_note.h"
 #include "run_cfg.h"
 
-#include "record.h"
+#include "navier_stokes_record.h"
 
 #include "../../../../includes/platform/platform.h"
 #include "core_radius_weights.h"
@@ -61,7 +61,8 @@ typedef struct
 static void core_tangent_powers_taken(CoreTangentPowers *powers, unsigned int count)
 {
     powers->power = (count != 0u) ? (CoreRadiusWeights *)platform_cell_cleared(count, sizeof(CoreRadiusWeights),
-                                                                               platform_place_g_program_owner, 1)
+                                                                               platform_place_g_program_owner,
+                                                                               PLATFORM_TIER_TEMPORARY)
                                   : NULL;
     powers->count = (powers->power != NULL) ? count : 0u;
 }
@@ -418,7 +419,8 @@ static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int las
     for (unsigned int each = 0u; each < FIELDS; each += 1u)
     {
         field[each] = (CoreRadiusWeights *)platform_cell_cleared(
-            (unsigned long long)last + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
+            (unsigned long long)last + 1ULL, sizeof(CoreRadiusWeights), platform_place_g_program_owner,
+            PLATFORM_TIER_TEMPORARY);
         taken = taken && (field[each] != NULL);
     }
     CoreRadiusWeights *const angular_turned = field[ANGULAR_TURNED];
@@ -859,11 +861,13 @@ int program_main(int count, char **arguments)
     const SimRational eight_h = core_radius_times(core_radius_number(8LL, 1LL), h);
     // the base's Z parts and the tangent's orders to `last`, each a cell of the temporary tier at last + 1 entries
     CoreRadiusWeights *const turned = (CoreRadiusWeights *)platform_cell_cleared(
-        2ULL * ((unsigned long long)last + 1ULL), sizeof(CoreRadiusWeights), platform_place_g_program_owner, 1);
+        2ULL * ((unsigned long long)last + 1ULL), sizeof(CoreRadiusWeights), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     CoreRadiusWeights *const angular_turned = turned;
     CoreRadiusWeights *const along_turned = (turned != NULL) ? (turned + last + 1u) : NULL;
     CoreTangentPowers *const powers = (CoreTangentPowers *)platform_cell_cleared(
-        6ULL * ((unsigned long long)last + 1ULL), sizeof(CoreTangentPowers), platform_place_g_program_owner, 1);
+        6ULL * ((unsigned long long)last + 1ULL), sizeof(CoreTangentPowers), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
     const int taken = (turned != NULL) && (powers != NULL) && (exact.count > last);
     CoreTangentPowers *const df = powers;
     CoreTangentPowers *const du = taken ? (powers + (last + 1u)) : NULL;

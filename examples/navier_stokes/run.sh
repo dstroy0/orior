@@ -15,8 +15,9 @@ case "$PROGRAM" in
     *) echo "  usage: run.sh $PROGRAMS <cfg>"; exit 2 ;;
 esac
 [ -n "$CFG" ] && [ -f "$CFG" ] || { echo "  usage: run.sh $PROGRAMS <cfg>"; exit 2; }
-# the driver's modules, each src/<module>/<module>.cu with its header beside it
-MODULES=(run_cfg record series_rule jet_rule core_radius_weights)
+# the driver's modules, each src/<module>/<source>.cu with its header beside it
+MODULES=(run_cfg/navier_stokes_run_cfg record/navier_stokes_record series_rule/series_rule jet_rule/jet_rule
+    core_radius_weights/core_radius_weights)
 source "$TOP/../utils/maint/engine/build_stamp.sh"
 build_stamp navier_stokes
 
@@ -56,7 +57,7 @@ fi
 INCLUDES=(-I "$SRC/cu/engine" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$CFG_JSON"
           -I "$DAEMON_DIRECTORY" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
 for module in "${MODULES[@]}"; do
-    INCLUDES+=(-I "$ROOT/src/$module")
+    INCLUDES+=(-I "$ROOT/src/${module%/*}")
 done
 
 # Each source compiles one time for its words (shared_objects.sh), and again only where it or a header that its last
@@ -80,7 +81,7 @@ shared_objects_built C_WORDS "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFOR
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 UNITS=("$SRC/../includes/codecs/obsignatio/obsignatio_hash.cu" "$OBSIGNATIO_CU/obsignatio_seal.cu")
 for module in "${MODULES[@]}"; do
-    UNITS+=("$ROOT/src/$module/$module.cu")
+    UNITS+=("$ROOT/src/$module.cu")
 done
 UNITS+=("$SIMS_CU/sim_job.cu" "$ROOT/src/$PROGRAM/$PROGRAM.cu")
 exact_types_split_built CU_WORDS "${UNITS[@]}" || exit 1
@@ -90,6 +91,10 @@ rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=()
 exact_types_split_link "$BINARY" "${LINK_FLAGS[@]}" "${OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $PROGRAM"; exit 1; }
+if [ "${BUILD_ONLY:-0}" = "1" ]; then
+    echo "  built $BINARY"
+    exit 0
+fi
 
 "$BINARY" "$CFG"
 STATUS=$?
