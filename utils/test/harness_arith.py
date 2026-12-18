@@ -22,6 +22,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from utils.tools import findroot  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness_cli  # noqa: E402
+import harness_unity  # noqa: E402
+
 ROOT = findroot.root()
 THEORY = os.path.join(ROOT, "theory", "arith")
 MATCH_SOURCE = os.path.join(ROOT, "utils", "test", "includes", "arith", "prove", "match_values.c")
@@ -33,16 +37,6 @@ MATCH_ROWS = [("o2", ["-O2"]), ("o0", ["-O0"]), ("o2_avx2", ["-O2", "-mavx2"])]
 MATCH_FLAGS = ["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Werror"]
 # a proof that one of these closes is open, and an axiom of the theory's own is an assumption the C does not meet
 OPEN_WORDS = re.compile(r"\b(sorry|admit|axiom|native_decide)\b")
-
-
-def host_target():
-    """The clang target triple and the program suffix of this machine."""
-    if sys.platform == "win32":
-        return "x86_64-pc-windows-msvc", ".exe"
-    machine = os.uname().machine
-    if sys.platform == "darwin":
-        return machine + "-apple-darwin", ""
-    return machine + "-unknown-linux-gnu", ""
 
 
 def open_proofs():
@@ -91,7 +85,13 @@ def cmd_match(a):
     if built.returncode != 0:
         print("arith match: the Lean program did not build")
         return 1
-    target, suffix = host_target()
+    target, suffix, libraries = harness_unity.host_target()
+    # the C program writes through the platform's line, and links the platform from the library of ui/cli/build.sh
+    code = harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, "library", target])
+    if code != 0:
+        print("arith match: the library's build ended with %d" % code)
+        return 1
+    library = harness_cli.library_archive(target)
     lean_program = os.path.join(THEORY, ".lake", "build", "bin", "arith_match" + suffix)
     lean_run = subprocess.run([lean_program], capture_output=True, text=True, check=False)
     if lean_run.returncode != 0:
@@ -105,9 +105,10 @@ def cmd_match(a):
         if "-mavx2" in words and not target.startswith("x86_64"):
             continue
         program = os.path.join(OUT, "match_" + name + suffix)
+        # arith.c comes ahead of the library at the row's words, and the library's own copy stays out of the link
         command = [os.environ.get("CC", "clang"), "--target=" + target, *MATCH_FLAGS, *words,
-                   "-I", os.path.join(ROOT, "includes", "embedded_types", "include"),
-                   "-I", os.path.join(ROOT, "includes", "arith"), MATCH_SOURCE, ARITH_SOURCE, "-o", program]
+                   *harness_unity.compile_words(ROOT), *harness_unity.link_words(ROOT), MATCH_SOURCE, ARITH_SOURCE,
+                   library, *libraries, "-o", program]
         compiled = subprocess.run(command, capture_output=True, text=True, check=False)
         if compiled.returncode != 0:
             print("arith match: %s did not compile:\n%s" % (name, (compiled.stdout + compiled.stderr)[-3000:]))

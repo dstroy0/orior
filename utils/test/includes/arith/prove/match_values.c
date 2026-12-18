@@ -3,9 +3,10 @@
 // match_values.c: the bits of each function of arith.c on a fixed set of inputs, one line each, for harness.py arith
 // match. The Lean file theory/arith/ArithMatch.lean writes the same lines from the model. A line is the name of the
 // function, the round, and the value. The value is the bits in hex, an integer in decimal, or the word nan for a NaN.
-// No input takes a function into a conversion that the C leaves undefined
-#include "arith.h"
-#include <stdio.h>
+// No input takes a function into a conversion that the C leaves undefined. Each line goes out through the platform's
+// line, as the checkers of examples/cell_tracking write theirs
+#include "includes/arith/arith.h"
+#include "includes/platform/platform.h"
 
 // the rounds, each a set of inputs
 #define MATCH_ROUNDS 600u
@@ -52,35 +53,65 @@ static unsigned int match_float_bits(float value)
     return both.bits;
 }
 
+// the output line begun with the name and the round, each followed by a space
+static VerbaLinea *put_head(const char *name, unsigned int round)
+{
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, name);
+    mmgr_line_ch(output_line, ' ');
+    mmgr_line_decimal(output_line, round, 1u);
+    mmgr_line_ch(output_line, ' ');
+    return output_line;
+}
+
+// the output line ended with its line feed, and written
+static void put_end(VerbaLinea *output_line)
+{
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
+}
+
 static void put_double(const char *name, unsigned int round, double value)
 {
+    VerbaLinea *const output_line = put_head(name, round);
     if (arith_is_nan(value))
     {
-        printf("%s %u nan\n", name, round);
-        return;
+        mmgr_line_put(output_line, "nan");
     }
-    printf("%s %u %016llx\n", name, round, (unsigned long long)arith_bits(value));
+    else
+    {
+        mmgr_line_hex(output_line, arith_bits(value), 16u);
+    }
+    put_end(output_line);
 }
 
 static void put_float(const char *name, unsigned int round, float value)
 {
     const unsigned int bits = match_float_bits(value);
+    VerbaLinea *const output_line = put_head(name, round);
     if ((((bits >> 23u) & 0xFFu) == 0xFFu) && ((bits & 0x7FFFFFu) != 0u))
     {
-        printf("%s %u nan\n", name, round);
-        return;
+        mmgr_line_put(output_line, "nan");
     }
-    printf("%s %u %08x\n", name, round, bits);
+    else
+    {
+        mmgr_line_hex(output_line, bits, 8u);
+    }
+    put_end(output_line);
 }
 
 static void put_whole(const char *name, unsigned int round, long long value)
 {
-    printf("%s %u %lld\n", name, round, value);
+    VerbaLinea *const output_line = put_head(name, round);
+    mmgr_line_decimal_signed(output_line, value);
+    put_end(output_line);
 }
 
 static void put_count(const char *name, unsigned int round, unsigned long long value)
 {
-    printf("%s %u %llu\n", name, round, value);
+    VerbaLinea *const output_line = put_head(name, round);
+    mmgr_line_decimal(output_line, value, 1u);
+    put_end(output_line);
 }
 
 // the lines of the double entries on one round's inputs
@@ -200,8 +231,10 @@ static void match_floats(unsigned int round)
     put_float("log2_f32", round, arith_log2_f32(raw));
 }
 
-int main(void)
+int program_main(int count, char **arguments)
 {
+    (void)count;
+    (void)arguments;
     for (unsigned int round = 0u; round < MATCH_ROUNDS; round += 1u)
     {
         match_doubles(round);
