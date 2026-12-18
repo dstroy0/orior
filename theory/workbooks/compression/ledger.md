@@ -2703,3 +2703,90 @@ The comparison with the ends of the E2 sieve waits for its full table.
 | the test of the catalog | 38 rows of the Lean, 38 of the C, 0 differ |
 | host arto and device arto, each with the period linked | both build, and the six roots hold on both |
 | the restores of the 31 sets | each gives every sample back |
+
+## The sieve in two passes, with the step, the ranks, the clips and the impulses (R6)
+
+The entry before ended on the order of the readers. On ccd_light the mean image came in first, and it barred the row bands, which saved more. This entry tests a sieve with no fixed order. It also adds four readers from the catalog, and Scales.lean proves the step and the ranks.
+
+The four new readers:
+
+- the common step, for 14 gain: the least sample, and the greatest common divisor of each sample less it;
+- the ranks of the values, for 25 a transfer curve that bends: the table of the values present, and each sample as its place in it;
+- the clipped samples, for 22: each sample at 0 or at the top of the lane, as a point;
+- the impulses, for 31 impulses and 10 clock-induced charge: each sample past a fence, as a point.
+
+A point's departure is its distance from the nearer neighbor in its row. The fence of the impulses is Tukey's far-out fence over those departures, Q3 + 3(Q3 - Q1). Its quartiles are exact, at the ranks ceil(n/4) and ceil(3n/4). A point costs its address after the last point's, in three words, and its value. A term takes at most one point for each 16 samples, since a point takes four words where a sample takes one.
+
+The first pass offers each reader alone against the source. The second offers the readers that paid alone, the least sum first. Each offer holds the kept terms, the new term and the rest, as Strip.lean asks. The fixed order below is the shifted form of the entry before on the first 14 sets. On the 17 more sets it is a new run of that build. Both ran on the Raspberry Pi 5.
+
+| set | kcr | the fixed order | the two passes | kept, in order |
+|---|---|---|---|---|
+| GE_DLX-8-MONO2-Multiframe | 4,204,655 | 4,174,999 | 4,174,999 | the mean image |
+| MR-MONO2-8-16x-heart | 379,515 | 379,515 | 200,238 | the common step |
+| NM-MONO2-16-13x-heart | 12,060 | 12,060 | 12,060 | none |
+| OBXXXX1A_2frame | 102,890 | 53,396 | 53,396 | the row bands |
+| US-MONO2-8-8x-execho | 71,477 | 71,405 | 71,405 | the level of each frame |
+| ccd_light | 25,870,651 | 25,868,088 | 25,739,924 | the level of each frame, the ranks of the values, the mean image |
+| ct_torso | 13,926,579 | 13,763,251 | 13,756,831 | the ranks of the values, the mean image |
+| eCT_Supplemental | 114,638 | 114,078 | 86,294 | the ranks of the values, the mean image |
+| emri_small | 33,468 | 33,468 | 33,468 | none |
+| hst_acs | 57,355,532 | 57,033,296 | 56,700,954 | the ranks of the values, the level of each frame |
+| jwst_nircam | 49,404,660 | 42,027,701 | 42,027,701 | the mean image |
+| keck_lris | 22,451,519 | 22,336,066 | 22,231,593 | the ranks of the values |
+| organoid_l0c0 | 31,412,628 | 31,378,542 | failed | |
+| sdss_cube | 3,875,935 | 3,856,244 | 3,856,124 | the level of each frame, the ranks of the values |
+| adv_checker | 1,836,635 | 1,836,635 | 865 | the common step |
+| adv_constant | 245 | 245 | 241 | the common step |
+| adv_impulse | 1,880,875 | 1,880,875 | 1,107,497 | the clipped samples |
+| adv_labels | 1,015,687 | 1,015,687 | 528,123 | the ranks of the values |
+| adv_mask | 20,998 | 20,998 | 20,998 | none |
+| adv_noise12 | 6,479,659 | 6,479,659 | 6,479,659 | none |
+| adv_noise16 | 8,581,987 | 8,581,987 | 8,581,987 | none |
+| adv_palette | 8,147,499 | 8,147,499 | 5,063,195 | the ranks of the values |
+| adv_ramp | 8,686 | 8,686 | 981 | the ranks of the values |
+| adv_shifted | 2,044,911 | 2,044,911 | 560,907 | the common step |
+| adv_stripes | 2,207,755 | 4,656 | 4,656 | the row bands |
+| adv_swapped | 7,621,399 | 7,621,399 | 7,450,509 | the ranks of the values |
+| adv_tile | 8,453,267 | 8,453,267 | 6,167,620 | the ranks of the values |
+| ccd_bias | 110,031,704 | 110,031,704 | 110,013,520 | the ranks of the values |
+| ccd_dark | 112,006,096 | 111,978,724 | 111,969,648 | the level of each frame, the ranks of the values |
+| ccd_flat | 204,539,368 | 204,289,663 | 204,112,638 | the level of each frame, the ranks of the values |
+| hela01 | 44,967,788 | 44,967,541 | failed | |
+| the 29 sets that both ran | 652,680,350 | 642,120,162 | 631,008,031 | |
+
+On the 29 sets that both runs finished, the two passes end 11,112,131 bytes under the fixed order. No set ends higher, and every restore gives every sample back. The fixed order ends 10,594,521 bytes under kcr on all 31 sets.
+
+The step takes adv_checker from 1,836,635 bytes to 865, adv_shifted from 2,044,911 to 560,907, and MR-MONO2-8-16x-heart from 379,515 to 200,238. The ranks are in the end of 14 sets. They save 3,084,304 bytes on adv_palette, 2,285,647 on adv_tile and 487,564 on adv_labels. On ccd_light the level of each frame now comes in first, and the sieve ends at 25,739,924 bytes, under both forms of the entry before. The clipped samples save 773,378 bytes on adv_impulse, the one set where a point term is in the end.
+
+The impulses pay alone on adv_impulse only, and the clipped samples pay more there. On OBXXXX1A_2frame most departures are 0, and thus Q1, Q3 and the fence are 0. Each sample that departs at all becomes a point, and the term costs 70,230 bytes. A .stack file gives no width of its samples, and so the top of a clip is 65,535 on each 16-bit stack. On adv_noise12, a set of 12 bits, the clip reader never looks for 4,095.
+
+Two runs failed. On hela01 the system's out-of-memory killer took arto at 5,214,912 kB, since a second run of arto shared the Pi's 8,251,584 kB. On organoid_l0c0 the pool of the program refused a cell of 1,142,387,510 bytes on the temporary tier. A scratch build with debug lines resolved the call chain: compression_context_encode under entry_iapx_encode, from the price of the clipped samples.
+
+The sieve laid the 4,383,127 points of organoid_l0c0 out as four rows. The coder kcr cuts each row into strips of 64 columns, each with its own model and 4,096 bytes of room. Four rows of 4,383,127 points thus took 8,538,172,960 bytes before that cell.
+
+The sieve now lays the points out as four squares, each of side ceil(sqrt(n)), and the rows past the last point hold 0. A scratch build printed the bytes in use around each price on adv_impulse. Each price gave back every byte it took, and so the pool lost no cell. A build with the squares ran the 10 adversarial sets with a point term, OBXXXX1A_2frame and organoid_l0c0.
+
+| set | reader | four rows | four squares |
+|---|---|---|---|
+| adv_impulse | the clipped samples | -773,378 | -772,706 |
+| adv_impulse | the impulses | -762,182 | -761,586 |
+| adv_mask | the impulses | +46,102 | +58,394 |
+| OBXXXX1A_2frame | the impulses | +70,230 | +80,902 |
+| adv_palette | the impulses | +1,296 | +1,607 |
+| adv_labels | the impulses | +340 | +427 |
+| adv_noise12 | the clipped samples | +3,537 | +3,720 |
+| adv_noise16 | the clipped samples | +443 | +495 |
+| adv_ramp | the impulses | +843 | +891 |
+| adv_ramp | the clipped samples | +259 | +259 |
+| adv_swapped | the clipped samples | +179 | +179 |
+| organoid_l0c0 | the clipped samples | failed | +1,541,331 |
+| organoid_l0c0 | the impulses | failed | +705,007 |
+
+A sign is the offer's change against the source alone. The squares never cost less than the rows. The points follow one axis, and the square sets each point under one a whole side before it. The squares stay, since the rows fail at scale. Whether kcr bounds its strips on one long row is a question for the user. On organoid_l0c0 the sieve now ends at 31,344,104 bytes with the ranks of the values, 68,524 under kcr and 34,438 under the fixed order.
+
+| check | result |
+|---|---|
+| the test of the catalog, with the step, the ranks, the clips and the impulses | 54 of 54 pass, and the same under ASan and UBSan |
+| the catalog's rows against the Lean | 38 of 38 equal |
+| arto with the squares, built by build_arto.sh on the Pi | no warning |
+| the restores of the 29 runs of the two passes and the 12 runs of the squares | each gives every sample back |
