@@ -2200,3 +2200,39 @@ The third file, form_text.c, is part of the writer of the machine file, a tool o
 | includes of src/ from those files | 5 | 0 |
 
 The checks passed. The host pass of clang passes the 92 files of the engine, and the two moved files by name. The nine C files that include the changed headers compile.
+
+## The device and the host on 2db38e202, and a lower of B8A that failed once (device)
+
+Both builds of arto compile for Windows at 2db38e202, with the platform's new writes. They give the six roots of the entries above, and each crystal of the device is the host's byte for byte. No sim ran on the GPU in these runs.
+
+Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070). The seconds of an encode with its read back, then of `arto -t`. Both builds ran at `-M 50327272`, the device first and the host after it:
+
+| file | device | host |
+|---|---|---|
+| SDSS cube | 2.58, 1.43 | 3.47, 1.76 |
+| Keck LRIS | 2.15, 1.46 | 3.95, 1.67 |
+| HST ACS | 5.54, 4.07 | 12.18, 5.70 |
+| JWST NIRCam | 16.61, 9.90 | 37.01, 18.28 |
+| Sentinel-2 B05 | 16.00, 9.35 | 25.93, 11.97 |
+| Sentinel-2 B8A | 14.85, 9.16 | 25.60, 14.23 |
+
+At ae98bc97b both builds give the same six roots, and each crystal of the device is the host's byte for byte. With no `-s`, neither build writes a .ksg.
+
+With `-s`, neither build writes a .ksg for the six files either, as arto writes each of them as a shard. The shard goes to the disk through `platform_file_written` and `platform_file_appended` in `krep_shard_begun` and `krep_shard_appended`. The switch of the seal is only in `krep_store_written`. A shard thus takes no seal. The crystal of the SDSS cube with `-s` equals the crystal with no `-s`.
+
+One encode of B8A on the device failed in 29 runs of 6f11a583f, with "not compressed (error type 3, part 12, site 431)". Type 3 is ENGINE_ERROR_LOGIC. Site 431 is the check in `tower_lower_job` (ui/arto/arto_device.cu) that each rebuilt value fits in 16 bits. A full build of the engine shared the CPU with that run, and sims ran on the GPU. The other 28 runs gave root af7ab73dc12c40f5. Of those, 8 ran alone, 10 ran beside a loop of host arto, and 10 ran with each thread of the CPU busy.
+
+The code rules out these causes:
+
+- A crossing on the copy engines starts after each launch before it, and the host waits for its end.
+- `platform_device_room_taken` clears each cell, and so the answer of the lower starts at 0.
+- The decode on the device carries each lane of a plane in and out, the heads too.
+- The ring of kcr gives a refused pop as ENGINE_ERROR_RESOURCE, and not as ENGINE_ERROR_LOGIC.
+- One thread makes each call to the device, and the start of the device ends before the first job.
+- The wait of a crossing has a bound of 3600 s.
+
+The initcheck tool of compute-sanitizer finds no read of device memory before a write in a run of B8A. That run gives the same root. A run under racecheck takes about 20 GB of the host's memory and stops the host before its end. It gives no result.
+
+Two causes stay open. The first is a gap in the order between the launches of the inverse tower and the narrow kernel. The second is another program that writes the build or the input files during a run. The narrow kernel can keep the first index and value outside 16 bits. A failure then compares with the lower of the host on the same coefficients.
+
+Status: measured, the six files on both builds; open, the failure of B8A at site 431.
