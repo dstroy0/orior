@@ -12,16 +12,15 @@
 //
 // The read of a catalog runs on a job ring of its own. Thus two threads never read one at once. A read of a text takes
 // no job once the table is whole
-#include "../../../../includes/messages/messages.h"
+#include "messages.h"
 
-#include "../../../../includes/formats/cfg_json/cfg_json.h"
-#include "../../../../includes/platform/platform.h"
-#include "../command_line/cli_internal.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../text/json_tree.h"
-#include "../text/sort.h"
-#include "../../../../includes/text/text.h"
+#include "../formats/cfg_json/cfg_json.h"
+#include "../job_ring/job_ring.h"
+#include "../platform/platform.h"
+#include "../platform/platform_pool.h"
+#include "../utf8/utf8.h"
 #include "embed_atomic.h"
+#include "verbum_scrutor/verbum_scrutor.h"
 
 // the locales that the program reads at max, those that come with it and those beside it together
 #define CLI_MESSAGES_LOCALES 32u
@@ -80,16 +79,51 @@ typedef struct
     VerbaLinea *err_msg;
 } MessagesCtx;
 
+// The order of two texts: -1, 0 or 1. The shorter text with its terminator holds the first difference at the latest.
+// The compare thus reads no byte past the end of either text
+static int messages_text_order(const char *one, const char *other)
+{
+    const embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = PLATFORM_TEXT_TO_TERMINATOR});
+    const embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = PLATFORM_TEXT_TO_TERMINATOR});
+    const embed_word length = ((one_length < other_length) ? one_length : other_length) + 1u;
+    const embed_iword order = memor.cmp(&(MemoriaCfg){.src = one, .other = other, .bytes = length});
+    return (order > 0) - (order < 0);
+}
+
+// the `size` bytes at `text` with each ASCII capital made its small letter, a word at a time
+static void messages_text_lowered(char *text, unsigned long long size)
+{
+    unsigned long long at = 0ULL;
+    while (at < size)
+    {
+        const embed_word bytes = ((size - at) < MMGR_SWAR_BYTES) ? (embed_word)(size - at) : MMGR_SWAR_BYTES;
+        embed_word loaded = 0u;
+        memor.cpy(&(MemoriaCfg){.dst = &loaded, .src = text + at, .bytes = bytes});
+        const embed_word folded = verbum.fold_lower(&(ScrutWordCfg){.word = loaded});
+        memor.cpy(&(MemoriaCfg){.dst = text + at, .src = &folded, .bytes = bytes});
+        at += bytes;
+    }
+}
+
+// The `count` elements of `size` bytes at `base` put in the order of `order`. The room of the sort comes from the
+// temporary tier, and goes back as the sort ends
+static void messages_sorted(void *base, unsigned long long count, unsigned long long size,
+                            int (*order)(const void *left, const void *right))
+{
+    void *const sort_room = g_platform_guard->temporary_buf_alloc(count * size, g_cli_messages_owner);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = base, .bytes = (size_t)size, .scratch = sort_room,
+                     .count = (size_t)count, .order = order);
+    g_platform_guard->buf_release(sort_room, g_cli_messages_owner);
+}
+
 static int messages_entry_order(const void *one, const void *other)
 {
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = ((const CliMessageEntry *)one)->id,
-                      .other_pointer = ((const CliMessageEntry *)other)->id);
+    return messages_text_order(((const CliMessageEntry *)one)->id, ((const CliMessageEntry *)other)->id);
 }
 
 static int messages_locale_order(const void *one, const void *other)
 {
-    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = ((const CliMessagesLocale *)one)->tag,
-                      .other_pointer = ((const CliMessagesLocale *)other)->tag);
+    return messages_text_order(((const CliMessagesLocale *)one)->tag, ((const CliMessagesLocale *)other)->tag);
 }
 
 // the place of the entry whose ID is `id`, CLI_MESSAGES_NONE where the table holds none
@@ -100,8 +134,7 @@ EMBED_INLINE unsigned int messages_found(const MessagesCtx *args)
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const int order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->id,
-                                     .other_pointer = s_messages.entry[middle].id);
+        const int order = messages_text_order(args->id, s_messages.entry[middle].id);
         if (order == 0)
         {
             return middle;
@@ -129,14 +162,13 @@ EMBED_INLINE unsigned int messages_tagged(const MessagesCtx *args)
     char lowered[CLI_MESSAGES_TAG];
     memor.cpy(&(MemoriaCfg){.dst = lowered, .src = args->tag, .bytes = (size_t)args->size});
     lowered[args->size] = '\0';
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = lowered, .size = args->size);
+    messages_text_lowered(lowered, args->size);
     unsigned int low = 0u;
     unsigned int high = s_messages.locales;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const int order = EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = lowered,
-                                     .other_pointer = s_messages.locale[middle].tag);
+        const int order = messages_text_order(lowered, s_messages.locale[middle].tag);
         if (order == 0)
         {
             return middle;
@@ -159,9 +191,7 @@ EMBED_INLINE unsigned int messages_tagged(const MessagesCtx *args)
 // hold goes in its place in `column`. 1, or 0 with why put on `err_msg`
 EMBED_INLINE int messages_text_read(const MessagesCtx *args)
 {
-    const unsigned int tokens =
-        EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = args->text, .size = args->size) +
-        1u;
+    const unsigned int tokens = cfg_json_tokens_counted(args->text, (size_t)args->size) + 1u;
     CfgJsonToken *const token =
         g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(*token), g_cli_messages_owner);
     CfgJsonParse parse;
@@ -232,16 +262,15 @@ EMBED_INLINE int messages_text_read(const MessagesCtx *args)
     g_platform_guard->buf_release(token, g_cli_messages_owner);
     if (english)
     {
-        EMBED_CALL(cli_sort, CliSortCfg, .base = entry, .count = kept, .size = sizeof(CliMessageEntry),
-                   .order = messages_entry_order);
+        messages_sorted(entry, kept, sizeof(CliMessageEntry), messages_entry_order);
         s_messages.entry = entry;
         s_messages.count = kept;
     }
     return 1;
 }
 
-// The file of the locale at `at` in the folder beside the program read into `column`. The file's bytes go in a cell
-// of the temporary tier for this call alone. 1, or 0 with why put on `err_msg`
+// The file of the locale at `at` in the folder beside the program read into `column`. The read maps the file's bytes
+// for this call alone. 1, or 0 with why put on `err_msg`
 EMBED_INLINE int messages_file_read(const MessagesCtx *args)
 {
     const CliMessagesLocale *const locale = &s_messages.locale[args->at];
@@ -252,10 +281,7 @@ EMBED_INLINE int messages_file_read(const MessagesCtx *args)
     mmgr_line_put(&path_line, locale->name);
     mmgr_line_put(&path_line, ".json");
     unsigned long long size = 0ULL;
-    unsigned char *const text = (mmgr_line_finish(&path_line) != 0ULL)
-                                    ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
-                                                 .size_pointer = &size, .owner = g_cli_messages_owner)
-                                    : NULL;
+    const unsigned char *const text = (mmgr_line_finish(&path_line) != 0ULL) ? platform_file_mapped(path, &size) : NULL;
     if (text == NULL)
     {
         mmgr_line_put(args->err_msg, "Cannot read the message catalog ");
@@ -265,7 +291,7 @@ EMBED_INLINE int messages_file_read(const MessagesCtx *args)
     }
     const int read = EMBED_CALL(messages_text_read, MessagesCtx, .text = (const char *)text, .size = size,
                                 .tag = locale->name, .column = args->column, .err_msg = args->err_msg);
-    g_platform_guard->buf_release(text, g_cli_messages_owner);
+    platform_file_unmapped(text, size);
     return read;
 }
 
@@ -312,7 +338,7 @@ EMBED_INLINE void messages_locale_put(const char *name, unsigned long long size,
     memor.cpy(&(MemoriaCfg){.dst = locale->name, .src = name, .bytes = (size_t)size});
     locale->name[size] = '\0';
     memor.cpy(&(MemoriaCfg){.dst = locale->tag, .src = locale->name, .bytes = (size_t)size + 1u});
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = locale->tag, .size = size);
+    messages_text_lowered(locale->tag, size);
     locale->bundled = bundled;
     locale->on_disk = (bundled == NULL);
     locale->column = NULL;
@@ -320,13 +346,14 @@ EMBED_INLINE void messages_locale_put(const char *name, unsigned long long size,
 }
 
 // each file of the folder beside the program that ends in .json, put in the table as a locale
-static void messages_file_each(const CliEachNameIsFolderCfg *args)
+static void messages_file_each(void *context, const char *name, int folder)
 {
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
-    if (!args->is_folder && (length > 5ULL) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 5ULL, .other = ".json", .cap = 6ULL}))
+    (void)context;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_PATH_MAX_LEN});
+    if (!folder && (length > 5ULL) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = name + length - 5ULL, .other = ".json", .cap = 6ULL}))
     {
-        messages_locale_put(args->name, length - 5ULL, NULL);
+        messages_locale_put(name, length - 5ULL, NULL);
     }
 }
 
@@ -341,11 +368,10 @@ EMBED_INLINE void messages_locales_made(void)
                             &g_cli_messages[at]);
     }
     char program[CLI_PATH_MAX_LEN];
-    if (EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
-                   .capacity_bytes = sizeof(program)))
+    if (platform_program_path(program, sizeof(program)) != 0u)
     {
         const unsigned long long separator =
-            EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = program,
+            EMBED_CALL(utf8_set.back_any, Utf8SetCfg, .text = program,
                        .at = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)}), .set = "/\\");
         // the folder and each path in it take the separator of the program's own path
         s_messages.separator = (separator != 0ULL) ? program[separator - 1ULL] : '/';
@@ -354,20 +380,17 @@ EMBED_INLINE void messages_locales_made(void)
         mmgr_line_put(&folder, "messages");
         if (mmgr_line_finish(&folder) != 0ULL)
         {
-            EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = s_messages.folder,
-                       .each = messages_file_each, .context_bytess = NULL);
+            (void)platform_folder_listed(s_messages.folder, messages_file_each, NULL);
         }
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_messages.locale, .count = s_messages.locales,
-               .size = sizeof(CliMessagesLocale), .order = messages_locale_order);
+    messages_sorted(s_messages.locale, s_messages.locales, sizeof(CliMessagesLocale), messages_locale_order);
     // the locales of one tag, next to each other once sorted, made one
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < s_messages.locales; at += 1u)
     {
         CliMessagesLocale *const before = (kept != 0u) ? &s_messages.locale[kept - 1u] : NULL;
         const CliMessagesLocale *const locale = &s_messages.locale[at];
-        if ((before != NULL) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = before->tag,
-                                            .other_pointer = locale->tag) == 0))
+        if ((before != NULL) && (messages_text_order(before->tag, locale->tag) == 0))
         {
             before->bundled = (before->bundled != NULL) ? before->bundled : locale->bundled;
             if (locale->on_disk)
@@ -503,8 +526,8 @@ EMBED_INLINE unsigned int messages_named(const MessagesNameCtx *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         if ((cellul.len(&(CatenaFinitaCfg){.src = args->names[at], .cap = args->size + 1ULL}) == args->size) &&
-            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->name, .size = args->size,
-                       .other_pointer = args->names[at]))
+            (cellul.diff(&(CatenaFinitaCfg){.src = args->name, .other = args->names[at],
+                                            .cap = (embed_word)args->size}) == (embed_word)args->size))
         {
             return at;
         }
@@ -518,7 +541,8 @@ void cli_message_put(const CliMessageCfg *args)
     const char *const open = "{";
     while (text[0] != '\0')
     {
-        const char *const brace = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES, .byte = '{'});
+        const char *const brace =
+            cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '{'});
         if (brace == NULL)
         {
             mmgr_line_put(args->out, text);
@@ -527,7 +551,7 @@ void cli_message_put(const CliMessageCfg *args)
         (void)mmgr_line_put_n(args->out, text, (size_t)(brace - text));
         const char *const name = brace + 1;
         const unsigned long long name_size =
-            cellul.span_not(&(CatenaFinitaCfg){.src = name, .other = "{}", .cap = CLI_POOL_BYTES});
+            cellul.span_not(&(CatenaFinitaCfg){.src = name, .other = "{}", .cap = PLATFORM_TEXT_TO_TERMINATOR});
         const int closed = (name[name_size] == '}');
         const unsigned int named = closed ? EMBED_CALL(messages_named, MessagesNameCtx, .name = name, .size = name_size,
                                                        .names = args->names, .count = args->count)

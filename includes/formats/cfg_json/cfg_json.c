@@ -332,6 +332,50 @@ static int cfg_json_walk(const char *text, size_t length, CfgJsonToken *tokens, 
     return walk.reason == NULL;
 }
 
+// the bytes that a number or a literal holds: the digits, the letters, and a point, a sign or an exponent's sign
+#define CFG_JSON_WORD_BYTES "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.+-"
+
+unsigned int cfg_json_tokens_counted(const char *text, size_t length)
+{
+    unsigned int count = 0u;
+    size_t at = 0u;
+    while (at < length)
+    {
+        const char character = text[at];
+        if (character == '"')
+        {
+            // a string runs to its close quote, and each backslash takes the byte after it with it
+            at += 1u;
+            at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .other = "\"\\", .cap = length - at);
+            while ((at < length) && (text[at] == '\\'))
+            {
+                at = ((at + 2u) < length) ? (at + 2u) : length;
+                at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &text[at], .other = "\"\\",
+                                 .cap = length - at);
+            }
+            at += 1u;
+            count += 1u;
+        }
+        else if ((character == '{') || (character == '['))
+        {
+            at += 1u;
+            count += 1u;
+        }
+        else if (EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .other = CFG_JSON_WORD_BYTES, .cap = 1u) !=
+                 0u)
+        {
+            at += EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &text[at], .other = CFG_JSON_WORD_BYTES,
+                             .cap = length - at);
+            count += 1u;
+        }
+        else
+        {
+            at += 1u;
+        }
+    }
+    return count;
+}
+
 int cfg_json_parse(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity, CfgJsonParse *parse)
 {
     return cfg_json_walk(text, length, tokens, capacity, parse, 0);

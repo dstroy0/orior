@@ -12,7 +12,6 @@
 
 typedef struct
 {
-    char character;
     CliJson *json;
     unsigned int nodes_max;
     unsigned long long text_max;
@@ -24,54 +23,10 @@ typedef struct
     VerbaLinea *err_msg;
 } JsonTakenCtx;
 
-// whether a character goes on a number or a literal: a digit, a character, or a sign, a point or an exponent's sign
-EMBED_INLINE int json_word_character(const JsonTakenCtx *args)
-{
-    // Explicit cast reads the byte as its code point
-    return (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character})) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)args->character})) ||
-           (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)args->character})) ||
-           (args->character == '.') || (args->character == '+') || (args->character == '-');
-}
-
 unsigned int cli_json_tokens_count(const CliJsonTreeTextCfg *args)
 {
-    unsigned int count = 0u;
-    unsigned long long at = 0ULL;
-    while (at < args->size)
-    {
-        const char character = args->text[at];
-        if (character == '"')
-        {
-            at += 1ULL;
-            at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text, .at = at,
-                            .size = args->size, .set = "\"\\");
-            while ((at < args->size) && (args->text[at] == '\\'))
-            {
-                at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->text,
-                                .at = at + 2ULL, .size = args->size, .set = "\"\\");
-            }
-            at += 1ULL;
-            count += 1u;
-        }
-        else if ((character == '{') || (character == '['))
-        {
-            at += 1ULL;
-            count += 1u;
-        }
-        else if (EMBED_CALL(json_word_character, JsonTakenCtx, .character = character))
-        {
-            // the bytes that json_word_character holds, letters and digits as classes and the rest as a set
-            at = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->text, .at = at,
-                            .size = args->size, .classes = CLI_TEXT_CHARACTERS | CLI_TEXT_DIGITS, .set = ".+-");
-            count += 1u;
-        }
-        else
-        {
-            at += 1ULL;
-        }
-    }
-    return count;
+    // a text far below what a size_t counts
+    return cfg_json_tokens_counted(args->text, (size_t)args->size);
 }
 
 // the tree's capacity reserved as cli_json_reserve says, its cell taken for `owner` from the temporary tier

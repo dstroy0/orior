@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // system_calls.h: the platform calls of the command line (platform/windows.c, platform/posix.c), the records that they
-// take, and the tables that reach those calls. Also the wake and the threads of the command line (threads.c), which the
-// threads of the platform use. The platform, the command line, the query and the window take them from here
+// take, and the tables that reach those calls. Also the wake (wake.c) and the threads of the command line (threads.c),
+// which the threads of the platform use. The platform, the command line, the query and the window take them from here
 #ifndef SYSTEM_CALLS_H
 #define SYSTEM_CALLS_H
 #include "../bounds/bounds.h"
@@ -530,7 +530,7 @@ void cli_path_join(const CliPathCountSizeCtx *args);
 // What a thread runs: the function and its context, kept by its starter for as long as the thread lives. Then the
 // priority that it runs at, one of PLATFORM_PRIORITY_WORK and the rest, work where the starter sets none. `started` is
 // the record that the platform starts the thread on (platform_internal.h). `ticket` is the ticket of a bounded job on
-// the jobs' ring of threads.c, which its wait reads
+// the jobs' ring of threads.c, which its wait reads. The wakes are in wake.c
 typedef struct
 {
     void (*run)(void *context);

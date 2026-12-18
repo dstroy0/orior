@@ -40,6 +40,11 @@ extern "C"
         const char *reason;
     } CfgJsonParse;
 
+    // The tokens of the `length` bytes of JSON at `text` at max, counted before a parse takes their table. The count
+    // holds each string, object, array, number and literal. A text that does not parse counts no fewer than a parse
+    // reaches
+    unsigned int cfg_json_tokens_counted(const char *text, size_t length);
+
     int cfg_json_parse(const char *text, size_t length, CfgJsonToken *tokens, unsigned int capacity,
                        CfgJsonParse *parse);
 
