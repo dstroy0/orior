@@ -2257,3 +2257,24 @@ Every number below comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070), wit
 | Sentinel-2 B8A | 11.38 | 6.59 |
 
 Status: measured. `arto -t` on the device decodes a grid in batches. A zarr shard still loads one image at a time.
+
+## The device loads a zarr shard's images in batches (device)
+
+The device arto loads the images of a zarr shard in batches (3219549cb), as it loads a grid's tiles. The images of a store differ in size. The call `krep_shard_part_head` thus reads the head of the next image alone, at most 150 bytes, and gives its lanes before its read. A batch takes the next image while the budget of `-M` holds it at 16 bytes a lane, beside the other images at 8 bytes a lane. The device must also keep room for its lower.
+
+The sample is the organoid store of the cell tracking example (`organoid_001.ome.zarr`, the mini cut of Zenodo record 22078388). Arto does not cut a zarr image into tiles, and the read of level 0 takes a cell of 360,680,800 bytes. The store thus fails at `-M 50327272` and at `-M 1073741824` on both builds. These runs take `-M 2147483648`.
+
+| | device | host |
+|---|---|---|
+| encode, s | 69.5 | 162.3 |
+| bytes of the shard | 82,155,311 | 82,155,311 |
+| root | aebe3cb879ade49a | aebe3cb879ade49a |
+| `arto -t` of the device's shard, s | 27.3 to 28.4 | 65.2 |
+
+The two shards are the same byte for byte. The device's `-d` writes the whole store back, and each file equals its source. The six files keep their roots.
+
+The device build of 2cddc484d loads the same shard one image at a time. Its `arto -t` takes 31.0 s in two runs, and the build with batches takes 27.3 and 27.6 s on the same runs. The gain is small, as a budget of 2 GiB holds one or two of the large levels at a time.
+
+Every number comes from the PC (Intel Core i7-5960X, 64 GB, RTX 3070), with no sim on the GPU.
+
+Status: measured. On the device, `arto -t` decodes a grid and a zarr store in batches. The organoid store does not fit a budget under 2 GiB, as arto does not cut a zarr image into tiles.

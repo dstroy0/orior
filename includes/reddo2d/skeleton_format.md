@@ -309,10 +309,12 @@ and World. A press on a word picks it, and the word of each pick is lit.
 
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups
-Skins, Constraints, Events and Animations follow, each with its records under it. The row whose statement holds the
-cursor is lit. A press on a row puts the cursor on its statement, and thus a press on a bone's row selects the bone in
-the viewport. The wheel scrolls the rows. The tree reads the text again at each new bake, and a text that does not
-read keeps the tree of the last text that did.
+Skins, Constraints, Events and Animations follow, each with its records under it.
+
+The row whose statement holds the cursor is lit. A press on a row puts the cursor on its statement, and thus a press on a bone's row selects the bone in
+the viewport. The wheel scrolls the rows.
+
+The tree reads the text again at each new bake. A text that does not read keeps the tree of the last text that did.
 
 A drag of a bone in the setup pose moves it by the tool (`edit.h`). Rotate and Shear follow the turn of the pointer
 round the origin of the bone. Translate follows the move of the pointer, and Scale follows the stretch of the pointer
