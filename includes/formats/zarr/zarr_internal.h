@@ -28,6 +28,9 @@ typedef struct
     unsigned int element_bytes;
     const unsigned long long *leaf;
     unsigned long long grid[ENGINE_ARRAY_RANK];
+    // the box of the read on each axis: its first place, and its end
+    unsigned long long low[ENGINE_ARRAY_RANK];
+    unsigned long long high[ENGINE_ARRAY_RANK];
     unsigned long long row_bytes;
     unsigned char *chunk;
     unsigned long long chunk_capacity;

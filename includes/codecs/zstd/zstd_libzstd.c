@@ -704,3 +704,216 @@ long long zstd_libzstd_encode(const ZstdLibzstdRequest *request)
     }
     return (!whole || (f.overflow != 0u)) ? ENGINE_BYTES_ERROR : (long long)f.written;
 }
+
+// A frame coded a piece at a time. The frame's input is the window `held`, which holds the bytes of the input from
+// `base`, `kept` of them. `next` is the place in the window of the next block to code, and `total` is the input's
+// bytes in all. The frame's indexes count from the window's first byte, as the search keeps them for the input whole
+typedef struct
+{
+    ZstdLibzstdFrame f;
+    unsigned char *held;
+    unsigned long long capacity;
+    unsigned long long kept;
+    unsigned long long base;
+    unsigned long long next;
+    unsigned long long total;
+    int failed;
+} ZstdLibzstdStreamState;
+
+// Every block whose bytes the window holds whole, coded as zstd_libzstd_blocks codes it
+static void zstd_libzstd_stream_blocks(ZstdLibzstdStreamState *s)
+{
+    ZstdLibzstdFrame *const f = &s->f;
+    const unsigned int distance = 1u << f->window_log;
+    while ((s->failed == 0) && ((s->base + s->next) < s->total))
+    {
+        const unsigned long long remaining = s->total - (s->base + s->next);
+        const unsigned int last = (f->block_size >= remaining) ? 1u : 0u;
+        const unsigned long long size = (remaining < f->block_size) ? remaining : f->block_size;
+        if ((s->kept - s->next) < size)
+        {
+            return;
+        }
+        const unsigned long long start = s->next;
+        const unsigned int start_index = (unsigned int)start + ZSTD_LIBZSTD_START;
+        if ((start_index > distance) && (f->dict_limit < (start_index - distance)))
+        {
+            f->dict_limit = start_index - distance;
+        }
+        const long long coded = zstd_libzstd_block_coded(f, start, size);
+        if (coded < 0LL)
+        {
+            s->failed = 1;
+            return;
+        }
+        if (coded == 0LL)
+        {
+            zstd_libzstd_emitted_word(f, last + (size << 3u), 3u);
+            zstd_libzstd_emitted(f, &f->in[start], size);
+        }
+        else if (coded == 1LL)
+        {
+            zstd_libzstd_emitted_word(f, last + (1ULL << 1u) + (size << 3u), 3u);
+            zstd_libzstd_emitted(f, &f->in[start], 1ULL);
+        }
+        else
+        {
+            zstd_libzstd_emitted_word(f, last + (2ULL << 1u) + ((unsigned long long)coded << 3u), 3u);
+            zstd_libzstd_emitted(f, f->block, (unsigned long long)coded);
+        }
+        f->first_block = 0u;
+        s->next += size;
+    }
+}
+
+// The window moved down past the bytes below the floor of the search, `dict_limit`. Each index of the hash tables and
+// the floor move down by the same count. Each test of the search between two indexes thus gives what it gave. An
+// index below the bytes that move out names no byte the search may reach, and it goes to 0, the empty index
+static void zstd_libzstd_stream_slid(ZstdLibzstdStreamState *s)
+{
+    ZstdLibzstdFrame *const f = &s->f;
+    const unsigned int move = f->dict_limit - ZSTD_LIBZSTD_START;
+    if (move == 0u)
+    {
+        return;
+    }
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = s->held, .src = &s->held[move], .bytes = (size_t)(s->kept - move));
+    s->kept -= move;
+    s->next -= move;
+    s->base += move;
+    f->dict_limit -= move;
+    const unsigned long long longs = 1ULL << f->hash_log;
+    const unsigned long long smalls = 1ULL << f->chain_log;
+    const unsigned int floor = move + ZSTD_LIBZSTD_START;
+    for (unsigned long long at = 0ULL; at < longs; at += 1ULL)
+    {
+        f->hash_long[at] = (f->hash_long[at] >= floor) ? (f->hash_long[at] - move) : 0u;
+    }
+    for (unsigned long long at = 0ULL; at < smalls; at += 1ULL)
+    {
+        f->hash_small[at] = (f->hash_small[at] >= floor) ? (f->hash_small[at] - move) : 0u;
+    }
+}
+
+long zstd_libzstd_stream_begun(ZstdLibzstdStream *stream, unsigned long long in_bytes, ZstdLibzstdRecipe recipe,
+                               unsigned char *out, unsigned long long out_capacity)
+{
+    if ((stream == NULL) || (out == NULL) || (in_bytes > ZSTD_LIBZSTD_INPUT_MAX) ||
+        (recipe.level < ZSTD_LIBZSTD_LEVEL_MIN) || (recipe.checksum != 0u))
+    {
+        return -1L;
+    }
+    stream->state = NULL;
+    ZstdLibzstdStreamState *const s = (ZstdLibzstdStreamState *)platform_cell_cleared(
+        1u, sizeof(ZstdLibzstdStreamState), platform_place_g_program_owner, 0);
+    if (s == NULL)
+    {
+        return -1L;
+    }
+    stream->state = s;
+    ZstdLibzstdFrame *const f = &s->f;
+    f->in_bytes = in_bytes;
+    f->out = out;
+    f->out_capacity = out_capacity;
+    zstd_libzstd_parameters(f, recipe.level);
+    // The window keeps the bytes that a block's search may reach. Eight blocks more take the input as it comes, and so
+    // the window moves once in eight blocks at most
+    s->capacity = (1ULL << f->window_log) + (8ULL * f->block_size);
+    s->total = in_bytes;
+    s->held = (f->strategy == ZSTD_LIBZSTD_DFAST)
+                  ? (unsigned char *)platform_cell_taken((size_t)s->capacity, platform_place_g_program_owner, 0)
+                  : NULL;
+    f->in = s->held;
+    if ((s->held == NULL) || !zstd_libzstd_begun(f))
+    {
+        zstd_libzstd_stream_released(stream);
+        return -1L;
+    }
+    zstd_libzstd_header(f, 0u);
+    return 0L;
+}
+
+long zstd_libzstd_stream_put(ZstdLibzstdStream *stream, const unsigned char *bytes, unsigned long long count)
+{
+    ZstdLibzstdStreamState *const s = (stream != NULL) ? (ZstdLibzstdStreamState *)stream->state : NULL;
+    if ((s == NULL) || (s->failed != 0) || ((bytes == NULL) && (count != 0ULL)) ||
+        (count > (s->total - (s->base + s->kept))))
+    {
+        return -1L;
+    }
+    unsigned long long done = 0ULL;
+    while ((done < count) && (s->failed == 0))
+    {
+        if (s->kept == s->capacity)
+        {
+            zstd_libzstd_stream_slid(s);
+        }
+        const unsigned long long room = s->capacity - s->kept;
+        if (room == 0ULL)
+        {
+            s->failed = 1;
+            break;
+        }
+        const unsigned long long taken = ((count - done) < room) ? (count - done) : room;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s->held[s->kept], .src = &bytes[done], .bytes = (size_t)taken);
+        s->kept += taken;
+        done += taken;
+        zstd_libzstd_stream_blocks(s);
+    }
+    return (s->failed == 0) ? 0L : -1L;
+}
+
+long long zstd_libzstd_stream_ended(ZstdLibzstdStream *stream)
+{
+    ZstdLibzstdStreamState *const s = (stream != NULL) ? (ZstdLibzstdStreamState *)stream->state : NULL;
+    if (s == NULL)
+    {
+        return ENGINE_BYTES_ERROR;
+    }
+    zstd_libzstd_stream_blocks(s);
+    const int whole = (s->failed == 0) && ((s->base + s->next) == s->total);
+    if (whole && (s->total == 0ULL))
+    {
+        // ZSTD_writeEpilogue: an empty input ends on an empty raw block, the last
+        zstd_libzstd_emitted_word(&s->f, 1ULL, 3u);
+    }
+    const long long written = (whole && (s->f.overflow == 0u)) ? (long long)s->f.written : ENGINE_BYTES_ERROR;
+    zstd_libzstd_stream_released(stream);
+    return written;
+}
+
+unsigned long long zstd_libzstd_window(unsigned long long in_bytes, int level)
+{
+    ZstdLibzstdFrame f;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = sizeof(f), .val = 0);
+    f.in_bytes = in_bytes;
+    zstd_libzstd_parameters(&f, level);
+    return 1ULL << f.window_log;
+}
+
+unsigned long long zstd_libzstd_stream_held(unsigned long long in_bytes, int level)
+{
+    // the cells of zstd_libzstd_stream_begun and zstd_libzstd_begun, each at the size that they take
+    ZstdLibzstdFrame f;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &f, .bytes = sizeof(f), .val = 0);
+    f.in_bytes = in_bytes;
+    zstd_libzstd_parameters(&f, level);
+    const unsigned long long room = (f.block_size / 4ULL) + 1ULL;
+    return sizeof(ZstdLibzstdStreamState) + (1ULL << f.window_log) + (8ULL * f.block_size) +
+           ((1ULL << f.hash_log) * sizeof(unsigned int)) + ((1ULL << f.chain_log) * sizeof(unsigned int)) +
+           (room * sizeof(ZstdLibzstdSequence)) + f.block_size + (3ULL * room) + ZSTD_LIBZSTD_BLOCK_ROOM +
+           (2ULL * sizeof(ZstdLibzstdBlockState));
+}
+
+void zstd_libzstd_stream_released(ZstdLibzstdStream *stream)
+{
+    ZstdLibzstdStreamState *const s = (stream != NULL) ? (ZstdLibzstdStreamState *)stream->state : NULL;
+    if (s == NULL)
+    {
+        return;
+    }
+    zstd_libzstd_released(&s->f);
+    platform_cell_released(s->held, platform_place_g_program_owner);
+    platform_cell_released(s, platform_place_g_program_owner);
+    stream->state = NULL;
+}

@@ -272,6 +272,8 @@ static long long entry_source_bytes(const EntrySource *source, unsigned char *ou
         zarr.end = source->extent.sizes[0];
         zarr.out = out;
         zarr.out_capacity = capacity;
+        zarr.low = NULL;
+        zarr.high = NULL;
         return zarr_read(&zarr);
     }
     case ENTRY_SOURCE_TIFF:

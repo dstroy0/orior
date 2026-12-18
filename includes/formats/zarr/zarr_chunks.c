@@ -42,7 +42,7 @@ int zarr_reserve(unsigned char **buffer, unsigned long long *capacity, unsigned 
         return 1;
     }
     // The caller reads a chunk whole into the buffer after each reserve, and so the old bytes need no copy. The old
-    // cell goes back, and a new one is taken at the count. The walk gives it back before its call returns: a cell of
+    // cell goes back, and the call takes a new one at the count. The walk gives it back before its call returns: a cell of
     // the temporary tier
     platform_cell_released(*buffer, platform_place_g_program_owner);
     *buffer = (unsigned char *)platform_cell_taken(wanted, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
@@ -201,28 +201,30 @@ void zarr_place(const ZarrWalk *walk, const unsigned long long *position, const 
         }
         unsigned int inside = 1u;
         unsigned long long target = 0ULL;
+        unsigned long long skip = 0ULL;
+        unsigned long long run = step;
         for (unsigned int axis = 0u; axis < rank; axis += 1u)
         {
-            const unsigned long long global = origin[axis] + logical[axis];
-            const unsigned long long extent =
-                (axis == 0u) ? (request->end - request->first) : layout->extent.sizes[axis];
-            const unsigned long long shifted = (axis == 0u) ? (global - request->first) : global;
-            inside &= (unsigned int)((axis != 0u) || ((global >= request->first) && (global < request->end)));
-            inside &= (unsigned int)((axis == 0u) || (global < layout->extent.sizes[axis]));
-            target = (target * extent) + ((inside != 0u) ? shifted : 0ULL);
+            unsigned long long global = origin[axis] + logical[axis];
+            // In the identity order a step is a row of the last axis. The box cuts the row at both its ends
+            if ((identity != 0u) && (axis == (rank - 1u)))
+            {
+                const unsigned long long begin = (global > walk->low[axis]) ? global : walk->low[axis];
+                const unsigned long long row_end = ((global + step) < walk->high[axis]) ? (global + step)
+                                                                                       : walk->high[axis];
+                inside &= (unsigned int)(begin < row_end);
+                skip = (begin < row_end) ? (begin - global) : 0ULL;
+                run = (begin < row_end) ? (row_end - begin) : 0ULL;
+                global = begin;
+            }
+            inside &= (unsigned int)((global >= walk->low[axis]) && (global < walk->high[axis]));
+            target = (target * (walk->high[axis] - walk->low[axis])) +
+                     ((inside != 0u) ? (global - walk->low[axis]) : 0ULL);
         }
         if (inside != 0u)
         {
-            unsigned long long run = step;
-            // a rank of 0 has no last axis, as `last` above takes it
-            if ((identity != 0u) && (rank != 0u))
-            {
-                const unsigned long long remaining =
-                    layout->extent.sizes[rank - 1u] - (origin[rank - 1u] + counter[rank - 1u]);
-                run = (run < remaining) ? run : remaining;
-            }
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &request->out[target * element_bytes],
-                       .src = &walk->chunk[source * element_bytes], .bytes = (size_t)(run * element_bytes));
+                       .src = &walk->chunk[(source + skip) * element_bytes], .bytes = (size_t)(run * element_bytes));
         }
         source += step;
         for (unsigned int axis = rank; axis > 0u; axis -= 1u)

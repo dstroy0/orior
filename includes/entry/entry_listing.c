@@ -179,6 +179,8 @@ static long long entry_geff_array(const char *root, const char *leaf, unsigned l
     read.end = layout.extent.sizes[0];
     read.out = out;
     read.out_capacity = elements * 8ULL;
+    read.low = NULL;
+    read.high = NULL;
     if ((out == NULL) || ((elements != 0ULL) && (zarr_read(&read) != (long long)(elements * 8ULL))))
     {
         platform_cell_released(out, platform_place_g_program_owner);

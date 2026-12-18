@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // zarr_read.c: the shard index, fill and the read
 #include "../../platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "zarr_internal.h"
 
@@ -209,8 +210,8 @@ long long zarr_read(const ZarrReadRequest *request)
     const unsigned int rank = layout->extent.rank;
     const unsigned int element_bytes = layout->extent.element_bytes;
     if ((rank == 0u) || (rank > ENGINE_ARRAY_RANK) || (element_bytes == 0u) || (element_bytes > 8u) ||
-        ((element_bytes & (element_bytes - 1u)) != 0u) || (request->first >= request->end) ||
-        (request->end > layout->extent.sizes[0]) || (layout->chain.count > 1u) || (layout->inner_chain.count > 1u))
+        ((element_bytes & (element_bytes - 1u)) != 0u) || ((request->low == NULL) != (request->high == NULL)) ||
+        (layout->chain.count > 1u) || (layout->inner_chain.count > 1u))
     {
         return ZARR_ERROR;
     }
@@ -220,23 +221,28 @@ long long zarr_read(const ZarrReadRequest *request)
     walk.rank = rank;
     walk.element_bytes = element_bytes;
     walk.leaf = (layout->sharded != 0u) ? layout->inner : layout->chunk;
-    unsigned long long total = (request->end - request->first) * element_bytes;
+    unsigned long long total = element_bytes;
     unsigned long long leaf_bytes = element_bytes;
     unsigned int seen[ENGINE_ARRAY_RANK];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seen, .bytes = sizeof(seen), .val = 0);
     for (unsigned int axis = 0u; axis < rank; axis += 1u)
     {
+        // without a box, the read takes `first` to `end` on the first axis and each other axis whole
+        const int boxed = request->low != NULL;
+        walk.low[axis] = boxed ? request->low[axis] : ((axis == 0u) ? request->first : 0ULL);
+        walk.high[axis] = boxed ? request->high[axis] : ((axis == 0u) ? request->end : layout->extent.sizes[axis]);
         const unsigned int placed = layout->order[axis];
         if ((walk.leaf[axis] == 0ULL) || (layout->extent.sizes[axis] == 0ULL) || (placed >= rank) ||
             (seen[placed] != 0u) ||
             ((layout->sharded != 0u) && ((layout->chunk[axis] % layout->inner[axis]) != 0ULL)) ||
-            (walk.leaf[axis] > (1ULL << 32u)))
+            (walk.leaf[axis] > (1ULL << 32u)) || (walk.low[axis] >= walk.high[axis]) ||
+            (walk.high[axis] > layout->extent.sizes[axis]))
         {
             return ZARR_ERROR;
         }
         seen[placed] = 1u;
         walk.grid[axis] = (layout->extent.sizes[axis] + walk.leaf[axis] - 1ULL) / walk.leaf[axis];
-        total *= (axis == 0u) ? 1ULL : layout->extent.sizes[axis];
+        total *= walk.high[axis] - walk.low[axis];
         leaf_bytes *= walk.leaf[axis];
     }
     if (total > request->out_capacity)
@@ -251,27 +257,156 @@ long long zarr_read(const ZarrReadRequest *request)
         return ZARR_ERROR;
     }
     zarr_fill(request, total, element_bytes);
-    const unsigned long long first_chunk = request->first / walk.leaf[0];
-    const unsigned long long end_chunk = (request->end + walk.leaf[0] - 1ULL) / walk.leaf[0];
+    // the walk visits the chunks that meet the box alone, from its first chunk to its last on each axis
+    unsigned long long first_chunk[ENGINE_ARRAY_RANK];
+    unsigned long long end_chunk[ENGINE_ARRAY_RANK];
     unsigned long long position[ENGINE_ARRAY_RANK];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = position, .bytes = sizeof(position), .val = 0);
-    position[0] = first_chunk;
+    for (unsigned int axis = 0u; axis < rank; axis += 1u)
+    {
+        first_chunk[axis] = walk.low[axis] / walk.leaf[axis];
+        end_chunk[axis] = (walk.high[axis] + walk.leaf[axis] - 1ULL) / walk.leaf[axis];
+        position[axis] = first_chunk[axis];
+    }
     int ok = 1;
-    while (ok && (position[0] < end_chunk))
+    while (ok && (position[0] < end_chunk[0]))
     {
         ok = zarr_leaf(&walk, position);
         for (unsigned int axis = rank; axis > 0u; axis -= 1u)
         {
             position[axis - 1u] += 1ULL;
-            if ((position[axis - 1u] < walk.grid[axis - 1u]) || (axis == 1u))
+            if ((position[axis - 1u] < end_chunk[axis - 1u]) || (axis == 1u))
             {
                 break;
             }
-            position[axis - 1u] = 0ULL;
+            position[axis - 1u] = first_chunk[axis - 1u];
         }
     }
     platform_cell_released(walk.chunk, platform_place_g_program_owner);
     platform_cell_released(walk.raw, platform_place_g_program_owner);
     platform_cell_released(walk.shard_index, platform_place_g_program_owner);
     return ok ? (long long)total : ZARR_ERROR;
+}
+
+// The bytes of the cursor's chunk file from `at` into `into`, `count` of them at most, and none past its end
+static long long zarr_cursor_fetched(void *context, unsigned long long at, unsigned char *into, unsigned long long count)
+{
+    const ZarrCursor *const cursor = (const ZarrCursor *)context;
+    if (at >= cursor->file_bytes)
+    {
+        return 0LL;
+    }
+    const unsigned long long reach = ((cursor->file_bytes - at) < count) ? (cursor->file_bytes - at) : count;
+    unsigned long long got = 0ULL;
+    return (platform_file_read_at(cursor->path, at, into, reach, &got) != 0) ? (long long)got : -1LL;
+}
+
+void zarr_cursor_released(ZarrCursor *cursor)
+{
+    if ((cursor != NULL) && (cursor->open != 0))
+    {
+        zstd_stream_released(&cursor->stream);
+        cursor->open = 0;
+    }
+}
+
+// The place of the box's first element in its chunk's own order into `first`, and the chunk's place on each axis into
+// `position`. 1 where the box lies inside one chunk that lies whole in the array, and is one run of its bytes
+static int zarr_cursor_run(const ZarrLayout *layout, const unsigned long long *low, const unsigned long long *high,
+                           unsigned long long *position, unsigned long long *first)
+{
+    const unsigned int rank = layout->extent.rank;
+    unsigned long long start = 0ULL;
+    unsigned long long end = 0ULL;
+    unsigned long long elements = 1ULL;
+    int inside = 1;
+    for (unsigned int axis = 0u; inside && (axis < rank); axis += 1u)
+    {
+        const unsigned long long chunk = layout->chunk[axis];
+        position[axis] = low[axis] / chunk;
+        const unsigned long long origin = position[axis] * chunk;
+        inside = (high[axis] <= (origin + chunk)) && ((origin + chunk) <= layout->extent.sizes[axis]) &&
+                 (layout->order[axis] == axis);
+        start = (start * chunk) + (low[axis] - origin);
+        end = (end * chunk) + ((high[axis] - 1ULL) - origin);
+        elements *= high[axis] - low[axis];
+    }
+    *first = start;
+    return inside && ((end - start + 1ULL) == elements);
+}
+
+// The cursor open on the chunk of the box of `request`, at or before the box's first byte. `skip` takes the place of
+// that byte in the chunk's content, and `total` the bytes of the box. 1, or 0 where the box reads through zarr_read
+static int zarr_cursor_at(ZarrCursor *cursor, const ZarrReadRequest *request, unsigned long long *skip,
+                          unsigned long long *total)
+{
+    const ZarrLayout *const layout = request->layout;
+    const unsigned int rank = layout->extent.rank;
+    const unsigned long long element_bytes = layout->extent.element_bytes;
+    unsigned long long position[ENGINE_ARRAY_RANK];
+    unsigned long long first = 0ULL;
+    *total = element_bytes;
+    for (unsigned int axis = 0u; axis < rank; axis += 1u)
+    {
+        *total *= request->high[axis] - request->low[axis];
+    }
+    // a chunk of plain zstd, little-endian and alone in its file, decodes as one stream
+    const int streams = (rank != 0u) && (rank <= ENGINE_ARRAY_RANK) && (layout->format != ZARR_FORMAT_N5) &&
+                        (layout->sharded == 0u) && (layout->big_endian == 0u) && (layout->chain.count == 1u) &&
+                        (layout->chain.codec[0] == ENGINE_CODEC_ZSTD) && (layout->chain.crc32c == 0u) &&
+                        zarr_cursor_run(layout, request->low, request->high, position, &first);
+    char path[ZARR_PATH_CAPACITY];
+    if (!streams || (zarr_key(layout, request->root, position, rank, path) == 0))
+    {
+        return 0;
+    }
+    *skip = first * element_bytes;
+    const int same = (cursor->open != 0) && (cursor->at <= *skip) &&
+                     (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = cursor->path, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                .other = path, .ci = EMBED_FALSE) != 0);
+    if (same)
+    {
+        return 1;
+    }
+    zarr_cursor_released(cursor);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cursor->path, .src = path, .bytes = sizeof(path));
+    cursor->at = 0ULL;
+    // a chunk whose frame has no stream, such as one with a checksum, reads whole
+    cursor->open = (platform_file_size(path, &cursor->file_bytes) != 0) &&
+                   (zstd_stream_begun(&cursor->stream, zarr_cursor_fetched, cursor) == 0L);
+    return cursor->open;
+}
+
+void zarr_cursor_opened(ZarrCursor *cursor, const ZarrReadRequest *request)
+{
+    unsigned long long skip = 0ULL;
+    unsigned long long total = 0ULL;
+    if ((cursor != NULL) && (request != NULL) && (request->layout != NULL) && (request->low != NULL) &&
+        (request->high != NULL))
+    {
+        (void)zarr_cursor_at(cursor, request, &skip, &total);
+    }
+}
+
+long long zarr_cursor_read(ZarrCursor *cursor, const ZarrReadRequest *request)
+{
+    if ((cursor == NULL) || (request == NULL) || (request->layout == NULL) || (request->low == NULL) ||
+        (request->high == NULL) || (request->out == NULL))
+    {
+        return ZARR_ERROR;
+    }
+    unsigned long long skip = 0ULL;
+    unsigned long long total = 0ULL;
+    if (!zarr_cursor_at(cursor, request, &skip, &total) || (total > request->out_capacity))
+    {
+        return zarr_read(request);
+    }
+    const long long skipped = zstd_stream_read(&cursor->stream, NULL, skip - cursor->at);
+    const long long read = (skipped >= 0LL) ? zstd_stream_read(&cursor->stream, request->out, total) : -1LL;
+    if (read != (long long)total)
+    {
+        zarr_cursor_released(cursor);
+        return ZARR_ERROR;
+    }
+    cursor->at = skip + total;
+    return (long long)total;
 }
