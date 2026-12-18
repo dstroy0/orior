@@ -119,8 +119,9 @@ static void toward_zero(const OriorExactInteger *a, const OriorExactInteger *b, 
  */
 static void curve_coefficients(ZetaRow gammas[CURVES + 1])
 {
+    // The curve and the raw coefficients last for this call alone: the temporary tier
     ZetaCurve curve;
-    rs_curve_begin(&curve, GAMMA_DIGITS);
+    rs_curve_begin(&curve, GAMMA_DIGITS, CURVES, TERMS_MAX, PLATFORM_TIER_TEMPORARY);
     OriorExactInteger decimal;
     z_ten_to(GAMMA_DIGITS, &decimal);
     OriorExactInteger power;
@@ -128,8 +129,7 @@ static void curve_coefficients(ZetaRow gammas[CURVES + 1])
     for (embed_i64 n = 0; n <= CURVES; n += 1)
     {
         ZetaRow raw;
-        rs_curve_gamma(&curve, n, TERMS_MAX, &raw);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &gammas[n], .bytes = sizeof(gammas[n]), .val = 0);
+        rs_curve_gamma(&curve, n, TERMS_MAX, &raw, PLATFORM_TIER_TEMPORARY);
         size_t last = 0u;
         OriorExactInteger *const binary = (OriorExactInteger *)lobes_memory(
             platform_cell_taken(raw.count * sizeof(*binary), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
@@ -140,6 +140,9 @@ static void curve_coefficients(ZetaRow gammas[CURVES + 1])
             toward_zero(&shifted, &decimal, &binary[j]);
             last = (binary[j].sign != 0) ? j : last;
         }
+        // The coefficients last past this call until main gives them back. No call below main holds that life: the
+        // persistent tier
+        row_taken(&gammas[n], last + 1u, PLATFORM_TIER_PERSISTENT);
         for (size_t j = 0u; j <= last; j += 1u)
         {
             row_push(&gammas[n], &binary[j]);

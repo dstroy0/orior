@@ -317,6 +317,17 @@ int pair_below(const DecimalPair *left, const DecimalPair *right);
 int pair_equal(const DecimalPair *left, const DecimalPair *right);
 
 /**
+ * @brief The order of two pairs as written: by their places, and then by their numerators.
+ *
+ * @param[in] left  First pair [BORROWS].
+ * @param[in] right Second pair [BORROWS].
+ * @return          -1, 0 or 1. 0 where pair_equal answers 1.
+ * @note The order is total, for a sort and a search by halves. It is not the order of the values: 0.5 and 0.50
+ *       are two pairs.
+ */
+int pair_order(const DecimalPair *left, const DecimalPair *right);
+
+/**
  * @brief Reads plain decimal text into a pair, with the zeros at the end dropped.
  *
  * @param[in]  text The text [BORROWS].

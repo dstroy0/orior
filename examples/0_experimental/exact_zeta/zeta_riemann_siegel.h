@@ -32,7 +32,7 @@ extern const ZetaMathWorldTerm ZETA_MATHWORLD_TERMS[6][4];
 /** @brief How many terms each c_k of MathWorld has. */
 extern const int ZETA_MATHWORLD_COUNTS[6];
 
-/** @brief A list of exact integers that grows. */
+/** @brief A list of exact integers, taken once at a count known before it fills. */
 typedef struct
 {
     OriorExactInteger *values; /**< The values [OWNS]. */
@@ -41,7 +41,16 @@ typedef struct
 } ZetaRow;
 
 /**
- * @brief Adds a value at the end of a list.
+ * @brief Takes an empty list once at its count.
+ *
+ * @param[out] row   The list [BORROWS].
+ * @param[in]  count How many values the list holds at most.
+ * @param[in]  tier  The tier of the list.
+ */
+void row_taken(ZetaRow *row, size_t count, int tier);
+
+/**
+ * @brief Adds a value at the end of a list. The program stops where the list passes the count that it took.
  *
  * @param[in,out] row   The list [BORROWS].
  * @param[in]     value The value [BORROWS].
@@ -148,58 +157,70 @@ void rs_em_at(embed_i64 nu, const DecimalPair *p, embed_i32 digits, OriorExactIn
 /* ---------------------------------------------------------------- every C_n of Gabcke */
 
 /**
- * @brief |E_2k|, the Euler numbers by the sum over j of C(2n, 2j) E_2j = 0.
+ * @brief The Taylor coefficients of every C_n about z = 0 through C_top, each to a count, read at the digits.
  *
- * @param[in]  k      The half index.
- * @param[out] result The value [BORROWS].
+ * @note The caller takes the curve at its top and its count with rs_curve_begin, and gives it back with
+ *       rs_curve_free. Each table of the curve takes its cell once at its count, and fills as the coefficients ask.
  */
-void rs_euler_abs(embed_i64 k, OriorExactInteger *result);
-
-/**
- * @brief lambda_l: (l + 1) lambda_(l+1) = sum over k of 2^(4k+1) |E_(2k+2)| lambda_(l-k), with lambda_0 = 1.
- *
- * @param[in]  l      The index.
- * @param[out] result The value [BORROWS].
- */
-void rs_lambda(embed_i64 l, OriorExactInteger *result);
-
-/**
- * @brief d_k^(n) for k = 0 .. floor(3n / 4), from the recurrence of Gabcke.
- *
- * @param[in] n The row.
- * @return      The row [BORROWS].
- * @note d_k^(n+1) = (3n + 1 - 4k)(3n + 2 - 4k) d_k^(n) + d_(k-1)^(n). Where 3(n + 1) = 4k, the entry is
- *       lambda_(k/3).
- */
-const ZetaRow *rs_d_row(embed_i64 n);
-
-/** @brief The Taylor coefficients of every C_n about z = 0, read at the digits. */
 typedef struct
 {
     embed_i32 digits;          /**< The places. */
+    embed_i64 top;             /**< The largest index of a curve that it reads. */
+    embed_i64 count;           /**< The most coefficients of a curve that it reads. */
+    int tier;                  /**< The tier of its tables. */
     OriorExactInteger scale;   /**< 10^digits. */
     OriorExactInteger big_pi;  /**< Pi at the digits. */
     OriorExactInteger root[2]; /**< sin(pi/8) and cos(pi/8), sqrt(2 -+ sqrt 2) / 2. */
+    ZetaRow euler;             /**< The Euler numbers E_0, E_2, ... found so far, with their signs. */
+    ZetaRow lambda;            /**< The lambda_l found so far. */
+    ZetaRow *d_rows;           /**< The d rows 0 .. top, each taken at its count [OWNS]. */
+    size_t d_count;            /**< How many d rows the curve holds. */
     ZetaRow up;                /**< The powers pi^e. */
     ZetaRow down;              /**< The powers pi^-e. */
     ZetaRow phi;               /**< The coefficients of F found so far. */
 } ZetaCurve;
 
 /**
- * @brief The curve at the digits, made once and kept.
+ * @brief |E_2k|, the Euler numbers by the sum over j of C(2n, 2j) E_2j = 0.
  *
- * @param[in] digits The places.
- * @return           The curve [BORROWS].
+ * @param[in,out] curve  The curve that holds the numbers [BORROWS].
+ * @param[in]     k      The half index.
+ * @param[out]    result The value [BORROWS].
  */
-ZetaCurve *rs_curve(embed_i32 digits);
+void rs_euler_abs(ZetaCurve *curve, embed_i64 k, OriorExactInteger *result);
+
+/**
+ * @brief lambda_l: (l + 1) lambda_(l+1) = sum over k of 2^(4k+1) |E_(2k+2)| lambda_(l-k), with lambda_0 = 1.
+ *
+ * @param[in,out] curve  The curve that holds the values [BORROWS].
+ * @param[in]     l      The index.
+ * @param[out]    result The value [BORROWS].
+ */
+void rs_lambda(ZetaCurve *curve, embed_i64 l, OriorExactInteger *result);
+
+/**
+ * @brief d_k^(n) for k = 0 .. floor(3n / 4), from the recurrence of Gabcke.
+ *
+ * @param[in,out] curve The curve that holds the rows [BORROWS].
+ * @param[in]     n     The row, at most the top of the curve.
+ * @return              The row [BORROWS].
+ * @note d_k^(n+1) = (3n + 1 - 4k)(3n + 2 - 4k) d_k^(n) + d_(k-1)^(n). Where 3(n + 1) = 4k, the entry is
+ *       lambda_(k/3).
+ */
+const ZetaRow *rs_d_row(ZetaCurve *curve, embed_i64 n);
 
 /**
  * @brief A new curve at the digits, for the caller alone. The caller frees it with rs_curve_free.
  *
  * @param[out] curve  The curve [BORROWS].
  * @param[in]  digits The places.
+ * @param[in]  top    The largest index of a curve that the caller reads.
+ * @param[in]  count  The most coefficients of a curve that the caller reads.
+ * @param[in]  tier   The tier of the tables of the curve.
+ * @note The top and the count bound each table before it fills. Phi runs to j = (count - 1 + 3 top) / 2. The powers
+ *       of pi run to 2j and 2 top, and lambda runs to top / 4. The Euler numbers run to the larger of j and top / 4.
  */
-void rs_curve_begin(ZetaCurve *curve, embed_i32 digits);
+void rs_curve_begin(ZetaCurve *curve, embed_i32 digits, embed_i64 top, embed_i64 count, int tier);
 
 /**
  * @brief Frees a curve that rs_curve_begin made.
@@ -212,23 +233,26 @@ void rs_curve_free(ZetaCurve *curve);
  * @brief The first count Taylor coefficients of C_n about z = 0.
  *
  * @param[in,out] curve The curve [BORROWS].
- * @param[in]     n     The index of the curve.
- * @param[in]     count How many coefficients.
- * @param[out]    out   The coefficients [BORROWS]. The caller frees them.
+ * @param[in]     n     The index of the curve, at most the top of the curve.
+ * @param[in]     count How many coefficients, at most the count of the curve.
+ * @param[out]    out   The coefficients [BORROWS]. The caller frees them with row_free.
+ * @param[in]     tier  The tier of the coefficients.
  * @note Let m = 3n - 4k. The coefficient at z^(i + m) is 2^(-2n) sum over k of d_k C(i + m, m) pi^(2k - 2n) phi.
  *       It is zero where i + m is odd.
  */
-void rs_curve_gamma(ZetaCurve *curve, embed_i64 n, embed_i64 count, ZetaRow *out);
+void rs_curve_gamma(ZetaCurve *curve, embed_i64 n, embed_i64 count, ZetaRow *out, int tier);
 
 /**
- * @brief The first count Taylor coefficients of C_n at the digits, found once and kept.
+ * @brief The first count Taylor coefficients of C_n at the digits, from a curve of this call alone.
  *
- * @param[in] n      The index of the curve.
- * @param[in] count  How many coefficients.
- * @param[in] digits The places.
- * @return           The coefficients [BORROWS].
+ * @param[in]  n      The index of the curve.
+ * @param[in]  count  How many coefficients.
+ * @param[in]  digits The places.
+ * @param[out] out    The coefficients [BORROWS]. The caller holds them while it reads them, and frees them with
+ *                    row_free.
+ * @param[in]  tier   The tier of the coefficients.
  */
-const ZetaRow *rs_gamma(embed_i64 n, embed_i64 count, embed_i32 digits);
+void rs_gamma_made(embed_i64 n, embed_i64 count, embed_i32 digits, ZetaRow *out, int tier);
 
 /**
  * @brief C_n(a / 2^bits) at the digits by its first count Taylor terms, the rule of Horner on integers.

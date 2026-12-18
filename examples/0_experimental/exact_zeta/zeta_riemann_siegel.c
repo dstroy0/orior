@@ -48,16 +48,19 @@ static void *rs_memory(void *block)
     return block;
 }
 
+void row_taken(ZetaRow *row, size_t count, int tier)
+{
+    row->values = (OriorExactInteger *)rs_memory(
+        platform_cell_taken((count + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, tier));
+    row->count = 0u;
+    row->capacity = count;
+}
+
 void row_push(ZetaRow *row, const OriorExactInteger *value)
 {
     if (row->count >= row->capacity)
     {
-        row->capacity = (row->capacity == 0u) ? 16u : (row->capacity * 2u);
-        // The values last in the row until row_free. No call below the caller holds that life: the persistent tier
-        row->values = (OriorExactInteger *)rs_memory(
-            platform_cell_grown(row->values, row->count * sizeof(OriorExactInteger),
-                                row->capacity * sizeof(OriorExactInteger), platform_place_g_program_owner,
-                                PLATFORM_TIER_PERSISTENT));
+        zeta_stop("a row passed the count that it took");
     }
     row->values[row->count] = *value;
     row->count += 1u;
@@ -572,29 +575,18 @@ void rs_em_at(embed_i64 nu, const DecimalPair *p, embed_i32 digits, OriorExactIn
 
 /* ---------------------------------------------------------------- every C_n of Gabcke */
 
-/** @brief The Euler numbers E_0, E_2, ... found so far, with their signs. */
-static ZetaRow euler_values = {NULL, 0u, 0u};
-
-/** @brief The lambda_l found so far. */
-static ZetaRow lambda_values = {NULL, 0u, 0u};
-
-/** @brief The d rows found so far. */
-static ZetaRow *d_rows = NULL;
-
-/** @brief How many d rows. */
-static size_t d_row_count = 0u;
-
-void rs_euler_abs(embed_i64 k, OriorExactInteger *result)
+void rs_euler_abs(ZetaCurve *curve, embed_i64 k, OriorExactInteger *result)
 {
-    if (euler_values.count == 0u)
+    ZetaRow *const euler_values = &curve->euler;
+    if (euler_values->count == 0u)
     {
         OriorExactInteger one;
         z_set(&one, 1);
-        row_push(&euler_values, &one);
+        row_push(euler_values, &one);
     }
-    while ((embed_i64)euler_values.count <= k)
+    while ((embed_i64)euler_values->count <= k)
     {
-        const embed_i64 n = (embed_i64)euler_values.count;
+        const embed_i64 n = (embed_i64)euler_values->count;
         OriorExactInteger total;
         orior_exact_zero(&total);
         OriorExactInteger choose;
@@ -604,7 +596,7 @@ void rs_euler_abs(embed_i64 k, OriorExactInteger *result)
             if (((i % 2) == 0) && ((i / 2) < n))
             {
                 OriorExactInteger term;
-                z_mul(&choose, &euler_values.values[i / 2], &term);
+                z_mul(&choose, &euler_values->values[i / 2], &term);
                 z_add(&total, &term, &total);
             }
             z_mul_small(&choose, (2 * n) - i, &choose);
@@ -613,69 +605,68 @@ void rs_euler_abs(embed_i64 k, OriorExactInteger *result)
             z_div_exact(&choose, &under, &choose);
         }
         z_neg(&total, &total);
-        row_push(&euler_values, &total);
+        row_push(euler_values, &total);
     }
-    z_abs(&euler_values.values[k], result);
+    z_abs(&euler_values->values[k], result);
 }
 
-void rs_lambda(embed_i64 l, OriorExactInteger *result)
+void rs_lambda(ZetaCurve *curve, embed_i64 l, OriorExactInteger *result)
 {
-    if (lambda_values.count == 0u)
+    ZetaRow *const lambda_values = &curve->lambda;
+    if (lambda_values->count == 0u)
     {
         OriorExactInteger one;
         z_set(&one, 1);
-        row_push(&lambda_values, &one);
+        row_push(lambda_values, &one);
     }
-    while ((embed_i64)lambda_values.count <= l)
+    while ((embed_i64)lambda_values->count <= l)
     {
-        const embed_i64 n = (embed_i64)lambda_values.count - 1;
+        const embed_i64 n = (embed_i64)lambda_values->count - 1;
         OriorExactInteger total;
         orior_exact_zero(&total);
         for (embed_i64 k = 0; k <= n; k += 1)
         {
             OriorExactInteger term;
-            rs_euler_abs(k + 1, &term);
+            rs_euler_abs(curve, k + 1, &term);
             OriorExactInteger power;
             z_two_to((4 * k) + 1, &power);
             z_mul(&term, &power, &term);
-            z_mul(&term, &lambda_values.values[n - k], &term);
+            z_mul(&term, &lambda_values->values[n - k], &term);
             z_add(&total, &term, &total);
         }
         OriorExactInteger under;
         z_set(&under, n + 1);
         z_floor_div(&total, &under, &total);
-        row_push(&lambda_values, &total);
+        row_push(lambda_values, &total);
     }
-    *result = lambda_values.values[l];
+    *result = lambda_values->values[l];
 }
 
-const ZetaRow *rs_d_row(embed_i64 n)
+const ZetaRow *rs_d_row(ZetaCurve *curve, embed_i64 n)
 {
-    if (d_row_count == 0u)
+    if (n > curve->top)
     {
-        // The rows last for the whole run in a static table, and nothing gives them back: the persistent tier
-        d_rows = (ZetaRow *)rs_memory(
-            platform_cell_cleared(1u, sizeof(ZetaRow), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        zeta_stop("a d row passed the top of its curve");
+    }
+    ZetaRow *const d_rows = curve->d_rows;
+    if (curve->d_count == 0u)
+    {
         OriorExactInteger one;
         z_set(&one, 1);
         row_push(&d_rows[0], &one);
-        d_row_count = 1u;
+        curve->d_count = 1u;
     }
-    while ((embed_i64)d_row_count <= n)
+    while ((embed_i64)curve->d_count <= n)
     {
-        const embed_i64 m = (embed_i64)d_row_count - 1;
-        d_rows = (ZetaRow *)rs_memory(platform_cell_grown(d_rows, d_row_count * sizeof(ZetaRow),
-                                                          (d_row_count + 1u) * sizeof(ZetaRow),
-                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-        ZetaRow *const row = &d_rows[d_row_count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .bytes = sizeof(*row), .val = 0);
-        const ZetaRow *const before = &d_rows[d_row_count - 1u];
+        const embed_i64 m = (embed_i64)curve->d_count - 1;
+        ZetaRow *const row = &d_rows[curve->d_count];
+        const ZetaRow *const before = &d_rows[curve->d_count - 1u];
         for (embed_i64 k = 0; k <= ((3 * (m + 1)) / 4); k += 1)
         {
             OriorExactInteger value;
             if ((3 * (m + 1)) == (4 * k))
             {
-                rs_lambda((m + 1) / 4, &value);
+                rs_lambda(curve, (m + 1) / 4, &value);
             }
             else
             {
@@ -694,15 +685,35 @@ const ZetaRow *rs_d_row(embed_i64 n)
             }
             row_push(row, &value);
         }
-        d_row_count += 1u;
+        curve->d_count += 1u;
     }
     return &d_rows[n];
 }
 
-void rs_curve_begin(ZetaCurve *curve, embed_i32 digits)
+void rs_curve_begin(ZetaCurve *curve, embed_i32 digits, embed_i64 top, embed_i64 count, int tier)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = curve, .bytes = sizeof(*curve), .val = 0);
     curve->digits = digits;
+    curve->top = (top > 0) ? top : 0;
+    curve->count = (count > 1) ? count : 1;
+    curve->tier = tier;
+    // The tables fill as the coefficients ask, each to its count from the top and the count. The counts are small, and
+    // each fits a size_t.
+    const embed_i64 phi_top = ((curve->count - 1) + (3 * curve->top)) / 2;
+    const embed_i64 lambda_top = curve->top / 4;
+    const embed_i64 power_top = 2 * ((phi_top > curve->top) ? phi_top : curve->top);
+    const embed_i64 euler_top = (phi_top > lambda_top) ? phi_top : lambda_top;
+    row_taken(&curve->euler, (size_t)euler_top + 1u, tier);
+    row_taken(&curve->lambda, (size_t)lambda_top + 1u, tier);
+    row_taken(&curve->phi, (size_t)phi_top + 1u, tier);
+    row_taken(&curve->up, (size_t)power_top + 1u, tier);
+    row_taken(&curve->down, (size_t)power_top + 1u, tier);
+    curve->d_rows = (ZetaRow *)rs_memory(platform_cell_cleared((size_t)curve->top + 1u, sizeof(ZetaRow),
+                                                               platform_place_g_program_owner, tier));
+    for (embed_i64 row = 0; row <= curve->top; row += 1)
+    {
+        row_taken(&curve->d_rows[row], (size_t)((3 * row) / 4) + 1u, tier);
+    }
     z_ten_to(digits, &curve->scale);
     zeta_pi(digits, &curve->big_pi);
     OriorExactInteger square;
@@ -732,32 +743,15 @@ void rs_curve_free(ZetaCurve *curve)
     row_free(&curve->up);
     row_free(&curve->down);
     row_free(&curve->phi);
-}
-
-/** @brief The curves kept, one per count of digits. */
-static ZetaCurve **curves = NULL;
-
-/** @brief How many curves. */
-static size_t curve_count = 0u;
-
-ZetaCurve *rs_curve(embed_i32 digits)
-{
-    for (size_t at = 0u; at < curve_count; at += 1u)
+    row_free(&curve->euler);
+    row_free(&curve->lambda);
+    for (embed_i64 row = 0; (curve->d_rows != NULL) && (row <= curve->top); row += 1)
     {
-        if (curves[at]->digits == digits)
-        {
-            return curves[at];
-        }
+        row_free(&curve->d_rows[row]);
     }
-    // The curves last for the whole run in a static table, and nothing gives them back: the persistent tier
-    curves = (ZetaCurve **)rs_memory(platform_cell_grown(curves, curve_count * sizeof(ZetaCurve *),
-                                                         (curve_count + 1u) * sizeof(ZetaCurve *),
-                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    curves[curve_count] = (ZetaCurve *)rs_memory(
-        platform_cell_taken(sizeof(ZetaCurve), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    rs_curve_begin(curves[curve_count], digits);
-    curve_count += 1u;
-    return curves[curve_count - 1u];
+    platform_cell_released(curve->d_rows, platform_place_g_program_owner);
+    curve->d_rows = NULL;
+    curve->d_count = 0u;
 }
 
 /**
@@ -802,7 +796,7 @@ static const OriorExactInteger *phi_at(ZetaCurve *curve, embed_i64 j)
         for (embed_i64 m = 0; m <= index; m += 1)
         {
             OriorExactInteger num;
-            rs_euler_abs(index - m, &num);
+            rs_euler_abs(curve, index - m, &num);
             OriorExactInteger den;
             factorial_of(m, &den);
             OriorExactInteger part;
@@ -827,10 +821,15 @@ static const OriorExactInteger *phi_at(ZetaCurve *curve, embed_i64 j)
     return &curve->phi.values[j];
 }
 
-void rs_curve_gamma(ZetaCurve *curve, embed_i64 n, embed_i64 count, ZetaRow *out)
+void rs_curve_gamma(ZetaCurve *curve, embed_i64 n, embed_i64 count, ZetaRow *out, int tier)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
-    const ZetaRow *const row = rs_d_row(n);
+    if (count > curve->count)
+    {
+        zeta_stop("a curve gave more coefficients than its count");
+    }
+    // The count is at most the count of the curve, which is small and fits a size_t.
+    row_taken(out, (count > 0) ? (size_t)count : 0u, tier);
+    const ZetaRow *const row = rs_d_row(curve, n);
     for (embed_i64 i = 0; i < count; i += 1)
     {
         OriorExactInteger total;
@@ -858,54 +857,22 @@ void rs_curve_gamma(ZetaCurve *curve, embed_i64 n, embed_i64 count, ZetaRow *out
     }
 }
 
-/** @brief A list of Taylor coefficients, kept by its curve, count and digits. */
-typedef struct
+void rs_gamma_made(embed_i64 n, embed_i64 count, embed_i32 digits, ZetaRow *out, int tier)
 {
-    embed_i64 n;      /**< The index of the curve. */
-    embed_i64 count;  /**< How many coefficients. */
-    embed_i32 digits; /**< The places. */
-    ZetaRow row;      /**< The coefficients. */
-} GammaEntry;
-
-/** @brief The lists kept. */
-static GammaEntry *gammas = NULL;
-
-/** @brief How many lists. */
-static size_t gamma_count = 0u;
-
-/** @brief How many lists the array holds. */
-static size_t gamma_capacity = 0u;
-
-const ZetaRow *rs_gamma(embed_i64 n, embed_i64 count, embed_i32 digits)
-{
-    for (size_t at = 0u; at < gamma_count; at += 1u)
-    {
-        if ((gammas[at].n == n) && (gammas[at].count == count) && (gammas[at].digits == digits))
-        {
-            return &gammas[at].row;
-        }
-    }
-    if (gamma_count >= gamma_capacity)
-    {
-        gamma_capacity = (gamma_capacity == 0u) ? 64u : (gamma_capacity * 2u);
-        // The entries last for the whole run in a static table, and nothing gives them back: the persistent tier
-        gammas = (GammaEntry *)rs_memory(platform_cell_grown(gammas, gamma_count * sizeof(GammaEntry),
-                                                             gamma_capacity * sizeof(GammaEntry),
-                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    }
-    GammaEntry *const entry = &gammas[gamma_count];
-    entry->n = n;
-    entry->count = count;
-    entry->digits = digits;
-    rs_curve_gamma(rs_curve(digits), n, count, &entry->row);
-    gamma_count += 1u;
-    return &entry->row;
+    // The curve lasts for this call alone: the temporary tier
+    ZetaCurve curve;
+    rs_curve_begin(&curve, digits, n, count, PLATFORM_TIER_TEMPORARY);
+    rs_curve_gamma(&curve, n, count, out, tier);
+    rs_curve_free(&curve);
 }
 
 void rs_c_value(embed_i64 n, embed_i64 count, embed_i32 digits, const OriorExactInteger *a, embed_i64 bits,
                 OriorExactInteger *result)
 {
-    const ZetaRow *const row = rs_gamma(n, count, digits);
+    // The coefficients last for this call alone: the temporary tier
+    ZetaRow gamma;
+    rs_gamma_made(n, count, digits, &gamma, PLATFORM_TIER_TEMPORARY);
+    const ZetaRow *const row = &gamma;
     OriorExactInteger power;
     z_two_to(bits, &power);
     orior_exact_zero(result);
@@ -914,6 +881,7 @@ void rs_c_value(embed_i64 n, embed_i64 count, embed_i32 digits, const OriorExact
         times_over(result, a, &power, result);
         z_add(result, &row->values[at - 1u], result);
     }
+    row_free(&gamma);
 }
 
 void rs_c_at(embed_i64 n, const OriorExactInteger *num, const OriorExactInteger *den, embed_i32 digits,
@@ -931,14 +899,17 @@ void rs_c_at(embed_i64 n, const OriorExactInteger *num, const OriorExactInteger 
             const embed_i64 terms = count << which;
             // The terms and n are small, and the sum fits the width of the places.
             const embed_i32 work = digits + ZETA_GUARD + (embed_i32)terms + (embed_i32)(3 * n);
-            const ZetaRow *const row = rs_gamma(n, terms, work);
+            // The coefficients last for this round alone: the temporary tier
+            ZetaRow gamma;
+            rs_gamma_made(n, terms, work, &gamma, PLATFORM_TIER_TEMPORARY);
             OriorExactInteger acc;
             orior_exact_zero(&acc);
-            for (size_t at = row->count; at > 0u; at -= 1u)
+            for (size_t at = gamma.count; at > 0u; at -= 1u)
             {
                 times_over(&acc, &size, den, &acc);
-                z_add(&acc, &row->values[at - 1u], &acc);
+                z_add(&acc, &gamma.values[at - 1u], &acc);
             }
+            row_free(&gamma);
             rs_read(&acc, work, digits + ZETA_GUARD, &reads[which]);
         }
         OriorExactInteger first;

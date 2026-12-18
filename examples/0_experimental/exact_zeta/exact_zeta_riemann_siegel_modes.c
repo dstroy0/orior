@@ -611,7 +611,10 @@ void magnitudes(embed_i64 k, embed_i32 work, ZetaRational bounds[3])
     const embed_i64 count = 96;
     OriorExactInteger scale;
     z_ten_to(work, &scale);
-    const ZetaRow *const g = rs_gamma(k, count, work);
+    // The coefficients last for this call alone: the temporary tier
+    ZetaRow gamma;
+    rs_gamma_made(k, count, work, &gamma, PLATFORM_TIER_TEMPORARY);
+    const ZetaRow *const g = &gamma;
     for (embed_i64 m = 0; m < 3; m += 1)
     {
         OriorExactInteger total;
@@ -631,6 +634,7 @@ void magnitudes(embed_i64 k, embed_i32 work, ZetaRational bounds[3])
         z_add(&total, &extra, &total);
         rational_make(&total, &scale, &bounds[m]);
     }
+    row_free(&gamma);
 }
 
 /**
@@ -1957,122 +1961,298 @@ typedef struct
 /** @brief S and R, or the value of Euler-Maclaurin, at a key. */
 typedef struct
 {
-    char *key;                /**< The text of the key [OWNS]. */
     OriorExactInteger first;  /**< S, or the value of Euler-Maclaurin. */
     OriorExactInteger second; /**< R. */
 } CachedPair;
 
-/** @brief A table of values by key. */
+/**
+ * @brief A table of values by key.
+ *
+ * @note The keys and the values grow across the rounds of the run and last until cache_ended. They and their order
+ *       take the movable tier, and their old cells leave no holes. A round sorts its keys once, finds each in the
+ *       order by halves, and merges the new ones into the order.
+ */
 typedef struct
 {
-    CachedPair *entries;   /**< The open table [OWNS]. */
-    size_t bucket_count; /**< How many buckets, a power of two. */
-    size_t count;        /**< How many entries. */
+    PlatformArray keys;   /**< Each key a CellKey, in the order that the rounds gave them. */
+    PlatformArray values; /**< The CachedPair of each key, by the index of the key. */
+    PlatformArray order;  /**< The index of each key, in the order of key_order. */
 } CacheTable;
 
-/**
- * @brief The text of a key: nu, the pair, and the digits.
- *
- * @param[in]  key      The key [BORROWS].
- * @param[out] text     The buffer [BORROWS].
- * @param[in]  capacity Bytes of the buffer.
- */
-static void key_text(const CellKey *key, char *text, size_t capacity)
+/** @brief A key of a round, and its place in the round. */
+typedef struct
 {
-    static char digits[8192];
-    z_text(&key->p.numerator, digits, sizeof(digits));
+    const CellKey *key; /**< The key [BORROWS]. */
+    size_t at;          /**< Its place in the round. */
+} RoundKey;
+
+/**
+ * @brief The order of two keys: by the cell, then by the digits, then by the pair as pair_order reads it.
+ *
+ * @param[in] left  The first key [BORROWS].
+ * @param[in] right The second key [BORROWS].
+ * @return          -1, 0 or 1.
+ */
+static int key_order(const CellKey *left, const CellKey *right)
+{
+    if (left->nu != right->nu)
     {
-        VerbaLinea buffer_line = mmgr_line_over(text, capacity);
-        mmgr_line_decimal_signed(&buffer_line, (long long)key->nu);
-        mmgr_line_put(&buffer_line, "/");
-        mmgr_line_put(&buffer_line, digits);
-        mmgr_line_put(&buffer_line, "/");
-        mmgr_line_decimal_signed(&buffer_line, (int)key->p.places);
-        mmgr_line_put(&buffer_line, "/");
-        mmgr_line_decimal_signed(&buffer_line, (int)key->digits);
-        (void)mmgr_line_finish(&buffer_line);
+        return (left->nu < right->nu) ? -1 : 1;
+    }
+    if (left->digits != right->digits)
+    {
+        return (left->digits < right->digits) ? -1 : 1;
+    }
+    return pair_order(&left->p, &right->p);
+}
+
+/** @brief The order of two keys of a round, for memor.sort. */
+static int round_key_order(const void *left, const void *right)
+{
+    return key_order(((const RoundKey *)left)->key, ((const RoundKey *)right)->key);
+}
+
+/**
+ * @brief An empty table.
+ *
+ * @param[out] table The table [BORROWS].
+ */
+static void cache_begun(CacheTable *table)
+{
+    // The keys, the values and their order grow across the rounds and last until cache_ended: the movable tier
+    platform_array_begun(&table->keys, sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&table->values, sizeof(CachedPair), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_array_begun(&table->order, sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+}
+
+/**
+ * @brief Gives back the keys, the values and the order of a table.
+ *
+ * @param[in,out] table The table [BORROWS].
+ */
+static void cache_ended(CacheTable *table)
+{
+    platform_array_ended(&table->keys);
+    platform_array_ended(&table->values);
+    platform_array_ended(&table->order);
+}
+
+/**
+ * @brief How many keys a table holds.
+ *
+ * @param[in] table The table [BORROWS].
+ * @return          The count.
+ */
+static size_t cache_count(const CacheTable *table)
+{
+    // The keys of the table fit the memory of the machine.
+    return (size_t)table->keys.count;
+}
+
+/**
+ * @brief The index of the key at a place of the order.
+ *
+ * @param[in] table The table [BORROWS].
+ * @param[in] place The place.
+ * @return          The index.
+ */
+static size_t cache_order_at(const CacheTable *table, size_t place)
+{
+    size_t index = 0u;
+    if (platform_array_read(&table->order, place, &index) == 0)
+    {
+        zeta_stop("the order of a table did not read");
+    }
+    return index;
+}
+
+/**
+ * @brief The first place of the order whose key is not below a key, by halves of the order.
+ *
+ * @param[in]  table The table [BORROWS].
+ * @param[in]  key   The key [BORROWS].
+ * @param[out] found The index of the key, or the count of the table where the table lacks it [BORROWS].
+ * @return           The place.
+ */
+static size_t cache_place(const CacheTable *table, const CellKey *key, size_t *found)
+{
+    // The order holds the keys of the table, which fit the memory of the machine.
+    const size_t count = (size_t)table->order.count;
+    size_t low = 0u;
+    size_t high = count;
+    CellKey held;
+    while (low < high)
+    {
+        const size_t middle = low + ((high - low) / 2u);
+        (void)platform_array_read(&table->keys, cache_order_at(table, middle), &held);
+        if (key_order(&held, key) < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    *found = cache_count(table);
+    if (low < count)
+    {
+        const size_t index = cache_order_at(table, low);
+        (void)platform_array_read(&table->keys, index, &held);
+        *found = (key_order(&held, key) == 0) ? index : cache_count(table);
+    }
+    return low;
+}
+
+/**
+ * @brief The values at a key that a round put into the table.
+ *
+ * @param[in]  table The table [BORROWS].
+ * @param[in]  key   The key [BORROWS].
+ * @param[out] pair  The values [BORROWS].
+ */
+static void cache_read(const CacheTable *table, const CellKey *key, CachedPair *pair)
+{
+    size_t index = 0u;
+    (void)cache_place(table, key, &index);
+    if ((index >= cache_count(table)) || (platform_array_read(&table->values, index, pair) == 0))
+    {
+        zeta_stop("a table read a key that no round put into it");
     }
 }
 
 /**
- * @brief The entry of a key, or NULL where the table has none.
+ * @brief The distinct keys of a round that a table lacks, in the order of key_order, and their places in the order.
  *
- * @param[in,out] table  The table [BORROWS].
- * @param[in]     key    The key [BORROWS].
- * @param[in]     create 1 to add an entry where none exists.
- * @return               The entry [BORROWS].
+ * @param[in]  table  The table [BORROWS].
+ * @param[in]  keys   The keys of the round, repeats allowed [BORROWS].
+ * @param[in]  count  How many.
+ * @param[out] lacked The keys that the table lacks, count at most [BORROWS].
+ * @param[out] places The place in the order of each key that the table lacks [BORROWS].
+ * @return            How many keys the table lacks.
  */
-static CachedPair *cache_entry_at(CacheTable *table, const CellKey *key, int create)
+static size_t cache_lacked(const CacheTable *table, const CellKey *keys, size_t count, CellKey *lacked,
+                           size_t *places)
 {
-    if (create && ((table->count * 2u) >= table->bucket_count))
+    if (count == 0u)
     {
-        const size_t grown = (table->bucket_count == 0u) ? 1024u : (table->bucket_count * 2u);
-        // The entries last past this call until the table gives them back. No call below the caller holds that life:
-        // the persistent tier
-        CachedPair *const entries = (CachedPair *)siegel_memory(
-            platform_cell_cleared(grown, sizeof(CachedPair), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-        for (size_t at = 0u; at < table->bucket_count; at += 1u)
+        return 0u;
+    }
+    // The keys of the round and their sort last for this call alone: the temporary tier
+    RoundKey *const entries = (RoundKey *)siegel_memory(
+        platform_cell_taken(count * sizeof(RoundKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        entries[at].key = &keys[at];
+        entries[at].at = at;
+    }
+    void *const sort_room = siegel_memory(
+        platform_cell_taken(count * sizeof(RoundKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entries, .bytes = sizeof(RoundKey), .scratch = sort_room,
+                     .count = count, .order = round_key_order);
+    platform_cell_released(sort_room, platform_place_g_program_owner);
+    size_t lacked_count = 0u;
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        if ((at > 0u) && (key_order(entries[at].key, entries[at - 1u].key) == 0))
         {
-            if (table->entries[at].key == NULL)
-            {
-                continue;
-            }
-            size_t place = (size_t)(key_hash(table->entries[at].key) & (grown - 1u));
-            while (entries[place].key != NULL)
-            {
-                place = (place + 1u) & (grown - 1u);
-            }
-            entries[place] = table->entries[at];
+            continue;
         }
-        platform_cell_released(table->entries, platform_place_g_program_owner);
-        table->entries = entries;
-        table->bucket_count = grown;
-    }
-    if (table->bucket_count == 0u)
-    {
-        return NULL;
-    }
-    char text[8300];
-    key_text(key, text, sizeof(text));
-    size_t place = (size_t)(key_hash(text) & (table->bucket_count - 1u));
-    while (table->entries[place].key != NULL)
-    {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = table->entries[place].key, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                       .other = text, .ci = EMBED_FALSE))
+        size_t index = 0u;
+        const size_t place = cache_place(table, entries[at].key, &index);
+        if (index >= cache_count(table))
         {
-            return &table->entries[place];
+            lacked[lacked_count] = *entries[at].key;
+            places[lacked_count] = place;
+            lacked_count += 1u;
         }
-        place = (place + 1u) & (table->bucket_count - 1u);
     }
-    if (!create)
+    platform_cell_released(entries, platform_place_g_program_owner);
+    return lacked_count;
+}
+
+/**
+ * @brief Puts a key and its values after the last of a table, outside the order until cache_merged.
+ *
+ * @param[in,out] table The table [BORROWS].
+ * @param[in]     key   The key [BORROWS].
+ * @param[in]     pair  The values [BORROWS].
+ * @return              The index of the key.
+ */
+static size_t cache_appended(CacheTable *table, const CellKey *key, const CachedPair *pair)
+{
+    if ((platform_array_appended(&table->keys, key) == 0) || (platform_array_appended(&table->values, pair) == 0))
     {
-        return NULL;
+        zeta_stop("out of memory");
     }
-    // The key lasts past this call until the table gives it back. No call below the caller holds that life: the
-    // persistent tier
-    table->entries[place].key = (char *)siegel_memory(platform_cell_taken(
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = table->entries[place].key, .src = text,
-               .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u);
-    table->count += 1u;
-    return &table->entries[place];
+    return cache_count(table) - 1u;
+}
+
+/**
+ * @brief Merges the keys of a round into the order, in one new cell at the count of the two.
+ *
+ * @param[in,out] table   The table [BORROWS].
+ * @param[in]     places  The place in the old order of each key, from cache_lacked [BORROWS].
+ * @param[in]     indices The index of each key, from cache_appended [BORROWS].
+ * @param[in]     count   How many.
+ */
+static void cache_merged(CacheTable *table, const size_t *places, const size_t *indices, size_t count)
+{
+    if (count == 0u)
+    {
+        return;
+    }
+    // The order holds the keys of the table, which fit the memory of the machine.
+    const size_t old_count = (size_t)table->order.count;
+    PlatformArray merged;
+    platform_array_begun(&merged, sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    if (platform_array_counted(&merged, (unsigned long long)(old_count + count)) == 0)
+    {
+        zeta_stop("out of memory");
+    }
+    size_t from = 0u;
+    size_t to = 0u;
+    for (size_t at = 0u; at <= count; at += 1u)
+    {
+        const size_t until = (at < count) ? places[at] : old_count;
+        while (from < until)
+        {
+            const size_t index = cache_order_at(table, from);
+            if (platform_array_written(&merged, to, &index) == 0)
+            {
+                zeta_stop("the order of a table did not write");
+            }
+            from += 1u;
+            to += 1u;
+        }
+        if ((at < count) && (platform_array_written(&merged, to, &indices[at]) == 0))
+        {
+            zeta_stop("the order of a table did not write");
+        }
+        to += 1u;
+    }
+    platform_array_ended(&table->order);
+    table->order = merged;
 }
 
 /**
  * @brief Re e^(i theta) zeta(1/2 + it) at each key of one pass, each at its digits, with C from the device.
  *
- * @param[in,out] tail  The device [BORROWS].
- * @param[in]     keys  The keys, all at one count of digits [BORROWS].
- * @param[in]     count How many.
- * @param[in,out] em    The table of values [BORROWS].
- * @return              1 where the records of the device equaled those of the host at every sweep.
+ * @param[in,out] tail    The device [BORROWS].
+ * @param[in]     keys    The keys that the table lacks, all at one count of digits, from cache_lacked [BORROWS].
+ * @param[in]     places  The place in the order of each key, from cache_lacked [BORROWS].
+ * @param[in]     count   How many.
+ * @param[in,out] em      The table of values [BORROWS].
+ * @return                1 where the records of the device equaled those of the host at every sweep.
  * @note The routes at N and 2N are each a head of powers on the host and C N^-s. The device sweeps C for each open
  *       point at once. A point whose two routes read alike with the guard dropped ends its work, and the rest double
  *       N.
  */
-static int em_on_device(DeviceTail *tail, const CellKey *keys, size_t count, CacheTable *em)
+static int em_on_device(DeviceTail *tail, const CellKey *keys, const size_t *places, size_t count, CacheTable *em)
 {
+    // The index of each key in the table lasts for this call alone: the temporary tier
+    size_t *const indices = (size_t *)siegel_memory(
+        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     const embed_i32 digits = keys[0].digits;
     const embed_i32 work = digits + ZETA_GUARD;
     OriorExactInteger scale;
@@ -2168,8 +2348,10 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, size_t count, Cac
                 z_mul(&turns[i][1], &reads[1][1], &second);
                 z_sub(&first, &second, &first);
                 z_floor_div(&first, &scale, &first);
-                CachedPair *const entry = cache_entry_at(em, &keys[i], 1);
-                rs_toward_zero(&first, &entry->first);
+                CachedPair pair;
+                rs_toward_zero(&first, &pair.first);
+                orior_exact_zero(&pair.second);
+                indices[i] = cache_appended(em, &keys[i], &pair);
                 continue;
             }
             open[next] = i;
@@ -2184,6 +2366,8 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, size_t count, Cac
     platform_cell_released(open, platform_place_g_program_owner);
     platform_cell_released(turns, platform_place_g_program_owner);
     platform_cell_released(ts, platform_place_g_program_owner);
+    cache_merged(em, places, indices, count);
+    platform_cell_released(indices, platform_place_g_program_owner);
     return same;
 }
 
@@ -2341,8 +2525,8 @@ typedef struct
 {
     DeviceTail *tail;         /**< The device [BORROWS]. */
     embed_i64 cut;            /**< The cut, or -1 for the c_5 of MathWorld. */
-    CacheTable *em;            /**< Euler-Maclaurin, shared by the cuts [BORROWS]. */
-    CacheTable rs;             /**< S and R. */
+    CacheTable *em;           /**< Euler-Maclaurin, shared by the cuts [BORROWS]. */
+    CacheTable rs;            /**< S and R. */
     int same;                 /**< Whether the device equaled the host at every sweep. */
     embed_i64 crossed_nu;     /**< The cell of the crossings kept. */
     embed_i32 crossed_digits; /**< Their digits. */
@@ -2351,27 +2535,54 @@ typedef struct
 } Triangle;
 
 /**
- * @brief S and R at a key, asked once and kept.
+ * @brief S and R at each key of a round that the triangle lacks, each asked once and kept.
  *
  * @param[in,out] triangle The triangle [BORROWS].
- * @param[in]     key      The key [BORROWS].
- * @return                 The entry [BORROWS].
+ * @param[in]     keys     The keys, repeats allowed [BORROWS].
+ * @param[in]     count    How many.
  */
-static const CachedPair *triangle_rs(Triangle *triangle, const CellKey *key)
+static void triangle_rs_filled(Triangle *triangle, const CellKey *keys, size_t count)
 {
-    CachedPair *const entry = cache_entry_at(&triangle->rs, key, 1);
-    if ((entry->first.sign == 0) && (entry->second.sign == 0))
+    // The keys that the table lacks, their places and their indices last for this call alone: the temporary tier
+    CellKey *const lacked = (CellKey *)siegel_memory(
+        platform_cell_taken((count + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    size_t *const places = (size_t *)siegel_memory(
+        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    size_t *const indices = (size_t *)siegel_memory(
+        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    const size_t lacked_count = cache_lacked(&triangle->rs, keys, count, lacked, places);
+    CachedPair pair;
+    for (size_t at = 0u; at < lacked_count; at += 1u)
     {
+        const CellKey *const key = &lacked[at];
         if (triangle->cut < 0)
         {
-            rs_at(key->nu, &key->p, key->digits, &entry->first, &entry->second);
+            rs_at(key->nu, &key->p, key->digits, &pair.first, &pair.second);
         }
         else
         {
-            rs_cut_at(key->nu, &key->p, key->digits, triangle->cut, &entry->first, &entry->second);
+            rs_cut_at(key->nu, &key->p, key->digits, triangle->cut, &pair.first, &pair.second);
         }
+        indices[at] = cache_appended(&triangle->rs, key, &pair);
     }
-    return entry;
+    cache_merged(&triangle->rs, places, indices, lacked_count);
+    platform_cell_released(indices, platform_place_g_program_owner);
+    platform_cell_released(places, platform_place_g_program_owner);
+    platform_cell_released(lacked, platform_place_g_program_owner);
+}
+
+/**
+ * @brief E = S - R at a key that a round filled.
+ *
+ * @param[in]  triangle The triangle [BORROWS].
+ * @param[in]  key      The key [BORROWS].
+ * @param[out] result   E [BORROWS].
+ */
+static void triangle_e(const Triangle *triangle, const CellKey *key, OriorExactInteger *result)
+{
+    CachedPair pair;
+    cache_read(&triangle->rs, key, &pair);
+    z_sub(&pair.first, &pair.second, result);
 }
 
 /**
@@ -2383,38 +2594,19 @@ static const CachedPair *triangle_rs(Triangle *triangle, const CellKey *key)
  */
 static void triangle_fill(Triangle *triangle, const CellKey *keys, size_t count)
 {
+    // The keys that the table lacks and their places last for this call alone: the temporary tier
     CellKey *const fresh = (CellKey *)siegel_memory(
         platform_cell_taken((count + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    size_t fresh_count = 0u;
-    CacheTable seen;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &seen, .bytes = sizeof(seen), .val = 0);
-    for (size_t at = 0u; at < count; at += 1u)
-    {
-        if (cache_entry_at(&seen, &keys[at], 0) != NULL)
-        {
-            continue;
-        }
-        (void)cache_entry_at(&seen, &keys[at], 1);
-        if (cache_entry_at(triangle->em, &keys[at], 0) == NULL)
-        {
-            fresh[fresh_count] = keys[at];
-            fresh_count += 1u;
-        }
-    }
-    for (size_t at = 0u; at < seen.bucket_count; at += 1u)
-    {
-        platform_cell_released(seen.entries[at].key, platform_place_g_program_owner);
-    }
-    platform_cell_released(seen.entries, platform_place_g_program_owner);
+    size_t *const places = (size_t *)siegel_memory(
+        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    const size_t fresh_count = cache_lacked(triangle->em, keys, count, fresh, places);
     if (fresh_count > 0u)
     {
-        triangle->same = em_on_device(triangle->tail, fresh, fresh_count, triangle->em) && triangle->same;
+        triangle->same = em_on_device(triangle->tail, fresh, places, fresh_count, triangle->em) && triangle->same;
     }
-    for (size_t at = 0u; at < count; at += 1u)
-    {
-        (void)triangle_rs(triangle, &keys[at]);
-    }
+    platform_cell_released(places, platform_place_g_program_owner);
     platform_cell_released(fresh, platform_place_g_program_owner);
+    triangle_rs_filled(triangle, keys, count);
 }
 
 /**
@@ -2440,26 +2632,7 @@ static void dyadic_key(embed_i64 nu, const OriorExactInteger *j, embed_i64 bits,
 }
 
 /**
- * @brief E = S - R at p = j / 2^bits, from Riemann-Siegel alone.
- *
- * @param[in,out] triangle The triangle [BORROWS].
- * @param[in]     nu       The cell.
- * @param[in]     j        The numerator [BORROWS].
- * @param[in]     bits     The bits of the denominator.
- * @param[in]     digits   The places.
- * @param[out]    result   E [BORROWS].
- */
-static void triangle_e(Triangle *triangle, embed_i64 nu, const OriorExactInteger *j, embed_i64 bits, embed_i32 digits,
-                       OriorExactInteger *result)
-{
-    CellKey key;
-    dyadic_key(nu, j, bits, digits, &key);
-    const CachedPair *const entry = triangle_rs(triangle, &key);
-    z_sub(&entry->first, &entry->second, result);
-}
-
-/**
- * @brief The signs of E at j / 2^m for j = 0 to 2^m.
+ * @brief The signs of E at j / 2^m for j = 0 to 2^m, from Riemann-Siegel alone, in one round.
  *
  * @param[in,out] triangle The triangle [BORROWS].
  * @param[in]     nu       The cell.
@@ -2469,14 +2642,25 @@ static void triangle_e(Triangle *triangle, embed_i64 nu, const OriorExactInteger
  */
 static void triangle_row(Triangle *triangle, embed_i64 nu, embed_i64 m, embed_i32 digits, int *row)
 {
-    for (embed_i64 j = 0; j <= ((embed_i64)1 << m); j += 1)
+    const size_t length = ((size_t)1 << m) + 1u;
+    // The keys of the row last for this call alone: the temporary tier
+    CellKey *const keys = (CellKey *)siegel_memory(
+        platform_cell_taken(length * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (size_t j = 0u; j < length; j += 1u)
     {
         OriorExactInteger numerator;
-        z_set(&numerator, j);
+        // The row holds 2^m + 1 points, which fit an embed_i64.
+        z_set(&numerator, (embed_i64)j);
+        dyadic_key(nu, &numerator, m, digits, &keys[j]);
+    }
+    triangle_rs_filled(triangle, keys, length);
+    for (size_t j = 0u; j < length; j += 1u)
+    {
         OriorExactInteger e;
-        triangle_e(triangle, nu, &numerator, m, digits, &e);
+        triangle_e(triangle, &keys[j], &e);
         row[j] = e.sign > 0;
     }
+    platform_cell_released(keys, platform_place_g_program_owner);
 }
 
 /**
@@ -2520,50 +2704,67 @@ static void triangle_crossings(Triangle *triangle, embed_i64 nu, embed_i32 digit
     // holds that life: the persistent tier
     triangle->crossings = (Crossing *)siegel_memory(
         platform_cell_cleared(count + 1u, sizeof(Crossing), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
-    CellKey *const keys = (CellKey *)siegel_memory(
-        platform_cell_taken((count + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    // The probes of the halvings, two at each crossing, last for this call alone: the temporary tier
+    CellKey *const keys = (CellKey *)siegel_memory(platform_cell_taken(
+        (2u * count + 1u) * sizeof(CellKey), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    OriorExactInteger one;
+    z_set(&one, 1);
     for (size_t at = 0u; at < count; at += 1u)
     {
-        OriorExactInteger low;
-        z_set(&low, changes[at]);
-        embed_i64 depth = m + 1;
-        const int left = finer[changes[at]];
-        OriorExactInteger one;
-        z_set(&one, 1);
-        while (depth < SPIKE_BITS)
+        z_set(&triangle->crossings[at].low, changes[at]);
+    }
+    // Every crossing halves its bracket at one depth in each round, and each round asks for its probes at once.
+    for (embed_i64 depth = m + 2; depth <= SPIKE_BITS; depth += 1)
+    {
+        for (size_t at = 0u; at < count; at += 1u)
         {
-            z_mul_small(&low, 2, &low);
-            depth += 1;
+            OriorExactInteger *const low = &triangle->crossings[at].low;
+            z_mul_small(low, 2, low);
             OriorExactInteger probe;
-            z_add(&low, &one, &probe);
+            z_add(low, &one, &probe);
+            dyadic_key(nu, &probe, depth, digits, &keys[at]);
+        }
+        triangle_rs_filled(triangle, keys, count);
+        for (size_t at = 0u; at < count; at += 1u)
+        {
             OriorExactInteger e;
-            triangle_e(triangle, nu, &probe, depth, digits, &e);
-            if ((e.sign > 0) == left)
+            triangle_e(triangle, &keys[at], &e);
+            if ((e.sign > 0) == finer[changes[at]])
             {
-                low = probe;
+                z_add(&triangle->crossings[at].low, &one, &triangle->crossings[at].low);
             }
         }
-        OriorExactInteger probe;
-        z_add(&low, &one, &probe);
-        OriorExactInteger e_high;
-        OriorExactInteger e_low;
-        triangle_e(triangle, nu, &probe, SPIKE_BITS, digits, &e_high);
-        triangle_e(triangle, nu, &low, SPIKE_BITS, digits, &e_low);
-        z_sub(&e_high, &e_low, &e_high);
-        z_abs(&e_high, &e_high);
-        OriorExactInteger power;
-        z_two_to(SPIKE_BITS, &power);
-        z_mul(&e_high, &power, &triangle->crossings[at].slope);
-        triangle->crossings[at].low = low;
-        dyadic_key(nu, &low, SPIKE_BITS, digits, &keys[at]);
     }
-    triangle_fill(triangle, keys, count);
     for (size_t at = 0u; at < count; at += 1u)
     {
-        const CachedPair *const pair = triangle_rs(triangle, &keys[at]);
-        const CachedPair *const em = cache_entry_at(triangle->em, &keys[at], 0);
-        z_add(&pair->first, &pair->second, &triangle->crossings[at].d0);
-        z_sub(&triangle->crossings[at].d0, &em->first, &triangle->crossings[at].d0);
+        OriorExactInteger probe;
+        z_add(&triangle->crossings[at].low, &one, &probe);
+        dyadic_key(nu, &probe, SPIKE_BITS, digits, &keys[2u * at]);
+        dyadic_key(nu, &triangle->crossings[at].low, SPIKE_BITS, digits, &keys[(2u * at) + 1u]);
+    }
+    triangle_rs_filled(triangle, keys, 2u * count);
+    OriorExactInteger power;
+    z_two_to(SPIKE_BITS, &power);
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        OriorExactInteger e_high;
+        OriorExactInteger e_low;
+        triangle_e(triangle, &keys[2u * at], &e_high);
+        triangle_e(triangle, &keys[(2u * at) + 1u], &e_low);
+        z_sub(&e_high, &e_low, &e_high);
+        z_abs(&e_high, &e_high);
+        z_mul(&e_high, &power, &triangle->crossings[at].slope);
+        keys[at] = keys[(2u * at) + 1u];
+    }
+    triangle_fill(triangle, keys, count);
+    CachedPair pair;
+    CachedPair em;
+    for (size_t at = 0u; at < count; at += 1u)
+    {
+        cache_read(&triangle->rs, &keys[at], &pair);
+        cache_read(triangle->em, &keys[at], &em);
+        z_add(&pair.first, &pair.second, &triangle->crossings[at].d0);
+        z_sub(&triangle->crossings[at].d0, &em.first, &triangle->crossings[at].d0);
     }
     triangle->crossing_count = count;
     triangle->crossed_nu = nu;
@@ -2617,13 +2818,15 @@ static void triangle_sides(Triangle *triangle, embed_i64 nu, embed_i32 digits, e
         ((size_t)steps + 1u) * sizeof(*es), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger spike_unit;
     z_two_to(SPIKE_BITS, &spike_unit);
+    CachedPair pair;
+    CachedPair em;
     for (embed_i64 j = 0; j <= steps; j += 1)
     {
-        const CachedPair *const pair = triangle_rs(triangle, &keys[j]);
-        const CachedPair *const em = cache_entry_at(triangle->em, &keys[j], 0);
-        z_add(&pair->first, &pair->second, &ds[j]);
-        z_sub(&ds[j], &em->first, &ds[j]);
-        z_sub(&pair->first, &pair->second, &es[j]);
+        cache_read(&triangle->rs, &keys[j], &pair);
+        cache_read(triangle->em, &keys[j], &em);
+        z_add(&pair.first, &pair.second, &ds[j]);
+        z_sub(&ds[j], &em.first, &ds[j]);
+        z_sub(&pair.first, &pair.second, &es[j]);
         OriorExactInteger square;
         OriorExactInteger part;
         z_mul(&ds[j], &ds[j], &square);
@@ -2853,12 +3056,13 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
     }
     platform_file_flush(out);
     CacheTable em;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &em, .bytes = sizeof(em), .val = 0);
+    cache_begun(&em);
     int same = 1;
     for (size_t which = 0u; which < count; which += 1u)
     {
         Triangle triangle;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &triangle, .bytes = sizeof(triangle), .val = 0);
+        cache_begun(&triangle.rs);
         triangle.tail = &tail;
         triangle.cut = (cuts[which] < 0) ? -1 : cuts[which];
         triangle.em = &em;
@@ -2905,7 +3109,7 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
                 mmgr_line_put(platform_file_line(out), "  parts 2^");
                 mmgr_line_decimal_signed(platform_file_line(out), (long long)parts);
                 mmgr_line_put(platform_file_line(out), "  points ");
-                mmgr_line_decimal(platform_file_line(out), (unsigned long long)em.count, 1u);
+                mmgr_line_decimal(platform_file_line(out), (unsigned long long)cache_count(&em), 1u);
                 mmgr_line_put(platform_file_line(out), "  crossings ");
                 mmgr_line_decimal(platform_file_line(out), (unsigned long long)crossings, 1u);
                 mmgr_line_put(platform_file_line(out), "  device equals host ");
@@ -2917,7 +3121,10 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
             platform_file_flush(out);
         }
         same = same && triangle.same;
+        cache_ended(&triangle.rs);
+        platform_cell_released(triangle.crossings, platform_place_g_program_owner);
     }
+    cache_ended(&em);
     return same ? 0 : 1;
 }
 

@@ -757,8 +757,10 @@ void turing_constants(TuringConstants *constants)
     // The places of the curves: 62 bits as digits, the growth of the series, three a curve, and a guard.
     const embed_i32 places =
         (embed_i32)(((TURING_SCALE_BITS * 30103) / 100000) + ((61 * GAMMA_TERMS) / 100) + (3 * curves) + 40);
+    // The curve holds C_0 through the last curve to GAMMA_TERMS coefficients. It and each row last for this call alone:
+    // the temporary tier
     ZetaCurve curve;
-    rs_curve_begin(&curve, places);
+    rs_curve_begin(&curve, places, curves - 1, GAMMA_TERMS, PLATFORM_TIER_TEMPORARY);
     // The constants last past this call for the whole run, and nothing gives them back: the persistent tier
     constants->gamma = (OriorExactInteger *)turing_memory(
         platform_cell_cleared((size_t)(curves * GAMMA_TERMS), sizeof(OriorExactInteger), platform_place_g_program_owner,
@@ -774,7 +776,7 @@ void turing_constants(TuringConstants *constants)
     for (embed_i64 n = 0; n < curves; n += 1)
     {
         ZetaRow row;
-        rs_curve_gamma(&curve, n, GAMMA_TERMS, &row);
+        rs_curve_gamma(&curve, n, GAMMA_TERMS, &row, PLATFORM_TIER_TEMPORARY);
         OriorExactInteger size_sum;
         OriorExactInteger slope_sum;
         orior_exact_zero(&size_sum);

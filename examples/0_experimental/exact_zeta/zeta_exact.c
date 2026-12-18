@@ -417,6 +417,15 @@ int pair_equal(const DecimalPair *left, const DecimalPair *right)
     return (left->places == right->places) && orior_exact_equal(&left->numerator, &right->numerator);
 }
 
+int pair_order(const DecimalPair *left, const DecimalPair *right)
+{
+    if (left->places != right->places)
+    {
+        return (left->places < right->places) ? -1 : 1;
+    }
+    return z_cmp(&left->numerator, &right->numerator);
+}
+
 void pair_units(const char *text, DecimalPair *pair)
 {
     OriorExactInteger value;

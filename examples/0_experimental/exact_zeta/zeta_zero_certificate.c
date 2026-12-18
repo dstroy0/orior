@@ -130,16 +130,25 @@ static embed_i64 octant(const OriorExactInteger *re, const OriorExactInteger *im
  */
 static void refined(Steering *store, const PointList *path, PointList *out)
 {
-    out->at = NULL;
-    out->count = 0u;
-    out->capacity = 0u;
+    // The midpoints and their indices last for this call alone: the temporary tier
+    ZetaPoint *const middles = (ZetaPoint *)certificate_memory(platform_cell_taken(
+        (path->count + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    size_t *const indices = (size_t *)certificate_memory(platform_cell_taken(
+        (path->count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     for (size_t at = 0u; at < path->count; at += 1u)
     {
-        const size_t from = path->at[at];
-        const size_t to = path->at[(at + 1u) % path->count];
-        point_list_push(out, from);
-        point_list_push(out, steering_midpoint(store, from, to));
+        steering_middle(store, path->at[at], path->at[(at + 1u) % path->count], &middles[at]);
     }
+    steering_interned(store, middles, path->count, indices);
+    // Each edge gives its first end and its midpoint. The refined path outlasts this call: the persistent tier
+    point_list_taken(out, 2u * path->count, PLATFORM_TIER_PERSISTENT);
+    for (size_t at = 0u; at < path->count; at += 1u)
+    {
+        point_list_push(out, path->at[at]);
+        point_list_push(out, indices[at]);
+    }
+    platform_cell_released(indices, platform_place_g_program_owner);
+    platform_cell_released(middles, platform_place_g_program_owner);
 }
 
 /**
@@ -154,7 +163,9 @@ static void refined(Steering *store, const PointList *path, PointList *out)
 static embed_i64 certify(const ZetaBox *box, Steering *store, Certificate *certificate, embed_u64 *searched)
 {
     steering_begin(store);
-    BoxList boxes = {NULL, 0u, 0u};
+    // The one box lasts for this count alone: the temporary tier
+    BoxList boxes;
+    box_list_taken(&boxes, 1u, PLATFORM_TIER_TEMPORARY);
     box_list_push(&boxes, box);
     embed_i64 count = 0;
     steering_count(store, &boxes, &count);
@@ -165,11 +176,13 @@ static embed_i64 certify(const ZetaBox *box, Steering *store, Certificate *certi
     certificate->entries = (CertificateEntry *)certificate_memory(platform_cell_taken(
         (path.count + 1u) * sizeof(CertificateEntry), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     certificate->count = path.count;
+    PointRecord kept;
     for (size_t at = 0u; at < path.count; at += 1u)
     {
+        steering_record(store, path.at[at], &kept);
         certificate->entries[at].point = path.at[at];
-        certificate->entries[at].places = store->records[path.at[at]].places;
-        certificate->entries[at].n_sum = store->records[path.at[at]].n_sum;
+        certificate->entries[at].places = kept.places;
+        certificate->entries[at].n_sum = kept.n_sum;
     }
     point_list_free(&path);
     *searched = store->asked;
@@ -206,7 +219,9 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
     {
         const CertificateEntry *const entry = &certificate->entries[at];
         OriorExactInteger values[8];
-        zeta_routes(&store->records[entry->point].point, entry->places, entry->n_sum, 1, values);
+        PointRecord kept;
+        steering_record(store, entry->point, &kept);
+        zeta_routes(&kept.point, entry->places, entry->n_sum, 1, values);
         record.agree =
             record.agree && orior_exact_equal(&values[0], &values[4]) && orior_exact_equal(&values[1], &values[5]);
         reads[at].point = entry->point;
@@ -241,8 +256,12 @@ static CheckRecord check(const Steering *store, const Certificate *certificate)
         record.chords += ((z_cmp(smaller, &across) > 0) && (far->places == near->places)) ? 1u : 0u;
         DecimalPair run_sigma;
         DecimalPair run_t;
-        pair_minus(&store->records[far->point].point.sigma, &store->records[near->point].point.sigma, &run_sigma);
-        pair_minus(&store->records[far->point].point.t, &store->records[near->point].point.t, &run_t);
+        PointRecord near_record;
+        PointRecord far_record;
+        steering_record(store, near->point, &near_record);
+        steering_record(store, far->point, &far_record);
+        pair_minus(&far_record.point.sigma, &near_record.point.sigma, &run_sigma);
+        pair_minus(&far_record.point.t, &near_record.point.t, &run_t);
         OriorExactInteger run_re;
         OriorExactInteger run_im;
         const embed_i32 run_places = pair_common(&run_sigma, &run_t, &run_re, &run_im);
@@ -290,10 +309,14 @@ static void fixed_depth(Steering *store, const ZetaBox *box, int refinements, em
 {
     ZetaPoint corners[4];
     box_corners(box, corners);
-    PointList path = {NULL, 0u, 0u};
+    size_t indices[4];
+    steering_interned(store, corners, 4u, indices);
+    // The path outlasts each refinement that reads it: the persistent tier
+    PointList path;
+    point_list_taken(&path, 4u, PLATFORM_TIER_PERSISTENT);
     for (unsigned corner = 0u; corner < 4u; corner += 1u)
     {
-        point_list_push(&path, steering_intern(store, &corners[corner]));
+        point_list_push(&path, indices[corner]);
     }
     for (int pass = 0; pass < refinements; pass += 1)
     {
@@ -363,7 +386,9 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
     }
     int all_pass = 1;
     embed_i64 total = 0;
-    BoxList pending = {NULL, 0u, 0u};
+    // The queue of tiles lasts for this call alone: the temporary tier
+    BoxList pending;
+    box_list_taken(&pending, (high > low) ? (size_t)(high - low) : 0u, PLATFORM_TIER_TEMPORARY);
     for (embed_i64 floor = low; floor < high; floor += 1)
     {
         ZetaBox box;
@@ -387,7 +412,9 @@ static int report_line(PlatformFile *out, embed_i64 low, embed_i64 high)
             ZetaBox halves[2] = {box, box};
             halves[0].high = centre;
             halves[1].low = centre;
-            BoxList reordered = {NULL, 0u, 0u};
+            // The two halves and every box not yet read
+            BoxList reordered;
+            box_list_taken(&reordered, 2u + (pending.count - next), PLATFORM_TIER_TEMPORARY);
             box_list_push(&reordered, &halves[0]);
             box_list_push(&reordered, &halves[1]);
             for (size_t at = next; at < pending.count; at += 1u)

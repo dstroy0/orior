@@ -19,7 +19,6 @@
 typedef struct
 {
     ZetaPoint point;            /**< The point. */
-    char *key;                  /**< The canonical text of the point [OWNS]. */
     int has_decided;            /**< Nonzero where the point has its eighth of a turn. */
     int decided;                /**< The eighth of a turn, 0 to 7. */
     int has_values;             /**< Nonzero where the point has values. */
@@ -30,12 +29,12 @@ typedef struct
     embed_i32 wanted;           /**< The places asked for. */
 } PointRecord;
 
-/** @brief A list of points, as indices into the table of the steering. */
+/** @brief A list of points, as indices into the table of the steering, taken once at a count known before it fills. */
 typedef struct
 {
     size_t *at;      /**< The indices [OWNS]. */
     size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    size_t capacity; /**< How many the list took. */
 } PointList;
 
 /** @brief A box [left, right] x [low, high] in the plane of s. */
@@ -47,27 +46,30 @@ typedef struct
     DecimalPair high;  /**< The greatest t. */
 } ZetaBox;
 
-/** @brief A list of boxes. */
+/** @brief A list of boxes, taken once at a count known before it fills. */
 typedef struct
 {
     ZetaBox *boxes;  /**< The boxes [OWNS]. */
     size_t count;    /**< How many. */
-    size_t capacity; /**< How many the array holds. */
+    size_t capacity; /**< How many the list took. */
 } BoxList;
 
-/** @brief The points already decided, and what their decision cost. */
+/**
+ * @brief The points already decided, and what their decision cost.
+ *
+ * @note The records grow across the rounds of the run and last until steering_free. They and their order take the
+ *       movable tier, and their old cells leave no holes. A round sorts the points it asks for once, finds each in
+ *       the order by halves, and merges the new ones into the order.
+ */
 typedef struct
 {
-    PointRecord *records;   /**< The points [OWNS]. */
-    size_t count;           /**< How many points. */
-    size_t capacity;        /**< How many the array holds. */
-    size_t *buckets;        /**< The hash table of keys, each an index + 1, or 0 for an empty bucket [OWNS]. */
-    size_t bucket_capacity; /**< How many buckets, a power of two. */
-    embed_u64 asked;        /**< How many values the steering asked for. */
-    embed_i32 deepest;      /**< The most places at a decided point. */
-    embed_i64 widest;       /**< The largest cut N at a decided point. */
-    PointList *last_paths;  /**< The paths of the last count, one per box [OWNS]. */
-    size_t last_count;      /**< How many paths. */
+    PlatformArray records; /**< Each point a PointRecord, in the order the rounds found them. */
+    PlatformArray order;   /**< The index of each record, in the order of sigma and then t, as pair_order reads. */
+    embed_u64 asked;       /**< How many values the steering asked for. */
+    embed_i32 deepest;     /**< The most places at a decided point. */
+    embed_i64 widest;      /**< The largest cut N at a decided point. */
+    PointList *last_paths; /**< The paths of the last count, one per box [OWNS]. */
+    size_t last_count;     /**< How many paths. */
 } Steering;
 
 /**
@@ -85,19 +87,40 @@ void steering_begin(Steering *steering);
 void steering_free(Steering *steering);
 
 /**
- * @brief The index of a point in the table, with a new record where the point is new.
+ * @brief The index of each point of a round in the table, with a new record for each point that is new.
  *
  * @param[in,out] steering The steering [BORROWS].
- * @param[in]     point    The point [BORROWS].
- * @return                 The index.
+ * @param[in]     asked    The points of the round, repeats allowed [BORROWS].
+ * @param[in]     count    How many.
+ * @param[out]    indices  The index of each point, count of them [BORROWS].
  */
-size_t steering_intern(Steering *steering, const ZetaPoint *point);
+void steering_interned(Steering *steering, const ZetaPoint *asked, size_t count, size_t *indices);
+
+/**
+ * @brief The record at an index of the table.
+ *
+ * @param[in]  steering The steering [BORROWS].
+ * @param[in]  index    The index.
+ * @param[out] record   The record [BORROWS].
+ */
+void steering_record(const Steering *steering, size_t index, PointRecord *record);
+
+/**
+ * @brief An empty list, with room for a count of indices that the caller knows before it fills.
+ *
+ * @param[out] list     The list [BORROWS].
+ * @param[in]  capacity How many indices it holds at most.
+ * @param[in]  tier     PLATFORM_TIER_PERSISTENT where the list outlasts the call of its caller, else
+ *                      PLATFORM_TIER_TEMPORARY.
+ */
+void point_list_taken(PointList *list, size_t capacity, int tier);
 
 /**
  * @brief Appends an index to a list.
  *
  * @param[in,out] list  The list [BORROWS].
  * @param[in]     index The index.
+ * @note The program stops where the list holds its capacity already.
  */
 void point_list_push(PointList *list, size_t index);
 
@@ -109,10 +132,21 @@ void point_list_push(PointList *list, size_t index);
 void point_list_free(PointList *list);
 
 /**
+ * @brief An empty list, with room for a count of boxes that the caller knows before it fills.
+ *
+ * @param[out] list     The list [BORROWS].
+ * @param[in]  capacity How many boxes it holds at most.
+ * @param[in]  tier     PLATFORM_TIER_PERSISTENT where the list outlasts the call of its caller, else
+ *                      PLATFORM_TIER_TEMPORARY.
+ */
+void box_list_taken(BoxList *list, size_t capacity, int tier);
+
+/**
  * @brief Appends a box to a list.
  *
  * @param[in,out] list The list [BORROWS].
  * @param[in]     box  The box [BORROWS].
+ * @note The program stops where the list holds its capacity already.
  */
 void box_list_push(BoxList *list, const ZetaBox *box);
 
@@ -175,14 +209,15 @@ void steering_place(Steering *steering, const BoxList *found, int bits, DecimalP
 embed_i64 steering_step(const Steering *steering, size_t from, size_t to, size_t end);
 
 /**
- * @brief The index of the midpoint of two points, with a new record where it is new.
+ * @brief The midpoint of two points of the table.
  *
- * @param[in,out] steering The steering [BORROWS].
- * @param[in]     from     The first point.
- * @param[in]     to       The second point.
- * @return                 The index of the midpoint.
+ * @param[in]  steering The steering [BORROWS].
+ * @param[in]  from     The first point.
+ * @param[in]  to       The second point.
+ * @param[out] middle   The midpoint [BORROWS].
+ * @note steering_interned gives the midpoint its index, in the round of its caller.
  */
-size_t steering_midpoint(Steering *steering, size_t from, size_t to);
+void steering_middle(const Steering *steering, size_t from, size_t to, ZetaPoint *middle);
 
 /**
  * @brief The four corners of a box, counterclockwise from (left, low).

@@ -18,17 +18,26 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-/** @brief The sign of Z at each point u, the reach of its last term there, and the cost of those verdicts. */
+/** @brief The verdict of Z at one point u: its sign, and the reach of its last term there. */
 typedef struct
 {
-    int remainder;     /**< 1 to keep R, 0 to leave it out. */
-    GramSearch points; /**< The points, interned. */
-    int *sign;         /**< The sign at each point, 0 where none [OWNS]. */
-    int *reach;        /**< The reach at each point [OWNS]. */
-    size_t capacity;   /**< How many points the arrays hold. */
-    embed_u64 asked;   /**< How many values of Z the sweeps asked for. */
-    embed_i32 deepest; /**< The most places at a settled point. */
-    embed_i64 widest;  /**< The most terms of the main sum at a settled point. */
+    int sign;  /**< The sign, 0 where none. */
+    int reach; /**< The reach. */
+} RiemannVerdict;
+
+/**
+ * @brief The sign of Z at each point u, the reach of its last term there, and the cost of those verdicts.
+ *
+ * @note The verdicts grow with the points across the run and last until riemann_ended: the movable tier.
+ */
+typedef struct
+{
+    int remainder;          /**< 1 to keep R, 0 to leave it out. */
+    GramSearch points;      /**< The points, sorted once a round and merged into their order. */
+    PlatformArray verdicts; /**< The RiemannVerdict of each point, by the index of the point. */
+    embed_u64 asked;        /**< How many values of Z the sweeps asked for. */
+    embed_i32 deepest;      /**< The most places at a settled point. */
+    embed_i64 widest;       /**< The most terms of the main sum at a settled point. */
 } Riemann;
 
 // The calls that one of the exact_zeta_riemann_siegel files makes into another. The file that defines each one
@@ -37,7 +46,6 @@ const char *truth(embed_i64 value);
 void *siegel_memory(void *block);
 embed_i64 now_ms(void);
 int holds(const DecimalPair *low, const DecimalPair *high, const char *published);
-embed_u64 key_hash(const char *text);
 size_t sign_changes(const int *row, size_t count, embed_i64 *changes);
 int main_report(const char *height_text, int bits);
 void times_over(const OriorExactInteger *left, const OriorExactInteger *right, const OriorExactInteger *divisor,

@@ -106,32 +106,41 @@ static size_t gram_settle(GramSearch *search, const GramBracket *brackets, size_
     pair_small(5, 1, &line);
     while (open_count > 0u)
     {
-        PointList asked = {NULL, 0u, 0u};
         size_t *const ends = (size_t *)gram_memory(
             platform_cell_taken((2u * open_count + 1u) * sizeof(size_t), platform_place_g_program_owner,
                                 PLATFORM_TIER_TEMPORARY));
+        ZetaPoint *const points = (ZetaPoint *)gram_memory(
+            platform_cell_taken((2u * open_count + 1u) * sizeof(ZetaPoint), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (size_t at = 0u; at < open_count; at += 1u)
         {
-            ZetaPoint point;
-            point.sigma = line;
-            point.t = open[at].low;
-            ends[2u * at] = steering_intern(zeta, &point);
-            point.t = open[at].high;
-            ends[(2u * at) + 1u] = steering_intern(zeta, &point);
-            point_list_push(&asked, ends[2u * at]);
-            point_list_push(&asked, ends[(2u * at) + 1u]);
+            points[2u * at].sigma = line;
+            points[2u * at].t = open[at].low;
+            points[(2u * at) + 1u].sigma = line;
+            points[(2u * at) + 1u].t = open[at].high;
+        }
+        steering_interned(zeta, points, 2u * open_count, ends);
+        platform_cell_released(points, platform_place_g_program_owner);
+        PointList asked;
+        point_list_taken(&asked, 2u * open_count, PLATFORM_TIER_TEMPORARY);
+        for (size_t at = 0u; at < (2u * open_count); at += 1u)
+        {
+            point_list_push(&asked, ends[at]);
         }
         steering_sweep(zeta, &asked);
         point_list_free(&asked);
         size_t next_count = 0u;
+        PointRecord record_a;
+        PointRecord record_c;
         for (size_t at = 0u; at < open_count; at += 1u)
         {
             const size_t a = ends[2u * at];
             const size_t c = ends[(2u * at) + 1u];
-            const embed_i64 sign_a = zeta->records[a].value[0].sign;
-            const embed_i64 sign_c = zeta->records[c].value[0].sign;
-            const embed_i64 phase =
-                (zeta->records[a].value[1].sign == sign_a) && (zeta->records[c].value[1].sign == -sign_c);
+            steering_record(zeta, a, &record_a);
+            steering_record(zeta, c, &record_c);
+            const embed_i64 sign_a = record_a.value[0].sign;
+            const embed_i64 sign_c = record_c.value[0].sign;
+            const embed_i64 phase = (record_a.value[1].sign == sign_a) && (record_c.value[1].sign == -sign_c);
             const embed_i64 same = sign_a == sign_c;
             const embed_i64 from_a = steering_step(zeta, a, c, a);
             const embed_i64 from_c = steering_step(zeta, a, c, c);
@@ -225,11 +234,12 @@ int program_main(int argument_count, char **arguments)
         "  this reads the sign of Z at the Gram points it reaches and claims nothing about the Riemann hypothesis\n\n",
         out);
 
+    DecimalPair walk_start;
+    DecimalPair walk_step;
+    pair_small(10, 0, &walk_start);
+    pair_small(1, 0, &walk_step);
     GramSearch search;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &search, .bytes = sizeof(search), .val = 0);
-    search.phase = theta_phase;
-    pair_small(10, 0, &search.start);
-    pair_small(1, 0, &search.step);
+    gram_search_begun(&search, theta_phase, &walk_start, &walk_step);
     GramBracket *found = NULL;
     const size_t found_count = gram_walk(&search, &height, &found);
     if (found_count == 0u)
@@ -502,6 +512,7 @@ int program_main(int argument_count, char **arguments)
     }
     platform_file_flush(out);
     steering_free(&zeta);
+    gram_search_ended(&search);
     platform_cell_released(drawn, platform_place_g_program_owner);
     platform_cell_released(seats, platform_place_g_program_owner);
     platform_cell_released(ordered, platform_place_g_program_owner);

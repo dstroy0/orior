@@ -294,33 +294,65 @@ static void z_carried(const DecimalPair *u, embed_i32 places, int remainder, Car
 }
 
 /**
- * @brief The index of a point, with room in the arrays for it.
+ * @brief Empty verdicts, with R kept or left out.
+ *
+ * @param[out] riemann   The verdicts [BORROWS].
+ * @param[in]  remainder 1 to keep R, 0 to leave it out.
+ */
+static void riemann_begun(Riemann *riemann, int remainder)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = riemann, .bytes = sizeof(*riemann), .val = 0);
+    riemann->remainder = remainder;
+    // No walk reads the points of the verdicts. Their search takes no phase, and its start and its step are 1
+    DecimalPair unit;
+    pair_small(1, 0, &unit);
+    gram_search_begun(&riemann->points, NULL, &unit, &unit);
+    // The verdicts grow with the points and last until riemann_ended: the movable tier
+    platform_array_begun(&riemann->verdicts, sizeof(RiemannVerdict), platform_place_g_program_owner,
+                         PLATFORM_TIER_MOVABLE);
+}
+
+/**
+ * @brief Gives back the points and the verdicts.
  *
  * @param[in,out] riemann The verdicts [BORROWS].
- * @param[in]     u       The point [BORROWS].
- * @return                The index.
  */
-static size_t riemann_point(Riemann *riemann, const DecimalPair *u)
+static void riemann_ended(Riemann *riemann)
 {
-    const size_t index = gram_intern(&riemann->points, u);
-    if (index >= riemann->capacity)
+    gram_search_ended(&riemann->points);
+    platform_array_ended(&riemann->verdicts);
+}
+
+/**
+ * @brief The verdict at the point of an index.
+ *
+ * @param[in]  riemann The verdicts [BORROWS].
+ * @param[in]  index   The index.
+ * @param[out] verdict The verdict [BORROWS].
+ */
+static void riemann_verdict_read(const Riemann *riemann, size_t index, RiemannVerdict *verdict)
+{
+    if (platform_array_read(&riemann->verdicts, index, verdict) == 0)
     {
-        const size_t grown = (riemann->capacity == 0u) ? 256u : (riemann->capacity * 2u);
-        // The signs and the reaches grow across the points of the run and last until its end. The temporary tier
-        // would leave a hole at each growth: the persistent tier
-        riemann->sign = (int *)siegel_memory(platform_cell_grown(riemann->sign, riemann->capacity * sizeof(int),
-                                                                 grown * sizeof(int), platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT));
-        riemann->reach = (int *)siegel_memory(platform_cell_grown(riemann->reach, riemann->capacity * sizeof(int),
-                                                                  grown * sizeof(int), platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT));
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = riemann->sign + riemann->capacity,
-                   .bytes = (grown - riemann->capacity) * sizeof(int), .val = 0);
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = riemann->reach + riemann->capacity,
-                   .bytes = (grown - riemann->capacity) * sizeof(int), .val = 0);
-        riemann->capacity = grown;
+        zeta_stop("a verdict of Z did not read");
     }
-    return index;
+}
+
+/**
+ * @brief The index of each point of a round, with a verdict of zero for each point that is new.
+ *
+ * @param[in,out] riemann The verdicts [BORROWS].
+ * @param[in]     asked   The points [BORROWS].
+ * @param[in]     count   How many.
+ * @param[out]    indices The index of each point, count of them [BORROWS].
+ */
+static void riemann_points(Riemann *riemann, const DecimalPair *asked, size_t count, size_t *indices)
+{
+    gram_interned(&riemann->points, asked, count, indices);
+    if (platform_array_counted(&riemann->verdicts, riemann->points.points.count) == 0)
+    {
+        zeta_stop("out of memory");
+    }
 }
 
 /**
@@ -336,12 +368,15 @@ static void riemann_sweep(Riemann *riemann, const size_t *indices, size_t count)
         platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     embed_i32 *const places = (embed_i32 *)siegel_memory(
         platform_cell_taken((count + 1u) * sizeof(embed_i32), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    unsigned char *const seen = (unsigned char *)siegel_memory(
-        platform_cell_cleared(riemann->points.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    // The points of the search fit the memory of the machine.
+    unsigned char *const seen = (unsigned char *)siegel_memory(platform_cell_cleared(
+        (size_t)riemann->points.points.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     size_t open_count = 0u;
+    RiemannVerdict verdict;
     for (size_t at = 0u; at < count; at += 1u)
     {
-        if (!seen[indices[at]] && (riemann->sign[indices[at]] == 0))
+        riemann_verdict_read(riemann, indices[at], &verdict);
+        if (!seen[indices[at]] && (verdict.sign == 0))
         {
             open[open_count] = indices[at];
             places[open_count] = 1;
@@ -357,7 +392,9 @@ static void riemann_sweep(Riemann *riemann, const size_t *indices, size_t count)
         {
             riemann->asked += 1u;
             CarriedZ carried;
-            z_carried(&riemann->points.points[open[at]].t, places[at], riemann->remainder, &carried);
+            GramPoint point;
+            gram_point_read(&riemann->points, open[at], &point);
+            z_carried(&point.t, places[at], riemann->remainder, &carried);
             OriorExactInteger read;
             OriorExactInteger read_last;
             rs_toward_zero(&carried.total, &read);
@@ -368,8 +405,12 @@ static void riemann_sweep(Riemann *riemann, const size_t *indices, size_t count)
                 OriorExactInteger second;
                 z_abs(&read, &first);
                 z_abs(&read_last, &second);
-                riemann->sign[open[at]] = read.sign;
-                riemann->reach[open[at]] = z_cmp(&first, &second);
+                verdict.sign = read.sign;
+                verdict.reach = z_cmp(&first, &second);
+                if (platform_array_written(&riemann->verdicts, open[at], &verdict) == 0)
+                {
+                    zeta_stop("a verdict of Z did not write");
+                }
                 riemann->deepest = (places[at] > riemann->deepest) ? places[at] : riemann->deepest;
                 riemann->widest = (carried.n_top > riemann->widest) ? carried.n_top : riemann->widest;
                 continue;
@@ -409,17 +450,25 @@ static size_t riemann_settle(Riemann *riemann, const GramBracket *brackets, size
         size_t *const ends = (size_t *)siegel_memory(
             platform_cell_taken((2u * open_count + 1u) * sizeof(size_t), platform_place_g_program_owner,
                                 PLATFORM_TIER_TEMPORARY));
+        DecimalPair *const asked = (DecimalPair *)siegel_memory(
+            platform_cell_taken((2u * open_count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner,
+                                PLATFORM_TIER_TEMPORARY));
         for (size_t at = 0u; at < open_count; at += 1u)
         {
-            ends[2u * at] = riemann_point(riemann, &open[at].low);
-            ends[(2u * at) + 1u] = riemann_point(riemann, &open[at].high);
+            asked[2u * at] = open[at].low;
+            asked[(2u * at) + 1u] = open[at].high;
         }
+        riemann_points(riemann, asked, 2u * open_count, ends);
+        platform_cell_released(asked, platform_place_g_program_owner);
         riemann_sweep(riemann, ends, 2u * open_count);
         size_t next = 0u;
+        RiemannVerdict verdict;
         for (size_t at = 0u; at < open_count; at += 1u)
         {
-            const int low = riemann->sign[ends[2u * at]];
-            const int high = riemann->sign[ends[(2u * at) + 1u]];
+            riemann_verdict_read(riemann, ends[2u * at], &verdict);
+            const int low = verdict.sign;
+            riemann_verdict_read(riemann, ends[(2u * at) + 1u], &verdict);
+            const int high = verdict.sign;
             if (low == high)
             {
                 const embed_i64 n = open[at].index;
@@ -595,22 +644,6 @@ static void gap_at(const DecimalPair *u, embed_i32 places, int remainder, const 
 /* ---------------------------------------------------------------- where each C_n vanishes */
 
 /**
- * @brief The hash of a text, by FNV-1a.
- *
- * @param[in] text The text [BORROWS].
- * @return         The hash.
- */
-embed_u64 key_hash(const char *text)
-{
-    embed_u64 hash = 1469598103934665603u;
-    for (const char *at = text; *at != '\0'; at += 1)
-    {
-        hash = (hash ^ (embed_u64)(unsigned char)*at) * 1099511628211u;
-    }
-    return hash;
-}
-
-/**
  * @brief The sign of C_n at a / 2^bits, with a reduced while it is even.
  *
  * @param[in] n    The index of the curve.
@@ -649,10 +682,11 @@ static int past_zero(embed_i64 n)
         OriorExactInteger readings[2];
         for (int which = 0; which < 2; which += 1)
         {
+            // The curve and its row last for this round alone: the temporary tier
             ZetaCurve curve;
-            rs_curve_begin(&curve, digits << which);
+            rs_curve_begin(&curve, digits << which, n, 2, PLATFORM_TIER_TEMPORARY);
             ZetaRow row;
-            rs_curve_gamma(&curve, n, 2, &row);
+            rs_curve_gamma(&curve, n, 2, &row, PLATFORM_TIER_TEMPORARY);
             rs_read(&row.values[1], digits << which, digits / 2, &readings[which]);
             row_free(&row);
             rs_curve_free(&curve);
@@ -963,11 +997,12 @@ int main_report(const char *height_text, int bits)
         out);
 
     embed_i64 begun = now_ms();
+    DecimalPair walk_start;
+    DecimalPair walk_step;
+    pair_small(12, 1, &walk_start);
+    pair_small(1, 0, &walk_step);
     GramSearch walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
-    walk.phase = u_phase;
-    pair_small(12, 1, &walk.start);
-    pair_small(1, 0, &walk.step);
+    gram_search_begun(&walk, u_phase, &walk_start, &walk_step);
     DecimalPair top;
     u_of(&height, &top);
     GramBracket *found = NULL;
@@ -1059,8 +1094,7 @@ int main_report(const char *height_text, int bits)
     platform_file_flush(out);
 
     Riemann riemann;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &riemann, .bytes = sizeof(riemann), .val = 0);
-    riemann.remainder = 1;
+    riemann_begun(&riemann, 1);
     // The indices run 0 to last_index, one bracket each, as the consecutive verdict checks.
     int *const signs = (int *)siegel_memory(platform_cell_cleared(
         (size_t)last_index + 1u, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
@@ -1122,11 +1156,26 @@ int main_report(const char *height_text, int bits)
         }
     }
     size_t short_count = 0u;
-    for (size_t at = 0u; at < found_count; at += 1u)
     {
-        const GramBracket *const bracket = &settled[found[at].index];
-        short_count += riemann.reach[riemann_point(&riemann, &bracket->low)] == 1;
-        short_count += riemann.reach[riemann_point(&riemann, &bracket->high)] == 1;
+        // The ends of the settled brackets and their indices last for this count alone: the temporary tier
+        DecimalPair *const ends = (DecimalPair *)siegel_memory(platform_cell_taken(
+            (2u * found_count + 1u) * sizeof(DecimalPair), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        size_t *const indices = (size_t *)siegel_memory(platform_cell_taken(
+            (2u * found_count + 1u) * sizeof(size_t), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+        for (size_t at = 0u; at < found_count; at += 1u)
+        {
+            ends[2u * at] = settled[found[at].index].low;
+            ends[(2u * at) + 1u] = settled[found[at].index].high;
+        }
+        riemann_points(&riemann, ends, 2u * found_count, indices);
+        RiemannVerdict verdict;
+        for (size_t at = 0u; at < (2u * found_count); at += 1u)
+        {
+            riemann_verdict_read(&riemann, indices[at], &verdict);
+            short_count += verdict.reach == 1;
+        }
+        platform_cell_released(indices, platform_place_g_program_owner);
+        platform_cell_released(ends, platform_place_g_program_owner);
     }
     {
         mmgr_line_put(platform_file_line(out), "  ");
@@ -1228,8 +1277,7 @@ int main_report(const char *height_text, int bits)
     platform_file_flush(out);
 
     Riemann null;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &null, .bytes = sizeof(null), .val = 0);
-    null.remainder = 0;
+    riemann_begun(&null, 0);
     int *const null_signs = (int *)siegel_memory(platform_cell_cleared(
         (size_t)last_index + 1u, sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     GramBracket *const null_settled = (GramBracket *)siegel_memory(platform_cell_cleared(
@@ -1257,10 +1305,14 @@ int main_report(const char *height_text, int bits)
         "\n  every C_n by Gabcke's generator, each an exact sum of rationals times powers of pi and sqrt(2 -+ sqrt "
         "2) / 2\n",
         out);
+    // The checks read the d rows through d_8 and lambda through lambda_4, which d_16 asks for. The curve holds them
+    // for this check alone: the temporary tier
+    ZetaCurve tables;
+    rs_curve_begin(&tables, 24, 16, 1, PLATFORM_TIER_TEMPORARY);
     int mathworld = 1;
     for (embed_i64 n = 0; n < 6; n += 1)
     {
-        const ZetaRow *const row = rs_d_row(n);
+        const ZetaRow *const row = rs_d_row(&tables, n);
         int matched = (int)row->count == ZETA_MATHWORLD_COUNTS[n];
         for (size_t k = 0u; k < row->count; k += 1u)
         {
@@ -1294,7 +1346,7 @@ int main_report(const char *height_text, int bits)
         }
         mathworld = mathworld && matched;
     }
-    const ZetaRow *const row_eight = rs_d_row(8);
+    const ZetaRow *const row_eight = rs_d_row(&tables, 8);
     int table_two = row_eight->count == 7u;
     for (size_t k = 0u; table_two && (k < 7u); k += 1u)
     {
@@ -1310,8 +1362,9 @@ int main_report(const char *height_text, int bits)
     OriorExactInteger lambdas[5];
     for (embed_i64 l = 0; l < 5; l += 1)
     {
-        rs_lambda(l, &lambdas[l]);
+        rs_lambda(&tables, l, &lambdas[l]);
     }
+    rs_curve_free(&tables);
     char lambda_text[512];
     list_text(lambdas, 5u, lambda_text, sizeof(lambda_text));
     {
@@ -1483,6 +1536,10 @@ int main_report(const char *height_text, int bits)
     platform_cell_released(settled, platform_place_g_program_owner);
     platform_cell_released(signs, platform_place_g_program_owner);
     platform_cell_released(placed, platform_place_g_program_owner);
+    riemann_ended(&null);
+    riemann_ended(&riemann);
+    gram_search_ended(&walk);
+    platform_cell_released(found, platform_place_g_program_owner);
     return (consecutive && every && first && narrower && mathworld && table_two && table_four && gabcke) ? 0 : 1;
 }
 
@@ -1917,9 +1974,15 @@ static void omitted_begin(Omitted *omitted, embed_i64 nu, embed_i64 cut, embed_i
         platform_cell_cleared((size_t)count, sizeof(*series), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     OriorExactInteger *const weight = (OriorExactInteger *)siegel_memory(
         platform_cell_cleared((size_t)count, sizeof(*weight), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    // The curve holds C_(cut + 1) through C_(cut + terms) to the count. It and each row of coefficients last for this
+    // call alone: the temporary tier
+    ZetaCurve curve;
+    rs_curve_begin(&curve, work, cut + terms, count, PLATFORM_TIER_TEMPORARY);
     for (embed_i64 k = cut + 1; k < (cut + 1 + terms); k += 1)
     {
-        const ZetaRow *const g = rs_gamma(k, count, work);
+        ZetaRow gamma;
+        rs_curve_gamma(&curve, k, count, &gamma, PLATFORM_TIER_TEMPORARY);
+        const ZetaRow *const g = &gamma;
         OriorExactInteger num;
         OriorExactInteger den;
         z_set(&num, 1);
@@ -1953,7 +2016,13 @@ static void omitted_begin(Omitted *omitted, embed_i64 nu, embed_i64 cut, embed_i
             z_floor_div(&total, &under, &total);
             z_add(&series[n], &total, &series[n]);
         }
+        row_free(&gamma);
     }
+    rs_curve_free(&curve);
+    // The two rows last past this call until omitted_free. No call below the caller holds that life: the persistent
+    // tier. The count is small and fits a size_t.
+    row_taken(&omitted->series, (size_t)count, PLATFORM_TIER_PERSISTENT);
+    row_taken(&omitted->lifted, (size_t)count, PLATFORM_TIER_PERSISTENT);
     for (embed_i64 n = 0; n < count; n += 1)
     {
         row_push(&omitted->series, &series[n]);

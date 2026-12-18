@@ -23,7 +23,6 @@ extern const char *const ZETA_GRAM_PUBLISHED[16];
 typedef struct
 {
     DecimalPair t;   /**< The point. */
-    char *key;       /**< Its canonical text [OWNS]. */
     int has_index;   /**< Nonzero where the point has its Gram index. */
     embed_i64 index; /**< The Gram index. */
 } GramPoint;
@@ -40,21 +39,50 @@ typedef struct
 typedef void (*GramPhase)(const DecimalPair *point, embed_i32 places, embed_i64 n_sum, OriorExactInteger *one,
                           OriorExactInteger *two);
 
-/** @brief The Gram index decided at each point, and the cost of each decision. */
+/**
+ * @brief The Gram index decided at each point, and the cost of each decision.
+ *
+ * @note The points grow across the rounds of the run and last until gram_search_ended. They and their order
+ *       take the movable tier, and their old cells leave no holes. A round sorts the points it asks for once,
+ *       finds each in the order by halves, and merges the new ones into the order.
+ */
 typedef struct
 {
-    GramPhase phase;     /**< The two routes of theta at a point. */
-    DecimalPair start;   /**< The first point of the walk. */
-    DecimalPair step;    /**< The first step of the walk. */
-    GramPoint *points;   /**< The points [OWNS]. */
-    size_t count;        /**< How many. */
-    size_t capacity;     /**< How many the array holds. */
-    size_t *buckets;     /**< The hash table, each an index + 1, or 0 for an empty bucket [OWNS]. */
-    size_t bucket_count; /**< How many buckets, a power of two. */
-    embed_u64 asked;     /**< How many theta values the search asked for. */
-    embed_i32 deepest;   /**< The most places at a decided point. */
-    embed_i64 widest;    /**< The largest cut N at a decided point. */
+    GramPhase phase;      /**< The two routes of theta at a point. */
+    DecimalPair start;    /**< The first point of the walk. */
+    DecimalPair step;     /**< The first step of the walk. */
+    PlatformArray points; /**< Each point a GramPoint, in the order the rounds found them. */
+    PlatformArray order;  /**< The index of each point, in the order of its places and then its numerator. */
+    embed_u64 asked;      /**< How many theta values the search asked for. */
+    embed_i32 deepest;    /**< The most places at a decided point. */
+    embed_i64 widest;     /**< The largest cut N at a decided point. */
 } GramSearch;
+
+/**
+ * @brief An empty search, with its phase, its start and its first step.
+ *
+ * @param[out] search The search [BORROWS].
+ * @param[in]  phase  The two routes of theta at a point.
+ * @param[in]  start  The first point of the walk [BORROWS].
+ * @param[in]  step   The first step of the walk [BORROWS].
+ */
+void gram_search_begun(GramSearch *search, GramPhase phase, const DecimalPair *start, const DecimalPair *step);
+
+/**
+ * @brief Gives back the points and the order of a search.
+ *
+ * @param[in,out] search The search [BORROWS].
+ */
+void gram_search_ended(GramSearch *search);
+
+/**
+ * @brief The point at an index of the search.
+ *
+ * @param[in]  search The search [BORROWS].
+ * @param[in]  index  The index.
+ * @param[out] point  The point [BORROWS].
+ */
+void gram_point_read(const GramSearch *search, size_t index, GramPoint *point);
 
 /** @brief A bracket of one Gram point: [low, high] and the index n. */
 typedef struct
@@ -65,13 +93,14 @@ typedef struct
 } GramBracket;
 
 /**
- * @brief The index of a point in the search, with a new record where the point is new.
+ * @brief The index of each point of a round in the search, with a new record for each point that is new.
  *
- * @param[in,out] search The search [BORROWS].
- * @param[in]     t      The point [BORROWS].
- * @return               The index.
+ * @param[in,out] search  The search [BORROWS].
+ * @param[in]     asked   The points of the round, repeats allowed [BORROWS].
+ * @param[in]     count   How many.
+ * @param[out]    indices The index of each point, count of them [BORROWS].
  */
-size_t gram_intern(GramSearch *search, const DecimalPair *t);
+void gram_interned(GramSearch *search, const DecimalPair *asked, size_t count, size_t *indices);
 
 /**
  * @brief Decides the Gram index of each point, pass by pass, each pass reading the verdicts of the last.
