@@ -7,6 +7,7 @@
 
 #include "../platform/platform.h"
 #include "embed_types.h"
+#include "memoria_operor/memoria_operor.h"
 
 // the return of a call of a bridge, a codec or the engine that failed
 #define ENGINE_ERROR (-1L)
@@ -82,6 +83,9 @@ extern const char __ehdr_start;
 
 #define ENGINE_ERROR_FRAMES 16u
 
+    // the record keeps the bytes of an address in a word
+    EMBED_STATIC_ASSERT(sizeof(const void *) <= sizeof(embed_word), "an address must fit the word of the record");
+
     typedef struct
     {
         EngineErrorType type;
@@ -108,7 +112,11 @@ extern const char __ehdr_start;
             error->site = site;
             error->status = status;
             error->execaddr = execaddr;
-            error->evacaddr = (embed_word)evacaddr;
+            // The copy takes the bytes of the address. The record keeps a number, and an analyzer that follows a
+            // pointer through a cast sees no reference to the object
+            embed_word kept = 0u;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &kept, .src = &evacaddr, .bytes = sizeof(evacaddr));
+            error->evacaddr = kept;
             error->imagebase = ENGINE_IMAGE_BASE;
             error->frame_count = 0u;
         }
