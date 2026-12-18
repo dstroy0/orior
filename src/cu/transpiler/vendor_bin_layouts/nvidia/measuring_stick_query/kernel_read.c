@@ -344,13 +344,13 @@ static int msq_distinct_order(const void *left, const void *right)
         return (one->item.size < other->item.size) ? -1 : 1;
     }
     // a run is at max a container's code, which a size_t counts
-    const int bytes = (one->item.size == 0ULL)
-                          ? 0
-                          : EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->item.bytes, .other = other->item.bytes,
-                                       .bytes = (size_t)one->item.size);
-    if (bytes != 0)
+    const embed_iword bytes = (one->item.size == 0ULL)
+                                  ? 0L
+                                  : EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->item.bytes,
+                                               .other = other->item.bytes, .bytes = (size_t)one->item.size);
+    if (bytes != 0L)
     {
-        return bytes;
+        return (bytes < 0L) ? -1 : 1;
     }
     return (one->order < other->order) ? -1 : ((one->order > other->order) ? 1 : 0);
 }

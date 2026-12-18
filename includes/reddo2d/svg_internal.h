@@ -629,7 +629,7 @@ typedef struct
 // The image of the shape as a smooth pattern through `to_pixels`, and the box that it fills in the units of the shape
 // (svg_image.c). The caller gives the cell of the tile back, and a tile of NULL draws nothing. The answer is
 // REDDO2D_READ, or a refusal of the image as reddo2d_svg_painted gives it
-unsigned int svg_image_made(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels,
+unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels,
                             SvgPattern *pattern, float *box);
 // The pattern that the url names, with its tile painted, for the shape (svg_pattern.c). The caller gives the cell of
 // the tile back. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN where the url names no pattern, or a refusal

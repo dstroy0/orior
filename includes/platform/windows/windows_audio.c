@@ -8,6 +8,7 @@
 // The handles of COM live on the stack of the thread, from its start to its end. A wait of the event ends after
 // WINDOWS_AUDIO_WAIT_MS, and then the thread reads the word that stops it. An output that the system takes away ends
 // the thread, and the game goes on with no sound
+#if defined(_WIN32)
 #define COBJMACROS
 #include "../../audio/audio_device.h"
 #include <audioclient.h>
@@ -168,3 +169,4 @@ void audio_device_closed(const AudioDeviceCfg *args)
     platform_worker_joined(&device->worker);
     device->open = 0u;
 }
+#endif

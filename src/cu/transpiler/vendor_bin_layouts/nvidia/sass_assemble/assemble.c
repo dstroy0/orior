@@ -271,7 +271,8 @@ int sass_assemble(const SassMachine *machine, const char *text, unsigned long lo
                 }
                 return 0;
             }
-            if (((value % places[place].value.scale) != 0ULL) || ((counted >> places[place].value.bits) != 0ULL))
+            if (((value % places[place].value.scale) != 0ULL) ||
+                ((places[place].value.bits < 64u) && ((counted >> places[place].value.bits) != 0ULL)))
             {
                 {
                     VerbaLinea *const output_line = platform_line_out();

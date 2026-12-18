@@ -434,7 +434,7 @@ static void hc_inverse(long long *a, unsigned int nx, unsigned int ny, int smoot
     unsigned int shift = 1u;
     long long bit0 = 1LL << (log2n - 1u);
     long long bit1 = bit0 << 1;
-    long long bit2 = bit0 << 2;
+    const long long bit2 = bit0 << 2;
     long long mask0 = -bit0;
     long long mask1 = mask0 << 1;
     long long mask2 = mask0 << 2;
@@ -509,8 +509,7 @@ static void hc_inverse(long long *a, unsigned int nx, unsigned int ny, int smoot
                 hx = (hx >= 0LL) ? (hx - lowbit0) : (hx + lowbit0);
                 hy = (hy >= 0LL) ? (hy - lowbit0) : (hy + lowbit0);
                 const long long lowbit1 = (hc ^ hx ^ hy) & bit1;
-                h0 = (h0 >= 0LL) ? (h0 + lowbit0 - lowbit1)
-                                 : (h0 + ((lowbit0 == 0LL) ? lowbit1 : (lowbit0 - lowbit1)));
+                h0 = (h0 >= 0LL) ? (h0 + lowbit0 - lowbit1) : (h0 + ((lowbit0 == 0LL) ? lowbit1 : (lowbit0 - lowbit1)));
                 a[s10 + 1] = (h0 + hx + hy + hc) >> shift;
                 a[s10] = (h0 + hx - hy - hc) >> shift;
                 a[s00 + 1] = (h0 - hx + hy - hc) >> shift;
@@ -549,7 +548,6 @@ static void hc_inverse(long long *a, unsigned int nx, unsigned int ny, int smoot
                 a[s00] = a[s00] >> shift;
             }
         }
-        bit2 = bit1;
         bit1 = bit0;
         bit0 = bit0 >> 1;
         mask1 = mask0;
@@ -631,7 +629,6 @@ static void hc_plane_nybbles(const long long *a, unsigned int n, unsigned int nx
         if (j < ny)
         {
             b[k] = (unsigned char)(((a[s00] << 3) & b3) >> bit);
-            k += 1ULL;
         }
     }
 }
@@ -674,7 +671,6 @@ static void hc_reduce(unsigned char *a, unsigned int n, unsigned int nx, unsigne
         if (j < ny)
         {
             a[k] = (unsigned char)((a[s00] != 0u) << 3u);
-            k += 1ULL;
         }
     }
 }
@@ -706,8 +702,8 @@ static unsigned int hc_gather(const unsigned char *a, unsigned long long n, unsi
     return 0u;
 }
 
-static void hc_plane_direct(HcWriter *writer, const long long *a, unsigned int n, unsigned int nqx,
-                            unsigned int nqy, unsigned char *scratch, unsigned int bit)
+static void hc_plane_direct(HcWriter *writer, const long long *a, unsigned int n, unsigned int nqx, unsigned int nqy,
+                            unsigned char *scratch, unsigned int bit)
 {
     hc_bits(writer, 0u, 4u);
     hc_plane_nybbles(a, n, nqx, nqy, scratch, bit);
@@ -719,8 +715,8 @@ static void hc_plane_direct(HcWriter *writer, const long long *a, unsigned int n
 }
 
 // the bit planes of one quadrant a[nqx][nqy], row stride n, from the top plane down, each as a quadtree or direct
-static void hc_quadrant_encode(HcWriter *writer, const long long *a, unsigned int n, unsigned int nqx,
-                               unsigned int nqy, unsigned int nbitplanes, HcompressWork *work)
+static void hc_quadrant_encode(HcWriter *writer, const long long *a, unsigned int n, unsigned int nqx, unsigned int nqy,
+                               unsigned int nbitplanes, HcompressWork *work)
 {
     const unsigned int log2n = hc_log2_ceiling((nqx > nqy) ? nqx : nqy);
     const unsigned long long nqx2 = (nqx + 1u) / 2u;
@@ -773,8 +769,8 @@ static void hc_quadrant_encode(HcWriter *writer, const long long *a, unsigned in
     }
 }
 
-long long hcompress_encode(const int *values, unsigned int rows, unsigned int columns, int scale,
-                           HcompressWork *work, unsigned char *out, unsigned long long capacity)
+long long hcompress_encode(const int *values, unsigned int rows, unsigned int columns, int scale, HcompressWork *work,
+                           unsigned char *out, unsigned long long capacity)
 {
     const unsigned long long nel = (unsigned long long)rows * columns;
     if ((rows == 0u) || (columns == 0u) || (nel > work->pixels) || (nel > 0x7FFFFFFFULL))
@@ -855,8 +851,7 @@ long long hcompress_encode(const int *values, unsigned int rows, unsigned int co
     }
     hc_quadrant_encode(&writer, a, columns, nx2, ny2, nbitplanes[0], work);
     hc_quadrant_encode(&writer, a + ny2, columns, nx2, columns / 2u, nbitplanes[1], work);
-    hc_quadrant_encode(&writer, a + ((unsigned long long)columns * nx2), columns, rows / 2u, ny2, nbitplanes[1],
-                       work);
+    hc_quadrant_encode(&writer, a + ((unsigned long long)columns * nx2), columns, rows / 2u, ny2, nbitplanes[1], work);
     hc_quadrant_encode(&writer, a + ((unsigned long long)columns * nx2) + ny2, columns, rows / 2u, columns / 2u,
                        nbitplanes[2], work);
     hc_bits(&writer, 0u, 4u);
@@ -971,7 +966,6 @@ static void hc_insert_plane(const unsigned char *a, unsigned int nx, unsigned in
         if (j < ny)
         {
             b[s00] |= ((a[k] & 8u) != 0u) ? plane : 0LL;
-            k += 1ULL;
         }
     }
 }
@@ -1040,8 +1034,8 @@ static unsigned int hc_quadrant_decode(HcReader *reader, long long *a, unsigned 
     return (reader->short_read == 0u) ? 1u : 0u;
 }
 
-int hcompress_decode(const unsigned char *in, unsigned long long in_bytes, int smooth, HcompressWork *work,
-                     int *values, unsigned long long count, unsigned int *rows, unsigned int *columns, int *scale)
+int hcompress_decode(const unsigned char *in, unsigned long long in_bytes, int smooth, HcompressWork *work, int *values,
+                     unsigned long long count, unsigned int *rows, unsigned int *columns, int *scale)
 {
     HcReader reader = {in, in_bytes, 0ULL, 0u, 0u, 0u};
     if ((hc_read_byte(&reader) != HC_MAGIC_0) || (hc_read_byte(&reader) != HC_MAGIC_1))

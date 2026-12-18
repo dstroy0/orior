@@ -341,7 +341,7 @@ EMBED_INLINE int path_command(const PathCtx *args)
     {
         return 0;
     }
-    float values[7];
+    float values[7] = {0.0f};
     if (!EMBED_CALL(path_numbers, PathCtx, .read = read, .values = values, .count = s_counts[named - s_commands],
                     .command = upper))
     {
@@ -439,12 +439,14 @@ unsigned int vector_path_read(const VectorCfg *args)
     read.end = args->text + args->length;
     read.answer = VECTOR_READ;
     char command = '\0';
-    while (read.answer == VECTOR_READ)
+    unsigned int ended = 0u;
+    while ((read.answer == VECTOR_READ) && (ended == 0u))
     {
         const char next = EMBED_CALL(path_next, PathCtx, .read = &read);
-        if (next == '\0')
+        ended = next == '\0';
+        if (ended != 0u)
         {
-            break;
+            continue;
         }
         const unsigned int before = read.outline->points_count;
         // Explicit cast reads the byte as its code point

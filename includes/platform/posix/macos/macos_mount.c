@@ -16,7 +16,7 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
     return 0;
 }
 
-void platform_mount_woken(PlatformMount *mount)
+void platform_mount_woken(const PlatformMount *mount)
 {
     (void)mount;
 }

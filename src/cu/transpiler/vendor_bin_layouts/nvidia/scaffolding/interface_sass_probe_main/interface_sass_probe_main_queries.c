@@ -226,7 +226,7 @@ static int sass_questions_read(SassProbe *probe, const char *output)
 // The loop query alone, against the machine file at `path` and the cubins already in the folder of the probe. The
 // call asks the part how it loops, and does not learn the machine again. It writes the classification of the system
 // beside them
-int sass_loop_main(SassProbe *probe, const char *path)
+int sass_loop_main(const SassProbe *probe, const char *path)
 {
     if (!sass_machine_read(&s_sass_machine, path))
     {

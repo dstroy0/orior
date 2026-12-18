@@ -209,7 +209,7 @@ unsigned int reddo2d_svg_transform(const Reddo2dSvgValueCfg *args)
         {
             return REDDO2D_UNKNOWN;
         }
-        float numbers[REDDO2D_SVG_FUNCTION_NUMBERS];
+        float numbers[REDDO2D_SVG_FUNCTION_NUMBERS] = {0.0f};
         unsigned int count = 0u;
         // the numbers lie between the brackets
         const unsigned int answer =

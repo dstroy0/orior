@@ -371,9 +371,9 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
     {
         const Reddo2dObject *const parent = &game->objects[object->parent];
         const char *const sprite = (object->sprite[0] == '\0') ? parent->sprite : object->sprite;
-        const char *const mask = (object->mask[0] == '\0') ? parent->mask : object->mask;
+        const char *const mask_name = (object->mask[0] == '\0') ? parent->mask : object->mask;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->sprite, .src = sprite, .bytes = REDDO2D_CHAIN_BYTES);
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->mask, .src = mask, .bytes = REDDO2D_CHAIN_BYTES);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->mask, .src = mask_name, .bytes = REDDO2D_CHAIN_BYTES);
         object->variables = parent->variables;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->variable, .src = parent->variable,
                    .bytes = sizeof(object->variable));

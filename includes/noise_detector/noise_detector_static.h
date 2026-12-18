@@ -20,7 +20,8 @@ extern "C"
     // differences is at max 4 times their mean plus 32. Of those, the call marks the dimmest quarter by their mean over
     // the frames, rounded down. `ceiling` gets the highest mean that it keeps.
     //
-    // The work takes cells for the owner at `place`. 1, or 0 where the pool cannot hold the work or `quiet` is 1 past 65536 frames
+    // The work takes cells for the owner at `place`. 1, or 0 where the volume has no frame, the pool cannot hold the
+    // work, or `quiet` is 1 past 65536 frames
     int noise_static_mask(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
                           unsigned int quiet, unsigned char *mask, unsigned long long *ceiling, unsigned int place);
 

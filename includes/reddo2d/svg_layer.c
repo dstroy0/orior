@@ -162,8 +162,9 @@ static VectorTransform layer_box_map(const float *box)
 // Where `region` is not NULL, it clips to that box in the units of the target. Then each pixel of `pixels` takes its
 // share of what the run gives. The answer is REDDO2D_READ, REDDO2D_RANGE past REDDO2D_SVG_USES, REDDO2D_NO_CELL, or the
 // refusal of a paint inside
-static unsigned int layer_resource_applied(SvgPaint *paint, const SvgTarget *target, const Reddo2dSvgResource *resource,
-                                           VectorTransform content, const float *region, embed_u32 *pixels)
+static unsigned int layer_resource_applied(const SvgPaint *paint, const SvgTarget *target,
+                                           const Reddo2dSvgResource *resource, VectorTransform content,
+                                           const float *region, embed_u32 *pixels)
 {
     if (paint->nesting >= REDDO2D_SVG_USES)
     {

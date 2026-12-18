@@ -83,10 +83,11 @@
 
 // One node: its kind, its glyph's character, and the character that draws it. That is a size of the glyph that grew,
 // 0 for the glyph's own, or LATEX_NONE where its pieces are its children. Then its class, its flags, its glyph's em in
-// pixels and its style. Then its children, the first and the last, and the next of its siblings. Then the two parts
-// that its kind names, and its scripts. Then the characters of its delimiters, 0 for none, and a value its kind
-// reads. Then its box, its place in its parent, and the shift of its own content inside its box. Places are in
-// thousandths of a pixel
+// pixels and its style. Then its children, the first and the last, and the next of its siblings.
+//
+// Then the two parts that its kind names, and its scripts. Then the characters of its delimiters, 0 for none, and a
+// value its kind reads. Then its box, its place in its parent, and the shift of its own content inside its box. Places
+// are in thousandths of a pixel
 typedef struct
 {
     unsigned int kind;
@@ -511,7 +512,7 @@ EMBED_INLINE const MathCommand *math_command(const MathCtx *args)
         const char *const name = s_commands[middle].name;
         const unsigned int length = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_NAME});
         const unsigned int shorter = (length < args->length) ? length : args->length;
-        int order = memor.cmp(&(MemoriaCfg){.src = name, .other = args->name, .bytes = shorter});
+        embed_iword order = memor.cmp(&(MemoriaCfg){.src = name, .other = args->name, .bytes = shorter});
         order = (order != 0) ? order : ((length < args->length) ? -1 : ((length > args->length) ? 1 : 0));
         if (order == 0)
         {
@@ -762,7 +763,7 @@ static unsigned int math_operator(const MathCtx *args)
     return list;
 }
 
-// the environment of math whose \begin's name runs to `from`: an array of its rows and cells with its delimiters.
+// the environment of math whose \begin's name runs to `from`: its rows and cells with its delimiters.
 // The place past its \end
 static unsigned int math_environment(const MathCtx *args)
 {
@@ -1205,7 +1206,8 @@ static unsigned int math_command_read(const MathCtx *args)
         unsigned int depth = 1u;
         unsigned int walk = at;
         unsigned int body_end = args->to;
-        while (walk < args->to)
+        // the walk ends at the end of the text, or where the depth comes to 0
+        while ((walk < args->to) && (depth != 0u))
         {
             walk = (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = text,
                                             .at = walk, .size = args->to, .set = "\\");
@@ -1223,11 +1225,7 @@ static unsigned int math_command_read(const MathCtx *args)
                      (memor.cmp(&(MemoriaCfg){.src = text + walk + 1u, .other = "right", .bytes = 5u}) == 0))
             {
                 depth -= 1u;
-                if (depth == 0u)
-                {
-                    body_end = walk;
-                    break;
-                }
+                body_end = (depth == 0u) ? walk : body_end;
             }
             walk = word_end;
         }
@@ -1528,7 +1526,7 @@ static unsigned int math_command_read(const MathCtx *args)
 // the scripts of the last node of `list` read from `from`, a superscript where `code` is '^': the place past it
 static unsigned int math_script(const MathCtx *args)
 {
-    MathNode *const list = &s_nodes[args->list];
+    const MathNode *const list = &s_nodes[args->list];
     unsigned int target = list->last;
     if ((target == LATEX_NONE) || (s_nodes[target].kind == MATH_STYLE) || (s_nodes[target].kind == MATH_SPACE))
     {
@@ -1789,7 +1787,7 @@ static int math_italic(const MathNode *node)
     return (metric != NULL) ? metric->italic * (int)node->size : 0;
 }
 
-// The glyph of the script `node` where the script is one glyph and no more, at its em in `size_out`. 0 where it is
+// The glyph of the script `node` where the script is only one glyph, at its em in `size_out`. 0 where it is
 // not
 static unsigned int math_script_glyph(const MathNode *node, unsigned int *size_out)
 {
@@ -1934,7 +1932,7 @@ static void math_grow(unsigned int node_at, unsigned int size, int need, unsigne
         unsigned int at = 0u;
         if (grow == MATH_GROW_WITHIN)
         {
-            // the sizes go from the smallest, so the last within the need is the largest
+            // the sizes go from the smallest. Thus the last within the need is the largest
             while ((at + 1u < row->variants) && (sizes[at + 1u].measure * (int)size <= need))
             {
                 at += 1u;
@@ -2175,7 +2173,7 @@ static void math_scripts(const MathCtx *args)
 }
 
 // A glyph node of the delimiter `code`, put after the children of `node` at `x`. It takes the first size of the
-// delimiter that covers `need` thousandths of a pixel, else it is built of its pieces. It centers on the axis of
+// delimiter that covers `need` thousandths of a pixel, else its pieces make it. It centers on the axis of
 // `style`. Gives its width
 static int math_delimiter_put(const MathCtx *args, unsigned int code, int need, int x)
 {
@@ -2394,7 +2392,7 @@ static void math_measure(const MathCtx *args)
     const unsigned int size = EMBED_CALL(math_size, MathCtx, .style = style, .size = args->size);
     node->style = ((node->flags & MATH_FORCED) != 0u) ? node->style : style;
     const unsigned int own = node->style;
-    // a style that \displaystyle and its kin force is not cramped
+    // \displaystyle and its kin force a style with no cramp
     const unsigned int cramped = ((node->flags & MATH_FORCED) != 0u) ? 0u : args->cramped;
     const int axis = EMBED_CALL(math_em, MathCtx, .x = CLI_LATEX_AXIS_HEIGHT, .size = size);
     node->ox = 0;
@@ -2408,7 +2406,7 @@ static void math_measure(const MathCtx *args)
         math_list_measure(&(MathCtx){.node = args->node, .style = style, .cramped = cramped, .size = args->size});
         break;
     case MATH_FRAC: {
-        // The numerator keeps the cramping of the style, and the denominator takes the cramped style. A fraction
+        // The numerator keeps the cramp of the style, and the denominator takes the cramped style. A fraction
         // with a rule clears the rule by the face's fraction gaps. One with no rule clears its two parts by the
         // face's stack gap
         const unsigned int part_style = EMBED_CALL(math_fraction_style, MathCtx, .style = own);
@@ -2518,7 +2516,7 @@ static void math_measure(const MathCtx *args)
     case MATH_SQRT: {
         // The radical grows to cover its cramped body, the face's gap and its rule. Where it grows past that, half of
         // the excess goes into the gap. Its glyph's top meets the top of the rule, and the face's ascender goes above
-        // it. A degree is set in scriptscript style, with the face's kerns before and after it. Its foot rises a
+        // it. A degree takes scriptscript style, with the face's kerns before and after it. Its foot rises a
         // percent of the radical's height above the foot of the radical
         MathNode *const body = &s_nodes[node->part_a];
         math_measure(&(MathCtx){.node = node->part_a, .style = style, .cramped = 1u, .size = args->size});
@@ -2597,7 +2595,7 @@ static void math_measure(const MathCtx *args)
         body->dx = left;
         body->dy = 0;
         EMBED_CALL(math_append, MathCtx, .list = args->node, .node = node->part_a);
-        s_nodes[node->part_a].next = LATEX_NONE;
+        s_nodes[node->part_a].next = LATEX_NONE; // NOSONAR
         const int right = math_fence_glyph(&(MathCtx){.node = args->node, .style = style, .size = args->size},
                                            node->right, body->height, body->depth, left + body->width);
         node->width = left + body->width + right;

@@ -300,21 +300,21 @@ static long long entry_source_bytes(const EntrySource *source, unsigned char *ou
 }
 
 // The crystal's name of each source type (kcr.h), by EntrySourceType. A type that reads no file names none
-static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_FITS + 1] = {
-    0ULL,
-    KREP_PARENT_ZARR,
-    KREP_PARENT_TIFF,
-    KREP_PARENT_HDF5,
-    KREP_PARENT_NPY,
-    KREP_PARENT_NRRD,
-    KREP_PARENT_NIFTI,
-    KREP_PARENT_STACK,
-    KREP_PARENT_DICOM,
-    0ULL,
-    KREP_PARENT_PARQUET,
-    KREP_PARENT_FITS};
+static const unsigned long long ENTRY_SOURCE_PARENTS[ENTRY_SOURCE_FITS + 1] = {0ULL,
+                                                                               KREP_PARENT_ZARR,
+                                                                               KREP_PARENT_TIFF,
+                                                                               KREP_PARENT_HDF5,
+                                                                               KREP_PARENT_NPY,
+                                                                               KREP_PARENT_NRRD,
+                                                                               KREP_PARENT_NIFTI,
+                                                                               KREP_PARENT_STACK,
+                                                                               KREP_PARENT_DICOM,
+                                                                               0ULL,
+                                                                               KREP_PARENT_PARQUET,
+                                                                               KREP_PARENT_FITS};
 
-EMBED_STATIC_ASSERT(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX, "every axis of a source has its letter in the axes word");
+EMBED_STATIC_ASSERT(ENGINE_ARRAY_RANK <= KREP_PARENT_AXES_MAX,
+                    "every axis of a source has its letter in the axes word");
 
 unsigned int entry_parent_format(const char *path)
 {
@@ -337,8 +337,7 @@ static void entry_source_parent(const EntrySource *source, const char axes[ENGIN
     parent->channel = (channel_axis >= 0) ? channel : 0u;
 }
 
-long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4],
-                                   unsigned short **volume)
+long engine_source_read(const EngineSourceRequest *request, unsigned long long extent[4], unsigned short **volume)
 {
     if ((request == NULL) || (request->error == NULL))
     {
@@ -510,9 +509,8 @@ long engine_source_read(const EngineSourceRequest *request, unsigned long long e
                     for (unsigned long long column = 0ULL; column < extent[3]; column += 1ULL)
                     {
                         const unsigned long long where[4] = {time, depth, row, column};
-                        unsigned long long from = (channel_axis >= 0)
-                                                      ? ((unsigned long long)request->channel * stride[channel_axis])
-                                                      : 0ULL;
+                        unsigned long long from =
+                            (channel_axis >= 0) ? ((unsigned long long)request->channel * stride[channel_axis]) : 0ULL;
                         for (unsigned int target = 0u; target < 4u; target += 1u)
                         {
                             from += (placed[target] >= 0) ? (where[target] * stride[placed[target]]) : 0ULL;
@@ -680,8 +678,7 @@ int entry_parent_elements(const unsigned short *lanes, const EngineStream *strea
                         const unsigned long long word = (lane - plane_offset) & walk.mask;
                         outside += ((plane_offset == 0ULL) && (lane > walk.mask)) ? 1ULL : 0ULL;
                         unsigned char *const element =
-                            out + (entry_parent_place(&walk, time, depth, row, column) * walk.element_bytes) +
-                            word_at;
+                            out + (entry_parent_place(&walk, time, depth, row, column) * walk.element_bytes) + word_at;
                         element[0] = (unsigned char)(word & 0xFFULL);
                         if (walk.element_bytes != 1u)
                         {
@@ -758,8 +755,8 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     const unsigned long long pixels = count * KREP_PARENT_ELEMENT_BYTES(parent->element);
     // the read gave the series slice after slice in the order of the side's leaves, each slice as many bytes as the
     // next
-    if (!ENGINE_CHECK(entry_parent_bridged(parent, side) && (leaves != 0ULL) && ((pixels % leaves) == 0ULL), parent, error,
-                      ENGINE_ERROR_REQUEST))
+    if (!ENGINE_CHECK(entry_parent_bridged(parent, side) && (leaves != 0ULL) && ((pixels % leaves) == 0ULL), parent,
+                      error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -775,10 +772,11 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     for (unsigned long long leaf = 0ULL; ok && (leaf < leaves); leaf += 1ULL)
     {
         const unsigned char *const slice = elements + (leaf * slice_bytes);
-        const long long written =
-            (parent->format == KREP_PARENT_FITS)   ? fits_member_write(side, leaf, slice, slice_bytes, member, largest, error)
-            : (parent->format == KREP_PARENT_TIFF) ? tiff_member_write(side, leaf, slice, slice_bytes, member, largest, error)
-                                                   : dicom_member_write(side, leaf, slice, slice_bytes, member, largest, error);
+        const long long written = (parent->format == KREP_PARENT_FITS)
+                                      ? fits_member_write(side, leaf, slice, slice_bytes, member, largest, error)
+                                  : (parent->format == KREP_PARENT_TIFF)
+                                      ? tiff_member_write(side, leaf, slice, slice_bytes, member, largest, error)
+                                      : dicom_member_write(side, leaf, slice, slice_bytes, member, largest, error);
         ok = (written >= 0LL) &&
              ENGINE_CHECK(((unsigned long long)written == side->member_bytes[leaf]) &&
                               (zip_crc32(member, (unsigned long long)written) == side->member_crc[leaf]),
@@ -792,9 +790,8 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
 }
 
 const char *const ENTRY_SOURCE_SUFFIXES[ENTRY_SOURCE_SUFFIX_COUNT] = {
-    ".ome.zarr", ".zarr", ".n5",  ".ome.tiff", ".ome.tif", ".tiff",   ".tif", ".hdf5", ".h5",
-    ".ims",      ".npz",  ".npy", ".nhdr",     ".nrrd",    ".nii.gz", ".nii", ".hdr",  ".stack",
-    ".fits",     ".fit",  ".fts"};
+    ".ome.zarr", ".zarr", ".n5",   ".ome.tiff", ".ome.tif", ".tiff", ".tif",   ".hdf5", ".h5",  ".ims", ".npz",
+    ".npy",      ".nhdr", ".nrrd", ".nii.gz",   ".nii",     ".hdr",  ".stack", ".fits", ".fit", ".fts"};
 
 int engine_source_find(const char *source, const char *sample, char *out, size_t capacity)
 {
@@ -815,8 +812,7 @@ int engine_source_find(const char *source, const char *sample, char *out, size_t
     return 0;
 }
 
-long engine_source_lanes(const char *source, const char *sample, unsigned long long *lanes,
-                                    EngineError *error)
+long engine_source_lanes(const char *source, const char *sample, unsigned long long *lanes, EngineError *error)
 {
     // the code finds the sample's source as ingest finds it, and only describes it. It reads no voxel
     if ((error == NULL) || (lanes == NULL))
@@ -826,12 +822,19 @@ long engine_source_lanes(const char *source, const char *sample, unsigned long l
     *lanes = 0ULL;
     char path[ENTRY_PATH_CAPACITY];
     const int archived = (source != NULL) && entry_is_file(source);
-    VerbaLinea formed_line_8;
-    const int placed =
-        (source != NULL) && (sample != NULL) &&
-        (archived ? ((formed_line_8 = mmgr_line_over(path, sizeof(path)), mmgr_line_put(&formed_line_8, source),
-                      (void)mmgr_line_finish(&formed_line_8), (int)formed_line_8.at) > 0)
-                  : engine_source_find(source, sample, path, sizeof(path)));
+    int placed = 0;
+    if ((sample != NULL) && archived)
+    {
+        // an archive is its own path
+        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&path_line, source);
+        (void)mmgr_line_finish(&path_line);
+        placed = (int)path_line.at > 0;
+    }
+    else if ((source != NULL) && (sample != NULL))
+    {
+        placed = engine_source_find(source, sample, path, sizeof(path));
+    }
     EntrySource *const described =
         placed ? (EntrySource *)platform_cell_cleared(1u, sizeof(EntrySource), platform_place_g_program_owner,
                                                       PLATFORM_TIER_TEMPORARY)

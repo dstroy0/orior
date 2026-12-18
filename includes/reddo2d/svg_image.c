@@ -77,7 +77,7 @@ static unsigned int image_raster(const SvgPaint *paint, const Reddo2dSvgShape *s
     return answer;
 }
 
-unsigned int svg_image_made(SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels,
+unsigned int svg_image_made(const SvgPaint *paint, const Reddo2dSvgShape *shape, VectorTransform to_pixels,
                             SvgPattern *pattern, float *box)
 {
     pattern->tile = NULL;

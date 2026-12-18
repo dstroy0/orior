@@ -231,7 +231,7 @@ unsigned int reddo2d_play_texts(const Reddo2dPlayCfg *args)
 
 unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args)
 {
-    Reddo2dPlay *const play = args->play;
+    const Reddo2dPlay *const play = args->play;
     for (unsigned int image = 0u; image < play->drawn_count; image += 1u)
     {
         (void)EMBED_CALL(gui_compositor.image, GuiCompositorImageCfg, .compositor = args->compositor, .image = image,

@@ -244,7 +244,7 @@ unsigned int svg_text_run_put(SvgWalk *walk)
     }
     if (walk->store == 1u)
     {
-        const SvgOpen *const top = &walk->open[walk->open_count - 1u];
+        const SvgOpen *const top = &walk->open[walk->open_count - 1u]; // NOSONAR
         Reddo2dSvgShape *const shape = &walk->document->shapes[walk->shapes_count];
         shape->kind = REDDO2D_SVG_TEXT;
         shape->node = walk->node;

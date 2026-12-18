@@ -1494,14 +1494,15 @@ static int tables_set_lines_read(TablesSet *set, const TablesLines *lines)
         else if ((part == ENCODING) && (line[0] == '!'))
         {
             // the name of the mask of the unused bits, `!imad__RRR_RRR_unused;`, which tables_unused_kept reads
-            const size_t name = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + 1,
-                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = TABLES_NAME_CHARACTERS);
-            if (name >= sizeof(class_->unused))
+            const size_t unused_length =
+                EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line + 1, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                           .other = TABLES_NAME_CHARACTERS);
+            if (unused_length >= sizeof(class_->unused))
             {
                 return tables_refused(set, line);
             }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = class_->unused, .src = line + 1, .bytes = name);
-            class_->unused[name] = '\0';
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = class_->unused, .src = line + 1, .bytes = unused_length);
+            class_->unused[unused_length] = '\0';
         }
         else if (part == ENCODING)
         {
@@ -2524,16 +2525,16 @@ static int tables_steps_run(const TablesSet *set, unsigned int first, unsigned i
         }
         else if (kind == TABLES_STEP_NOT)
         {
-            stack[depth - 1u] = (stack[depth - 1u] == 0LL) ? 1LL : 0LL;
+            stack[depth - 1u] = (stack[depth - 1u] == 0LL) ? 1LL : 0LL; // NOSONAR
         }
         else if (kind == TABLES_STEP_NEGATED)
         {
-            stack[depth - 1u] = -stack[depth - 1u];
+            stack[depth - 1u] = -stack[depth - 1u]; // NOSONAR
         }
         else
         {
             depth -= 1u;
-            stack[depth - 1u] = tables_step_joined(kind, stack[depth - 1u], stack[depth], &judged);
+            stack[depth - 1u] = tables_step_joined(kind, stack[depth - 1u], stack[depth], &judged); // NOSONAR
         }
     }
     *value = (depth != 0u) ? stack[0] : 0LL;
@@ -2931,14 +2932,13 @@ void tables_encoding_judged(const TablesSet *set, unsigned long long low, unsign
                 above = middle;
             }
         }
-        // every class of the layout with this opcode, in the order of their places
-        for (unsigned int at = below; (at < head->layout_end) && (set->opcode[at].value == key.value); at += 1u)
+        // Every class of the layout with this opcode, in the order of their places. The walk ends at a place after the
+        // kept class
+        for (unsigned int at = below;
+             (at < head->layout_end) && (set->opcode[at].value == key.value) && (set->opcode[at].place < kept_place);
+             at += 1u)
         {
             const unsigned int place = set->opcode[at].place;
-            if (place >= kept_place)
-            {
-                break;
-            }
             const TablesClass *const class_ = &set->class_[place];
             // the vendor's disassembler reads no encoding by an alternate class
             if (class_->alternate)

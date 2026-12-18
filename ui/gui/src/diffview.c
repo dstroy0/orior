@@ -5,12 +5,12 @@
 // steps and options
 #include "diffview.h"
 
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/editor/document.h"
-#include "../../../includes/messages/messages.h"
 
 // A review comment of the view's file as the body sets it out. Its place in the CLI's table, and the right line where
 // it sits. Then whether no line holds its text. The draft is the comment CLI_COMMENTS_NONE
@@ -456,9 +456,12 @@ static const char *diffview_note_body(const DiffviewNote *note, unsigned long lo
     *done = 0;
     if (note->comment == CLI_COMMENTS_NONE)
     {
-        return EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &comment, .length_out = length)
-                   ? comment.body
-                   : "";
+        if (EMBED_CALL(cli_comments.draft, CliCommentsCfg, .comment_out = &comment, .length_out = length))
+        {
+            return comment.body;
+        }
+        *length = 0ULL;
+        return "";
     }
     if (!EMBED_CALL(cli_comments.at, CliCommentsCfg, .at = note->comment, .comment_out = &comment))
     {
@@ -477,9 +480,18 @@ static unsigned int diffview_note_rows(const DiffviewNote *note)
     int done = 0;
     const char *const body = diffview_note_body(note, &length, &done);
     unsigned int rows = 2u;
-    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+    unsigned long long at = 0ULL;
+    while (at < length)
     {
-        rows += (body[at] == '\n') ? 1u : 0u;
+        const char *const found =
+            (const char *)memor.chr(&(MemoriaCfg){.src = &body[at], .bytes = (size_t)(length - at), .val = '\n'});
+        if (found == NULL)
+        {
+            break;
+        }
+        rows += 1u;
+        // a newline found lies within the body, past `at`
+        at = (unsigned long long)(found - body) + 1ULL;
     }
     return rows;
 }

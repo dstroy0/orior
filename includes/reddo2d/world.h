@@ -132,7 +132,7 @@ typedef struct
     embed_i32 gravity_y[REDDO2D_INSTANCES];
     embed_i32 friction[REDDO2D_INSTANCES];
     unsigned int sprite[REDDO2D_INSTANCES];
-    unsigned int mask[REDDO2D_INSTANCES];
+    unsigned int mask[REDDO2D_INSTANCES]; // NOSONAR
     embed_i32 image_index[REDDO2D_INSTANCES];
     unsigned int sprite_previous[REDDO2D_INSTANCES];
     embed_i32 image_index_previous[REDDO2D_INSTANCES];

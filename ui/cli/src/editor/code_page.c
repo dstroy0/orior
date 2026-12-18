@@ -3,12 +3,12 @@
 // code_page.c: a code page read from the system's own file, once for the run, and bytes decoded through it. A Windows
 // page file gives a table for the first byte and a table for each lead byte. A charmap gives one line for each code,
 // and the call sorts the codes once and makes the blocks from them
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
-#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "archive_internal.h"
 #include "code_page.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "archive_internal.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // A page that the run keeps: the word that named it, and its blocks. The blocks are in a cell of the persistent tier,
 // as each listing of the zip reads them until the run ends
@@ -39,13 +39,15 @@ typedef struct
     const char *charmap;
 } CliCodePageName;
 
-static const CliCodePageName s_names[] = {
-    {"shift_jis", 932u, "SHIFT_JIS"},  {"sjis", 932u, "SHIFT_JIS"},       {"cp932", 932u, "WINDOWS-31J"},
-    {"windows-31j", 932u, "WINDOWS-31J"}, {"euc-jp", 20932u, "EUC-JP"},  {"gbk", 936u, "GBK"},
-    {"cp936", 936u, "GBK"},              {"gb2312", 936u, "GB2312"},      {"gb18030", 54936u, "GB18030"},
-    {"big5", 950u, "BIG5"},              {"cp950", 950u, "BIG5"},         {"euc-kr", 949u, "EUC-KR"},
-    {"cp949", 949u, "CP949"},            {"uhc", 949u, "CP949"},          {"koi8-r", 20866u, "KOI8-R"},
-    {"koi8-u", 21866u, "KOI8-U"},        {"latin1", 28591u, "ISO-8859-1"}, {"dos", 437u, "IBM437"}};
+static const CliCodePageName s_names[] = {{"shift_jis", 932u, "SHIFT_JIS"}, {"sjis", 932u, "SHIFT_JIS"},
+                                          {"cp932", 932u, "WINDOWS-31J"},   {"windows-31j", 932u, "WINDOWS-31J"},
+                                          {"euc-jp", 20932u, "EUC-JP"},     {"gbk", 936u, "GBK"},
+                                          {"cp936", 936u, "GBK"},           {"gb2312", 936u, "GB2312"},
+                                          {"gb18030", 54936u, "GB18030"},   {"big5", 950u, "BIG5"},
+                                          {"cp950", 950u, "BIG5"},          {"euc-kr", 949u, "EUC-KR"},
+                                          {"cp949", 949u, "CP949"},         {"uhc", 949u, "CP949"},
+                                          {"koi8-r", 20866u, "KOI8-R"},     {"koi8-u", 21866u, "KOI8-U"},
+                                          {"latin1", 28591u, "ISO-8859-1"}, {"dos", 437u, "IBM437"}};
 
 typedef struct
 {
@@ -189,8 +191,7 @@ EMBED_INLINE unsigned int *code_page_nls(const CodePageCtx *args)
     int inside = whole;
     for (unsigned int byte = 0u; inside && (lead != 0u) && (byte < CLI_CODE_PAGE_BLOCK); byte += 1u)
     {
-        const unsigned int offset =
-            EMBED_CALL(code_page_word, CodePageCtx, .bytes = args->bytes, .at = offsets + byte);
+        const unsigned int offset = EMBED_CALL(code_page_word, CodePageCtx, .bytes = args->bytes, .at = offsets + byte);
         leads += (offset != 0u) ? 1u : 0u;
         inside = (offset == 0u) || (((unsigned long long)offsets + offset + 256ULL) <= words);
     }
@@ -233,12 +234,14 @@ EMBED_INLINE unsigned int code_page_hex(const CodePageCtx *args)
 {
     unsigned int value = 0u;
     unsigned int count = 0u;
-    unsigned int digit = 0u;
-    while (((args->at + count) < args->size) &&
-           ((digit = EMBED_CALL(cli_text_byte.hex_digit, CliTextByteCfg,
-                                .byte = (char)args->bytes[args->at + count])) < 16u) &&
-           (count < 8u))
+    while (((args->at + count) < args->size) && (count < 8u))
     {
+        const unsigned int digit =
+            EMBED_CALL(cli_text_byte.hex_digit, CliTextByteCfg, .byte = (char)args->bytes[args->at + count]);
+        if (digit >= 16u)
+        {
+            break;
+        }
         value = (value << 4u) | digit;
         count += 1u;
     }
@@ -265,8 +268,8 @@ EMBED_INLINE int code_page_line(const CodePageLineCtx *args)
         return 0;
     }
     unsigned int character = 0u;
-    unsigned int at = 2u + EMBED_CALL(code_page_hex, CodePageCtx, .bytes = bytes, .size = size, .at = 2u,
-                                      .windows = &character);
+    unsigned int at =
+        2u + EMBED_CALL(code_page_hex, CodePageCtx, .bytes = bytes, .size = size, .at = 2u, .windows = &character);
     if ((at >= size) || (bytes[at] != '>'))
     {
         return 0;
@@ -332,10 +335,10 @@ static int code_page_code_order(const void *left, const void *right)
     const CliCodePageCode *const one = (const CliCodePageCode *)left;
     const CliCodePageCode *const other = (const CliCodePageCode *)right;
     const unsigned int shorter = (one->length < other->length) ? one->length : other->length;
-    const int bytes = memor.cmp(&(MemoriaCfg){.src = one->bytes, .other = other->bytes, .bytes = shorter});
-    if (bytes != 0)
+    const embed_iword bytes = memor.cmp(&(MemoriaCfg){.src = one->bytes, .other = other->bytes, .bytes = shorter});
+    if (bytes != 0L)
     {
-        return bytes;
+        return (bytes < 0L) ? -1 : 1;
     }
     return (one->length < other->length) ? -1 : ((one->length > other->length) ? 1 : 0);
 }
@@ -358,7 +361,8 @@ EMBED_INLINE unsigned long long code_page_codes(const CodePageCodesCtx *args)
     {
         const unsigned char *const end =
             memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = args->size - at});
-        const unsigned long long length = (end != NULL) ? (unsigned long long)(end - (args->text + at)) : (args->size - at);
+        const unsigned long long length =
+            (end != NULL) ? (unsigned long long)(end - (args->text + at)) : (args->size - at);
         const char *const line = (const char *)args->text + at;
         if (cellul.starts(&(CatenaFinitaCfg){.src = line, .other = "END CHARMAP", .cap = length}))
         {
@@ -434,20 +438,26 @@ EMBED_INLINE unsigned int *code_page_charmap_blocks(const CodePageCtx *args)
 EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
 {
     const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
-    const int gzipped = (name > 3ULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->path + name - 3ULL, .other = ".gz",
-                                                                      .cap = 4ULL});
+    const int gzipped =
+        (name > 3ULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->path + name - 3ULL, .other = ".gz", .cap = 4ULL});
     const unsigned char *text = args->bytes;
     unsigned long long size = args->size;
     unsigned char *unpacked = NULL;
     unsigned long long whole = 0ULL;
-    if (gzipped &&
-        ((args->size < 18ULL) ||
-         !EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = args->bytes,
-                     .size = args->size, .at = args->size - 4ULL, .width = 4u, .value = &whole,
-                     .err_msg = args->err_msg) ||
-         ((unpacked = g_platform_guard->temporary_buf_alloc(whole + 1ULL, g_cli_editor_owner)) == NULL) ||
-         !EMBED_CALL(cli_archive_bytes.gunzip, CliArchiveBytesCfg, .bytes = args->bytes, .size = args->size,
-                     .out = unpacked, .capacity = whole + 1ULL, .out_size = &size, .err_msg = args->err_msg)))
+    // a gzipped file's last 4 bytes hold its size, and the file holds at least 18 bytes
+    int unzipped = !gzipped;
+    if (gzipped && (args->size >= 18ULL) &&
+        EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = args->bytes,
+                   .size = args->size, .at = args->size - 4ULL, .width = 4u, .value = &whole, .err_msg = args->err_msg))
+    {
+        unpacked = g_platform_guard->temporary_buf_alloc(whole + 1ULL, g_cli_editor_owner);
+    }
+    if (unpacked != NULL)
+    {
+        unzipped = EMBED_CALL(cli_archive_bytes.gunzip, CliArchiveBytesCfg, .bytes = args->bytes, .size = args->size,
+                              .out = unpacked, .capacity = whole + 1ULL, .out_size = &size, .err_msg = args->err_msg);
+    }
+    if (!unzipped)
     {
         if (unpacked != NULL)
         {
@@ -548,8 +558,8 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
 {
     for (unsigned int at = 0u; at < s_page_count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = s_pages[at].word, .other = args->word, .cap = CLI_CODE_PAGE_WORD_MAX,
-                                         .ci = 1}))
+        if (cellul.eq(&(CatenaFinitaCfg){
+                .src = s_pages[at].word, .other = args->word, .cap = CLI_CODE_PAGE_WORD_MAX, .ci = 1}))
         {
             return at + 1u;
         }
@@ -587,13 +597,12 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
         return 0u;
     }
     const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
-    const int nls = (name > 4ULL) && cellul.eq(&(CatenaFinitaCfg){.src = path + name - 4ULL, .other = ".NLS",
-                                                                  .cap = 5ULL});
-    const unsigned int *const blocks =
-        nls ? EMBED_CALL(code_page_nls, CodePageCtx, .bytes = bytes, .size = size, .path = path,
-                         .err_msg = args->err_msg)
-            : EMBED_CALL(code_page_charmap, CodePageCtx, .bytes = bytes, .size = size, .path = path,
-                         .err_msg = args->err_msg);
+    const int nls =
+        (name > 4ULL) && cellul.eq(&(CatenaFinitaCfg){.src = path + name - 4ULL, .other = ".NLS", .cap = 5ULL});
+    const unsigned int *const blocks = nls ? EMBED_CALL(code_page_nls, CodePageCtx, .bytes = bytes, .size = size,
+                                                        .path = path, .err_msg = args->err_msg)
+                                           : EMBED_CALL(code_page_charmap, CodePageCtx, .bytes = bytes, .size = size,
+                                                        .path = path, .err_msg = args->err_msg);
     g_platform_guard->buf_release(bytes, g_cli_editor_owner);
     if (blocks == NULL)
     {

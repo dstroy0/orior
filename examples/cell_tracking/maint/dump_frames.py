@@ -38,8 +38,11 @@ def main():
         if not SAMPLE_NAME.fullmatch(name):
             sys.stderr.write("the sample %r names no file of its own\n" % name)
             return 1
-        stack_path = os.path.join(out, os.path.basename(name) + ".stack")
-        truth_path = os.path.join(out, os.path.basename(name) + ".truth")
+        stack_path = os.path.realpath(os.path.join(out, os.path.basename(name) + ".stack"))
+        truth_path = os.path.realpath(os.path.join(out, os.path.basename(name) + ".truth"))
+        if os.path.commonpath([out, stack_path, truth_path]) != out:
+            sys.stderr.write("the sample %r names a file outside %s\n" % (name, out))
+            return 1
         volume = exact.open_frames(args.root, args.split, name)
         depth, height, width = (int(value) for value in volume.shape[1:])
         count = min(args.frames, int(volume.shape[0]))

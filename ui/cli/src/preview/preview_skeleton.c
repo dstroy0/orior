@@ -102,7 +102,7 @@ static int skeleton_head_looked(void)
 // The play set from the head: the animation at the cursor's line from its first frame, and the items set out again
 static int skeleton_replayed(CliPreviewItems *items)
 {
-    PreviewSkeleton *const state = &g_preview_skeleton;
+    const PreviewSkeleton *const state = &g_preview_skeleton;
     skeleton_played(skeleton_span_at(state->line));
     return preview_skeleton_items_built(items);
 }

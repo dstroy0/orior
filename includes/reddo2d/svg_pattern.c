@@ -136,7 +136,7 @@ static unsigned int pattern_content_mapped(const SvgPatternCtx *args, const Patt
 static unsigned int pattern_tile_painted(const SvgPatternCtx *args, const Reddo2dSvgResource *resource,
                                          unsigned int width, unsigned int height, VectorTransform transform)
 {
-    SvgPaint *const paint = args->paint;
+    const SvgPaint *const paint = args->paint;
     if (paint->nesting >= REDDO2D_SVG_USES)
     {
         return REDDO2D_RANGE;

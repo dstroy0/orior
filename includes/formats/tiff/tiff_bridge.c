@@ -302,9 +302,8 @@ static int tiff_packed_encode(TiffFile *file, const TiffPage *page, const TiffSc
         unsigned int held_bits = 0u;
         for (unsigned long long sample = 0ULL; sample < page->chunk_width; sample += 1ULL)
         {
-            const unsigned int value =
-                (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &source[sample * 2ULL],
-                                         .width = MMGR_ENDIAN_16);
+            const unsigned int value = (unsigned int)EMBED_CALL(parva_extremitas.rd, EndianCfg,
+                                                                .src = &source[sample * 2ULL], .width = MMGR_ENDIAN_16);
             held = (held << bits) | (value & ((1u << bits) - 1u));
             held_bits += bits;
             while (held_bits >= 8u)
@@ -318,8 +317,8 @@ static int tiff_packed_encode(TiffFile *file, const TiffPage *page, const TiffSc
         if (held_bits > 0u)
         {
             const unsigned int spare_bits = (spare_rows != 0ULL) ? spare[row] : 0u;
-            line[put] = (unsigned char)(((held << (8u - held_bits)) | (spare_bits & ((1u << (8u - held_bits)) - 1u))) &
-                                        0xFFu);
+            line[put] =
+                (unsigned char)(((held << (8u - held_bits)) | (spare_bits & ((1u << (8u - held_bits)) - 1u))) & 0xFFu);
         }
     }
     const unsigned long long past = extra - at - spare_rows;
@@ -510,8 +509,8 @@ int tiff_deflate_searched(const TiffPage *page, const unsigned char *inflated, u
     TiffScratch scratch;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &scratch, .bytes = sizeof(scratch), .val = 0);
     // Explicit casts let the scratch name the stream and its bytes, which the search reads and never writes
-    scratch.packed = (unsigned char *)packed;
-    scratch.inflated = (unsigned char *)inflated;
+    scratch.packed = (unsigned char *)packed;     // NOSONAR
+    scratch.inflated = (unsigned char *)inflated; // NOSONAR
     scratch.deflate_recipe = *hint;
     const long long written = tiff_deflate_matched(&scratch, (inflated_bytes / element_bytes) * element_bytes, bytes);
     *recipe = scratch.deflate_recipe;
@@ -535,8 +534,7 @@ int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     }
     if (scratch->holes.element == 0ULL)
     {
-        platform_array_begun(&scratch->holes, sizeof(TiffHole), platform_place_g_program_owner,
-                             PLATFORM_TIER_MOVABLE);
+        platform_array_begun(&scratch->holes, sizeof(TiffHole), platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     }
     const TiffHole hole = {offset, bytes, 0ULL};
     if (!platform_array_appended(&scratch->holes, &hole))
@@ -574,8 +572,8 @@ int tiff_chunk_record(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     const long long recipe = ljpeg_record(&request, scratch->chunk, data_bytes, &file->rules, &reason);
     if (recipe < 0LL)
     {
-        return tiff_fail_named(file, "a lossless JPEG chunk gives no recipe:",
-                               (reason != NULL) ? reason : "no reason given");
+        return tiff_fail_named(file,
+                               "a lossless JPEG chunk gives no recipe:", (reason != NULL) ? reason : "no reason given");
     }
     tiff_part_number(file, scratch, (unsigned long long)recipe);
     return tiff_part_put(file, scratch, scratch->recipe, (unsigned long long)recipe);
@@ -658,8 +656,8 @@ int tiff_chunk_encode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     const long long written = ljpeg_replay(&request, scratch->chunk, data_bytes, &reason);
     if (written < 0LL)
     {
-        return tiff_fail_named(file, "a lossless JPEG chunk does not replay:",
-                               (reason != NULL) ? reason : "no reason given");
+        return tiff_fail_named(file,
+                               "a lossless JPEG chunk does not replay:", (reason != NULL) ? reason : "no reason given");
     }
     return ((unsigned long long)written == bytes)
                ? (file->reason == NULL)
@@ -785,9 +783,8 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     TiffHole *const merge = (TiffHole *)platform_cell_taken((size_t)((count + 1ULL) * sizeof(TiffHole)),
                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned char *const table =
-        (unsigned char *)platform_cell_taken((size_t)(((2ULL * count) + 1ULL) * TIFF_NUMBER_BYTES),
-                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const table = (unsigned char *)platform_cell_taken(
+        (size_t)(((2ULL * count) + 1ULL) * TIFF_NUMBER_BYTES), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long table_bytes = 0ULL;
     unsigned long long held = 0ULL;
     if ((sorted == NULL) || (merge == NULL) || (table == NULL))
@@ -821,41 +818,37 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
     const unsigned long long name_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
     // chunks that share bytes give no table, and the file keeps no side bytes
+    int taken = 0;
     if ((file->reason == NULL) && (table_bytes > 0ULL))
     {
         // the side is a local of the ingest, which gives it back before its call returns: cells of the temporary tier
-        side->pixel_at = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-        side->pixel_stored = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
-                                                                         platform_place_g_program_owner,
-                                                                         PLATFORM_TIER_TEMPORARY);
-        side->byte_start = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+        side->pixel_at = (unsigned long long *)platform_cell_cleared(
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        side->pixel_stored = (unsigned long long *)platform_cell_cleared(
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        side->byte_start = (unsigned long long *)platform_cell_cleared(
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         side->bytes = (unsigned char *)(((unsigned long long)(size_t)total == total)
                                             ? platform_cell_taken((size_t)total + 1u, platform_place_g_program_owner,
                                                                   PLATFORM_TIER_TEMPORARY)
                                             : NULL);
-        side->name_start = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+        side->name_start = (unsigned long long *)platform_cell_cleared(
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         side->names = (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner,
                                                   PLATFORM_TIER_TEMPORARY);
-        side->member_crc = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
-        side->member_bytes = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
-                                                                         platform_place_g_program_owner,
-                                                                         PLATFORM_TIER_TEMPORARY);
-        if ((side->pixel_at == NULL) || (side->pixel_stored == NULL) || (side->byte_start == NULL) ||
-            (side->bytes == NULL) || (side->name_start == NULL) || (side->names == NULL) ||
-            (side->member_crc == NULL) || (side->member_bytes == NULL))
+        side->member_crc = (unsigned long long *)platform_cell_cleared(
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        side->member_bytes = (unsigned long long *)platform_cell_cleared(
+            2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        taken = (side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
+                (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
+                (side->member_crc != NULL) && (side->member_bytes != NULL);
+        if (!taken)
         {
             tiff_fail(file, "out of memory");
         }
     }
-    if ((file->reason != NULL) || (table_bytes == 0ULL))
+    if (!taken)
     {
         platform_cell_released(sorted, platform_place_g_program_owner);
         platform_cell_released(table, platform_place_g_program_owner);
@@ -891,11 +884,10 @@ int tiff_side_fill(TiffFile *file, TiffScratch *scratch, const char *name, const
                 hole += 1ULL;
             }
             const unsigned int inside = (hole < count) && (sorted[hole].offset <= position);
-            const unsigned long long run_end =
-                inside ? (sorted[hole].offset + sorted[hole].bytes)
-                       : ((hole < count) ? sorted[hole].offset : file->file_bytes);
-            const unsigned long long run = ((run_end - position) < (block - within)) ? (run_end - position)
-                                                                                      : (block - within);
+            const unsigned long long run_end = inside ? (sorted[hole].offset + sorted[hole].bytes)
+                                                      : ((hole < count) ? sorted[hole].offset : file->file_bytes);
+            const unsigned long long run =
+                ((run_end - position) < (block - within)) ? (run_end - position) : (block - within);
             if (!inside)
             {
                 EMBED_CALL(memor.cpy, MemoriaCfg, .dst = side->bytes + out_at, .src = scratch->packed + within,

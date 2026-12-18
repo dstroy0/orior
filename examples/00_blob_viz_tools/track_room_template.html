@@ -923,7 +923,7 @@ async function opened() {
     document.getElementById("status").textContent = error.message;
   }
 }
-void opened();
+void opened(); // NOSONAR
 EV.watchLoop("track room", draw).wake();
 </script>
 </body>

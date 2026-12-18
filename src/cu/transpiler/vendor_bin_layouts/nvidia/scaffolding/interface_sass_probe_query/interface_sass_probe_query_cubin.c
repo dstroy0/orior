@@ -258,7 +258,7 @@ static double sass_prefer_time(const SassProbe *probe, const SassMachine *machin
 // both must answer what the question specifies, or they are not two codings of one thing. Then the call times both,
 // and the preference of the part is the difference. The return is how many the call queried, and how many gave a
 // reading
-unsigned int sass_cubin_prefers(SassProbe *probe, const SassMachine *machine, unsigned int *queried)
+unsigned int sass_cubin_prefers(const SassProbe *probe, const SassMachine *machine, unsigned int *queried)
 {
     static const SassPrefer s_prefers[] = {
         // A move has two codings on this part, one on each pipe. The compiler writes that of the FMA pipe where the

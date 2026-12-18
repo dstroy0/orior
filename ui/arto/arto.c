@@ -660,9 +660,9 @@ static int arto_mount_listed(void *context, const char *name, unsigned long long
     }
     const unsigned long long blocks = (bytes + ARTO_MOUNT_BLOCK - 1ULL) / ARTO_MOUNT_BLOCK;
     // the mount serves the file's blocks until it ends, and no call holds that life: the persistent tier
-    embed_atomic_u32 *const filled = (embed_atomic_u32 *)platform_cell_cleared(
-        (size_t)((blocks != 0ULL) ? blocks : 1ULL), sizeof(embed_atomic_u32), platform_place_g_program_owner,
-        PLATFORM_TIER_PERSISTENT);
+    embed_atomic_u32 *const filled =
+        (embed_atomic_u32 *)platform_cell_cleared((size_t)((blocks != 0ULL) ? blocks : 1ULL), sizeof(embed_atomic_u32),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((filled == NULL) || ((ctx->names_used + length) > ctx->names_capacity))
     {
         platform_cell_released(filled, platform_place_g_program_owner);
@@ -842,7 +842,7 @@ static int arto_mount_opened(void *context, unsigned long long index)
 static long long arto_mount_read(void *context, unsigned long long index, unsigned long long at, unsigned char *out,
                                  unsigned long long count)
 {
-    ArtoMountCtx *const ctx = (ArtoMountCtx *)context;
+    const ArtoMountCtx *const ctx = (const ArtoMountCtx *)context;
     const EmbedAtomicU32LoadCfg seen = {&ctx->crystals[ctx->held[index].crystal].state};
     const unsigned int state = embed_atomic_u32_load(&seen);
     if (state == ARTO_CRYSTAL_FAILED)
@@ -895,12 +895,11 @@ static int arto_mount_tree(ArtoMountCtx *ctx)
         {
             counted = ctx->file_count;
             // the mount serves the tree until it ends, and no call holds that life: the persistent tier
-            ctx->files = (PlatformMountFile *)platform_cell_cleared((size_t)counted + 1u, sizeof(PlatformMountFile),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_PERSISTENT);
-            ctx->held = (ArtoMountFile *)platform_cell_cleared((size_t)counted + 1u, sizeof(ArtoMountFile),
-                                                               platform_place_g_program_owner,
-                                                               PLATFORM_TIER_PERSISTENT);
+            ctx->files =
+                (PlatformMountFile *)platform_cell_cleared((size_t)counted + 1u, sizeof(PlatformMountFile),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+            ctx->held = (ArtoMountFile *)platform_cell_cleared(
+                (size_t)counted + 1u, sizeof(ArtoMountFile), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
             ctx->names = (char *)platform_cell_taken((size_t)ctx->names_capacity + 1u, platform_place_g_program_owner,
                                                      PLATFORM_TIER_PERSISTENT);
             if ((ctx->files == NULL) || (ctx->held == NULL) || (ctx->names == NULL))

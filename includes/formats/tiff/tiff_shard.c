@@ -380,8 +380,8 @@ static int tiff_chunk_decoded(void *context, unsigned long long item)
     const unsigned long long bytes = batch->packed_at[item + 1u] - at;
     const EngineBytesRequest request = {&batch->packed[at], bytes, job->chunk, batch->capacity};
     const long long produced = batch->decoder(&request);
-    job->decoded = (unsigned char)((produced >= 0LL) &&
-                                   ((unsigned long long)produced >= (job->place.rows * page->chunk_width * element_bytes)));
+    job->decoded = (unsigned char)((produced >= 0LL) && ((unsigned long long)produced >=
+                                                         (job->place.rows * page->chunk_width * element_bytes)));
     job->produced = (job->decoded != 0u) ? (unsigned long long)produced : 0ULL;
     job->known = (unsigned char)((job->decoded != 0u) && (batch->search != 0u) &&
                                  tiff_deflate_searched(page, job->chunk, job->produced, &batch->packed[at], bytes,
@@ -418,9 +418,9 @@ static unsigned char *tiff_batch_taken(TiffFile *file, const unsigned long long 
         {
             batch->packed_at[item + 1u] = batch->packed_at[item] + counts[batch->jobs[item].place.index];
         }
-        cell = (unsigned char *)platform_cell_taken(
-            (size_t)((*count * batch->capacity) + batch->packed_at[*count]) + 1u, platform_place_g_program_owner,
-            PLATFORM_TIER_TEMPORARY);
+        cell =
+            (unsigned char *)platform_cell_taken((size_t)((*count * batch->capacity) + batch->packed_at[*count]) + 1u,
+                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         *count = (cell != NULL) ? *count : (*count / 2ULL);
     }
     unsigned char *const packed = (cell != NULL) ? &cell[*count * batch->capacity] : NULL;
@@ -476,7 +476,8 @@ static int tiff_chunk_scanned(TiffFile *file, TiffShardState *read, const TiffPa
     if (done && tiff_reserve(file, &read->scratch.chunk, &read->scratch.chunk_capacity,
                              page->chunk_width * page->chunk_height * element_bytes))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->scratch.chunk, .src = job->chunk, .bytes = (size_t)job->produced);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read->scratch.chunk, .src = job->chunk,
+                   .bytes = (size_t)job->produced);
         read->scratch.chunk_bytes = job->produced;
     }
     if ((file->reason != NULL) ||
@@ -699,7 +700,7 @@ long tiff_shard_side(const TiffShardRequest *request)
     return TIFF_CHECK(file->reason == NULL, request->path, error, ENGINE_ERROR_REQUEST) ? 0L : -1L;
 }
 
-long tiff_grid_cut(EngineSideBytes *side, unsigned long long tile_side, EngineError *error)
+long tiff_grid_cut(const EngineSideBytes *side, unsigned long long tile_side, EngineError *error)
 {
     TiffRecord record;
     if ((error == NULL) || !TIFF_CHECK(tiff_record_read(side, 0ULL, &record), side, error, ENGINE_ERROR_REQUEST))
@@ -895,9 +896,8 @@ static int tiff_writer_grid(TiffShardWriter *writer, const TiffRecord *record)
     // the ingest gives the state back before its call returns: cells of the temporary tier
     state->tile_kinds = (unsigned char *)platform_cell_cleared((size_t)tiles + 1u, 1u, platform_place_g_program_owner,
                                                                PLATFORM_TIER_TEMPORARY);
-    state->tile_values = (unsigned char *)platform_cell_cleared((size_t)(tiles * record->element_bytes) + 1u, 1u,
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_TEMPORARY);
+    state->tile_values = (unsigned char *)platform_cell_cleared(
+        (size_t)(tiles * record->element_bytes) + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((state->tile_kinds == NULL) || (state->tile_values == NULL))
     {
         return tiff_fail(file, "out of memory");
@@ -926,10 +926,10 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
     TiffRecord record;
     const unsigned int read = (side != NULL) && (side->leaves == 1ULL) && tiff_record_read(side, 0ULL, &record);
     // the ingest begins and ends the writer within its call: a cell of the temporary tier
-    TiffShardState *const state = read ? (TiffShardState *)platform_cell_cleared(1u, sizeof(TiffShardState),
-                                                                                 platform_place_g_program_owner,
-                                                                                 PLATFORM_TIER_TEMPORARY)
-                                       : NULL;
+    TiffShardState *const state =
+        read ? (TiffShardState *)platform_cell_cleared(1u, sizeof(TiffShardState), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY)
+             : NULL;
     if (!TIFF_CHECK(state != NULL, side, error, read ? ENGINE_ERROR_RESOURCE : ENGINE_ERROR_REQUEST))
     {
         return -1L;
@@ -964,9 +964,8 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
         const unsigned long long chunks = record.chunks;
         state->pieces = (TiffPiece *)platform_cell_cleared((size_t)state->hole_count + 1u, sizeof(TiffPiece),
                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-        state->part_at = (unsigned long long *)platform_cell_cleared((size_t)chunks + 1u, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+        state->part_at = (unsigned long long *)platform_cell_cleared(
+            (size_t)chunks + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if ((file->reason == NULL) && ((state->pieces == NULL) || (state->part_at == NULL)))
         {
             tiff_fail(file, "out of memory");
@@ -1149,7 +1148,7 @@ static unsigned long long tiff_chunks_batched(TiffShardWriter *writer, const Tif
                                               unsigned long long count, TiffEncodeBatch *batch)
 {
     TiffShardState *const state = writer->state;
-    TiffFile *const file = &state->file;
+    const TiffFile *const file = &state->file;
     const TiffPage *const page = walk->page;
     const unsigned long long per_page = page->chunks_across * page->chunks_down;
     const unsigned long long capacity = page->chunk_width * page->chunk_height * page->element_bytes;
@@ -1195,9 +1194,8 @@ static unsigned long long tiff_chunks_batched(TiffShardWriter *writer, const Tif
     {
         const TiffChunkJob *const job = &batch->jobs[item];
         const unsigned long long index = job->place.index;
-        (void)((job->done != 0u)
-                   ? tiff_piece_put(writer, walk->offsets[index], job->out, walk->counts[index], job->crc)
-                   : tiff_chunk_written(writer, walk, &job->place, 0u));
+        (void)((job->done != 0u) ? tiff_piece_put(writer, walk->offsets[index], job->out, walk->counts[index], job->crc)
+                                 : tiff_chunk_written(writer, walk, &job->place, 0u));
     }
     platform_cell_released(cell, platform_place_g_program_owner);
     return count;
@@ -1219,8 +1217,7 @@ static int tiff_tile_written(TiffShardWriter *writer, unsigned long long plane, 
     TiffTileWalk walk = {&page, offsets, counts, elements, NULL, plane, 0ULL, 0ULL, 0ULL, 0ULL};
     tiff_tile_place(grid, tile, &walk.row, &walk.column, &walk.rows, &walk.columns);
     walk.value = &grid->values[tile * page.element_bytes];
-    const unsigned long long chunks =
-        (file->reason == NULL) ? tiff_tile_chunks(&page, walk.rows, walk.columns) : 0ULL;
+    const unsigned long long chunks = (file->reason == NULL) ? tiff_tile_chunks(&page, walk.rows, walk.columns) : 0ULL;
     const unsigned int deflated = (page.compression == 8ULL) || (page.compression == 32946ULL);
     const unsigned int batched = deflated && (state->each != NULL) && (chunks > 1ULL);
     const unsigned int processors = platform_processors();
@@ -1267,7 +1264,7 @@ long tiff_shard_tile(TiffShardWriter *writer, const unsigned char *elements, uns
     {
         return -1L;
     }
-    TiffFile *const file = &writer->state->file;
+    const TiffFile *const file = &writer->state->file;
     for (unsigned long long plane = 0ULL; (file->reason == NULL) && (plane < grid->outer); plane += 1ULL)
     {
         tiff_tile_written(writer, plane, elements);
@@ -1312,22 +1309,22 @@ static int tiff_derived_written(TiffShardWriter *writer)
             unsigned long long columns = 0ULL;
             tiff_chunk_inside(&page, index, &rows, &columns);
             const unsigned long long bytes = counts[index];
-            if (!tiff_derived_fill(file, derived, &page, &state->scratch, index, rows, columns) ||
-                !tiff_reserve(file, &state->out, &state->out_capacity, bytes + 1ULL) ||
-                !tiff_chunk_encode(file, &page, &state->scratch, state->out, bytes, rows, columns))
-            {
-                break;
-            }
-            if (state->piece_count >= state->piece_capacity)
+            // A call that fails sets file->reason. Thus the conditions of both loops end the walk after it
+            const int encoded = tiff_derived_fill(file, derived, &page, &state->scratch, index, rows, columns) &&
+                                tiff_reserve(file, &state->out, &state->out_capacity, bytes + 1ULL) &&
+                                tiff_chunk_encode(file, &page, &state->scratch, state->out, bytes, rows, columns);
+            if (encoded && (state->piece_count >= state->piece_capacity))
             {
                 tiff_fail(file, "the derived pages write more chunks than the file holds");
-                break;
             }
-            state->pieces[state->piece_count] = (TiffPiece){offsets[index], bytes, zip_crc32(state->out, bytes)};
-            state->piece_count += 1ULL;
-            if ((writer->sink != NULL) && !writer->sink(writer->context, offsets[index], state->out, bytes))
+            else if (encoded)
             {
-                tiff_fail(file, "the sink refused a chunk");
+                state->pieces[state->piece_count] = (TiffPiece){offsets[index], bytes, zip_crc32(state->out, bytes)};
+                state->piece_count += 1ULL;
+                if ((writer->sink != NULL) && !writer->sink(writer->context, offsets[index], state->out, bytes))
+                {
+                    tiff_fail(file, "the sink refused a chunk");
+                }
             }
         }
         platform_cell_released(offsets, platform_place_g_program_owner);
@@ -1391,24 +1388,25 @@ long long tiff_shard_ended(TiffShardWriter *writer, EngineError *error)
         const unsigned long long held = last ? state->held : state->holes[hole].held_before;
         const unsigned char *const gap = state->kept + (at - held);
         crc = zip_crc32_continue(crc, gap, gap_end - at);
+        // A failure sets file->reason, and the last hole ends the count. Thus the loop condition ends the walk
         if ((writer->sink != NULL) && (gap_end > at) && !writer->sink(writer->context, at, gap, gap_end - at))
         {
             tiff_fail(file, "the sink refused the bytes outside the chunks");
-            break;
         }
-        if (last)
+        else if (last)
         {
             at = whole;
-            break;
         }
-        const TiffPiece *const piece = &state->pieces[hole];
-        if ((piece->offset != state->holes[hole].offset) || (piece->bytes != state->holes[hole].bytes))
+        else if ((state->pieces[hole].offset != state->holes[hole].offset) ||
+                 (state->pieces[hole].bytes != state->holes[hole].bytes))
         {
             tiff_fail(file, "a chunk the tiles wrote is not the hole its place names");
-            break;
         }
-        crc = zip_crc32_combined(crc, piece->crc, piece->bytes);
-        at = piece->offset + piece->bytes;
+        else
+        {
+            crc = zip_crc32_combined(crc, state->pieces[hole].crc, state->pieces[hole].bytes);
+            at = state->pieces[hole].offset + state->pieces[hole].bytes;
+        }
     }
     if ((file->reason == NULL) && ((at != whole) || (crc != writer->side->member_crc[0])))
     {

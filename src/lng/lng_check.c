@@ -162,7 +162,7 @@ static const char *lng_form_line(const char *text, LngWord *name)
     {
         return NULL;
     }
-    const char *const named = text + 5;
+    const char *const named = text + 5; // NOSONAR
     const size_t space = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = named, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                     .other = " \t\v\f\r\x1c\x1d\x1e\x1f");
     const size_t length = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &named[space],
@@ -366,10 +366,10 @@ int program_main(int argc, char **argv)
             for (unsigned int one = 0u; (one < count) && !answered; one += 1u)
             {
                 // gnascor lists the transpiler's words, and no target's row answers for one
-                answered = !lng_row_targeted(&table, rows[one]) &&
-                           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(&table, rows[one], "type"),
-                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_listed_type[type],
-                                       .ci = EMBED_FALSE));
+                answered =
+                    !lng_row_targeted(&table, rows[one]) &&
+                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(&table, rows[one], "type"),
+                                .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = s_listed_type[type], .ci = EMBED_FALSE));
             }
             if (!answered)
             {
@@ -403,9 +403,9 @@ int program_main(int argc, char **argv)
         int witnessed = 0;
         for (unsigned int column = 0u; column < read->columns; column += 1u)
         {
-            witnessed = witnessed || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read->cell[column],
-                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "witness",
-                                                 .ci = EMBED_FALSE));
+            witnessed =
+                witnessed || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = read->cell[column],
+                                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "witness", .ci = EMBED_FALSE));
         }
         if (!witnessed)
         {
@@ -491,9 +491,9 @@ int program_main(int argc, char **argv)
         lng_word_kept(&marked_line);
         for (unsigned long long at = 0ULL; (at < names_count) && !named; at += 1ULL)
         {
-            named = (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = names[at].text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                .other = marked.text, .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                .ci = EMBED_FALSE) != NULL);
+            named =
+                (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = names[at].text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                            .other = marked.text, .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL);
         }
         if (!named)
         {

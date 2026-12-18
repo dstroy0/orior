@@ -25,7 +25,7 @@ void sass_form_print(const char *name, const SassListing *form, const SassListin
 int sass_fields(const SassProbe *probe, const SassOperation *operation);
 int sass_cubin_same(const SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same);
 int sass_lane_written(const SassProbe *probe);
-int sass_loop_main(SassProbe *probe, const char *path);
+int sass_loop_main(const SassProbe *probe, const char *path);
 int sass_questions_compile(SassProbe *probe);
 int sass_queries_main(SassProbe *probe, const char *path);
 

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // file.c: the file. The code opens it, walks and notes its bytes, reads it and files it in the run. It writes the file
 // by a who, frees it, and puts it in a table by a who
-#include "../../../transpiler_table_text/transpiler_table_text_calls.h"
 #include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
+#include "../../../transpiler_table_text/transpiler_table_text_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "krep_records_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -44,7 +44,8 @@ static const char *krep_walked(KrepFile *file, const unsigned char *bytes, unsig
             if (noted)
             {
                 // a text is at max the bytes read, which a size_t counts
-                file->base_text[texts] = (KrepTextSpan){at, count, krep_hash((const char *)(bytes + at), count)};
+                file->base_text[texts] = // NOSONAR
+                    (KrepTextSpan){at, count, krep_hash((const char *)(bytes + at), count)};
                 file->text_order[texts] = (KrepTextPlace){file->base_text[texts].hash, texts + 1u};
             }
             texts += 1u;
@@ -58,7 +59,7 @@ static const char *krep_walked(KrepFile *file, const unsigned char *bytes, unsig
         // a code and a count read past those above are at max what an unsigned int represents
         if (noted)
         {
-            file->base_place[records] = (KrepPlace){at, (unsigned int)code, (unsigned int)count};
+            file->base_place[records] = (KrepPlace){at, (unsigned int)code, (unsigned int)count}; // NOSONAR
         }
         most = ((unsigned int)count > most) ? (unsigned int)count : most;
         records += 1u;

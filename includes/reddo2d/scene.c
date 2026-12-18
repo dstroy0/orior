@@ -131,7 +131,7 @@ static unsigned int scene_frame_put(Reddo2dScene *scene, const Reddo2dAtlasRegio
         made->sprite.speed =
             (region->duration != 0u)
                 // a step of a frame is a share of 65536 at most, and the speed of a game is 240 at most
-                ? (embed_i32)((65536000ULL / ((unsigned long long)region->duration * speed)))
+                ? (embed_i32)(65536000ULL / ((unsigned long long)region->duration * speed))
                 : SCENE_ONE_STEP;
         made->sprite.left = REDDO2D_FIXED(left);
         made->sprite.top = REDDO2D_FIXED(top);

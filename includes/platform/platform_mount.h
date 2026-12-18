@@ -59,7 +59,7 @@ extern "C"
     int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *err_msg);
 
     // From any thread: the program made more bytes, and the mount asks again for each read that waits
-    void platform_mount_woken(PlatformMount *mount);
+    void platform_mount_woken(const PlatformMount *mount);
 
 #ifdef __cplusplus
 }

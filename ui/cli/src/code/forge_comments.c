@@ -9,12 +9,12 @@
 //
 // The shape is the Containers pane's (containers_pane.c)
 #include "forge_comments.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../command_line/command_line.h"
 #include "../command_line/commands.h"
-#include "../../../../includes/messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
-#include "../../../../includes/text/text.h"
 
 // the max time of a run of gh, and the places of the ring of the reports as a shift
 #define FORGE_COMMENTS_WAIT_MS 30000ULL
@@ -156,7 +156,8 @@ static int forge_comments_order(const void *one, const void *other)
     {
         return (left_length < right_length) ? -1 : 1;
     }
-    return memor.cmp(&(MemoriaCfg){.src = left->id, .other = right->id, .bytes = left_length});
+    const embed_iword order = memor.cmp(&(MemoriaCfg){.src = left->id, .other = right->id, .bytes = left_length});
+    return (order < 0L) ? -1 : ((order > 0L) ? 1 : 0);
 }
 
 // The comment `at` of the list into `comment`. The call gives 1, or 0 past the last
@@ -395,7 +396,7 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
 // where gh ended well, else 0 with why given
 EMBED_INLINE int forge_comments_act(const ForgeCommentsCtx *args)
 {
-    ForgeCommentsRun *const run = args->run;
+    const ForgeCommentsRun *const run = args->run;
     char field[CLI_FORGE_COMMENT_THREAD + 4u];
     VerbaLinea field_line = {field, sizeof(field), 0ULL};
     mmgr_line_put(&field_line, "id=");

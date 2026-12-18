@@ -13,10 +13,10 @@
 #include "latex_faces.h"
 #include "preview_latex.h"
 
+#include "../../../../includes/messages/messages.h"
 #include "../../../includes/utf8/utf8.h"
 #include "../editor/archive.h"
 #include "../editor/document.h"
-#include "../../../../includes/messages/messages.h"
 #include "endian/endian.h"
 
 // The mark of a glyph that the text uses, in the high bit. The low bits hold the first character that maps to it
@@ -529,7 +529,7 @@ static long long pdf_em(const Font *font, long long units)
 }
 
 // The ToUnicode CMap of the file `file`, as the object `number`. Each used glyph that a character maps to has that
-// character. A ligature has the characters that it joins, so a reader copies its letters. The result is 1, or 0
+// character. A ligature has the characters that it joins. Thus a reader copies its letters. The result is 1, or 0
 // where the pool cannot meet its cells
 static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int number)
 {
@@ -700,7 +700,7 @@ static int pdf_font(PdfWrite *write, unsigned int file)
 }
 
 // A run at its left and its baseline, in its file's glyph ids. A run with a link puts its annotation in `annots`
-static void pdf_run(PdfWrite *write, const CliPreviewItem *item, const long long *place, VerbaLinea *content,
+static void pdf_run(const PdfWrite *write, const CliPreviewItem *item, const long long *place, VerbaLinea *content,
                     VerbaLinea *annots)
 {
     const unsigned int file = latex_file_of(item->face, item->flags);

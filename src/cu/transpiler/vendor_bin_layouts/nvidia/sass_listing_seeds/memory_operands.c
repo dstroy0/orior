@@ -231,14 +231,14 @@ static int seed_value(const SeedOperands *operands, unsigned int which, long lon
 static int seed_run_holds(const Seed *seed, unsigned int count, unsigned int which, unsigned int first,
                           unsigned int bits)
 {
-    const unsigned long long mask = (bits == 64u) ? ~0ULL : ((1ULL << bits) - 1ULL);
+    const unsigned long long field_mask = (bits == 64u) ? ~0ULL : ((1ULL << bits) - 1ULL);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         long long value = 0LL;
         // Explicit cast keeps the two's complement bits of a negative offset
         if (seed_value(&seed[at].operands, which, &value) &&
             (seed_run_read(seed[at].low, seed[at].high, first, first + bits - 1u) !=
-             ((unsigned long long)value & mask)))
+             ((unsigned long long)value & field_mask)))
         {
             return 0;
         }

@@ -120,8 +120,8 @@ static void forms_bits_taken(unsigned long long *low, unsigned long long *high, 
     {
         unsigned long long *const word = (bit < 64u) ? low : high;
         const unsigned long long from = (bit < 64u) ? from_low : from_high;
-        const unsigned long long mask = 1ULL << (bit & 63u);
-        *word = (*word & ~mask) | (from & mask);
+        const unsigned long long bit_mask = 1ULL << (bit & 63u);
+        *word = (*word & ~bit_mask) | (from & bit_mask);
     }
 }
 

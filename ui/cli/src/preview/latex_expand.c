@@ -5,11 +5,13 @@
 // writes the text with each use of a macro in its place, its arguments in the places of its parameters.
 //
 // The options of a class and of a package work as LaTeX's do. The join marks the text of each class and package with
-// its name and the options of its command. \DeclareOption keeps the code of an option of the file that the walk is in.
-// \ExecuteOptions runs the code of each option that it names. \ProcessOptions runs the code of each option that the
-// file declares and takes, in the order of the declarations. A file takes its own options, the options of the class,
-// and the options that \PassOptionsToPackage and \PassOptionsToClass pass to it. In the first walk the definitions in
-// that code count where it runs. In the second walk the code goes out in the place of the command.
+// its name and the options of its command. `\DeclareOption` keeps the code of an option of the file that the walk is
+// in. `\ExecuteOptions` runs the code of each option that it names. `\ProcessOptions` runs the code of each option that
+// the file declares and takes, in the order of the declarations. A file takes its own options, the options of the
+// class, and the options that `\PassOptionsToPackage` and `\PassOptionsToClass` pass to it.
+//
+// In the first walk the definitions in that code count where it runs. In the second walk the code goes out in the
+// place of the command.
 //
 // The expansion keeps each newline of the text. A use of a macro whose arguments run over lines writes its newlines
 // after its expansion. A newline inside a macro's body is a space. Thus a line of the expanded text is the line of the
@@ -17,8 +19,8 @@
 // as they are, and a comment environment keeps its newlines alone
 #include "latex_internal.h"
 
-#include "../text/sort.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sort.h"
 
 // the kinds of macro: a body that takes arguments, an operator's name, and an operator's name with limits. Then an
 // environment with the code of its start and of its end, and the code of an option of a class or a package
@@ -74,11 +76,11 @@ typedef struct
 
 static ExpandMacro s_macros[LATEX_MACROS];
 static unsigned int s_macro_count;
-// the source text that the definitions were read from, which the caller holds for the whole layout
+// the source text that the first walk reads the definitions from, which the caller holds for the whole layout
 static const char *s_source;
 
-// The arguments of one use of a macro: each one's bytes, and how many. Also the arguments in force where they were
-// read, which the parameters in them name
+// The arguments of one use of a macro: each one's bytes, and how many. Also the arguments in force where the walk
+// reads them, which the parameters in them name
 typedef struct ExpandArgs ExpandArgs;
 struct ExpandArgs
 {
@@ -329,7 +331,7 @@ static unsigned int expand_delimited(unsigned int from, unsigned int to, char op
     return (close < to) ? close + 1u : to;
 }
 
-// The mark of the join that the command from `name` to before `name_end` is read, where it is one. The mark
+// The call reads the command from `name` to before `name_end` as a mark of the join, where it is one. The mark
 // \@pushfilename[options]{name} starts the text of a file, and \@popfilename ends it. The return is the place past
 // it, LATEX_NONE where the command is no mark
 static unsigned int expand_mark(unsigned int name, unsigned int name_end, unsigned int to)
@@ -875,7 +877,7 @@ static unsigned int expand_ifcase(const ExpandCtx *args, unsigned int name_end)
             (fi || other || EMBED_CALL(expand_named, ExpandCtx, .name = name, .name_end = end, .bytes = "or"));
         if (split)
         {
-            // the branch that ends here is the one of the number, or the one after \else where none was
+            // the branch that ends here is that of the number, or the branch after \else where none was
             if (!selected && (otherwise || (branch == number)))
             {
                 chosen[0] = start;
@@ -1027,8 +1029,6 @@ static unsigned int expand_command(const ExpandCtx *args)
     }
     // an environment of the text's own: its name read from its braces, the macro found under the brace's prefix
     char key[LATEX_NAME];
-    unsigned int key_length = name_end - name;
-    unsigned int after = name_end;
     if ((begin || end) && (args->depth < LATEX_DEPTH))
     {
         unsigned int env[2] = {0u, 0u};
@@ -1037,16 +1037,17 @@ static unsigned int expand_command(const ExpandCtx *args)
         {
             key[0] = '{';
             memor.cpy(&(MemoriaCfg){.dst = key + 1, .src = text + env[0], .bytes = env[1] - env[0]});
-            key_length = (env[1] - env[0]) + 1u;
+            const unsigned int key_length = (env[1] - env[0]) + 1u;
             const ExpandMacro *const macro =
                 EMBED_CALL(expand_macro_found, ExpandCtx, .bytes = key, .length = key_length);
             if (macro != NULL)
             {
                 ExpandArgs margs = {.count = 0u};
-                after = begin ? expand_arguments(
-                                    &(ExpandCtx){.from = past, .to = args->to, .macro = macro, .outer = args->outer},
-                                    &margs)
-                              : past;
+                const unsigned int after =
+                    begin
+                        ? expand_arguments(
+                              &(ExpandCtx){.from = past, .to = args->to, .macro = macro, .outer = args->outer}, &margs)
+                        : past;
                 expand_range(&(ExpandCtx){.out = args->out,
                                           .at = args->at,
                                           .from = begin ? macro->body_from : macro->end_from,
@@ -1071,7 +1072,7 @@ static unsigned int expand_command(const ExpandCtx *args)
         return name_end;
     }
     ExpandArgs margs = {.count = 0u};
-    after =
+    unsigned int after =
         expand_arguments(&(ExpandCtx){.from = name_end, .to = args->to, .macro = macro, .outer = args->outer}, &margs);
     if (macro->kind == EXPAND_BODY)
     {
@@ -1178,8 +1179,8 @@ static void expand_range(const ExpandCtx *args)
     }
 }
 
-// The definitions of the text from `from` to before `to` read into the table, in the order of the text. The code of
-// each option that runs is read in its turn. A walk goes no deeper than LATEX_DEPTH options
+// The definitions of the text from `from` to before `to` read into the table, in the order of the text. The walk reads
+// the code of each option that runs in its turn. A walk goes no deeper than LATEX_DEPTH options
 static void definitions_walked(unsigned int from, unsigned int to)
 {
     if (s_walk_depth >= LATEX_DEPTH)

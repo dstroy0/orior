@@ -102,6 +102,8 @@ static unsigned int marker_frame_read(const Reddo2dSvgResource *resource, const 
     frame->turned = (svg_is(text, orient, "auto") || svg_is(text, orient, "auto-start-reverse")) ? 1u : 0u;
     frame->reverse = svg_is(text, orient, "auto-start-reverse") ? 1u : 0u;
     frame->angle = 0.0f;
+    frame->width = MARKER_SIDE;
+    frame->height = MARKER_SIDE;
     frame->map = SVG_IDENTITY;
     frame->clips = resource->style.overflow_hidden;
     unsigned int answer = ((units.length == 0u) || svg_is(text, units, "strokeWidth") || (frame->stroke_units == 0u))
@@ -208,7 +210,7 @@ static unsigned int marker_places_put(const VectorOutline *outline, const unsign
 
 // The marker `resource` painted at `place` with its frame, through `to_pixels` and the stroke width. The answer is
 // REDDO2D_READ, REDDO2D_RANGE past REDDO2D_SVG_USES, REDDO2D_NO_CELL, or the refusal of a paint inside
-static unsigned int marker_painted(SvgPaint *paint, const Reddo2dSvgResource *resource, const MarkerFrame *frame,
+static unsigned int marker_painted(const SvgPaint *paint, const Reddo2dSvgResource *resource, const MarkerFrame *frame,
                                    const MarkerPlace *place, VectorTransform to_pixels, float stroke_width)
 {
     if (paint->nesting >= REDDO2D_SVG_USES)

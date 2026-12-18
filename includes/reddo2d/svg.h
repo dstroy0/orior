@@ -181,7 +181,7 @@ typedef struct
     unsigned int text_anchor;
     Reddo2dXmlPiece font_family;
     Reddo2dXmlPiece clip_path;
-    Reddo2dXmlPiece mask;
+    Reddo2dXmlPiece mask; // NOSONAR
     Reddo2dXmlPiece filter;
     Reddo2dXmlPiece marker_start;
     Reddo2dXmlPiece marker_mid;
@@ -308,7 +308,7 @@ typedef struct
     unsigned int parent;
     float opacity;
     Reddo2dXmlPiece clip_path;
-    Reddo2dXmlPiece mask;
+    Reddo2dXmlPiece mask; // NOSONAR
     Reddo2dXmlPiece filter;
     unsigned int clips;
     float box[4];

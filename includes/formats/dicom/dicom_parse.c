@@ -294,12 +294,8 @@ int dicom_fragments(DicomSlice *slice, EngineError *error)
                       slice->pixel_at};
     unsigned long long fragments = 0ULL;
     slice->stream_bytes = 0ULL;
-    for (;;)
+    while ((slice->pixel_end == 0ULL) || (walk.at != slice->pixel_end))
     {
-        if ((slice->pixel_end != 0ULL) && (walk.at == slice->pixel_end))
-        {
-            break;
-        }
         DicomElement item;
         if (!dicom_element(&walk, 1, &item, error) ||
             !DICOM_CHECK((item.group == DICOM_ITEM_GROUP) && (item.undefined == 0), walk.bytes + walk.at, error,
@@ -403,9 +399,8 @@ int dicom_gather(const EngineIngestTools *tools, const char *path, const ZipArch
     // the temporary tier
     resident->slices = (DicomSlice *)platform_cell_cleared((size_t)count + 1u, sizeof(DicomSlice),
                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    resident->order = (unsigned long long *)platform_cell_cleared((size_t)count + 1u, sizeof(unsigned long long),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT);
+    resident->order = (unsigned long long *)platform_cell_cleared(
+        (size_t)count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ZipEntry *const entries = (ZipEntry *)platform_cell_cleared(
         (size_t)count + 1u, sizeof(ZipEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineError *const errors = (EngineError *)platform_cell_cleared(
@@ -444,8 +439,8 @@ int dicom_gather(const EngineIngestTools *tools, const char *path, const ZipArch
         {
             continue;
         }
-        slice->member = (unsigned char *)platform_cell_taken(
-            (size_t)entry.uncompressed + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        slice->member = (unsigned char *)platform_cell_taken((size_t)entry.uncompressed + 1u,
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         slice->name = (char *)platform_cell_taken((size_t)entry.name_length + 1u, platform_place_g_program_owner,
                                                   PLATFORM_TIER_PERSISTENT);
         entries[resident->count] = entry;
@@ -496,9 +491,8 @@ int dicom_gather_file(const EngineIngestTools *tools, const char *path, EngineEr
     // life, and so the resident goes on the persistent tier
     resident->slices = (DicomSlice *)platform_cell_cleared(2u, sizeof(DicomSlice), platform_place_g_program_owner,
                                                            PLATFORM_TIER_PERSISTENT);
-    resident->order = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT);
+    resident->order = (unsigned long long *)platform_cell_cleared(
+        2u, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     int ok = DICOM_CHECK(size >= (long long)(DICOM_PREAMBLE + 4ULL), path, error, ENGINE_ERROR_REQUEST) &&
              DICOM_CHECK((resident->slices != NULL) && (resident->order != NULL), &resident->slices, error,
                          ENGINE_ERROR_RESOURCE);
@@ -526,8 +520,12 @@ int dicom_gather_file(const EngineIngestTools *tools, const char *path, EngineEr
         range.out = slice->member;
         ok = DICOM_CHECK(tools->read(&range) == size, path, error, ENGINE_ERROR_REQUEST);
     }
-    // the bridge holds the member it writes to this CRC, as it holds a zip's member to the zip's
-    slice->member_crc = ok ? zip_crc32(slice->member, slice->member_bytes) : 0ULL;
+    // the bridge holds the member it writes to this CRC, as it holds a zip's member to the zip's. A refused take of the
+    // slices leaves no slice to mark.
+    if (slice != NULL)
+    {
+        slice->member_crc = ok ? zip_crc32(slice->member, slice->member_bytes) : 0ULL;
+    }
     return ok && dicom_parse(slice, error) && ((slice->encapsulated == 0u) || dicom_fragments(slice, error));
 }
 

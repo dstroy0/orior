@@ -117,27 +117,27 @@ static int khw_reach_composed(const char *ruleset, size_t ruleset_size, const ch
 // 1 where the part answered and every thread stored the word
 static int khw_reach_asked(unsigned int count, unsigned int named)
 {
-    static RunQuestion s_question;
+    static RunQuestion s_reach_question;
     static RunRows s_rows;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_reach_question, .bytes = sizeof(s_reach_question), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_REACH_CASES, .val = 0);
-    s_question.word = s_rows.word;
-    s_question.answered = s_rows.answered;
-    s_question.code = s_reach_piece[KHW_REACH_TEXT];
-    s_question.code_size = (unsigned long long)s_reach_places[KHW_REACH_TEXT] * KHW_INSTRUCTION;
-    s_question.registers = count;
+    s_reach_question.word = s_rows.word;
+    s_reach_question.answered = s_rows.answered;
+    s_reach_question.code = s_reach_piece[KHW_REACH_TEXT];
+    s_reach_question.code_size = (unsigned long long)s_reach_places[KHW_REACH_TEXT] * KHW_INSTRUCTION;
+    s_reach_question.registers = count;
     // The question asks the reach of a code that names up to R(named). The gate blocks it under rule 6 until the part
     // answers the reach at its count, and its conference can admit it
-    s_question.reach = named + 1u;
-    s_question.cases = KHW_REACH_CASES;
-    s_question.place = RUN_PLACE_NONE;
-    s_question.launches = 1u;
-    s_question.threads = KHW_REACH_THREADS;
-    s_question.blocks = KHW_REACH_BLOCKS;
+    s_reach_question.reach = named + 1u;
+    s_reach_question.cases = KHW_REACH_CASES;
+    s_reach_question.place = RUN_PLACE_NONE;
+    s_reach_question.launches = 1u;
+    s_reach_question.threads = KHW_REACH_THREADS;
+    s_reach_question.blocks = KHW_REACH_BLOCKS;
     s_query_count += 1ULL;
     unsigned long long before[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     run_channel_clocks(&before[0], &before[1], &before[2], &before[3]);
-    const int answered = run_channel_put(&s_question);
+    const int answered = run_channel_put(&s_reach_question);
     khw_round_printed(1u, before);
     unsigned int stored = 0u;
     for (unsigned int item = 0u; answered && (item < KHW_REACH_CASES); item += 1u)
@@ -160,7 +160,7 @@ static int khw_reach_asked(unsigned int count, unsigned int named)
     else
     {
         mmgr_line_put(output_line, "not answered: ");
-        mmgr_line_put(output_line, s_question.refused);
+        mmgr_line_put(output_line, s_reach_question.refused);
     }
     mmgr_line_ch(output_line, '\n');
     platform_line_out_ended();

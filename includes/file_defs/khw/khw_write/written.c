@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // written.c: what the pass writes: the run's texts, the runs read, the answers and the working set
-#include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_write.h"
 #include "memoria_operor/memoria_operor.h"
@@ -194,7 +194,7 @@ int khw_runs_read(KhwAnswered *answered, const char *text)
 
 // the relation that `form` answered, as the answers and the working set write it, into `written` of `room` bytes. It
 // is `wide.<relation>`, `ladder.<anchor>` or `frame.<relation>`. Where `with_reading` is not 0, the read of the frame
-// comes after a dot. The text
+// comes after a dot. A form with no relation of the three names the empty text. The text
 const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, size_t room)
 {
     if (khw_form_is_wide(answered))
@@ -204,7 +204,13 @@ const char *khw_relation_named(const KhwAnswered *answered, int with_reading, ch
         mmgr_line_put(&buffer_line, s_wide_text[answered->wide]);
         (void)mmgr_line_finish(&buffer_line);
     }
-    else if (answered->frame == (unsigned int)FRAME_RELATION_COUNT)
+    else if ((answered->frame >= (unsigned int)FRAME_RELATION_COUNT) &&
+             (answered->anchor >= (unsigned int)LADDER_ANCHOR_COUNT))
+    {
+        VerbaLinea buffer_line = mmgr_line_over(written, room);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    else if (answered->frame >= (unsigned int)FRAME_RELATION_COUNT)
     {
         VerbaLinea buffer_line = mmgr_line_over(written, room);
         mmgr_line_put(&buffer_line, KHW_READS_LADDER);

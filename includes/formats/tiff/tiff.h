@@ -67,7 +67,7 @@ extern "C"
 
     // The grid of the construction set `side` cut into tiles of at most `side` squared samples of a page, written in
     // its record. 0, or -1 with the error set where not one row of chunks fits
-    long tiff_grid_cut(EngineSideBytes *side, unsigned long long tile_side, EngineError *error);
+    long tiff_grid_cut(const EngineSideBytes *side, unsigned long long tile_side, EngineError *error);
 
     // the crystals the shard holds for the grid leaf `leaf`: its tiles less its constant ones, and 0 for another leaf
     unsigned long long tiff_leaf_crystals(const EngineSideBytes *side, unsigned long long leaf);

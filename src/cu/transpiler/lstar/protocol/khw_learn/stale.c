@@ -66,7 +66,7 @@ static unsigned int khw_stale_composed(unsigned int links, unsigned int twice)
 static int khw_stale_asked(unsigned int load, unsigned int links, unsigned int twice,
                            unsigned int stale[KHW_STALE_BLOCKS], unsigned int *reads, unsigned int *other)
 {
-    static RunQuestion s_question;
+    static RunQuestion s_stale_question;
     static RunRows s_rows;
     const unsigned int after = s_kernel_places - s_probe_place - 1u;
     const unsigned int first = (load == 0u) ? (unsigned int)KHW_STALE_FIRST : (unsigned int)KHW_STALE_FIRST_CONSTANT;
@@ -86,24 +86,24 @@ static int khw_stale_asked(unsigned int load, unsigned int links, unsigned int t
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_stale_code[place * KHW_INSTRUCTION],
                .src = &s_kernel_text[(s_probe_place + 1u) * KHW_INSTRUCTION], .bytes = (size_t)after * KHW_INSTRUCTION);
     place += after;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_stale_question, .bytes = sizeof(s_stale_question), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_STALE_CASES, .val = 0);
-    s_question.word = s_rows.word;
-    s_question.answered = s_rows.answered;
-    s_question.code = s_stale_code;
-    s_question.code_size = (unsigned long long)place * KHW_INSTRUCTION;
-    s_question.registers = (s_registers > s_stale_registers) ? s_registers : s_stale_registers;
-    s_question.cases = KHW_STALE_CASES;
-    s_question.place = s_probe_place;
-    s_question.launches = 1u;
-    s_question.threads = KHW_STALE_THREADS;
-    s_question.blocks = KHW_STALE_BLOCKS;
-    s_question.shared_bytes = KHW_STALE_SHARED;
-    s_question.composed_places = khw_stale_composed(links, twice);
+    s_stale_question.word = s_rows.word;
+    s_stale_question.answered = s_rows.answered;
+    s_stale_question.code = s_stale_code;
+    s_stale_question.code_size = (unsigned long long)place * KHW_INSTRUCTION;
+    s_stale_question.registers = (s_registers > s_stale_registers) ? s_registers : s_stale_registers;
+    s_stale_question.cases = KHW_STALE_CASES;
+    s_stale_question.place = s_probe_place;
+    s_stale_question.launches = 1u;
+    s_stale_question.threads = KHW_STALE_THREADS;
+    s_stale_question.blocks = KHW_STALE_BLOCKS;
+    s_stale_question.shared_bytes = KHW_STALE_SHARED;
+    s_stale_question.composed_places = khw_stale_composed(links, twice);
     s_query_count += 1ULL;
     unsigned long long before[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     run_channel_clocks(&before[0], &before[1], &before[2], &before[3]);
-    const int answered = run_channel_put(&s_question);
+    const int answered = run_channel_put(&s_stale_question);
     khw_round_printed(1u, before);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = stale, .bytes = sizeof(stale[0]) * KHW_STALE_BLOCKS, .val = 0);
     *reads = 0u;
@@ -118,7 +118,7 @@ static int khw_stale_asked(unsigned int load, unsigned int links, unsigned int t
         mmgr_line_put(output_line, " links, ");
         mmgr_line_decimal(output_line, twice + 1u, 1u);
         mmgr_line_put(output_line, " read(s), not answered: ");
-        mmgr_line_put(output_line, s_question.refused);
+        mmgr_line_put(output_line, s_stale_question.refused);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
         return 0;

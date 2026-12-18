@@ -728,7 +728,8 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
         const unsigned int answered_before = answered;
         unsigned int faulted = count;
         unsigned int read = 0u;
-        for (; at < count; at += 1u)
+        // A fault sets `faulted` below `count`. Thus the walk ends with `at` one past the question that faulted
+        for (; (at < count) && (faulted == count); at += 1u)
         {
             if (s_faulted[at] != 0u)
             {
@@ -743,12 +744,7 @@ unsigned int run_channel_carried_many(RunQuestion *const *questions, unsigned in
             read += 1u;
             run_channel_read(questions[at], s_round_records[at]);
             answered += (questions[at]->outcome == RUN_ANSWERED) ? 1u : 0u;
-            if (s_channel.context_lost != 0)
-            {
-                faulted = at;
-                at += 1u;
-                break;
-            }
+            faulted = (s_channel.context_lost != 0) ? at : count;
         }
         // a fault or a panic that the read of the answers found can leave the context of the carrier corrupt. The
         // carrier that follows ends here, and the next round starts a new one

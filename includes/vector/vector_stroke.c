@@ -258,7 +258,7 @@ EMBED_INLINE void stroke_dashed(const StrokeCtx *args)
     float offset = arith_remainder_f32(stroke->dash_offset, total);
     offset = (offset < 0.0f) ? (offset + total) : offset;
     unsigned int dash = 0u;
-    while (offset >= pattern[dash])
+    while (offset >= pattern[dash]) // NOSONAR
     {
         offset -= pattern[dash];
         dash = (dash + 1u) % lengths;

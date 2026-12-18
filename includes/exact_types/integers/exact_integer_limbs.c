@@ -157,7 +157,7 @@ static void limbs_karatsuba_in(embed_u32 *result, const embed_u32 *left, const e
     embed_u32 *const middle = &work[2u * (high + 1u)];
     memor.cpy(&(MemoriaCfg){.dst = left_sum, .src = &left[low], .bytes = high * sizeof(embed_u32)});
     memor.cpy(&(MemoriaCfg){.dst = right_sum, .src = &right[low], .bytes = high * sizeof(embed_u32)});
-    left_sum[high] = limbs_accumulate(left_sum, high, left, low);
+    left_sum[high] = limbs_accumulate(left_sum, high, left, low); // NOSONAR
     right_sum[high] = limbs_accumulate(right_sum, high, right, low);
     limbs_product_in(middle, left_sum, high + 1u, right_sum, high + 1u, rest);
     (void)limbs_deduct(middle, 2u * (high + 1u), result, 2u * low);

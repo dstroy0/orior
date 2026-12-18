@@ -161,10 +161,9 @@ static int mount_tree_made(MountCtx *ctx)
     // the serve of the mount gives the tree back before its call returns: cells of the temporary tier
     ctx->nodes = (MountNode *)platform_cell_cleared((size_t)names + 1u, sizeof(MountNode),
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    ctx->opened = (unsigned long long *)platform_cell_cleared((size_t)mount->file_count + 1u,
-                                                              sizeof(unsigned long long),
-                                                              platform_place_g_program_owner,
-                                                              PLATFORM_TIER_TEMPORARY);
+    ctx->opened =
+        (unsigned long long *)platform_cell_cleared((size_t)mount->file_count + 1u, sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((ctx->nodes == NULL) || (ctx->opened == NULL))
     {
         return mount_failed(ctx, "the pool could not hold the tree of ", "the mount");
@@ -245,7 +244,7 @@ static int mount_node_known(const MountCtx *ctx, unsigned long long node)
     return (node >= MOUNT_ROOT) && (node < ctx->node_count);
 }
 
-static void mount_lookup(MountCtx *ctx, const struct fuse_in_header *in, const char *name, size_t room)
+static void mount_lookup(const MountCtx *ctx, const struct fuse_in_header *in, const char *name, size_t room)
 {
     const size_t name_bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = room);
     const unsigned long long node = (mount_node_known(ctx, in->nodeid) && (ctx->nodes[in->nodeid].file == ~0ULL))
@@ -265,7 +264,7 @@ static void mount_lookup(MountCtx *ctx, const struct fuse_in_header *in, const c
     mount_replied(ctx, in->unique, 0, sizeof(*entry));
 }
 
-static void mount_getattr(MountCtx *ctx, const struct fuse_in_header *in)
+static void mount_getattr(const MountCtx *ctx, const struct fuse_in_header *in)
 {
     if (!mount_node_known(ctx, in->nodeid))
     {
@@ -392,7 +391,7 @@ static void mount_interrupt(MountCtx *ctx, const struct fuse_interrupt_in *inter
 
 // The entries of a folder from the place `read->offset`: ".", "..", then its children in their order. Each entry
 // names the place of the next, and the reply holds as many whole entries as fit `read->size`
-static void mount_readdir(MountCtx *ctx, const struct fuse_in_header *in, const struct fuse_read_in *read)
+static void mount_readdir(const MountCtx *ctx, const struct fuse_in_header *in, const struct fuse_read_in *read)
 {
     if (!mount_node_known(ctx, in->nodeid) || (ctx->nodes[in->nodeid].file != ~0ULL))
     {
@@ -405,7 +404,8 @@ static void mount_readdir(MountCtx *ctx, const struct fuse_in_header *in, const 
     size_t used = 0u;
     unsigned long long place = 0ULL;
     unsigned long long node = folder->child;
-    for (;; place += 1ULL)
+    // The children end at node 0, after the two first entries
+    for (; (place < 2ULL) || (node != 0ULL); place += 1ULL)
     {
         const char *name = ".";
         unsigned long long name_bytes = 1ULL;
@@ -419,10 +419,6 @@ static void mount_readdir(MountCtx *ctx, const struct fuse_in_header *in, const 
         }
         else if (place >= 2ULL)
         {
-            if (node == 0ULL)
-            {
-                break;
-            }
             name = ctx->nodes[node].name;
             name_bytes = ctx->nodes[node].name_bytes;
             ino = node;
@@ -451,7 +447,7 @@ static void mount_readdir(MountCtx *ctx, const struct fuse_in_header *in, const 
     mount_replied(ctx, in->unique, 0, used);
 }
 
-static void mount_statfs(MountCtx *ctx, const struct fuse_in_header *in)
+static void mount_statfs(const MountCtx *ctx, const struct fuse_in_header *in)
 {
     struct fuse_statfs_out *const out = (struct fuse_statfs_out *)mount_payload(ctx);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
@@ -714,7 +710,7 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
     return served;
 }
 
-void platform_mount_woken(PlatformMount *mount)
+void platform_mount_woken(const PlatformMount *mount)
 {
     const unsigned long long one = 1ULL;
     (void)kernel_write(mount_descriptor(mount->wake), &one, sizeof(one));

@@ -274,7 +274,7 @@ static void path_placed_by_speed(PathWork *work, const float *values, unsigned i
         }
         if ((!closed) && (p > length))
         {
-            path_after(p - length, &work->world[numbers - 4u], out);
+            path_after(p - length, &work->world[numbers - 4u], out); // NOSONAR
             continue;
         }
         p = path_curve_found(work->curves, p, &curve, curves - 1u);

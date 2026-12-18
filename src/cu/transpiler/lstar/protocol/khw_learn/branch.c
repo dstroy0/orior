@@ -91,7 +91,7 @@ static void khw_branch_word(unsigned long long distance, unsigned long long *low
 // the first word in `*taken`. The result is 1 where the part answered
 static int khw_branch_asked(unsigned long long distance, unsigned int *taken, unsigned int *reads)
 {
-    static RunQuestion s_question;
+    static RunQuestion s_branch_question;
     static RunRows s_rows;
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
@@ -111,25 +111,25 @@ static int khw_branch_asked(unsigned long long distance, unsigned int *taken, un
             place += 1u;
         }
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_branch_question, .bytes = sizeof(s_branch_question), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_BRANCH_CASES, .val = 0);
-    s_question.word = s_rows.word;
-    s_question.answered = s_rows.answered;
-    s_question.code = s_branch_code;
-    s_question.code_size = (unsigned long long)place * KHW_INSTRUCTION;
-    s_question.registers = KHW_BRANCH_REGISTERS;
+    s_branch_question.word = s_rows.word;
+    s_branch_question.answered = s_rows.answered;
+    s_branch_question.code = s_branch_code;
+    s_branch_question.code_size = (unsigned long long)place * KHW_INSTRUCTION;
+    s_branch_question.registers = KHW_BRANCH_REGISTERS;
     // The code names up to R(KHW_BRANCH_REGISTERS - 1). The gate blocks it under rule 6 until the part answers the
     // reach, and its conference can admit it
-    s_question.reach = KHW_BRANCH_REGISTERS;
-    s_question.cases = KHW_BRANCH_CASES;
-    s_question.place = RUN_PLACE_NONE;
-    s_question.launches = 1u;
-    s_question.threads = KHW_BRANCH_THREADS;
-    s_question.blocks = KHW_BRANCH_BLOCKS;
+    s_branch_question.reach = KHW_BRANCH_REGISTERS;
+    s_branch_question.cases = KHW_BRANCH_CASES;
+    s_branch_question.place = RUN_PLACE_NONE;
+    s_branch_question.launches = 1u;
+    s_branch_question.threads = KHW_BRANCH_THREADS;
+    s_branch_question.blocks = KHW_BRANCH_BLOCKS;
     s_query_count += 1ULL;
     unsigned long long before[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     run_channel_clocks(&before[0], &before[1], &before[2], &before[3]);
-    const int answered = run_channel_put(&s_question);
+    const int answered = run_channel_put(&s_branch_question);
     khw_round_printed(1u, before);
     *taken = 0u;
     *reads = 0u;
@@ -139,7 +139,7 @@ static int khw_branch_asked(unsigned long long distance, unsigned int *taken, un
         mmgr_line_put(output_line, "  branch: distance 0x");
         mmgr_line_hex(output_line, distance, 1u);
         mmgr_line_put(output_line, " not answered: ");
-        mmgr_line_put(output_line, s_question.refused);
+        mmgr_line_put(output_line, s_branch_question.refused);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
         return 0;

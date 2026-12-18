@@ -57,41 +57,39 @@ int tiff_page_rows(TiffFile *file, const TiffPage *page, TiffScratch *scratch, u
             const unsigned long long columns_left = page->width - left;
             const unsigned long long columns = (columns_left < page->chunk_width) ? columns_left : page->chunk_width;
             const size_t row_bytes = (size_t)(columns * element_bytes);
+            // A call that fails sets file->reason. Thus the conditions of both loops end the walk after it
             if (scratch->write != 0u)
             {
                 // the write takes whole pages, and thus `in` holds every row of the chunk
-                if (!tiff_reserve(file, &scratch->chunk, &scratch->chunk_capacity,
-                                  page->chunk_width * page->chunk_height * element_bytes))
+                if (tiff_reserve(file, &scratch->chunk, &scratch->chunk_capacity,
+                                 page->chunk_width * page->chunk_height * element_bytes))
                 {
-                    break;
+                    for (unsigned long long row = copy_first; row < copy_end; row += 1ULL)
+                    {
+                        EMBED_CALL(memor.cpy, MemoriaCfg,
+                                   .dst = &scratch->chunk[(row - top) * page->chunk_width * element_bytes],
+                                   .src = &in[(((row - row_first) * page->width) + left) * element_bytes],
+                                   .bytes = row_bytes);
+                    }
+                    // the encode turns the samples to the file's order, and so the first derived level takes them first
+                    tiff_derived_chunk(scratch->derived, page, scratch->chunk, chunk, rows, columns);
+                    tiff_chunk_encode(file, page, scratch, file->image + offsets[chunk], counts[chunk], rows, columns);
                 }
-                for (unsigned long long row = copy_first; row < copy_end; row += 1ULL)
-                {
-                    EMBED_CALL(memor.cpy, MemoriaCfg,
-                               .dst = &scratch->chunk[(row - top) * page->chunk_width * element_bytes],
-                               .src = &in[(((row - row_first) * page->width) + left) * element_bytes],
-                               .bytes = row_bytes);
-                }
-                // the encode turns the samples to the file's order, and so the first derived level takes them first
+            }
+            else if (tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows))
+            {
                 tiff_derived_chunk(scratch->derived, page, scratch->chunk, chunk, rows, columns);
-                tiff_chunk_encode(file, page, scratch, file->image + offsets[chunk], counts[chunk], rows, columns);
-                continue;
-            }
-            if (!tiff_chunk_decode(file, page, scratch, offsets[chunk], counts[chunk], rows))
-            {
-                break;
-            }
-            tiff_derived_chunk(scratch->derived, page, scratch->chunk, chunk, rows, columns);
-            if ((scratch->record != 0u) &&
-                !tiff_chunk_record(file, page, scratch, offsets[chunk], counts[chunk], rows, columns))
-            {
-                break;
-            }
-            for (unsigned long long row = copy_first; row < copy_end; row += 1ULL)
-            {
-                const unsigned char *const source = &scratch->chunk[(row - top) * page->chunk_width * element_bytes];
-                unsigned char *const target = &out[(((row - row_first) * page->width) + left) * element_bytes];
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = row_bytes);
+                if ((scratch->record == 0u) ||
+                    tiff_chunk_record(file, page, scratch, offsets[chunk], counts[chunk], rows, columns))
+                {
+                    for (unsigned long long row = copy_first; row < copy_end; row += 1ULL)
+                    {
+                        const unsigned char *const source =
+                            &scratch->chunk[(row - top) * page->chunk_width * element_bytes];
+                        unsigned char *const target = &out[(((row - row_first) * page->width) + left) * element_bytes];
+                        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = source, .bytes = row_bytes);
+                    }
+                }
             }
         }
     }

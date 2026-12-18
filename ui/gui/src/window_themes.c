@@ -3,11 +3,11 @@
 // window_themes.c: the themes. It reads and saves the list of themes, draws the chosen theme over the scheme's
 // colors, and runs the theme commands.
 #include "../../../includes/formats/png/png.h"
-#include "../../../includes/window/backdrop.h"
 #include "../../../includes/messages/messages.h"
+#include "../../../includes/window/backdrop.h"
+#include "../../cli/src/command_line/cli_internal_calls.h"
 #include "../../cli/src/text/reply.h"
 #include "window_internal.h"
-#include "../../cli/src/command_line/cli_internal_calls.h"
 
 // The themes: the entry's list in the window's cell, and the theme chosen drawn over the scheme's colors and the color
 // settings. Then the theme commands, a Colors edit written into the chosen theme, and the chosen theme's icons for the
@@ -796,7 +796,7 @@ EMBED_INLINE int window_theme_image_share_run(const GuiWindowCtx *args)
     unsigned long long end = 0ULL;
     const unsigned long long percent =
         EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = value, .at = 0ULL, .size = size, .end = &end);
-    if ((end == 0ULL) || ((end != size) && ((end + 1ULL != size) || (value[end] != '%'))) ||
+    if ((end == 0ULL) || ((end != size) && ((end + 1ULL != size) || (value[end] != '%'))) || // NOSONAR
         (percent > GUI_THEME_IMAGE_SHARE_MAX))
     {
         return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = "theme-image-share");

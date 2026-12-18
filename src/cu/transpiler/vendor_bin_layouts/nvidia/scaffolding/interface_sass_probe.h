@@ -218,7 +218,7 @@ unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machi
 
 // every pair of codings weighed against each other in the part's own clock, with `queried` as the count of pairs. The
 // return is how many gave a reading above the noise
-unsigned int sass_cubin_prefers(SassProbe *probe, const SassMachine *machine, unsigned int *queried);
+unsigned int sass_cubin_prefers(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
 
 // How the part loops, queried of the part (engine_plan.md, `A loop is learned by querying`). The function puts every
 // form that `machine` contains in the place of loop_back_if, with its operands filled by their types. That form goes at

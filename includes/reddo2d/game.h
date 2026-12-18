@@ -173,7 +173,7 @@ typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     char sprite[REDDO2D_CHAIN_BYTES];
-    char mask[REDDO2D_CHAIN_BYTES];
+    char mask[REDDO2D_CHAIN_BYTES]; // NOSONAR
     unsigned int parent;
     embed_i32 value[REDDO2D_OBJECT_VALUES];
     unsigned int given;

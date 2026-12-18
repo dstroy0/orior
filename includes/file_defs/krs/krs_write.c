@@ -277,11 +277,13 @@ int program_main(int count, char **word)
         {
             const char *const given_text = krs_given_of(each->name);
             unsigned int survives = writers;
-            for (unsigned int at = 0u; (given_text != NULL) && (survives == writers) && (at < writers); at += 1u)
+            for (unsigned int writer = 0u; (given_text != NULL) && (survives == writers) && (writer < writers);
+                 writer += 1u)
             {
-                survives = krs_given_written(given_text, &s_form[s_writer[at]], s_order[at], parameter, parameters)
-                               ? at
-                               : writers;
+                survives =
+                    krs_given_written(given_text, &s_form[s_writer[writer]], s_order[writer], parameter, parameters)
+                        ? writer
+                        : writers;
             }
             if (survives < writers)
             {

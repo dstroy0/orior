@@ -641,7 +641,7 @@ static int ljpeg_scan(LjpegWalk *walk, const LjpegScan *scan)
                 {
                     return 0;
                 }
-                long predicted = first_prediction;
+                long predicted = 0L;
                 if (column == 0ULL)
                 {
                     predicted = first_line ? first_prediction : ljpeg_sample_at(out, sample_bytes, sample - up);
@@ -721,7 +721,7 @@ static long ljpeg_coder_at(const LjpegCoder *coder, unsigned long long index)
 static unsigned long ljpeg_residue(const LjpegCoder *coder, unsigned long long sample, unsigned long long column,
                                    int first_line)
 {
-    long predicted = coder->first_prediction;
+    long predicted = 0L;
     if (column == 0ULL)
     {
         predicted = first_line ? coder->first_prediction : ljpeg_coder_at(coder, sample - coder->up);

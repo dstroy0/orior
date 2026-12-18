@@ -931,34 +931,36 @@ static unsigned int deflate_zlib_longest(DeflateZlibState *s, unsigned int cur_m
     do
     {
         const unsigned char *match = s->window + cur_match;
-        if ((match[best_len] != scan_end) || (match[best_len - 1] != scan_end1) || (match[0] != scan[0]) ||
-            (match[1] != scan[1]))
+        if ((match[best_len] == scan_end) && (match[best_len - 1] == scan_end1) && (match[0] == scan[0]) &&
+            (match[1] == scan[1]))
         {
-            continue;
-        }
-        // zlib skips byte 2, which the hash makes equal, and walks from byte 3 on
-        const unsigned char *walk = scan + 2;
-        match += 2;
-        do
-        {
-            walk += 1;
-            match += 1;
-        } while ((*walk == *match) && (walk < strend));
-        // zlib compares 8 bytes a turn and checks the end once a turn. The walk then stops at most at strend
-        const int len = (int)DEFLATE_ZLIB_MAX_MATCH - (int)(strend - ((walk > strend) ? strend : walk));
-        if (len > best_len)
-        {
-            s->match_start = cur_match;
-            best_len = len;
-            if (len >= nice_match)
+            // zlib skips byte 2, which the hash makes equal, and walks from byte 3 on
+            const unsigned char *walk = scan + 2;
+            match += 2;
+            do
             {
-                break;
+                walk += 1;
+                match += 1;
+            } while ((*walk == *match) && (walk < strend));
+            // zlib compares 8 bytes a turn and checks the end once a turn. The walk then stops at most at strend
+            const int len = (int)DEFLATE_ZLIB_MAX_MATCH - (int)(strend - ((walk > strend) ? strend : walk));
+            if (len > best_len)
+            {
+                s->match_start = cur_match;
+                best_len = len;
+                if (len >= nice_match)
+                {
+                    break;
+                }
+                scan_end1 = scan[best_len - 1];
+                scan_end = scan[best_len];
             }
-            scan_end1 = scan[best_len - 1];
-            scan_end = scan[best_len];
         }
-        // the next candidate on the chain, while it is near enough and the chain has turns left
-    } while (((cur_match = s->prev[cur_match & s->w_mask]) > limit) && (--chain_length != 0u));
+        // the next candidate on the chain, while it is near enough and the chain has turns left. As in zlib, a chain
+        // length of 0 at the start wraps and does not stop the walk
+        cur_match = s->prev[cur_match & s->w_mask];
+        chain_length -= 1u;
+    } while ((cur_match > limit) && (chain_length != 0u));
     return ((unsigned int)best_len <= s->lookahead) ? (unsigned int)best_len : s->lookahead;
 }
 
@@ -1228,8 +1230,8 @@ static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
     s->sym_end = (lit_bufsize - 1u) * 3u;
     s->window = (unsigned char *)platform_cell_cleared((size_t)s->window_size, 1u, platform_place_g_program_owner,
                                                        PLATFORM_TIER_TEMPORARY);
-    s->prev = (unsigned short *)platform_cell_cleared(s->w_size, sizeof(unsigned short),
-                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    s->prev = (unsigned short *)platform_cell_cleared(s->w_size, sizeof(unsigned short), platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY);
     s->head = (unsigned short *)platform_cell_cleared(s->hash_size, sizeof(unsigned short),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     s->sym_buf = (unsigned char *)platform_cell_taken((size_t)lit_bufsize * 3u, platform_place_g_program_owner,

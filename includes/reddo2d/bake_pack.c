@@ -216,7 +216,8 @@ static unsigned int pack_region_made(const Bake *bake, const BakeFrame *frame, R
 // The page `page` filled from the text of the pixels into `raster`, and given to the caller. Its frames are the run of
 // the orders from `*at`, which moves past them. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the text does
 // not read
-static unsigned int pack_page_put(Bake *bake, const Pack *pack, unsigned int page, GuiRaster *raster, unsigned int *at)
+static unsigned int pack_page_put(const Bake *bake, const Pack *pack, unsigned int page, GuiRaster *raster,
+                                  unsigned int *at)
 {
     raster->width = pack->extent[page][0];
     raster->height = pack->extent[page][1];

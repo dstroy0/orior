@@ -75,9 +75,10 @@ if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_floor" ]; then
     MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}")
 fi
 # noise_root finds each planted term as a box's root noise, and prices it through the tower and the crystal's code
-if [ "$SIM" = "noise_root" ]; then
-    MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
-fi
+case "$SIM" in
+    noise_root)
+        MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu") ;;
+esac
 if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
     MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu")
 fi
@@ -93,16 +94,16 @@ if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
 fi
 # The tower's plan of its floors is C (tower_host.c), and so are the crystal's code and its coder. The host compiles
 # them beside the sims that lift or price a lattice
-if [ "$SIM" = "root_universal" ] || [ "$SIM" = "noise_root" ] || [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
-    HOST_SOURCES+=("$TOWER_CU/tower_host.c")
-fi
-if [ "$SIM" = "root_universal" ] || [ "$SIM" = "noise_root" ]; then
-    HOST_SOURCES+=("$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c)
-fi
+case "$SIM" in
+    root_universal|noise_root|floor_match|floor_track) HOST_SOURCES+=("$TOWER_CU/tower_host.c") ;;
+esac
+case "$SIM" in
+    root_universal|noise_root) HOST_SOURCES+=("$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c) ;;
+esac
 # the noise detector's static voxels are C, which the host compiles beside the sim
-if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_floor" ] || [ "$SIM" = "noise_root" ]; then
-    HOST_SOURCES+=("$NOISE_DETECTOR_CU/noise_detector_static.c")
-fi
+case "$SIM" in
+    noise_terms|noise_floor|noise_root) HOST_SOURCES+=("$NOISE_DETECTOR_CU/noise_detector_static.c") ;;
+esac
 
 HOST_FLAGS=()
 case "$(uname -s)" in
@@ -141,9 +142,9 @@ INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@
 if [ "$SIM" = "knf_identity" ]; then
     INCLUDES+=(-I "$TOP/../includes/codecs/crc" -I "$TOP/../includes/codecs/crc" -I "$ENTROPY_HISTORY")
 fi
-if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_root" ] || [ "$SIM" = "noise_floor" ]; then
-    INCLUDES+=(-I "$NOISE_DETECTOR" -I "$NOISE_DETECTOR_CU")
-fi
+case "$SIM" in
+    noise_terms|noise_root|noise_floor) INCLUDES+=(-I "$NOISE_DETECTOR" -I "$NOISE_DETECTOR_CU") ;;
+esac
 # SIM_EXACT_LIMBS sets the exact integer's width in 32-bit limbs, a power of two, for every object the sim links
 WIDTH=()
 if [ -n "${SIM_EXACT_LIMBS:-}" ]; then

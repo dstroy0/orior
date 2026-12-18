@@ -200,7 +200,7 @@ static unsigned int skeleton_time_read(SkeletonRead *read, const StatementWord *
 // A key of an event at the open time, with its keys. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_event_key(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
-    Reddo2dSkeleton *const skeleton = read->skeleton;
+    const Reddo2dSkeleton *const skeleton = read->skeleton;
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int answer = (count < 2u) ? REDDO2D_WORD_COUNT : statement_name_set(name, words[1]);
     if (answer != REDDO2D_READ)

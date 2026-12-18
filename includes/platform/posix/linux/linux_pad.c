@@ -193,7 +193,7 @@ static void linux_pads_scanned(void)
 static void linux_pad_events(unsigned int pad)
 {
     unsigned char events[LINUX_PAD_READ_EVENTS * GUI_GAMEPAD_EVDEV_EVENT_BYTES];
-    LinuxPadDevice *const device = &s_pads.devices[pad];
+    const LinuxPadDevice *const device = &s_pads.devices[pad];
     GuiGamepadRaw *const raw = &s_pads.pads.slots[pad].raw;
     kernel_ssize got = kernel_read(device->descriptor, events, sizeof(events));
     unsigned int answer = GUI_GAMEPAD_EVDEV_NOTHING;

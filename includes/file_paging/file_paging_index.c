@@ -164,13 +164,12 @@ void file_paging_index_read(const FilePagingCfg *args)
             EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = paged->path, .from = offset,
                        .count = FILE_PAGE_CHUNK, .size = &len, .owner = paged->owner);
         const unsigned long long end = offset + len;
-        unsigned long long at = offset;
         const unsigned char *newline =
             (chunk != NULL) ? memor.chr(&(MemoriaCfg){.src = chunk, .val = '\n', .bytes = len}) : NULL;
         while (newline != NULL)
         {
-            // a newline found lies in the chunk, at or past `at`
-            at = offset + (unsigned long long)(newline - chunk) + 1ULL;
+            // a newline found lies in the chunk
+            const unsigned long long at = offset + (unsigned long long)(newline - chunk) + 1ULL;
             index_start_put(index, at, lines);
             lines += 1ULL;
             newline = (at < end)
@@ -227,7 +226,7 @@ unsigned long long file_paging_piece_lines(const FilePagingPieceCfg *args)
 
 unsigned long long file_paging_total(const FilePagingCfg *args)
 {
-    FilePaged *const paged = args->paged;
+    const FilePaged *const paged = args->paged;
     int *done = args->done;
     const unsigned long long indexed = EMBED_ATOMIC_LOAD(&paged->index.lines);
     *done = (int)EMBED_ATOMIC_LOAD(&paged->index.done);

@@ -5,6 +5,7 @@
 // down and the value of each axis and hat. A pad whose name holds `IG_` is an XInput pad, and XInput reads it. Its
 // report of the HID holds both triggers in one axis. The thread of the window owns every record here, and no other
 // thread reads them
+#if defined(_WIN32)
 #include "windows_pad.h"
 #include "../../window/gamepad.h"
 #include "../platform_pool.h"
@@ -427,3 +428,4 @@ void windows_pads_off(const WindowsPadsCfg *args)
     s_pads.on = 0;
     s_pads.window = NULL;
 }
+#endif

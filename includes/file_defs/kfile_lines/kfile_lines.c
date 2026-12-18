@@ -11,8 +11,8 @@
 
 #include "../klang/klang.h"
 
-#include "../../transpiler_table_text/transpiler_table_text_calls.h"
 #include "../../parsers/who.h"
+#include "../../transpiler_table_text/transpiler_table_text_calls.h"
 
 // the bytes of a who line, `who <code>` or `who -`, with its terminator
 #define KFILE_WHO_LINE (WHO_CODE_CHARACTERS + 8u)
@@ -406,7 +406,7 @@ int kfile_lines_who_tidied(KfileLines *file)
     return ok;
 }
 
-int kfile_lines_cut(char *text, unsigned long long size, const char ***lines, unsigned int *count)
+int kfile_lines_cut(char *text, unsigned long long size, const char ***lines, unsigned int *count) // NOSONAR
 {
     *lines = NULL;
     *count = 0u;

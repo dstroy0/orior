@@ -305,8 +305,8 @@ static int tiff_derived_level_made(TiffFile *file, TiffDerived *derived, unsigne
 }
 
 // The level under `rule` from the level above, which `above` holds, into `derived->level`
-static int tiff_derived_level_tried(TiffFile *file, TiffDerived *derived, const unsigned char *above, unsigned int rule,
-                                    unsigned long long nodata)
+static int tiff_derived_level_tried(const TiffFile *file, TiffDerived *derived, const unsigned char *above,
+                                    unsigned int rule, unsigned long long nodata)
 {
     const TiffDerivedBlock block = {above,
                                     derived->source_width,
@@ -371,6 +371,59 @@ static int tiff_derived_matched(TiffFile *file, TiffScratch *scratch, const Tiff
     return 1;
 }
 
+// The level of `derived` matched to its overview and recorded, then the next overview's level built from it, with
+// `above` the level before it. 1 where a next level waits, else 0
+static int tiff_derived_level_next(TiffFile *file, TiffScratch *scratch, TiffDerived *derived, unsigned char **above)
+{
+    TiffPage page;
+    const unsigned int first = derived->count == 0u;
+    const int parsed = tiff_page(file, derived->ifd, &page);
+    if (!tiff_derived_tried(file) || !parsed || (!first && (page.width != derived->level_width)) ||
+        (!first && (page.height != derived->level_height)))
+    {
+        return 0;
+    }
+    // The first level has one rule, the one the walk of the array's page built. Each later one tries each
+    const unsigned int rules = first ? 1u : 2u;
+    unsigned int matched = 0u;
+    for (unsigned int rule = 1u; (file->reason == NULL) && (matched == 0u) && (rule <= rules); rule += 1u)
+    {
+        const unsigned int tried = first ? derived->rule[0] : rule;
+        if (!first)
+        {
+            tiff_derived_level_tried(file, derived, *above, tried, derived->nodata[0]);
+        }
+        matched = (unsigned int)tiff_derived_matched(file, scratch, &page, derived->level);
+        derived->rule[derived->count] = tried;
+    }
+    if (matched == 0u)
+    {
+        return 0;
+    }
+    derived->nodata[derived->count] = derived->nodata[0];
+    derived->count += 1u;
+    // the next overview's level takes the place of the one above this one
+    unsigned long long next = 0ULL;
+    TiffPage next_page;
+    const int fits = tiff_ifd_overview(file, derived->ifd, &next) && (next != 0ULL) &&
+                     tiff_page(file, next, &next_page) && tiff_derived_fits(&page, page.width, page.height, &next_page);
+    if (!tiff_derived_tried(file) || !fits)
+    {
+        return 0;
+    }
+    platform_cell_released(*above, platform_place_g_program_owner);
+    *above = derived->level;
+    unsigned long long bytes = 0ULL;
+    derived->level = tiff_derived_taken(file, next_page.width, next_page.height, derived->element_bytes, &bytes);
+    (void)tiff_derived_tried(file);
+    derived->source_width = page.width;
+    derived->source_height = page.height;
+    derived->level_width = next_page.width;
+    derived->level_height = next_page.height;
+    derived->ifd = next;
+    return 1;
+}
+
 int tiff_derived_record(TiffFile *file, TiffScratch *scratch, TiffDerived *derived)
 {
     derived->building = 0u;
@@ -378,53 +431,10 @@ int tiff_derived_record(TiffFile *file, TiffScratch *scratch, TiffDerived *deriv
     unsigned char *above = NULL;
     while ((file->reason == NULL) && (derived->level != NULL) && (derived->count < TIFF_DERIVED_PAGES_MAX))
     {
-        TiffPage page;
-        const unsigned int first = derived->count == 0u;
-        const int parsed = tiff_page(file, derived->ifd, &page);
-        if (!tiff_derived_tried(file) || !parsed || (!first && (page.width != derived->level_width)) ||
-            (!first && (page.height != derived->level_height)))
+        if (!tiff_derived_level_next(file, scratch, derived, &above))
         {
             break;
         }
-        // The first level has one rule, the one the walk of the array's page built. Each later one tries each
-        const unsigned int rules = first ? 1u : 2u;
-        unsigned int matched = 0u;
-        for (unsigned int rule = 1u; (file->reason == NULL) && (matched == 0u) && (rule <= rules); rule += 1u)
-        {
-            const unsigned int tried = first ? derived->rule[0] : rule;
-            if (!first)
-            {
-                tiff_derived_level_tried(file, derived, above, tried, derived->nodata[0]);
-            }
-            matched = (unsigned int)tiff_derived_matched(file, scratch, &page, derived->level);
-            derived->rule[derived->count] = tried;
-        }
-        if (matched == 0u)
-        {
-            break;
-        }
-        derived->nodata[derived->count] = derived->nodata[0];
-        derived->count += 1u;
-        // the next overview's level takes the place of the one above this one
-        unsigned long long next = 0ULL;
-        TiffPage next_page;
-        const int fits = tiff_ifd_overview(file, derived->ifd, &next) && (next != 0ULL) &&
-                         tiff_page(file, next, &next_page) &&
-                         tiff_derived_fits(&page, page.width, page.height, &next_page);
-        if (!tiff_derived_tried(file) || !fits)
-        {
-            break;
-        }
-        platform_cell_released(above, platform_place_g_program_owner);
-        above = derived->level;
-        unsigned long long bytes = 0ULL;
-        derived->level = tiff_derived_taken(file, next_page.width, next_page.height, derived->element_bytes, &bytes);
-        (void)tiff_derived_tried(file);
-        derived->source_width = page.width;
-        derived->source_height = page.height;
-        derived->level_width = next_page.width;
-        derived->level_height = next_page.height;
-        derived->ifd = next;
     }
     platform_cell_released(above, platform_place_g_program_owner);
     platform_cell_released(derived->level, platform_place_g_program_owner);

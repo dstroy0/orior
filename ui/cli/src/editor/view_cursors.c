@@ -6,7 +6,7 @@
 //
 // A key that moves or edits at a cursor runs at each cursor, from the first in the text to the last. The edits of one
 // input undo as one step, and undo puts the cursors back. Cursors that come to one place, or whose selections overlap,
-// become one. The view's own cursor is the one that stays.
+// become one. The view's own cursor stays.
 #include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
 
@@ -260,10 +260,10 @@ void view_cursors_carry(const ViewCtx *args)
 // The cursors beside the view's own of the step the run wrote, kept in the step for undo and redo. The cursors before
 // the run are the `count_u32` of `cursors` after the first, and those after it are the view's. A step that the run
 // began takes the view's own cursor before the run, the first of `cursors`. A step that the run joined keeps the
-// cursors it held before it. Where no cell is there, the step keeps none, and undo leaves one cursor
+// cursors it had before it. Where no cell is there, the step keeps none, and undo leaves one cursor
 EMBED_INLINE void view_cursors_step_record(const ViewCtx *args)
 {
-    CliView *const view = args->view;
+    const CliView *const view = args->view;
     if (view->done == 0u)
     {
         return;
@@ -279,7 +279,7 @@ EMBED_INLINE void view_cursors_step_record(const ViewCtx *args)
     }
     step.cursor_after = view->cursor;
     step.anchor_after = view->anchor;
-    // the cursors before: the run's own where it began the step, else those the step held, none where it held none
+    // the cursors before: the run's own where it began the step, else those the step had, none where it had none
     const unsigned int before = args->selected           ? (args->count_u32 - 1u)
                                 : (step.cursors != NULL) ? step.cursors_before
                                                          : 0u;
@@ -523,9 +523,9 @@ int view_cursor_placed(const ViewCtx *args)
     return 1;
 }
 
-// The selection of the cursor `cursors[0]` as UTF-8 into a temporary cell, sought with case and whole words where
-// `exact`, else as find's case and whole words are set. The places of it in the text go into `found`, with a cell of
-// CLI_VIEW_MATCHES of them. Returns 1, or 0 with why given where no cell is there. The caller gives back
+// The selection of the cursor `cursors[0]` as UTF-8 into a temporary cell. The call seeks it with case and whole
+// words where `exact`, else as find sets its case and whole words. The places of it in the text go into `found`, with a
+// cell of CLI_VIEW_MATCHES of them. Returns 1, or 0 with why given where no cell is there. The caller gives back
 // `found->match`
 EMBED_INLINE int view_occurrences_found(const ViewCtx *args)
 {

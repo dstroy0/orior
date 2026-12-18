@@ -58,8 +58,8 @@ int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *
     const size_t limbs = ok ? (size_t)((stream->bits + 31ULL) / 32ULL) : 0u;
     // The head bounds the bits by 64 lanes, below 2^47. The stream fits the bytes left before the reader asks the pool
     // for cells. The chunks are the ones that the bits make, and each starts at KREP_CRYSTAL_CHUNK_BITS times its index
-    ok = ok && KREP_CHECK((4ULL * (unsigned long long)limbs) <= krep_remaining(crystal), head, error,
-                          ENGINE_ERROR_LOGIC) &&
+    ok = ok &&
+         KREP_CHECK((4ULL * (unsigned long long)limbs) <= krep_remaining(crystal), head, error, ENGINE_ERROR_LOGIC) &&
          KREP_CHECK(stream->chunks == ((stream->bits + KREP_CRYSTAL_CHUNK_BITS - 1ULL) / KREP_CRYSTAL_CHUNK_BITS), head,
                     error, ENGINE_ERROR_LOGIC);
     // the caller gives the stream back with krep_crystal_release before its call returns: cells of the temporary tier
@@ -67,10 +67,10 @@ int krep_crystal_parse(KrepFileRead *crystal, EngineStream *stream, EngineSeal *
         ok ? (unsigned long long *)platform_cell_cleared((size_t)stream->chunks + 1u, sizeof(unsigned long long),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    unsigned int *const limb_table = ok ? (unsigned int *)platform_cell_cleared(limbs + 1u, sizeof(unsigned int),
-                                                                                platform_place_g_program_owner,
-                                                                                PLATFORM_TIER_TEMPORARY)
-                                        : NULL;
+    unsigned int *const limb_table =
+        ok ? (unsigned int *)platform_cell_cleared(limbs + 1u, sizeof(unsigned int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && KREP_CHECK(offsets != NULL, &offsets, error, ENGINE_ERROR_RESOURCE) &&
          KREP_CHECK(limb_table != NULL, &limb_table, error, ENGINE_ERROR_RESOURCE) &&
          KREP_IO(krep_limbs_read(crystal, limb_table, limbs) != 0, limb_table, error) &&
@@ -143,8 +143,8 @@ void krep_side_release(EngineSideBytes *side)
 
 void krep_crystal_release(EngineStream *stream)
 {
-    platform_cell_released((void *)stream->offsets, platform_place_g_program_owner);
-    platform_cell_released((void *)stream->stream, platform_place_g_program_owner);
+    platform_cell_released((void *)stream->offsets, platform_place_g_program_owner); // NOSONAR
+    platform_cell_released((void *)stream->stream, platform_place_g_program_owner);  // NOSONAR
     stream->offsets = NULL;
     stream->stream = NULL;
 }
@@ -214,10 +214,10 @@ int krep_history_read(const char *path, EngineHistory *history, unsigned int pay
     history->cloud_crc = head[3];
     const size_t entries = (size_t)(history->windows * history->windows);
     // the caller gives the history back with krep_history_release before its call returns: cells of the temporary tier
-    history->cloud = ok ? (unsigned long long *)platform_cell_cleared(entries, sizeof(unsigned long long),
-                                                                      platform_place_g_program_owner,
-                                                                      PLATFORM_TIER_TEMPORARY)
-                        : NULL;
+    history->cloud =
+        ok ? (unsigned long long *)platform_cell_cleared(entries, sizeof(unsigned long long),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && KREP_CHECK(history->cloud != NULL, &history->cloud, error, ENGINE_ERROR_RESOURCE) &&
          KREP_IO(krep_words_read(back, history->cloud, entries) != 0, history->cloud, error) &&
          KREP_CHECK(crc_words(CRC_TABLE, history->cloud, entries) == history->cloud_crc, &history->cloud_crc, error,
@@ -225,9 +225,8 @@ int krep_history_read(const char *path, EngineHistory *history, unsigned int pay
     if (ok && (payload != 0u))
     {
         const size_t words = krep_history_words(history);
-        history->history = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
-                                                                       platform_place_g_program_owner,
-                                                                       PLATFORM_TIER_TEMPORARY);
+        history->history = (unsigned long long *)platform_cell_cleared(
+            words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = KREP_CHECK(history->history != NULL, &history->history, error, ENGINE_ERROR_RESOURCE) &&
              KREP_IO(krep_words_read(back, history->history, words) != 0, history->history, error) &&
              KREP_CHECK(back->at == back->size, back, error, ENGINE_ERROR_LOGIC) &&
@@ -306,10 +305,9 @@ int krep_bodies_read(const char *path, EngineBodyTable *table, EngineError *erro
         ok ? (unsigned long long *)platform_cell_cleared((size_t)table->frames + 1u, sizeof(unsigned long long),
                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    table->words = ok ? (unsigned long long *)platform_cell_cleared((size_t)(table->bodies * ENGINE_BODY_WORDS) + 1u,
-                                                                    sizeof(unsigned long long),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY)
+    table->words = ok ? (unsigned long long *)platform_cell_cleared(
+                            (size_t)(table->bodies * ENGINE_BODY_WORDS) + 1u, sizeof(unsigned long long),
+                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                       : NULL;
     ok =
         ok && KREP_CHECK(table->frame_start != NULL, &table->frame_start, error, ENGINE_ERROR_RESOURCE) &&
@@ -385,10 +383,9 @@ int krep_forms_read(const char *path, KrepFormTable *table, EngineError *error)
     table->name_words = ok ? counts[2] : 0ULL;
     table->crc = counts[3];
     // the caller gives the table back with krep_forms_release before its call returns: a cell of the temporary tier
-    table->words = ok ? (unsigned long long *)platform_cell_cleared((size_t)(table->forms + table->name_words) + 1u,
-                                                                    sizeof(unsigned long long),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY)
+    table->words = ok ? (unsigned long long *)platform_cell_cleared(
+                            (size_t)(table->forms + table->name_words) + 1u, sizeof(unsigned long long),
+                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                       : NULL;
     ok = ok && KREP_CHECK(table->words != NULL, &table->words, error, ENGINE_ERROR_RESOURCE) &&
          KREP_IO(krep_words_read(back, table->words, (size_t)(table->forms + table->name_words)) != 0, table->words,

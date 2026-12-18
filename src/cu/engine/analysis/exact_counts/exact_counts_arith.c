@@ -60,15 +60,15 @@ ExactArithCtx *exact_arith_open(unsigned long long values_max)
         return 0;
     }
     // the command that opens the coder closes it before it returns: cells of the temporary tier
-    ExactArithCtx *arith = (ExactArithCtx *)platform_cell_cleared(1ULL, sizeof(ExactArithCtx), EXACT_ARITH_PLACE,
-                                                                  PLATFORM_TIER_TEMPORARY);
+    ExactArithCtx *arith =
+        (ExactArithCtx *)platform_cell_cleared(1ULL, sizeof(ExactArithCtx), EXACT_ARITH_PLACE, PLATFORM_TIER_TEMPORARY);
     if (arith == 0)
     {
         return 0;
     }
     arith->values_max = values_max;
-    arith->left = (unsigned long long *)platform_cell_taken(values_max * sizeof(unsigned long long),
-                                                            EXACT_ARITH_PLACE, PLATFORM_TIER_TEMPORARY);
+    arith->left = (unsigned long long *)platform_cell_taken(values_max * sizeof(unsigned long long), EXACT_ARITH_PLACE,
+                                                            PLATFORM_TIER_TEMPORARY);
     arith->tree = (unsigned long long *)platform_cell_taken((values_max + 1ULL) * sizeof(unsigned long long),
                                                             EXACT_ARITH_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((arith->left == 0) || (arith->tree == 0))
@@ -352,7 +352,7 @@ void exact_arith_decode_start(ExactArithCtx *arith, const unsigned char *bytes, 
 }
 
 // The units of the share that holds the decoder's place, in [0, total). 0 where the place is past every share
-static int exact_arith_target(ExactArithCtx *arith, unsigned long long total, unsigned long long *unit,
+static int exact_arith_target(const ExactArithCtx *arith, unsigned long long total, unsigned long long *unit,
                               unsigned long long *target)
 {
     *unit = arith->range / total;

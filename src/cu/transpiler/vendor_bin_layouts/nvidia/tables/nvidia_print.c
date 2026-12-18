@@ -570,16 +570,15 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
         {
             const char *const close = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at + 1,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\'');
-            if (close == NULL)
-            {
-                break;
-            }
-            if ((close == (at + 2)) && (at[1] == ','))
+            if ((close != NULL) && (close == (at + 2)) && (at[1] == ','))
             {
                 tables_part_put(line, &part, &printed);
                 last_shown = 0;
             }
-            at = close + 1;
+            // A quote that does not close moves `at` to the end of the text. Thus the next step ends the walk
+            at = (close != NULL)
+                     ? (close + 1)
+                     : (at + EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR));
             continue;
         }
         if (*at == '[')
@@ -588,7 +587,9 @@ static void tables_operands_put(VerbaLinea *line, const TablesPrinting *printing
                 EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = ']');
             if (close == NULL)
             {
-                break;
+                // a bracket that does not close moves `at` to the end of the text, and the next step ends the walk
+                at += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+                continue;
             }
             // the bracket that closes lies past the one that opens
             const unsigned int marked = tables_marks_of(at + 1, (size_t)(close - (at + 1)));

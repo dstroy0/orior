@@ -33,8 +33,9 @@ int noise_static_mask(const unsigned short *volume, unsigned long long frames, u
         (quiet != 0u)
             ? (unsigned long long *)platform_cell_cleared((size_t)voxels, sizeof(unsigned long long), place, 0)
             : NULL;
-    // a voxel's squares times the frames is at max the frames squared times 65535 squared, a word to 65536 frames
-    const int ok = (totals != NULL) && (least != NULL) && (max != NULL) && (counted != NULL) &&
+    // a voxel's squares times the frames is at max the frames squared times 65535 squared, a word to 65536 frames.
+    // A mean over no frames has no value.
+    const int ok = (frames != 0ULL) && (totals != NULL) && (least != NULL) && (max != NULL) && (counted != NULL) &&
                    ((quiet == 0u) || ((squares != NULL) && (frames <= 65536ULL)));
     *ceiling = 0ULL;
     if (ok != 0)

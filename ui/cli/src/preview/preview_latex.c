@@ -22,8 +22,8 @@
 // sizes are in tenths of a point
 #include "latex_internal.h"
 
-#include "../text/sort.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sort.h"
 
 // The bounds of the tables. They hold the words of a paragraph, the footnotes and the theorem kinds. They also hold the
 // columns of a table, the rows of a display and the rules above one row of a table. Then the cells of a table that
@@ -178,7 +178,7 @@ static int s_space;
 #define LEN_VOFFSET 68u
 #define LAY_LENGTHS 69u
 
-// the names of the lengths, in the order of their numbers, which is the order of their names for a search by halves
+// the names of the lengths, in the order of their numbers and of their names, for a search by halves
 static const char *const s_length_names[LAY_LENGTHS] = {"@fpsep",
                                                         "CenteringLeftskip",
                                                         "LTleft",
@@ -315,7 +315,7 @@ LatexRun g_cli_latex;
 
 // The type of the text: its family, its weight, its shape, its size in pixels, and its color role. Then the link it
 // is in, none where its length is 0, and its rise from the baseline in thousandths of a pixel. Last, the case of its
-// letters, and the space after each letter in thousandths of an em, as microtype's letterspacing puts it
+// letters, and the space after each letter in thousandths of an em, as microtype's letter-spacing puts it
 typedef struct
 {
     unsigned int family;
@@ -333,12 +333,13 @@ typedef struct
 // What a group or an environment keeps and gives back at its end. First the type, the way lines set out, and the left
 // and the width of the measure. Also whether spaces hold their words together. Then the lengths with the stretch and
 // the shrink of each, as glue holds them. Then the size that a set baselineskip holds for, and the stretch of the
-// baselines in thousandths, as \linespread sets it. Last, the stretch of a table's rows in thousandths, as a definition
-// of \arraystretch sets it. Then whether \frenchspacing holds, which
-// gives a space after a sentence no more width than any other space. Last, the most badness of a line in the first
-// pass of a paragraph's breaks and in the second, as \pretolerance and \tolerance set them. The ragged skip is the
-// stretch of each side skip that the commands of ragged2e set. A ragged skip of 0 gives the infinite stretch of LaTeX's
-// own commands
+// baselines in thousandths, as \linespread sets it.
+//
+// Last, the stretch of a table's rows in thousandths, as a definition of \arraystretch sets it. Then whether
+// `\frenchspacing` holds, which gives a space after a sentence no more width than any other space. Last, the most
+// badness of a line in the first pass of a paragraph's breaks and in the second, as \pretolerance and \tolerance set
+// them. The ragged skip is the stretch of each side skip that the commands of ragged2e set. A ragged skip of 0 gives
+// the infinite stretch of LaTeX's own commands
 typedef struct
 {
     LayFont font;
@@ -478,7 +479,7 @@ typedef struct
 #define LAY_CONTENTS 512u
 
 // A row of glyphs out of the paragraph, as a running head's mark holds it. Its glyphs as its type sets them, how many,
-// how wide, and how high and deep its ink goes. Last, whether the text has set it
+// how wide, and how high and deep its ink goes. Last, whether the text set it
 typedef struct
 {
     LatexPlaced glyph[LAY_MARK];
@@ -492,8 +493,10 @@ typedef struct
 // The best page break on the page so far, as TeX's page builder keeps it, and its cost. The count of items above it,
 // and the baseline and the depth of the last box above it. Then the counts above it of the page's spaces and fills,
 // of the blocks and of the entries of the contents. The page's style then. Then the baseline and the height of the
-// first box under it, and whether that box is down. Last, whether a mark comes under it. That mark goes in
-// `first_after`, and the latest mark above the break goes in `mark`, with whether the page had a first mark
+// first box under it, and whether that box is down.
+//
+// Last, whether a mark comes under it. That mark goes in `first_after`, and the latest mark above the break goes in
+// `mark`, with whether the page had a first mark
 typedef struct
 {
     long long cost;
@@ -664,64 +667,76 @@ typedef struct
 } LayParaFloat;
 
 // The items and the blocks of the floats that wait, in temporary cells that the write pass alone takes. Their sizes are
-// the most that the count pass held at once. They are NULL in the other passes
+// the most that the count pass had at once. They are NULL in the other passes
 static CliPreviewItem *s_float_item;
 static CliPreviewBlock *s_float_block;
 
 // The state of one pass. It holds the items it sets out and whether it writes, the source's first line, and the scope
 // now. Then the pen, the last line's depth and the space that waits above the next line. Then the page's left and
-// measure. Then the open paragraph: its words, whether a word is open, its indent, its line and block, and how it sets
-// out. Then the label of a list's item that waits for its first line. Then the counters, the footnotes, the title's
-// parts, the theorem kinds, and the place that the line count last reached.
+// measure.
+//
+// Then the open paragraph: its words, whether a word is open, its indent, its line and block, and how it sets out.
+// Then the label of a list's item that waits for its first line. Then the counters, the footnotes, the title's parts,
+// the theorem kinds, and the place that the line count last reached.
 //
 // Last, the page. The class of the size option, the geometry package's options, and the lengths of the text block that
 // \restoregeometry puts back. Then the paper's width and height as the document begins. The page now and its top, and
 // the text block's top on a page and its height. Whether nothing is on the page yet, the style of each page and of this
-// page, and whether the page breaks wait. Then the room that the page's footnotes take at its foot. For each footnote,
-// the word of the paragraph that holds its mark and the page that its mark is on. Also the count of items above its
-// mark. LATEX_NONE is the page of a mark on none. Then how many footnotes have come with their marks. For each
-// footnote, the bottom of the vertical list as it came. Then the parts of footnotes in the order that they came, how
-// many, and how many the pass set. Then whether a footnote split on the page, and the penalties that the page's
-// footnotes add to each break, as TeX's \insertpenalties. Then the stretch and the shrink of \skip\footins on the
-// page. Then whether the pass follows the boxes of a footnote, the boxes, and how many. Last, the most items that the
-// pass held at once, as a footnote sets whole before the call cuts its part. Then the folders of \graphicspath as
-// ranges of the text, and how many.
+// page, and whether the page breaks wait. Then the room that the page's footnotes take at its foot.
+//
+// For each footnote, the word of the paragraph that holds its mark and the page that its mark is on. Also the count of
+// items above its mark. LATEX_NONE is the page of a mark on none. Then how many footnotes came with their marks. For
+// each footnote, the bottom of the vertical list as it came. Then the parts of footnotes in the order that they came,
+// how many, and how many the pass set.
+//
+// Then whether a footnote split on the page, and the penalties that the page's footnotes add to each break, as TeX's
+// \insertpenalties. Then the stretch and the shrink of \skip\footins on the page. Then whether the pass follows the
+// boxes of a footnote, the boxes, and how many. Last, the most items that the pass had at once, as a footnote sets
+// whole before the call cuts its part. Then the folders of \graphicspath as ranges of the text, and how many.
 //
 // Then the floats. The floats that wait, in the order that they came, and how many. The items and the blocks that
-// their cells hold, and the most that they held at once. LaTeX's counters topnumber, bottomnumber and totalnumber. Then
+// their cells hold, and the most that they had at once. LaTeX's counters topnumber, bottomnumber and totalnumber. Then
 // the page's floats as LaTeX's output routine weighs them. The room for the text, and the room left at the top and at
-// the foot. How many more floats the top, the foot and the page take. The height of the floats in the text with their
-// spaces. The height of the top's floats with the space under them, and of the foot's floats with the space above
-// them. The kinds of the floats at the top, in the text and at the foot. Then the count of items and of blocks before
-// the page. The floats that went to the page as it began, how many, and the count of items after them. Then whether a
-// \clearpage puts each float that waits on a page of floats.
+// the foot.
+//
+// How many more floats the top, the foot and the page take. The height of the floats in the text with their spaces.
+// The height of the top's floats with the space under them, and of the foot's floats with the space above them. The
+// kinds of the floats at the top, in the text and at the foot.
+//
+// Then the count of items and of blocks before the page. The floats that went to the page as it began, how many, and
+// the count of items after them. Then whether a \clearpage puts each float that waits on a page of floats.
 //
 // Then the captions. The style of the captions of a figure and of a table, at the places of their kinds. Whether the
-// caption package places them. Whether the float that sets now has set nothing yet. Then the hang of the open
-// paragraph's lines after its first, whether its lines are in one box, and whether its line holds a \strut. Then the
-// count of words of a heading that
-// runs in, where the open paragraph begins with one. The floats inside the open paragraph, and how many. Last, the
-// justification of a caption, and whether it centers where it fits on one line.
+// caption package places them. Whether the float that sets now set nothing yet.
+//
+// Then the hang of the open paragraph's lines after its first, whether its lines are in one box, and whether its line
+// holds a \strut. Then the count of words of a heading that runs in, where the open paragraph begins with one. The
+// floats inside the open paragraph, and how many. Last, the justification of a caption, and whether it centers where
+// it fits on one line.
 //
 // Then the book. Whether the class has chapters, sets two sides, and opens chapters on the right. Whether classicthesis
 // sets the type, and whether a class of KOMA-Script sets the page. Then the binding correction of KOMA-Script, the DIV
 // that its options name, and whether its type area holds the head and the foot. Whether chapters take numbers, as the
-// main matter gives them. Then the page counter and the style that writes it. The places of the number in the foot of
-// the plain style and of a heading style. The distance of the head's baseline above the text block, and the shift of a
-// verso's block from a recto's. The marks: the chapter's, the latest of a section or chapter, the one where the page
-// began, and the first on the page. The count of items before each \vfill on the page, and how many, and whether the
-// page ends at a forced break. The count of items before each space that stretches or shrinks on the page, its shrink,
-// its stretch, and how many. Then their shrink in all and their stretch in all. Then the shrink and the stretch of the
-// space that waits. Then whether the bibliography goes in the contents. Then the deepest level that the contents show,
-// and the deepest that takes a number.
+// main matter gives them. Then the page counter and the style that writes it.
+//
+// The places of the number in the foot of the plain style and of a heading style. The distance of the head's baseline
+// above the text block, and the shift of a verso's block from a recto's. The marks: the chapter's, the latest of a
+// section or chapter, the one where the page began, and the first on the page. The count of items before each \vfill
+// on the page, and how many, and whether the page ends at a forced break. The count of items before each space that
+// stretches or shrinks on the page, its shrink, its stretch, and how many. Then their shrink in all and their stretch
+// in all.
+//
+// Then the shrink and the stretch of the space that waits. Then whether the bibliography goes in the contents. Then the
+// deepest level that the contents show, and the deepest that takes a number.
 //
 // Last, the links. Whether hyperref colors them, and the colors of an internal link, a citation and an address. Then
 // whether an entry of the contents links its page number alone, where not the whole entry. Then the scale of each
 // family of type in thousandths, as fontspec gives it, and whether the family sets old style figures. Then the ex of
-// the text's font in thousandths of its em, as \fontdimen5 of the font sets it. Then whether a
-// heading ends the vertical list with nothing after it, as the nobreak switch of LaTeX marks it. Then the penalties
-// of a page break inside a paragraph, and whether a display follows the paragraph that ends. Then how far the last
-// line set reaches from the left of its measure.
+// the text's font in thousandths of its em, as \fontdimen5 of the font sets it. Then whether a heading ends the
+// vertical list with nothing after it, as the nobreak switch of LaTeX marks it.
+//
+// Then the penalties of a page break inside a paragraph, and whether a display follows the paragraph that ends. Then
+// how far the last line set reaches from the left of its measure.
 //
 // Then the characters at the end of the open word that a ligature can still join. Each has the placed glyph that
 // holds it, and the kern before that glyph. Then how many there are.
@@ -1216,7 +1231,7 @@ unsigned int latex_symbol(const char *name, unsigned int length, unsigned int *k
 // ---- the items, as preview_markdown.c puts them ----
 
 // Thousandths of a pixel rounded to a whole pixel. A place down the column of pages passes an int in thousandths past
-// some 250 pages, so the thousandths come in a long long
+// some 250 pages. Thus the thousandths come in a long long
 static int px(long long milli)
 {
     const long long whole = (milli >= 0) ? ((milli + 500) / 1000) : -((-milli + 500) / 1000);
@@ -1452,7 +1467,7 @@ static void vskip(int milli)
     vskip_shrinking(milli, 0, 0);
 }
 
-// Space put above what comes next as \addvspace puts it: the larger of it and the space that waits, not their sum.
+// Space put above what comes next as \addvspace puts it: the larger of it and the space that waits, and not their sum.
 // It stretches by up to `stretch` and shrinks by up to `shrink` where it is the larger
 static void vspace_shrinking(int milli, int stretch, int shrink)
 {
@@ -1555,7 +1570,7 @@ static long long page_cost(int penalty)
     const long long goal = text_foot() - top;
     long long bad = badness(total, goal, (long long)s_lay.page_stretch + s_lay.notes_stretch,
                             (long long)s_lay.page_shrink + s_lay.notes_shrink);
-    // a \vfill stretches without end, so a page that is short has no badness
+    // a \vfill stretches without end. Thus a page that is short has no badness
     bad = ((total < goal) && (s_lay.fills > 0u)) ? 0 : bad;
     // a footnote that waits behind a split makes each break awful
     if ((bad == LAY_INFINITE) || (s_lay.insert_penalties >= LAY_NO_BREAK))
@@ -1689,6 +1704,7 @@ static void part_put(unsigned int note, unsigned int from, unsigned int to, unsi
 
 // The footnote `note` from its line `from` weighed for the page now, as TeX weighs an insertion. The vertical list
 // ends at `bottom`, and the page's spaces above it shrink by `shrink`. The first part on a page takes \skip\footins.
+//
 // A part that fits goes on the page whole. Else it splits at the last break that fits, or at its first break where
 // none fits. The rest waits for the next page. After a split, each footnote that comes waits whole and adds
 // \floatingpenalty
@@ -1955,7 +1971,7 @@ static void shrink_kept(void)
 static long long vertical_line(int height, int depth)
 {
     page_fit(baseline_under(s_lay.pen, s_lay.depth, s_lay.pending, height) + depth_beyond(depth));
-    // a break can move what is on the page, so the baseline comes after it
+    // a break can move what is on the page. Thus the baseline comes after it
     const long long baseline = (s_lay.page_fresh && !s_lay.no_pages)
                                    ? page_first(height)
                                    : baseline_under(s_lay.pen, s_lay.depth, s_lay.pending, height);
@@ -1971,7 +1987,7 @@ static long long vertical_line(int height, int depth)
 static long long vertical_box(int height, int depth)
 {
     page_fit(vertical_bottom() + s_lay.pending + height + depth_beyond(depth));
-    // a break can move what is on the page, so the baseline comes after it
+    // a break can move what is on the page. Thus the baseline comes after it
     const long long baseline =
         (s_lay.page_fresh && !s_lay.no_pages) ? page_first(height) : vertical_bottom() + s_lay.pending + height;
     box_placed(baseline, height);
@@ -2148,7 +2164,7 @@ static void glyph_face_put(unsigned int code, unsigned int size, int raise, unsi
         face = LATEX_FACE_MATH;
         flags = 0u;
     }
-    // XeTeX applies the liga feature by default, but microtype's letterspacing turns ligatures off
+    // XeTeX applies the liga feature by default, but microtype's letter-spacing turns ligatures off
     const int joins = (face != LATEX_FACE_MATH) && (s_lay.scope.font.tracking == 0);
     if (joins && ligature_put(word, code, size, raise, face, flags))
     {
@@ -2211,7 +2227,7 @@ static int glyph_placed(LayWord *word, unsigned int code, unsigned int size, int
 
 // The character `code` put after the characters that a ligature can still join, its glyph the last placed with the
 // kern `kern` before it. A glyph that joins none, as `joins` 0 marks it, ends them all. The longest ligature joins
-// LATEX_LIGATURE_LONGEST, so the first goes where more wait. Each that shares its glyph with it goes too
+// LATEX_LIGATURE_LONGEST. Thus the first goes where more wait. Each that shares its glyph with it goes too
 static void tail_put(int joins, unsigned int code, int kern)
 {
     if (!joins)
@@ -2346,7 +2362,7 @@ static int space_factor(unsigned int code)
 
 // The character `code` of the text put in the window's face of the type now. An ASCII letter first takes the case of
 // the type. A small letter of small capitals goes as a capital at four fifths of the size. A letterspaced type puts its
-// space after the letter. Under \frenchspacing a mark that ends a sentence counts as any other character
+// space after the letter. Under `\frenchspacing` a mark that ends a sentence counts as any other character
 static void text_char(unsigned int code, unsigned int at)
 {
     const LayFont *const font = &s_lay.scope.font;
@@ -2396,12 +2412,9 @@ static void glue_put(int glue, int stretch, int shrink, int fill, int keep, unsi
     {
         return;
     }
-    if (s_lay.words == 0u)
+    if ((s_lay.words == 0u) && (word_open(at) == NULL))
     {
-        if (word_open(at) == NULL)
-        {
-            return;
-        }
+        return;
     }
     LayWord *const word = &s_words[s_lay.words - 1u];
     word->glue += glue;
@@ -2544,7 +2557,7 @@ static void line_set(unsigned int from, unsigned int to, int first, int justify,
     }
     const long long extra = (long long)width - natural;
     int offset = 0;
-    // a line wider than the measure sets its side skips at their natural width, 0, so it starts at the left
+    // a line wider than the measure sets its side skips at their natural width, 0. Thus it starts at the left
     if ((fills == 0) && (!justify || (align != LAY_JUSTIFY)) && (extra > 0))
     {
         offset = (align == LAY_CENTER) ? (int)(extra / 2) : ((align == LAY_RIGHT) ? (int)extra : 0);
@@ -2716,7 +2729,9 @@ static int lines_chosen(unsigned int first, unsigned int count)
 // One pass of the least demerits over the words from `first` to before `count`, as TeX makes it. A line whose
 // badness passes `threshold` is no line of the pass. `background` adds to the stretch of each line, as
 // \emergencystretch adds it. In the final pass, as `final` marks it, a word too wide for its line makes a line of
-// its own. A text that ragged2e sets out by `ragged` has spaces that neither stretch nor shrink. Under \RaggedRight
+// its own.
+//
+// A text that ragged2e sets out by `ragged` has spaces that neither stretch nor shrink. Under \RaggedRight
 // its last line ends in a fill, and under the others it ends with no fill. The breaks go into s_from. The result is 1
 // where the pass reaches the paragraph's end
 static int lines_pass(unsigned int first, unsigned int count, int measure, int indent, long long threshold,
@@ -2744,14 +2759,11 @@ static int lines_pass(unsigned int first, unsigned int count, int measure, int i
         long long stretch = 0;
         long long shrink = 0;
         long long fills = 0;
-        for (unsigned int start = end; start > first; start -= 1u)
+        // a forced break before the line's end ends the walk
+        for (unsigned int start = end; (start > first) && ((start == end) || !s_words[start - 1u].forced); start -= 1u)
         {
             const unsigned int at = start - 1u;
             const LayWord *const word = &s_words[at];
-            if ((at + 1u < end) && word->forced)
-            {
-                break;
-            }
             natural += word->width;
             if (at + 1u < end)
             {
@@ -2893,8 +2905,8 @@ static void para_end(void)
     }
     // the penalty before the last line is the display's where a display follows
     const int widow = s_lay.penalties[s_lay.display_next ? LAY_DISPLAY_WIDOW : LAY_WIDOW];
-    // A box of more than one line is taller than \baselineskip, so TeX puts \lineskip between the list and the box. The
-    // box's first line then sits on the bottom of that space
+    // A box of more than one line is taller than \baselineskip. Thus TeX puts \lineskip between the list and the box.
+    // The box's first line then sits on the bottom of that space
     if (s_lay.para_boxed && (lines > 1u))
     {
         vskip(lay_len(LEN_LINESKIP));
@@ -3175,7 +3187,7 @@ static unsigned int named_in(const void *rows, unsigned int count, unsigned int 
         const unsigned int middle = low + ((high - low) / 2u);
         const unsigned char *const row = (const unsigned char *)rows + (middle * size);
         // a row starts with its name, or with a pointer to its name
-        const char *const own = inline_name ? (const char *)row : *(const char *const *)(const void *)row;
+        const char *const own = inline_name ? (const char *)row : *(const char *const *)(const void *)row; // NOSONAR
         const unsigned int own_length = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = own, .cap = LATEX_NAME});
         const unsigned int shorter = (own_length < length) ? own_length : length;
         embed_iword order = memor.cmp(&(MemoriaCfg){.src = own, .other = name, .bytes = shorter});
@@ -3561,9 +3573,9 @@ static unsigned int option_next(unsigned int at, unsigned int to, unsigned int k
         end += 1u;
     }
     const unsigned int key_end = (equals != LATEX_NONE) ? equals : end;
-    const unsigned int key_trimmed = (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end,
-                                                              CliTextAtSizeClassesCfg, .text = text, .at = key_end,
-                                                              .size = to, .set = " \t\r\n");
+    const unsigned int key_trimmed =
+        (unsigned int)EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = text,
+                                 .at = key_end, .size = to, .set = " \t\r\n");
     key[0] = start;
     key[1] = (key_trimmed > start) ? key_trimmed : start;
     value[0] = end;
@@ -3632,7 +3644,7 @@ static unsigned int family_scale_read(unsigned int family, unsigned int from, un
     const unsigned int letter = lower ? 'x' : 'H';
     const int own = family_letter_height(family, letter);
     const int roman = family_letter_height(LAY_ROMAN, letter);
-    // a height is below a million, so the quotient is far inside an unsigned int
+    // a height is below a million. Thus the quotient is far inside an unsigned int
     return ((own > 0) && (roman > 0)) ? (unsigned int)((((long long)roman * 1000LL) + (own / 2)) / own) : 1000u;
 }
 
@@ -3678,8 +3690,8 @@ static void class_page(void)
     len[LEN_TEXTHEIGHT] = ((tall > 0) ? (tall / skip) * skip : skip) + len[LEN_TOPSKIP];
     const int across = len[LEN_PAPERWIDTH] - len[LEN_TEXTWIDTH];
     len[LEN_ODDSIDEMARGIN] = whole_points((across / 2) - LAY_INCH);
-    len[LEN_EVENSIDEMARGIN] = whole_points(len[LEN_PAPERWIDTH] - (2 * LAY_INCH) - len[LEN_TEXTWIDTH] -
-                                           len[LEN_ODDSIDEMARGIN]);
+    len[LEN_EVENSIDEMARGIN] =
+        whole_points(len[LEN_PAPERWIDTH] - (2 * LAY_INCH) - len[LEN_TEXTWIDTH] - len[LEN_ODDSIDEMARGIN]);
     const int margin = (across / 2) - len[LEN_MARGINPARSEP] - ((8 * LAY_INCH) / 10);
     len[LEN_MARGINPARWIDTH] = whole_points((margin < 2 * LAY_INCH) ? margin : 2 * LAY_INCH);
     int top = len[LEN_PAPERHEIGHT] - (2 * LAY_INCH) - len[LEN_HEADHEIGHT] - len[LEN_HEADSEP] - len[LEN_TEXTHEIGHT] -
@@ -3691,13 +3703,13 @@ static void class_page(void)
 // The paper named by the option from `from` to before `to`, its width and height set: 1 where the name is a paper
 static int paper_named(unsigned int from, unsigned int to)
 {
-    // each paper's width and height in tenths of a millimetre
+    // each paper's width and height in tenths of a millimeter
     static const struct
     {
         const char *name;
         int width;
         int height;
-    } s_papers[6] = {{"a4paper", 2100, 2970},       {"a5paper", 1480, 2100},   {"b5paper", 1760, 2500},
+    } s_papers[6] = {{"a4paper", 2100, 2970},        {"a5paper", 1480, 2100},    {"b5paper", 1760, 2500},
                      {"executivepaper", 1842, 2667}, {"legalpaper", 2159, 3556}, {"letterpaper", 2159, 2794}};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
@@ -3710,7 +3722,7 @@ static int paper_named(unsigned int from, unsigned int to)
              0);
         if (range_named(from, to, s_papers[at].name) || short_named)
         {
-            // a tenth of a millimetre is a 254th of an inch
+            // a tenth of a millimeter is a 254th of an inch
             s_lay.scope.len[LEN_PAPERWIDTH] = (int)(((long long)s_papers[at].width * LAY_INCH) / 254LL);
             s_lay.scope.len[LEN_PAPERHEIGHT] = (int)(((long long)s_papers[at].height * LAY_INCH) / 254LL);
             return 1;
@@ -4003,20 +4015,28 @@ static void geometry_read(unsigned int from, unsigned int to)
         }
         else if (range_named(key[0], key[1], "margin"))
         {
-            geometry->left = geometry->right = geometry->top = geometry->bottom = length;
-            geometry->has_left = geometry->has_right = geometry->has_top = geometry->has_bottom = 1;
+            geometry->left = length;
+            geometry->right = length;
+            geometry->top = length;
+            geometry->bottom = length;
+            geometry->has_left = 1;
+            geometry->has_right = 1;
+            geometry->has_top = 1;
+            geometry->has_bottom = 1;
         }
         else if (range_named(key[0], key[1], "hmargin"))
         {
             geometry->left = one;
             geometry->right = two;
-            geometry->has_left = geometry->has_right = 1;
+            geometry->has_left = 1;
+            geometry->has_right = 1;
         }
         else if (range_named(key[0], key[1], "vmargin"))
         {
             geometry->top = one;
             geometry->bottom = two;
-            geometry->has_top = geometry->has_bottom = 1;
+            geometry->has_top = 1;
+            geometry->has_bottom = 1;
         }
         else if (range_named(key[0], key[1], "left") || range_named(key[0], key[1], "lmargin") ||
                  range_named(key[0], key[1], "inner"))
@@ -4054,7 +4074,8 @@ static void geometry_read(unsigned int from, unsigned int to)
         {
             geometry->width = one;
             geometry->height = two;
-            geometry->has_width = geometry->has_height = 1;
+            geometry->has_width = 1;
+            geometry->has_height = 1;
         }
         else if (range_named(key[0], key[1], "paperwidth"))
         {
@@ -4124,8 +4145,8 @@ static void geometry_apply(void)
     {
         width = (geometry->has_left && geometry->has_right) ? paper_width - geometry->left - geometry->right
                 : geometry->has_left                        ? paper_width - (2 * geometry->left)
-                : geometry->has_right                       ? paper_width - (2 * geometry->right)
-                                     : (int)(((long long)paper_width * (long long)hscale) / 1000LL);
+                : geometry->has_right ? paper_width - (2 * geometry->right)
+                                      : (int)(((long long)paper_width * (long long)hscale) / 1000LL);
     }
     if (!geometry->has_left)
     {
@@ -4136,7 +4157,7 @@ static void geometry_apply(void)
     if (!geometry->has_height)
     {
         height = (geometry->has_top && geometry->has_bottom) ? paper_height - geometry->top - geometry->bottom
-                 : geometry->has_top    ? paper_height - geometry->top - ((geometry->top * 3) / 2)
+                 : geometry->has_top                         ? paper_height - geometry->top - ((geometry->top * 3) / 2)
                  : geometry->has_bottom ? paper_height - geometry->bottom - ((geometry->bottom * 2) / 3)
                                         : (int)(((long long)paper_height * (long long)vscale) / 1000LL);
     }
@@ -4297,7 +4318,7 @@ static void page_number_written(char out[LATEX_NUMBER])
 }
 
 // The cases of the type that \spacedallcaps, \spacedlowsmallcaps and the case commands set. Each holds its case, and
-// whether it sets small capitals. Then its letterspacing in thousandths of an em, as classicthesis gives \textls
+// whether it sets small capitals. Then its letter-spacing in thousandths of an em, as classicthesis gives \textls
 typedef struct
 {
     unsigned int letters;
@@ -4312,7 +4333,7 @@ static const LayCased s_cased[4] = {
     {LAY_LOWER, 0, 0},
 };
 
-// the type now set in the case `cased`: its letters, its small capitals and its letterspacing
+// the type now set in the case `cased`: its letters, its small capitals and its letter-spacing
 static void cased_set(const LayCased *cased)
 {
     s_lay.scope.font.letters = cased->letters;
@@ -4337,7 +4358,7 @@ static void heading_number(unsigned int level, char out[LATEX_NUMBER])
 }
 
 // The number of an equation, a figure or a table whose counter is at `count`, into `out`. A book puts its chapter's
-// number before it where a chapter has begun
+// number before it where a chapter began
 static void counted_written(unsigned int count, char out[LATEX_NUMBER])
 {
     number_written(count, 0u, out);
@@ -4456,7 +4477,9 @@ static void row_captured(LayMark *row, const LayFont *font, const LayCased *case
 
 // The mark of a chapter where `chapter`, or of a section, set from its number `number` and its title. The type is the
 // head's. Under classicthesis a chapter's mark is its title alone in letterspaced small capitals. A section's mark
-// has its number and an en space before that. Under the standard classes a mark has its number and an em before its
+// has its number and an en space before that.
+//
+// Under the standard classes a mark has its number and an em before its
 // title, in slanted capitals. A chapter's mark holds on both sides. The first mark on a page stays for its recto's head
 static void marks_set(int chapter, const char *number, const LayTitle *title, unsigned int at)
 {
@@ -4469,7 +4492,7 @@ static void marks_set(int chapter, const char *number, const LayTitle *title, un
                           .size = (s_lay.thesis || s_lay.koma) ? s_sizes[3] : s_sizes[LAY_NORMAL],
                           .role = CLI_PREVIEW_ROLE_TEXT};
     const char *const shown = (s_lay.thesis && chapter) ? "" : number;
-    // the first mark under the best page break keeps what held above the break
+    // the first mark under the best page break keeps the mark in force above the break
     LayBreak *const best = &s_lay.best;
     if (!best->marked)
     {
@@ -4511,11 +4534,11 @@ static void content_put(unsigned int level, const char *number, const LayTitle *
 
 static void chapter_set(int numbered, int listed, int marked, const LayTitle *title, unsigned int at);
 
-// The spaces of the headings of each level of classicthesis, in thousandths of a baseline, as its \titlespacing gives
+// The spaces of the headings of each level of classicthesis, in thousandths of a baseline, as its `\titlespacing` gives
 // them: above each, and below each. A heading of a paragraph runs in, a baseline after its title. The package gives
-// no \titlespacing for a subsubsection or a subparagraph, and a -1 marks those levels. Under a standard class titlesec
-// reads the class's spaces there. A class of KOMA-Script does not define them by \@startsection, so titlesec puts its
-// own: three of its unit above and two below
+// no `\titlespacing` for a subsubsection or a subparagraph, and a -1 marks those levels. Under a standard class
+// titlesec reads the class's spaces there. A class of KOMA-Script does not define them by \@startsection. Thus titlesec
+// puts its own: three of its unit above and two below
 static const int s_thesis_before[6] = {0, 1250, 1250, -1, 1000, -1};
 static const int s_thesis_after[6] = {0, 1000, 1000, -1, 1000, -1};
 
@@ -4551,7 +4574,7 @@ static void heading_set(unsigned int level, int numbered, const LayTitle *title,
     // a heading right under another heading takes no space above it, as LaTeX's \@startsection under nobreak
     const int follows = s_lay.nobreak;
     page_penalty_put(LAY_SECTION_PENALTY);
-    // A level that classicthesis spaces takes its \titlespacing. Any other takes titlesec's own spaces under a class
+    // A level that classicthesis spaces takes its `\titlespacing`. Any other takes titlesec's own spaces under a class
     // of KOMA-Script, and the standard classes' spaces else
     const int spaced = thesis && (s_thesis_before[level] >= 0);
     // the unit of titlesec is 1ex of the font at its load, which classicthesis selects before it loads titlesec
@@ -4614,7 +4637,7 @@ static void heading_set(unsigned int level, int numbered, const LayTitle *title,
 }
 
 // Whether the open paragraph holds a heading that runs in and nothing after it. LaTeX keeps such a heading for the
-// next paragraph, so an end of a paragraph here ends nothing
+// next paragraph. Thus an end of a paragraph here ends nothing
 static int run_in_held(void)
 {
     return (s_lay.run_in_words != 0u) && (s_lay.words == s_lay.run_in_words);
@@ -4737,7 +4760,7 @@ static void display_set(unsigned int from, unsigned int to, unsigned int rows_ki
         }
     }
     const unsigned int line = line_at(at);
-    // \predisplaypenalty is 10000, so no page breaks above a display
+    // \predisplaypenalty is 10000. Thus no page breaks above a display
     s_lay.break_penalty = LAY_NO_BREAK;
     const long long baseline = vertical_line(box.height, box.depth);
     const int top = px(baseline - box.height);
@@ -5115,7 +5138,9 @@ typedef struct
 
 // One table as its column specification and its rows set it. First the count of its columns. Each column has its
 // alignment, its fixed width, and the range of the declarations of its >{}. An @{} at a place between columns takes the
-// \tabcolsep at both sides of it, and bars stand at each place. Then each column's width, the left and the right of its
+// \tabcolsep at both sides of it, and bars stand at each place.
+//
+// Then each column's width, the left and the right of its
 // cell, and the left and the right of its text. A part of a long table has its range, and whether the table has it.
 // Then the place where the body starts, the height of the foot, the table's width and its left, and the thickness of a
 // bar. Then the struts of a row, the source's line, and whether the table is long. Last, the cells that span columns
@@ -5930,7 +5955,7 @@ static int graphic_file_size(const char *path, int *width_out, int *height_out)
             }
             chunk += 12u + graphic_word(head + chunk);
         }
-        // A pixel is 72.27/72 of a point at 72 to the inch. At its own resolution in pixels to the metre it is
+        // A pixel is 72.27/72 of a point at 72 to the inch. At its own resolution in pixels to the meter it is
         // 722700/254 of a point over that resolution
         const long long wide = (across > 0u)
                                    ? ((long long)pixels_across * 722700LL * LAY_PT) / ((long long)across * 254LL)
@@ -6156,7 +6181,7 @@ static void theorem_set(unsigned int kind, unsigned int from, unsigned int to, u
 {
     para_end();
     topsep_put();
-    LayTheorem *const theorem = &s_lay.theorem[kind];
+    const LayTheorem *const theorem = &s_lay.theorem[kind];
     unsigned int note[2];
     const unsigned int body = option_read(from, to, note);
     const LayScope saved = scope_saved();
@@ -6568,7 +6593,7 @@ static void fills_spread(unsigned int end)
 // The running heads of the page now, on its head's baseline. Under classicthesis a verso hangs its number two ems into
 // the margin and sets the chapter's mark at the left. A recto sets the section's mark flush right and hangs its number
 // two ems past it. Under the standard classes a verso puts its number left and its mark right, and a recto the reverse.
-// A recto shows the first mark on the page, or the one that held where it began
+// A recto shows the first mark on the page, or the mark in force where it began
 static void heads_set(int verso, const LatexPlaced *number, unsigned int count, int width, unsigned int size)
 {
     const long long baseline = s_lay.page_top + s_lay.text_top - s_lay.head_raise;
@@ -6588,7 +6613,9 @@ static void heads_set(int verso, const LatexPlaced *number, unsigned int count, 
 }
 
 // The page now closed with the items above the item `end`. Its spaces shrink where it is full, and its \vfill glue
-// spreads. The spaces and the fills from `end` on go to the next page. Then its style puts its heads. The number of
+// spreads. The spaces and the fills from `end` on go to the next page.
+//
+// Then its style puts its heads. The number of
 // its page goes in the place of its foot that the style gives, \footskip under the text block's foot. The outer side
 // of a verso is its left. A page of the empty style takes neither
 static void page_close(unsigned int end)
@@ -6701,7 +6728,7 @@ static int float_text_min(unsigned int placement)
 }
 
 // \@flcheckspace: whether the page has room for the float `held` at its top or its foot. `required` is the room that
-// the page's text and the float take, and `room` is what the top or the foot has left. A first float there takes
+// the page's text and the float take, and `room` is what the top or the foot left. A first float there takes
 // \textfloatsep, and a later one \floatsep. A float with ! can go past the room left there
 static int float_space_checked(const LayFloat *held, int required, int room, int first)
 {
@@ -6758,7 +6785,7 @@ static void float_put(const LayFloat *held, long long top)
     LayLaid *const laid = s_lay.laid;
     const unsigned int base = laid->items;
     const int down = px(top);
-    // a float can hold items and no block, so each cell stands alone
+    // a float can hold items and no block. Thus each cell stands alone
     const int items_kept = s_lay.writing && (s_float_item != NULL);
     const int blocks_kept = s_lay.writing && (s_float_block != NULL);
     for (unsigned int at = 0u; at < held->blocks; at += 1u)
@@ -7216,8 +7243,8 @@ static void float_set(unsigned int kind, const unsigned int option[2], unsigned 
     s_lay.pending_shrink = 0;
     walk(body, end, depth + 1u);
     para_end();
-    // A float's box ends with glue, so it has no depth, and its height holds its last space. The box starts at 0, so
-    // its height fits an int
+    // A float's box ends with glue. Thus it has no depth, and its height holds its last space. The box starts at 0.
+    // Thus its height fits an int
     LayFloat held = {.kind = kind,
                      .placement = placement,
                      .height = (int)(s_lay.pen + ((s_lay.depth > 0) ? s_lay.depth : 0) + s_lay.pending)};
@@ -7246,7 +7273,7 @@ static void page_next(void)
     page_turned(s_lay.laid->items);
 }
 
-// The page closed with the items above the item `end`, and the next begun, its counter one more. The mark that held
+// The page closed with the items above the item `end`, and the next begun, its counter one more. The mark in force
 // as the page ended holds where the next begins, and the next has no first mark yet. It has no best break yet. Where
 // the floats that wait make a page of floats, that page comes first and turns in its place. Else the floats that wait
 // go on the page where they can. The parts of footnotes that wait go on it then
@@ -7295,7 +7322,7 @@ static void page_ended(int recto, int floats)
     }
     if (!s_lay.page_fresh)
     {
-        // a footnote that waits behind a split makes this break awful, so the page breaks at its best break
+        // a footnote that waits behind a split makes this break awful. Thus the page breaks at its best break
         if (s_lay.insert_penalties >= LAY_NO_BREAK)
         {
             (void)page_broken();
@@ -7326,7 +7353,7 @@ static void page_cleared(int recto)
     page_ended(recto, 1);
 }
 
-// The items of each verso of two sides moved across by the shift of its block. The page of an item is the one whose
+// The items of each verso of two sides moved across by the shift of its block. The page of an item is the page whose
 // span down the column holds its top. Only the pass that writes moves them
 static void versos_moved(void)
 {
@@ -7347,7 +7374,7 @@ static void versos_moved(void)
 
 // The slot of the foot that holds the page's number after a foot command for `slot` with the text from `from` to before
 // `to`. A text that shows \pagemark or \thepage takes the number to `slot`. One that does not takes it from `slot`,
-// where `slot` held it, and leaves `held` as it was where not
+// where `slot` had it, and leaves `held` as it was where not
 static unsigned int foot_slot(unsigned int from, unsigned int to, unsigned int slot, unsigned int held)
 {
     const char *const text = g_cli_latex.text + from;
@@ -7434,7 +7461,7 @@ static void chapter_lined(const char *number, unsigned int length, const LayTitl
     scope_restored(&saved);
     const long long under = s_lay.pen + ((skip * LAY_LINED_UNDER) / 1000);
     rule_drawn(left, under, s_lay.page_width, at);
-    // the rule leaves no depth, so TeX puts no interline glue under it. The next line's top goes the \titlespacing
+    // the rule leaves no depth. Thus TeX puts no interline glue under it. The next line's top goes the `\titlespacing`
     // after the chapter, 1.2 baselines, under the rule
     s_lay.page_fresh = 0;
     s_lay.pen = under;
@@ -7663,7 +7690,7 @@ typedef struct
     unsigned int options[2];
 } LayTikzStyle;
 
-// How a node or a path looks, as its options give it. The size and the role of its text, whether its border is drawn,
+// How a node or a path looks, as its options give it. The size and the role of its text, whether it has a border,
 // and the role of its fill, none for no fill. Its inner sep. Then its place beside the node from `of[0]` to before
 // `of[1]`, down and across from it. Last, whether a path ends in an arrow's tip
 typedef struct
@@ -8236,7 +8263,7 @@ static unsigned int accent_set(unsigned int accent, unsigned int at, unsigned in
 {
     unsigned int range[2];
     const unsigned int past = arg_read(at, to, range);
-    LayWord *const word = word_open(at);
+    const LayWord *const word = word_open(at);
     if ((word == NULL) || s_lay.quiet)
     {
         return past;
@@ -8318,7 +8345,7 @@ static void kept_set(unsigned int from, unsigned int to, int underlined, unsigne
 {
     const LayScope saved = scope_saved();
     s_lay.scope.keep = 1;
-    LayWord *const word = word_open(at);
+    const LayWord *const word = word_open(at);
     const int left = (word != NULL) ? word->width : 0;
     walk(from, to, 1u);
     scope_restored(&saved);
@@ -8994,7 +9021,7 @@ static void caption_label_put(unsigned int kind, const LayCaption *style, int ha
     else if ((sep != LAY_SEP_NONE) && (s_lay.words != 0u))
     {
         text_space(at);
-        // a space in the box of a hanging label does not stretch, shrink or break
+        // a space in the box of a label that hangs does not stretch, shrink or break
         LayWord *const word = &s_words[s_lay.words - 1u];
         word->stretch = hang ? 0 : word->stretch;
         word->shrink = hang ? 0 : word->shrink;
@@ -9267,8 +9294,8 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         number_written(s_lay.notes, 0u, number);
         number_set(number);
         const unsigned int size = (font->size * 7u + 5u) / 10u;
-        const unsigned int length = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = number, .cap = LATEX_NUMBER});
-        for (unsigned int place = 0u; place < length; place += 1u)
+        const unsigned int digits = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = number, .cap = LATEX_NUMBER});
+        for (unsigned int place = 0u; place < digits; place += 1u)
         {
             text_glyph_put((unsigned char)number[place], size, font->raise + (LAY_RISE * (int)font->size), at);
         }
@@ -9608,9 +9635,9 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     case T_FONTSPEC: {
         // the font's name passes, as the window sets each family in a face that the system holds
         unsigned int before[2];
-        unsigned int name[2];
+        unsigned int font_name[2];
         unsigned int past = option_read(args_at, to, before);
-        past = arg_read(past, to, name);
+        past = arg_read(past, to, font_name);
         past = option_read(past, to, option);
         // a family's number is below 3. A new font of the family takes none of the features of the one before
         s_lay.family_scale[command->value] = 1000u;
@@ -9643,10 +9670,11 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
             past = arg_read(past, to, range);
             item_set(option[1] > option[0], option[0], option[1], at);
             char keyed[LATEX_NAME] = {0};
-            const unsigned int length = (range[1] - range[0] + 2u < LATEX_NAME) ? range[1] - range[0] : LATEX_NAME - 2u;
+            const unsigned int label_length =
+                (range[1] - range[0] + 2u < LATEX_NAME) ? range[1] - range[0] : LATEX_NAME - 2u;
             keyed[0] = '\x01';
-            memor.cpy(&(MemoriaCfg){.dst = keyed + 1, .src = text + range[0], .bytes = length});
-            latex_label_put(keyed, length + 1u);
+            memor.cpy(&(MemoriaCfg){.dst = keyed + 1, .src = text + range[0], .bytes = label_length});
+            latex_label_put(keyed, label_length + 1u);
             return latex_blank_end(past, to);
         }
         item_set(option[1] > option[0], option[0], option[1], at);
@@ -9787,7 +9815,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         return past;
     }
     case T_ARGUMENT: {
-        // The first argument sets, and the others pass. Thus \texorpdfstring sets its TeX, and \hyperref its text
+        // The first argument sets, and the others pass. Thus `\texorpdfstring` sets its TeX, and \hyperref its text
         unsigned int past = arg_read(option_read(args_at, to, option), to, range);
         for (int arg = 1; arg < command->value; arg += 1)
         {
@@ -9824,7 +9852,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
     }
     case T_TOLERANCE: {
         // A tolerance's number after its optional equals sign, with its sign. A negative pretolerance skips the first
-        // pass. A badness is 10000 at most, so a tolerance above that holds as 10000
+        // pass. A badness is 10000 at most. Thus a tolerance above that holds as 10000
         unsigned int start = after;
         start = ((start < to) && (text[start] == '=')) ? latex_blank_end(start + 1u, to) : start;
         const int negative = (start < to) && (text[start] == '-');
@@ -10110,8 +10138,8 @@ static void pass_run(void)
     s_lay.heading_slot = LAY_SLOT_NONE;
     s_lay.page_number = 1u;
     s_lay.toc_depth = 2u;
-    // hyperref colors no link until an option asks for it. Its colors are red, green and magenta where the text names
-    // none
+    // hyperref colors no link until an option asks for it. Where the text names none, it takes red, green and
+    // magenta
     s_lay.links_colored = 0;
     s_lay.link_role = CLI_PREVIEW_ROLE_INK | 0xff0000u;
     s_lay.cite_role = CLI_PREVIEW_ROLE_INK | 0x00ff00u;
@@ -10179,7 +10207,7 @@ static void pass_run(void)
     }
     s_lay.page_fresh = waited ? 0 : s_lay.page_fresh;
     notes_flush(1);
-    // TeX ships no page that holds nothing, so a fresh page after the first goes. Else the last page closes
+    // TeX ships no page that holds nothing. Thus a fresh page after the first goes. Else the last page closes
     if (s_lay.page_fresh && (s_lay.page > 0u))
     {
         s_lay.page -= 1u;
@@ -10257,7 +10285,9 @@ static int line_order(const void *one, const void *other)
 }
 
 // The items and the blocks of `laid` put in the order of the blocks' tops, each block's items after it. The window
-// draws them from the block at the view's top down. A float and a footnote set out of the order of the source. So
+// draws them from the block at the view's top down.
+//
+// A float and a footnote set out of the order of the source. So
 // where a block's top is above the last one's, the call puts the order back. The items before the first block stay
 // first. Then the blocks' numbers go into `order` in the order of their lines, for the block of a source line. The
 // result is 0 where no temporary cell is there for the order
@@ -10678,8 +10708,8 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     pass_begun(&counted, 0, args->first_line);
     pass_run();
     // The write pass positions into this call's cells, the items carried before copied out of their cells first. The
-    // cell holds the most items that the pass held at once. After the blocks it holds their numbers in the order of
-    // their lines. The floats that wait go in temporary cells as large as the most that the count pass held at once
+    // cell holds the most items that the pass had at once. After the blocks it holds their numbers in the order of
+    // their lines. The floats that wait go in temporary cells as large as the most that the count pass had at once
     const unsigned int item_room = (s_lay.items_most > counted.items) ? s_lay.items_most : counted.items;
     const unsigned long long item_bytes = CLI_PREVIEW_ITEM_AT(item_room);
     const unsigned long long order_at = item_bytes + ((unsigned long long)counted.blocks * sizeof(CliPreviewBlock));

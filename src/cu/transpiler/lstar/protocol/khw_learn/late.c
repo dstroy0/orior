@@ -147,7 +147,7 @@ static void khw_late_unbarred(void)
 // part answered
 static int khw_late_asked(const char *operation, unsigned int *late, unsigned int *reads)
 {
-    static RunQuestion s_question;
+    static RunQuestion s_late_question;
     static RunRows s_rows;
     unsigned int place = 0u;
     for (unsigned int text = 0u; text < KHW_LATE_TEXTS; text += 1u)
@@ -156,27 +156,27 @@ static int khw_late_asked(const char *operation, unsigned int *late, unsigned in
                    .bytes = (size_t)s_late_places[text] * KHW_INSTRUCTION);
         place += s_late_places[text];
     }
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_late_question, .bytes = sizeof(s_late_question), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rows.word, .bytes = sizeof(s_rows.word[0]) * KHW_LATE_CASES, .val = 0);
-    s_question.word = s_rows.word;
-    s_question.answered = s_rows.answered;
-    s_question.code = s_late_code;
-    s_question.code_size = (unsigned long long)place * KHW_INSTRUCTION;
-    s_question.registers = KHW_LATE_REGISTERS;
+    s_late_question.word = s_rows.word;
+    s_late_question.answered = s_rows.answered;
+    s_late_question.code = s_late_code;
+    s_late_question.code_size = (unsigned long long)place * KHW_INSTRUCTION;
+    s_late_question.registers = KHW_LATE_REGISTERS;
     // The code names up to R(KHW_LATE_REGISTERS - 1). The gate blocks it under rule 6 until the part answers the
     // reach, and its conference can admit it
-    s_question.reach = KHW_LATE_REGISTERS;
-    s_question.cases = KHW_LATE_CASES;
-    s_question.place = RUN_PLACE_NONE;
+    s_late_question.reach = KHW_LATE_REGISTERS;
+    s_late_question.cases = KHW_LATE_CASES;
+    s_late_question.place = RUN_PLACE_NONE;
     // The carrier reads the answer of the first launch, before the launch that it times. A timed question is never
     // answered from R
-    s_question.launches = 1u;
-    s_question.threads = KHW_LATE_THREADS;
-    s_question.blocks = KHW_LATE_BLOCKS;
+    s_late_question.launches = 1u;
+    s_late_question.threads = KHW_LATE_THREADS;
+    s_late_question.blocks = KHW_LATE_BLOCKS;
     s_query_count += 1ULL;
     unsigned long long before[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     run_channel_clocks(&before[0], &before[1], &before[2], &before[3]);
-    const int answered = run_channel_put(&s_question);
+    const int answered = run_channel_put(&s_late_question);
     khw_round_printed(1u, before);
     *late = 0u;
     *reads = 0u;
@@ -186,7 +186,7 @@ static int khw_late_asked(const char *operation, unsigned int *late, unsigned in
         mmgr_line_put(output_line, "  late: ");
         mmgr_line_put(output_line, operation);
         mmgr_line_put(output_line, " not answered: ");
-        mmgr_line_put(output_line, s_question.refused);
+        mmgr_line_put(output_line, s_late_question.refused);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
         return 0;

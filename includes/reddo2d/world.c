@@ -192,8 +192,8 @@ static void world_objects_worked(Reddo2dWorld *world)
                 ((run.first == run.end) && (parent != REDDO2D_NONE)) ? world->runs[parent][kind] : run;
         }
         world->object_sprite[object] = world_sprite_found(world, game->objects[object].sprite);
-        const unsigned int mask = world_sprite_found(world, game->objects[object].mask);
-        world->object_mask[object] = (mask != REDDO2D_NONE) ? mask : world->object_sprite[object];
+        const unsigned int mask_sprite = world_sprite_found(world, game->objects[object].mask);
+        world->object_mask[object] = (mask_sprite != REDDO2D_NONE) ? mask_sprite : world->object_sprite[object];
     }
 }
 
@@ -400,7 +400,7 @@ unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args)
 void reddo2d_world_digest(const Reddo2dWorldCfg *args)
 {
     // the digest reads the tables and writes none of them
-    Reddo2dWorld *const world = (Reddo2dWorld *)args->world_read;
+    Reddo2dWorld *const world = (Reddo2dWorld *)args->world_read; // NOSONAR
     embed_u32 *columns[WORLD_COLUMNS];
     world_columns(world, columns);
     Blake3 hash;

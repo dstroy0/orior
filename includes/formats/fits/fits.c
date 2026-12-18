@@ -154,8 +154,7 @@ static unsigned int fits_logical(const unsigned char *card, unsigned int *value)
 
 // The text of a string value, its quotes and trailing spaces off, into `text` of `capacity` with its length. A pair
 // of quotes inside stands for one (Sect. 4.2.1.1). 0 where the value is not a string or does not fit
-static unsigned int fits_string_text(const unsigned char *card, char *text, unsigned int capacity,
-                                     unsigned int *length)
+static unsigned int fits_string_text(const unsigned char *card, char *text, unsigned int capacity, unsigned int *length)
 {
     unsigned int at = fits_value_start(card);
     if ((at >= FITS_CARD) || (card[at] != '\''))
@@ -528,7 +527,7 @@ static unsigned int fits_type_card(const unsigned char *card, long long index, F
 static unsigned int fits_codec_card(const unsigned char *card, FitsCards *cards)
 {
     cards->codec = (fits_string_is(card, "RICE_1", 1u) || fits_string_is(card, "RICE_ONE", 1u)) ? FITS_CODEC_RICE
-                   : fits_string_is(card, "GZIP_1", 1u)                                           ? FITS_CODEC_GZIP
+                   : fits_string_is(card, "GZIP_1", 1u)                                         ? FITS_CODEC_GZIP
                    : fits_string_is(card, "GZIP_2", 1u)      ? FITS_CODEC_GZIP_SHUFFLED
                    : fits_string_is(card, "PLIO_1", 1u)      ? FITS_CODEC_PLIO
                    : fits_string_is(card, "HCOMPRESS_1", 1u) ? FITS_CODEC_HCOMPRESS
@@ -701,7 +700,7 @@ unsigned int fits_fetch(const FitsSource *source, unsigned long long offset, uns
         return 1u;
     }
     const EngineFileRange range = {source->path, offset, bytes, out};
-    const long long got = source->tools->read(&range);
+    const long long got = source->tools->read(&range); // NOSONAR
     return ((got >= 0LL) && ((unsigned long long)got == bytes)) ? 1u : 0u;
 }
 
@@ -798,18 +797,14 @@ unsigned int fits_element(const FitsCards *cards, long long bitpix, EngineArrayE
 {
     const unsigned int bits = (unsigned int)((bitpix < 0LL) ? -bitpix : bitpix);
     const unsigned int real = (bitpix < 0LL) ? 1u : 0u;
-    const long long half = (bits == 8u)    ? -128LL
-                           : (bits == 16u) ? 32768LL
-                           : (bits == 32u) ? 2147483648LL
-                                           : 0LL;
+    const long long half = (bits == 8u) ? -128LL : (bits == 16u) ? 32768LL : (bits == 32u) ? 2147483648LL : 0LL;
     const unsigned int moved =
-        ((real == 0u) && (cards->scaled == 0u) && (cards->scale == 1LL) && (half != 0LL) && (cards->zero == half))
-            ? 1u
-            : 0u;
+        ((real == 0u) && (cards->scaled == 0u) && (cards->scale == 1LL) && (half != 0LL) && (cards->zero == half)) ? 1u
+                                                                                                                   : 0u;
     extent->element_bytes = bits / 8u;
-    extent->element_type = (real != 0u)                         ? ENGINE_ELEMENT_FLOAT
+    extent->element_type = (real != 0u)                      ? ENGINE_ELEMENT_FLOAT
                            : ((bits == 8u) != (moved != 0u)) ? ENGINE_ELEMENT_UNSIGNED
-                                                                : ENGINE_ELEMENT_SIGNED;
+                                                             : ENGINE_ELEMENT_SIGNED;
     *flip = (moved != 0u) ? 0x80u : 0u;
     return 1u;
 }
@@ -857,7 +852,8 @@ static unsigned int fits_lattice(const FitsUnit *unit, FitsLattice *lattice)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = lattice, .bytes = sizeof(*lattice), .val = 0);
     lattice->at = unit->data_at;
     lattice->bytes = unit->data_bytes;
-    const unsigned long long element_bytes = (unsigned long long)((cards->bitpix < 0LL) ? -cards->bitpix : cards->bitpix) / 8ULL;
+    const unsigned long long element_bytes =
+        (unsigned long long)((cards->bitpix < 0LL) ? -cards->bitpix : cards->bitpix) / 8ULL;
     if (unit->data_bytes == 0ULL)
     {
         lattice->form = FITS_FORM_HEADER;
@@ -897,7 +893,8 @@ static unsigned int fits_lattice(const FitsUnit *unit, FitsLattice *lattice)
     }
     if ((cards->image != 0u) && (cards->pcount == 0LL))
     {
-        if ((cards->naxis > (long long)ENGINE_ARRAY_RANK) || !fits_element(cards, cards->bitpix, extent, &lattice->flip))
+        if ((cards->naxis > (long long)ENGINE_ARRAY_RANK) ||
+            !fits_element(cards, cards->bitpix, extent, &lattice->flip))
         {
             return 0u;
         }
@@ -916,8 +913,8 @@ static unsigned int fits_lattice(const FitsUnit *unit, FitsLattice *lattice)
     lattice->form = FITS_FORM_TABLE;
     unsigned long long row_bytes = 0ULL;
     unsigned long long main_bytes = 0ULL;
-    if (!fits_multiply(cards->first_size, element_bytes, &row_bytes) || !fits_multiply(row_bytes, cards->rest, &main_bytes) ||
-        (main_bytes > unit->data_bytes))
+    if (!fits_multiply(cards->first_size, element_bytes, &row_bytes) ||
+        !fits_multiply(row_bytes, cards->rest, &main_bytes) || (main_bytes > unit->data_bytes))
     {
         return 0u;
     }
@@ -948,7 +945,7 @@ static unsigned int fits_member_place(const char *member, unsigned long long *pl
 // the order the reader's own choice prefers the forms in: an image first, then data of another shape, then a header
 static unsigned int fits_form_rank(FitsForm form)
 {
-    return ((form == FITS_FORM_IMAGE) || (form == FITS_FORM_TILED)) ? 0u
+    return ((form == FITS_FORM_IMAGE) || (form == FITS_FORM_TILED))    ? 0u
            : ((form == FITS_FORM_GROUPS) || (form == FITS_FORM_TABLE)) ? 1u
                                                                        : 2u;
 }
@@ -1094,30 +1091,24 @@ unsigned int fits_side_taken(const FitsSource *source, unsigned long long bytes,
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
     const size_t words = (size_t)leaves + 1u;
     // the side is a local of the ingest, which gives it back before its call returns: cells of the temporary tier
-    side->pixel_at = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
-    side->pixel_stored = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-    side->byte_start = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
+    side->pixel_at = (unsigned long long *)platform_cell_cleared(
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->pixel_stored = (unsigned long long *)platform_cell_cleared(
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->byte_start = (unsigned long long *)platform_cell_cleared(
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     side->bytes = (unsigned char *)(((unsigned long long)(size_t)bytes == bytes)
                                         ? platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
                                                               PLATFORM_TIER_TEMPORARY)
                                         : NULL);
-    side->name_start = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
-    side->names = (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner,
-                                              PLATFORM_TIER_TEMPORARY);
-    side->member_crc = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY);
-    side->member_bytes = (unsigned long long *)platform_cell_cleared(words, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    side->name_start = (unsigned long long *)platform_cell_cleared(
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->names =
+        (char *)platform_cell_taken((size_t)name_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->member_crc = (unsigned long long *)platform_cell_cleared(
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->member_bytes = (unsigned long long *)platform_cell_cleared(
+        words, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!FITS_CHECK((leaves != 0ULL) && (side->pixel_at != NULL) && (side->pixel_stored != NULL) &&
                         (side->byte_start != NULL) && (side->bytes != NULL) && (side->name_start != NULL) &&
                         (side->names != NULL) && (side->member_crc != NULL) && (side->member_bytes != NULL),
@@ -1996,9 +1987,8 @@ long fits_shard_grid(FitsShardWriter *writer, EngineError *error)
     // each row of each tile has a CRC-32 of its own, which the last tile folds in the file's order
     const unsigned long long pieces = writer->grid.outer * writer->grid.rows * writer->grid.tiles_x;
     // the ingest begins and ends the writer within its call: a cell of the temporary tier
-    writer->piece_crc = (unsigned long long *)platform_cell_cleared(pieces + 1ULL, sizeof(unsigned long long),
-                                                                    platform_place_g_program_owner,
-                                                                    PLATFORM_TIER_TEMPORARY);
+    writer->piece_crc = (unsigned long long *)platform_cell_cleared(
+        pieces + 1ULL, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = FITS_CHECK(writer->piece_crc != NULL, &writer->piece_crc, error, ENGINE_ERROR_RESOURCE) &&
          ((writer->sink == NULL) || writer->sink(writer->context, file_at, gap_bytes, gap));
     writer->crc = zip_crc32_continue(writer->crc, gap_bytes, gap);

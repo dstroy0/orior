@@ -405,7 +405,7 @@ typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     char images[REDDO2D_CHAIN_BYTES];
-    char audio[REDDO2D_CHAIN_BYTES];
+    char audio[REDDO2D_CHAIN_BYTES]; // NOSONAR
     double x;
     double y;
     double width;

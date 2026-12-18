@@ -301,8 +301,8 @@ static void fits_element_put(unsigned char *image, unsigned long long offset, un
 // One element of the image as the integer the coder takes: the stored word, the flip off, as cfitsio reads it with
 // the scaling off. An 8-bit word has no sign (Sect. 5.2), the wider ones two's complement. An element of 8 bytes
 // must be the sign extension of its low 4, since no coder here takes wider integers
-static unsigned int fits_element_got(const unsigned char *pixels, unsigned long long offset,
-                                     unsigned int element_bytes, unsigned int flip, int *value)
+static unsigned int fits_element_got(const unsigned char *pixels, unsigned long long offset, unsigned int element_bytes,
+                                     unsigned int flip, int *value)
 {
     const unsigned char *const element = pixels + (offset * element_bytes);
     unsigned long long word =
@@ -549,8 +549,8 @@ static long long fits_tile_coded(const FitsTiling *tiling, FitsTileScratch *scra
     }
     if (tiling->codec == FITS_CODEC_PLIO)
     {
-        const unsigned long long room = (capacity / 2ULL < scratch->list_capacity) ? (capacity / 2ULL)
-                                                                                    : scratch->list_capacity;
+        const unsigned long long room =
+            (capacity / 2ULL < scratch->list_capacity) ? (capacity / 2ULL) : scratch->list_capacity;
         const long long words = plio_encode(scratch->values, count, scratch->list, room);
         if (words < 0LL)
         {
@@ -620,7 +620,7 @@ static unsigned int fits_tile_decoded(const FitsTiling *tiling, const FitsCards 
         {
             return 0u;
         }
-        unsigned char *words = scratch->raw;
+        const unsigned char *words = scratch->raw;
         if (tiling->codec == FITS_CODEC_GZIP_SHUFFLED)
         {
             fits_unshuffle(scratch->raw, count, (unsigned int)width, scratch->coded);
@@ -645,8 +645,7 @@ static unsigned int fits_tile_decoded(const FitsTiling *tiling, const FitsCards 
                                                        .width = (mmgr_endian_width)width);
             const unsigned long long top = 1ULL << ((8ULL * width) - 1ULL);
             const unsigned long long span = (width == 8ULL) ? 0ULL : (1ULL << (8ULL * width));
-            const long long value =
-                ((word & top) != 0ULL) ? (long long)(word - span) : (long long)word;
+            const long long value = ((word & top) != 0ULL) ? (long long)(word - span) : (long long)word;
             if ((tiling->element_bytes < 8u) && ((value < least) || (value > most)))
             {
                 return 0u;
@@ -764,9 +763,8 @@ long long fits_tiled_decoded(const FitsSource *source, const FitsUnit *unit, con
     }
     const FitsCards *const cards = &unit->cards;
     // the unit's data whole: the table of descriptors and the heap of tiles
-    unsigned char *const data = (unsigned char *)platform_cell_taken(unit->data_bytes + 1ULL,
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
+    unsigned char *const data = (unsigned char *)platform_cell_taken(
+        unit->data_bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the kinds go to the caller's record where it keeps one, else to a cell of this read
     unsigned char *const own =
         (kinds == NULL) ? (unsigned char *)platform_cell_taken(tiling.rows + 1ULL, platform_place_g_program_owner,
@@ -860,9 +858,9 @@ unsigned int fits_tiled_written(const unsigned char *kinds, const FitsUnit *unit
         fits_tile_offsets(&tiling, start, reach, pixels_in, scratch.offsets);
         for (unsigned long long pixel = 0ULL; ok && (holes[hole].raw == 0u) && (pixel < pixels_in); pixel += 1ULL)
         {
-            ok = FITS_CHECK(fits_element_got(pixels, scratch.offsets[pixel], tiling.element_bytes, flip,
-                                             &scratch.values[pixel]),
-                            pixels, error, ENGINE_ERROR_LOGIC);
+            ok = FITS_CHECK(
+                fits_element_got(pixels, scratch.offsets[pixel], tiling.element_bytes, flip, &scratch.values[pixel]),
+                pixels, error, ENGINE_ERROR_LOGIC);
         }
         // the coded tile must be as many bytes as the descriptor says, since the read saw the coder give them back
         const long long coded =

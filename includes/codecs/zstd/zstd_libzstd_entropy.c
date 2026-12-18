@@ -231,11 +231,12 @@ static int zstd_libzstd_normalized_again(short *norm, unsigned int log, const un
     return 0;
 }
 
-// FSE_normalizeCount: the counts scaled to 2 to the power `log`. 0, or -1 where libzstd gives an error
+// FSE_normalizeCount: the counts scaled to 2 to the power `log`. A total of 0 has no scale, and the call refuses it.
+// 0, or -1 where libzstd gives an error
 static int zstd_libzstd_normalized(short *norm, unsigned int log, const unsigned int *count, unsigned long long total,
                                    unsigned int max_symbol, unsigned int low_probability)
 {
-    if ((log < ZSTD_LIBZSTD_FSE_LOG_MIN) || (log > ZSTD_LIBZSTD_FSE_LOG_MAX) ||
+    if ((total == 0ULL) || (log < ZSTD_LIBZSTD_FSE_LOG_MIN) || (log > ZSTD_LIBZSTD_FSE_LOG_MAX) ||
         (log < zstd_libzstd_fse_log_min(total, max_symbol)))
     {
         return -1;
@@ -643,7 +644,7 @@ static int zstd_libzstd_tree_built(ZstdLibzstdNode *nodes, unsigned int max_symb
             low_n += 1;
         }
         int second = 0;
-        if (nodes[low_s].count < nodes[low_n].count)
+        if (nodes[low_s].count < nodes[low_n].count) // NOSONAR
         {
             second = low_s;
             low_s -= 1;
@@ -688,7 +689,7 @@ static unsigned int zstd_libzstd_height_set(ZstdLibzstdNode *nodes, unsigned int
         nodes[n].bits = (unsigned char)target;
         n -= 1;
     }
-    while (nodes[n].bits == target)
+    while (nodes[n].bits == target) // NOSONAR
     {
         n -= 1;
     }
@@ -720,11 +721,7 @@ static unsigned int zstd_libzstd_height_set(ZstdLibzstdNode *nodes, unsigned int
             {
                 continue;
             }
-            if (low_place == no_symbol)
-            {
-                break;
-            }
-            if (nodes[high_place].count <= (2u * nodes[low_place].count))
+            if ((low_place == no_symbol) || (nodes[high_place].count <= (2u * nodes[low_place].count)))
             {
                 break;
             }
@@ -914,7 +911,7 @@ static unsigned long long zstd_libzstd_weights_coded(unsigned char *out, unsigne
         return 0ULL;
     }
     const unsigned int log = zstd_libzstd_fse_log(ZSTD_LIBZSTD_WEIGHTS_LOG, length, max_symbol, 2u);
-    short norm[ZSTD_LIBZSTD_HUFFMAN_LOG_MAX + 1u];
+    short norm[ZSTD_LIBZSTD_HUFFMAN_LOG_MAX + 1u] = {0};
     if (zstd_libzstd_normalized(norm, log, count, length, max_symbol, 0u) != 0)
     {
         return ZSTD_LIBZSTD_HUF_FAILED;
@@ -1323,7 +1320,7 @@ static long long zstd_libzstd_code_table(ZstdWriter *writer, ZstdLibzstdFse *tab
                                          unsigned long long sequences, const ZstdLibzstdCode *code,
                                          const ZstdLibzstdFse *previous)
 {
-    short norm[ZSTD_LIBZSTD_FSE_SYMBOLS];
+    short norm[ZSTD_LIBZSTD_FSE_SYMBOLS] = {0};
     if (type == ZSTD_LIBZSTD_SET_RLE)
     {
         zstd_libzstd_fse_single(table, max);

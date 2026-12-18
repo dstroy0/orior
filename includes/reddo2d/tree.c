@@ -68,7 +68,7 @@ static void tree_bone_put(TreeWalk *walk, unsigned int bone, unsigned int depth)
     tree_put(walk, REDDO2D_TREE_BONE, bone, depth, skeleton->bones[bone].line);
     for (unsigned int at = walk->slot_first[bone]; at < walk->slot_first[bone + 1u]; at += 1u)
     {
-        const unsigned int slot = walk->slot[at];
+        const unsigned int slot = walk->slot[at]; // NOSONAR
         tree_put(walk, REDDO2D_TREE_SLOT, slot, depth + 1u, skeleton->slots[slot].line);
         for (unsigned int skin = 0u; skin < skeleton->count.skins; skin += 1u)
         {

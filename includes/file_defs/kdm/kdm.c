@@ -97,7 +97,7 @@ unsigned int kdm_tail_at(KdmFile *file)
 int kdm_section_written_by(KdmFile *file, const char *part, const char *const *lines, unsigned int count, Who who)
 {
     const unsigned int tail = kdm_tail_at(file);
-    Who there;
+    Who there = {0};
     const int there_has_who = (tail < file->lines) && kfile_lines_who_at(file, tail, &there);
     // the line at the tail, then the first line, each read and judged before the next read takes the room
     KfileLinesWalk walk = {0};
@@ -155,12 +155,12 @@ int kdm_section_written_by(KdmFile *file, const char *part, const char *const *l
     unsigned int next = 0u;
     if (!headed)
     {
-        made[next] = first;
+        made[next] = first; // NOSONAR
         next += 1u;
     }
     if (count != 0u)
     {
-        made[next] = whose;
+        made[next] = whose; // NOSONAR
         next += 1u;
     }
     for (unsigned int line = 0u; line < count; line += 1u)

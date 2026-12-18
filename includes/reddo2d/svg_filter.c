@@ -239,7 +239,7 @@ static unsigned int filter_primitive_run(SvgFilter *filter, unsigned int node, c
         inputs[0] = filter_input_found(filter, node, "in");
         inputs[1] = filter_input_found(filter, node, "in2");
         // an offset moves its input in the colors that the input has
-        const unsigned int moved = row->work == svg_filter_moved;
+        const unsigned int moved = row->work == &svg_filter_moved;
         primitive.linear = (moved == 1u) ? filter->results[inputs[0]].linear : primitive.linear;
         result->linear = primitive.linear;
         primitive.in = (count >= 1u) ? filter_input(filter, inputs[0], primitive.linear, 0u) : NULL;

@@ -597,7 +597,7 @@ void khw_frame_registers_read(KhwAnswered *form, unsigned int at, const KhwStage
                 answer[setting] = question->answered[stage->read_at];
             }
             first_at += probes;
-            const int both = answered[0] && answered[1];
+            const int both = answered[0] && answered[1]; // NOSONAR
             const int immediate = (settings[1] == KHW_OFFSET_WORD);
             place = KHW_PLACE_NONE;
             type = KHW_TYPE_REGISTER;

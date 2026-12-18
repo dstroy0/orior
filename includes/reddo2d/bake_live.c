@@ -246,7 +246,7 @@ static void live_reaches_put(LiveRig *made, const Reddo2dSkeleton *skeleton)
 // The rig of the ragdoll of the skeleton, and the body of each `slot`. The root of the drawn bones is the last bone in
 // the order of the bones that holds each drawn bone below it. A rig past REDDO2D_LIVE_POINTS points, or a parent after
 // its child, gives a rig of 0 points
-static void live_rig_made(Bake *bake)
+static void live_rig_made(const Bake *bake)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
     Reddo2dLive *const live = bake->args->live;
@@ -319,7 +319,7 @@ void bake_live_made(Bake *bake)
 
 // The place of each point of the rig in the frame `frame`, from the root of the frame. Then the length of the link of
 // each point to its parent, 0 for the root. The first frame also marks each upright point
-static void live_points_posed(Bake *bake, unsigned int frame)
+static void live_points_posed(const Bake *bake, unsigned int frame)
 {
     const Reddo2dLive *const live = bake->args->live;
     Reddo2dLiveRig *const rig = live->rig;

@@ -249,7 +249,7 @@ static unsigned int atlas_page_key(AtlasCtx *read)
 
 // The numbers of the context put on the region by the key `key`. The answer is REDDO2D_READ, or REDDO2D_RANGE for a
 // place, a size or a time below 0
-static unsigned int atlas_region_numbers(AtlasCtx *read, Reddo2dAtlasRegion *region, unsigned int key)
+static unsigned int atlas_region_numbers(const AtlasCtx *read, Reddo2dAtlasRegion *region, unsigned int key)
 {
     const embed_i32 *const number = read->number;
     const int sides = (key == ATLAS_BOUNDS) || (key == ATLAS_XY) || (key == ATLAS_SIZE) || (key == ATLAS_ORIG);

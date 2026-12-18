@@ -17,8 +17,8 @@
 
 #define EXACT_FRAMES_PLACE platform_place_g_program_owner
 
-// The code by pixel level holds every frame of a sequence and a coder of the largest group at once, near 1 GB for HeLa's 92
-// frames. The pool takes its pages as the program touches them
+// The code by pixel level holds every frame of a sequence and a coder of the largest group at once, near 1 GB for
+// HeLa's 92 frames. The pool takes its pages as the program touches them
 const unsigned long long g_program_pool_bytes = 1ULL << 31;
 
 static void exact_frames_say(const char *text)
@@ -135,9 +135,9 @@ static int exact_frames_tower(ExactCountsCtx *counts, const ExactTower *tower, c
     unsigned long long size[4];
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
-        size[axis] =
-            (tower->plan.count == 0u) ? tower->extent[axis]
-                                      : ((tower->plan.step[tower->plan.count - 1u].extent[axis] + 1ULL) / 2ULL);
+        size[axis] = (tower->plan.count == 0u)
+                         ? tower->extent[axis]
+                         : ((tower->plan.step[tower->plan.count - 1u].extent[axis] + 1ULL) / 2ULL);
     }
     if (!exact_counts_group(counts, values, index, exact_frames_subband(tower, origin, size, index, 0ULL), bound))
     {
@@ -208,8 +208,8 @@ static int exact_frames_bounds(int argc, char **argv)
     const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
     int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE,
                                            PLATFORM_TIER_TEMPORARY);
-    unsigned long long *index = (unsigned long long *)platform_cell_taken(
-        pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+                                                                          EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     if ((counts == 0) || (raw == 0) || (values == 0) || (line == 0) || (index == 0))
     {
         exact_frames_say("exact_counts: the pool cannot hold the work\n");
@@ -409,8 +409,8 @@ static int exact_frames_fit(const char *table, const ExactTransferCtx *transfer,
 // level that holds a pair. Then it prints the line of each table's squares over its levels. Noise of gain g and read
 // variance R^2 gives the time table the slope g and the intercept 2 R^2.
 //
-// The neighbor table has the slope g and the intercept 4 R^2. Last come the lines of the static pixels alone, the noise detector's mask over the frames. 0, or the exit code of
-// the failure
+// The neighbor table has the slope g and the intercept 4 R^2. Last come the lines of the static pixels alone, the noise
+// detector's mask over the frames. 0, or the exit code of the failure
 static int exact_frames_transfer(char **argv)
 {
     unsigned long long width = 0ULL;
@@ -611,9 +611,9 @@ static unsigned int exact_frames_groups(const ExactTower *tower, unsigned long l
     unsigned long long size[4];
     for (unsigned int axis = 0u; axis < 4u; axis += 1u)
     {
-        size[axis] =
-            (tower->plan.count == 0u) ? tower->extent[axis]
-                                      : ((tower->plan.step[tower->plan.count - 1u].extent[axis] + 1ULL) / 2ULL);
+        size[axis] = (tower->plan.count == 0u)
+                         ? tower->extent[axis]
+                         : ((tower->plan.step[tower->plan.count - 1u].extent[axis] + 1ULL) / 2ULL);
     }
     unsigned int groups = 0u;
     starts[0] = 0ULL;
@@ -813,8 +813,8 @@ static int exact_frames_code(char **argv)
     work.counts = exact_counts_open((longest < EXACT_COUNTS_TOTAL_MAX) ? longest : EXACT_COUNTS_TOTAL_MAX);
     work.code = exact_code_open(longest, EXACT_COUNTS_SPAN_MAX);
     // each cell of a command ends with the command: the temporary tier
-    work.symbols = (unsigned int *)platform_cell_taken(pixels * sizeof(unsigned int), EXACT_FRAMES_PLACE,
-                                                       PLATFORM_TIER_TEMPORARY);
+    work.symbols =
+        (unsigned int *)platform_cell_taken(pixels * sizeof(unsigned int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // the stars and bars of a group, and the parts of its counts, 64 bits each, in one cell
     work.decoded = (unsigned int *)platform_cell_taken(longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE,
                                                        PLATFORM_TIER_TEMPORARY);
@@ -829,12 +829,11 @@ static int exact_frames_code(char **argv)
     const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
     int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE,
                                            PLATFORM_TIER_TEMPORARY);
-    unsigned long long *index = (unsigned long long *)platform_cell_taken(
-        pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+                                                                          EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
     ExactBits stream = {0, (pixels * 3ULL) + 4096ULL, 0ULL};
-    stream.bytes =
-        (unsigned char *)platform_cell_taken(stream.capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    stream.bytes = (unsigned char *)platform_cell_taken(stream.capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long starts[TOWER_FLOORS_MAX + 2u];
     unsigned long long file_bytes = 0ULL;
     int status = 2;
@@ -879,7 +878,7 @@ static int exact_frames_code(char **argv)
         {
             exact_frames_say("exact_counts: the tower refuses the frame\n");
             status = 2;
-            break;
+            continue;
         }
         const unsigned int groups = exact_frames_groups(&tower, index, starts);
         for (unsigned int group = 0u; (status == 0) && (group < groups); group += 1u)
@@ -1105,8 +1104,8 @@ static int exact_frames_arith(char **argv)
     work.counts = exact_counts_open(EXACT_COUNTS_TOTAL_MAX);
     work.arith = exact_arith_open(EXACT_COUNTS_SPAN_MAX);
     // each cell of a command ends with the command: the temporary tier
-    work.symbols = (unsigned int *)platform_cell_taken(pixels * sizeof(unsigned int), EXACT_FRAMES_PLACE,
-                                                       PLATFORM_TIER_TEMPORARY);
+    work.symbols =
+        (unsigned int *)platform_cell_taken(pixels * sizeof(unsigned int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
                                                                EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
@@ -1118,12 +1117,11 @@ static int exact_frames_arith(char **argv)
     const unsigned long long tower_extent[4] = {1ULL, 1ULL, height, width};
     int *line = (int *)platform_cell_taken(tower_host_scratch_ints(tower_extent) * sizeof(int), EXACT_FRAMES_PLACE,
                                            PLATFORM_TIER_TEMPORARY);
-    unsigned long long *index = (unsigned long long *)platform_cell_taken(
-        pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *index = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+                                                                          EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // a frame's code is under 3 bytes a sample: 16 bits of value and the counts of each group
     const unsigned long long capacity = (pixels * 3ULL) + 4096ULL;
-    unsigned char *bytes =
-        (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned char *bytes = (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long ideal = 0ULL;
     unsigned long long bits = 0ULL;
     unsigned long long file_bytes = 0ULL;
@@ -1165,7 +1163,7 @@ static int exact_frames_arith(char **argv)
         {
             exact_frames_say("exact_counts: the tower refuses the frame\n");
             status = 2;
-            break;
+            continue;
         }
         ExactFramesArithFrame one = {bytes, capacity, index, line, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL};
         status = exact_frames_arith_frame(&work, &tower, values, original, &one);
@@ -1270,12 +1268,11 @@ static int exact_frames_by_level(char **argv)
         (unsigned char *)platform_cell_taken(pixels * frames * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *level = (unsigned long long *)platform_cell_cleared(
         pixels, sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *order = (unsigned long long *)platform_cell_taken(
-        pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *spare = (unsigned long long *)platform_cell_taken(
-        pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    int *group =
-        (int *)platform_cell_taken(pixels * frames * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *order = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+                                                                          EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *spare = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+                                                                          EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    int *group = (int *)platform_cell_taken(pixels * frames * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     int status = 2;
     unsigned long long got = 0ULL;
     if ((counts == 0) || (raw == 0) || (level == 0) || (order == 0) || (spare == 0) || (group == 0))
@@ -1414,8 +1411,8 @@ static int exact_frames_fixed(char **argv)
     // each cell of a command ends with the command: the temporary tier
     unsigned char *raw =
         (unsigned char *)platform_cell_taken(pixels * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned short *all_set = (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short),
-                                                                    EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned short *all_set = (unsigned short *)platform_cell_taken(pixels * sizeof(unsigned short), EXACT_FRAMES_PLACE,
+                                                                    PLATFORM_TIER_TEMPORARY);
     unsigned short *any_set = (unsigned short *)platform_cell_cleared(pixels, sizeof(unsigned short),
                                                                       EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *histogram = (unsigned long long *)platform_cell_cleared(
@@ -1504,9 +1501,9 @@ static int exact_frames_fixed(char **argv)
 
 // ---- the code by pixel level: the model's group, then each level's group, through the enumerative code ----
 
-// C0 by pixel level of the frames from `first`, coded into `out`. The levels of the pixels go as one group. Then the samples of each
-// level go as one group, in the order of the levels. Each group decodes back against what it coded. It prints the bits
-// of each part and the file's bytes. 0, or the exit code of the failure
+// C0 by pixel level of the frames from `first`, coded into `out`. The levels of the pixels go as one group. Then the
+// samples of each level go as one group, in the order of the levels. Each group decodes back against what it coded. It
+// prints the bits of each part and the file's bytes. 0, or the exit code of the failure
 static int exact_frames_by_level_code(char **argv)
 {
     unsigned long long width = 0ULL;
@@ -1524,7 +1521,7 @@ static int exact_frames_by_level_code(char **argv)
     const unsigned long long samples = pixels * frames;
     // a group is at max the pixels or a level's samples, and its stars and bars add its span
     const unsigned long long longest =
-        (((pixels > EXACT_COUNTS_TOTAL_MAX) ? pixels : EXACT_COUNTS_TOTAL_MAX)) + EXACT_COUNTS_SPAN_MAX;
+        ((pixels > EXACT_COUNTS_TOTAL_MAX) ? pixels : EXACT_COUNTS_TOTAL_MAX) + EXACT_COUNTS_SPAN_MAX;
     ExactFramesCode work;
     work.pixels = longest;
     work.header_bits = 0ULL;
@@ -1545,15 +1542,15 @@ static int exact_frames_by_level_code(char **argv)
         (unsigned char *)platform_cell_taken(samples * 2ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned long long *level = (unsigned long long *)platform_cell_cleared(
         pixels, sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *order = (unsigned long long *)platform_cell_taken(
-        pixels * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned long long *spare = (unsigned long long *)platform_cell_taken(
-        longest * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *order = (unsigned long long *)platform_cell_taken(pixels * sizeof(unsigned long long),
+                                                                          EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned long long *spare = (unsigned long long *)platform_cell_taken(longest * sizeof(unsigned long long),
+                                                                          EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     int *group = (int *)platform_cell_taken(longest * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     int *back = (int *)platform_cell_taken(longest * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     ExactBits stream = {0, (samples * 3ULL) + (pixels * 8ULL) + 4096ULL, 0ULL};
-    stream.bytes = (unsigned char *)platform_cell_cleared(stream.capacity, 1ULL, EXACT_FRAMES_PLACE,
-                                                          PLATFORM_TIER_TEMPORARY);
+    stream.bytes =
+        (unsigned char *)platform_cell_cleared(stream.capacity, 1ULL, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     int status = 2;
     unsigned long long got = 0ULL;
     if ((work.counts == 0) || (work.code == 0) || (work.symbols == 0) || (work.decoded == 0) || (work.rank == 0) ||
@@ -1941,9 +1938,9 @@ static void exact_dicom_starts(ExactDicomContexts *walk, const unsigned long lon
 }
 
 // One slice's F3 in kcr's contexts, in one arithmetic stream. The stream holds the contexts' sizes as stars and bars,
-// then each context's group as F2 codes a level. Its bound is the groups' C0 bits, their counts', their heads' and the sizes'.
-// The decode places each value by the walk, and the slice lowers against its samples. 0, 1 where it does not read
-// back or passes its bound, or 2 where a step does not fit
+// then each context's group as F2 codes a level. Its bound is the groups' C0 bits, their counts', their heads' and the
+// sizes'. The decode places each value by the walk, and the slice lowers against its samples. 0, 1 where it does not
+// read back or passes its bound, or 2 where a step does not fit
 static int exact_dicom_f3(ExactDicomWork *work, unsigned long long rows, unsigned long long columns,
                           ExactDicomTotals *series)
 {
@@ -2073,8 +2070,7 @@ static void exact_dicom_candidates(ExactDicomTokens *tokens, unsigned int first,
 {
     for (unsigned int candidate = 0u; candidate < count; candidate += 1u)
     {
-        const unsigned long long context =
-            tokens->first[first + candidate] + (keys[candidate] * tail_size) + tail;
+        const unsigned long long context = tokens->first[first + candidate] + (keys[candidate] * tail_size) + tail;
         tokens->candidate_decisions[context] += 1ULL;
         tokens->candidate_ones[context] += bit;
     }
@@ -2147,7 +2143,8 @@ static void exact_dicom_token_visit(void *user, int *values, unsigned long long 
             }
         }
     }
-    const unsigned int sign = EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + (class_at * KCR_SIGN_CONTEXTS) + contexts->sign;
+    const unsigned int sign =
+        EXACT_TOKEN_STEPS + EXACT_TOKEN_MANTISSAS + (class_at * KCR_SIGN_CONTEXTS) + contexts->sign;
     tokens->decisions[sign] += 1ULL;
     tokens->ones[sign] += (value < 0) ? 1ULL : 0ULL;
 }
@@ -2193,8 +2190,8 @@ static int exact_dicom_token_part(ExactDicomWork *work, unsigned int first, unsi
 static int exact_dicom_carried_part(ExactDicomWork *work, unsigned int first, unsigned int count,
                                     unsigned long long *bits)
 {
-    return exact_dicom_laplace(work, &work->tokens->carried_decisions[first], &work->tokens->carried_ones[first],
-                               count, bits);
+    return exact_dicom_laplace(work, &work->tokens->carried_decisions[first], &work->tokens->carried_ones[first], count,
+                               bits);
 }
 
 // One slice's decisions in kcr's first model, counted by Laplace's rule. The steps, the mantissas and the signs are
@@ -2279,8 +2276,7 @@ static int exact_dicom_volume(ExactDicomWork *work, unsigned long long slices, u
     const unsigned long long capacity = (count * 3ULL) + 4096ULL;
     // the volume's values and its code end with this call: cells of the temporary tier
     int *values = (int *)platform_cell_taken(count * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    unsigned char *bytes =
-        (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    unsigned char *bytes = (unsigned char *)platform_cell_taken(capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long frame[4] = {1ULL, slices, rows, columns};
     ExactTower tower;
     exact_tower_plan(frame, &tower);
@@ -2340,13 +2336,33 @@ static int exact_dicom_volume(ExactDicomWork *work, unsigned long long slices, u
 // The counted columns of a row, after its raw bytes, and the row's end
 static void exact_dicom_columns(const ExactDicomTotals *sums)
 {
-    const unsigned long long columns_out[27] = {
-        sums->f1.bits,       sums->f1.count_bits, sums->f2.bits,       sums->f2.count_bits, sums->heads,
-        sums->code_bits,     sums->code_bytes,    sums->kcr_bytes,     sums->f3.bits,       sums->f3.count_bits,
-        sums->f3_heads,      sums->f3_bits,       sums->f3_bytes,      sums->token_bits,    sums->mantissa_bits,
-        sums->even_bits,     sums->sign_bits,     sums->even_context_bits, sums->sign_decisions,
-        sums->carried_steps, sums->carried_mantissas, sums->carried_signs, sums->volume_kcr_bytes,
-        sums->volume_steps,  sums->volume_mantissas,  sums->volume_even_bits, sums->volume_signs};
+    const unsigned long long columns_out[27] = {sums->f1.bits,
+                                                sums->f1.count_bits,
+                                                sums->f2.bits,
+                                                sums->f2.count_bits,
+                                                sums->heads,
+                                                sums->code_bits,
+                                                sums->code_bytes,
+                                                sums->kcr_bytes,
+                                                sums->f3.bits,
+                                                sums->f3.count_bits,
+                                                sums->f3_heads,
+                                                sums->f3_bits,
+                                                sums->f3_bytes,
+                                                sums->token_bits,
+                                                sums->mantissa_bits,
+                                                sums->even_bits,
+                                                sums->sign_bits,
+                                                sums->even_context_bits,
+                                                sums->sign_decisions,
+                                                sums->carried_steps,
+                                                sums->carried_mantissas,
+                                                sums->carried_signs,
+                                                sums->volume_kcr_bytes,
+                                                sums->volume_steps,
+                                                sums->volume_mantissas,
+                                                sums->volume_even_bits,
+                                                sums->volume_signs};
     for (unsigned int part = 0u; part < 27u; part += 1u)
     {
         exact_frames_say("\t");
@@ -2399,7 +2415,8 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
         exact_frames_say("\n");
         return 2;
     }
-    EngineArrayRead read = {zip, member, tools, &extent, 0ULL, extent.sizes[0], work->volume, work->capacity, 0, &error};
+    EngineArrayRead read = {zip,          member,         tools, &extent, 0ULL, extent.sizes[0],
+                            work->volume, work->capacity, 0,     &error};
     if (dicom_read(&read) < 0LL)
     {
         exact_frames_say("exact_counts: the series does not read: ");
@@ -2408,7 +2425,9 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
         return 2;
     }
     const int is_signed = (extent.element_type == ENGINE_ELEMENT_SIGNED);
-    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL}, 0ULL};
+    ExactDicomTotals series = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL,
+                               0ULL,         0ULL,         0ULL, 0ULL, 0ULL, 0ULL, 0ULL,         0ULL, 0ULL,
+                               0ULL,         0ULL,         0ULL, 0ULL, 0ULL, 0ULL, {0ULL},       0ULL};
     series.raw = bytes;
     for (unsigned int context = 0u; context < EXACT_TOKEN_CONTEXTS; context += 1u)
     {
@@ -2437,8 +2456,8 @@ static int exact_dicom_series(const EngineIngestTools *tools, const char *zip, c
             exact_frames_say("exact_counts: the tower refuses a slice\n");
             return 2;
         }
-        ExactFramesArithFrame one = {work->bytes,     work->bytes_capacity, work->index, work->line, {0ULL, 0ULL},
-                                     0ULL,            0ULL,                 0ULL};
+        ExactFramesArithFrame one = {
+            work->bytes, work->bytes_capacity, work->index, work->line, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL};
         const int status = exact_frames_arith_frame(&work->arith, &tower, work->values, work->original, &one);
         if (status != 0)
         {
@@ -2555,40 +2574,40 @@ static int exact_frames_dicom(char **argv)
     ExactDicomWork work;
     work.capacity = 1ULL << 29;
     work.bytes_capacity = (pixels_max * 3ULL) + 4096ULL;
-    work.volume =
-        (unsigned char *)platform_cell_taken(work.capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.volume = (unsigned char *)platform_cell_taken(work.capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.values = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.original =
-        (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.original = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // the tower's scratch is at most two ints a pixel of the lattice it lifts (tower_host_scratch_ints)
     work.line =
         (int *)platform_cell_taken(2ULL * pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.index = (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long),
-                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    work.bytes =
-        (unsigned char *)platform_cell_taken(work.bytes_capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.index = (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long), EXACT_FRAMES_PLACE,
+                                                           PLATFORM_TIER_TEMPORARY);
+    work.bytes = (unsigned char *)platform_cell_taken(work.bytes_capacity, EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     // a series' decisions in one context run past a slice's, and the sieve then runs to the series' cap
     work.arith.counts = exact_counts_open(EXACT_COUNTS_SIEVE_MAX);
     work.arith.arith = exact_arith_open(EXACT_COUNTS_SPAN_MAX);
     work.arith.symbols = (unsigned int *)platform_cell_taken(pixels_max * sizeof(unsigned int), EXACT_FRAMES_PLACE,
                                                              PLATFORM_TIER_TEMPORARY);
-    work.arith.histogram = (unsigned long long *)platform_cell_taken(
-        EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    work.arith.histogram = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
+                                                                     EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.arith.decoded = (unsigned long long *)platform_cell_taken(EXACT_COUNTS_SPAN_MAX * sizeof(unsigned long long),
                                                                    EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.model = (KcrModel *)platform_cell_taken(sizeof(KcrModel), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-    ExactDicomContexts *walk = (ExactDicomContexts *)platform_cell_cleared(
-        1ULL, sizeof(ExactDicomContexts), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+    ExactDicomContexts *walk = (ExactDicomContexts *)platform_cell_cleared(1ULL, sizeof(ExactDicomContexts),
+                                                                           EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     work.contexts = walk;
     work.tokens = (ExactDicomTokens *)platform_cell_cleared(1ULL, sizeof(ExactDicomTokens), EXACT_FRAMES_PLACE,
                                                             PLATFORM_TIER_TEMPORARY);
     if (work.tokens != 0)
     {
-        const unsigned long long sizes[EXACT_CANDIDATES] = {
-            EXACT_STEP_KEYS_BUCKET_LENGTHS * KCR_TOKENS,      EXACT_STEP_KEYS_LENGTHS * KCR_TOKENS,
-            EXACT_STEP_KEYS_BUCKET_PARENT * KCR_TOKENS,       EXACT_STEP_KEYS_LENGTHS_PARENT * KCR_TOKENS,
-            EXACT_STEP_KEYS_SECOND * KCR_TOKENS,              EXACT_MANTISSA_KEYS_BUCKET * KCR_TOKENS * 3ULL,
-            EXACT_MANTISSA_KEYS_LENGTHS * KCR_TOKENS * 3ULL, EXACT_MANTISSA_KEYS_PARENT * KCR_TOKENS * 3ULL};
+        const unsigned long long sizes[EXACT_CANDIDATES] = {EXACT_STEP_KEYS_BUCKET_LENGTHS * KCR_TOKENS,
+                                                            EXACT_STEP_KEYS_LENGTHS * KCR_TOKENS,
+                                                            EXACT_STEP_KEYS_BUCKET_PARENT * KCR_TOKENS,
+                                                            EXACT_STEP_KEYS_LENGTHS_PARENT * KCR_TOKENS,
+                                                            EXACT_STEP_KEYS_SECOND * KCR_TOKENS,
+                                                            EXACT_MANTISSA_KEYS_BUCKET * KCR_TOKENS * 3ULL,
+                                                            EXACT_MANTISSA_KEYS_LENGTHS * KCR_TOKENS * 3ULL,
+                                                            EXACT_MANTISSA_KEYS_PARENT * KCR_TOKENS * 3ULL};
         work.tokens->first[0] = 0ULL;
         for (unsigned int candidate = 0u; candidate < EXACT_CANDIDATES; candidate += 1u)
         {
@@ -2610,8 +2629,7 @@ static int exact_frames_dicom(char **argv)
                                                                 EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
         walk->identity = (unsigned long long *)platform_cell_taken(pixels_max * sizeof(unsigned long long),
                                                                    EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
-        walk->pool =
-            (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
+        walk->pool = (int *)platform_cell_taken(pixels_max * sizeof(int), EXACT_FRAMES_PLACE, PLATFORM_TIER_TEMPORARY);
     }
     unsigned long long got = 0ULL;
     int status = 0;
@@ -2619,8 +2637,9 @@ static int exact_frames_dicom(char **argv)
         (work.index == 0) || (work.bytes == 0) || (work.arith.counts == 0) || (work.arith.arith == 0) ||
         (work.arith.symbols == 0) || (work.arith.histogram == 0) || (work.arith.decoded == 0) || (work.model == 0) ||
         (walk == 0) || (work.tokens == 0) || (work.tokens->candidate_decisions == 0) ||
-        (work.tokens->candidate_ones == 0) || (walk->context == 0) || (walk->turn_at == 0) || (walk->order == 0) || (walk->identity == 0) ||
-        (walk->pool == 0) || !platform_file_read(argv[3], list, list_bytes, &got) || (got != list_bytes))
+        (work.tokens->candidate_ones == 0) || (walk->context == 0) || (walk->turn_at == 0) || (walk->order == 0) ||
+        (walk->identity == 0) || (walk->pool == 0) || !platform_file_read(argv[3], list, list_bytes, &got) ||
+        (got != list_bytes))
     {
         exact_frames_say("exact_counts: the list or the work does not fit\n");
         status = 2;
@@ -2640,7 +2659,9 @@ static int exact_frames_dicom(char **argv)
     tools.read = exact_dicom_read;
     tools.size = exact_dicom_size;
     tools.each = 0;
-    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL}, 0ULL};
+    ExactDicomTotals totals = {{0ULL, 0ULL}, {0ULL, 0ULL}, 0ULL, 0ULL, 0ULL, 0ULL, {0ULL, 0ULL}, 0ULL, 0ULL,
+                               0ULL,         0ULL,         0ULL, 0ULL, 0ULL, 0ULL, 0ULL,         0ULL, 0ULL,
+                               0ULL,         0ULL,         0ULL, 0ULL, 0ULL, 0ULL, {0ULL},       0ULL};
     unsigned long long series = 0ULL;
     unsigned long long failed = 0ULL;
     if (status == 0)

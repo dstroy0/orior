@@ -127,14 +127,12 @@ static void zstd_libzstd_emitted(ZstdLibzstdFrame *f, const unsigned char *bytes
     {
         return;
     }
-    if (f->against != NULL)
+    if ((f->against != NULL) &&
+        ((f->written > f->against_bytes) || ((f->against_bytes - f->written) < count) ||
+         (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &f->against[f->written], .other = bytes, .bytes = count) != 0)))
     {
-        if ((f->written > f->against_bytes) || ((f->against_bytes - f->written) < count) ||
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &f->against[f->written], .other = bytes, .bytes = count) != 0))
-        {
-            f->differs = 1u;
-            return;
-        }
+        f->differs = 1u;
+        return;
     }
     if (f->out != NULL)
     {
@@ -253,7 +251,7 @@ static unsigned long long zstd_libzstd_dfast(ZstdLibzstdFrame *f, unsigned int *
             offset_1 = 0u;
         }
     }
-    for (;;)
+    while ((ip + 1ULL + ZSTD_LIBZSTD_HASH_READ) <= end)
     {
         unsigned long long step = 1ULL;
         unsigned long long next_step = ip + ZSTD_LIBZSTD_STEP_GROWTH;
@@ -263,10 +261,6 @@ static unsigned long long zstd_libzstd_dfast(ZstdLibzstdFrame *f, unsigned int *
         unsigned int current = 0u;
         unsigned int stored_rep = 0u;
         unsigned int found = 0u;
-        if ((ip1 + ZSTD_LIBZSTD_HASH_READ) > end)
-        {
-            break;
-        }
         unsigned int long_0 = zstd_libzstd_hash(&in[ip], bits_long, 8u);
         unsigned int index_long_0 = hash_long[long_0];
         unsigned int long_1 = 0u;
@@ -287,10 +281,12 @@ static unsigned long long zstd_libzstd_dfast(ZstdLibzstdFrame *f, unsigned int *
                 length = zstd_libzstd_count(in, ip + 5ULL, ip + 5ULL - offset_1, end) + 4ULL;
                 ip += 1ULL;
                 stored_rep = 1u;
-                break;
             }
-            long_1 = zstd_libzstd_hash(&in[ip1], bits_long, 8u);
-            if (index_long_0 > prefix_index)
+            if (stored_rep == 0u)
+            {
+                long_1 = zstd_libzstd_hash(&in[ip1], bits_long, 8u);
+            }
+            if ((stored_rep == 0u) && (index_long_0 > prefix_index))
             {
                 unsigned long long candidate = index_long_0 - ZSTD_LIBZSTD_START;
                 if (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &in[candidate], .width = MMGR_ENDIAN_64) ==
@@ -305,30 +301,34 @@ static unsigned long long zstd_libzstd_dfast(ZstdLibzstdFrame *f, unsigned int *
                         length += 1ULL;
                     }
                     found = 1u;
-                    break;
                 }
             }
-            index_long_1 = hash_long[long_1];
-            if (index_small > prefix_index)
+            if ((stored_rep == 0u) && (found == 0u))
+            {
+                index_long_1 = hash_long[long_1];
+            }
+            if ((stored_rep == 0u) && (found == 0u) && (index_small > prefix_index))
             {
                 const unsigned long long candidate = index_small - ZSTD_LIBZSTD_START;
                 if (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &in[candidate], .width = MMGR_ENDIAN_32) ==
                     EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = &in[ip], .width = MMGR_ENDIAN_32))
                 {
                     found = 2u;
-                    break;
                 }
             }
-            if (ip1 >= next_step)
+            if ((stored_rep == 0u) && (found == 0u))
             {
-                step += 1ULL;
-                next_step += ZSTD_LIBZSTD_STEP_GROWTH;
+                if (ip1 >= next_step)
+                {
+                    step += 1ULL;
+                    next_step += ZSTD_LIBZSTD_STEP_GROWTH;
+                }
+                ip = ip1;
+                ip1 += step;
+                long_0 = long_1;
+                index_long_0 = index_long_1;
             }
-            ip = ip1;
-            ip1 += step;
-            long_0 = long_1;
-            index_long_0 = index_long_1;
-        } while ((ip1 + ZSTD_LIBZSTD_HASH_READ) <= end);
+        } while ((stored_rep == 0u) && (found == 0u) && ((ip1 + ZSTD_LIBZSTD_HASH_READ) <= end));
         if ((stored_rep == 0u) && (found == 0u))
         {
             break;
@@ -642,9 +642,8 @@ static int zstd_libzstd_begun(ZstdLibzstdFrame *f)
                                                     PLATFORM_TIER_TEMPORARY);
     f->block = (unsigned char *)platform_cell_taken(ZSTD_LIBZSTD_BLOCK_ROOM, platform_place_g_program_owner,
                                                     PLATFORM_TIER_TEMPORARY);
-    f->previous = (ZstdLibzstdBlockState *)platform_cell_cleared(1u, sizeof(ZstdLibzstdBlockState),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_TEMPORARY);
+    f->previous = (ZstdLibzstdBlockState *)platform_cell_cleared(
+        1u, sizeof(ZstdLibzstdBlockState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     f->next = (ZstdLibzstdBlockState *)platform_cell_cleared(1u, sizeof(ZstdLibzstdBlockState),
                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((f->hash_long == NULL) || (f->hash_small == NULL) || (f->sequences == NULL) || (f->literals == NULL) ||
