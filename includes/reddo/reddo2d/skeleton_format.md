@@ -385,6 +385,22 @@ and a `time` leads each time with keys. Two keys at the same time share one `tim
 them in the file. A `time` with no key after it goes. The lines under a key move with it. One undo takes back a whole
 drag.
 
+The tab Graph stands beside the tab Dopesheet, and one of them is on show. The Graph shows a curve for each value of
+each timeline of the record whose statement or key holds the cursor. With no such record, it shows the curves of each
+bone. The name of each row stands at the left after its dot, and a press on a dot shows or hides its curves. The plot
+puts the frame across and the value up.
+
+Frame fits the plot to the selected keys, and Auto fits it to each curve on show at each read. The wheel zooms the plot
+round the pointer. A right drag pans it, and Alt with a right drag zooms each axis apart.
+
+A press on a key of the plot selects it and shows its frame. With Ctrl the press adds the key to the selection, or
+takes it out. The Graph and the Dopesheet share one selection. A drag in empty room of the plot draws a box, and the box
+selects each key of a curve on show that it holds. With Ctrl the box adds its keys to the selection.
+
+A drag of a selected key in the plot moves each selected key by whole frames, and with Shift by the move of the pointer.
+Each curve on show of a selected key adds the rise of the pointer to its value (`dopesheet.h`). The value of a color or
+of an alpha stays from 0 to 1. One undo takes back a whole drag.
+
 In animate mode a key button follows each tool of the main toolbar, and Auto Key follows the axes. A key button is
 green where the lit bone has no key of its tool at the frame on show. It shows red where the bone has a key there,
 and yellow where the bone has a change of the tool that no key holds.

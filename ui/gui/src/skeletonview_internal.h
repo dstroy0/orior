@@ -1,12 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_internal.h: the layout of the skeleton editor and the helpers that its four files share. The layout and
+// skeletonview_internal.h: the layout of the skeleton editor and the helpers that its five files share. The layout and
 // the input are in skeletonview.c, and the draw is in skeletonview_draw.c. The rows and the keys of the Dopesheet are
-// in skeletonview_sheet.c, and the Graph is in skeletonview_graph.c
+// in skeletonview_sheet.c. The Graph is in skeletonview_graph.c, and the edits of the keys of its plot are in
+// skeletonview_plot.c
 #ifndef GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #define GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #include "skeletonview.h"
 
+#include "../../../includes/arith/arith.h"
 #include "../../cli/src/skeleton/skeleton_editor.h"
 
 _Static_assert(GUI_SKELETONVIEW_CONTROLS == CLI_SKELETON_EDITOR_CONTROLS,
@@ -16,7 +18,8 @@ _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKEL
                    (GUI_SKELETONVIEW_MARKS + CLI_SKELETON_EDITOR_SHEET_ROWS <= GUI_SKELETONVIEW_KEYS) &&
                    (GUI_SKELETONVIEW_KEYS + CLI_SKELETON_EDITOR_SHEET_KEYS <= GUI_SKELETONVIEW_DOTS) &&
                    (GUI_SKELETONVIEW_DOTS + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_CURVES) &&
-                   (GUI_SKELETONVIEW_CURVES + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_PLOT),
+                   (GUI_SKELETONVIEW_CURVES + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_PLOT) &&
+                   (GUI_SKELETONVIEW_PLOT_RULER < GUI_SKELETONVIEW_PLOT_KEYS),
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
 _Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u),
                "the tabs of the view are the views of the foot of the editor, in their order");
@@ -136,6 +139,49 @@ EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
         .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->rect, .other = work->rect));
 }
 
+// the most pixels from the plot of the Graph that a place goes before it stops, far inside an int
+#define SKELETONVIEW_PLOT_FAR 100000.0f
+
+// the place across the plot of the Graph of the frame `place`
+EMBED_INLINE int skeletonview_plot_x(const SkeletonviewCtx *args)
+{
+    const GuiRect plot = args->laid->keys;
+    const float *const box = args->shown->plot;
+    const float across = (box[2] > 0.0f) ? box[2] : 1.0f;
+    const float x = (float)plot.x + (((args->place - box[0]) / across) * (float)plot.width);
+    // a place past the plot stops SKELETONVIEW_PLOT_FAR pixels from it, far inside an int
+    return (int)arith_round_f32(arith_min_f32(arith_max_f32(x, -SKELETONVIEW_PLOT_FAR), SKELETONVIEW_PLOT_FAR));
+}
+
+// the place down the plot of the Graph of the value `place`
+EMBED_INLINE int skeletonview_plot_y(const SkeletonviewCtx *args)
+{
+    const GuiRect plot = args->laid->keys;
+    const float *const box = args->shown->plot;
+    const float up = (box[3] > 0.0f) ? box[3] : 1.0f;
+    const float y = (float)(plot.y + plot.height) - (((args->place - box[1]) / up) * (float)plot.height);
+    // a place past the plot stops SKELETONVIEW_PLOT_FAR pixels from it, far inside an int
+    return (int)arith_round_f32(arith_min_f32(arith_max_f32(y, -SKELETONVIEW_PLOT_FAR), SKELETONVIEW_PLOT_FAR));
+}
+
+// the frame of the plot of the Graph at the place `x`, and the value at the place `y`
+typedef struct
+{
+    float frame;
+    float value;
+} SkeletonviewPlotPlace;
+
+EMBED_INLINE SkeletonviewPlotPlace skeletonview_plot_place(const SkeletonviewCtx *args)
+{
+    const GuiRect plot = args->laid->keys;
+    const float *const box = args->shown->plot;
+    // a place in the view is a few thousand pixels, far inside a float
+    const float across = (float)((plot.width > 0) ? plot.width : 1);
+    const float down = (float)((plot.height > 0) ? plot.height : 1);
+    return (SkeletonviewPlotPlace){box[0] + (((float)(args->x - plot.x) / across) * box[2]),
+                                   box[1] + (((float)(plot.y + plot.height - args->y) / down) * box[3])};
+}
+
 // what the model shows into `shown_out`, and the view laid out from it (skeletonview.c)
 void skeletonview_read(const SkeletonviewCtx *args);
 // the view drawn (skeletonview_draw.c)
@@ -175,5 +221,16 @@ int skeletonview_graph_dragged(const SkeletonviewCtx *args);
 // The ruler, the names and the plot of the Graph drawn. The rows whose line is the line `lit` of the cursor stand on
 // the hover's ground (skeletonview_graph.c)
 void skeletonview_graph_draw(const SkeletonviewCtx *args);
+// The key of a curve on show whose square holds the place of `work`, into its `index_out`. 1, or 0 where none does
+// (skeletonview_plot.c)
+int skeletonview_plot_hit(const SkeletonviewCtx *args);
+// The press on a key of the plot or on its empty room used. The answer is that of the work host, and GUI_WORK_PASSED
+// where the index is neither (skeletonview_plot.c)
+unsigned int skeletonview_plot_press(const SkeletonviewCtx *args);
+// A move of the pointer while a press on the plot holds: a drag of keys or of a box. GUI_WORK_EDITED where the text
+// changed, GUI_WORK_CURSOR where the box moved, and else GUI_WORK_PASSED (skeletonview_plot.c)
+unsigned int skeletonview_plot_moved(const SkeletonviewCtx *args);
+// the box of a drag in the plot, as an outline of the link color from its corners (skeletonview_plot.c)
+void skeletonview_plot_box_draw(const SkeletonviewCtx *args);
 
 #endif

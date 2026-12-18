@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_internal.h: the state of the skeleton editor, which its nine files share. The reads of the store
+// skeleton_editor_internal.h: the state of the skeleton editor, which its ten files share. The reads of the store
 // are in skeleton_editor.c, the drag is in skeleton_editor_drag.c, and the read of the text and the tree are in
 // skeleton_editor_tree.c. The mode and the play are in skeleton_editor_play.c, and the Dopesheet is in
 // skeleton_editor_sheet.c. The edits of its keys are in skeleton_editor_keys.c. The pose of animate mode, its changes
-// and its key buttons are in skeleton_editor_pose.c. The rows of the Graph are in skeleton_editor_graph.c, and the
-// box of its plot and its calls are in skeleton_editor_plot.c
+// and its key buttons are in skeleton_editor_pose.c.
+//
+// The rows of the Graph are in skeleton_editor_graph.c, and the box of its plot and its calls are in
+// skeleton_editor_plot.c. The edits of the keys of the plot are in skeleton_editor_curve.c
 #ifndef CLI_SKELETON_EDITOR_INTERNAL_H
 #define CLI_SKELETON_EDITOR_INTERNAL_H
 #include "skeleton_editor.h"
@@ -49,7 +51,8 @@
 //
 // The hold of the plot by the right button ends the record. First comes whether it holds. Then come the box of the
 // plot at the press and the place of the press. A place is a share of the plot, across from its left and up from its
-// foot (skeleton_editor_plot.c)
+// foot (skeleton_editor_plot.c). Last come whether a box of the plot holds, and its corners. They are the frame and the
+// value of the press, then those of the pointer (skeleton_editor_curve.c)
 typedef struct
 {
     char key[CLI_NAME_MAX_LEN];
@@ -112,6 +115,8 @@ typedef struct
     int plot_hold;
     float plot_held[4];
     float plot_pressed[2];
+    int plot_boxing;
+    float plot_box[4];
 } SkeletonEditor;
 
 // the page of a frame that names the frame of the pose bake, past every page of a sheet
@@ -157,6 +162,59 @@ int skeleton_editor_sheet_followed(void);
 unsigned int skeleton_editor_animation_found(const Reddo2dSkeleton *skeleton);
 // 1 where the selection holds the key whose statement is at `line` from 1, else 0 (skeleton_editor_keys.c)
 int skeleton_editor_key_selected(unsigned int line);
+// 1 where the `count` sorted lines of `table` hold `line`, from a binary search, else 0 (skeleton_editor_keys.c)
+int skeleton_editor_line_held(const unsigned int *table, unsigned int count, unsigned int line);
+// The lines of the selection sorted once and kept once each. Then each key of the Dopesheet and of the Graph stands
+// selected where the selection holds its line (skeleton_editor_keys.c)
+void skeleton_editor_selection_sorted(void);
+// The key whose statement is at `line` chosen. Without `adds`, a key outside the selection becomes the whole selection.
+// With `adds`, the key joins the selection, or leaves it where the selection holds it (skeleton_editor_keys.c)
+void skeleton_editor_line_chosen(unsigned int line, int adds);
+
+// the bytes of the body of an animation that a key edit takes
+#define SKELETON_KEYS_BODY (1u << 16u)
+
+// The take of a key edit: the keys of the body of the active animation and their count, and the body. Then the bytes
+// of the body and the bytes of each new key after them, and their length. Then the fps of the skeleton, the least time
+// of a selected key, and the lines of the body in the text now.
+//
+// The drag of the Dopesheet ends the record: the frame of its press and the shift of its last write. Then whether it
+// holds, whether it wrote, and whether it copies
+typedef struct
+{
+    Reddo2dDopesheetEntry entries[CLI_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int count;
+    Reddo2dDopesheetBody body;
+    char text[SKELETON_KEYS_BODY];
+    unsigned int length;
+    double fps;
+    double least;
+    unsigned int lines;
+    float place;
+    double shift;
+    int held;
+    int written;
+    int copies;
+} SkeletonKeysTake;
+
+// the one take of the key edits (skeleton_editor_keys.c)
+SkeletonKeysTake *skeleton_editor_keys_take(void);
+// The take of the body of the active animation from the text of the view on show. Each key with a line of the
+// selection stands selected in the take. 1, or 0 where the selection is empty or the text does not read
+// (skeleton_editor_keys.c)
+int skeleton_editor_keys_taken(void);
+// The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
+// is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
+// keys, and the Dopesheet and the Graph read again (skeleton_editor_keys.c)
+int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int drag);
+// The cursor of the text put back after a write of a drag of the Graph. It goes to the new line of the key that it was
+// on, or keeps its place against the body. Thus the Graph keeps its record. None where no drag of the Graph holds
+// (skeleton_editor_curve.c)
+void skeleton_editor_curve_cursor_kept(void);
+// the drag and the box of the keys of the Graph ended (skeleton_editor_curve.c)
+void skeleton_editor_curve_released(void);
+// 1 where a drag of the keys of the Graph holds, else 0 (skeleton_editor_curve.c)
+int skeleton_editor_curve_held(void);
 // the drag of the keys and the box of the Dopesheet ended (skeleton_editor_keys.c)
 void skeleton_editor_keys_released(void);
 // The keys of the tools whose bits `tools` holds for each bone, at the frame on show, written into the body of the

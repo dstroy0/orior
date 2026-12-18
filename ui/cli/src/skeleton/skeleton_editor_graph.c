@@ -361,7 +361,8 @@ void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     skeleton_editor_graph_dots_read();
     skeleton_editor_graph_selected();
     editor->graph_first = (editor->graph_first < editor->graph_rows) ? editor->graph_first : 0u;
-    if (editor->graph_auto || changed || (editor->plot[2] <= 0.0f))
+    // the plot stays under the pointer while a drag of keys holds it
+    if (!skeleton_editor_curve_held() && (editor->graph_auto || changed || (editor->plot[2] <= 0.0f)))
     {
         skeleton_editor_graph_fitted(0);
     }

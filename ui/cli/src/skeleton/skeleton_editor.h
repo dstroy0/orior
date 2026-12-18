@@ -31,7 +31,10 @@
 // curve for each value of each timeline of the record whose statement or key holds the cursor. With no such record, it
 // shows the curves of each bone. A dot shows or hides curves, and the two tabs share one selection of keys. Frame and
 // Auto fit the plot, and the wheel zooms it. A right drag pans it, and Alt with a right drag zooms each axis apart
-// (skeleton_editor_graph.c, skeleton_editor_plot.c)
+// (skeleton_editor_graph.c, skeleton_editor_plot.c).
+//
+// A press on a key of the plot selects it, and a drag in empty room draws a box. A drag of the selected keys moves them
+// in time, and each of their curves on show by the rise of the pointer (skeleton_editor_curve.c)
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo/reddo2d/dopesheet.h"
@@ -188,7 +191,8 @@ typedef struct
 // row on show follows.
 //
 // The box of the plot comes next. It holds the frame at its left and the value at its foot, then the frames across it
-// and the values up it. Last comes whether Auto fits the plot to the curves at each read
+// and the values up it. Then comes whether Auto fits the plot to the curves at each read. Last come whether a box of
+// the plot holds, and its corners: the frame and the value of the press, then those of the pointer
 typedef struct
 {
     const char *key;
@@ -224,6 +228,8 @@ typedef struct
     unsigned int graph_first;
     float plot[4];
     int graph_auto;
+    int plot_boxing;
+    float plot_box[4];
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -442,6 +448,18 @@ int cli_skeleton_graph_panned(const CliSkeletonEditorCfg *args);
 // The plot of the hold zoomed round the place of the press, as Alt with the right drag of Spine zooms it. Each axis
 // zooms by the move of the pointer along it, and a move to the right or up zooms in. 1, or 0 with no hold
 int cli_skeleton_graph_stretched(const CliSkeletonEditorCfg *args);
+// A press on the key `at` of the Graph. It selects the key and shows its frame, as a press in the Dopesheet does. With
+// `adds` the key joins the selection, or leaves it. The answer is the line of its statement from 1, 0 for no key
+unsigned long long cli_skeleton_graph_keyed(const CliSkeletonEditorCfg *args);
+// A drag of the selected keys begun at the frame `x` and the value `y` of the plot. Each curve on show of a selected
+// key goes into the drag. 1, or 0 where it takes none
+int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args);
+// A box of the plot begun at the frame `x` and the value `y`. Without `adds` the selection starts empty
+void cli_skeleton_graph_boxed(const CliSkeletonEditorCfg *args);
+// The pointer at the frame `x` and the value `y` of the plot. A box takes it as its second corner. A drag moves its
+// keys by whole frames, or with the pointer where `free` is 1, and each curve by the rise of the pointer. 1 where the
+// text changed. The drag and the box end at the release of the editor (cli_skeleton_editor.released)
+int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args);
 
 // the calls of the Graph of the skeleton editor
 typedef struct
@@ -455,8 +473,13 @@ typedef struct
     void (*held)(const CliSkeletonEditorCfg *args);
     int (*panned)(const CliSkeletonEditorCfg *args);
     int (*stretched)(const CliSkeletonEditorCfg *args);
+    unsigned long long (*keyed)(const CliSkeletonEditorCfg *args);
+    int (*grabbed)(const CliSkeletonEditorCfg *args);
+    void (*boxed)(const CliSkeletonEditorCfg *args);
+    int (*moved)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
-EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled, held, panned, stretched);
+EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, zoomed, scrolled, held, panned, stretched,
+                   keyed, grabbed, boxed, moved);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
@@ -467,6 +490,10 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .held = cli_skeleton_graph_held,
     .panned = cli_skeleton_graph_panned,
     .stretched = cli_skeleton_graph_stretched,
+    .keyed = cli_skeleton_graph_keyed,
+    .grabbed = cli_skeleton_graph_grabbed,
+    .boxed = cli_skeleton_graph_boxed,
+    .moved = cli_skeleton_graph_moved,
 };
 
 #endif

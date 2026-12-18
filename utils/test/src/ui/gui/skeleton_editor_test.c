@@ -478,6 +478,116 @@ static void right_drag_checked(GuiWork *work, const GuiFrame *frame, GuiGlyphs *
               "a right press on the names passes on to the menu");
 }
 
+// the press `index` at the place `x`, `y`, with the modifier keys `mods` and `clicks` presses in a row
+static int key_pressed(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, unsigned int index, int x, int y,
+                       unsigned int mods, unsigned int clicks)
+{
+    return EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
+                      .x = x, .y = y, .mods = mods, .clicks = clicks);
+}
+
+// the move of the pointer to the place `x`, `y` while a press holds, with the modifier keys `mods`
+static unsigned int moved_to(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, int x, int y, unsigned int mods)
+{
+    return EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y,
+                      .mods = mods);
+}
+
+// the release of the press, then one undo in the view `key` and a step of the editor. 1 where the text of the animation
+// is as it was
+static int undone(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *key)
+{
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    return view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\nend\n");
+}
+
+// whether the key `at` of the curve of rotate of the Graph stands selected
+static int plot_key_selected(unsigned int at)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    return shown.graph_keys[shown.graph[2].first_key + at].selected != 0u;
+}
+
+// the value of the plot at the place `y` of `plot`, through the box of the plot that the editor shows
+static float plot_value(const GuiRect plot, int y)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    // a place in the plot is a few thousand pixels, far inside a float
+    return shown.plot[1] + (((float)(plot.y + plot.height - y) / (float)plot.height) * shown.plot[3]);
+}
+
+// The edits of the keys of rotate in the plot, at the frames 0 and 2 and the values 0 and 180. A press on a key
+// selects it alone and shows its frame, and Ctrl adds it or takes it out. A press in empty room begins a box, and the
+// box selects the key inside it. A drag of a key moves it a whole frame and by the rise of the pointer, under a time
+// of its own. One undo takes back the drag. A drag straight up keeps the time of the key
+static void plot_edits_checked(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *key, GuiRect plot)
+{
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    const unsigned int first = GUI_SKELETONVIEW_PLOT_KEYS + shown_read().graph[2].first_key;
+    const float start[2] = {0.0f, 0.0f};
+    const float last[2] = {2.0f, 180.0f};
+    const float middle[2] = {1.0f, 90.0f};
+    const float far[2] = {2.1f, 190.0f};
+    int start_x = 0;
+    int start_y = 0;
+    int last_x = 0;
+    int last_y = 0;
+    int middle_x = 0;
+    int middle_y = 0;
+    int far_x = 0;
+    int far_y = 0;
+    plot_point(plot, start, &start_x, &start_y);
+    plot_point(plot, last, &last_x, &last_y);
+    plot_point(plot, middle, &middle_x, &middle_y);
+    plot_point(plot, far, &far_x, &far_y);
+    cli_check((EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = start_x,
+                          .y = start_y) == first) &&
+                  (EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                              .x = last_x + 1, .y = last_y - 1) == first + 1u),
+              "a press on the square of a key of the plot finds the key");
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, start_y, 0u, 1u) == (int)GUI_WORK_TAKEN) &&
+                  plot_key_selected(0u) && !plot_key_selected(1u) && (shown_read().at == 0u),
+              "a press on a key of the plot selects it alone and shows its frame");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)key_pressed(work, frame, glyphs, first + 1u, last_x, last_y, GUI_MOD_CONTROL, 1u);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(plot_key_selected(0u) && plot_key_selected(1u), "a press with Ctrl adds a key of the plot");
+    (void)key_pressed(work, frame, glyphs, first + 1u, last_x, last_y, GUI_MOD_CONTROL, 1u);
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(plot_key_selected(0u) && !plot_key_selected(1u), "a second press with Ctrl takes the key out");
+    const unsigned int room = EMBED_CALL(gui_work.hit, GuiWorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                                         .x = middle_x, .y = middle_y);
+    cli_check((room == GUI_SKELETONVIEW_PLOT) &&
+                  (key_pressed(work, frame, glyphs, room, middle_x, middle_y, 0u, 1u) == (int)GUI_WORK_TAKEN) &&
+                  !plot_key_selected(0u) && !plot_key_selected(1u),
+              "a press on empty room of the plot begins a box, and the selection is empty");
+    cli_check((moved_to(work, frame, glyphs, far_x, far_y, 0u) == GUI_WORK_CURSOR) && !plot_key_selected(0u) &&
+                  plot_key_selected(1u) && shown_read().plot_boxing,
+              "the box of the plot selects the key inside it");
+    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(!shown_read().plot_boxing, "the release ends the box of the plot");
+    const float rise = plot_value(plot, middle_y) - plot_value(plot, start_y);
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, start_y, 0u, 1u) == (int)GUI_WORK_TAKEN) &&
+                  (moved_to(work, frame, glyphs, middle_x, middle_y, 0u) == GUI_WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg ") && !view_holds(key, "deg 0)") &&
+                  (shown_read().graph_rows == 3u) &&
+                  near(shown_read().graph_keys[shown_read().graph[2].first_key].value, rise) &&
+                  near(shown_read().graph_keys[shown_read().graph[2].first_key].frame, 1.0f) && plot_key_selected(0u),
+              "a drag of a key moves it a whole frame and by the rise of the pointer, and it stays selected");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag of the key");
+    cli_check((key_pressed(work, frame, glyphs, first + 1u, last_x, last_y, 0u, 1u) == (int)GUI_WORK_TAKEN) &&
+                  (moved_to(work, frame, glyphs, last_x, last_y - 10, 0u) == GUI_WORK_EDITED) &&
+                  view_holds(key, "time 1\nroot.rotate(deg 1") && !view_holds(key, "deg 180)") &&
+                  (shown_read().graph_keys[shown_read().graph[2].first_key + 1u].value > 180.0f),
+              "a drag of a key straight up keeps its time and raises its value");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag up");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -564,6 +674,7 @@ static void graph_checked(GuiRaster *raster, GuiWork *work, const GuiFrame *fram
     cli_check(shown_read().at == 1u, "a press on the ruler of the plot shows its frame");
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
     right_drag_checked(work, frame, glyphs, plot, middle_x, middle_y);
+    plot_edits_checked(work, frame, glyphs, key, plot);
     CliPosition cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)GUI_WORK_CURSOR) &&
                   EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = key, .cursor = &cursor) &&
@@ -580,32 +691,6 @@ static int key_selected(unsigned int at)
 {
     const CliSkeletonEditorShown shown = shown_read();
     return shown.keys[shown.sheet[1].first + at].selected != 0u;
-}
-
-// the press `index` at the place `x`, `y`, with the modifier keys `mods` and `clicks` presses in a row
-static int key_pressed(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, unsigned int index, int x, int y,
-                       unsigned int mods, unsigned int clicks)
-{
-    return EMBED_CALL(gui_work.press, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
-                      .x = x, .y = y, .mods = mods, .clicks = clicks);
-}
-
-// the move of the pointer to the place `x`, `y` while a press holds, with the modifier keys `mods`
-static unsigned int moved_to(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, int x, int y, unsigned int mods)
-{
-    return EMBED_CALL(gui_work.moved, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y,
-                      .mods = mods);
-}
-
-// the release of the press, then one undo in the view `key` and a step of the editor. 1 where the text of the animation
-// is as it was
-static int undone(GuiWork *work, const GuiFrame *frame, GuiGlyphs *glyphs, const char *key)
-{
-    EMBED_CALL(gui_work.released, GuiWorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
-    const CliViewInput undo = {.type = CLI_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
-    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
-    return view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\nend\n");
 }
 
 // The edits of the keys of the animation turn, at the frames 0 and 2 of the row of the bone. A press with Ctrl adds a

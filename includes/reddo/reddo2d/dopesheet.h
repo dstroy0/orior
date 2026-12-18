@@ -10,7 +10,8 @@
 // table of keys, its curve to the next key of its timeline, and its line.
 //
 // The edits of the keys rewrite the body of the animation (dopesheet_write.c). A key of the pose on show goes into the
-// body at its frame, as a statement of its tool (dopesheet_key.c)
+// body at its frame, as a statement of its tool (dopesheet_key.c). A key of the Graph takes a new value of one of its
+// curves in its statement (dopesheet_value.c)
 #ifndef REDDO2D_DOPESHEET_H
 #define REDDO2D_DOPESHEET_H
 #include "edit.h"
@@ -146,6 +147,13 @@ unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args);
 // its curve to the new key. Else the new key goes after the last key, at the time of the frame, and linear. The count
 // of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
 int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args);
+// The curve `value` of the key `entry` of the `entries_count` keys at `entries` of a take set to `number`, in the unit
+// of the curve. The `length` bytes at `text_out` are the bytes of the take. The lines of the key go after them, with
+// the new value in its statement, inside `text_room` bytes. The new length goes into `length_out`.
+//
+// A turn keeps its unit, and a channel of a color its two hex digits. An alpha and a channel take the end of 0 to 1
+// that a number passes. The answer is 1, or 0 where the key has no such curve or the text has no room
+int reddo2d_dopesheet_valued(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -182,6 +190,9 @@ struct Reddo2dDopesheetCfg
     char *text_out;
     unsigned int text_room;
     unsigned int *length_out;
+    unsigned int entry;
+    unsigned int value;
+    double number;
 };
 
 typedef struct
@@ -193,8 +204,9 @@ typedef struct
     int (*written)(const Reddo2dDopesheetCfg *args);
     unsigned int (*tool)(const Reddo2dDopesheetCfg *args);
     int (*keyed)(const Reddo2dDopesheetCfg *args);
+    int (*valued)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -203,6 +215,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .written = reddo2d_dopesheet_written,
     .tool = reddo2d_dopesheet_tool,
     .keyed = reddo2d_dopesheet_keyed,
+    .valued = reddo2d_dopesheet_valued,
 };
 
 #endif

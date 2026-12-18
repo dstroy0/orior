@@ -189,4 +189,5 @@ void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args)
     s_skeleton_drag.written = 0;
     g_skeleton_editor.plot_hold = 0;
     skeleton_editor_keys_released();
+    skeleton_editor_curve_released();
 }

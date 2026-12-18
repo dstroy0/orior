@@ -368,8 +368,8 @@ static unsigned int skeletonview_wheel(const GuiWorkCfg *args)
     return GUI_WORK_TAKEN;
 }
 
-// A move of the pointer while a press holds keys or a box of the Dopesheet goes to the Dopesheet. A move while a
-// press holds a bone drags the bone, and its statement takes its new values
+// A move of the pointer while a press holds keys or a box goes to the Dopesheet. Where the tab Graph is on show, it
+// goes to the Graph. A move while a press holds a bone drags the bone, and its statement takes its new values
 static unsigned int skeletonview_moved(const GuiWorkCfg *args)
 {
     CliSkeletonEditorShown shown;
@@ -380,7 +380,9 @@ static unsigned int skeletonview_moved(const GuiWorkCfg *args)
         return GUI_WORK_TAKEN;
     }
     const unsigned int sheet =
-        EMBED_CALL(skeletonview_sheet_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+        (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
+            ? EMBED_CALL(skeletonview_plot_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
+            : EMBED_CALL(skeletonview_sheet_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (sheet != GUI_WORK_PASSED)
     {
         return sheet;

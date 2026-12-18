@@ -3742,3 +3742,5 @@ number	source
 0x0ea0	includes/reddo/reddo2d/graph.c
 0x0ea1	includes/reddo/reddo2d/graph.h
 0x0ea2	utils/test/src/includes/reddo/reddo2d/graph_test.c
+0x0ea3	includes/reddo/reddo2d/dopesheet_value.c
+0x0ea4	utils/bench/kcr_growth/kcr_growth_bench.c

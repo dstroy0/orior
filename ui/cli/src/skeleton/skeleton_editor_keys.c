@@ -13,37 +13,17 @@
 #include "../editor/view.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the bytes of the body of an animation that a key edit takes
-#define SKELETON_KEYS_BODY (1u << 16u)
 // the bytes of a `time` of a write at most: its word, its time, and a curve with four handles
 #define SKELETON_KEYS_TIME 160u
 // the bytes of a curve of its own of a write at most: its words, and four handles of 24 bytes for each curve
 #define SKELETON_KEYS_CURVE (16u + (REDDO2D_CURVES * 4u * 24u))
 
-// The take of a key edit: the keys of the body of the active animation and their count, and the body. Then the bytes
-// of the body and the bytes of each new key after them, and their length. Then the fps of the skeleton, the least time
-// of a selected key, and the lines of the body in the text now.
-//
-// The drag ends the record: the frame of its press and the shift of its last write. Then whether it holds, whether it
-// wrote, and whether it copies
-typedef struct
-{
-    Reddo2dDopesheetEntry entries[CLI_SKELETON_EDITOR_SHEET_KEYS];
-    unsigned int count;
-    Reddo2dDopesheetBody body;
-    char text[SKELETON_KEYS_BODY];
-    unsigned int length;
-    double fps;
-    double least;
-    unsigned int lines;
-    float place;
-    double shift;
-    int held;
-    int written;
-    int copies;
-} SkeletonKeysTake;
-
 static SkeletonKeysTake s_keys_take;
+
+SkeletonKeysTake *skeleton_editor_keys_take(void)
+{
+    return &s_keys_take;
+}
 
 // the place of the first line of `table` no lower than `line`, from a search of its `count` sorted lines
 static unsigned int keys_line_place(const unsigned int *table, unsigned int count, unsigned int line)
@@ -60,8 +40,7 @@ static unsigned int keys_line_place(const unsigned int *table, unsigned int coun
     return low;
 }
 
-// 1 where the `count` sorted lines of `table` hold `line`, else 0
-static int keys_line_held(const unsigned int *table, unsigned int count, unsigned int line)
+int skeleton_editor_line_held(const unsigned int *table, unsigned int count, unsigned int line)
 {
     const unsigned int place = keys_line_place(table, count, line);
     return (place < count) && (table[place] == line);
@@ -70,7 +49,7 @@ static int keys_line_held(const unsigned int *table, unsigned int count, unsigne
 int skeleton_editor_key_selected(unsigned int line)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    return keys_line_held(editor->selection, editor->selections, line);
+    return skeleton_editor_line_held(editor->selection, editor->selections, line);
 }
 
 // the order of two lines, from the lower line
@@ -81,9 +60,7 @@ static int keys_line_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-// The lines of the selection sorted once and kept once each. Then each key on show stands selected where the
-// selection holds its line
-static void keys_selection_sorted(void)
+void skeleton_editor_selection_sorted(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int count = editor->selections;
@@ -135,6 +112,16 @@ unsigned long long cli_skeleton_sheet_keyed(const CliSkeletonEditorCfg *args)
     }
     const CliSkeletonSheetKey *const key = &editor->keys[args->at];
     const unsigned int line = key->line;
+    editor->anchor = keys_row_found(args->at);
+    const unsigned int frame = key->frame;
+    skeleton_editor_line_chosen(line, args->adds);
+    (void)cli_skeleton_sheet_framed(&(CliSkeletonEditorCfg){.at = frame});
+    return line;
+}
+
+void skeleton_editor_line_chosen(unsigned int line, int adds)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
     const int held = skeleton_editor_key_selected(line);
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < editor->selections; at += 1u)
@@ -145,15 +132,11 @@ unsigned long long cli_skeleton_sheet_keyed(const CliSkeletonEditorCfg *args)
     }
     // Without `adds`, a key outside the selection becomes the whole selection. The key stays in the selection, except
     // where `adds` takes it out. The selection holds only the lines of keys. Thus a key outside the selection has room
-    kept = ((args->adds == 0) && !held) ? 0u : kept;
+    kept = ((adds == 0) && !held) ? 0u : kept;
     editor->selection[kept] = line;
     // the key joins or not, and so it adds 1 or 0
-    editor->selections = kept + (unsigned int)!((args->adds != 0) && held);
-    editor->anchor = keys_row_found(args->at);
-    const unsigned int frame = key->frame;
-    keys_selection_sorted();
-    (void)cli_skeleton_sheet_framed(&(CliSkeletonEditorCfg){.at = frame});
-    return line;
+    editor->selections = kept + (unsigned int)!((adds != 0) && held);
+    skeleton_editor_selection_sorted();
 }
 
 void cli_skeleton_sheet_all(const CliSkeletonEditorCfg *args)
@@ -174,7 +157,7 @@ void cli_skeleton_sheet_all(const CliSkeletonEditorCfg *args)
         editor->selection[at] = editor->keys[first + at].line;
     }
     editor->selections = count;
-    keys_selection_sorted();
+    skeleton_editor_selection_sorted();
 }
 
 void cli_skeleton_sheet_boxed(const CliSkeletonEditorCfg *args)
@@ -189,7 +172,7 @@ void cli_skeleton_sheet_boxed(const CliSkeletonEditorCfg *args)
     editor->box[1] = args->row_place;
     editor->box[2] = args->place;
     editor->box[3] = args->row_place;
-    keys_selection_sorted();
+    skeleton_editor_selection_sorted();
 }
 
 // The box moved to the frame `place` and the row `row_place`. The selection is the selection at the start of the box,
@@ -214,13 +197,13 @@ static void keys_box_swept(float place, float row_place)
             const CliSkeletonSheetKey *const key = &editor->keys[at];
             // a frame of an animation is far inside the places of a float
             const int inside = crossed && (left <= (float)key->frame) && ((float)key->frame <= right);
-            const int chosen = inside || keys_line_held(editor->base, editor->bases, key->line);
+            const int chosen = inside || skeleton_editor_line_held(editor->base, editor->bases, key->line);
             // each key adds its line once at most, and the keys fit the selection
             editor->selection[editor->selections] = key->line;
             editor->selections += (unsigned int)chosen;
         }
     }
-    keys_selection_sorted();
+    skeleton_editor_selection_sorted();
 }
 
 // The take of the body of the active animation of `skeleton`, from the text that the context names. The take selects
@@ -266,8 +249,7 @@ static void keys_text_taken(const CliEachTextLengthCfg *args)
         .text = args->text, .length = args->length, .use = keys_body_taken, .context = (void *)args});
 }
 
-// The take of the body of the active animation from the text of the view on show. 1, or 0 where it does not read
-static int keys_taken(void)
+int skeleton_editor_keys_taken(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     s_keys_take.count = 0u;
@@ -281,10 +263,7 @@ static int keys_taken(void)
     return (s_keys_take.count != 0u) && (s_keys_take.fps > 0.0);
 }
 
-// The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
-// is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
-// keys, and the Dopesheet reads again
-static int keys_written(unsigned int write, double shift, unsigned int drag)
+int skeleton_editor_keys_written(unsigned int write, double shift, unsigned int drag)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     SkeletonKeysTake *const take = &s_keys_take;
@@ -325,6 +304,7 @@ static int keys_written(unsigned int write, double shift, unsigned int drag)
         return 0;
     }
     take->lines = lines;
+    skeleton_editor_curve_cursor_kept();
     editor->selections = 0u;
     for (unsigned int at = 0u; at < take->count; at += 1u)
     {
@@ -334,14 +314,14 @@ static int keys_written(unsigned int write, double shift, unsigned int drag)
         editor->selections += (unsigned int)((entry->selected != 0u) && (entry->line != REDDO2D_NONE));
     }
     skeleton_editor_sheet_read();
-    keys_selection_sorted();
+    skeleton_editor_selection_sorted();
     return 1;
 }
 
 int cli_skeleton_sheet_held(const CliSkeletonEditorCfg *args)
 {
     s_keys_take.held = 0;
-    if (!keys_taken())
+    if (!skeleton_editor_keys_taken())
     {
         return 0;
     }
@@ -375,7 +355,8 @@ int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args)
         return 0;
     }
     const unsigned int write = (take->copies != 0) ? REDDO2D_DOPESHEET_COPIED : REDDO2D_DOPESHEET_MOVED;
-    const int written = keys_written(write, shift, take->written ? CLI_VIEW_DRAG_MOVED : CLI_VIEW_DRAG_BEGUN);
+    const int written =
+        skeleton_editor_keys_written(write, shift, take->written ? CLI_VIEW_DRAG_MOVED : CLI_VIEW_DRAG_BEGUN);
     take->shift = written ? shift : take->shift;
     take->written = take->written || written;
     return written;
@@ -390,13 +371,13 @@ int cli_skeleton_sheet_deleted(const CliSkeletonEditorCfg *args)
         editor->selections = 1u;
     }
     s_keys_take.held = 0;
-    if (!keys_taken())
+    if (!skeleton_editor_keys_taken())
     {
         return 0;
     }
-    const int written = keys_written(REDDO2D_DOPESHEET_DELETED, 0.0, CLI_VIEW_DRAG_NONE);
+    const int written = skeleton_editor_keys_written(REDDO2D_DOPESHEET_DELETED, 0.0, CLI_VIEW_DRAG_NONE);
     editor->selections = written ? 0u : editor->selections;
-    keys_selection_sorted();
+    skeleton_editor_selection_sorted();
     return written;
 }
 
@@ -468,7 +449,7 @@ int skeleton_editor_keys_put(const unsigned int *tools, unsigned int drag)
         EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = editor->key, .cursor = &cursor);
     const unsigned long long end = (unsigned long long)s_keys_take.body.line - 1ULL + s_keys_take.lines;
     const unsigned long long before = s_keys_take.lines;
-    if (!put.put || !keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, drag))
+    if (!put.put || !skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, drag))
     {
         return 0;
     }

@@ -38,6 +38,9 @@
 // dot shows or hides its curves. The wheel over the plot zooms it, and a press on its ruler shows its frame. A right
 // drag of the plot pans it, and Alt with a right drag zooms each axis apart. A right press elsewhere opens the menu.
 //
+// A press on a key of the plot selects it, and Ctrl adds it or takes it out. A drag in empty room of the plot draws a
+// box. A drag of the selected keys moves them in time and in value, and Shift frees the time from whole frames.
+//
 // The keys that edit a text do nothing over the view, and Escape stays over it. Each other key passes on, and thus
 // undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)
 #ifndef GUI_WINDOW_SKELETONVIEW_H
@@ -86,7 +89,8 @@
 // GUI_SKELETONVIEW_KEYS on, the key of the Dopesheet whose index is the number less GUI_SKELETONVIEW_KEYS.
 //
 // The Graph follows. From GUI_SKELETONVIEW_DOTS on, the dot of the row of the Graph whose index is the number less
-// GUI_SKELETONVIEW_DOTS. From GUI_SKELETONVIEW_CURVES on, the name of that row. Last come the plot and its ruler
+// GUI_SKELETONVIEW_DOTS. From GUI_SKELETONVIEW_CURVES on, the name of that row. Then come the plot and its ruler. Last,
+// from GUI_SKELETONVIEW_PLOT_KEYS on, the key of the plot whose index is the number less GUI_SKELETONVIEW_PLOT_KEYS
 #define GUI_SKELETONVIEW_WORD 1u
 #define GUI_SKELETONVIEW_MODE 8u
 #define GUI_SKELETONVIEW_KEYING 10u
@@ -105,6 +109,7 @@
 #define GUI_SKELETONVIEW_CURVES 0x600000u
 #define GUI_SKELETONVIEW_PLOT 0x700000u
 #define GUI_SKELETONVIEW_PLOT_RULER 0x700001u
+#define GUI_SKELETONVIEW_PLOT_KEYS 0x800000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto
 #define GUI_SKELETONVIEW_TABS 2u

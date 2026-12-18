@@ -365,6 +365,77 @@ static void own_curve_checked(void)
     cli_check(keyed && body_is(put, out.at, s_raised), "a new value of a key moves the handle of its curve with it");
 }
 
+// The skeleton of the new values. The turn is in radians, the color has four channels, and the mix of the ik leaves
+// its softness out. The softness of the ik is 2
+static const char s_values[] = "skeleton v\n"
+                               "fps 10\n"
+                               "bone hero\n"
+                               "bone hero.target\n"
+                               "slot hero.body\n"
+                               "ik hero.reach bones hero target hero.target softness 2\n"
+                               "animation walk\n"
+                               "time 0\n"
+                               "hero.rotate(rad 0)\n"
+                               "hero.translate(px 1 2)\n"
+                               "hero.body.rgba(ff000080)\n"
+                               "hero.body.alpha(0.5)\n"
+                               "hero.reach.mix(0.5)\n"
+                               "end\n";
+
+// The body that the new values must give. The turn of 90 degrees goes as radians, and the y of the place takes 7. The
+// green of the color takes its whole channel, and the alpha stops at 1. The softness of the mix takes 3
+static const char s_valued[] = "time 0\n"
+                               "hero.rotate(rad 1.5708)\n"
+                               "hero.translate(px 1 7)\n"
+                               "hero.body.rgba(ffff0080)\n"
+                               "hero.body.alpha(1)\n"
+                               "hero.reach.mix(0.5 3)\n";
+
+// A new value of one curve of a key in the unit of its statement, for each kind of word in its brackets. A key with no
+// such curve keeps its text
+static void value_checked(void)
+{
+    const unsigned int length = (unsigned int)(sizeof(s_values) - 1u);
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int valued =
+        text_read(s_values, length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_values, .length = length, .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                    .entries_count_out = &count, .owner = g_cli_view_owner) == REDDO2D_READ) &&
+        (count == 5u);
+    char text[1024];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_values + body.from, .bytes = body.bytes);
+    unsigned int put_length = body.bytes;
+    // each key of the take, the curve that takes a new value, and the value
+    static const struct
+    {
+        unsigned int entry;
+        unsigned int value;
+        double number;
+    } s_news[5] = {{0u, 0u, 90.0}, {1u, 1u, 7.0}, {2u, 1u, 1.0}, {3u, 0u, 2.0}, {4u, 1u, 3.0}};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        valued = valued && EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = entries,
+                                      .entries_count = count, .entry = s_news[at].entry, .value = s_news[at].value,
+                                      .number = s_news[at].number, .text_out = text, .length = put_length,
+                                      .text_room = sizeof(text), .length_out = &put_length);
+    }
+    const int refused = !EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = entries,
+                                    .entries_count = count, .entry = 3u, .value = 1u, .number = 0.0, .text_out = text,
+                                    .length = put_length, .text_room = sizeof(text), .length_out = &put_length);
+    char put[1024];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    valued = valued && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                  .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                  .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_cli_view_owner);
+    cli_check(valued && body_is(put, out.at, s_valued) && (entries[1].values[1] == 7.0f),
+              "a new value of a curve goes into the words of its key, in the unit of its statement");
+    cli_check(refused, "an alpha has one curve, and a second curve of it refuses");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -374,5 +445,6 @@ int program_main(int word_count, char **words)
     write_checked();
     key_checked();
     own_curve_checked();
+    value_checked();
     return cli_on_check();
 }
