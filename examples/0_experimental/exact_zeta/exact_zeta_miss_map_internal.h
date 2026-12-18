@@ -53,14 +53,14 @@ typedef struct
     double high; /**< The sum. */
     double low;  /**< The compensation. */
 } Sum;
-/** @brief A growable list of doubles. */
+/** @brief A list of doubles, taken once at a count known before it fills. */
 typedef struct
 {
     double *values;  /**< The values [OWNS]. */
     size_t count;    /**< How many. */
     size_t capacity; /**< How many the array holds. */
 } Doubles;
-/** @brief A growable list of places. */
+/** @brief A list of places, taken once at a count known before it fills. */
 typedef struct
 {
     size_t *values;  /**< The places [OWNS]. */
@@ -104,7 +104,7 @@ typedef struct
     Zero first;    /**< The first fine zero. */
     Zero second;   /**< The second fine zero. */
 } Miss;
-/** @brief A growable list of misses. */
+/** @brief A list of misses, taken once at a count known before it fills. */
 typedef struct
 {
     Miss *values;    /**< The misses [OWNS]. */
@@ -135,7 +135,7 @@ typedef struct
     double (*curve)[3];    /**< The curve of the fine points from the start of the step to its end [OWNS]. */
     size_t curve_count;    /**< How many. */
 } Placed;
-/** @brief A growable list of placed misses. */
+/** @brief A list of placed misses, taken once at the count of a whole gather. */
 typedef struct
 {
     Placed *values;  /**< The misses [OWNS]. */
@@ -164,12 +164,18 @@ void complex_repr(Complex value, char *text, size_t capacity);
 double py_hypot(double first, double second);
 void sum_add(Sum *sum, double value);
 double sum_value(const Sum *sum);
+void doubles_taken(Doubles *list, size_t count, int tier);
+void gathered_begun(PlatformArray *gathered, size_t element);
+void gathered_put(PlatformArray *gathered, const void *value);
+void *gathered_taken(PlatformArray *gathered, size_t *count, int tier);
+void doubles_gathered(PlatformArray *gathered, Doubles *list, int tier);
 void doubles_push(Doubles *list, double value);
 void doubles_sort(Doubles *list);
 double *sorted_copy(const double *values, size_t count);
 double sorted_at(const double *values, size_t count, size_t at);
 size_t quantile_at(double fraction, size_t count);
 double sorted_place(Doubles *values, size_t at);
+void places_taken(Places *list, size_t count, int tier);
 void places_push(Places *list, size_t value);
 embed_i64 run_listed(const char *binary, const TuringConstants *constants, embed_i64 nu, embed_i64 bits, int listing,
                      Listing *out);
@@ -180,7 +186,7 @@ void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certif
 size_t zero_count(const MapPoint *points, size_t count);
 void misses_on(const Places *places, const MapPoint *fine, size_t fine_count, Misses *misses);
 size_t dip_of(const MapPoint *fine, const Miss *miss);
-void placements_push(Placements *list, const Placed *value);
+void placements_gathered(PlatformArray *gathered, Placements *list, int tier);
 void placements_free(Placements *list);
 void place_on(embed_i64 nu, const Places *places, const MapPoint *fine, const Miss *miss, Placed *placed);
 void folder_of(char folder[PATH_BYTES], const char *given, const char *name);

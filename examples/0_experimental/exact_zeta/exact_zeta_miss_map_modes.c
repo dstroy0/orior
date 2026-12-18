@@ -23,6 +23,9 @@
  */
 static void comb_indices(size_t count_fine, embed_i64 step, const embed_i64 *pattern, size_t pattern_count, Places *out)
 {
+    // The places rise strictly below the fine count, and so that count bounds them. They last past this call until the
+    // caller gives them back. No call below the caller holds that life: the persistent tier
+    places_taken(out, count_fine, PLATFORM_TIER_PERSISTENT);
     embed_i64 total = 0;
     for (size_t at = 0u; at < pattern_count; at += 1u)
     {
@@ -74,6 +77,9 @@ static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal,
     const double long_gap = beta * short_gap;
     // The count is a small positive number.
     const size_t count = (size_t)((double)count_fine / short_gap) + 8u;
+    // The places rise strictly below the fine count, and so that count bounds them. They last past this call until the
+    // caller gives them back. No call below the caller holds that life: the persistent tier
+    places_taken(out, count_fine, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
     double acc = 0.0;
     for (size_t at = 0u; at < count; at += 1u)
@@ -104,6 +110,9 @@ static void metallic_indices(size_t count_fine, embed_i64 step, embed_i64 metal,
  */
 static void antinode_indices(const MapPoint *fine, size_t count, Places *out)
 {
+    // The places rise strictly below the count, and so the count bounds them. They last past this call until the
+    // caller gives them back. No call below the caller holds that life: the persistent tier
+    places_taken(out, count, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
     for (size_t lane = 1u; lane < count; lane += 1u)
     {
@@ -133,6 +142,9 @@ static void antinode_indices(const MapPoint *fine, size_t count, Places *out)
  */
 static void extremum_indices(const MapPoint *fine, size_t count, Places *out)
 {
+    // The places rise strictly below the count, and so the count bounds them. They last past this call until the
+    // caller gives them back. No call below the caller holds that life: the persistent tier
+    places_taken(out, count, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
     for (size_t lane = 1u; (lane + 1u) < count; lane += 1u)
     {
@@ -172,6 +184,9 @@ static void uniform_indices(size_t count_fine, size_t points, Places *out)
     const size_t divisor = (points > 1u) ? points : 1u;
     const size_t quotient = count_fine / divisor;
     const size_t step = (quotient > 1u) ? quotient : 1u;
+    // The places rise strictly below the fine count, and so that count bounds them. They last past this call until the
+    // caller gives them back. No call below the caller holds that life: the persistent tier
+    places_taken(out, count_fine, PLATFORM_TIER_PERSISTENT);
     for (size_t lane = 0u; lane < count_fine; lane += step)
     {
         places_push(out, lane);
@@ -269,6 +284,9 @@ static void theta_indices(const MapPoint *fine, size_t count, double rate, Place
     turing_parse_hex(fine[0].low_text, &origin);
     z_set(&mark_index, 0);
     z_set(&one, 1);
+    // The places rise strictly below the count, and so the count bounds them. They last past this call until the
+    // caller gives them back. No call below the caller holds that life: the persistent tier
+    places_taken(out, count, PLATFORM_TIER_PERSISTENT);
     for (size_t lane = 0u; lane < count; lane += 1u)
     {
         turing_parse_hex(fine[lane].low_text, &low);
@@ -373,8 +391,11 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
     folder_of(folder, given, "carrier");
     TuringConstants constants;
     turing_constants(&constants);
-    Placements tally[CARRIER_COUNT];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = sizeof(tally), .val = 0);
+    PlatformArray gathered[CARRIER_COUNT];
+    for (int scheme = 0; scheme < CARRIER_COUNT; scheme += 1)
+    {
+        gathered_begun(&gathered[scheme], sizeof(Placed));
+    }
     embed_i64 points[CARRIER_COUNT] = {0};
     embed_i64 floor_count[CARRIER_COUNT] = {0};
     embed_i64 zeros_total = 0;
@@ -400,7 +421,7 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
             {
                 Placed placed;
                 place_on(at, &schemes[scheme], fine.points, &found.values[miss], &placed);
-                placements_push(&tally[scheme], &placed);
+                gathered_put(&gathered[scheme], &placed);
             }
             platform_cell_released(found.values, platform_place_g_program_owner);
             // The count of places fits a machine integer.
@@ -426,6 +447,12 @@ static int main_carrier(const char *binary, embed_i64 base, embed_i64 count, dou
             platform_line_out_ended();
         }
         platform_cell_released(fine.points, platform_place_g_program_owner);
+    }
+    // The gathers are whole, and each gives its count. Each tally lasts for this call alone: the temporary tier
+    Placements tally[CARRIER_COUNT];
+    for (int scheme = 0; scheme < CARRIER_COUNT; scheme += 1)
+    {
+        placements_gathered(&gathered[scheme], &tally[scheme], PLATFORM_TIER_TEMPORARY);
     }
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -701,11 +728,16 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
 {
     TuringConstants constants;
     turing_constants(&constants);
-    Doubles times = {NULL, 0u, 0u};
-    Doubles dip_drags = {NULL, 0u, 0u};
-    Doubles dip_swells = {NULL, 0u, 0u};
-    Doubles every_drags = {NULL, 0u, 0u};
-    Doubles every_swells = {NULL, 0u, 0u};
+    PlatformArray times_gathered;
+    PlatformArray dip_drags_gathered;
+    PlatformArray dip_swells_gathered;
+    PlatformArray every_drags_gathered;
+    PlatformArray every_swells_gathered;
+    gathered_begun(&times_gathered, sizeof(double));
+    gathered_begun(&dip_drags_gathered, sizeof(double));
+    gathered_begun(&dip_swells_gathered, sizeof(double));
+    gathered_begun(&every_drags_gathered, sizeof(double));
+    gathered_begun(&every_swells_gathered, sizeof(double));
     embed_i64 failed = 0;
     static const embed_i64 UNIFORM[1] = {1};
     for (embed_i64 at = base; at < (base + count); at += 1)
@@ -719,8 +751,9 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         for (size_t lane = 1u; (lane + 1u) < fine.count; lane += 7u)
         {
             const Ripple ripple = ripple_at(fine.points, fine.count, squares, lane);
-            doubles_push(&every_drags, ripple.drag);
-            doubles_push(&every_swells, arith_abs(ripple.swell));
+            const double swell = arith_abs(ripple.swell);
+            gathered_put(&every_drags_gathered, &ripple.drag);
+            gathered_put(&every_swells_gathered, &swell);
         }
         Places idx = {NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
@@ -730,16 +763,18 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         {
             const size_t dip = dip_of(fine.points, &found.values[miss]);
             const Ripple ripple = ripple_at(fine.points, fine.count, squares, dip);
-            doubles_push(&times, TWO_PI * squares[dip]);
-            doubles_push(&dip_drags, ripple.drag);
-            doubles_push(&dip_swells, arith_abs(ripple.swell));
+            const double time = TWO_PI * squares[dip];
+            const double swell = arith_abs(ripple.swell);
+            gathered_put(&times_gathered, &time);
+            gathered_put(&dip_drags_gathered, &ripple.drag);
+            gathered_put(&dip_swells_gathered, &swell);
         }
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  cell ");
             mmgr_line_decimal_signed(output_line, (long long)at);
             mmgr_line_put(output_line, " done, ");
-            mmgr_line_decimal(output_line, (unsigned long long)times.count, 1u);
+            mmgr_line_decimal(output_line, times_gathered.count, 1u);
             mmgr_line_put(output_line, " misses so far");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -749,6 +784,17 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         platform_cell_released(squares, platform_place_g_program_owner);
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
+    // The gathers are whole, and each gives its count. Each list lasts for this call alone: the temporary tier
+    Doubles times;
+    Doubles dip_drags;
+    Doubles dip_swells;
+    Doubles every_drags;
+    Doubles every_swells;
+    doubles_gathered(&times_gathered, &times, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&dip_drags_gathered, &dip_drags, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&dip_swells_gathered, &dip_swells, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&every_drags_gathered, &every_drags, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&every_swells_gathered, &every_swells, PLATFORM_TIER_TEMPORARY);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  misses ");
@@ -853,7 +899,7 @@ typedef struct
     size_t high;        /**< The last. */
 } Pulse;
 
-/** @brief A growable list of pulses. */
+/** @brief A list of pulses, taken once at a count known before it fills. */
 typedef struct
 {
     Pulse *values;   /**< The pulses [OWNS]. */
@@ -903,6 +949,17 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
     Doubles swells = {NULL, 0u, 0u};
     Doubles twists = {NULL, 0u, 0u};
     Doubles loop = {NULL, 0u, 0u};
+    // A window lies inside the lattice, and so the count bounds each list of a window. Each list lasts for this call
+    // alone: the temporary tier
+    doubles_taken(&swells, count, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&twists, count, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&loop, count, PLATFORM_TIER_TEMPORARY);
+    // Each pulse sits at a minimum of its own lane, and so the count bounds the pulses. They last past this call until
+    // the caller gives them back. No call below the caller holds that life: the persistent tier
+    out->values = (Pulse *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(Pulse), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    out->count = 0u;
+    out->capacity = count;
     for (size_t lane = 2u; (lane + 2u) < count; lane += 1u)
     {
         if (!minimum_at(fine, lane))
@@ -973,13 +1030,7 @@ static void pulses_of(const MapPoint *fine, size_t count, const double *squares,
         }
         if (out->count >= out->capacity)
         {
-            out->capacity = (out->capacity == 0u) ? 64u : (out->capacity * 2u);
-            // The pulses grow across the lanes and last past this call until the caller gives them back. The
-            // temporary tier would leave a hole at each growth: the persistent tier
-            out->values = (Pulse *)map_memory(platform_cell_grown(out->values, out->count * sizeof(Pulse),
-                                                                  out->capacity * sizeof(Pulse),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT));
+            zeta_stop("the pulses passed the count of the lattice");
         }
         Pulse *const pulse = &out->values[out->count];
         pulse->delta = delta;
@@ -1016,7 +1067,8 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
 {
     TuringConstants constants;
     turing_constants(&constants);
-    Pulses pulses = {NULL, 0u, 0u};
+    PlatformArray pulses_gathered;
+    gathered_begun(&pulses_gathered, sizeof(Pulse));
     embed_i64 misses = 0;
     embed_i64 inside = 0;
     embed_i64 covered = 0;
@@ -1035,18 +1087,20 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
-        const size_t before = pulses.count;
+        Pulses pulses;
         pulses_of(fine.points, fine.count, squares, &pulses);
         unsigned char *const marks =
             (unsigned char *)map_memory(platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner,
                                                               PLATFORM_TIER_TEMPORARY));
-        for (size_t pulse = before; pulse < pulses.count; pulse += 1u)
+        for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
         {
             for (size_t lane = pulses.values[pulse].low; lane <= pulses.values[pulse].high; lane += 1u)
             {
                 marks[lane] = 1u;
             }
+            gathered_put(&pulses_gathered, &pulses.values[pulse]);
         }
+        platform_cell_released(pulses.values, platform_place_g_program_owner);
         for (size_t lane = 0u; lane < fine.count; lane += 1u)
         {
             covered += marks[lane];
@@ -1090,7 +1144,7 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
             mmgr_line_put(output_line, "  cell ");
             mmgr_line_decimal_signed(output_line, (long long)at);
             mmgr_line_put(output_line, " done, ");
-            mmgr_line_decimal(output_line, (unsigned long long)pulses.count, 1u);
+            mmgr_line_decimal(output_line, pulses_gathered.count, 1u);
             mmgr_line_put(output_line, " pulses so far");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -1101,6 +1155,21 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
         platform_cell_released(squares, platform_place_g_program_owner);
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
+    // The gather is whole, and it gives its count. The pulses last for this call alone: the temporary tier
+    Pulses pulses;
+    // The count of a gather fits the memory of the machine, because the gather holds it.
+    pulses.count = (size_t)pulses_gathered.count;
+    pulses.capacity = pulses.count;
+    pulses.values = (Pulse *)map_memory(platform_cell_taken((pulses.count + 1u) * sizeof(Pulse),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
+    {
+        if (platform_array_read(&pulses_gathered, pulse, &pulses.values[pulse]) == 0)
+        {
+            zeta_stop("the gather of pulses did not read");
+        }
+    }
+    platform_array_ended(&pulses_gathered);
     embed_i64 against = 0;
     for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
     {
@@ -1134,6 +1203,8 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
     for (int label = 0; label < 6; label += 1)
     {
         Doubles values = {NULL, 0u, 0u};
+        // The list takes one value a pulse. It lasts for this pass alone: the temporary tier
+        doubles_taken(&values, pulses.count, PLATFORM_TIER_TEMPORARY);
         for (size_t pulse = 0u; pulse < pulses.count; pulse += 1u)
         {
             const Pulse *const one = &pulses.values[pulse];
@@ -1303,6 +1374,8 @@ static void fifth_rows(const Doubles *sample, const Doubles *dips, const Doubles
     {
         const embed_i64 harmonics = SOURCE_HARMONICS[harmonic];
         Doubles measured = {NULL, 0u, 0u};
+        // The list takes one value a time of the sample. It lasts for this pass alone: the temporary tier
+        doubles_taken(&measured, sample->count, PLATFORM_TIER_TEMPORARY);
         for (size_t at = 0u; at < sample->count; at += 1u)
         {
             doubles_push(&measured, lowest ? harmonic_size(sample->values[at], harmonics)
@@ -1385,11 +1458,12 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
 {
     TuringConstants constants;
     turing_constants(&constants);
-    Source *sources = NULL;
-    size_t source_count = 0u;
-    size_t source_capacity = 0u;
-    Doubles dips = {NULL, 0u, 0u};
-    Doubles sample = {NULL, 0u, 0u};
+    PlatformArray sources_gathered;
+    PlatformArray dips_gathered;
+    PlatformArray sample_gathered;
+    gathered_begun(&sources_gathered, sizeof(Source));
+    gathered_begun(&dips_gathered, sizeof(double));
+    gathered_begun(&sample_gathered, sizeof(double));
     embed_i64 zeros_total = 0;
     embed_i64 failed = 0;
     static const embed_i64 UNIFORM[1] = {1};
@@ -1419,22 +1493,16 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
                 continue;
             }
             const double delta = arith_copysign(1.0 / c_abs(f_rel), f_rel.im);
-            if (source_count >= source_capacity)
-            {
-                source_capacity = (source_capacity == 0u) ? 256u : (source_capacity * 2u);
-                sources = (Source *)map_memory(platform_cell_grown(sources, source_count * sizeof(Source),
-                                                                   source_capacity * sizeof(Source),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_TEMPORARY));
-            }
-            sources[source_count].time = TWO_PI * squares[lane];
-            sources[source_count].delta = delta;
-            sources[source_count].clock_delta = arith_abs(delta) * clock;
-            source_count += 1u;
+            Source source;
+            source.time = TWO_PI * squares[lane];
+            source.delta = delta;
+            source.clock_delta = arith_abs(delta) * clock;
+            gathered_put(&sources_gathered, &source);
         }
         for (size_t lane = 0u; lane < fine.count; lane += 64u)
         {
-            doubles_push(&sample, TWO_PI * squares[lane]);
+            const double time = TWO_PI * squares[lane];
+            gathered_put(&sample_gathered, &time);
         }
         Places idx = {NULL, 0u, 0u};
         comb_indices(fine.count, step, UNIFORM, 1u, &idx);
@@ -1442,14 +1510,15 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         misses_on(&idx, fine.points, fine.count, &found);
         for (size_t miss = 0u; miss < found.count; miss += 1u)
         {
-            doubles_push(&dips, TWO_PI * squares[dip_of(fine.points, &found.values[miss])]);
+            const double time = TWO_PI * squares[dip_of(fine.points, &found.values[miss])];
+            gathered_put(&dips_gathered, &time);
         }
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  cell ");
             mmgr_line_decimal_signed(output_line, (long long)at);
             mmgr_line_put(output_line, " done, ");
-            mmgr_line_decimal(output_line, (unsigned long long)source_count, 1u);
+            mmgr_line_decimal(output_line, sources_gathered.count, 1u);
             mmgr_line_put(output_line, " sources so far");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -1459,6 +1528,23 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         platform_cell_released(squares, platform_place_g_program_owner);
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
+    // The gathers are whole, and each gives its count. Each list lasts for this call alone: the temporary tier
+    Doubles dips;
+    Doubles sample;
+    doubles_gathered(&dips_gathered, &dips, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&sample_gathered, &sample, PLATFORM_TIER_TEMPORARY);
+    // The count of a gather fits the memory of the machine, because the gather holds it.
+    const size_t source_count = (size_t)sources_gathered.count;
+    Source *const sources = (Source *)map_memory(platform_cell_taken(
+        (source_count + 1u) * sizeof(Source), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    for (size_t at = 0u; at < source_count; at += 1u)
+    {
+        if (platform_array_read(&sources_gathered, at, &sources[at]) == 0)
+        {
+            zeta_stop("the gather of sources did not read");
+        }
+    }
+    platform_array_ended(&sources_gathered);
     const double zeros = (double)((zeros_total > 1) ? zeros_total : 1);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -1516,6 +1602,8 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         }
     }
     Doubles near = {NULL, 0u, 0u};
+    // The list takes some of the sources. It lasts for this call alone: the temporary tier
+    doubles_taken(&near, source_count, PLATFORM_TIER_TEMPORARY);
     for (size_t at = 0u; at < source_count; at += 1u)
     {
         if (sources[at].clock_delta < 1.0)
@@ -1718,8 +1806,11 @@ static embed_u64 whole_root(embed_u64 value)
     return root;
 }
 
-/** @brief Each zero of Z on the fine lattice, its t by the chord between the two certified points it lies between. */
-static void zeros_located(const MapPoint *fine, size_t count, const double *squares, Doubles *out)
+/**
+ * @brief Puts each zero of Z on the fine lattice into a gather. Its t comes from the chord between the two certified
+ *        points on each side of it.
+ */
+static void zeros_located(const MapPoint *fine, size_t count, const double *squares, PlatformArray *out)
 {
     Zeros zeros = {NULL, 0u};
     zeros_of(fine, count, &zeros, NULL);
@@ -1729,7 +1820,8 @@ static void zeros_located(const MapPoint *fine, size_t count, const double *squa
         const double zb = fine[zeros.values[at].after].z;
         const double ta = TWO_PI * squares[zeros.values[at].before];
         const double tb = TWO_PI * squares[zeros.values[at].after];
-        doubles_push(out, (za != zb) ? (ta + (((tb - ta) * za) / (za - zb))) : ((ta + tb) / 2.0));
+        const double located = (za != zb) ? (ta + (((tb - ta) * za) / (za - zb))) : ((ta + tb) / 2.0);
+        gathered_put(out, &located);
     }
     platform_cell_released(zeros.values, platform_place_g_program_owner);
 }
@@ -1754,8 +1846,10 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
 {
     TuringConstants constants;
     turing_constants(&constants);
-    Doubles sources = {NULL, 0u, 0u};
-    Doubles gammas = {NULL, 0u, 0u};
+    PlatformArray sources_gathered;
+    PlatformArray gammas_gathered;
+    gathered_begun(&sources_gathered, sizeof(double));
+    gathered_begun(&gammas_gathered, sizeof(double));
     embed_i64 failed = 0;
     embed_i64 top_n = 0;
     for (embed_i64 at = base; at < (base + count); at += 1)
@@ -1777,19 +1871,20 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
             const Complex f_rel = c_div(derivative_at(fine.points, lane, dt, clock), w);
             if (!c_zero(f_rel) && ((clock / c_abs(f_rel)) < 1.0))
             {
-                doubles_push(&sources, TWO_PI * squares[lane]);
+                const double time = TWO_PI * squares[lane];
+                gathered_put(&sources_gathered, &time);
             }
         }
-        zeros_located(fine.points, fine.count, squares, &gammas);
+        zeros_located(fine.points, fine.count, squares, &gammas_gathered);
         top_n = (at > top_n) ? at : top_n;
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  cell ");
             mmgr_line_decimal_signed(output_line, (long long)at);
             mmgr_line_put(output_line, " done, ");
-            mmgr_line_decimal(output_line, (unsigned long long)sources.count, 1u);
+            mmgr_line_decimal(output_line, sources_gathered.count, 1u);
             mmgr_line_put(output_line, " sources and ");
-            mmgr_line_decimal(output_line, (unsigned long long)gammas.count, 1u);
+            mmgr_line_decimal(output_line, gammas_gathered.count, 1u);
             mmgr_line_put(output_line, " zeros so far");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -1797,6 +1892,11 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         platform_cell_released(squares, platform_place_g_program_owner);
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
+    // The gathers are whole, and each gives its count. Each list lasts for this call alone: the temporary tier
+    Doubles sources;
+    Doubles gammas;
+    doubles_gathered(&sources_gathered, &sources, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&gammas_gathered, &gammas, PLATFORM_TIER_TEMPORARY);
     double *const lam_n = sieve_mangoldt(top_n);
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -1811,6 +1911,13 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     Doubles other_z = {NULL, 0u, 0u};
     Doubles ratio = {NULL, 0u, 0u};
     Doubles power_directions = {NULL, 0u, 0u};
+    // Each list takes one value a term at most, and the terms run from 2 to N. Each lasts for this call alone: the
+    // temporary tier. N is a small count of cells
+    const size_t terms = (top_n > 1) ? (size_t)(top_n - 1) : 0u;
+    doubles_taken(&power_z, terms, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&other_z, terms, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&ratio, terms, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&power_directions, terms, PLATFORM_TIER_TEMPORARY);
     for (embed_i64 term = 2; term <= top_n; term += 1)
     {
         const Lock lock = rayleigh(&sources, arith_log((double)term));
@@ -1982,6 +2089,9 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         embed_i64 called = 0;
         embed_i64 right = 0;
         Doubles ratios = {NULL, 0u, 0u};
+        // The list takes one value an integer of the band at most. It lasts for this pass alone: the temporary tier.
+        // The band is a small count of integers, and low is not above high
+        doubles_taken(&ratios, (size_t)(high - low) + 1u, PLATFORM_TIER_TEMPORARY);
         for (embed_i64 integer = low; integer <= high; integer += 1)
         {
             const int is_power = lam[integer] > 0.0;
@@ -2090,6 +2200,11 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
     }
     Doubles all_ratio = {NULL, 0u, 0u};
     Doubles rest = {NULL, 0u, 0u};
+    // Each list takes one value an integer at most, and the integers run from 2 to the reach. Each lasts for this call
+    // alone: the temporary tier. The reach is a small count
+    const size_t integers = (reach > 1) ? (size_t)(reach - 1) : 0u;
+    doubles_taken(&all_ratio, integers, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&rest, integers, PLATFORM_TIER_TEMPORARY);
     for (embed_i64 integer = 2; integer <= reach; integer += 1)
     {
         if (lam[integer] > 0.0)
@@ -2428,7 +2543,7 @@ typedef struct
     embed_i64 in_portrait; /**< The crossings of (Z, Z' / theta'). */
 } Shape;
 
-/** @brief A growable list of shapes. */
+/** @brief A list of shapes, taken once at the count of a whole gather. */
 typedef struct
 {
     Shape *values;   /**< The shapes [OWNS]. */
@@ -2449,12 +2564,12 @@ static double slope_at(const MapPoint *point, double clock)
  * @param[in]  squares x^2 at each point [BORROWS].
  * @param[in]  low     The first point.
  * @param[in]  high    The last point.
- * @param[out] shapes  The list that takes the figure [BORROWS].
+ * @param[out] shapes  The gather that takes the figure [BORROWS].
  * @note It reads the crossings of the track of w, the plane of the walker. It reads those of the track of F, the frame
  *       that turns with the carrier. It reads the signs that the angular momentum L = Im(conj(w) w') runs through, one
  * a run. It reads the crossings of the phase portrait (Z, Z' / theta').
  */
-static void figure_of(const MapPoint *fine, const double *squares, size_t low, size_t high, Shapes *shapes)
+static void figure_of(const MapPoint *fine, const double *squares, size_t low, size_t high, PlatformArray *shapes)
 {
     const size_t count = (high - low) + 1u;
     Complex *const portrait = (Complex *)map_memory(platform_cell_taken(
@@ -2488,22 +2603,12 @@ static void figure_of(const MapPoint *fine, const double *squares, size_t low, s
         }
     }
     signs[sign_count] = '\0';
-    if (shapes->count >= shapes->capacity)
-    {
-        shapes->capacity = (shapes->capacity == 0u) ? 64u : (shapes->capacity * 2u);
-        // The shapes grow across the calls and last until shapes_free gives them back. The temporary tier would leave
-        // a hole at each growth: the persistent tier
-        shapes->values = (Shape *)map_memory(platform_cell_grown(shapes->values, shapes->count * sizeof(Shape),
-                                                                 shapes->capacity * sizeof(Shape),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT));
-    }
-    Shape *const shape = &shapes->values[shapes->count];
-    shape->in_w = crossings_of(track, count);
-    shape->in_f = crossings_of(frame, count);
-    shape->signs = signs;
-    shape->in_portrait = crossings_of(portrait, count);
-    shapes->count += 1u;
+    Shape shape;
+    shape.in_w = crossings_of(track, count);
+    shape.in_f = crossings_of(frame, count);
+    shape.signs = signs;
+    shape.in_portrait = crossings_of(portrait, count);
+    gathered_put(shapes, &shape);
     platform_cell_released(portrait, platform_place_g_program_owner);
     platform_cell_released(track, platform_place_g_program_owner);
     platform_cell_released(frame, platform_place_g_program_owner);
@@ -2552,35 +2657,13 @@ static int slip_order(const void *left, const void *right)
     return (order != 0) ? order : compare_doubles(first->level, second->level);
 }
 
-/** @brief A growable list of complex numbers. */
+/** @brief A list of complex numbers, taken once at the count of a whole gather. */
 typedef struct
 {
     Complex *values; /**< The numbers [OWNS]. */
     size_t count;    /**< How many. */
     size_t capacity; /**< How many the array holds. */
 } Complexes;
-
-/**
- * @brief Adds a complex to the end of a list.
- *
- * @param[in,out] list  The list [BORROWS].
- * @param[in]     value The number.
- */
-static void complexes_push(Complexes *list, Complex value)
-{
-    if (list->count >= list->capacity)
-    {
-        list->capacity = (list->capacity == 0u) ? 64u : (list->capacity * 2u);
-        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
-        // hole at each growth: the persistent tier
-        list->values = (Complex *)map_memory(platform_cell_grown(list->values, list->count * sizeof(Complex),
-                                                                 list->capacity * sizeof(Complex),
-                                                                 platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT));
-    }
-    list->values[list->count] = value;
-    list->count += 1u;
-}
 
 /** @brief The coupling zeta = 1 + (F'/F) / (i theta') at a fine point. */
 static Complex coupling_at(const MapPoint *fine, const double *squares, size_t lane)
@@ -2832,6 +2915,8 @@ static void hermite_left(const MapPoint *fine, size_t count, const double *squar
 static void coupling_row(const char *label, const Complexes *values, double rate)
 {
     Doubles far = {NULL, 0u, 0u};
+    // The list takes one value a coupling. It lasts for this call alone: the temporary tier
+    doubles_taken(&far, values->count, PLATFORM_TIER_TEMPORARY);
     size_t negative = 0u;
     size_t large = 0u;
     size_t turned = 0u;
@@ -2898,11 +2983,60 @@ typedef struct
     Slip *slips;                         /**< The slips [OWNS]. */
     size_t slip_count;                   /**< How many. */
     size_t slip_capacity;                /**< How many the array holds. */
+    PlatformArray diffs_gathered;        /**< The gather of the diffs across the cells. */
+    PlatformArray courses_gathered;      /**< The gather of the courses across the cells. */
+    PlatformArray miss_courses_gathered; /**< The gather of the courses at the dips across the cells. */
+    PlatformArray coupling_gathered;     /**< The gather of the coupling across the cells. */
+    PlatformArray miss_coupling_gathered; /**< The gather of the coupling of the misses across the cells. */
+    PlatformArray figures_gathered;      /**< The gather of the figures across the cells. */
+    PlatformArray lots_gathered;         /**< The gather of the figures by lot across the cells. */
+    PlatformArray halves_gathered;       /**< The gather of the halves across the cells. */
+    PlatformArray slips_gathered;        /**< The gather of the slips across the cells. */
     embed_i64 caught[TWIST_RULE_COUNT];  /**< The misses each rule catches. */
     embed_i64 flagged[TWIST_RULE_COUNT]; /**< The steps each rule flags. */
     embed_i64 misses;                    /**< The misses. */
     embed_i64 steps;                     /**< The coarse steps. */
 } TwistTally;
+
+/** @brief Begins the gathers of a tally, one for each of its lists, before the first cell. */
+static void twist_tally_begun(TwistTally *tally)
+{
+    gathered_begun(&tally->diffs_gathered, sizeof(double));
+    gathered_begun(&tally->courses_gathered, sizeof(double));
+    gathered_begun(&tally->miss_courses_gathered, sizeof(double));
+    gathered_begun(&tally->coupling_gathered, sizeof(Complex));
+    gathered_begun(&tally->miss_coupling_gathered, sizeof(Complex));
+    gathered_begun(&tally->figures_gathered, sizeof(Shape));
+    gathered_begun(&tally->lots_gathered, sizeof(Shape));
+    gathered_begun(&tally->halves_gathered, sizeof(Half));
+    gathered_begun(&tally->slips_gathered, sizeof(Slip));
+}
+
+/**
+ * @brief Takes each list of a tally once at the count of its whole gather, after the last cell. Each list lasts until
+ *        main_twist gives it back, and main_twist holds no call below it for that life: the persistent tier.
+ */
+static void twist_tally_whole(TwistTally *tally)
+{
+    doubles_gathered(&tally->diffs_gathered, &tally->diffs, PLATFORM_TIER_PERSISTENT);
+    doubles_gathered(&tally->courses_gathered, &tally->courses, PLATFORM_TIER_PERSISTENT);
+    doubles_gathered(&tally->miss_courses_gathered, &tally->miss_courses, PLATFORM_TIER_PERSISTENT);
+    tally->coupling.values =
+        (Complex *)gathered_taken(&tally->coupling_gathered, &tally->coupling.count, PLATFORM_TIER_PERSISTENT);
+    tally->coupling.capacity = tally->coupling.count;
+    tally->miss_coupling.values = (Complex *)gathered_taken(&tally->miss_coupling_gathered,
+                                                            &tally->miss_coupling.count, PLATFORM_TIER_PERSISTENT);
+    tally->miss_coupling.capacity = tally->miss_coupling.count;
+    tally->figures.values =
+        (Shape *)gathered_taken(&tally->figures_gathered, &tally->figures.count, PLATFORM_TIER_PERSISTENT);
+    tally->figures.capacity = tally->figures.count;
+    tally->lots.values = (Shape *)gathered_taken(&tally->lots_gathered, &tally->lots.count, PLATFORM_TIER_PERSISTENT);
+    tally->lots.capacity = tally->lots.count;
+    tally->halves = (Half *)gathered_taken(&tally->halves_gathered, &tally->half_count, PLATFORM_TIER_PERSISTENT);
+    tally->half_capacity = tally->half_count;
+    tally->slips = (Slip *)gathered_taken(&tally->slips_gathered, &tally->slip_count, PLATFORM_TIER_PERSISTENT);
+    tally->slip_capacity = tally->slip_count;
+}
 
 /**
  * @brief The check of the device against the fine differences, at every 97th point of a cell.
@@ -2918,8 +3052,10 @@ static void twist_check(const MapPoint *fine, size_t count, const double *square
     for (size_t lane = 1u; (lane + 1u) < count; lane += 97u)
     {
         const Ripple ripple = ripple_at(fine, count, squares, lane);
-        doubles_push(&tally->courses, arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag))));
-        complexes_push(&tally->coupling, coupling_at(fine, squares, lane));
+        const double course = arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag)));
+        const Complex coupling = coupling_at(fine, squares, lane);
+        gathered_put(&tally->courses_gathered, &course);
+        gathered_put(&tally->coupling_gathered, &coupling);
         const Complex before = fine[lane - 1u].w;
         const Complex after = fine[lane + 1u].w;
         if ((c_abs(before) == 0.0) || (c_abs(after) == 0.0))
@@ -2930,7 +3066,8 @@ static void twist_check(const MapPoint *fine, size_t count, const double *square
         const double clock = 0.5 * arith_log(squares[lane]);
         const Complex seen =
             c_sub(c_over(cx(arith_log(c_abs(after) / c_abs(before)), c_angle(ratio)), 2.0 * dt), cx(0.0, clock));
-        doubles_push(&tally->diffs, c_abs(c_sub(fine[lane].ratio, seen)) / clock);
+        const double diff = c_abs(c_sub(fine[lane].ratio, seen)) / clock;
+        gathered_put(&tally->diffs_gathered, &diff);
     }
 }
 
@@ -2969,20 +3106,10 @@ static void twist_halves(const MapPoint *fine, size_t count, const double *squar
         {
             sum_add(&turn, fine[near_lane].ratio.im);
         }
-        if (tally->half_count >= tally->half_capacity)
-        {
-            tally->half_capacity = (tally->half_capacity == 0u) ? 64u : (tally->half_capacity * 2u);
-            // The halves grow across the cells of the run until main_twist gives them back. The temporary tier would
-            // leave a hole at each growth: the persistent tier
-            tally->halves = (Half *)map_memory(platform_cell_grown(tally->halves, tally->half_count * sizeof(Half),
-                                                                   tally->half_capacity * sizeof(Half),
-                                                                   platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_PERSISTENT));
-        }
-        Half *const half = &tally->halves[tally->half_count];
-        half->depth = arith_abs(delta) * clock;
-        half->turn = (sum_value(&turn) * dt) / ((2.0 * arith_atan(3.0)) * arith_copysign(1.0, delta));
-        tally->half_count += 1u;
+        Half half;
+        half.depth = arith_abs(delta) * clock;
+        half.turn = (sum_value(&turn) * dt) / ((2.0 * arith_atan(3.0)) * arith_copysign(1.0, delta));
+        gathered_put(&tally->halves_gathered, &half);
     }
 }
 
@@ -3007,28 +3134,20 @@ static void twist_slips(const MapPoint *fine, size_t count, const double *square
         const Miss *const pair = &found->values[miss];
         const size_t dip = dip_of(fine, pair);
         const Ripple ripple = ripple_at(fine, count, squares, dip);
-        doubles_push(&tally->miss_courses, arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag))));
-        if (tally->slip_count >= tally->slip_capacity)
-        {
-            tally->slip_capacity = (tally->slip_capacity == 0u) ? 64u : (tally->slip_capacity * 2u);
-            // The slips grow across the cells of the run until main_twist gives them back. The temporary tier would
-            // leave a hole at each growth: the persistent tier
-            tally->slips = (Slip *)map_memory(platform_cell_grown(tally->slips, tally->slip_count * sizeof(Slip),
-                                                                  tally->slip_capacity * sizeof(Slip),
-                                                                  platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT));
-        }
+        const double course = arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag)));
+        gathered_put(&tally->miss_courses_gathered, &course);
         const double size = c_abs(fine[dip].w);
-        Slip *const slip = &tally->slips[tally->slip_count];
-        slip->depth = arith_abs(fine[dip].z) / (2.0 * size);
-        slip->cosine = fine[dip].w.re / size;
-        slip->drag = ripple.drag;
+        Slip slip;
+        slip.depth = arith_abs(fine[dip].z) / (2.0 * size);
+        slip.cosine = fine[dip].w.re / size;
+        slip.drag = ripple.drag;
         // The lanes are below 2^63.
-        slip->apart = (embed_i64)pair->second.before - (embed_i64)pair->first.after;
-        slip->time = TWO_PI * squares[dip];
-        slip->level = arith_abs(fine[dip].z - (2.0 * fine[dip].w.re)) / (2.0 * size);
-        tally->slip_count += 1u;
-        complexes_push(&tally->miss_coupling, coupling_farthest(fine, squares, pair->first.before, pair->second.after));
+        slip.apart = (embed_i64)pair->second.before - (embed_i64)pair->first.after;
+        slip.time = TWO_PI * squares[dip];
+        slip.level = arith_abs(fine[dip].z - (2.0 * fine[dip].w.re)) / (2.0 * size);
+        gathered_put(&tally->slips_gathered, &slip);
+        const Complex coupling = coupling_farthest(fine, squares, pair->first.before, pair->second.after);
+        gathered_put(&tally->miss_coupling_gathered, &coupling);
     }
 }
 
@@ -3152,7 +3271,7 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
         const size_t low = idx.values[(pair->start > 0u) ? (pair->start - 1u) : 0u];
         const size_t last = idx.count - 1u;
         const size_t high = idx.values[((pair->finish + 1u) < last) ? (pair->finish + 1u) : last];
-        figure_of(fine, squares, low, high, &tally->figures);
+        figure_of(fine, squares, low, high, &tally->figures_gathered);
     }
     // The span is a small positive count of fine steps. A window starts below count - span - 1, and a lot too short for
     // one window takes none.
@@ -3161,7 +3280,7 @@ static embed_i64 twist_cell(const char *binary, const TuringConstants *constants
     {
         // The width of the lot is far below 2^32.
         const size_t low = (size_t)twister_below(lot, (embed_u32)(count - span - 1u));
-        figure_of(fine, squares, low, low + span, &tally->lots);
+        figure_of(fine, squares, low, low + span, &tally->lots_gathered);
     }
     unsigned char (*const marked)[TWIST_RULE_COUNT] = (unsigned char (*)[TWIST_RULE_COUNT])map_memory(
         platform_cell_cleared(idx.count + 1u, TWIST_RULE_COUNT, platform_place_g_program_owner,
@@ -3283,6 +3402,12 @@ static void slip_rows(TwistTally *tally)
         Doubles apart = {NULL, 0u, 0u};
         Doubles level = {NULL, 0u, 0u};
         Doubles over = {NULL, 0u, 0u};
+        // Each list takes one value a row. Each lasts for this pass alone: the temporary tier
+        doubles_taken(&cosine, row_count, PLATFORM_TIER_TEMPORARY);
+        doubles_taken(&drag, row_count, PLATFORM_TIER_TEMPORARY);
+        doubles_taken(&apart, row_count, PLATFORM_TIER_TEMPORARY);
+        doubles_taken(&level, row_count, PLATFORM_TIER_TEMPORARY);
+        doubles_taken(&over, row_count, PLATFORM_TIER_TEMPORARY);
         for (size_t at = 0u; at < row_count; at += 1u)
         {
             doubles_push(&cosine, arith_abs(rows[at].cosine));
@@ -3331,6 +3456,8 @@ static void half_rows(const TwistTally *tally)
     for (int band = 0; band < 3; band += 1)
     {
         Doubles rows = {NULL, 0u, 0u};
+        // The list takes some of the halves. It lasts for this pass alone: the temporary tier
+        doubles_taken(&rows, tally->half_count, PLATFORM_TIER_TEMPORARY);
         for (size_t at = 0u; at < tally->half_count; at += 1u)
         {
             const double depth = tally->halves[at].depth;
@@ -3391,6 +3518,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
     turing_constants(&constants);
     static TwistTally tally;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &tally, .bytes = sizeof(tally), .val = 0);
+    twist_tally_begun(&tally);
     embed_i64 failed = 0;
     ZetaTwister lot;
     twister_seed(&lot, 20261003u);
@@ -3398,6 +3526,7 @@ static int main_twist(const char *binary, embed_i64 base, embed_i64 count, doubl
     {
         failed += twist_cell(binary, &constants, nu, rate, &lot, &tally);
     }
+    twist_tally_whole(&tally);
     doubles_sort(&tally.diffs);
     {
         VerbaLinea *const output_line = platform_line_out();

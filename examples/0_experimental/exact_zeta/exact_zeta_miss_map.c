@@ -503,7 +503,97 @@ double sum_value(const Sum *sum)
 /* ---------------------------------------------------------------- lists */
 
 /**
- * @brief Adds a double to the end of a list.
+ * @brief Takes the cell of an empty list once, at the count of its values. The caller counts them before they fill.
+ *
+ * @param[out] list  The list [BORROWS].
+ * @param[in]  count The most values that the list holds.
+ * @param[in]  tier  The tier of the cell: temporary where the call that fills it gives it back, else persistent.
+ */
+void doubles_taken(Doubles *list, size_t count, int tier)
+{
+    list->values = (double *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(double), platform_place_g_program_owner, tier));
+    list->count = 0u;
+    list->capacity = count;
+}
+
+/**
+ * @brief Begins a gather of values across the cells of a run. The device run of each cell gives its count, and so no
+ *        count comes before the gather fills. The gather grows across many calls: the movable tier.
+ *
+ * @param[out] gathered The gather [BORROWS].
+ * @param[in]  element  The bytes of one value.
+ */
+void gathered_begun(PlatformArray *gathered, size_t element)
+{
+    platform_array_begun(gathered, element, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+}
+
+/**
+ * @brief Puts a value after the last value of a gather. A refusal of the pool stops the run.
+ *
+ * @param[in,out] gathered The gather [BORROWS].
+ * @param[in]     value    The value [BORROWS].
+ */
+void gathered_put(PlatformArray *gathered, const void *value)
+{
+    if (platform_array_appended(gathered, value) == 0)
+    {
+        zeta_stop("out of memory");
+    }
+}
+
+/**
+ * @brief Takes one cell at the count of a whole gather, reads the gather into it, and ends the gather.
+ *
+ * @param[in,out] gathered The gather [BORROWS].
+ * @param[out]    count    The values of the cell.
+ * @param[in]     tier     The tier of the cell.
+ * @return                 The cell [RETURNS OWNERSHIP].
+ */
+void *gathered_taken(PlatformArray *gathered, size_t *count, int tier)
+{
+    // The count and the bytes of a gather fit the memory of the machine, because the gather holds them.
+    const size_t values = (size_t)gathered->count;
+    const size_t element = (size_t)gathered->element;
+    unsigned char *const cell = (unsigned char *)map_memory(
+        platform_cell_taken((values + 1u) * element, platform_place_g_program_owner, tier));
+    for (size_t at = 0u; at < values; at += 1u)
+    {
+        if (platform_array_read(gathered, at, &cell[at * element]) == 0)
+        {
+            zeta_stop("a gather did not read");
+        }
+    }
+    platform_array_ended(gathered);
+    *count = values;
+    return cell;
+}
+
+/**
+ * @brief Takes a list of doubles once at the count of a whole gather, reads the gather into it, and ends the gather.
+ *
+ * @param[in,out] gathered The gather of doubles [BORROWS].
+ * @param[out]    list     The list [BORROWS].
+ * @param[in]     tier     The tier of the list.
+ */
+void doubles_gathered(PlatformArray *gathered, Doubles *list, int tier)
+{
+    // The count of a gather fits the memory of the machine, because the gather holds it.
+    doubles_taken(list, (size_t)gathered->count, tier);
+    for (unsigned long long at = 0ULL; at < gathered->count; at += 1ULL)
+    {
+        if (platform_array_read(gathered, at, &list->values[at]) == 0)
+        {
+            zeta_stop("the gather of doubles did not read");
+        }
+    }
+    list->count = (size_t)gathered->count;
+    platform_array_ended(gathered);
+}
+
+/**
+ * @brief Adds a double to the end of a list. A list that passes its count stops the run.
  *
  * @param[in,out] list  The list [BORROWS].
  * @param[in]     value The double.
@@ -512,13 +602,7 @@ void doubles_push(Doubles *list, double value)
 {
     if (list->count >= list->capacity)
     {
-        list->capacity = (list->capacity == 0u) ? 256u : (list->capacity * 2u);
-        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
-        // hole at each growth: the persistent tier
-        list->values = (double *)map_memory(platform_cell_grown(list->values, list->count * sizeof(double),
-                                                                list->capacity * sizeof(double),
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_PERSISTENT));
+        zeta_stop("a list of doubles passed the count that it took");
     }
     list->values[list->count] = value;
     list->count += 1u;
@@ -634,7 +718,22 @@ double sorted_place(Doubles *values, size_t at)
 }
 
 /**
- * @brief Adds a place to the end of a list.
+ * @brief Takes the cell of an empty list once, at the count of its places. The caller counts them before they fill.
+ *
+ * @param[out] list  The list [BORROWS].
+ * @param[in]  count The most places that the list holds.
+ * @param[in]  tier  The tier of the cell: temporary where the call that fills it gives it back, else persistent.
+ */
+void places_taken(Places *list, size_t count, int tier)
+{
+    list->values = (size_t *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(size_t), platform_place_g_program_owner, tier));
+    list->count = 0u;
+    list->capacity = count;
+}
+
+/**
+ * @brief Adds a place to the end of a list. A list that passes its count stops the run.
  *
  * @param[in,out] list  The list [BORROWS].
  * @param[in]     value The place.
@@ -643,13 +742,7 @@ void places_push(Places *list, size_t value)
 {
     if (list->count >= list->capacity)
     {
-        list->capacity = (list->capacity == 0u) ? 256u : (list->capacity * 2u);
-        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
-        // hole at each growth: the persistent tier
-        list->values = (size_t *)map_memory(platform_cell_grown(list->values, list->count * sizeof(size_t),
-                                                                list->capacity * sizeof(size_t),
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_PERSISTENT));
+        zeta_stop("a list of places passed the count that it took");
     }
     list->values[list->count] = value;
     list->count += 1u;
@@ -742,20 +835,17 @@ static size_t words_of(char *line, char *words[16])
  */
 static void read_listing(const char *path, int listing, Listing *out)
 {
-    PlatformFile *const handle = platform_file_open(path, "r");
-    if (handle == NULL)
-    {
-        zeta_stop("the listing of the cell is gone");
-    }
-    size_t capacity = 4096u;
-    // The points grow across the lines of the listing and last past this call until the caller gives them back. The
-    // temporary tier would leave a hole at each growth: the persistent tier
-    out->points = (MapPoint *)map_memory(
-        platform_cell_taken(capacity * sizeof(MapPoint), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+    size_t size = 0u;
+    size_t capacity = 0u;
+    char *const text = turing_listing_read(path, &size, &capacity);
+    // The points last past this call until the caller gives them back. No call below the caller holds that life: the
+    // persistent tier. The read counts them before they fill
+    out->points = (MapPoint *)map_memory(platform_cell_taken((capacity + 1u) * sizeof(MapPoint),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = 0u;
     out->shift = 0;
-    static char line[1 << 16];
-    while (platform_file_text_read(line, sizeof(line), handle) != NULL)
+    size_t at = 0u;
+    for (char *line = turing_listing_line(text, size, &at); line != NULL; line = turing_listing_line(text, size, &at))
     {
         const int twist = EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                      .other = "twist", .ci = EMBED_FALSE);
@@ -775,14 +865,6 @@ static void read_listing(const char *path, int listing, Listing *out)
         if (found < 6u)
         {
             continue;
-        }
-        if (out->count >= capacity)
-        {
-            capacity *= 2u;
-            out->points = (MapPoint *)map_memory(platform_cell_grown(out->points, (capacity / 2u) * sizeof(MapPoint),
-                                                                     capacity * sizeof(MapPoint),
-                                                                     platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_PERSISTENT));
         }
         MapPoint *const point = &out->points[out->count];
         EMBED_CALL(memor.set, MemoriaCfg, .dst = point, .bytes = sizeof(*point), .val = 0);
@@ -807,7 +889,7 @@ static void read_listing(const char *path, int listing, Listing *out)
         }
         out->count += 1u;
     }
-    platform_file_close(handle);
+    platform_cell_released(text, platform_place_g_program_owner);
 }
 
 /**
@@ -887,6 +969,9 @@ double *squares_of(embed_i64 nu, size_t count)
 void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certified)
 {
     Places retained = {NULL, 0u, 0u};
+    // The certified points are some of the points. They go to the caller where it asks for them: the persistent tier,
+    // as no call below the caller holds that life. Else this call gives them back: the temporary tier
+    places_taken(&retained, count, (certified != NULL) ? PLATFORM_TIER_PERSISTENT : PLATFORM_TIER_TEMPORARY);
     for (size_t lane_index = 0u; lane_index < count; lane_index += 1u)
     {
         if (points[lane_index].sign != 0)
@@ -967,9 +1052,12 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
     Places certified = {NULL, 0u, 0u};
     zeros_of(coarse, coarse_count, &coarse_zeros, &certified);
     platform_cell_released(coarse_zeros.values, platform_place_g_program_owner);
-    misses->values = NULL;
+    // Each miss takes two fine zeros that no other miss takes, and so half the fine zeros bound the misses. They last
+    // past this call until the caller gives them back. No call below the caller holds that life: the persistent tier
+    misses->capacity = fine_zeros.count / 2u;
+    misses->values = (Miss *)map_memory(platform_cell_taken((misses->capacity + 1u) * sizeof(Miss),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     misses->count = 0u;
-    misses->capacity = 0u;
     Zero *const inside = (Zero *)map_memory(platform_cell_taken(
         (fine_zeros.count + 1u) * sizeof(Zero), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     Gap *const gaps = (Gap *)map_memory(platform_cell_taken(
@@ -1037,13 +1125,7 @@ static void hidden_pairs(const MapPoint *coarse, size_t coarse_count, const size
             taken_count += 2;
             if (misses->count >= misses->capacity)
             {
-                misses->capacity = (misses->capacity == 0u) ? 64u : (misses->capacity * 2u);
-                // The misses grow across the gaps and last past this call until the caller gives them back. The
-                // temporary tier would leave a hole at each growth: the persistent tier
-                misses->values = (Miss *)map_memory(platform_cell_grown(misses->values, misses->count * sizeof(Miss),
-                                                                        misses->capacity * sizeof(Miss),
-                                                                        platform_place_g_program_owner,
-                                                                        PLATFORM_TIER_PERSISTENT));
+                zeta_stop("the misses passed half the fine zeros");
             }
             Miss *const miss = &misses->values[misses->count];
             miss->start = start;
@@ -1177,25 +1259,29 @@ static double placed_field(const Placed *placed, PlacedField field)
 }
 
 /**
- * @brief Adds a placed miss to the end of a list.
+ * @brief Takes a list of placed misses once at the count of a whole gather, reads the gather into it, and ends the
+ *        gather.
  *
- * @param[in,out] list  The list [BORROWS].
- * @param[in]     value The miss [BORROWS].
+ * @param[in,out] gathered The gather of placed misses [BORROWS].
+ * @param[out]    list     The list [BORROWS].
+ * @param[in]     tier     The tier of the list.
  */
-void placements_push(Placements *list, const Placed *value)
+void placements_gathered(PlatformArray *gathered, Placements *list, int tier)
 {
-    if (list->count >= list->capacity)
+    // The count of a gather fits the memory of the machine, because the gather holds it.
+    const size_t count = (size_t)gathered->count;
+    list->values = (Placed *)map_memory(
+        platform_cell_taken((count + 1u) * sizeof(Placed), platform_place_g_program_owner, tier));
+    for (size_t at = 0u; at < count; at += 1u)
     {
-        list->capacity = (list->capacity == 0u) ? 64u : (list->capacity * 2u);
-        // The list grows across the calls and lasts until its owner gives it back. The temporary tier would leave a
-        // hole at each growth: the persistent tier
-        list->values = (Placed *)map_memory(platform_cell_grown(list->values, list->count * sizeof(Placed),
-                                                                list->capacity * sizeof(Placed),
-                                                                platform_place_g_program_owner,
-                                                                PLATFORM_TIER_PERSISTENT));
+        if (platform_array_read(gathered, at, &list->values[at]) == 0)
+        {
+            zeta_stop("the gather of placed misses did not read");
+        }
     }
-    list->values[list->count] = *value;
-    list->count += 1u;
+    list->count = count;
+    list->capacity = count;
+    platform_array_ended(gathered);
 }
 
 /** @brief Frees the curves and the array of a list of placed misses. */
@@ -2229,8 +2315,8 @@ static void write_column(const Doubles *values, const char *path)
     platform_file_close(handle);
 }
 
-/** @brief The turn of the heading over the last step at each coarse point past the second, into a list. */
-static void turns_of(const MapPoint *coarse, size_t count, int size, Doubles *turns)
+/** @brief The turn of the heading over the last step at each coarse point past the second, into a gather. */
+static void turns_of(const MapPoint *coarse, size_t count, int size, PlatformArray *turns)
 {
     for (size_t at = 2u; at < count; at += 1u)
     {
@@ -2239,7 +2325,8 @@ static void turns_of(const MapPoint *coarse, size_t count, int size, Doubles *tu
         if ((c_abs(heading) > 0.0) && (c_abs(last) > 0.0))
         {
             const double turn = c_angle(c_div(heading, last));
-            doubles_push(turns, size ? arith_abs(turn) : turn);
+            const double value = size ? arith_abs(turn) : turn;
+            gathered_put(turns, &value);
         }
     }
 }
@@ -2264,9 +2351,12 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
     turing_constants(&constants);
     // The lift is 2 to the difference of two small counts of bits.
     const size_t lift = (size_t)1u << (unsigned)(fine_p - coarse_bits);
-    Placements misses = {NULL, 0u, 0u};
-    Doubles radii = {NULL, 0u, 0u};
-    Doubles spins = {NULL, 0u, 0u};
+    PlatformArray misses_gathered;
+    PlatformArray radii_gathered;
+    PlatformArray spins_gathered;
+    gathered_begun(&misses_gathered, sizeof(Placed));
+    gathered_begun(&radii_gathered, sizeof(double));
+    gathered_begun(&spins_gathered, sizeof(double));
     embed_i64 failed = 0;
     for (embed_i64 nu = first; nu <= last; nu += 1)
     {
@@ -2276,16 +2366,17 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
         failed += run_listed(binary, &constants, nu, fine_p, 1, &fine);
         for (size_t at = 0u; at < coarse.count; at += 1u)
         {
-            doubles_push(&radii, c_abs(coarse.points[at].w));
+            const double radius = c_abs(coarse.points[at].w);
+            gathered_put(&radii_gathered, &radius);
         }
-        turns_of(coarse.points, coarse.count, 0, &spins);
+        turns_of(coarse.points, coarse.count, 0, &spins_gathered);
         Misses found;
         misses_of(coarse.points, coarse.count, fine.points, fine.count, lift, &found);
         for (size_t at = 0u; at < found.count; at += 1u)
         {
             Placed placed;
             place(nu, coarse.points, fine.points, &found.values[at], lift, &placed);
-            placements_push(&misses, &placed);
+            gathered_put(&misses_gathered, &placed);
         }
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -2305,6 +2396,13 @@ int main_map(const char *binary, embed_i64 first, embed_i64 last, embed_i64 coar
         platform_cell_released(coarse.points, platform_place_g_program_owner);
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
+    // The gathers are whole, and each gives its count. Each list lasts for this call alone: the temporary tier
+    Placements misses;
+    Doubles radii;
+    Doubles spins;
+    placements_gathered(&misses_gathered, &misses, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&radii_gathered, &radii, PLATFORM_TIER_TEMPORARY);
+    doubles_gathered(&spins_gathered, &spins, PLATFORM_TIER_TEMPORARY);
     summary(&misses, &radii);
     char path[PATH_BYTES];
     if ((misses.count > 0u) && (spins.count > 0u))
@@ -2472,6 +2570,12 @@ static void fold_cells(const char *binary, const TuringConstants *constants, emb
                        Fold *fold)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = fold, .bytes = sizeof(*fold), .val = 0);
+    PlatformArray misses_gathered;
+    PlatformArray radii_gathered;
+    PlatformArray turns_gathered;
+    gathered_begun(&misses_gathered, sizeof(Placed));
+    gathered_begun(&radii_gathered, sizeof(double));
+    gathered_begun(&turns_gathered, sizeof(double));
     Sum rates = {0.0, 0.0};
     for (embed_i64 at = nu; at < (nu + count); at += 1)
     {
@@ -2496,21 +2600,27 @@ static void fold_cells(const char *binary, const TuringConstants *constants, emb
         sum_add(&rates, arith_ldexp(1.0, (int)fine_p) / ((double)step * rise));
         for (size_t point = 0u; point < coarse_count; point += 1u)
         {
-            doubles_push(&fold->radii, c_abs(coarse[point].w));
+            const double radius = c_abs(coarse[point].w);
+            gathered_put(&radii_gathered, &radius);
         }
-        turns_of(coarse, coarse_count, 1, &fold->turns);
+        turns_of(coarse, coarse_count, 1, &turns_gathered);
         Misses found;
         misses_of(coarse, coarse_count, fine.points, fine.count, lift, &found);
         for (size_t miss = 0u; miss < found.count; miss += 1u)
         {
             Placed placed;
             place(at, coarse, fine.points, &found.values[miss], lift, &placed);
-            placements_push(&fold->misses, &placed);
+            gathered_put(&misses_gathered, &placed);
         }
         platform_cell_released(found.values, platform_place_g_program_owner);
         platform_cell_released(coarse, platform_place_g_program_owner);
         platform_cell_released(fine.points, platform_place_g_program_owner);
     }
+    // The gathers are whole, and each gives its count. The fields last past this call until the caller gives them
+    // back. No call below the caller holds that life: the persistent tier
+    placements_gathered(&misses_gathered, &fold->misses, PLATFORM_TIER_PERSISTENT);
+    doubles_gathered(&radii_gathered, &fold->radii, PLATFORM_TIER_PERSISTENT);
+    doubles_gathered(&turns_gathered, &fold->turns, PLATFORM_TIER_PERSISTENT);
     Sum harmonic = {0.0, 0.0};
     for (embed_i64 at = nu; at < (nu + count); at += 1)
     {
@@ -2583,6 +2693,14 @@ static void fold_row(const Fold *fold, char rows[FOLD_ROWS][64])
     Doubles far_radius = {NULL, 0u, 0u};
     Doubles far_spin = {NULL, 0u, 0u};
     Doubles far_dip = {NULL, 0u, 0u};
+    // Each list takes one value a miss at most, and so the count of the misses bounds it. Each lasts for this call
+    // alone: the temporary tier
+    doubles_taken(&scatter, count, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&near_steps, count, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&far_steps, count, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&far_radius, count, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&far_spin, count, PLATFORM_TIER_TEMPORARY);
+    doubles_taken(&far_dip, count, PLATFORM_TIER_TEMPORARY);
     Sum cross_square = {0.0, 0.0};
     Sum along_square = {0.0, 0.0};
     size_t small_radius = 0u;
@@ -2835,6 +2953,13 @@ static void draw_folds(const Fold *folds, size_t count, const char *folder, char
     const double middle_y = (PANEL / 2.0) + 10.0;
     const double rim = (PANEL / 2.0) - MARGIN;
     Doubles every_steps = {NULL, 0u, 0u};
+    size_t every_count = 0u;
+    for (size_t fold = 0u; fold < count; fold += 1u)
+    {
+        every_count += folds[fold].misses.count;
+    }
+    // The list holds the misses of every fold, counted above. It lasts for this call alone: the temporary tier
+    doubles_taken(&every_steps, every_count, PLATFORM_TIER_TEMPORARY);
     for (size_t fold = 0u; fold < count; fold += 1u)
     {
         for (size_t at = 0u; at < folds[fold].misses.count; at += 1u)
