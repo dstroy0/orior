@@ -872,3 +872,26 @@ int krep_shard_part_read(const char *path, const KrepShardPart *part, unsigned c
            KREP_IO((platform_file_read_at(path, part->at, out, part->count, &got) != 0) && (got == part->count), path,
                    error);
 }
+
+// The bytes of a shard crystal's head at most: its mask, then each word of the head, each one a length
+#define KREP_SHARD_HEAD_BYTES ((KREP_CRYSTAL_HEAD_WORDS + 1u) * KREP_LENGTH_BYTES)
+
+int krep_shard_part_head(const char *path, const KrepShardPart *part,
+                         const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS], EngineStream *stream,
+                         EngineError *error)
+{
+    if ((error == NULL) || !KREP_CHECK((path != NULL) && (part != NULL) && (base != NULL) && (stream != NULL), &part,
+                                       error, ENGINE_ERROR_REQUEST))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
+    unsigned char bytes[KREP_SHARD_HEAD_BYTES];
+    unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
+    const unsigned long long reach = (part->count < KREP_SHARD_HEAD_BYTES) ? part->count : KREP_SHARD_HEAD_BYTES;
+    unsigned long long got = 0ULL;
+    const int read = KREP_IO((platform_file_read_at(path, part->at, bytes, reach, &got) != 0) && (got == reach), path,
+                             error);
+    KrepFileRead crystal = {bytes, got, 0ULL, 0};
+    return read && krep_crystal_head_from(path, &crystal, base, stream, head, error);
+}

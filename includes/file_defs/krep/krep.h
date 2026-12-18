@@ -172,6 +172,12 @@ extern "C"
     // error set
     int krep_shard_part_read(const char *path, const KrepShardPart *part, unsigned char *out, EngineError *error);
 
+    // The head of the crystal `part` of the shard at `path` into `stream`: its extent, bits and parent. The call reads
+    // the bytes of the head alone, against the shard's `base`. The stream holds no cell. 1, or 0 with the error set
+    int krep_shard_part_head(const char *path, const KrepShardPart *part,
+                             const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS], EngineStream *stream,
+                             EngineError *error);
+
     // The base of the crystals of the shard at `path`, from the first crystal of its `count` parts. All 0 where the
     // shard has no crystal. Every reader of one crystal of a shard reads this first. 1, or 0 with the error set
     int krep_shard_base(const char *path, const KrepShardPart *parts, unsigned long long count,

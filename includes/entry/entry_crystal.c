@@ -1591,9 +1591,9 @@ static int entry_load_begun(const char *shard, const KrepShardPart *part, const 
 }
 
 // The tile's decode ended after the launch, its lanes rebuilt and checked against its seal. Its lanes then go to the
-// writer as the grid's next tile, and `root` takes its sample root. The tile's cells go back. 1, or 0 with the error
-// set
-static int entry_load_ended(EntryShardWriter *writer, EntryBatchTile *tile, EngineSignum *root,
+// writer, as the grid's next tile where `grid` is 1 and as the next image otherwise. `root` takes its sample root. The
+// tile's cells go back. 1, or 0 with the error set
+static int entry_load_ended(EntryShardWriter *writer, EntryBatchTile *tile, int grid, EngineSignum *root,
                             EngineSampleRecord *record, EngineError *error)
 {
     const unsigned long long lanes = entry_lanes(tile->file.extent);
@@ -1610,7 +1610,7 @@ static int entry_load_ended(EntryShardWriter *writer, EntryBatchTile *tile, Engi
     // the hand to the writer gives the rebuilt lanes back
     if (ok != 0)
     {
-        ok = entry_shard_handed(&tile->file, rebuilt, writer, 1, error);
+        ok = entry_shard_handed(&tile->file, rebuilt, writer, grid, error);
     }
     else
     {
@@ -1690,7 +1690,7 @@ static int entry_load_grid(const char *shard, const KrepShardPart *parts, unsign
             }
             else if (ok)
             {
-                ok = entry_load_ended(writer, one, &roots[at_part], record, error);
+                ok = entry_load_ended(writer, one, 1, &roots[at_part], record, error);
                 at_part += 1ULL;
             }
             else
@@ -1699,6 +1699,83 @@ static int entry_load_grid(const char *shard, const KrepShardPart *parts, unsign
             }
         }
         tile += count;
+    }
+    return ok;
+}
+
+// The `images` images of a zarr shard loaded on the device in batches, as entry_load_grid loads a grid's tiles. The
+// images differ in size, and so the head of the next image gives its lanes before its read. A batch takes the next
+// image while it fits the budget `lanes_most` beside the images of the batch (entry_batch_most). The device must also
+// keep room for its lower. `roots` takes the sample root of each image. 1, or 0 with the error set
+static int entry_load_images(const char *shard, const KrepShardPart *parts, unsigned long long images,
+                             const EngineSideBytes *side, EntryShardWriter *writer, unsigned long long lanes_most,
+                             EngineSignum *roots, EngineSampleRecord *record, EngineError *error)
+{
+    const CompressionFloorsSlots *const slots = entry_compression_slots();
+    EntryBatchTile batch[ENTRY_BATCH_TILES];
+    void *launch[ENTRY_BATCH_SLOTS];
+    // the construction set holds its part of the budget for the whole load
+    const unsigned long long held_lanes =
+        (krep_construction_held(side) + ENTRY_TILE_LANE_BYTES - 1ULL) / ENTRY_TILE_LANE_BYTES;
+    const unsigned long long left = (held_lanes < lanes_most) ? (lanes_most - held_lanes) : 0ULL;
+    int ok = 1;
+    unsigned long long part = 0ULL;
+    while (ok && (part < images))
+    {
+        unsigned int count = 0u;
+        unsigned long long widest = 0ULL;
+        unsigned long long held = 0ULL;
+        int room = 1;
+        while (ok && room && (count < ENTRY_BATCH_TILES) && ((part + count) < images))
+        {
+            EntryBatchTile *const one = &batch[count];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = one, .bytes = sizeof(*one), .val = 0);
+            ok = entry_load_begun(shard, &parts[part + count], side, writer, one, record, error);
+            const unsigned long long lanes = ok ? entry_lanes(one->file.extent) : 0ULL;
+            widest = (lanes > widest) ? lanes : widest;
+            held += lanes;
+            count += 1u;
+            if (ok && ((part + count) < images))
+            {
+                EngineStream next;
+                ok = krep_shard_part_head(shard, &parts[part + count], writer->base, &next, error);
+                const unsigned long long next_lanes = ok ? entry_lanes(next.extent) : 0ULL;
+                // the next image works at ENTRY_TILE_LANE_BYTES a lane, and each image that the batch holds at
+                // ENTRY_BATCH_LANE_BYTES, as entry_batch_most counts them
+                room = ok &&
+                       (((held * ENTRY_BATCH_LANE_BYTES) + (next_lanes * ENTRY_TILE_LANE_BYTES)) <=
+                        (left * ENTRY_TILE_LANE_BYTES)) &&
+                       entry_device_room(next_lanes * ENTRY_DEVICE_LANE_BYTES);
+            }
+        }
+        // a decode that leaves the device no room for a lower decodes at once at its end
+        for (unsigned int at = 0u; ok && (at < count); at += 1u)
+        {
+            if ((batch[at].pending.state != NULL) && !entry_device_room(widest * ENTRY_DEVICE_LANE_BYTES))
+            {
+                compression_pending_released(&batch[at].pending);
+            }
+        }
+        unsigned int filled = 0u;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            filled = compression_pending_slots(&batch[at].pending, launch, filled, ENTRY_BATCH_SLOTS);
+        }
+        const unsigned long long decode_begun = platform_clock_ns();
+        ok = ok && ENGINE_CHECK(slots->ran(launch, filled), launch, error, ENGINE_ERROR_RESOURCE);
+        entry_phase_timed(ENTRY_PHASE_DECODE, decode_begun);
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            if (ok)
+            {
+                ok = entry_load_ended(writer, &batch[at], 0, &roots[part + at], record, error);
+            }
+            else
+            {
+                entry_batch_dropped(&batch[at]);
+            }
+        }
+        part += count;
     }
     return ok;
 }
@@ -1776,10 +1853,12 @@ static int entry_zarr_member_filed(void *context, unsigned long long member, con
 
 // A zarr store written from its shard's crystals at `parts`, one an image in order, under `folder`, or checked alone
 // where `folder` is NULL. Each crystal's image gives its chunks, and the files outside the chunks come last. The
-// answer is 1, or 0 with the error set. No file of a failed load stays
+// answer is 1, or 0 with the error set. No file of a failed load stays. On a device the images load in batches under
+// `lanes_most`
 static int entry_zarr_shard_filed(const char *shard, const KrepShardPart *parts, unsigned long long images,
                                   const EngineSideBytes *side, const char *folder, const EntryFileHeard *heard,
-                                  EngineSignum *roots, EngineSampleRecord *record, EngineError *error)
+                                  unsigned long long lanes_most, EngineSignum *roots, EngineSampleRecord *record,
+                                  EngineError *error)
 {
     EntryZarrFolder store = {{folder, error, heard, 0ULL}, side, NULL};
     const int to_file = folder != NULL;
@@ -1792,7 +1871,11 @@ static int entry_zarr_shard_filed(const char *shard, const KrepShardPart *parts,
     int ok = ENGINE_CHECK(!to_file || (store.written != NULL), &store, error, ENGINE_ERROR_RESOURCE) &&
              (zarr_shard_begun(&writer.zarr, side, to_file ? entry_zarr_member_filed : NULL, &store, error) == 0L) &&
              (krep_shard_base(shard, parts, images, writer.base, error) != 0);
-    for (unsigned long long part = 0ULL; ok && (part < images); part += 1ULL)
+    if (ok && (entry_compression_slots() != NULL))
+    {
+        ok = entry_load_images(shard, parts, images, side, &writer, lanes_most, roots, record, error);
+    }
+    for (unsigned long long part = 0ULL; ok && (entry_compression_slots() == NULL) && (part < images); part += 1ULL)
     {
         ok = entry_shard_loaded(shard, &parts[part], side, &writer, 0, &roots[part], record, error);
     }
@@ -1861,7 +1944,7 @@ int entry_shard_filed(const char *shard, const char *folder, const EntryFileHear
     platform_cell_released(set_bytes, platform_place_g_program_owner);
     if (ok && (parent == KREP_PARENT_ZARR))
     {
-        ok = entry_zarr_shard_filed(shard, parts, images, &side, folder, heard, roots, record, error);
+        ok = entry_zarr_shard_filed(shard, parts, images, &side, folder, heard, lanes_most, roots, record, error);
         platform_cell_released(roots, platform_place_g_program_owner);
         platform_cell_released(parts, platform_place_g_program_owner);
         krep_side_release(&side);
