@@ -14,7 +14,8 @@ mkdir -p "$OUT"
 
 cc "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" \
     -o "$OUT/noise_catalog_test" "$HERE/noise_catalog_test.c" "$TOP/includes/noise_catalog/noise_catalog.c" \
-    "$TOP/includes/noise_catalog/noise_terms.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+    "$TOP/includes/noise_catalog/noise_terms.c" "$TOP/includes/noise_catalog/noise_readers.c" \
+    "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 
 "$OUT/noise_catalog_test" || exit 1
 "$OUT/noise_catalog_test" rows > "$OUT/rows.txt" || exit 1

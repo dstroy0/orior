@@ -3715,3 +3715,4 @@ number	source
 0x0e85	includes/noise_catalog/noise_terms.c
 0x0e86	includes/reddo2d/dopesheet_write.c
 0x0e87	utils/test/includes/noise_catalog/noise_catalog_test.c
+0x0e88	includes/noise_catalog/noise_readers.c

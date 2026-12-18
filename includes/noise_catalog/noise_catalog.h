@@ -161,6 +161,24 @@ typedef struct
 // One offer: the byte count with one more term taken out. 1 where the offer falls below `held`, which it then becomes
 int noise_sieve_offered(NoiseSieve *sieve, unsigned long long offer);
 
+// The readers. Each term departs from `level`, the rounded mean of every sample of the field. The term plus the level
+// is then a rounded mean of samples, never below 0, and a coder can price that form with no wrap at 0. A rounded mean
+// of n samples with the sum s is (s + n / 2) / n, in exact integers
+
+// the rounded mean of every sample of the field, or 0 for an empty field
+unsigned short noise_field_level(const NoiseField *field);
+
+// The page: each pixel's rounded mean over the frames, less `level`, into `page` of rows times columns values. Its sums
+// take a temporary cell of the owner at `place`. 1, or 0 for an empty field or where the pool cannot meet the cell
+int noise_page_read(const NoiseField *field, unsigned short level, unsigned short *page, unsigned int place);
+
+// The depth along `axis`: in each frame, the rounded mean of each line across the axis, less `level`. `values` holds
+// frames times the length of the axis. Along the frame axis it holds one value in each frame, the frame's rounded mean,
+// which is also the scalar's term. The column axis takes a temporary cell of the owner at `place`, and the others take
+// none. 1, or 0 for an empty field, an axis past the three or a pool that cannot meet the cell
+int noise_depth_read(const NoiseField *field, unsigned int axis, unsigned short level, unsigned short *values,
+                     unsigned int place);
+
 EMBED_END_DECLS
 
 #endif

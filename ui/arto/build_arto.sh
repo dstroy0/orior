@@ -16,15 +16,17 @@ source "$TOP/includes/exact_types/exact_types.sh"
 OUT="$TOP/build/arto"
 mkdir -p "$OUT"
 
-# the folders whose C arto links: the coder and the tower, krep, and the readers of the sources and their codecs
+# The folders whose C arto links. They hold the coder and the tower, krep, and the readers of the sources and their
+# codecs. The noise catalog that -N sieves by is the last
 PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack
           ../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
           ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg
           ../includes/formats/npy ../includes/formats/nrrd ../includes/formats/nifti ../includes/formats/parquet
-          ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress)
+          ../includes/formats/fits ../includes/codecs/rice ../includes/codecs/plio ../includes/codecs/hcompress
+          ../includes/noise_catalog)
 INCLUDES=(-I "$TOP/includes/codecs/crc" -I "$TOP/includes/formats/stack")
-SOURCES=("$HERE/arto.c" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
+SOURCES=("$HERE/arto.c" "$HERE/arto_sieve.c" "$TOP/includes/entry"/entry_{files,zarr,source,listing,seal,crystal,error,no_device}.c)
 for portable in "${PORTABLE[@]}"; do
     INCLUDES+=(-I "$TOP/src/$portable")
     for source in "$TOP/src/$portable"/*.c; do

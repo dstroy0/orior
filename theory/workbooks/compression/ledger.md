@@ -2538,3 +2538,52 @@ The sieve takes one offer at a time, and the caller prices each offer with the t
 | the sieve on Strip.lean's example, 100 and the offers 120, 90, 95 and 80 | ends at 80 and keeps [1, 3] |
 | the test, built with `-Wall -Wextra` and with no C library | 28 of 28 pass, no warning |
 | the same test under ASan and UBSan | 28 of 28 pass |
+
+## arto -N: the sieve of N* over 14 sets (R6)
+
+The user chose a report first, and so `arto -N <source>` writes no file. It reads the source as the compress reads it. The coder kcr prices the crystal of its samples, head and all, and that count starts the sieve. Four readers then offer a term each, in this order:
+
+- the mean image, a page, for the dark current level, DSNU, a constant region and dim z correlation;
+- the row bands, a depth along the rows;
+- the column bands, a depth along the columns;
+- the level of each frame, a scalar, for the bump of the whole sample, a drift and periodic interference.
+
+Each reader reads the field as it stands, after the terms kept before it. Each term departs from the field's rounded mean, its level. The coder prices the term plus the level as a crystal of its own. That form holds rounded means, never below 0. The coder prices the rest as a crystal too. The offer is the two crystals plus the two bytes of the level.
+
+The readers need no bound of their own. The 13 other categories with a term have no reader yet. Six strip by a table of scale, and seven are coordinates, which need a bound on a departure from the noise. Last, the run restores the kept terms, last first, and compares each sample with the source.
+
+The sets are the stacks of the frames_apart entry, on the Raspberry Pi 5, with the host build.
+
+| set | frames, rows, columns | kcr | terms kept | the sieve's end | under kcr by |
+|---|---|---|---|---|---|
+| jwst_nircam | 12, 2048, 2048 | 49,404,660 | the mean image, the row bands, the level of each frame | 36,784,328 | 12,620,332 |
+| hst_acs | 8, 4144, 2068 | 57,355,532 | the level of each frame | 57,033,292 | 322,240 |
+| ct_torso | 107, 512, 512 | 13,926,579 | the mean image, the level of each frame | 13,679,308 | 247,271 |
+| ccd_light | 2, 4109, 4096 | 25,870,651 | the row bands, the level of each frame | 25,766,083 | 104,568 |
+| sdss_cube | 10, 800, 800 | 3,875,935 | the level of each frame | 3,856,248 | 19,687 |
+| OBXXXX1A_2frame | 2, 600, 800 | 102,890 | the row bands | 88,180 | 14,710 |
+| US-MONO2-8-8x-execho | 8, 120, 128 | 71,477 | the level of each frame | 71,405 | 72 |
+| organoid_l0c0 | 380, 389, 610 | 31,412,628 | none | 31,412,628 | 0 |
+| keck_lris | 4, 2248, 2048 | 22,451,519 | none | 22,451,519 | 0 |
+| GE_DLX-8-MONO2-Multiframe | 56, 512, 512 | 4,204,655 | none | 4,204,655 | 0 |
+| MR-MONO2-8-16x-heart | 16, 256, 256 | 379,515 | none | 379,515 | 0 |
+| eCT_Supplemental | 2, 512, 512 | 114,638 | none | 114,638 | 0 |
+| emri_small | 10, 64, 64 | 33,468 | none | 33,468 | 0 |
+| NM-MONO2-16-13x-heart | 13, 64, 64 | 12,060 | none | 12,060 | 0 |
+| the 14 sets | | 209,216,207 | | 195,887,327 | 13,328,880 |
+
+The sieve never ends above kcr, as `sieve_le` proves. On each set the restore gives every sample back. The runs took from 0.07 s to 2 min 0 s, and at most 804,112 kB of memory, on organoid_l0c0.
+
+The JWST ramp keeps its mean image as the 15 December entry found. The entry then saved 24,233,594 bytes against a crystal of 70,951,554. The crystal of kcr now takes 49,404,660 bytes there, and the sieve saves 12,620,332 of them. Its row bands save 5,284,270 bytes after the mean image, where the plane, row and column terms of 15 December cost bytes on HeLa. No run tests the order of the readers yet.
+
+A strip can cost far more than it saves on the sets with a background of 0. On NM-MONO2-16-13x-heart the rest after the level of each frame takes 40,184 bytes against 12,060. On MR-MONO2-8-16x-heart it takes 863,027 against 379,515.
+
+A term above 0 takes a sample of 0 below 0, and the lane wraps it to the top. The rest then jumps between 0 and 65,535. This cause is a hypothesis, and the next run tests it. A term that departs from its greatest value, and not its mean, adds to each sample and never takes one below 0.
+
+| check | result |
+|---|---|
+| the readers' cases: a field that is the level plus one term of each shape, the rounding of a half and the refusals | 10 of 10 pass |
+| the whole test of the catalog, with no C library | 38 of 38 pass, no warning |
+| the same test under ASan and UBSan | 38 of 38 pass |
+| arto, built by build_arto.sh on the Pi | no warning |
+| the restore of the kept terms on the 14 sets | each gives every sample back |

@@ -13,6 +13,9 @@
 // `fusermount3 -u <folder>`. A parent's files show at once. The bridge writes a parent into the cache only as a reader
 // opens one of its files. A read waits for its own bytes alone. On Linux alone, through FUSE (platform_mount.h).
 //
+// `arto -N [-m <member>] [-a <axes>] [-n <channel>] <source>` runs the sieve of the set N* over the source and reports
+// each term's bytes against kcr's crystal. It writes no file (arto_sieve.c).
+//
 // A FITS source of two or more images goes into a shard, <out.ksh>, a crystal for each image and the construction set
 // they share.
 //
@@ -29,6 +32,7 @@
 #include "../../includes/file_defs/krep/disk/krep_disk.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_mount.h"
+#include "arto_sieve.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
@@ -44,6 +48,7 @@ const unsigned long long g_program_pool_bytes = 1ULL << 33;
 #define ARTO_TEST 2u
 #define ARTO_LIST 3u
 #define ARTO_MOUNT 4u
+#define ARTO_SIEVE 5u
 
 typedef struct
 {
@@ -98,6 +103,8 @@ static void arto_usage(void)
                  "     arto -t <in.kcr>...\n"
                  "     arto -l <in.kcr>...\n"
                  "     arto -F <folder> [-o <cache>] <in.kcr>...\n"
+                 "     arto -N [-m <member>] [-a <axes>] [-n <channel>] <source>\n"
+                 "     -N runs the sieve of the noise catalog over the source and writes no file\n"
                  "     -F mounts each parent at <folder>/<in.kcr>.parent, read only, and writes a parent into the\n"
                  "     cache (<folder>.cache where -o names none) as a reader opens one of its files; Linux alone\n"
                  "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
@@ -166,6 +173,10 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
         else if (arto_same(word, "-t"))
         {
             args->mode = ARTO_TEST;
+        }
+        else if (arto_same(word, "-N"))
+        {
+            args->mode = ARTO_SIEVE;
         }
         else if (arto_same(word, "-l"))
         {
@@ -1043,6 +1054,10 @@ int program_main(int argc, char **argv)
     else if (args.mode == ARTO_MOUNT)
     {
         failed = arto_mount(&args) ? 0 : 1;
+    }
+    else if (args.mode == ARTO_SIEVE)
+    {
+        failed = arto_sieve(argv[args.first_path], args.member, args.axes, args.channel) ? 0 : 1;
     }
     else
     {

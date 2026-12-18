@@ -307,6 +307,87 @@ static void test_sieve(void)
     test_check(!noise_sieve_offered(&tie, 50ULL) && (tie.held == 50ULL), "an offer equal to the held count is no gain");
 }
 
+// The field at each place from `base`, plus `per_frame`, `per_row` and `per_column` times the place's own index
+static void test_field_made(unsigned int base, unsigned int per_frame, unsigned int per_row, unsigned int per_column)
+{
+    for (unsigned int t = 0u; t < TEST_FRAMES; t += 1u)
+    {
+        for (unsigned int y = 0u; y < TEST_ROWS; y += 1u)
+        {
+            for (unsigned int x = 0u; x < TEST_COLUMNS; x += 1u)
+            {
+                s_test.field[(t * TEST_ROWS * TEST_COLUMNS) + (y * TEST_COLUMNS) + x] =
+                    (unsigned short)(base + (per_frame * t) + (per_row * y) + (per_column * x));
+            }
+        }
+    }
+}
+
+static int test_field_all(unsigned short value)
+{
+    for (unsigned int at = 0u; at < TEST_SAMPLES; at += 1u)
+    {
+        if (s_test.field[at] != value)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// A field that is the level plus one term of a shape: the reader finds the term, and its strip leaves the level alone
+static void test_readers(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    NoiseField field = {.samples = s_test.field, .frames = TEST_FRAMES, .rows = TEST_ROWS, .columns = TEST_COLUMNS};
+    unsigned short page[TEST_ROWS * TEST_COLUMNS];
+    unsigned short values[TEST_FRAMES * TEST_COLUMNS];
+
+    // 200 + 7 y + x sums to 12,750 over the 60 samples, and (12,750 + 30) / 60 is 213
+    test_field_made(200u, 0u, 7u, 1u);
+    const unsigned short level = noise_field_level(&field);
+    test_check(level == 213u, "the level of 200 + 7 y + x is 213");
+    const int paged = noise_page_read(&field, level, page, place);
+    test_check(paged && (page[0] == 65523u) && (page[(3u * TEST_COLUMNS) + 4u] == 12u),
+               "the page of 200 + 7 y + x: 200 less 213 is 65,523, and 225 less 213 is 12");
+    (void)noise_term_stripped(&field, &(NoiseTerm){.shape = NOISE_SHAPE_PAGE, .values = page});
+    test_check(test_field_all(213u), "the page out of 200 + 7 y + x leaves 213 at each sample");
+
+    test_field_made(50u, 10u, 3u, 0u);
+    const unsigned short row_level = noise_field_level(&field);
+    const int rowed = noise_depth_read(&field, NOISE_AXIS_ROW, row_level, values, place);
+    (void)noise_term_stripped(&field,
+                              &(NoiseTerm){.shape = NOISE_SHAPE_DEPTH, .axis = NOISE_AXIS_ROW, .values = values});
+    test_check(rowed && test_field_all(row_level), "the row depth out of 50 + 10 t + 3 y leaves the level");
+
+    test_field_made(50u, 10u, 0u, 3u);
+    const unsigned short column_level = noise_field_level(&field);
+    const int columned = noise_depth_read(&field, NOISE_AXIS_COLUMN, column_level, values, place);
+    (void)noise_term_stripped(&field,
+                              &(NoiseTerm){.shape = NOISE_SHAPE_DEPTH, .axis = NOISE_AXIS_COLUMN, .values = values});
+    test_check(columned && test_field_all(column_level), "the column depth out of 50 + 10 t + 3 x leaves the level");
+
+    test_field_made(50u, 10u, 0u, 0u);
+    const unsigned short frame_level = noise_field_level(&field);
+    const int framed = noise_depth_read(&field, NOISE_AXIS_FRAME, frame_level, values, place);
+    (void)noise_term_stripped(&field, &(NoiseTerm){.shape = NOISE_SHAPE_SCALAR, .values = values});
+    test_check(framed && test_field_all(frame_level),
+               "the frame depth, as a scalar, out of 50 + 10 t leaves the level");
+
+    // the samples 1 and 2 have the sum 3, and (3 + 1) / 2 rounds the half up to 2
+    unsigned short two[2] = {1u, 2u};
+    unsigned short pixel[1] = {9u};
+    NoiseField pair = {.samples = two, .frames = 2u, .rows = 1u, .columns = 1u};
+    test_check((noise_field_level(&pair) == 2u) && noise_page_read(&pair, 2u, pixel, place) && (pixel[0] == 0u),
+               "the rounded mean of 1 and 2 is 2");
+
+    NoiseField empty = {.samples = s_test.field, .frames = 0u, .rows = TEST_ROWS, .columns = TEST_COLUMNS};
+    test_check(!noise_page_read(&empty, 0u, page, place) && (noise_field_level(&empty) == 0u),
+               "an empty field has no page, and its level is 0");
+    test_check(!noise_depth_read(&field, NOISE_AXES, 0u, values, place), "a depth of no axis is no read");
+    test_check(!noise_page_read(&field, 0u, (unsigned short *)0, place), "a page with no room is no read");
+}
+
 int program_main(int argc, char **argv)
 {
     if (!platform_open(PLATFORM_POOL_BYTES_LEAST))
@@ -324,5 +405,6 @@ int program_main(int argc, char **argv)
     test_terms_together();
     test_lane_and_refusals();
     test_sieve();
+    test_readers();
     return (s_test.failed == 0u) ? 0 : 1;
 }
