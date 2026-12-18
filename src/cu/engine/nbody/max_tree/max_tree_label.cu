@@ -241,8 +241,9 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
     const unsigned long long proved_at_end = engine_clock_microseconds();
 
     unsigned int last = 0u;
-    unsigned int *const differ = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(proved_at * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
+    unsigned int *const differ =
+        (unsigned int *)platform_cell_taken((unsigned long long)(proved_at * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && MAX_TREE_CHECK(differ != NULL, &differ, error, ENGINE_ERROR_RESOURCE) &&
          MAX_TREE_CHECK(
              tessera_job_crossed_out(request->bound, device_bound, lanes * 3ULL) &&

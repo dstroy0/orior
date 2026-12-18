@@ -104,8 +104,10 @@ static long max_tree_grow(const unsigned int *residual, unsigned int depth, unsi
     tree->depth = depth;
     tree->height = height;
     tree->width = width;
-    tree->parent =
-        (unsigned int *)platform_cell_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    // The tree's parents and order last past this call until max_tree_free, and no call below the caller holds that
+    // life: the persistent tier
+    tree->parent = (unsigned int *)platform_cell_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_PERSISTENT);
     unsigned int *const zpar =
         (unsigned int *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned int)),
                                             (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
@@ -128,7 +130,7 @@ static long max_tree_grow(const unsigned int *residual, unsigned int depth, unsi
     }
     tree->admitted = admitted;
     tree->order = (unsigned int *)platform_cell_taken(((size_t)admitted + 1u) * sizeof(unsigned int),
-                                                      platform_place_g_program_owner, 0);
+                                                      platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (tree->order == NULL)
     {
         platform_cell_released(tree->parent, platform_place_g_program_owner);
@@ -151,7 +153,7 @@ static long max_tree_grow(const unsigned int *residual, unsigned int depth, unsi
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
             platform_cell_taken((unsigned long long)(order_count) * (unsigned long long)(sizeof(unsigned int)),
-                                platform_place_g_program_owner, 1);
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = tree->order, .bytes = sizeof(unsigned int),
                          .scratch = sort_room, .count = order_count, .order = max_tree_compare);
         platform_cell_released(sort_room, platform_place_g_program_owner);

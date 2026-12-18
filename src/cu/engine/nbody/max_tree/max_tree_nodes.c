@@ -9,7 +9,7 @@ static void max_tree_part(const unsigned int *residual, const MaxTree *theirs, c
 {
     unsigned int *const place =
         (unsigned int *)platform_cell_taken((unsigned long long)((size_t)theirs->voxels * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, 0);
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (place == NULL)
     {
         return;
@@ -106,19 +106,24 @@ int max_tree_poc(const unsigned int *residual, unsigned int depth, unsigned int 
     const size_t voxels = (size_t)depth * height * width;
     const size_t plane = (size_t)height * width;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bound, .bytes = voxels * 3u, .val = 0);
-    unsigned int *const left = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(voxels * 3u * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
-    unsigned int *const right = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(voxels * 3u * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
-    unsigned int *const axes = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(voxels * 3u * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
+    unsigned int *const left =
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * 3u * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const right =
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * 3u * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const axes =
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * 3u * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const keys = (unsigned int *)platform_cell_taken(
         (unsigned long long)(voxels * 3u * MAX_TREE_KEY_LIMBS * sizeof(unsigned int)),
-        (unsigned int)platform_place_g_engine_owner, 0);
-    unsigned int *const belongs = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(voxels * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
-    unsigned int *const strongest = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(voxels * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const belongs =
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const strongest =
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (left != NULL) && (right != NULL) && (axes != NULL) && (keys != NULL) && (belongs != NULL) &&
              (strongest != NULL);
     unsigned int faces = 0u;
@@ -263,22 +268,23 @@ static int max_tree_nodes_build(const MaxTree *tree, const unsigned int *node_of
     const size_t voxels = tree->voxels;
     unsigned int *const starts = (unsigned int *)platform_cell_cleared((unsigned long long)((size_t)count + 2u),
                                                                        (unsigned long long)(sizeof(unsigned int)),
-                                                                       (unsigned int)platform_place_g_engine_owner, 0);
+                                                                       (unsigned int)platform_place_g_engine_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
     unsigned int *const children =
         (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)count + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, 0);
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const canonical =
         (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)count + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, 0);
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const filled =
         (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)count + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, 0);
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const placed =
         (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)count + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, 0);
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const waiting =
         (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)count + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, 0);
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     int ok = MAX_TREE_HOST_CHECK((starts != NULL) && (children != NULL) && (canonical != NULL) && (filled != NULL) &&
                                      (placed != NULL) && (waiting != NULL),
                                  tree, error, ENGINE_ERROR_RESOURCE);
@@ -404,10 +410,12 @@ long max_tree_nodes(const MaxTreeNodesRequest *request)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = nodes, .bytes = sizeof(*nodes), .val = 0);
     const size_t voxels = tree->voxels;
     const unsigned int admitted = tree->admitted;
-    unsigned int *const rank = (unsigned int *)platform_cell_taken(
-        (unsigned long long)((voxels + 1u) * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
-    unsigned int *const node_of = (unsigned int *)platform_cell_taken(
-        (unsigned long long)((voxels + 1u) * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
+    unsigned int *const rank =
+        (unsigned int *)platform_cell_taken((unsigned long long)((voxels + 1u) * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const node_of =
+        (unsigned int *)platform_cell_taken((unsigned long long)((voxels + 1u) * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     int ok = MAX_TREE_HOST_CHECK((rank != NULL) && (node_of != NULL), request, error, ENGINE_ERROR_RESOURCE);
     unsigned int levels = 0u;
     for (unsigned int at = admitted; (ok != 0) && (at > 0u); at -= 1u)
@@ -429,18 +437,20 @@ long max_tree_nodes(const MaxTreeNodesRequest *request)
     }
     if (ok != 0)
     {
+        // The node arrays last past this call until max_tree_nodes_release, and no call below the caller holds that
+        // life: the persistent tier
         nodes->voxel = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                           platform_place_g_program_owner, 0);
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         nodes->parent = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                            platform_place_g_program_owner, 0);
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         nodes->level = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                           platform_place_g_program_owner, 0);
-        nodes->subtree_end = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                                 platform_place_g_program_owner, 0);
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        nodes->subtree_end = (unsigned int *)platform_cell_taken(
+            ((size_t)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         nodes->root = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
-                                                          platform_place_g_program_owner, 0);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         nodes->own = (unsigned int *)platform_cell_taken((voxels + 1u) * sizeof(unsigned int),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         ok = MAX_TREE_HOST_CHECK((nodes->voxel != NULL) && (nodes->parent != NULL) && (nodes->level != NULL) &&
                                      (nodes->subtree_end != NULL) && (nodes->root != NULL) && (nodes->own != NULL),
                                  request, error, ENGINE_ERROR_RESOURCE);
@@ -506,7 +516,7 @@ long max_tree_probe_levels(const MaxTreeProbeRequest *request)
     }
     unsigned long long *const keys =
         (unsigned long long *)platform_cell_taken((unsigned long long)((size_t)probes * sizeof(unsigned long long)),
-                                                  (unsigned int)platform_place_g_engine_owner, 0);
+                                                  (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     if (!MAX_TREE_HOST_CHECK(keys != NULL, request, error, ENGINE_ERROR_RESOURCE))
     {
         return MAX_TREE_ERROR;
@@ -522,7 +532,7 @@ long max_tree_probe_levels(const MaxTreeProbeRequest *request)
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
             platform_cell_taken((unsigned long long)(probes) * (unsigned long long)(sizeof(unsigned long long)),
-                                platform_place_g_program_owner, 1);
+                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(unsigned long long), .scratch = sort_room,
                          .count = probes, .order = max_tree_key_compare);
         platform_cell_released(sort_room, platform_place_g_program_owner);

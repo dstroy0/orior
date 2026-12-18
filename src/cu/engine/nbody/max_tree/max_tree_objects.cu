@@ -241,7 +241,7 @@ int max_tree_reserve(size_t voxels, EngineError *error)
         resident->voxels = voxels;
         return 1;
     }
-    // cells that contain fewer voxels refuse the call, and nothing is taken again
+    // cells that contain fewer voxels refuse the call, and the call takes nothing again
     if (!MAX_TREE_CHECK(resident->voxel_capacity == 0u, &resident->voxel_capacity, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -249,8 +249,8 @@ int max_tree_reserve(size_t voxels, EngineError *error)
     const size_t chunks = (voxels + MAX_TREE_CHUNK - 1u) / MAX_TREE_CHUNK;
     const size_t words = (voxels + 63u) / 64u;
     int ok = 1;
-    // Each buffer is a persistent cell of the pool of the device, taken once, which the max tree holds across calls of
-    // the same voxels or fewer. Explicit casts give the address of each pointer as the place of its cell
+    // Each buffer is a persistent cell of the pool of the device that the call takes once. The max tree holds it across
+    // calls of the same voxels or fewer. Explicit casts give the address of each pointer as the place of its cell
     const unsigned long long lanes = (unsigned long long)voxels;
     ok = ok && max_tree_cell_taken((void **)&resident->code, lanes * sizeof(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->order[0], lanes * sizeof(unsigned int), error) &&
@@ -271,8 +271,10 @@ int max_tree_reserve(size_t voxels, EngineError *error)
          max_tree_cell_taken((void **)&resident->moved, 3ULL * sizeof(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->roots, sizeof(unsigned int), error) &&
          max_tree_cell_taken((void **)&resident->at_chunk, (unsigned long long)chunks * sizeof(unsigned int), error);
-    resident->host_chunks =
-        (unsigned int *)platform_cell_taken(chunks * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    // The host chunks last as long as the resident, past every call until its release. No call below the caller holds
+    // that life: the persistent tier
+    resident->host_chunks = (unsigned int *)platform_cell_taken(
+        chunks * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok = ok && MAX_TREE_CHECK(resident->host_chunks != NULL, &resident->host_chunks, error, ENGINE_ERROR_RESOURCE) &&
          max_tree_cell_taken((void **)&resident->packed, (unsigned long long)words * sizeof(unsigned long long), error);
     for (unsigned int body_at = 0u; (resident->retaining_frames != 0) && (body_at < 2u); body_at += 1u)

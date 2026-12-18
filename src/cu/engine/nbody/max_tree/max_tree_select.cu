@@ -147,10 +147,12 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
                                (unsigned int)voxels, device_admits);
         ok = MAX_TREE_STATUS_CHECK(!platform_device_waited(), device_admits, error);
     }
-    unsigned int *const admits = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(voxels * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
-    unsigned int *const offsets = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(voxels * sizeof(unsigned int)), (unsigned int)platform_place_g_engine_owner, 0);
+    unsigned int *const admits =
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const offsets =
+        (unsigned int *)platform_cell_taken((unsigned long long)(voxels * sizeof(unsigned int)),
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && MAX_TREE_CHECK(admits != NULL, &admits, error, ENGINE_ERROR_RESOURCE) &&
          MAX_TREE_CHECK(offsets != NULL, &offsets, error, ENGINE_ERROR_RESOURCE);
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(admits, device_admits, lanes * sizeof(unsigned int)), admits,
@@ -172,7 +174,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     }
     unsigned int *const counts = (unsigned int *)platform_cell_taken(
         (unsigned long long)((size_t)blocks * MAX_TREE_BUCKETS * sizeof(unsigned int)),
-        (unsigned int)platform_place_g_engine_owner, 0);
+        (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && MAX_TREE_CHECK(counts != NULL, &counts, error, ENGINE_ERROR_RESOURCE);
     for (unsigned int at = 0u; (ok != 0) && (at < MAX_TREE_KEY_BYTES); at += 1u)
     {
@@ -208,7 +210,7 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
     }
     unsigned int *const theirs =
         (unsigned int *)platform_cell_taken((unsigned long long)(((size_t)selected_count + 1u) * sizeof(unsigned int)),
-                                            (unsigned int)platform_place_g_engine_owner, 0);
+                                            (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && MAX_TREE_CHECK(theirs != NULL, &theirs, error, ENGINE_ERROR_RESOURCE);
     ok = ok && MAX_TREE_CHECK(tessera_job_crossed_out(theirs, device_order,
                                                       (unsigned long long)selected_count * sizeof(unsigned int)),
