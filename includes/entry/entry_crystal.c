@@ -166,9 +166,11 @@ int entry_crystal_loaded(const char *crystal, EngineStream *head, unsigned short
                               ENGINE_ERROR_REQUEST) &&
                  (krep_construction_read(construction, file.leaves, &read_side, error) != 0)));
     const unsigned long long lanes = ok ? entry_lanes(file.extent) : 0ULL;
-    unsigned short *const rebuilt = ok ? (unsigned short *)platform_cell_taken((size_t)lanes * sizeof(unsigned short),
-                                                                               platform_place_g_program_owner, 0)
-                                       : NULL;
+    // the caller takes the lanes and gives them back before its call returns: a cell of the temporary tier
+    unsigned short *const rebuilt =
+        ok ? (unsigned short *)platform_cell_taken((size_t)lanes * sizeof(unsigned short),
+                                                   platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
     ok = ok && ENGINE_CHECK(rebuilt != NULL, &rebuilt, error, ENGINE_ERROR_RESOURCE) &&
          entry_crystal_verify(&file, (side != NULL) ? &read_side : NULL, &seal, NULL, rebuilt, record, error);
     // the release takes the stream's offsets and bytes and sets them to NULL, and so the head keeps the words alone
@@ -222,8 +224,11 @@ int entry_view_opened(const char *crystal, EngineView *view, EngineSampleRecord 
     view->element_type = (EngineElementType)KREP_PARENT_ELEMENT_TYPE(head.parent.element);
     view->count = ok ? (entry_lanes(head.extent) / entry_parent_planes(head.parent.element)) : 0ULL;
     const unsigned long long bytes = view->count * view->element_bytes;
-    view->elements =
-        ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0) : NULL;
+    // The view keeps its elements from its open to engine_view_release, across the calls of its reader. No call holds
+    // that life, and so they go on the persistent tier
+    view->elements = ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
+                                                               PLATFORM_TIER_PERSISTENT)
+                        : NULL;
     ok = ok && ENGINE_CHECK(view->elements != NULL, &view->elements, error, ENGINE_ERROR_RESOURCE) &&
          entry_parent_elements(lanes, &head, view->elements, bytes, error);
     platform_cell_released(lanes, platform_place_g_program_owner);
@@ -328,17 +333,21 @@ static int entry_shard_listed(const char *shard, EntryParentFile each, void *con
     unsigned int parent = 0u;
     int ok = (krep_shard_indexed(shard, &parent, NULL, 0ULL, &count, error) != 0) &&
              ENGINE_CHECK(count >= 1ULL, &count, error, ENGINE_ERROR_LOGIC);
-    KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared((size_t)count, sizeof(KrepShardPart),
-                                                                             platform_place_g_program_owner, 0)
-                                    : NULL;
+    // the parts and the construction set end with this call: cells of the temporary tier
+    KrepShardPart *const parts =
+        ok ? (KrepShardPart *)platform_cell_cleared((size_t)count, sizeof(KrepShardPart),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
     unsigned long long indexed = 0ULL;
     ok = ok && ENGINE_CHECK(parts != NULL, &parts, error, ENGINE_ERROR_RESOURCE) &&
          (krep_shard_indexed(shard, NULL, parts, count, &indexed, error) != 0) &&
          ENGINE_CHECK((indexed == count) && (parts[count - 1ULL].kind == KSH_PART_CONSTRUCTION), &indexed, error,
                       ENGINE_ERROR_LOGIC);
     const unsigned long long set_count = ok ? parts[count - 1ULL].count : 0ULL;
-    unsigned char *const set_bytes =
-        ok ? (unsigned char *)platform_cell_taken((size_t)set_count + 1u, platform_place_g_program_owner, 0) : NULL;
+    unsigned char *const set_bytes = ok ? (unsigned char *)platform_cell_taken((size_t)set_count + 1u,
+                                                                               platform_place_g_program_owner,
+                                                                               PLATFORM_TIER_TEMPORARY)
+                                        : NULL;
     KrepFileRead set = {set_bytes, set_count, 0ULL, 0};
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
@@ -727,8 +736,11 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
     written->basis = basis;
     ok = ok && entry_seal_make(host_lanes, written, side, &seal, error);
     const unsigned long long bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
-    unsigned char *const cell =
-        ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0) : NULL;
+    // the crystal's bytes end with this call: a cell of the temporary tier
+    unsigned char *const cell = ok ? (unsigned char *)platform_cell_taken((size_t)bytes + 1u,
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_TEMPORARY)
+                                   : NULL;
     ok = ok && ENGINE_CHECK(cell != NULL, &cell, error, ENGINE_ERROR_RESOURCE);
     VerbaLinea line = mmgr_line_over((char *)cell, (size_t)bytes + 1u);
     ok = ok && krep_crystal_put(&line, written, &seal, writer->base, error) &&
@@ -797,8 +809,9 @@ static int entry_shard_handed(const EngineStream *written, unsigned short *rebui
     const unsigned long long lanes = entry_lanes(written->extent);
     const unsigned long long count = lanes / entry_parent_planes(written->parent.element);
     const unsigned long long element_bytes = count * KREP_PARENT_ELEMENT_BYTES(written->parent.element);
-    unsigned char *const elements =
-        (unsigned char *)platform_cell_taken((size_t)element_bytes + 1u, platform_place_g_program_owner, 0);
+    // the elements end with this call: a cell of the temporary tier
+    unsigned char *const elements = (unsigned char *)platform_cell_taken(
+        (size_t)element_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // A zarr image is one channel of its array, and the writer places each chunk by its record. Its elements are thus
     // those of the array with a c axis 1 long, as the parent's shape gives them for one channel
     EngineStream image = *written;
@@ -1062,8 +1075,10 @@ static int entry_batch_sealed(const EntryCrystalIngest *ingest, const EngineSide
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = written->extent, .bytes = sizeof(extent));
     int ok = entry_seal_make(tile->host_lanes, written, side, &tile->seal, error);
     tile->bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
-    tile->crystal =
-        ok ? (unsigned char *)platform_cell_taken((size_t)tile->bytes + 1u, platform_place_g_program_owner, 0) : NULL;
+    // the tile holds its crystal until its batch drops it, inside the ingest's call: a cell of the temporary tier
+    tile->crystal = ok ? (unsigned char *)platform_cell_taken((size_t)tile->bytes + 1u, platform_place_g_program_owner,
+                                                              PLATFORM_TIER_TEMPORARY)
+                       : NULL;
     ok = ok && ENGINE_CHECK(tile->crystal != NULL, &tile->crystal, error, ENGINE_ERROR_RESOURCE);
     VerbaLinea line = mmgr_line_over((char *)tile->crystal, (size_t)tile->bytes + 1u);
     ok = ok && krep_crystal_put(&line, written, &tile->seal, writer->base, error) &&
@@ -1245,12 +1260,14 @@ static int entry_fits_shard_side(const EntryCrystalIngest *ingest, unsigned long
     FitsImagesRequest images = {ingest->source, entry_ingest_tools(), NULL, 0ULL, images_count, error};
     int ok = ENGINE_CHECK(fits_images(&images) == 0L, ingest->source, error, ENGINE_ERROR_REQUEST);
     const size_t image_cells = (size_t)*images_count + 1u;
+    // the caller gives the places back before its ingest returns, and the sides end with this call: cells of the
+    // temporary tier
     *places = ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),
-                                                               platform_place_g_program_owner, 0)
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                  : NULL;
     unsigned long long *const sides =
         ok ? (unsigned long long *)platform_cell_cleared(image_cells, sizeof(unsigned long long),
-                                                         platform_place_g_program_owner, 0)
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     ok = ok && ENGINE_CHECK((*places != NULL) && (sides != NULL), places, error, ENGINE_ERROR_RESOURCE);
     images.places = *places;
@@ -1289,8 +1306,11 @@ static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSide
     const size_t cells = (size_t)count + 1u;
     // the construction set follows the crystals, a part of its own as the .kcs file beside a crystal is
     const unsigned long long construction = ok ? krep_construction_bytes(side) : 0ULL;
-    unsigned char *const set =
-        ok ? (unsigned char *)platform_cell_taken((size_t)construction + 1u, platform_place_g_program_owner, 0) : NULL;
+    // the set, the index read back and each part's bytes end with this call: cells of the temporary tier
+    unsigned char *const set = ok ? (unsigned char *)platform_cell_taken((size_t)construction + 1u,
+                                                                         platform_place_g_program_owner,
+                                                                         PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
     ok = ok && ENGINE_CHECK(set != NULL, &set, error, ENGINE_ERROR_RESOURCE);
     VerbaLinea line = mmgr_line_over((char *)set, (size_t)construction + 1u);
     ok = ok && krep_construction_put(&line, side, error) &&
@@ -1309,9 +1329,10 @@ static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSide
     // The shard read back from its file must hold each part's kind, bytes and CRC-32 as the ingest checked them. Each
     // part comes from the disk alone, and the check holds one part at a time
     unsigned long long back = 0ULL;
-    KrepShardPart *const got =
-        ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart), platform_place_g_program_owner, 0)
-           : NULL;
+    KrepShardPart *const got = ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart),
+                                                                           platform_place_g_program_owner,
+                                                                           PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
     ok = ok && ENGINE_CHECK(got != NULL, &got, error, ENGINE_ERROR_RESOURCE) &&
          (krep_shard_indexed(ingest->crystal, NULL, got, cells, &back, error) != 0) &&
          ENGINE_CHECK(back == (count + 1ULL), &back, error, ENGINE_ERROR_LOGIC);
@@ -1320,9 +1341,10 @@ static int entry_shard_closed(const EntryCrystalIngest *ingest, const EngineSide
         const unsigned long long kind = (part < count) ? KSH_PART_CRYSTAL : KSH_PART_CONSTRUCTION;
         ok = ENGINE_CHECK((got[part].kind == kind) && (got[part].count == part_bytes[part]), &got[part], error,
                           ENGINE_ERROR_LOGIC);
-        unsigned char *const bytes =
-            ok ? (unsigned char *)platform_cell_taken((size_t)got[part].count + 1u, platform_place_g_program_owner, 0)
-               : NULL;
+        unsigned char *const bytes = ok ? (unsigned char *)platform_cell_taken((size_t)got[part].count + 1u,
+                                                                               platform_place_g_program_owner,
+                                                                               PLATFORM_TIER_TEMPORARY)
+                                        : NULL;
         ok = ok && ENGINE_CHECK(bytes != NULL, &bytes, error, ENGINE_ERROR_RESOURCE) &&
              (krep_shard_part_read(ingest->crystal, &got[part], bytes, error) != 0) &&
              ENGINE_CHECK(zip_crc32(bytes, got[part].count) == part_crc[part], &got[part], error, ENGINE_ERROR_LOGIC);
@@ -1360,16 +1382,19 @@ static int entry_zarr_shard_ingest(const EntryCrystalIngest *ingest)
     record->source_read = ok ? 1ULL : 0ULL;
     const unsigned long long count = store.images;
     const size_t cells = (size_t)count + 1u;
+    // each part's bytes, CRC-32 and root end with this call: cells of the temporary tier
     unsigned long long *const part_bytes =
         ok ? (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                         platform_place_g_program_owner, 0)
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    unsigned long long *const part_crc = ok ? (unsigned long long *)platform_cell_cleared(
-                                                  cells, sizeof(unsigned long long), platform_place_g_program_owner, 0)
-                                            : NULL;
-    EngineSignum *const roots =
-        ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner, 0)
+    unsigned long long *const part_crc =
+        ok ? (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
+    EngineSignum *const roots = ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum),
+                                                                           platform_place_g_program_owner,
+                                                                           PLATFORM_TIER_TEMPORARY)
+                                   : NULL;
     ok = ok && ENGINE_CHECK((part_bytes != NULL) && (part_crc != NULL) && (roots != NULL), &part_bytes, error,
                             ENGINE_ERROR_RESOURCE);
     EntryShardWriter writer;
@@ -1452,16 +1477,19 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
         count += entry_leaf_crystals(parent, &side, leaf);
     }
     const size_t cells = (size_t)count + 1u;
+    // each part's bytes, CRC-32 and root end with this call: cells of the temporary tier
     unsigned long long *const part_bytes =
         ok ? (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                         platform_place_g_program_owner, 0)
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
-    unsigned long long *const part_crc = ok ? (unsigned long long *)platform_cell_cleared(
-                                                  cells, sizeof(unsigned long long), platform_place_g_program_owner, 0)
-                                            : NULL;
-    EngineSignum *const roots =
-        ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner, 0)
+    unsigned long long *const part_crc =
+        ok ? (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
+    EngineSignum *const roots = ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum),
+                                                                           platform_place_g_program_owner,
+                                                                           PLATFORM_TIER_TEMPORARY)
+                                   : NULL;
     ok = ok && ENGINE_CHECK((part_bytes != NULL) && (part_crc != NULL) && (roots != NULL), &part_bytes, error,
                             ENGINE_ERROR_RESOURCE);
     // the writer takes each image's or tile's elements as its crystal checks, and the parent's CRC-32 with them
@@ -1533,8 +1561,9 @@ static int entry_shard_loaded(const char *shard, const KrepShardPart *part, cons
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &file, .bytes = sizeof(file), .val = 0);
     EngineSeal seal;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seal, .bytes = sizeof(seal), .val = 0);
-    unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((size_t)part->count + 1u, platform_place_g_program_owner, 0);
+    // the part's bytes end with this call: a cell of the temporary tier
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken(
+        (size_t)part->count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     KrepFileRead crystal = {bytes, part->count, 0ULL, 0};
     // the parse copies what it keeps, and so the part's bytes go back at once
     int ok = ENGINE_CHECK(bytes != NULL, &bytes, error, ENGINE_ERROR_RESOURCE) &&
@@ -1573,8 +1602,9 @@ static int entry_load_begun(const char *shard, const KrepShardPart *part, const 
                             const EntryShardWriter *writer, EntryBatchTile *tile, EngineSampleRecord *record,
                             EngineError *error)
 {
-    unsigned char *const bytes =
-        (unsigned char *)platform_cell_taken((size_t)part->count + 1u, platform_place_g_program_owner, 0);
+    // the part's bytes end with this call: a cell of the temporary tier
+    unsigned char *const bytes = (unsigned char *)platform_cell_taken(
+        (size_t)part->count + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     KrepFileRead crystal = {bytes, part->count, 0ULL, 0};
     // the parse copies what it keeps, and so the part's bytes go back at once
     int ok = ENGINE_CHECK(bytes != NULL, &bytes, error, ENGINE_ERROR_RESOURCE) &&
@@ -1863,8 +1893,10 @@ static int entry_zarr_shard_filed(const char *shard, const KrepShardPart *parts,
 {
     EntryZarrFolder store = {{folder, error, heard, 0ULL}, side, NULL};
     const int to_file = folder != NULL;
+    // the marks of the files written end with this call: a cell of the temporary tier
     store.written = to_file ? (unsigned char *)platform_cell_cleared((size_t)side->leaves + 1u, sizeof(unsigned char),
-                                                                     platform_place_g_program_owner, 0)
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY)
                             : NULL;
     EntryShardWriter writer;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &writer, .bytes = sizeof(writer), .val = 0);
@@ -1914,11 +1946,14 @@ int entry_shard_filed(const char *shard, const char *folder, const EntryFileHear
     int ok = (krep_shard_indexed(shard, &parent, NULL, 0ULL, &count, error) != 0) &&
              ENGINE_CHECK(count >= 1ULL, &count, error, ENGINE_ERROR_LOGIC);
     const size_t cells = (size_t)count + 1u;
-    KrepShardPart *const parts =
-        ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart), platform_place_g_program_owner, 0)
-           : NULL;
+    // the parts, the roots and the construction set end with this call: cells of the temporary tier
+    KrepShardPart *const parts = ok ? (KrepShardPart *)platform_cell_cleared(cells, sizeof(KrepShardPart),
+                                                                             platform_place_g_program_owner,
+                                                                             PLATFORM_TIER_TEMPORARY)
+                                    : NULL;
     EngineSignum *const roots =
-        ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner, 0)
+        ok ? (EngineSignum *)platform_cell_cleared(cells, sizeof(EngineSignum), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY)
            : NULL;
     unsigned long long indexed = 0ULL;
     ok = ok && ENGINE_CHECK((parts != NULL) && (roots != NULL), &parts, error, ENGINE_ERROR_RESOURCE) &&
@@ -1934,7 +1969,8 @@ int entry_shard_filed(const char *shard, const char *folder, const EntryFileHear
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
     unsigned char *const set_bytes =
-        ok ? (unsigned char *)platform_cell_taken((size_t)parts[images].count + 1u, platform_place_g_program_owner, 0)
+        ok ? (unsigned char *)platform_cell_taken((size_t)parts[images].count + 1u, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_TEMPORARY)
            : NULL;
     KrepFileRead set = {set_bytes, ok ? parts[images].count : 0ULL, 0ULL, 0};
     unsigned long long leaves = 0ULL;

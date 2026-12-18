@@ -69,8 +69,11 @@ int zip_archive_index(ZipArchive *archive, EngineError *error)
     {
         return 0;
     }
-    unsigned long long *const entry_at = platform_cell_taken(
-        (size_t)(archive->entries + 1ULL) * sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    // The cache of the archive keeps its index with its directory across calls, and no call holds that life. The
+    // index thus goes on the persistent tier
+    unsigned long long *const entry_at =
+        platform_cell_taken((size_t)(archive->entries + 1ULL) * sizeof(unsigned long long),
+                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!ZIP_CHECK(entry_at != NULL, &archive->entries, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -91,7 +94,7 @@ int zip_archive_index(ZipArchive *archive, EngineError *error)
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room = platform_cell_taken((unsigned long long)((size_t)archive->entries) *
                                                         (unsigned long long)(sizeof(unsigned long long)),
-                                                    platform_place_g_program_owner, 1);
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = entry_at, .bytes = sizeof(unsigned long long),
                          .scratch = sort_room, .count = (size_t)archive->entries, .order = zip_order_entries);
         platform_cell_released(sort_room, platform_place_g_program_owner);
@@ -275,7 +278,7 @@ long long zip_member_read(const EngineIngestTools *tools, const char *path, cons
         return ZIP_ERROR;
     }
     unsigned char *const packed =
-        platform_cell_taken((size_t)entry->compressed + 1u, platform_place_g_program_owner, 0);
+        platform_cell_taken((size_t)entry->compressed + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int ok = ZIP_CHECK(packed != NULL, entry, error, ENGINE_ERROR_RESOURCE) &&
                    ZIP_IO(zip_fetch(tools, path, data_start, entry->compressed, packed), packed, error) &&
                    zip_member_unpack(tools, packed, entry, out, error);
@@ -316,7 +319,9 @@ int zip_span_read(const EngineIngestTools *tools, const char *path, const ZipArc
     {
         return 0;
     }
-    span->bytes = (unsigned char *)platform_cell_taken((size_t)(end - begin) + 1u, platform_place_g_program_owner, 0);
+    // the caller gives the span back with zip_span_release before its call returns: a cell of the temporary tier
+    span->bytes = (unsigned char *)platform_cell_taken((size_t)(end - begin) + 1u, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
     if (!ZIP_CHECK(span->bytes != NULL, span, error, ENGINE_ERROR_RESOURCE) ||
         !ZIP_IO(zip_fetch(tools, path, begin, end - begin, span->bytes), span->bytes, error))
     {

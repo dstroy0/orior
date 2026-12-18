@@ -67,7 +67,9 @@ int tiff_reserve(TiffFile *file, unsigned char **buffer, unsigned long long *cap
         return tiff_fail(file, "a buffer larger than this machine can address");
     }
     platform_cell_released(*buffer, platform_place_g_program_owner);
-    *buffer = (unsigned char *)platform_cell_taken((size_t)requested, platform_place_g_program_owner, 0);
+    // the file keeps the buffer until its read ends, within one call: a cell of the temporary tier
+    *buffer = (unsigned char *)platform_cell_taken((size_t)requested, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     *capacity = (*buffer != NULL) ? requested : 0ULL;
     return (*buffer != NULL) ? (file->reason == NULL) : tiff_fail(file, "out of memory");
 }
@@ -358,7 +360,8 @@ static int tiff_ifd_find(TiffFile *file, unsigned long long ifd, const unsigned 
         return tiff_fail(file, "an IFD with no tags, or more tags than any image has");
     }
     unsigned char *const table =
-        (unsigned char *)platform_cell_taken((size_t)(entries * entry_bytes), platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_taken((size_t)(entries * entry_bytes), platform_place_g_program_owner,
+                                             PLATFORM_TIER_TEMPORARY);
     if (table == NULL)
     {
         return tiff_fail(file, "out of memory");

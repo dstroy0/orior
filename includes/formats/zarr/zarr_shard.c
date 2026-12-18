@@ -224,20 +224,29 @@ static int zarr_shard_side_taken(EngineSideBytes *side, unsigned long long leave
 {
     const size_t cells = (size_t)leaves + 1u;
     side->leaves = leaves;
+    // the side is a local of the ingest, which gives it back before its call returns: cells of the temporary tier
     side->pixel_at = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                 platform_place_g_program_owner, 0);
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
     side->pixel_stored = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     side->byte_start = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     side->name_start = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     side->member_crc = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     side->member_bytes = (unsigned long long *)platform_cell_cleared(cells, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner, 0);
-    side->names = (char *)platform_cell_taken((size_t)names + 1u, platform_place_g_program_owner, 0);
-    side->bytes = (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
+    side->names =
+        (char *)platform_cell_taken((size_t)names + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->bytes = (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
     return (side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
            (side->name_start != NULL) && (side->member_crc != NULL) && (side->member_bytes != NULL) &&
            (side->names != NULL) && (side->bytes != NULL);
@@ -338,13 +347,17 @@ long zarr_shard_side(const ZarrShardRequest *request)
     // the second pass fills the names that the first one counted
     const unsigned long long files = ok ? walk->files : 0ULL;
     const unsigned long long name_bytes = ok ? walk->name_bytes : 0ULL;
-    char *const names =
-        ok ? (char *)platform_cell_taken((size_t)name_bytes + 1u, platform_place_g_program_owner, 0) : NULL;
+    // the names, their order and the merge end with this call: cells of the temporary tier
+    char *const names = ok ? (char *)platform_cell_taken((size_t)name_bytes + 1u, platform_place_g_program_owner,
+                                                         PLATFORM_TIER_TEMPORARY)
+                           : NULL;
     const char **const sorted = ok ? (const char **)platform_cell_cleared((size_t)files + 1u, sizeof(const char *),
-                                                                          platform_place_g_program_owner, 0)
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_TEMPORARY)
                                    : NULL;
     const char **const merged = ok ? (const char **)platform_cell_cleared((size_t)files + 1u, sizeof(const char *),
-                                                                          platform_place_g_program_owner, 0)
+                                                                          platform_place_g_program_owner,
+                                                                          PLATFORM_TIER_TEMPORARY)
                                    : NULL;
     ok =
         ok && ZARR_CHECK((names != NULL) && (sorted != NULL) && (merged != NULL), &names, error, ENGINE_ERROR_RESOURCE);
@@ -363,11 +376,7 @@ long zarr_shard_side(const ZarrShardRequest *request)
     for (unsigned long long file = 0ULL; ok && (file < files); file += 1ULL)
     {
         sorted[file] = &names[at];
-        while (names[at] != '\0')
-        {
-            at += 1ULL;
-        }
-        at += 1ULL;
+        at += EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = &names[at], .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1ULL;
     }
     // The system lists a folder in an order of its own. The bytes of the names give one order on every system. Each
     // system then writes the same shard of a store

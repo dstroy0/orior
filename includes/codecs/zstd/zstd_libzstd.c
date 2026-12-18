@@ -629,19 +629,24 @@ static void zstd_libzstd_released(ZstdLibzstdFrame *f)
 static int zstd_libzstd_begun(ZstdLibzstdFrame *f)
 {
     f->sequence_room = (f->block_size / 4ULL) + 1ULL;
+    // the frame's tables end with the encode that begins them: cells of the temporary tier
     f->hash_long = (unsigned int *)platform_cell_cleared(1ULL << f->hash_log, sizeof(unsigned int),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     f->hash_small = (unsigned int *)platform_cell_cleared(1ULL << f->chain_log, sizeof(unsigned int),
-                                                          platform_place_g_program_owner, 0);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     f->sequences = (ZstdLibzstdSequence *)platform_cell_taken(f->sequence_room * sizeof(ZstdLibzstdSequence),
-                                                              platform_place_g_program_owner, 0);
-    f->literals = (unsigned char *)platform_cell_taken(f->block_size, platform_place_g_program_owner, 0);
-    f->codes = (unsigned char *)platform_cell_taken(3ULL * f->sequence_room, platform_place_g_program_owner, 0);
-    f->block = (unsigned char *)platform_cell_taken(ZSTD_LIBZSTD_BLOCK_ROOM, platform_place_g_program_owner, 0);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    f->literals =
+        (unsigned char *)platform_cell_taken(f->block_size, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    f->codes = (unsigned char *)platform_cell_taken(3ULL * f->sequence_room, platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
+    f->block = (unsigned char *)platform_cell_taken(ZSTD_LIBZSTD_BLOCK_ROOM, platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
     f->previous = (ZstdLibzstdBlockState *)platform_cell_cleared(1u, sizeof(ZstdLibzstdBlockState),
-                                                                 platform_place_g_program_owner, 0);
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
     f->next = (ZstdLibzstdBlockState *)platform_cell_cleared(1u, sizeof(ZstdLibzstdBlockState),
-                                                             platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((f->hash_long == NULL) || (f->hash_small == NULL) || (f->sequences == NULL) || (f->literals == NULL) ||
         (f->codes == NULL) || (f->block == NULL) || (f->previous == NULL) || (f->next == NULL))
     {

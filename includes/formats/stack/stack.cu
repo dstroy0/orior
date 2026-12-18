@@ -15,8 +15,9 @@ extern "C" int stack_upload(const char *path, unsigned long long extent[4], unsi
         extent[axis] = header[axis];
     }
     const size_t lanes = (size_t)(extent[0] * extent[1] * extent[2] * extent[3]);
-    unsigned short *const volume =
-        (unsigned short *)platform_cell_taken((lanes + 1u) * sizeof(unsigned short), platform_place_g_program_owner, 0);
+    // the volume ends with this call, once it crosses into the device: a cell of the temporary tier
+    unsigned short *const volume = (unsigned short *)platform_cell_taken(
+        (lanes + 1u) * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     *device_lanes = NULL;
     const int ok = (stack != NULL) && (volume != NULL) &&
                    (platform_file_read_items(volume, sizeof(unsigned short), lanes, stack) == lanes) &&

@@ -155,7 +155,9 @@ char *tiff_description(TiffFile *file, const TiffEntry *entry)
         tiff_fail(file, "an ImageDescription longer than the file");
         return NULL;
     }
-    char *const text = (char *)platform_cell_taken((size_t)(entry->count + 1ULL), platform_place_g_program_owner, 0);
+    // the caller gives the text back before its call returns: a cell of the temporary tier
+    char *const text = (char *)platform_cell_taken((size_t)(entry->count + 1ULL), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     if (text == NULL)
     {
         tiff_fail(file, "out of memory");

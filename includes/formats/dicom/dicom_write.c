@@ -81,10 +81,13 @@ static int dicom_frame_written(const DicomSlice *head, const unsigned char *part
         region += length + ((fragment != 0ULL) ? 8ULL : 0ULL);
     }
     const unsigned long long element_bytes = pixel_bytes / word_bytes;
-    unsigned char *const words =
-        (unsigned char *)platform_cell_taken((size_t)pixel_bytes + 1u, platform_place_g_program_owner, 0);
-    unsigned char *const stream =
-        (unsigned char *)platform_cell_taken((size_t)stream_bytes + 1u, platform_place_g_program_owner, 0);
+    // the words and the stream end with this call: cells of the temporary tier
+    unsigned char *const words = (unsigned char *)platform_cell_taken((size_t)pixel_bytes + 1u,
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
+    unsigned char *const stream = (unsigned char *)platform_cell_taken((size_t)stream_bytes + 1u,
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
     int ok = DICOM_CHECK((words != NULL) && (stream != NULL), part, error, ENGINE_ERROR_RESOURCE) &&
              DICOM_CHECK(region <= room, part, error, ENGINE_ERROR_REQUEST);
     if (ok)

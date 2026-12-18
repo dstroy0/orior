@@ -39,12 +39,13 @@ static int dicom_open(const EngineIngestTools *tools, const char *path, const ch
         dicom_resident_release();
         return 0;
     }
+    // the resident's names live as long as the resident, across the describe and the read: the persistent tier
     resident->path = (char *)platform_cell_taken(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
-        platform_place_g_program_owner, 0);
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     resident->member = (char *)platform_cell_taken(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = member, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
-        platform_place_g_program_owner, 0);
+        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!DICOM_CHECK((resident->path != NULL) && (resident->member != NULL), resident, error, ENGINE_ERROR_RESOURCE))
     {
         dicom_resident_release();
@@ -107,8 +108,9 @@ int dicom_zip_has_member(const EngineIngestTools *tools, const char *path, const
         {
             continue;
         }
-        unsigned char *const member_bytes =
-            (unsigned char *)platform_cell_taken((size_t)entry.uncompressed + 1u, platform_place_g_program_owner, 0);
+        // the member's bytes end with this pass of the loop: a cell of the temporary tier
+        unsigned char *const member_bytes = (unsigned char *)platform_cell_taken(
+            (size_t)entry.uncompressed + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         const int read = (member_bytes != NULL) && (zip_member_read(tools, path, archive, &entry, member_bytes,
                                                                     entry.uncompressed, &probe) != ZIP_ERROR);
         const int preamble_valid = read && (entry.uncompressed >= (DICOM_PREAMBLE + 4ULL)) &&
@@ -242,14 +244,17 @@ static int dicom_frame_decoded(DicomSlice *slice, unsigned char *pixels, EngineE
 {
     const unsigned long long slice_bytes = slice->pixel_bytes;
     const unsigned int word_bytes = slice->bits_allocated / 8u;
-    unsigned char *const stream =
-        (unsigned char *)platform_cell_taken((size_t)slice->stream_bytes + 1u, platform_place_g_program_owner, 0);
-    unsigned char *const narrow =
-        (unsigned char *)platform_cell_taken((size_t)slice_bytes + 1u, platform_place_g_program_owner, 0);
-    // a recipe holds the stream's bytes outside its segments, and its exceptions. Twice the stream and a page give
-    // the record room for any stream of a frame
+    // the stream and the narrow words end with this call: cells of the temporary tier
+    unsigned char *const stream = (unsigned char *)platform_cell_taken(
+        (size_t)slice->stream_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const narrow = (unsigned char *)platform_cell_taken((size_t)slice_bytes + 1u,
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY);
+    // A recipe holds the stream's bytes outside its segments, and its exceptions. Twice the stream and a page give the
+    // record room for any stream of a frame. The slice keeps it as long as the resident: the persistent tier
     const unsigned long long recipe_capacity = (2ULL * slice->stream_bytes) + 4096ULL;
-    slice->recipe = (unsigned char *)platform_cell_taken((size_t)recipe_capacity, platform_place_g_program_owner, 0);
+    slice->recipe = (unsigned char *)platform_cell_taken((size_t)recipe_capacity, platform_place_g_program_owner,
+                                                         PLATFORM_TIER_PERSISTENT);
     int ok = DICOM_CHECK((stream != NULL) && (narrow != NULL) && (slice->recipe != NULL), slice, error,
                          ENGINE_ERROR_RESOURCE);
     if (ok)
@@ -310,20 +315,35 @@ static int dicom_side_fill(EngineSideBytes *side, EngineError *error)
         named += slice->name_length;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = side, .bytes = sizeof(*side), .val = 0);
-    side->pixel_at = (unsigned long long *)platform_cell_cleared(
-        (size_t)resident->count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->pixel_stored = (unsigned long long *)platform_cell_cleared(
-        (size_t)resident->count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->byte_start = (unsigned long long *)platform_cell_cleared(
-        (size_t)resident->count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->bytes = (unsigned char *)platform_cell_taken((size_t)byte_total + 1u, platform_place_g_program_owner, 0);
-    side->name_start = (unsigned long long *)platform_cell_cleared(
-        (size_t)resident->count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->names = (char *)platform_cell_taken((size_t)named + 1u, platform_place_g_program_owner, 0);
-    side->member_crc = (unsigned long long *)platform_cell_cleared(
-        (size_t)resident->count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    side->member_bytes = (unsigned long long *)platform_cell_cleared(
-        (size_t)resident->count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    // the ingest that asks for the side gives it back before its call returns: cells of the temporary tier
+    side->pixel_at = (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u,
+                                                                 sizeof(unsigned long long),
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
+    side->pixel_stored = (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u,
+                                                                     sizeof(unsigned long long),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
+    side->byte_start = (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u,
+                                                                   sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
+    side->bytes = (unsigned char *)platform_cell_taken((size_t)byte_total + 1u, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
+    side->name_start = (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u,
+                                                                   sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
+    side->names =
+        (char *)platform_cell_taken((size_t)named + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->member_crc = (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u,
+                                                                   sizeof(unsigned long long),
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
+    side->member_bytes = (unsigned long long *)platform_cell_cleared((size_t)resident->count + 1u,
+                                                                     sizeof(unsigned long long),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     if (!DICOM_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
                          (side->bytes != NULL) && (side->name_start != NULL) && (side->names != NULL) &&
                          (side->member_crc != NULL) && (side->member_bytes != NULL),

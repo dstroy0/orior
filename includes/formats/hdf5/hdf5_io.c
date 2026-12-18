@@ -249,7 +249,9 @@ unsigned char *hdf5_load(Hdf5File *file, unsigned long long address, unsigned lo
         (void)hdf5_error(file, "a structure that lies past the end of the file");
         return NULL;
     }
-    unsigned char *const buffer = (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, 0);
+    // the caller gives the structure back before its call returns: a cell of the temporary tier
+    unsigned char *const buffer =
+        (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (buffer == NULL)
     {
         (void)hdf5_error(file, "no memory for a structure");

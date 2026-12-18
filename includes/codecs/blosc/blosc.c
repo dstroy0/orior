@@ -310,8 +310,10 @@ long long blosc_decode(const BloscDecodeRequest *request)
     }
     const unsigned int both_shuffles = BLOSC_FLAG_SHUFFLE | BLOSC_FLAG_BIT_SHUFFLE;
     const int shuffled = (flags & both_shuffles) != 0u;
-    unsigned char *const scratch =
-        shuffled ? (unsigned char *)platform_cell_taken((size_t)block_bytes, platform_place_g_program_owner, 0) : NULL;
+    unsigned char *const scratch = shuffled ? (unsigned char *)platform_cell_taken((size_t)block_bytes,
+                                                                                   platform_place_g_program_owner,
+                                                                                   PLATFORM_TIER_TEMPORARY)
+                                            : NULL;
     if (shuffled && (scratch == NULL))
     {
         return ENGINE_BYTES_ERROR;
@@ -514,12 +516,15 @@ long long blosc_parse(const BloscParseRequest *request)
              blosc_recorded(request, &at, chunk + BLOSC_HEADER_BYTES, head.streams_from - BLOSC_HEADER_BYTES);
     // a stream decoded and coded again by the fast compressor, to hold against the chunk's own
     const int tried = !copied && (request->acceleration != 0u);
-    unsigned char *const plain =
-        tried ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes + 1u, platform_place_g_program_owner, 0)
-              : NULL;
-    unsigned char *const again =
-        tried ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes + 1u, platform_place_g_program_owner, 0)
-              : NULL;
+    // the plain block and its code again end with this call: cells of the temporary tier
+    unsigned char *const plain = tried ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes + 1u,
+                                                                              platform_place_g_program_owner,
+                                                                              PLATFORM_TIER_TEMPORARY)
+                                       : NULL;
+    unsigned char *const again = tried ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes + 1u,
+                                                                              platform_place_g_program_owner,
+                                                                              PLATFORM_TIER_TEMPORARY)
+                                       : NULL;
     ok = ok && (!tried || ((plain != NULL) && (again != NULL)));
     unsigned long long covered = 0ULL;
     for (unsigned long long block = 0ULL; ok && (block < head.block_count); block += 1ULL)
@@ -610,8 +615,10 @@ long long blosc_replay(const BloscReplayRequest *request)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out + BLOSC_HEADER_BYTES, .src = record + BLOSC_HEADER_BYTES,
                    .bytes = (size_t)(at - BLOSC_HEADER_BYTES));
     }
-    unsigned char *const shuffled =
-        ok ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes, platform_place_g_program_owner, 0) : NULL;
+    unsigned char *const shuffled = ok ? (unsigned char *)platform_cell_taken((size_t)head.block_bytes,
+                                                                              platform_place_g_program_owner,
+                                                                              PLATFORM_TIER_TEMPORARY)
+                                       : NULL;
     ok = ok && (shuffled != NULL);
     for (unsigned long long block = 0ULL; ok && (block < head.block_count); block += 1ULL)
     {

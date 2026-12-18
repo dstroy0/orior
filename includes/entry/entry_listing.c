@@ -169,7 +169,8 @@ static long long entry_geff_array(const char *root, const char *leaf, unsigned l
     }
     *rows = layout.extent.sizes[0];
     unsigned char *const out =
-        (unsigned char *)platform_cell_taken((size_t)(elements * 8ULL) + 8u, platform_place_g_program_owner, 0);
+        (unsigned char *)platform_cell_taken((size_t)(elements * 8ULL) + 8u, platform_place_g_program_owner,
+                                             PLATFORM_TIER_TEMPORARY);
     ZarrReadRequest read;
     read.root = array_root;
     read.layout = &layout;
@@ -210,12 +211,13 @@ long engine_geff_read(const char *path, EngineGeff *geff)
         ok = (entry_geff_array(path, PLACES[axis], 1ULL, &rows, &places[axis]) >= 0LL) && (rows == geff->nodes);
     }
     ok = ok && (entry_geff_array(path, "edges/ids", 2ULL, &geff->edges, &edges) >= 0LL);
+    // the caller gives the graph back with engine_geff_release before its call returns: cells of the temporary tier
     geff->node_identity =
         ok ? (unsigned long long *)platform_cell_taken((size_t)(geff->nodes + 1ULL) * sizeof(unsigned long long),
-                                                       platform_place_g_program_owner, 0)
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     geff->node_place = ok ? (long long *)platform_cell_taken((size_t)(geff->nodes + 1ULL) * 4u * sizeof(long long),
-                                                             platform_place_g_program_owner, 0)
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                           : NULL;
     ok = ok && (geff->node_identity != NULL) && (geff->node_place != NULL);
     for (unsigned long long node = 0ULL; ok && (node < geff->nodes); node += 1ULL)

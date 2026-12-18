@@ -461,8 +461,10 @@ int program_main(int argc, char **argv)
         s_schemas[language] = generator->schema();
         form_total += s_schemas[language]->form_count;
     }
-    const char **const keys = (const char **)platform_cell_cleared(
-        (form_total != 0ULL) ? form_total : 1ULL, sizeof(const char *), platform_place_g_program_owner, 0);
+    // the keys, the pairs and the lines end with this run: cells of the temporary tier
+    const char **const keys =
+        (const char **)platform_cell_cleared((form_total != 0ULL) ? form_total : 1ULL, sizeof(const char *),
+                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (keys == NULL)
     {
         return 1;
@@ -501,7 +503,8 @@ int program_main(int argc, char **argv)
     }
     // the pairs whose sameness the text leaves open, a cell of the run of every relation of every language
     KlqPair *const pairs = (KlqPair *)platform_cell_cleared((relation_total != 0ULL) ? relation_total : 1ULL,
-                                                            sizeof(KlqPair), platform_place_g_program_owner, 0);
+                                                            sizeof(KlqPair), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_TEMPORARY);
     unsigned int pair_count = 0u;
     unsigned int unkeyed = 0u;
     for (unsigned int language = 0u; (pairs != NULL) && (language < languages); language += 1u)
@@ -541,7 +544,7 @@ int program_main(int argc, char **argv)
     // a file read whole is at max what a size_t counts, and a line of it is at least its newline
     const size_t bridge_length = (bridge_found != 0) ? (size_t)bridge_size : 0u;
     KlqLine *const lines = (KlqLine *)platform_cell_cleared((unsigned long long)bridge_length + 1ULL, sizeof(KlqLine),
-                                                            platform_place_g_program_owner, 0);
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int line_count = 0u;
     if (lines != NULL)
     {

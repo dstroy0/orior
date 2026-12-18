@@ -408,9 +408,12 @@ long engine_source_prefetch(const char *source, const char *sample, EngineError 
         end = (past > end) ? past : end;
     }
     end = (end < archive->file_bytes) ? end : archive->file_bytes;
-    at->bytes = (end > begin)
-                    ? (unsigned char *)platform_cell_taken((size_t)(end - begin), platform_place_g_program_owner, 0)
-                    : NULL;
+    // The table of spans keeps the bytes across reads until the close of the platform, and no call holds that life.
+    // The bytes thus go on the persistent tier
+    at->bytes = (end > begin) ? (unsigned char *)platform_cell_taken((size_t)(end - begin),
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_PERSISTENT)
+                              : NULL;
     if (!ENGINE_CHECK(at->bytes != NULL, &at->bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return ENGINE_ERROR;
@@ -499,7 +502,9 @@ static int entry_file_read_all(const char *path, char **bytes, size_t *length)
     {
         return 0;
     }
-    char *const text = (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0);
+    // the call that reads the JSON gives the text back before it returns: a cell of the temporary tier
+    char *const text =
+        (char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     EngineFileRange range;
     range.path = path;
     range.offset = 0ULL;
@@ -524,8 +529,8 @@ int entry_json_load(const char *path, EntryJson *json)
         return 0;
     }
     const unsigned int capacity = (unsigned int)(json->length / 2u) + 4u;
-    json->tokens =
-        (CfgJsonToken *)platform_cell_taken((size_t)capacity * sizeof(CfgJsonToken), platform_place_g_program_owner, 0);
+    json->tokens = (CfgJsonToken *)platform_cell_taken((size_t)capacity * sizeof(CfgJsonToken),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     CfgJsonParse parse;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &parse, .bytes = sizeof(parse), .val = 0);
     const int ok = (json->tokens != NULL) &&

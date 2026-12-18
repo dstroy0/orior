@@ -165,14 +165,19 @@ int deflate_lengths(const unsigned long long *frequency, unsigned int count, uns
         return 1;
     }
     const unsigned int capacity = limit * 2u * used;
-    DeflateNode *const nodes = (DeflateNode *)platform_cell_taken((unsigned long long)(sizeof(DeflateNode) * capacity),
-                                                                  (unsigned int)platform_place_g_program_owner, 0);
-    unsigned int *const leaves = (unsigned int *)platform_cell_taken((unsigned long long)(sizeof(unsigned int) * used),
-                                                                     (unsigned int)platform_place_g_program_owner, 0);
-    unsigned int *const list = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(sizeof(unsigned int) * 2u * used), (unsigned int)platform_place_g_program_owner, 0);
-    unsigned int *const next = (unsigned int *)platform_cell_taken(
-        (unsigned long long)(sizeof(unsigned int) * 2u * used), (unsigned int)platform_place_g_program_owner, 0);
+    // the nodes, the leaves, the list and the links end with this call: cells of the temporary tier
+    DeflateNode *const nodes =
+        (DeflateNode *)platform_cell_taken((unsigned long long)(sizeof(DeflateNode) * capacity),
+                                           (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const leaves =
+        (unsigned int *)platform_cell_taken((unsigned long long)(sizeof(unsigned int) * used),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const list =
+        (unsigned int *)platform_cell_taken((unsigned long long)(sizeof(unsigned int) * 2u * used),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const next =
+        (unsigned int *)platform_cell_taken((unsigned long long)(sizeof(unsigned int) * 2u * used),
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((nodes == NULL) || (leaves == NULL) || (list == NULL) || (next == NULL))
     {
         platform_cell_released(nodes, (unsigned int)platform_place_g_program_owner);

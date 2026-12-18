@@ -211,9 +211,13 @@ int hdf5_chunk_place(Hdf5Gather *gather, const unsigned long long *origin, unsig
         return hdf5_error(file, "a chunk that lies past the end of the file");
     }
     const size_t capacity = (((size_t)stored > gather->chunk_bytes) ? (size_t)stored : gather->chunk_bytes) + 64u;
-    unsigned char *data = (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, 0);
+    // the chunk and its spare end with this call: cells of the temporary tier
+    unsigned char *data =
+        (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned char *spare =
-        filtered ? (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, 0) : NULL;
+        filtered
+            ? (unsigned char *)platform_cell_taken(capacity, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     int ok = (data != NULL) && (!filtered || (spare != NULL));
     ok = ok ? hdf5_fetch(file, address, stored, data) : hdf5_error(file, "no memory for a chunk");
     size_t length = (size_t)stored;

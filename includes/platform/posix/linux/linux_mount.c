@@ -158,10 +158,13 @@ static int mount_tree_made(MountCtx *ctx)
         }
         names += 1ULL;
     }
-    ctx->nodes =
-        (MountNode *)platform_cell_cleared((size_t)names + 1u, sizeof(MountNode), platform_place_g_program_owner, 0);
-    ctx->opened = (unsigned long long *)platform_cell_cleared(
-        (size_t)mount->file_count + 1u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    // the serve of the mount gives the tree back before its call returns: cells of the temporary tier
+    ctx->nodes = (MountNode *)platform_cell_cleared((size_t)names + 1u, sizeof(MountNode),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    ctx->opened = (unsigned long long *)platform_cell_cleared((size_t)mount->file_count + 1u,
+                                                              sizeof(unsigned long long),
+                                                              platform_place_g_program_owner,
+                                                              PLATFORM_TIER_TEMPORARY);
     if ((ctx->nodes == NULL) || (ctx->opened == NULL))
     {
         return mount_failed(ctx, "the pool could not hold the tree of ", "the mount");
@@ -628,11 +631,13 @@ int platform_mount_served(PlatformMount *mount, const char *folder, VerbaLinea *
     ctx.user = kernel_getuid();
     // Explicit cast reads the number of the group, which getgid answers and which no error makes negative
     ctx.group = (unsigned int)linux_call0(LINUX_CALL_GETGID);
-    ctx.request = (unsigned char *)platform_cell_taken(MOUNT_REQUEST_MAX, platform_place_g_program_owner, 0);
+    // the request, the reply and the waits end with this serve: cells of the temporary tier
+    ctx.request = (unsigned char *)platform_cell_taken(MOUNT_REQUEST_MAX, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
     ctx.reply = (unsigned char *)platform_cell_taken(sizeof(struct fuse_out_header) + MOUNT_READ_MAX,
-                                                     platform_place_g_program_owner, 0);
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ctx.waiting = (MountWaiting *)platform_cell_cleared(PLATFORM_MOUNT_WAITING, sizeof(MountWaiting),
-                                                        platform_place_g_program_owner, 0);
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int wake = kernel_eventfd(0u, KERNEL_EFD_CLOEXEC);
     int held = -1;
     PlatformProgram helper;

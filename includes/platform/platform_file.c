@@ -41,8 +41,10 @@ static int platform_file_passed(void *context, const char *bytes, size_t size)
 // `binary` is 1. The answer is NULL where the pool cannot meet the cell, and the handle stays open then
 static PlatformFile *platform_file_over(unsigned long long handle, int type, int binary)
 {
-    PlatformFile *const file =
-        (PlatformFile *)platform_cell_taken(sizeof(PlatformFile), (unsigned int)platform_place_g_program_owner, 0);
+    // A file stays open across its holder's calls until platform_file_close, as a log does for a whole run. The file
+    // thus goes on the persistent tier
+    PlatformFile *const file = (PlatformFile *)platform_cell_taken(
+        sizeof(PlatformFile), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (file == NULL)
     {
         return NULL;

@@ -1208,8 +1208,9 @@ static void deflate_zlib_released(DeflateZlibState *s)
 // The state for `recipe`, as zlib's deflateInit2 and deflateReset set it, or NULL
 static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
 {
-    DeflateZlibState *const s =
-        (DeflateZlibState *)platform_cell_cleared(1u, sizeof(DeflateZlibState), platform_place_g_program_owner, 0);
+    // the state and its tables end with the encode that begins them: cells of the temporary tier
+    DeflateZlibState *const s = (DeflateZlibState *)platform_cell_cleared(
+        1u, sizeof(DeflateZlibState), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (s == NULL)
     {
         return NULL;
@@ -1225,12 +1226,14 @@ static DeflateZlibState *deflate_zlib_begun(const DeflateZlibRecipe *recipe)
     s->window_size = 2ULL * s->w_size;
     const unsigned int lit_bufsize = 1u << (recipe->memory_level + 6u);
     s->sym_end = (lit_bufsize - 1u) * 3u;
-    s->window = (unsigned char *)platform_cell_cleared((size_t)s->window_size, 1u, platform_place_g_program_owner, 0);
-    s->prev =
-        (unsigned short *)platform_cell_cleared(s->w_size, sizeof(unsigned short), platform_place_g_program_owner, 0);
+    s->window = (unsigned char *)platform_cell_cleared((size_t)s->window_size, 1u, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
+    s->prev = (unsigned short *)platform_cell_cleared(s->w_size, sizeof(unsigned short),
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     s->head = (unsigned short *)platform_cell_cleared(s->hash_size, sizeof(unsigned short),
-                                                      platform_place_g_program_owner, 0);
-    s->sym_buf = (unsigned char *)platform_cell_taken((size_t)lit_bufsize * 3u, platform_place_g_program_owner, 0);
+                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    s->sym_buf = (unsigned char *)platform_cell_taken((size_t)lit_bufsize * 3u, platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY);
     if ((s->window == NULL) || (s->prev == NULL) || (s->head == NULL) || (s->sym_buf == NULL))
     {
         deflate_zlib_released(s);

@@ -632,8 +632,8 @@ long tiff_shard_side(const TiffShardRequest *request)
         const unsigned long long chunks = planes * first->chunks_across * first->chunks_down;
         const unsigned long long element_bytes = first->element_bytes;
         const unsigned long long record_bytes = TIFF_GRID_HEAD + (chunks * (1ULL + element_bytes));
-        record =
-            (unsigned char *)platform_cell_cleared((size_t)record_bytes + 1u, 1u, platform_place_g_program_owner, 0);
+        record = (unsigned char *)platform_cell_cleared((size_t)record_bytes + 1u, 1u, platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
         if (record == NULL)
         {
             tiff_fail(file, "out of memory");
@@ -892,10 +892,12 @@ static int tiff_writer_grid(TiffShardWriter *writer, const TiffRecord *record)
         return tiff_fail(file, "the grid's record does not match the file's pages");
     }
     const unsigned long long tiles = tiles_y * tiles_x;
-    state->tile_kinds =
-        (unsigned char *)platform_cell_cleared((size_t)tiles + 1u, 1u, platform_place_g_program_owner, 0);
+    // the ingest gives the state back before its call returns: cells of the temporary tier
+    state->tile_kinds = (unsigned char *)platform_cell_cleared((size_t)tiles + 1u, 1u, platform_place_g_program_owner,
+                                                               PLATFORM_TIER_TEMPORARY);
     state->tile_values = (unsigned char *)platform_cell_cleared((size_t)(tiles * record->element_bytes) + 1u, 1u,
-                                                                platform_place_g_program_owner, 0);
+                                                                platform_place_g_program_owner,
+                                                                PLATFORM_TIER_TEMPORARY);
     if ((state->tile_kinds == NULL) || (state->tile_values == NULL))
     {
         return tiff_fail(file, "out of memory");
@@ -923,9 +925,11 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
     EMBED_CALL(memor.set, MemoriaCfg, .dst = writer, .bytes = sizeof(*writer), .val = 0);
     TiffRecord record;
     const unsigned int read = (side != NULL) && (side->leaves == 1ULL) && tiff_record_read(side, 0ULL, &record);
-    TiffShardState *const state =
-        read ? (TiffShardState *)platform_cell_cleared(1u, sizeof(TiffShardState), platform_place_g_program_owner, 0)
-             : NULL;
+    // the ingest begins and ends the writer within its call: a cell of the temporary tier
+    TiffShardState *const state = read ? (TiffShardState *)platform_cell_cleared(1u, sizeof(TiffShardState),
+                                                                                 platform_place_g_program_owner,
+                                                                                 PLATFORM_TIER_TEMPORARY)
+                                       : NULL;
     if (!TIFF_CHECK(state != NULL, side, error, read ? ENGINE_ERROR_RESOURCE : ENGINE_ERROR_REQUEST))
     {
         return -1L;
@@ -959,9 +963,10 @@ long tiff_shard_begun(TiffShardWriter *writer, const EngineSideBytes *side, Tiff
         // A piece for each hole, which the tiles and then the derived pages write in turn, and each array chunk's part
         const unsigned long long chunks = record.chunks;
         state->pieces = (TiffPiece *)platform_cell_cleared((size_t)state->hole_count + 1u, sizeof(TiffPiece),
-                                                           platform_place_g_program_owner, 0);
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         state->part_at = (unsigned long long *)platform_cell_cleared((size_t)chunks + 1u, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
         if ((file->reason == NULL) && ((state->pieces == NULL) || (state->part_at == NULL)))
         {
             tiff_fail(file, "out of memory");
@@ -1363,7 +1368,7 @@ long long tiff_shard_ended(TiffShardWriter *writer, EngineError *error)
     TiffPiece *const merge =
         (file->reason == NULL)
             ? (TiffPiece *)platform_cell_taken((size_t)(state->piece_count + 1ULL) * sizeof(TiffPiece),
-                                               platform_place_g_program_owner, 0)
+                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
             : NULL;
     if ((file->reason == NULL) && (merge == NULL))
     {

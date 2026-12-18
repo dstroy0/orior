@@ -514,20 +514,29 @@ static int krep_members_read(KrepFileRead *read, const unsigned long long head[K
     const unsigned long long names = head[KREP_CONSTRUCTION_NAMES_BYTES];
     const unsigned long long bytes = head[KREP_CONSTRUCTION_SIDE_BYTES];
     side->leaves = head[KREP_CONSTRUCTION_LEAVES];
+    // the side is a local of the ingest, which gives it back before its call returns: cells of the temporary tier
     side->pixel_at = (unsigned long long *)platform_cell_cleared(leaves + 1u, sizeof(unsigned long long),
-                                                                 platform_place_g_program_owner, 0);
+                                                                 platform_place_g_program_owner,
+                                                                 PLATFORM_TIER_TEMPORARY);
     side->pixel_stored = (unsigned long long *)platform_cell_cleared(leaves + 1u, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
     side->byte_start = (unsigned long long *)platform_cell_cleared(leaves + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     side->name_start = (unsigned long long *)platform_cell_cleared(leaves + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     side->member_crc = (unsigned long long *)platform_cell_cleared(leaves + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     side->member_bytes = (unsigned long long *)platform_cell_cleared(leaves + 1u, sizeof(unsigned long long),
-                                                                     platform_place_g_program_owner, 0);
-    side->names = (char *)platform_cell_taken((size_t)names + 1u, platform_place_g_program_owner, 0);
-    side->bytes = (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner, 0);
+                                                                     platform_place_g_program_owner,
+                                                                     PLATFORM_TIER_TEMPORARY);
+    side->names =
+        (char *)platform_cell_taken((size_t)names + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    side->bytes = (unsigned char *)platform_cell_taken((size_t)bytes + 1u, platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
     return KREP_CHECK((side->pixel_at != NULL) && (side->pixel_stored != NULL) && (side->byte_start != NULL) &&
                           (side->name_start != NULL) && (side->member_crc != NULL) && (side->member_bytes != NULL) &&
                           (side->names != NULL) && (side->bytes != NULL),

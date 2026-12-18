@@ -783,12 +783,13 @@ int entry_zarr_store(const char *root, const char *axes, EntryZarrStore *store, 
     const unsigned int count = (ok && walk->coded) ? walk->count : 0u;
     if (count != 0u)
     {
-        store->arrays =
-            (ZarrShardArray *)platform_cell_cleared(count, sizeof(ZarrShardArray), platform_place_g_program_owner, 0);
-        store->layouts =
-            (ZarrLayout *)platform_cell_cleared(count, sizeof(ZarrLayout), platform_place_g_program_owner, 0);
+        // the caller gives the store back before its call returns: cells of the temporary tier
+        store->arrays = (ZarrShardArray *)platform_cell_cleared(
+            count, sizeof(ZarrShardArray), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        store->layouts = (ZarrLayout *)platform_cell_cleared(count, sizeof(ZarrLayout), platform_place_g_program_owner,
+                                                             PLATFORM_TIER_TEMPORARY);
         store->paths = (char *)platform_cell_cleared((size_t)count * ENTRY_PATH_CAPACITY, sizeof(char),
-                                                     platform_place_g_program_owner, 0);
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         ok = ENGINE_CHECK((store->arrays != NULL) && (store->layouts != NULL) && (store->paths != NULL), store, error,
                           ENGINE_ERROR_RESOURCE);
         walk->count = 0u;

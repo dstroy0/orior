@@ -436,8 +436,10 @@ int kqr_opened(KqrRecord *record, const char *member)
 {
     kqr_free(record);
     krep_open(&record->file, KQR_TYPE);
+    // A record keeps its table of queries across the calls that add and find them, until kqr_free. A static record
+    // of a merge holds it for the whole run, so the table goes on the persistent tier
     record->order = (KqrQueryPlace *)platform_cell_taken((size_t)KQR_QUERIES_MAX * sizeof(KqrQueryPlace),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     kqr_queries_forgotten(record);
     record->open = (record->order != NULL);
     const unsigned long long named =

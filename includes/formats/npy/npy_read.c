@@ -60,7 +60,8 @@ static unsigned int npy_layout(const NpySource *source, NpyLayout *layout)
     {
         return 0u;
     }
-    unsigned char *const header = platform_cell_taken((size_t)header_length + 1u, platform_place_g_program_owner, 0);
+    unsigned char *const header =
+        platform_cell_taken((size_t)header_length + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (header == NULL)
     {
         return 0u;
@@ -101,7 +102,8 @@ static unsigned int npy_zip_open(const EngineIngestTools *tools, const char *pat
     }
     unsigned char *const unpacked =
         npy_fits_memory(entry->uncompressed + 1ULL)
-            ? platform_cell_taken((size_t)entry->uncompressed + 1u, platform_place_g_program_owner, 0)
+            ? platform_cell_taken((size_t)entry->uncompressed + 1u, platform_place_g_program_owner,
+                                  PLATFORM_TIER_TEMPORARY)
             : NULL;
     if (!NPY_CHECK(unpacked != NULL, entry, error, ENGINE_ERROR_RESOURCE))
     {
@@ -325,7 +327,8 @@ static unsigned int npy_fortran_copy(const NpySource *source, const NpyLayout *l
         (run < NPY_FORTRAN_BLOCK) ? (1ULL + ((NPY_FORTRAN_BLOCK - run) / column_bytes)) : 1ULL;
     const unsigned long long group = (range < columns) ? range : columns;
     unsigned char *const block =
-        platform_cell_taken((size_t)(((group - 1ULL) * column_bytes) + run), platform_place_g_program_owner, 0);
+        platform_cell_taken((size_t)(((group - 1ULL) * column_bytes) + run), platform_place_g_program_owner,
+                            PLATFORM_TIER_TEMPORARY);
     if (block == NULL)
     {
         return 0u;

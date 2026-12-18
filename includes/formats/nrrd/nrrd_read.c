@@ -238,8 +238,9 @@ static char *nrrd_join(const char *header_path, NrrdSpan name)
                                                    .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
     const char *const last = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
     const size_t directory_length = (last != NULL) ? ((size_t)(last - header_path) + 1u) : 0u;
-    char *const joined =
-        platform_cell_taken(directory_length + (size_t)name.length + 1u, platform_place_g_program_owner, 0);
+    // the describe or the read that asks for the path gives it back before its call returns: the temporary tier
+    char *const joined = platform_cell_taken(directory_length + (size_t)name.length + 1u,
+                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (joined == NULL)
     {
         return NULL;
@@ -356,7 +357,8 @@ static unsigned int nrrd_layout(const char *path, const char *member, const Engi
     {
         header_bytes = (header_bytes < file_bytes) ? header_bytes : file_bytes;
         platform_cell_released(header, platform_place_g_program_owner);
-        header = platform_cell_taken((size_t)header_bytes + 1u, platform_place_g_program_owner, 0);
+        header =
+            platform_cell_taken((size_t)header_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (header == NULL)
         {
             return 0u;
@@ -418,8 +420,11 @@ static unsigned int nrrd_inflate(const EngineIngestTools *tools, const char *dat
     {
         return 0u;
     }
-    unsigned char *const packed = platform_cell_taken((size_t)compressed, platform_place_g_program_owner, 0);
-    unsigned char *const unpacked = platform_cell_taken((size_t)expected, platform_place_g_program_owner, 0);
+    // the packed and the unpacked bytes end with this call: cells of the temporary tier
+    unsigned char *const packed =
+        platform_cell_taken((size_t)compressed, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const unpacked =
+        platform_cell_taken((size_t)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
         (packed != NULL) && (unpacked != NULL) && nrrd_fetch(tools, data_path, layout->data_offset, compressed, packed);
     if (ok)

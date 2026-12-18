@@ -178,8 +178,10 @@ int tessera_peer_user(const TesseraPeerLink *link, char tag[TESSERA_PEER_USER_TA
 
 int tessera_peer_reading_begun(TesseraPeerLink *link)
 {
+    // The link keeps its read across the calls of the serve until the link ends, and no call holds that life. The
+    // read thus goes on the persistent tier
     TesseraServeReading *const reading = (TesseraServeReading *)platform_cell_cleared(
-        1u, sizeof(TesseraServeReading), platform_place_g_program_owner, 0);
+        1u, sizeof(TesseraServeReading), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (reading == NULL)
     {
         return 0;

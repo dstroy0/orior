@@ -31,9 +31,11 @@ static Hdf5Walk hdf5_object_layout(Hdf5File *file, Hdf5Object *object, Hdf5Curso
             return hdf5_walk_error(file, "a malformed compact layout message");
         }
         object->data_bytes = size;
-        object->compact = (size > 0ULL)
-                              ? (unsigned char *)platform_cell_taken((size_t)size, platform_place_g_program_owner, 0)
-                              : NULL;
+        // the describe or the read gives the object back before its call returns: a cell of the temporary tier
+        object->compact = (size > 0ULL) ? (unsigned char *)platform_cell_taken((size_t)size,
+                                                                               platform_place_g_program_owner,
+                                                                               PLATFORM_TIER_TEMPORARY)
+                                        : NULL;
         if ((size > 0ULL) && (object->compact == NULL))
         {
             return hdf5_walk_error(file, "no memory for compact data");

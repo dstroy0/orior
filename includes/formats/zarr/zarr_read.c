@@ -18,10 +18,12 @@ static int zarr_shard_index(ZarrWalk *walk, const char *path, long long file_byt
     {
         return 0;
     }
-    unsigned char *const raw =
-        (unsigned char *)platform_cell_taken((size_t)index_bytes, platform_place_g_program_owner, 0);
-    unsigned long long *const index = (unsigned long long *)platform_cell_taken(
-        (size_t)(entries * 2ULL * sizeof(unsigned long long)), platform_place_g_program_owner, 0);
+    // the raw index ends with this call, and the read gives the index back before its call returns
+    unsigned char *const raw = (unsigned char *)platform_cell_taken((size_t)index_bytes, platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY);
+    unsigned long long *const index =
+        (unsigned long long *)platform_cell_taken((size_t)(entries * 2ULL * sizeof(unsigned long long)),
+                                                  platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned long long at =
         (layout->index_at_start != 0u) ? 0ULL : ((unsigned long long)file_bytes - index_bytes);
     int ok = (raw != NULL) && (index != NULL) &&
@@ -241,7 +243,8 @@ long long zarr_read(const ZarrReadRequest *request)
     {
         return ZARR_ERROR;
     }
-    walk.chunk = (unsigned char *)platform_cell_taken((size_t)leaf_bytes, platform_place_g_program_owner, 0);
+    walk.chunk = (unsigned char *)platform_cell_taken((size_t)leaf_bytes, platform_place_g_program_owner,
+                                                      PLATFORM_TIER_TEMPORARY);
     walk.chunk_capacity = leaf_bytes;
     if (walk.chunk == NULL)
     {

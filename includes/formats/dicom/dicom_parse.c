@@ -398,14 +398,18 @@ int dicom_gather(const EngineIngestTools *tools, const char *path, const ZipArch
                  unsigned long long count, EngineError *error)
 {
     DicomResident *const resident = &g_dicom_resident;
-    resident->slices =
-        (DicomSlice *)platform_cell_cleared((size_t)count + 1u, sizeof(DicomSlice), platform_place_g_program_owner, 0);
+    // The describe keeps the resident for the read of the same series after it, across both calls. No call holds that
+    // life, and so the resident goes on the persistent tier. The entries and the errors end with this call: cells of
+    // the temporary tier
+    resident->slices = (DicomSlice *)platform_cell_cleared((size_t)count + 1u, sizeof(DicomSlice),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     resident->order = (unsigned long long *)platform_cell_cleared((size_t)count + 1u, sizeof(unsigned long long),
-                                                                  platform_place_g_program_owner, 0);
-    ZipEntry *const entries =
-        (ZipEntry *)platform_cell_cleared((size_t)count + 1u, sizeof(ZipEntry), platform_place_g_program_owner, 0);
-    EngineError *const errors = (EngineError *)platform_cell_cleared((size_t)count + 1u, sizeof(EngineError),
-                                                                     platform_place_g_program_owner, 0);
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT);
+    ZipEntry *const entries = (ZipEntry *)platform_cell_cleared(
+        (size_t)count + 1u, sizeof(ZipEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    EngineError *const errors = (EngineError *)platform_cell_cleared(
+        (size_t)count + 1u, sizeof(EngineError), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!DICOM_CHECK((resident->slices != NULL) && (resident->order != NULL) && (entries != NULL) && (errors != NULL),
                      &resident->slices, error, ENGINE_ERROR_RESOURCE))
     {
@@ -440,9 +444,10 @@ int dicom_gather(const EngineIngestTools *tools, const char *path, const ZipArch
         {
             continue;
         }
-        slice->member =
-            (unsigned char *)platform_cell_taken((size_t)entry.uncompressed + 1u, platform_place_g_program_owner, 0);
-        slice->name = (char *)platform_cell_taken((size_t)entry.name_length + 1u, platform_place_g_program_owner, 0);
+        slice->member = (unsigned char *)platform_cell_taken(
+            (size_t)entry.uncompressed + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+        slice->name = (char *)platform_cell_taken((size_t)entry.name_length + 1u, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_PERSISTENT);
         entries[resident->count] = entry;
         resident->count += 1ULL;
         ok = DICOM_CHECK((slice->member != NULL) && (slice->name != NULL), &entry, error, ENGINE_ERROR_RESOURCE);
@@ -487,9 +492,13 @@ int dicom_gather_file(const EngineIngestTools *tools, const char *path, EngineEr
     // the name starts after the path's last slash or backslash
     const size_t name_at =
         length - EMBED_CALL(cellul.span_not_last, CatenaFinitaCfg, .src = path, .cap = length, .other = "/\\");
-    resident->slices = (DicomSlice *)platform_cell_cleared(2u, sizeof(DicomSlice), platform_place_g_program_owner, 0);
-    resident->order =
-        (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    // The describe keeps the resident for the read of the same file after it, across both calls. No call holds that
+    // life, and so the resident goes on the persistent tier
+    resident->slices = (DicomSlice *)platform_cell_cleared(2u, sizeof(DicomSlice), platform_place_g_program_owner,
+                                                           PLATFORM_TIER_PERSISTENT);
+    resident->order = (unsigned long long *)platform_cell_cleared(2u, sizeof(unsigned long long),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT);
     int ok = DICOM_CHECK(size >= (long long)(DICOM_PREAMBLE + 4ULL), path, error, ENGINE_ERROR_REQUEST) &&
              DICOM_CHECK((resident->slices != NULL) && (resident->order != NULL), &resident->slices, error,
                          ENGINE_ERROR_RESOURCE);
@@ -499,8 +508,10 @@ int dicom_gather_file(const EngineIngestTools *tools, const char *path, EngineEr
         resident->count = 1ULL;
         slice->member_bytes = (unsigned long long)size;
         slice->name_length = (unsigned long long)(length - name_at);
-        slice->member = (unsigned char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner, 0);
-        slice->name = (char *)platform_cell_taken((size_t)slice->name_length + 1u, platform_place_g_program_owner, 0);
+        slice->member = (unsigned char *)platform_cell_taken((size_t)size + 1u, platform_place_g_program_owner,
+                                                             PLATFORM_TIER_PERSISTENT);
+        slice->name = (char *)platform_cell_taken((size_t)slice->name_length + 1u, platform_place_g_program_owner,
+                                                  PLATFORM_TIER_PERSISTENT);
         ok = DICOM_CHECK((slice->member != NULL) && (slice->name != NULL), slice, error, ENGINE_ERROR_RESOURCE);
     }
     if (ok)
@@ -573,7 +584,7 @@ int dicom_sort(EngineError *error)
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room = platform_cell_taken((unsigned long long)((size_t)resident->count) *
                                                         (unsigned long long)(sizeof(unsigned long long)),
-                                                    platform_place_g_program_owner, 1);
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = resident->order, .bytes = sizeof(unsigned long long),
                          .scratch = sort_room, .count = (size_t)resident->count, .order = dicom_order_slices);
         platform_cell_released(sort_room, platform_place_g_program_owner);

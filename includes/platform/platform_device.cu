@@ -910,7 +910,10 @@ static int platform_device_probed(void)
         // the record of the note of the device comes past the probe
         const unsigned long long stage_bytes =
             PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote);
-        s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner, 0);
+        // The device keeps its staging region until the platform closes, and no call holds that life. The region
+        // thus goes on the persistent tier
+        s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner,
+                                           PLATFORM_TIER_PERSISTENT);
         // Explicit casts take the address of the cell as a word, and the word of the first page in it as an address
         const embed_word page = ((embed_word)s_stage_cell + (embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u)) &
                                 ~(embed_word)(PLATFORM_DEVICE_PAGE_BYTES - 1u);

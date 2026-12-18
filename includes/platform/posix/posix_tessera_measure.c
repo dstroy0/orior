@@ -55,8 +55,10 @@ static unsigned long long tessera_started(unsigned long long pid)
 
 TesseraProcess *tessera_process_open(unsigned long long pid)
 {
-    TesseraProcess *const process =
-        (TesseraProcess *)platform_cell_cleared(1u, sizeof(TesseraProcess), platform_place_g_program_owner, 0);
+    // The daemon watches a process across many calls until tessera_process_release, and no call holds that life. The
+    // record thus goes on the persistent tier
+    TesseraProcess *const process = (TesseraProcess *)platform_cell_cleared(
+        1u, sizeof(TesseraProcess), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (process == NULL)
     {
         return NULL;

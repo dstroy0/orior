@@ -364,8 +364,10 @@ int decimal_double_expand(const DecimalDoubleRequest *request)
         return 0;
     }
     // the code above bounded the capacity below SIZE_MAX over the limb size. It narrows to size_t exactly
+    // the limbs end with this call: a cell of the temporary tier
     DecimalDoubleWork work = {.limb = (embed_u32 *)platform_cell_taken((size_t)capacity_limbs * sizeof(embed_u32),
-                                                                       platform_place_g_program_owner, 0),
+                                                                       platform_place_g_program_owner,
+                                                                       PLATFORM_TIER_TEMPORARY),
                               .capacity = (size_t)capacity_limbs,
                               .used = 0u};
     if (!DECIMAL_DOUBLE_CHECK(work.limb != NULL, &work, error, ENGINE_ERROR_RESOURCE))

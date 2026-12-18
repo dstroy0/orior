@@ -318,21 +318,23 @@ long long deflate_raw_encode(const EngineBytesRequest *request)
     DeflateMatcher matcher;
     matcher.in = request->in;
     matcher.in_bytes = in_bytes;
-    matcher.heads = (unsigned long long *)platform_cell_cleared((size_t)slots, sizeof(unsigned long long),
-                                                                platform_place_g_program_owner, 0);
+    // the matcher's tables, the tokens and the trees end with this call: cells of the temporary tier
+    matcher.heads = (unsigned long long *)platform_cell_cleared(
+        (size_t)slots, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     matcher.previous = (unsigned long long *)platform_cell_cleared((size_t)in_bytes + 1u, sizeof(unsigned long long),
-                                                                   platform_place_g_program_owner, 0);
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_TEMPORARY);
     matcher.mask = slots - 1ULL;
     matcher.key_bits = (key_bits == 0u) ? 1u : key_bits;
     DeflateToken *const tokens =
         (DeflateToken *)platform_cell_taken((unsigned long long)(((size_t)in_bytes + 1u) * sizeof(DeflateToken)),
-                                            (unsigned int)platform_place_g_program_owner, 0);
+                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     DeflateTrees *const trees =
         (DeflateTrees *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(DeflateTrees)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     DeflateTrees *const fixed =
         (DeflateTrees *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(DeflateTrees)),
-                                              (unsigned int)platform_place_g_program_owner, 0);
+                                              (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok =
         (matcher.heads != NULL) && (matcher.previous != NULL) && (tokens != NULL) && (trees != NULL) && (fixed != NULL);
     const unsigned long long count = ok ? deflate_parse(&matcher, tokens) : 0ULL;

@@ -196,10 +196,11 @@ static int entry_seal_open(const EngineStream *stream, EngineSeal *seal, EngineE
     EMBED_CALL(memor.set, MemoriaCfg, .dst = seal, .bytes = sizeof(*seal), .val = 0);
     seal->lane_count = obsignatio_host_lanes_nodes(stream->extent);
     seal->chunk_count = stream->chunks;
+    // the ingest gives the seal back before its call returns: cells of the temporary tier
     seal->lane_nodes = (EngineSignum *)platform_cell_cleared((size_t)seal->lane_count + 1u, sizeof(EngineSignum),
-                                                             platform_place_g_program_owner, 0);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     seal->chunk_leaves = (EngineSignum *)platform_cell_cleared((size_t)seal->chunk_count + 1u, sizeof(EngineSignum),
-                                                               platform_place_g_program_owner, 0);
+                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     return ENGINE_CHECK((seal->lane_count != 0ULL) && (seal->lane_nodes != NULL) && (seal->chunk_leaves != NULL), seal,
                         error, ENGINE_ERROR_RESOURCE);
 }

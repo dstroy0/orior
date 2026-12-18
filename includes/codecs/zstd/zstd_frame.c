@@ -292,8 +292,10 @@ long long zstd_decode(const EngineBytesRequest *request)
     {
         return ENGINE_BYTES_ERROR;
     }
-    ZstdDecoder *const decoder = (ZstdDecoder *)platform_cell_taken((unsigned long long)(sizeof(ZstdDecoder)),
-                                                                    (unsigned int)platform_place_g_program_owner, 0);
+    // the decoder ends with this call: a cell of the temporary tier
+    ZstdDecoder *const decoder =
+        (ZstdDecoder *)platform_cell_taken((unsigned long long)(sizeof(ZstdDecoder)),
+                                           (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (decoder == NULL)
     {
         return ENGINE_BYTES_ERROR;

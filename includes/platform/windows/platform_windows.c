@@ -222,7 +222,9 @@ unsigned int platform_processor_cores(unsigned long long *cores, unsigned int ca
     DWORD length = 0u;
     GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &length);
     unsigned char *const bytes =
-        (length != 0u) ? (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, 0) : NULL;
+        (length != 0u)
+            ? (unsigned char *)platform_cell_taken(length, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
     // the call walks the buffer as the records that filled it, each its own Size long
     if ((bytes == NULL) || !GetLogicalProcessorInformationEx(RelationProcessorCore,
                                                              (SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX *)bytes, &length))

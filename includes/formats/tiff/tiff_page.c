@@ -173,8 +173,9 @@ int tiff_page(TiffFile *file, unsigned long long ifd, TiffPage *page)
         return tiff_fail(file, "an IFD with no tags, or more tags than any image has");
     }
     const unsigned long long table_bytes = (entries * entry_bytes) + value_bytes;
-    unsigned char *const table =
-        (unsigned char *)platform_cell_taken((size_t)table_bytes, platform_place_g_program_owner, 0);
+    unsigned char *const table = (unsigned char *)platform_cell_taken((size_t)table_bytes,
+                                                                      platform_place_g_program_owner,
+                                                                      PLATFORM_TIER_TEMPORARY);
     if (table == NULL)
     {
         return tiff_fail(file, "out of memory");
@@ -237,10 +238,11 @@ int tiff_page_chunks(TiffFile *file, const TiffPage *page, unsigned long long **
     {
         return tiff_fail(file, "more strips or tiles than the file has bytes");
     }
+    // the caller gives both tables back before its call returns: cells of the temporary tier
     *offsets = (unsigned long long *)platform_cell_taken((size_t)(chunks * sizeof(unsigned long long)),
-                                                         platform_place_g_program_owner, 0);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     *counts = (unsigned long long *)platform_cell_taken((size_t)(chunks * sizeof(unsigned long long)),
-                                                        platform_place_g_program_owner, 0);
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((*offsets == NULL) || (*counts == NULL))
     {
         tiff_fail(file, "out of memory");

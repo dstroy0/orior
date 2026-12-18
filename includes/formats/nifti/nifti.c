@@ -180,8 +180,12 @@ static unsigned int nifti_open(const EngineIngestTools *tools, const char *path,
     {
         return 0u;
     }
-    unsigned char *const packed = platform_cell_taken((size_t)file_bytes, platform_place_g_program_owner, 0);
-    unsigned char *const unpacked = platform_cell_taken((size_t)expected, platform_place_g_program_owner, 0);
+    // The packed bytes end with this call. The describe or the read gives the unpacked bytes back before its call
+    // returns. Both are cells of the temporary tier
+    unsigned char *const packed =
+        platform_cell_taken((size_t)file_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const unpacked =
+        platform_cell_taken((size_t)expected, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (packed != NULL) && (unpacked != NULL) && nifti_file_fetch(tools, path, 0ULL, file_bytes, packed);
     if (ok)
     {
@@ -319,7 +323,7 @@ static char *nifti_sibling(const char *path, const char *from, const char *to, u
         return NULL;
     }
     const int ends_gzipped = gzipped ? (toggle_gzip == 0u) : (toggle_gzip != 0u);
-    char *const sibling = platform_cell_taken(stem_end + 4u, platform_place_g_program_owner, 0);
+    char *const sibling = platform_cell_taken(stem_end + 4u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (sibling == NULL)
     {
         return NULL;

@@ -53,7 +53,8 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     // a non-negative long long size converts to unsigned long long exactly
     const unsigned long long file_bytes = (unsigned long long)size;
     const unsigned long long tail_bytes = (file_bytes < ZIP_TAIL_CAPACITY) ? file_bytes : ZIP_TAIL_CAPACITY;
-    unsigned char *const tail = platform_cell_taken((size_t)tail_bytes, platform_place_g_program_owner, 0);
+    unsigned char *const tail =
+        platform_cell_taken((size_t)tail_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (!ZIP_CHECK(tail != NULL, &tail_bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
@@ -136,8 +137,10 @@ int zip_archive_open(const EngineIngestTools *tools, const char *path, ZipArchiv
     {
         return 0;
     }
+    // The cache of the archive keeps its directory across the calls that read its members, and no call holds that life.
+    // The directory thus goes on the persistent tier
     unsigned char *const directory =
-        platform_cell_taken((size_t)directory_bytes + 1u, platform_place_g_program_owner, 0);
+        platform_cell_taken((size_t)directory_bytes + 1u, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (!ZIP_CHECK(directory != NULL, &directory_bytes, error, ENGINE_ERROR_RESOURCE))
     {
         return 0;
