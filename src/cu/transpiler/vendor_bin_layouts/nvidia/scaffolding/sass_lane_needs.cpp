@@ -128,7 +128,7 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     }
     *positioned += 1u;
     PlatformArray items;
-    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    platform_array_begun(&items, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int places = 0u;
     SassTarget *const generator = sass_target();
     if ((generator == NULL) || (generator->decided(&loaded.layout, &places, &items) == 0))
@@ -169,9 +169,14 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     const unsigned long long length = (wrote != 0) ? platform_text_size(&text) : 0ULL;
     const char *const lane_text = (length != 0ULL) ? platform_text_bytes(&text) : NULL;
     unsigned int lines = 0u;
-    for (unsigned long long at = 0ULL; (lane_text != NULL) && (at < length); at += 1ULL)
+    // each line's end found by a jump to the next newline, and the count is the jumps that find one
+    const char *line_at = lane_text;
+    while (line_at != NULL)
     {
-        lines += (lane_text[at] == '\n') ? 1u : 0u;
+        const char *const line_end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line_at,
+                                                .cap = (size_t)((lane_text + length) - line_at), .byte = '\n');
+        lines += (line_end != NULL) ? 1u : 0u;
+        line_at = (line_end != NULL) ? (line_end + 1) : NULL;
     }
     unsigned int refused = 0u;
     char first[LANE_FIRST_BYTES] = {0};

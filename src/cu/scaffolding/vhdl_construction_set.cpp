@@ -110,7 +110,7 @@ static void construction_forms(const char *path, PlatformArray *forms)
 {
     platform_array_begun(forms, sizeof(ConstructionForm), platform_place_g_program_owner, 0);
     PlatformText text;
-    platform_text_begun(&text, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(&text, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     PlatformFile *const file = platform_file_open(path, "rb");
     if (file != NULL)
     {
@@ -125,6 +125,19 @@ static void construction_forms(const char *path, PlatformArray *forms)
     }
     const char *const bytes = platform_text_bytes(&text);
     const size_t size = (size_t)platform_text_size(&text);
+    // the lines counted first, the most forms that the file can give, so that the forms take their one cell
+    unsigned long long lines = 0ULL;
+    size_t count_at = 0u;
+    while (count_at < size)
+    {
+        const char *const newline =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &bytes[count_at], .cap = size - count_at, .byte = '\n');
+        // a line ends at or past its start
+        count_at = ((newline != NULL) ? (size_t)(newline - bytes) : size) + 1u;
+        lines += 1ULL;
+    }
+    (void)platform_array_counted(forms, lines);
+    (void)platform_array_counted(forms, 0ULL);
     size_t at = 0u;
     while (at < size)
     {
@@ -351,9 +364,9 @@ static int construction_measure(const Ruleset *rules, const char *package, const
     PlatformText text;
     PlatformText entity;
     PlatformText script;
-    platform_text_begun(&text, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, 0);
-    platform_text_begun(&entity, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, 0);
-    platform_text_begun(&script, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(&text, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&entity, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&script, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int measured = 0;
     int failed = 0;
     // A form's registers are few: the words and wide words they can be bound as are few. A form of 32 parameters, the
@@ -417,16 +430,18 @@ static void construction_noted(const char *what, const char *between, const char
 // The costs and the names of the measured forms as one table, written to `path` as a krep KCS file and read back
 // whole. The names pack eight bytes a word, the least significant first, and zeros pad the last word. 1 where the file
 // read back holds the table, else the file goes
-static int construction_table(const char *path, const PlatformArray *costs, const PlatformText *names_text)
+static int construction_table(const char *path, const PlatformArray *costs, PlatformText *names_text)
 {
-    const char *const names = names_text->cell;
     const unsigned long long name_bytes = platform_text_size(names_text);
+    const char *const names = (name_bytes != 0ULL) ? platform_text_bytes(names_text) : "";
     const unsigned long long name_words = (name_bytes + 7ULL) / 8ULL;
     const unsigned long long word_count = costs->count + name_words;
-    unsigned long long *const words = (unsigned long long *)platform_cell_cleared(
-        (word_count != 0ULL) ? word_count : 1ULL, sizeof(unsigned long long), platform_place_g_program_owner, 0);
-    if (words == NULL)
+    unsigned long long *const words =
+        (unsigned long long *)platform_cell_cleared((word_count != 0ULL) ? word_count : 1ULL, sizeof(unsigned long long),
+                                                    platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((words == NULL) || (names == NULL))
     {
+        platform_cell_released(words, platform_place_g_program_owner);
         return 0;
     }
     if (costs->count != 0ULL)
@@ -527,8 +542,11 @@ int program_main(int argc, char **argv)
     }
     PlatformArray costs;
     platform_array_begun(&costs, sizeof(unsigned long long), platform_place_g_program_owner, 0);
+    // a cost for each form at most, the room taken once before the measures
+    (void)platform_array_counted(&costs, forms.count);
+    (void)platform_array_counted(&costs, 0ULL);
     PlatformText names;
-    platform_text_begun(&names, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, 0);
+    platform_text_begun(&names, CONSTRUCTION_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     unsigned int unmeasured = 0u;
     for (unsigned long long at = 0ULL; at < forms.count; at += 1ULL)
     {

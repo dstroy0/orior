@@ -65,8 +65,10 @@ extern "C"
     {
         const size_t held = (*capacity + 1u) * width * sizeof(unsigned int);
         *capacity += (size_t)(wanted > *capacity) * ((2u * wanted) - *capacity);
-        unsigned int *const grown = (unsigned int *)platform_cell_grown(
-            *words, held, (*capacity + 1u) * width * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        // each caller gives the words back before its call returns: a cell of the temporary tier
+        unsigned int *const grown =
+            (unsigned int *)platform_cell_grown(*words, held, (*capacity + 1u) * width * sizeof(unsigned int),
+                                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         *words = grown ? grown : *words;
         return !!grown;
     }

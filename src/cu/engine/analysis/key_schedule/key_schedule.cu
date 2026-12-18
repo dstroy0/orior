@@ -50,8 +50,29 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = terms, .bytes = (size_t)count * sizeof(DeviceTerm), .val = 0u);
     layout->term_table = terms;
-    PlatformArray weights;
-    platform_array_begun(&weights, sizeof(unsigned int), KEY_SCHEDULE_PLACE, 1);
+    // the weights of every row of every term, counted before the one cell of the layout is taken
+    unsigned long long weight_count = 0ULL;
+    for (unsigned int index = 0u; index < count; index += 1u)
+    {
+        for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
+        {
+            const EngineKeyRow *const row = &key->term[index].row[axis];
+            if (!KEY_SCHEDULE_CHECK((row->taps * row->limbs) < (1ULL << 30u), row, error, ENGINE_ERROR_REQUEST))
+            {
+                key_schedule_release(layout);
+                return KEY_SCHEDULE_ERROR;
+            }
+            weight_count += row->limbs * row->taps;
+        }
+    }
+    layout->weights =
+        (unsigned int *)platform_cell_taken((weight_count + 1ULL) * sizeof(unsigned int), KEY_SCHEDULE_PLACE, 0);
+    if (!KEY_SCHEDULE_CHECK(layout->weights != NULL, layout, error, ENGINE_ERROR_RESOURCE))
+    {
+        key_schedule_release(layout);
+        return KEY_SCHEDULE_ERROR;
+    }
+    unsigned long long weight_at = 0ULL;
     unsigned long long widest = 0ULL;
     unsigned int columns = 0u;
     unsigned int planes = 0u;
@@ -69,12 +90,6 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
             const unsigned int axis = KEY_SCHEDULE_SWEEP_AXES[sweep];
             const EngineKeyRow *const row = &term->row[axis];
             bits += row->growth_bits;
-            if (!KEY_SCHEDULE_CHECK((row->taps * row->limbs) < (1ULL << 30u), row, error, ENGINE_ERROR_REQUEST))
-            {
-                platform_array_ended(&weights);
-                key_schedule_release(layout);
-                return KEY_SCHEDULE_ERROR;
-            }
             DeviceSweep *const out = &device->sweep[sweep];
             out->axis = axis;
             out->taps = (unsigned int)row->taps;
@@ -83,18 +98,11 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
             out->out_limbs = (unsigned int)((bits + 31ULL) / 32ULL);
             out->in_plane = in_plane;
             out->out_plane = ENGINE_FROM_ATOM;
-            out->weights = weights.count;
-            const unsigned long long first = weights.count;
+            out->weights = weight_at;
             const unsigned long long added = row->limbs * row->taps;
-            if (!KEY_SCHEDULE_CHECK(platform_array_counted(&weights, first + added), layout, error,
-                                    ENGINE_ERROR_RESOURCE))
-            {
-                platform_array_ended(&weights);
-                key_schedule_release(layout);
-                return KEY_SCHEDULE_ERROR;
-            }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = platform_array_at(&weights, first), .src = &key->limbs[row->first],
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layout->weights + weight_at, .src = &key->limbs[row->first],
                        .bytes = (size_t)(added * sizeof(unsigned int)));
+            weight_at += added;
             const unsigned int used = out->row_limbs + out->in_limbs + 2u;
             columns = (used > columns) ? used : columns;
             const unsigned long long half = (unsigned long long)(out->taps / 2u);
@@ -109,7 +117,6 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
         }
         if (!KEY_SCHEDULE_CHECK(term->shift <= 0x7FFFFFFFULL, &term->shift, error, ENGINE_ERROR_REQUEST))
         {
-            platform_array_ended(&weights);
             key_schedule_release(layout);
             return KEY_SCHEDULE_ERROR;
         }
@@ -117,22 +124,12 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
         widest = ((bits + term->shift) > widest) ? (bits + term->shift) : widest;
     }
     const unsigned long long lane_bits = widest + key_schedule_count_growth_bits((unsigned long long)count) + 1ULL;
-    layout->weights =
-        (unsigned int *)platform_cell_taken((weights.count + 1ULL) * sizeof(unsigned int), KEY_SCHEDULE_PLACE, 0);
-    if (!KEY_SCHEDULE_CHECK(lane_bits <= 0x7FFFFFFFULL, key, error, ENGINE_ERROR_REQUEST) ||
-        !KEY_SCHEDULE_CHECK(layout->weights != NULL, layout, error, ENGINE_ERROR_RESOURCE))
+    if (!KEY_SCHEDULE_CHECK(lane_bits <= 0x7FFFFFFFULL, key, error, ENGINE_ERROR_REQUEST))
     {
-        platform_array_ended(&weights);
         key_schedule_release(layout);
         return KEY_SCHEDULE_ERROR;
     }
-    if (weights.count != 0ULL)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = layout->weights, .src = weights.cell,
-                   .bytes = (size_t)(weights.count * sizeof(unsigned int)));
-    }
-    layout->weight_count = weights.count;
-    platform_array_ended(&weights);
+    layout->weight_count = weight_count;
     layout->terms = count;
     layout->bits = (unsigned int)lane_bits;
     layout->columns = columns;

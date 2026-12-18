@@ -264,19 +264,28 @@ extern "C" long cycle_run(const CycleRunRequest *request)
     launch.stride[0] = extent->height * extent->width;
     launch.stride[1] = extent->width;
     launch.stride[2] = 1ULL;
-    PlatformArray folds;
-    platform_array_begun(&folds, sizeof(unsigned long long), CYCLE_KEY_PLACE, 1);
+    // the folds of each axis, its extent and the range on each side of it, counted before the one cell is taken
+    unsigned long long fold_count = 0ULL;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
-        launch.fold_start[axis] = folds.count;
         launch.range[axis] = request->key->range[axis];
+        fold_count += launch.extent[axis] + (2ULL * launch.range[axis]);
+    }
+    PlatformArray folds;
+    platform_array_begun(&folds, sizeof(unsigned long long), CYCLE_KEY_PLACE, 1);
+    ok = ok && CYCLE_CHECK(platform_array_counted(&folds, fold_count), request, error, ENGINE_ERROR_RESOURCE);
+    unsigned long long fold_at = 0ULL;
+    for (unsigned int axis = 0u; (ok != 0) && (axis < 3u); axis += 1u)
+    {
+        launch.fold_start[axis] = fold_at;
         const unsigned long long span = launch.extent[axis] + (2ULL * launch.range[axis]);
-        for (unsigned long long entry = 0ULL; (ok != 0) && (entry < span); entry += 1ULL)
+        for (unsigned long long entry = 0ULL; entry < span; entry += 1ULL)
         {
             const long long position = (long long)entry - (long long)launch.range[axis];
-            const unsigned long long fold =
+            // Explicit cast reads the element as the fold that it holds
+            *(unsigned long long *)platform_array_at(&folds, fold_at) =
                 cycle_reflect(position, (long long)launch.extent[axis]) * launch.stride[axis];
-            ok = CYCLE_CHECK(platform_array_appended(&folds, &fold), request, error, ENGINE_ERROR_RESOURCE);
+            fold_at += 1ULL;
         }
     }
     ok = ok && CYCLE_CHECK(tessera_job_cells_in(&cells, folds.cell, folds.count * sizeof(unsigned long long), &cell),
