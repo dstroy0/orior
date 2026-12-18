@@ -407,7 +407,8 @@ static const MinimumSecurityGuard *pool_guard(void)
     return g_platform_guard;
 }
 
-// The test's guard: the pool's, which refuses its s_refused_cell'th persistent cell
+// The test's guard: the pool's, which refuses its s_refused_cell'th cell. The persistent and the temporary cells
+// count together
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 
@@ -415,6 +416,12 @@ static void *persistent_counted(size_t size, const CellOwner *owner)
 {
     s_cells += 1u;
     return (s_cells == s_refused_cell) ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
+}
+
+static void *temporary_counted(size_t size, const CellOwner *owner)
+{
+    s_cells += 1u;
+    return (s_cells == s_refused_cell) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const QueryTextNsTable s_test_print = {.print = print_given};
@@ -466,6 +473,7 @@ static void kept_set_up(void)
     s_built = 1;
     s_guard = *pool_guard();
     s_guard.persistent_buf_alloc = persistent_counted;
+    s_guard.temporary_buf_alloc = temporary_counted;
     s_refused_cell = 0u;
     s_cells = 0u;
     // a writer's record of 3 records, 123456 bytes and 2.25 ms, a tenth of the others' rate

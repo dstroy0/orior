@@ -73,6 +73,14 @@ EMBED_INLINE void query_retention_print(const RetentionCtx *args)
     }
 }
 
+// the order of two rates: below 0, 0 or above 0
+static int query_rate_order(const void *left, const void *right)
+{
+    const double one = *(const double *)left;
+    const double other = *(const double *)right;
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
 // The folder's median rate over the runs' rates, `count` of them, and every run under half of it, as lines
 void query_median_print(const QueryRetentionContextFolderCtx *args)
 {
@@ -81,23 +89,20 @@ void query_median_print(const QueryRetentionContextFolderCtx *args)
     {
         return;
     }
-    // the rates sorted in a cell of their count
+    // the rates sorted in one cell of twice their count, the second half the room of the sort (settle.c). The cell ends
+    // with this call: the temporary tier
     double *const sorted =
-        g_platform_guard->persistent_buf_alloc((unsigned long long)args->count * sizeof(double), g_query_owner);
+        g_platform_guard->temporary_buf_alloc(2ULL * (unsigned long long)args->count * sizeof(double), g_query_owner);
     if (sorted == NULL)
     {
         return;
     }
-    for (unsigned int at = 0u; at < args->count; at += 1u)
-    {
-        unsigned int place = at;
-        while ((place > 0u) && (sorted[place - 1u] > args->rates[at]))
-        {
-            sorted[place] = sorted[place - 1u];
-            place -= 1u;
-        }
-        sorted[place] = args->rates[at];
-    }
+    memor.cpy(&(MemoriaCfg){.dst = sorted, .src = args->rates, .bytes = (embed_word)args->count * sizeof(double)});
+    (void)memor.sort(&(MemoriaCfg){.dst = sorted,
+                                   .bytes = sizeof(double),
+                                   .scratch = sorted + args->count,
+                                   .count = args->count,
+                                   .order = query_rate_order});
     const double median = sorted[((args->count + 1u) / 2u) - 1u];
     g_platform_guard->buf_release(sorted, g_query_owner);
     char text[QUERY_PATH_MAX_LEN + 128u];
@@ -241,7 +246,7 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
             : NULL;
     double *const rates_of =
         (names != NULL)
-            ? g_platform_guard->persistent_buf_alloc((unsigned long long)runs * sizeof(double), g_query_owner)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)runs * sizeof(double), g_query_owner)
             : NULL;
     unsigned int rates = 0u;
     for (unsigned int at = 0u; (rates_of != NULL) && (at < runs); at += 1u)

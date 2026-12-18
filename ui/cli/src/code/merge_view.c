@@ -693,7 +693,7 @@ int cli_merge_resolve(const CliMergeCfg *args)
     // the result is no longer than the file's lines, the written texts, and a line end of two bytes for each line
     const unsigned long long capacity =
         s_merge.size + s_merge.written_used + (2ULL * (s_merge.lines + s_merge.written_used + 1ULL)) + 1ULL;
-    char *const result = g_platform_guard->persistent_buf_alloc(capacity, g_cli_git_owner);
+    char *const result = g_platform_guard->temporary_buf_alloc(capacity, g_cli_git_owner);
     char full[CLI_PATH_MAX_LEN];
     VerbaLinea out = {result, capacity, 0ULL};
     if (result != NULL)

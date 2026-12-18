@@ -261,7 +261,8 @@ static int writer_latest_given(const QueryCountNameCtx *args)
     return s_record_sizes[at] != 0ULL;
 }
 
-// the pool's cells, the one the sweep takes at count `s_refused` refused, none where it is 0
+// the pool's cells, the one the sweep takes at count `s_refused` refused, none where it is 0. The persistent and the
+// temporary cells count together
 static unsigned int s_refused;
 static unsigned int s_taken;
 static MinimumSecurityGuard s_guard;
@@ -271,6 +272,12 @@ static void *persistent_given(size_t size, const CellOwner *owner)
 {
     s_taken += 1u;
     return (s_taken == s_refused) ? NULL : g_platform_guard->persistent_buf_alloc(size, owner);
+}
+
+static void *temporary_given(size_t size, const CellOwner *owner)
+{
+    s_taken += 1u;
+    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
 }
 
 static const QueryLoopsContextRunNs s_test_context = {.context_start = context_start_given,
@@ -402,6 +409,7 @@ void setUp(void)
         (QueryContext){s_root, &s_programs, {line_printed, NULL}, QUERY_LEAVE_ALL, query_terminal(), {{0}}, 0u, ""};
     s_guard = *g_platform_guard;
     s_guard.persistent_buf_alloc = persistent_given;
+    s_guard.temporary_buf_alloc = temporary_given;
     s_said[0] = '\0';
     s_clock = 0ULL;
     s_appended_size = 0ULL;

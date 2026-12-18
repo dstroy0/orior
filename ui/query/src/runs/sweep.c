@@ -219,7 +219,7 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
     (void)EMBED_CALL(query_folder_runs_internal.runs_alloc, QueryFolderRunsCtx, .folder = folder, .runs = &runs);
     const unsigned int capacity = runs.count * QUERY_SWEEP_ROUNDS;
     unsigned long long *const rates =
-        (capacity != 0u) ? g_platform_guard->persistent_buf_alloc(
+        (capacity != 0u) ? g_platform_guard->temporary_buf_alloc(
                                (unsigned long long)QUERY_SWEEP_ENTRIES * capacity * 8ULL, g_query_owner)
                          : NULL;
     unsigned int sweeps = 0u;

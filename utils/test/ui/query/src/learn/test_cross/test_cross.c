@@ -255,7 +255,7 @@ static const MinimumSecurityGuard *pool_guard(void)
     return g_platform_guard;
 }
 
-// The test's guard: the pool's, which refuses each persistent cell where s_cells_refused
+// The test's guard: the pool's, which refuses each persistent and each temporary cell where s_cells_refused
 static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static int s_cells_refused;
@@ -263,6 +263,11 @@ static int s_cells_refused;
 static void *persistent_refused(size_t size, const CellOwner *owner)
 {
     return s_cells_refused ? NULL : pool_guard()->persistent_buf_alloc(size, owner);
+}
+
+static void *temporary_refused(size_t size, const CellOwner *owner)
+{
+    return s_cells_refused ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 // the source compiled here, with the test's steps and guard
@@ -310,6 +315,7 @@ static void cross_set_up(void)
 {
     s_guard = *pool_guard();
     s_guard.persistent_buf_alloc = persistent_refused;
+    s_guard.temporary_buf_alloc = temporary_refused;
     s_cells_refused = 0;
     s_calls[0] = '\0';
     s_refused = NULL;

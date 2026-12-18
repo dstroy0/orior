@@ -782,7 +782,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     }
     link_words += s_device_sources.count;
     const unsigned long long compile_bytes = (c + cxx + tools + 1ULL) * sizeof(QueryCompile);
-    char *const cell = g_platform_guard->persistent_buf_alloc(
+    char *const cell = g_platform_guard->temporary_buf_alloc(
         compile_bytes + ((c + cxx + tools + link_words + 4ULL) * sizeof(const char *)), g_query_owner);
     if (cell == NULL)
     {

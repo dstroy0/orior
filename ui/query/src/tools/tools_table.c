@@ -106,8 +106,7 @@ static const char *const s_interface[] = {"src/cu/transpiler/lstar/interface/lst
                                           NULL};
 
 // the code generator, compiled as C++, and the sources every reader of it skips
-static const char *const s_codegen[] = {"src/cu/engine/rmc/*.cu", "includes/parsers/*.cu",
-                                        "includes/file_defs/krs/ruleset_flat/*.cu", NULL};
+static const char *const s_codegen[] = {"src/cu/engine/rmc/*.cu", "includes/file_defs/krs/ruleset_flat/*.cu", NULL};
 
 static const char *const s_codegen_skipped[] = {"asm_printer_", "codegen", NULL};
 

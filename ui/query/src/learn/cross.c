@@ -112,7 +112,7 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
     // the names that a list writes, two of each line's words with a line ended after each, take less than the line.
     // Thus a cell of the list's size and the first name's line fits them
     static const char s_first[] = "questions.txt\n";
-    char *const names_text = g_platform_guard->persistent_buf_alloc(size + sizeof(s_first), g_query_owner);
+    char *const names_text = g_platform_guard->temporary_buf_alloc(size + sizeof(s_first), g_query_owner);
     int whole = names_text != NULL;
     if (whole)
     {

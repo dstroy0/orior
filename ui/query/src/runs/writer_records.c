@@ -234,7 +234,7 @@ int query_writer_records_import(const QueryCountNameCtx *args)
     }
     const QryRecord **const latest =
         (records > 0u)
-            ? g_platform_guard->persistent_buf_alloc((unsigned long long)records * sizeof(QryRecord *), g_query_owner)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)records * sizeof(QryRecord *), g_query_owner)
             : NULL;
     unsigned int latests = 0u;
     at = 0ULL;
@@ -307,7 +307,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
     }
     const char **const named =
         (names != NULL)
-            ? g_platform_guard->persistent_buf_alloc((unsigned long long)lines * sizeof(char *), g_query_owner)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)lines * sizeof(char *), g_query_owner)
             : NULL;
     if (named == NULL)
     {
