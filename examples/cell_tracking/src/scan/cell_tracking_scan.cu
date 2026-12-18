@@ -60,18 +60,22 @@ typedef struct
     unsigned long long drift_microseconds;
 } ScanResults;
 
+// The points of one frame, each table taken at the count of the frame's count pass
 typedef struct
 {
-    unsigned int capacity;
     unsigned int *voxels;
     unsigned int *levels;
-    unsigned int hessian_capacity;
     unsigned int *faces;
     unsigned int *differences;
-    size_t positive_capacity;
+} ScanPoints;
+
+// The positive words of two frames of a sample, each taken once at the words of the sample's frame
+typedef struct
+{
+    unsigned long long *taken[2];
     unsigned long long *before;
     unsigned long long *after;
-} ScanPoints;
+} ScanPositive;
 
 typedef struct
 {
@@ -89,7 +93,6 @@ typedef struct
     unsigned int residual_limbs;
     unsigned int weights[ENGINE_AXES];
     unsigned int *planes;
-    size_t plane_capacity;
 } ScanContrast;
 
 static void scan_exact_unsigned(OriorExactInteger *value, unsigned long long number)
@@ -243,69 +246,48 @@ static int scan_load(const ScanRequest *request, const char *sample, ScanVolume 
     return summed;
 }
 
-static int scan_points_reserve(ScanPoints *points, unsigned int capacity, unsigned int limbs)
+static int scan_points_taken(ScanPoints *points, unsigned int count, unsigned int limbs)
 {
-    // The points grow across the frames of a set until scan_set gives them back. The temporary tier would leave a
-    // hole at each growth: the persistent tier
-    unsigned int *const voxels = (unsigned int *)platform_cell_grown(
-        points->voxels, ((size_t)points->capacity + 1u) * sizeof(unsigned int),
-        ((size_t)capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    points->voxels = (voxels != NULL) ? voxels : points->voxels;
-    unsigned int *const levels =
-        (voxels != NULL)
-            ? (unsigned int *)platform_cell_grown(
-                  points->levels, (((size_t)points->capacity * limbs) + 1u) * sizeof(unsigned int),
-                  (((size_t)capacity * limbs) + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-                  PLATFORM_TIER_PERSISTENT)
-            : NULL;
-    points->levels = (levels != NULL) ? levels : points->levels;
-    points->capacity = (levels != NULL) ? capacity : points->capacity;
-    return levels != NULL;
+    // The points of a frame last until the frame ends, and scan_frames gives them back there: the temporary tier
+    const size_t differences = ((size_t)count * HESSIAN_ENTRIES * ((size_t)limbs + 1u)) + 1u;
+    points->voxels = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    points->levels = (unsigned int *)platform_cell_taken((((size_t)count * limbs) + 1u) * sizeof(unsigned int),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    points->faces = (unsigned int *)platform_cell_taken(((size_t)count + 1u) * sizeof(unsigned int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    points->differences = (unsigned int *)platform_cell_taken(differences * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    return (points->voxels != NULL) && (points->levels != NULL) && (points->faces != NULL) &&
+           (points->differences != NULL);
 }
 
-static int scan_hessian_reserve(ScanPoints *points, unsigned int count, unsigned int limbs)
+static void scan_points_given_back(ScanPoints *points)
 {
-    if (count <= points->hessian_capacity)
-    {
-        return 1;
-    }
-    // The faces and their differences grow across the frames of a set until scan_set gives them back. The temporary
-    // tier would leave a hole at each growth: the persistent tier
-    unsigned int *const faces = (unsigned int *)platform_cell_grown(
-        points->faces, ((size_t)points->hessian_capacity + 1u) * sizeof(unsigned int),
-        ((size_t)count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    points->faces = (faces != NULL) ? faces : points->faces;
-    const size_t words = ((size_t)count * HESSIAN_ENTRIES * ((size_t)limbs + 1u)) + 1u;
-    unsigned int *const differences =
-        (faces != NULL) ? (unsigned int *)platform_cell_grown(
-                              points->differences,
-                              (((size_t)points->hessian_capacity * HESSIAN_ENTRIES * ((size_t)limbs + 1u)) + 1u) *
-                                  sizeof(unsigned int),
-                              words * sizeof(unsigned int), platform_place_g_program_owner,
-                              PLATFORM_TIER_PERSISTENT)
-                        : NULL;
-    points->differences = (differences != NULL) ? differences : points->differences;
-    points->hessian_capacity = (differences != NULL) ? count : points->hessian_capacity;
-    return differences != NULL;
+    platform_cell_released(points->differences, platform_place_g_program_owner);
+    platform_cell_released(points->faces, platform_place_g_program_owner);
+    platform_cell_released(points->levels, platform_place_g_program_owner);
+    platform_cell_released(points->voxels, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = points, .bytes = sizeof(*points), .val = 0);
 }
 
-static int scan_positive_reserve(ScanPoints *points, size_t words)
+static int scan_positive_taken(ScanPositive *positive, size_t words)
 {
-    if (words <= points->positive_capacity)
-    {
-        return 1;
-    }
-    platform_cell_released(points->before, platform_place_g_program_owner);
-    platform_cell_released(points->after, platform_place_g_program_owner);
-    // The positive words last across the frames of a set until scan_set gives them back. No call below scan_set
-    // holds that life: the persistent tier
-    points->before = (unsigned long long *)platform_cell_taken(
-        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    points->after = (unsigned long long *)platform_cell_taken(words * sizeof(unsigned long long),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    const int ok = (points->before != NULL) && (points->after != NULL);
-    points->positive_capacity = ok ? words : 0u;
-    return ok;
+    // The positive words of a sample last across its frames until scan_frames gives them back: the temporary tier
+    positive->taken[0] = (unsigned long long *)platform_cell_taken(
+        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    positive->taken[1] = (unsigned long long *)platform_cell_taken(
+        words * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    positive->before = positive->taken[0];
+    positive->after = positive->taken[1];
+    return (positive->taken[0] != NULL) && (positive->taken[1] != NULL);
+}
+
+static void scan_positive_given_back(ScanPositive *positive)
+{
+    platform_cell_released(positive->taken[1], platform_place_g_program_owner);
+    platform_cell_released(positive->taken[0], platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = positive, .bytes = sizeof(*positive), .val = 0);
 }
 
 static unsigned long long scan_on_face(const unsigned int *voxels, unsigned int count, unsigned int depth,
@@ -472,7 +454,7 @@ static void scan_contrast_map(const ScanContrast *contrast, const unsigned short
 }
 
 static int scan_frames(const ScanRequest *request, const char *sample, const ScanVolume *volume, ScanContrast *contrast,
-                       ScanPoints *points, ScanResults *results)
+                       ScanResults *results)
 {
     // every extent is bounded at or below 2^32 - 1 by scan_load. Each narrows to unsigned int exactly
     const unsigned int header[SCAN_HEADER_WORDS] = {(unsigned int)volume->extent[0], (unsigned int)volume->extent[1],
@@ -485,20 +467,16 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         header[0], header[1], header[2], header[3], contrast->weights[0], contrast->weights[1], contrast->weights[2]};
     const size_t voxels = (size_t)volume->voxels;
     const size_t plane_words = voxels * contrast->input_limbs;
-    // The planes grow across the frames of a set until scan_set gives them back. The temporary tier would leave a
-    // hole at each growth: the persistent tier
-    unsigned int *const planes =
-        (plane_words > contrast->plane_capacity)
-            ? (unsigned int *)platform_cell_grown(contrast->planes, contrast->plane_capacity * sizeof(unsigned int),
-                                                  plane_words * sizeof(unsigned int), platform_place_g_program_owner,
-                                                  PLATFORM_TIER_PERSISTENT)
-            : contrast->planes;
-    contrast->planes = (planes != NULL) ? planes : contrast->planes;
-    contrast->plane_capacity =
-        ((planes != NULL) && (plane_words > contrast->plane_capacity)) ? plane_words : contrast->plane_capacity;
+    // The planes of a sample last across its frames until this call gives them back: the temporary tier
+    unsigned int *const planes = (unsigned int *)platform_cell_taken(
+        plane_words * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    contrast->planes = planes;
+    ScanPositive positive_words;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &positive_words, .bytes = sizeof(positive_words), .val = 0);
+    const int positive_taken = (planes != NULL) && scan_positive_taken(&positive_words, (size_t)DRIFT_WORDS(voxels));
     char path[ENGINE_PATH_CAPACITY];
     PlatformFile *const file =
-        ((planes != NULL) && engine_sample_path(path, sizeof(path), request->set, sample, ".points"))
+        (positive_taken && engine_sample_path(path, sizeof(path), request->set, sample, ".points"))
             ? platform_file_open(path, "wb")
             : NULL;
     char hessian_path[ENGINE_PATH_CAPACITY];
@@ -512,7 +490,7 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
             ? platform_file_open(drift_path, "wb")
             : NULL;
     int ok = (file != NULL) && (hessian_file != NULL) && (drift_file != NULL) &&
-             scan_positive_reserve(points, (size_t)DRIFT_WORDS(voxels)) && scan_write(file, header, sizeof(header)) &&
+             scan_write(file, header, sizeof(header)) &&
              scan_write(file, &contrast->readings, sizeof(contrast->readings)) &&
              scan_write(file, contrast->cumulative, SCAN_READINGS * sizeof(unsigned long long)) &&
              scan_write(hessian_file, hessian_header, sizeof(hessian_header)) &&
@@ -538,47 +516,44 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         ok = (engine_residual_planes(&residual, &device_residual, &limbs) == 0L) && (limbs == contrast->residual_limbs);
         results->residual_microseconds += engine_clock_microseconds() - mark;
         mark = engine_clock_microseconds();
-        PeaksRequest peaks = {device_residual, header[1],        header[2],      header[3],
-                              limbs,           points->capacity, points->voxels, points->levels};
-        long found = ok ? peaks_find(&peaks) : PEAKS_ERROR;
-        // a count past the capacity is not negative. It re-signs to unsigned long long exactly
-        if ((found != PEAKS_ERROR) && ((unsigned long long)found > points->capacity))
-        {
-            // the count is at max the frame's voxels, below 2^31. It narrows to unsigned int exactly
-            ok = scan_points_reserve(points, (unsigned int)found, limbs);
-            peaks.capacity = points->capacity;
-            peaks.voxels = points->voxels;
-            peaks.levels = points->levels;
-            found = ok ? peaks_find(&peaks) : PEAKS_ERROR;
-        }
+        // The count pass: the device counts the frame's peaks and places none
+        PeaksRequest peaks = {device_residual, header[1], header[2], header[3], limbs, 0u, NULL, NULL};
+        const long counted = ok ? peaks_find(&peaks) : PEAKS_ERROR;
+        // a count that is not an error is at max the frame's voxels, below 2^31. It narrows to unsigned int exactly
+        const unsigned int count = (counted >= 0L) ? (unsigned int)counted : 0u;
+        ScanPoints points;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &points, .bytes = sizeof(points), .val = 0);
+        ok = ok && (counted >= 0L) && scan_points_taken(&points, count, limbs);
+        // The fill pass: the device places each peak into the tables at the count
+        peaks.capacity = count;
+        peaks.voxels = points.voxels;
+        peaks.levels = points.levels;
+        const long found = ok ? peaks_find(&peaks) : PEAKS_ERROR;
         results->peaks_microseconds += engine_clock_microseconds() - mark;
-        // a count within the capacity is not negative and at max the capacity. It narrows to unsigned int exactly
-        const unsigned int count =
-            ((found != PEAKS_ERROR) && ((unsigned long long)found <= points->capacity)) ? (unsigned int)found : 0u;
-        ok = ok && (found != PEAKS_ERROR) && ((unsigned long long)found <= points->capacity) &&
-             scan_write(file, &count, sizeof(count)) &&
-             scan_write(file, points->voxels, (size_t)count * sizeof(unsigned int)) &&
-             scan_write(file, points->levels, (size_t)count * limbs * sizeof(unsigned int));
+        // a count is at max the frame's voxels, below 2^31. It widens to long exactly
+        ok = ok && (found == (long)count) && scan_write(file, &count, sizeof(count)) &&
+             scan_write(file, points.voxels, (size_t)count * sizeof(unsigned int)) &&
+             scan_write(file, points.levels, (size_t)count * limbs * sizeof(unsigned int));
         // S1b and O4 at each point, read from this frame's residual before the next frame's overwrites it
         mark = engine_clock_microseconds();
-        ok = ok && scan_hessian_reserve(points, count, limbs);
-        const HessianRequest hessian = {device_residual, header[1],      header[2],     header[3],          limbs,
-                                        count,           points->voxels, points->faces, points->differences};
+        const HessianRequest hessian = {device_residual, header[1],     header[2],    header[3],         limbs,
+                                        count,           points.voxels, points.faces, points.differences};
         const long shaped = ok ? hessian_find(&hessian) : HESSIAN_ERROR;
         // a count within the capacity is below 2^31. It widens to long exactly
         ok = ok && (shaped == (long)count) && scan_write(hessian_file, &count, sizeof(count)) &&
-             scan_write(hessian_file, points->faces, (size_t)count * sizeof(unsigned int)) &&
-             scan_write(hessian_file, points->differences,
+             scan_write(hessian_file, points.faces, (size_t)count * sizeof(unsigned int)) &&
+             scan_write(hessian_file, points.differences,
                         (size_t)count * HESSIAN_ENTRIES * ((size_t)limbs + 1u) * sizeof(unsigned int));
         results->hessian_microseconds += engine_clock_microseconds() - mark;
         // the faces the device recorded name a face for exactly the points the host finds on one
         const unsigned long long on_face =
-            ok ? scan_on_face(points->voxels, count, header[1], header[2], header[3]) : 0ULL;
+            ok ? scan_on_face(points.voxels, count, header[1], header[2], header[3]) : 0ULL;
         unsigned long long faced = 0ULL;
         for (unsigned int point = 0u; ok && (point < count); point += 1u)
         {
-            faced += (points->faces[point] != 0u) ? 1ULL : 0ULL;
+            faced += (points.faces[point] != 0u) ? 1ULL : 0ULL;
         }
+        scan_points_given_back(&points);
         if (ok && (faced != on_face))
         {
             {
@@ -600,7 +575,8 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         }
         // S2: the frame's positive set, and the lag that best carries the previous frame's onto it
         mark = engine_clock_microseconds();
-        const DriftPositiveRequest positive = {device_residual, header[1], header[2], header[3], limbs, points->after};
+        const DriftPositiveRequest positive = {device_residual, header[1], header[2],
+                                               header[3],       limbs,     positive_words.after};
         const long positives = ok ? drift_positive(&positive) : DRIFT_ERROR;
         // a count that is not an error is not negative and is below 2^31. It narrows to unsigned int exactly
         const unsigned int positive_count = (positives >= 0L) ? (unsigned int)positives : 0u;
@@ -615,8 +591,8 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
             agreement.extents[2] = header[3];
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = agreement.weights, .src = contrast->weights,
                        .bytes = sizeof(contrast->weights));
-            agreement.before = points->before;
-            agreement.after = points->after;
+            agreement.before = positive_words.before;
+            agreement.after = positive_words.after;
             agreement.counts = NULL;
             const long agreed = shift_agreement_run(&agreement);
             if (agreed != 0L)
@@ -638,9 +614,9 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
             results->moved +=
                 (ok && ((agreement.lag[0] != 0) || (agreement.lag[1] != 0) || (agreement.lag[2] != 0))) ? 1ULL : 0ULL;
         }
-        unsigned long long *const carried = points->before;
-        points->before = points->after;
-        points->after = carried;
+        unsigned long long *const carried = positive_words.before;
+        positive_words.before = positive_words.after;
+        positive_words.after = carried;
         results->drift_microseconds += engine_clock_microseconds() - mark;
         results->frames += ok ? 1ULL : 0ULL;
         results->points += ok ? count : 0ULL;
@@ -648,6 +624,9 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
         results->least = (ok && (count < results->least)) ? count : results->least;
         results->on_face += ok ? on_face : 0ULL;
     }
+    scan_positive_given_back(&positive_words);
+    platform_cell_released(planes, platform_place_g_program_owner);
+    contrast->planes = NULL;
     const int closed = (file != NULL) && (platform_file_close(file) == 0);
     const int hessian_closed = (hessian_file != NULL) && (platform_file_close(hessian_file) == 0);
     const int drift_closed = (drift_file != NULL) && (platform_file_close(drift_file) == 0);
@@ -680,14 +659,13 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
     return complete;
 }
 
-static int scan_sample(const ScanRequest *request, const char *sample, ScanContrast *contrast, ScanPoints *points,
-                       ScanResults *results)
+static int scan_sample(const ScanRequest *request, const char *sample, ScanContrast *contrast, ScanResults *results)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = sizeof(*results), .val = 0);
     results->least = ~0ULL;
     ScanVolume volume;
-    const int ok = (scan_load(request, sample, &volume) != 0) &&
-                   (scan_frames(request, sample, &volume, contrast, points, results) != 0);
+    const int ok =
+        (scan_load(request, sample, &volume) != 0) && (scan_frames(request, sample, &volume, contrast, results) != 0);
     platform_cell_released(volume.lanes, platform_place_g_program_owner);
     return ok;
 }
@@ -813,8 +791,6 @@ extern "C" long scan_set(const ScanRequest *request)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    ScanPoints points;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &points, .bytes = sizeof(points), .val = 0);
     ScanResults totals;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &totals, .bytes = sizeof(totals), .val = 0);
     totals.least = ~0ULL;
@@ -823,7 +799,7 @@ extern "C" long scan_set(const ScanRequest *request)
     {
         ScanResults results;
         const char *const sample = request->samples[at];
-        if (scan_sample(request, sample, &contrast, &points, &results) == 0)
+        if (scan_sample(request, sample, &contrast, &results) == 0)
         {
             {
                 EngineNote engine_note;
@@ -912,12 +888,5 @@ extern "C" long scan_set(const ScanRequest *request)
     }
     platform_cell_released(cumulative, platform_place_g_program_owner);
     platform_cell_released(sample_counts, platform_place_g_program_owner);
-    platform_cell_released(contrast.planes, platform_place_g_program_owner);
-    platform_cell_released(points.voxels, platform_place_g_program_owner);
-    platform_cell_released(points.levels, platform_place_g_program_owner);
-    platform_cell_released(points.faces, platform_place_g_program_owner);
-    platform_cell_released(points.differences, platform_place_g_program_owner);
-    platform_cell_released(points.before, platform_place_g_program_owner);
-    platform_cell_released(points.after, platform_place_g_program_owner);
     return (failed == 0u) ? 0L : SCAN_ERROR;
 }

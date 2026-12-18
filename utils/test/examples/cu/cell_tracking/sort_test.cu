@@ -739,14 +739,15 @@ static void sort_test_pile(SimResults *results, SortLinks *links)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &pair.target_places[ENGINE_AXES * target], .src = place,
                    .bytes = sizeof(place));
     }
-    // the pool is given back first. The pile reserves it for its own 50 points
+    // the test gives back the pool first. The pile takes it for its own 50 points
     sort_release();
-    ok = ok && sort_test_prove(&pair, links, &sums);
+    ok = ok && sort_reserve(SORT_TEST_PILE_TARGETS) && sort_test_prove(&pair, links, &sums);
     ok = ok && (links->pairs == (SORT_TEST_PILE_SOURCES * SORT_TEST_PILE_TARGETS)) &&
          (links->chosen == SORT_TEST_PILE_SOURCES) && (links->components == 1u);
     sort_test_pair_release(&pair);
     sim_check(results, ok, "a pile of 150 ties each way, past the tie list's capacity, is gated whole in batches");
     sort_test_sums_print(results, "a pile of ties in batches", &sums);
+    sim_check(results, sort_reserve(SORT_TEST_POINTS_MAX), "the gate's cells for 6031 points come back after the pile");
 }
 
 // small drawn frames whose components are small enough to enumerate every matching
@@ -909,10 +910,15 @@ static void sort_test_errors(SimResults *results, SortLinks *links)
 static void sort_test_reserve_bytes(SimResults *results)
 {
     const unsigned long long max = sort_reserve_bytes(SORT_TEST_POINTS_MAX);
-    // each direction holds 3 places, a least length, a tie count, an offset and 2 list entries for each point
-    const unsigned long long point = 2ULL * ((3ULL * sizeof(int)) + sizeof(unsigned long long) +
-                                            (2ULL * sizeof(unsigned int)) + (2ULL * sizeof(unsigned int)));
-    sim_check(results, max == (point * SORT_TEST_POINTS_MAX), "the gate's cells for 6031 points are 72 bytes a point");
+    // Each direction holds 3 places, a least length, a tie count, an offset and 2 list entries for each point. Each of
+    // its 5 cells adds its header and its owner word
+    const unsigned long long points = SORT_TEST_POINTS_MAX;
+    const unsigned long long direction =
+        platform_cell_bytes(3ULL * sizeof(int) * points) + platform_cell_bytes(sizeof(unsigned long long) * points) +
+        (2ULL * platform_cell_bytes(sizeof(unsigned int) * points)) +
+        platform_cell_bytes(2ULL * sizeof(unsigned int) * points);
+    sim_check(results, max == (2ULL * direction),
+              "the gate's cells for 6031 points are 72 bytes a point, and each of the 10 cells has its header");
     sim_check(results, sort_reserve_bytes(0u) == 0ULL, "no points reserve nothing");
     sim_check(results, sort_reserve_bytes(SORT_COUNT_MAX + 1u) == 0ULL,
               "points past the matching's bound reserve nothing");
@@ -1893,6 +1899,7 @@ int program_main(int count, char **arguments)
     if (admitted != 0)
     {
         sort_test_reserve_bytes(&results);
+        sim_check(&results, sort_reserve(SORT_TEST_POINTS_MAX), "the gate's cells for 6031 points are taken");
         sort_test_small_frames(&results, &links);
         sort_test_pile(&results, &links);
         sort_test_lattice(&results, &links);

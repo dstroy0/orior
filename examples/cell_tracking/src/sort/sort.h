@@ -70,11 +70,11 @@ extern "C"
         const int *stills;
     } SortPairRequest;
 
-    // the pair's links, its arrays grown to `capacity` gate pairs and retained between calls. `needs` is the K a
-    // component too wide for 32 bits needs, with `needs_past_64` set when it passes 64 bits too
+    // the pair's links, its arrays taken at the `pairs` that the device counts. The caller gives them back with
+    // sort_links_release before the next pair. `needs` is the K a component too wide for 32 bits needs, with
+    // `needs_past_64` set when it passes 64 bits too
     typedef struct
     {
-        unsigned int capacity;
         unsigned int pairs;
         unsigned int *source;
         unsigned int *target;
@@ -97,13 +97,18 @@ extern "C"
 
     // S5 on one frame pair: the gate, the costs, the support components and their weights K - cost, the heaviest
     // matching (the max links, then the least cost) and the chosen links' crossing verdict. Returns the chosen links,
-    // or SORT_ERROR with `why` set
+    // or SORT_ERROR with `why` set. The call gives back the links of an earlier pair first. The caller takes the
+    // cells of the gate with sort_reserve before the first pair, and a frame past them errors with SORT_WHY_DEVICE
     long sort_link_pair(const SortPairRequest *request, SortLinks *links);
 
     void sort_links_release(SortLinks *links);
 
     // the device bytes the gate allocates for frames of at max `max` points
     unsigned long long sort_reserve_bytes(unsigned int max);
+
+    // The cells of the gate on the device, taken once for frames of at max `max` points. The call gives back the cells
+    // that the gate holds first. Returns 1, or 0 where the pool of the device refuses a cell
+    int sort_reserve(unsigned int max);
 
     // gives back the cells of the gate on the device
     void sort_release(void);

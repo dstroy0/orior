@@ -7,18 +7,15 @@
 
 #define PEAKS_THREADS 256u
 
+// The cells of one call on the device. The flags and ranks come at the field's voxels. The points and their levels
+// come at the count of the points
 typedef struct
 {
     unsigned int *flags;
     unsigned int *ranks;
     unsigned int *found;
     unsigned int *levels;
-    size_t voxels;
-    size_t found_capacity;
-    size_t level_capacity;
-} PeaksResident;
-
-static PeaksResident s_peaks_resident;
+} PeaksCells;
 
 #if defined(__CUDACC__)
 __device__ static int peaks_order(const unsigned int *one, const unsigned int *other, unsigned int limbs)
@@ -97,57 +94,14 @@ PLATFORM_DEVICE_KERNEL(peaks_place_kernel, const unsigned int *residual, const u
 }
 #endif
 
-static void peaks_release_resident(void)
+// every cell of the call back to the pool of the device, in the reverse order of the takes
+static void peaks_cells_given(PeaksCells *cells)
 {
-    PeaksResident *const resident = &s_peaks_resident;
-    platform_device_given(resident->flags, platform_place_g_program_owner);
-    platform_device_given(resident->ranks, platform_place_g_program_owner);
-    platform_device_given(resident->found, platform_place_g_program_owner);
-    platform_device_given(resident->levels, platform_place_g_program_owner);
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = resident, .bytes = sizeof(*resident), .val = 0);
-}
-
-static int peaks_reserve(size_t voxels)
-{
-    PeaksResident *const resident = &s_peaks_resident;
-    if (voxels <= resident->voxels)
-    {
-        return 1;
-    }
-    peaks_release_resident();
-    int ok = (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                         (void **)&resident->flags)) &&
-             (platform_device_room_taken(voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                         (void **)&resident->ranks));
-    resident->voxels = (ok != 0) ? voxels : 0u;
-    if (ok == 0)
-    {
-        peaks_release_resident();
-    }
-    return ok;
-}
-
-static int peaks_reserve_found(size_t count, size_t level_words)
-{
-    PeaksResident *const resident = &s_peaks_resident;
-    int ok = 1;
-    if (count > resident->found_capacity)
-    {
-        platform_device_given(resident->found, platform_place_g_program_owner);
-        resident->found = NULL;
-        ok = (platform_device_room_taken(count * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                         (void **)&resident->found));
-        resident->found_capacity = (ok != 0) ? count : 0u;
-    }
-    if ((ok != 0) && (level_words > resident->level_capacity))
-    {
-        platform_device_given(resident->levels, platform_place_g_program_owner);
-        resident->levels = NULL;
-        ok = (platform_device_room_taken(level_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
-                                         (void **)&resident->levels));
-        resident->level_capacity = (ok != 0) ? level_words : 0u;
-    }
-    return ok;
+    platform_device_given(cells->levels, platform_place_g_program_owner);
+    platform_device_given(cells->found, platform_place_g_program_owner);
+    platform_device_given(cells->ranks, platform_place_g_program_owner);
+    platform_device_given(cells->flags, platform_place_g_program_owner);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cells, .bytes = sizeof(*cells), .val = 0);
 }
 
 extern "C" long peaks_find(const PeaksRequest *request)
@@ -163,35 +117,47 @@ extern "C" long peaks_find(const PeaksRequest *request)
     {
         return PEAKS_ERROR;
     }
-    PeaksResident *const resident = &s_peaks_resident;
-    if (peaks_reserve((size_t)voxels) == 0)
-    {
-        return PEAKS_ERROR;
-    }
+    // The cells of the call last until it returns, and it gives them back there: the temporary tier of the device
+    PeaksCells cells;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    int ok = platform_device_room_taken((size_t)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                        (void **)&cells.flags) &&
+             platform_device_room_taken((size_t)voxels * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                        (void **)&cells.ranks);
     // the voxel count is below 2^31, checked above. It narrows to unsigned int and to int exactly
     const unsigned int count = (unsigned int)voxels;
     const unsigned int blocks = (count + PEAKS_THREADS - 1u) / PEAKS_THREADS;
-    PLATFORM_DEVICE_LAUNCH(peaks_flag_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, request->depth,
-                           request->height, request->width, request->limbs, resident->flags);
-    int ok = platform_device_waited() && platform_device_scanned(resident->flags, resident->ranks, count, 0);
+    if (ok != 0)
+    {
+        PLATFORM_DEVICE_LAUNCH(peaks_flag_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, request->depth,
+                               request->height, request->width, request->limbs, cells.flags);
+    }
+    ok = ok && platform_device_waited() && platform_device_scanned(cells.flags, cells.ranks, count, 0);
     unsigned int last_rank = 0u;
     unsigned int last_flag = 0u;
-    ok = ok && (platform_device_crossed_out(&last_rank, &resident->ranks[count - 1u], sizeof(unsigned int))) &&
-         (platform_device_crossed_out(&last_flag, &resident->flags[count - 1u], sizeof(unsigned int)));
+    ok = ok && (platform_device_crossed_out(&last_rank, &cells.ranks[count - 1u], sizeof(unsigned int))) &&
+         (platform_device_crossed_out(&last_flag, &cells.flags[count - 1u], sizeof(unsigned int)));
     const unsigned int found = last_rank + last_flag;
     if ((ok == 0) || (found > request->capacity))
     {
+        peaks_cells_given(&cells);
         return (ok == 0) ? PEAKS_ERROR : (long)found;
     }
+    // the device counts the points before the call takes their cells, at that count
     const size_t level_words = (size_t)found * request->limbs;
-    ok = (found == 0u) || (peaks_reserve_found((size_t)found, level_words) != 0);
+    ok = (found == 0u) ||
+         (platform_device_room_taken((size_t)found * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&cells.found) &&
+          platform_device_room_taken(level_words * sizeof(unsigned int), platform_place_g_program_owner, 1,
+                                     (void **)&cells.levels));
     if (ok && (found != 0u))
     {
-        PLATFORM_DEVICE_LAUNCH(peaks_place_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, resident->flags,
-                               resident->ranks, count, request->limbs, resident->found, resident->levels);
+        PLATFORM_DEVICE_LAUNCH(peaks_place_kernel, blocks, PEAKS_THREADS, 0u, request->device_residual, cells.flags,
+                               cells.ranks, count, request->limbs, cells.found, cells.levels);
         ok = (platform_device_waited()) &&
-             (platform_device_crossed_out(request->voxels, resident->found, (size_t)found * sizeof(unsigned int))) &&
-             (platform_device_crossed_out(request->levels, resident->levels, level_words * sizeof(unsigned int)));
+             (platform_device_crossed_out(request->voxels, cells.found, (size_t)found * sizeof(unsigned int))) &&
+             (platform_device_crossed_out(request->levels, cells.levels, level_words * sizeof(unsigned int)));
     }
+    peaks_cells_given(&cells);
     return (ok != 0) ? (long)found : PEAKS_ERROR;
 }

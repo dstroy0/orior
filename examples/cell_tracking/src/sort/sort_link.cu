@@ -186,15 +186,11 @@ static void sort_given(void)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_sort_resident, .bytes = sizeof(s_sort_resident), .val = 0);
 }
 
-// The cells only grow: a pair within the capacity that the resident has takes them as they are. The cells are on the
-// persistent tier of the pool of the device, as they last from one pair to the next
-static int sort_reserve(unsigned int capacity)
+// The cells of a sample, taken once at the max points of a frame of the sample, which sort_points_max counts first.
+// They last from one pair to the next until sort_sample gives them back: the persistent tier of the pool of the device
+extern "C" int sort_reserve(unsigned int capacity)
 {
     SortResident *const resident = &s_sort_resident;
-    if ((resident->capacity != 0u) && (resident->capacity >= capacity))
-    {
-        return 1;
-    }
     sort_given();
     void **cells[SORT_SLICES];
     unsigned long long bytes[SORT_SLICES];
@@ -219,11 +215,16 @@ extern "C" unsigned long long sort_reserve_bytes(unsigned int max)
     // a frame past the matching's bound errors and stores nothing
     void **cells[SORT_SLICES];
     unsigned long long bytes[SORT_SLICES];
-    sort_cells((max <= SORT_COUNT_MAX) ? max : 0u, cells, bytes);
+    if ((max == 0u) || (max > SORT_COUNT_MAX))
+    {
+        return 0ULL;
+    }
+    sort_cells(max, cells, bytes);
+    // each cell with its header and its owner word, as the pool of the device takes it
     unsigned long long sum = 0ULL;
     for (unsigned int at = 0u; at < SORT_SLICES; at += 1u)
     {
-        sum += bytes[at];
+        sum += platform_cell_bytes(bytes[at]);
     }
     return sum;
 }
@@ -244,44 +245,25 @@ extern "C" void sort_links_release(SortLinks *links)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = links, .bytes = sizeof(*links), .val = 0);
 }
 
-static int sort_links_reserve(SortLinks *links, unsigned int pairs)
+static int sort_links_taken(SortLinks *links, unsigned int pairs)
 {
-    if ((pairs <= links->capacity) && (links->source != NULL))
-    {
-        return 1;
-    }
-    const size_t capacity = (size_t)pairs + 1u;
-    // The links grow across the frame pairs of a sample until their owner gives them back. The temporary tier would
-    // leave a hole at each growth: the persistent tier
-    unsigned int *const source = (unsigned int *)platform_cell_grown(
-        links->source, ((size_t)links->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    links->source = (source != NULL) ? source : links->source;
-    unsigned int *const target = (unsigned int *)platform_cell_grown(
-        links->target, ((size_t)links->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    links->target = (target != NULL) ? target : links->target;
-    unsigned long long *const cost = (unsigned long long *)platform_cell_grown(
-        links->cost, ((size_t)links->capacity + 1u) * sizeof(unsigned long long), capacity * sizeof(unsigned long long),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    links->cost = (cost != NULL) ? cost : links->cost;
-    unsigned int *const weight = (unsigned int *)platform_cell_grown(
-        links->weight, ((size_t)links->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    links->weight = (weight != NULL) ? weight : links->weight;
-    unsigned int *const component = (unsigned int *)platform_cell_grown(
-        links->component, ((size_t)links->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    links->component = (component != NULL) ? component : links->component;
-    unsigned int *const flags = (unsigned int *)platform_cell_grown(
-        links->flags, ((size_t)links->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    links->flags = (flags != NULL) ? flags : links->flags;
-    const int ok = (source != NULL) && (target != NULL) && (cost != NULL) && (weight != NULL) && (component != NULL) &&
-                   (flags != NULL);
-    // a capacity is retained only when every array reached it
-    links->capacity = ok ? pairs : 0u;
-    return ok;
+    // The links of a pair last until the caller of the pair gives them back with sort_links_release: the temporary
+    // tier
+    const size_t count = (size_t)pairs + 1u;
+    links->source = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
+    links->target = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
+    links->cost = (unsigned long long *)platform_cell_taken(count * sizeof(unsigned long long),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    links->weight = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
+    links->component = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int),
+                                                           platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    links->flags = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
+    return (links->source != NULL) && (links->target != NULL) && (links->cost != NULL) && (links->weight != NULL) &&
+           (links->component != NULL) && (links->flags != NULL);
 }
 
 // the host's arrays for one pair, freed whole at its end. The still ties, offsets and list are allocated only with the
@@ -379,13 +361,12 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
     const unsigned int sources = request->sources;
     const unsigned int targets = request->targets;
     *total = 0ULL;
-    // The scratch lasts past this call until sort_scratch_free. No call below the caller holds that life: the
-    // persistent tier
+    // The scratch lasts until the pair gives it back with sort_scratch_free: the temporary tier
     scratch->still_ties = (unsigned int *)platform_cell_taken(((size_t)sources + 1u) * sizeof(unsigned int),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     scratch->still_offsets = (unsigned int *)platform_cell_taken(((size_t)sources + 1u) * sizeof(unsigned int),
                                                                  platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT);
+                                                                 PLATFORM_TIER_TEMPORARY);
     int ok = (scratch->still_ties != NULL) && (scratch->still_offsets != NULL) &&
              (platform_device_crossed_into(resident->places[0], request->stills,
                                            ENGINE_AXES * (size_t)sources * sizeof(int)));
@@ -414,7 +395,7 @@ static int sort_gate_still(const SortPairRequest *request, SortWeights weights, 
         running += scratch->still_ties[item];
     }
     scratch->still_list = (unsigned int *)platform_cell_taken(((size_t)*total + 1u) * sizeof(unsigned int),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = (scratch->still_list != NULL) && (platform_device_crossed_into(resident->offsets[0], scratch->still_offsets,
                                                                         (size_t)sources * sizeof(unsigned int)));
     const unsigned long long list_capacity = SORT_LIST_CAPACITY(resident->capacity);
@@ -449,17 +430,17 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
     const unsigned int capacity = (counts[0] > counts[1]) ? counts[0] : counts[1];
     const SortWeights weights = {{request->weights[0], request->weights[1], request->weights[2]}};
     SortResident *const resident = &s_sort_resident;
-    int ok = sort_reserve(capacity);
+    // the caller takes the cells of the device at the max points of a frame. The gate refuses a frame past them
+    int ok = (resident->capacity != 0u) && (capacity <= resident->capacity);
     for (unsigned int direction = 0u; (ok != 0) && (direction < SORT_DIRECTIONS); direction += 1u)
     {
-        // The scratch lasts past this call until sort_scratch_free. No call below the caller holds that life: the
-        // persistent tier
+        // The scratch lasts until the pair gives it back with sort_scratch_free: the temporary tier
         scratch->ties[direction] = (unsigned int *)platform_cell_taken(
             ((size_t)counts[direction] + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_PERSISTENT);
+            PLATFORM_TIER_TEMPORARY);
         scratch->offsets[direction] = (unsigned int *)platform_cell_taken(
             ((size_t)counts[direction] + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_PERSISTENT);
+            PLATFORM_TIER_TEMPORARY);
         ok = (scratch->ties[direction] != NULL) && (scratch->offsets[direction] != NULL) &&
              (platform_device_crossed_into(resident->places[direction], places[direction],
                                            ENGINE_AXES * (size_t)counts[direction] * sizeof(int)));
@@ -506,7 +487,7 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
         }
         scratch->list[direction] = (unsigned int *)platform_cell_taken(
             ((size_t)totals[direction] + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
-            PLATFORM_TIER_PERSISTENT);
+            PLATFORM_TIER_TEMPORARY);
         ok = (scratch->list[direction] != NULL) &&
              (platform_device_crossed_into(resident->offsets[direction], scratch->offsets[direction],
                                            (size_t)counts[direction] * sizeof(unsigned int)));
@@ -548,16 +529,16 @@ static int sort_gate(const SortPairRequest *request, SortLinks *links, SortScrat
     const unsigned int sources = counts[0];
     scratch->back_start = (ok != 0) ? (unsigned int *)platform_cell_cleared((size_t)sources + 2u, sizeof(unsigned int),
                                                                             platform_place_g_program_owner,
-                                                                            PLATFORM_TIER_PERSISTENT)
+                                                                            PLATFORM_TIER_TEMPORARY)
                                     : NULL;
     scratch->back_list = (ok != 0)
                              ? (unsigned int *)platform_cell_taken(((size_t)totals[1] + 1u) * sizeof(unsigned int),
                                                                    platform_place_g_program_owner,
-                                                                   PLATFORM_TIER_PERSISTENT)
+                                                                   PLATFORM_TIER_TEMPORARY)
                              : NULL;
-    // the gate's pairs are at max the three totals, below 2^30
+    // the gate's pairs are at max the three totals, below 2^30. The device counts them before the gate takes the links
     ok = ok && (scratch->back_start != NULL) && (scratch->back_list != NULL) &&
-         sort_links_reserve(links, (unsigned int)(totals[0] + totals[1] + still_total));
+         sort_links_taken(links, (unsigned int)(totals[0] + totals[1] + still_total));
     if (ok == 0)
     {
         links->why = SORT_WHY_DEVICE;
@@ -642,12 +623,11 @@ static int sort_weigh(const SortPairRequest *request, SortLinks *links, SortScra
     const unsigned int sources = request->sources;
     // the sources and targets are at max 2^30 each. Their nodes fit unsigned int
     const unsigned int nodes = sources + request->targets;
-    // The scratch lasts past this call until sort_scratch_free. No call below the caller holds that life: the
-    // persistent tier
+    // The scratch lasts until the pair gives it back with sort_scratch_free: the temporary tier
     scratch->parent = (unsigned int *)platform_cell_taken(((size_t)nodes + 1u) * sizeof(unsigned int),
-                                                          platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                          platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     scratch->label = (unsigned int *)platform_cell_taken(((size_t)nodes + 1u) * sizeof(unsigned int),
-                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((scratch->parent == NULL) || (scratch->label == NULL))
     {
         links->why = SORT_WHY_DEVICE;
@@ -680,9 +660,9 @@ static int sort_weigh(const SortPairRequest *request, SortLinks *links, SortScra
     }
     links->components = components;
     scratch->need = (unsigned long long *)platform_cell_taken(((size_t)components + 1u) * sizeof(unsigned long long),
-                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     scratch->passed = (unsigned char *)platform_cell_cleared((size_t)components + 1u, 1u,
-                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((scratch->need == NULL) || (scratch->passed == NULL))
     {
         links->why = SORT_WHY_DEVICE;
@@ -720,10 +700,9 @@ static int sort_weigh(const SortPairRequest *request, SortLinks *links, SortScra
 
 static int sort_match(const SortPairRequest *request, SortLinks *links, SortScratch *scratch)
 {
-    // The scratch lasts past this call until sort_scratch_free. No call below the caller holds that life: the
-    // persistent tier
+    // The scratch lasts until the pair gives it back with sort_scratch_free: the temporary tier
     scratch->chosen = (unsigned char *)platform_cell_cleared((size_t)links->pairs + 1u, 1u,
-                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (scratch->chosen == NULL)
     {
         links->why = SORT_WHY_DEVICE;
@@ -751,13 +730,12 @@ static int sort_match(const SortPairRequest *request, SortLinks *links, SortScra
 // axis's span. Every term and the dot are at max 2^63 - 1 in size
 static int sort_cross(const SortPairRequest *request, SortLinks *links, SortScratch *scratch)
 {
-    // The scratch lasts past this call until sort_scratch_free. No call below the caller holds that life: the
-    // persistent tier
+    // The scratch lasts until the pair gives it back with sort_scratch_free: the temporary tier
     scratch->group_start = (unsigned int *)platform_cell_cleared((size_t)links->components + 2u, sizeof(unsigned int),
                                                                  platform_place_g_program_owner,
-                                                                 PLATFORM_TIER_PERSISTENT);
+                                                                 PLATFORM_TIER_TEMPORARY);
     scratch->group = (unsigned int *)platform_cell_taken(((size_t)links->chosen + 1u) * sizeof(unsigned int),
-                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if ((scratch->group_start == NULL) || (scratch->group == NULL))
     {
         links->why = SORT_WHY_DEVICE;
@@ -830,8 +808,8 @@ extern "C" long sort_link_pair(const SortPairRequest *request, SortLinks *links)
     {
         return SORT_ERROR;
     }
-    links->pairs = 0u;
-    sort_links_clear(links);
+    // the links of an earlier pair go back before this pair takes its own
+    sort_links_release(links);
     const int placed =
         (request != NULL) &&
         ((request->sources == 0u) || ((request->source_places != NULL) && (request->predictions != NULL))) &&
@@ -1072,20 +1050,13 @@ typedef struct
     int *stills;
 } SortFrame;
 
-// with O7, `keys` contains each gate pair of the sample's first pass as its distance doubled, plus 1 when it is
-// first-rank, and `counts` the count they give, one entry a distinct distance
+// with O7, `counts` holds the count of the gate pairs of the sample's first pass, one entry a distinct distance
 typedef struct
 {
     SortFrame frames[2];
     SortLinks links;
-    unsigned int *words;
-    size_t word_capacity;
-    unsigned long long *keys;
-    size_t key_count;
-    size_t key_capacity;
     SortFirstCount *counts;
     size_t counted;
-    size_t count_capacity;
 } SortWalk;
 
 typedef struct
@@ -1109,46 +1080,29 @@ typedef struct
     unsigned long long changed;
 } SortResults;
 
-static int sort_frame_reserve(SortFrame *frame, unsigned int count)
+static int sort_frame_taken(SortFrame *frame, unsigned int capacity)
 {
-    if ((count <= frame->capacity) && (frame->voxels != NULL))
-    {
-        return 1;
-    }
-    const size_t capacity = (size_t)count + 1u;
-    // The frame grows across the frames of a sample until sort_frame_free. The temporary tier would leave a hole at
-    // each growth: the persistent tier
-    unsigned int *const voxels = (unsigned int *)platform_cell_grown(
-        frame->voxels, ((size_t)frame->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->voxels = (voxels != NULL) ? voxels : frame->voxels;
-    int *const places = (int *)platform_cell_grown(
-        frame->places, ENGINE_AXES * ((size_t)frame->capacity + 1u) * sizeof(int), ENGINE_AXES * capacity * sizeof(int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->places = (places != NULL) ? places : frame->places;
-    unsigned int *const carried = (unsigned int *)platform_cell_grown(
-        frame->carried, ((size_t)frame->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->carried = (carried != NULL) ? carried : frame->carried;
-    long long *const motion = (long long *)platform_cell_grown(
-        frame->motion, ENGINE_AXES * ((size_t)frame->capacity + 1u) * sizeof(long long),
-        ENGINE_AXES * capacity * sizeof(long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->motion = (motion != NULL) ? motion : frame->motion;
-    int *const predictions = (int *)platform_cell_grown(
-        frame->predictions, ENGINE_AXES * ((size_t)frame->capacity + 1u) * sizeof(int),
-        ENGINE_AXES * capacity * sizeof(int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->predictions = (predictions != NULL) ? predictions : frame->predictions;
-    unsigned int *const flags = (unsigned int *)platform_cell_grown(
-        frame->flags, ((size_t)frame->capacity + 1u) * sizeof(unsigned int), capacity * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->flags = (flags != NULL) ? flags : frame->flags;
-    int *const stills = (int *)platform_cell_grown(
-        frame->stills, ENGINE_AXES * ((size_t)frame->capacity + 1u) * sizeof(int), ENGINE_AXES * capacity * sizeof(int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    frame->stills = (stills != NULL) ? stills : frame->stills;
-    const int ok = (voxels != NULL) && (places != NULL) && (carried != NULL) && (motion != NULL) &&
-                   (predictions != NULL) && (flags != NULL) && (stills != NULL);
-    frame->capacity = ok ? count : 0u;
+    // sort_sample takes the frame once at the max points of a frame of the sample. The frame lasts across the frames of
+    // the sample until sort_sample gives it back with sort_frame_free: the temporary tier
+    const size_t count = (size_t)capacity + 1u;
+    frame->voxels = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                        PLATFORM_TIER_TEMPORARY);
+    frame->places = (int *)platform_cell_taken(ENGINE_AXES * count * sizeof(int), platform_place_g_program_owner,
+                                               PLATFORM_TIER_TEMPORARY);
+    frame->carried = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                         PLATFORM_TIER_TEMPORARY);
+    frame->motion = (long long *)platform_cell_taken(ENGINE_AXES * count * sizeof(long long),
+                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    frame->predictions = (int *)platform_cell_taken(ENGINE_AXES * count * sizeof(int), platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY);
+    frame->flags = (unsigned int *)platform_cell_taken(count * sizeof(unsigned int), platform_place_g_program_owner,
+                                                       PLATFORM_TIER_TEMPORARY);
+    frame->stills = (int *)platform_cell_taken(ENGINE_AXES * count * sizeof(int), platform_place_g_program_owner,
+                                               PLATFORM_TIER_TEMPORARY);
+    const int ok = (frame->voxels != NULL) && (frame->places != NULL) && (frame->carried != NULL) &&
+                   (frame->motion != NULL) && (frame->predictions != NULL) && (frame->flags != NULL) &&
+                   (frame->stills != NULL);
+    frame->capacity = ok ? capacity : 0u;
     return ok;
 }
 
@@ -1164,50 +1118,6 @@ static void sort_frame_free(SortFrame *frame)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .bytes = sizeof(*frame), .val = 0);
 }
 
-static int sort_words_reserve(SortWalk *walk, size_t words)
-{
-    if ((words <= walk->word_capacity) && (walk->words != NULL))
-    {
-        return 1;
-    }
-    // The walk grows across the frames of a sample until its owner gives it back. The temporary tier would leave a
-    // hole at each growth: the persistent tier
-    unsigned int *const grown = (unsigned int *)platform_cell_grown(
-        walk->words, (walk->word_capacity + 1u) * sizeof(unsigned int), (words + 1u) * sizeof(unsigned int),
-        platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    walk->words = (grown != NULL) ? grown : walk->words;
-    walk->word_capacity = (grown != NULL) ? words : walk->word_capacity;
-    return grown != NULL;
-}
-
-// O7: the pair's gate retained for the sample's count, each pair as its distance doubled, plus 1 when it is first-rank.
-// Every distance is at max 2^63 - 1. Doubled it fits 64 bits
-static int sort_first_retain(SortWalk *walk)
-{
-    const SortLinks *const links = &walk->links;
-    const size_t wanted = walk->key_count + (size_t)links->pairs;
-    if (wanted > walk->key_capacity)
-    {
-        const size_t capacity = (wanted > (2u * walk->key_capacity)) ? wanted : (2u * walk->key_capacity);
-        unsigned long long *const grown = (unsigned long long *)platform_cell_grown(
-            walk->keys, (walk->key_capacity + 1u) * sizeof(unsigned long long),
-            (capacity + 1u) * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        if (grown == NULL)
-        {
-            return 0;
-        }
-        walk->keys = grown;
-        walk->key_capacity = capacity;
-    }
-    for (unsigned int pair = 0u; pair < links->pairs; pair += 1u)
-    {
-        walk->keys[walk->key_count] =
-            (links->cost[pair] << 1u) | (((links->flags[pair] & SORT_GATE_FORWARD) != 0u) ? 1ULL : 0ULL);
-        walk->key_count += 1u;
-    }
-    return 1;
-}
-
 // frame `frame` of the .points and its record in the .drift. The levels are passed over, and every voxel must lie in
 // the view of `voxels`
 static int sort_frame_read(PlatformFile *points, PlatformFile *drift, const unsigned int head[SORT_POINTS_HEADER_WORDS],
@@ -1217,7 +1127,7 @@ static int sort_frame_read(PlatformFile *points, PlatformFile *drift, const unsi
     const unsigned int voxels = head[1] * plane;
     unsigned int count = 0u;
     int ok = sort_read(points, &count, sizeof(count)) && (count <= voxels) && (count <= SORT_COUNT_MAX) &&
-             sort_frame_reserve(read, count) && sort_read(points, read->voxels, (size_t)count * sizeof(unsigned int)) &&
+             (count <= read->capacity) && sort_read(points, read->voxels, (size_t)count * sizeof(unsigned int)) &&
              sort_skip(points, sort_frame_bytes(count, head[4]));
     unsigned int positives = 0u;
     unsigned int agreement = 0u;
@@ -1279,16 +1189,20 @@ static int sort_predict(const unsigned int head[SORT_POINTS_HEADER_WORDS], SortF
 }
 
 // the pair's record, its sources' records and its gate's records, as one run of words
-static int sort_pair_write(PlatformFile *file, SortWalk *walk, const SortFrame *now, const SortFrame *next)
+static int sort_pair_write(PlatformFile *file, const SortWalk *walk, const SortFrame *now, const SortFrame *next)
 {
     const SortLinks *const links = &walk->links;
     const size_t words =
         SORT_PAIR_WORDS + (SORT_SOURCE_WORDS * (size_t)now->count) + (SORT_GATE_WORDS * (size_t)links->pairs);
-    if (sort_words_reserve(walk, words) == 0)
+    // This call gives back the words of the pair's records before it returns: the temporary tier
+    unsigned int *const run = (unsigned int *)platform_cell_taken(words * sizeof(unsigned int),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_TEMPORARY);
+    if (run == NULL)
     {
         return 0;
     }
-    unsigned int *word = walk->words;
+    unsigned int *word = run;
     const unsigned long long counted[3] = {links->retained, links->level, links->crossed};
     word[0] = now->count;
     word[1] = next->count;
@@ -1324,7 +1238,9 @@ static int sort_pair_write(PlatformFile *file, SortWalk *walk, const SortFrame *
         word[6] = links->flags[pair];
         word += SORT_GATE_WORDS;
     }
-    return sort_write(file, walk->words, words * sizeof(unsigned int));
+    const int written = sort_write(file, run, words * sizeof(unsigned int));
+    platform_cell_released(run, platform_place_g_program_owner);
+    return written;
 }
 
 static void sort_error_print(const char *sample, unsigned int frame, const SortLinks *links)
@@ -1595,22 +1511,6 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
             sort_error_print(sample, frame, &walk->links);
         }
         ok = ok && (chosen != SORT_ERROR) && sort_pair_write(links_file, walk, now, next);
-        const int counted = (ok == 0) || (first == 0u) || sort_first_retain(walk);
-        if (counted == 0)
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "  sort: ");
-            mmgr_line_put(&engine_note.line, sample);
-            mmgr_line_put(&engine_note.line, ": frames ");
-            mmgr_line_decimal(&engine_note.line, frame, 1u);
-            mmgr_line_put(&engine_note.line, " and ");
-            mmgr_line_decimal(&engine_note.line, frame + 1u, 1u);
-            mmgr_line_put(&engine_note.line, ": O7's count could not store the gate");
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
-        ok = ok && counted;
         // each chosen link carries its motion, less the drift, to its target
         for (unsigned int at = 0u; ok && (at < walk->links.pairs); at += 1u)
         {
@@ -1639,6 +1539,7 @@ static int sort_frames(const char *sample, const unsigned int weights[ENGINE_AXE
         results->crossed += ok ? walk->links.crossed : 0ULL;
         results->gate_microseconds += walk->links.gate_microseconds;
         results->match_microseconds += walk->links.match_microseconds;
+        sort_links_release(&walk->links);
         SortFrame *const passed = now;
         now = next;
         next = passed;
@@ -1684,45 +1585,100 @@ static int sort_count_find(const void *key, const void *entry)
     return (length < there) ? -1 : ((length > there) ? 1 : 0);
 }
 
-// O7's count over the sample's retained keys, sorted: each distinct distance with its pairs and first-rank pairs, in
-// ascending order, then pooled
-static int sort_first_count(SortWalk *walk, SortResults *results)
+// O7's keys from the `frame_pairs` pair records of the written first pass, the .links after its header. A key is a
+// gate pair's distance doubled, plus 1 when the pair is first-rank. Every distance is at max 2^63 - 1, and doubled it
+// fits 64 bits. A pass over the .links counts the gate pairs into `key_count`. This call then takes the keys once at
+// that count, and a second pass fills them. NULL where a record does not read or the pool refuses a cell
+static unsigned long long *sort_first_keys(PlatformFile *links_file, unsigned int frame_pairs, size_t *key_count)
 {
+    const long long start = (long long)(SORT_HEADER_WORDS * sizeof(unsigned int));
+    int ok = platform_file_seek(links_file, start, PLATFORM_FILE_FROM_START) == 0;
+    size_t counted = 0u;
+    for (unsigned int pair = 0u; ok && (pair < frame_pairs); pair += 1u)
+    {
+        unsigned int record[SORT_PAIR_WORDS];
+        ok = sort_read(links_file, record, sizeof(record)) &&
+             sort_skip(links_file, ((SORT_SOURCE_WORDS * (unsigned long long)record[0]) +
+                                    (SORT_GATE_WORDS * (unsigned long long)record[2])) *
+                                       sizeof(unsigned int));
+        counted += ok ? (size_t)record[2] : 0u;
+    }
+    *key_count = counted;
+    // The keys last until sort_first_count makes the count from them and gives them back: the temporary tier
+    unsigned long long *const keys =
+        ok ? (unsigned long long *)platform_cell_taken((counted + 1u) * sizeof(unsigned long long),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+           : NULL;
+    ok = (keys != NULL) && (platform_file_seek(links_file, start, PLATFORM_FILE_FROM_START) == 0);
+    size_t filled = 0u;
+    for (unsigned int pair = 0u; ok && (pair < frame_pairs); pair += 1u)
+    {
+        unsigned int record[SORT_PAIR_WORDS];
+        ok = sort_read(links_file, record, sizeof(record)) &&
+             sort_skip(links_file, SORT_SOURCE_WORDS * (unsigned long long)record[0] * sizeof(unsigned int)) &&
+             (record[2] <= (counted - filled));
+        const size_t gate_words = SORT_GATE_WORDS * (size_t)(ok ? record[2] : 0u);
+        // This loop gives back the gate records of a pair before the next pair: the temporary tier
+        unsigned int *const gate = ok ? (unsigned int *)platform_cell_taken((gate_words + 1u) * sizeof(unsigned int),
+                                                                            platform_place_g_program_owner,
+                                                                            PLATFORM_TIER_TEMPORARY)
+                                      : NULL;
+        ok = (gate != NULL) && sort_read(links_file, gate, gate_words * sizeof(unsigned int));
+        for (unsigned int at = 0u; ok && (at < record[2]); at += 1u)
+        {
+            const unsigned int *const word = &gate[SORT_GATE_WORDS * (size_t)at];
+            // the cost as its low word, then its high
+            const unsigned long long length = (unsigned long long)word[2] | ((unsigned long long)word[3] << 32u);
+            keys[filled] = (length << 1u) | (((word[6] & SORT_GATE_FORWARD) != 0u) ? 1ULL : 0ULL);
+            filled += 1u;
+        }
+        platform_cell_released(gate, platform_place_g_program_owner);
+    }
+    if ((ok == 0) || (filled != counted))
+    {
+        platform_cell_released(keys, platform_place_g_program_owner);
+        return NULL;
+    }
+    return keys;
+}
+
+// O7's count over the keys of the sample's first pass, sorted: each distinct distance with its pairs and first-rank
+// pairs, in ascending order, then pooled. This call takes the count once at the distinct distances. The count lasts
+// until sort_first gives it back
+static int sort_first_count(PlatformFile *links_file, unsigned int frame_pairs, SortWalk *walk, SortResults *results,
+                            size_t *key_count)
+{
+    unsigned long long *const keys = sort_first_keys(links_file, frame_pairs, key_count);
+    if (keys == NULL)
+    {
+        return 0;
+    }
+    const size_t keyed = *key_count;
     {
         // the sort of MMgr, a merge through a temporary cell of every element
-        void *const sort_scratch =
-            platform_cell_taken((unsigned long long)(walk->key_count) * (sizeof(unsigned long long)),
-                                platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        void *const sort_scratch = platform_cell_taken((unsigned long long)keyed * sizeof(unsigned long long),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         if (sort_scratch == NULL)
         {
             platform_terminal_write(1, "the pool refused the cell of a sort\n", 36ULL);
             platform_process_ended(1);
         }
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = walk->keys, .bytes = sizeof(unsigned long long),
-                         .scratch = sort_scratch, .count = walk->key_count, .order = sort_key_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = keys, .bytes = sizeof(unsigned long long),
+                         .scratch = sort_scratch, .count = keyed, .order = sort_key_order);
         platform_cell_released(sort_scratch, platform_place_g_program_owner);
     }
     size_t distinct = 0u;
-    for (size_t at = 0u; at < walk->key_count; at += 1u)
+    for (size_t at = 0u; at < keyed; at += 1u)
     {
-        distinct += ((at == 0u) || ((walk->keys[at] >> 1u) != (walk->keys[at - 1u] >> 1u))) ? 1u : 0u;
+        distinct += ((at == 0u) || ((keys[at] >> 1u) != (keys[at - 1u] >> 1u))) ? 1u : 0u;
     }
-    if ((distinct > walk->count_capacity) || (walk->counts == NULL))
-    {
-        SortFirstCount *const grown = (SortFirstCount *)platform_cell_grown(
-            walk->counts, (walk->count_capacity + 1u) * sizeof(SortFirstCount),
-            (distinct + 1u) * sizeof(SortFirstCount), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-        if (grown == NULL)
-        {
-            return 0;
-        }
-        walk->counts = grown;
-        walk->count_capacity = distinct;
-    }
+    // The count lasts across the second pass of the sample until sort_first gives it back: the temporary tier
+    walk->counts = (SortFirstCount *)platform_cell_taken((distinct + 1u) * sizeof(SortFirstCount),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     walk->counted = 0u;
-    for (size_t at = 0u; at < walk->key_count; at += 1u)
+    for (size_t at = 0u; (walk->counts != NULL) && (at < keyed); at += 1u)
     {
-        const unsigned long long length = walk->keys[at] >> 1u;
+        const unsigned long long length = keys[at] >> 1u;
         if ((walk->counted == 0u) || (walk->counts[walk->counted - 1u].length != length))
         {
             SortFirstCount *const opened = &walk->counts[walk->counted];
@@ -1732,11 +1688,12 @@ static int sort_first_count(SortWalk *walk, SortResults *results)
             opened->level = 0ULL;
             walk->counted += 1u;
         }
-        walk->counts[walk->counted - 1u].firsts += walk->keys[at] & 1ULL;
+        walk->counts[walk->counted - 1u].firsts += keys[at] & 1ULL;
         walk->counts[walk->counted - 1u].pairs += 1ULL;
     }
+    platform_cell_released(keys, platform_place_g_program_owner);
     results->distinct = walk->counted;
-    return sort_first_pool(walk->counts, walk->counted, &results->blocks, &results->levels);
+    return (walk->counts != NULL) && sort_first_pool(walk->counts, walk->counted, &results->blocks, &results->levels);
 }
 
 // O7 on one frame pair of the written first pass, the .links at its pair record: each gate pair's cost becomes its
@@ -1754,11 +1711,16 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
     const unsigned int pairs = ok ? record[2] : 0u;
     const unsigned long long source_bytes = SORT_SOURCE_WORDS * (unsigned long long)now->count * sizeof(unsigned int);
     const size_t gate_words = SORT_GATE_WORDS * (size_t)pairs;
-    ok = ok && sort_skip(links_file, source_bytes) && sort_links_reserve(links, pairs) &&
-         sort_words_reserve(walk, gate_words) && sort_read(links_file, walk->words, gate_words * sizeof(unsigned int));
+    // This call gives back the gate records of the pair before it returns: the temporary tier
+    unsigned int *const gate = ok ? (unsigned int *)platform_cell_taken((gate_words + 1u) * sizeof(unsigned int),
+                                                                        platform_place_g_program_owner,
+                                                                        PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
+    ok = (gate != NULL) && sort_skip(links_file, source_bytes) && sort_links_taken(links, pairs) &&
+         sort_read(links_file, gate, gate_words * sizeof(unsigned int));
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
-        const unsigned int *const word = &walk->words[SORT_GATE_WORDS * (size_t)pair];
+        const unsigned int *const word = &gate[SORT_GATE_WORDS * (size_t)pair];
         // the cost as its low word, then its high
         const unsigned long long length = (unsigned long long)word[2] | ((unsigned long long)word[3] << 32u);
         const SortFirstCount *const found = (const SortFirstCount *)platform_sorted_found(
@@ -1789,7 +1751,7 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
     }
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
-        unsigned int *const word = &walk->words[SORT_GATE_WORDS * (size_t)pair];
+        unsigned int *const word = &gate[SORT_GATE_WORDS * (size_t)pair];
         results->changed += (((word[6] ^ links->flags[pair]) & SORT_GATE_CHOSEN) != 0u) ? 1ULL : 0ULL;
         // the cost as its low word, then its high
         word[2] = (unsigned int)(links->cost[pair] & 0xFFFFFFFFULL);
@@ -1801,7 +1763,7 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
     // a stream read and then written is placed between the two, and again before the next read
     ok = ok && (platform_file_seek(links_file, start, PLATFORM_FILE_FROM_START) == 0) &&
          sort_write(links_file, record, sizeof(record)) && sort_skip(links_file, source_bytes) &&
-         sort_write(links_file, walk->words, gate_words * sizeof(unsigned int)) &&
+         sort_write(links_file, gate, gate_words * sizeof(unsigned int)) &&
          (platform_file_seek(links_file, 0LL, PLATFORM_FILE_FROM_HERE) == 0);
     results->components += ok ? links->components : 0ULL;
     results->chosen += ok ? links->chosen : 0ULL;
@@ -1809,6 +1771,8 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
     results->level += ok ? links->level : 0ULL;
     results->crossed += ok ? links->crossed : 0ULL;
     results->match_microseconds += links->match_microseconds;
+    sort_links_release(links);
+    platform_cell_released(gate, platform_place_g_program_owner);
     return ok;
 }
 
@@ -1818,7 +1782,18 @@ static int sort_first_pair(const char *sample, unsigned int frame, const unsigne
 static int sort_first(const char *sample, const unsigned int weights[ENGINE_AXES], PlatformFile *points,
                       PlatformFile *drift, PlatformFile *links_file, SortWalk *walk, SortResults *results)
 {
-    if (sort_first_count(walk, results) == 0)
+    unsigned int head[SORT_POINTS_HEADER_WORDS];
+    unsigned int drift_head[SORT_DRIFT_HEADER_WORDS];
+    // the first pass read both files whole and checked their heads. This pass reads them again from their starts
+    const int headed = (platform_file_seek(points, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
+                       (platform_file_seek(drift, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
+                       sort_read(points, head, sizeof(head)) &&
+                       sort_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long)) &&
+                       sort_read(drift, drift_head, sizeof(drift_head));
+    // the first pass wrote a pair record for each frame but the last
+    const unsigned int frame_pairs = (headed && (head[0] != 0u)) ? (head[0] - 1u) : 0u;
+    size_t key_count = 0u;
+    if ((headed == 0) || (sort_first_count(links_file, frame_pairs, walk, results, &key_count) == 0))
     {
         {
             EngineNote engine_note;
@@ -1826,23 +1801,18 @@ static int sort_first(const char *sample, const unsigned int weights[ENGINE_AXES
             mmgr_line_put(&engine_note.line, "  sort: ");
             mmgr_line_put(&engine_note.line, sample);
             mmgr_line_put(&engine_note.line, ": O7's count of ");
-            mmgr_line_decimal(&engine_note.line, (unsigned long long)walk->key_count, 1u);
+            mmgr_line_decimal(&engine_note.line, (unsigned long long)key_count, 1u);
             mmgr_line_put(&engine_note.line, " gate pairs could not be reserved or did not pool");
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
+        platform_cell_released(walk->counts, platform_place_g_program_owner);
+        walk->counts = NULL;
+        walk->counted = 0u;
         return 0;
     }
-    unsigned int head[SORT_POINTS_HEADER_WORDS];
-    unsigned int drift_head[SORT_DRIFT_HEADER_WORDS];
-    // the first pass read both files whole and checked their heads; they are read again from their starts
-    int ok = (platform_file_seek(points, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
-             (platform_file_seek(drift, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
-             (platform_file_seek(links_file, (long long)(SORT_HEADER_WORDS * sizeof(unsigned int)),
+    int ok = (platform_file_seek(links_file, (long long)(SORT_HEADER_WORDS * sizeof(unsigned int)),
                                  PLATFORM_FILE_FROM_START) == 0) &&
-             sort_read(points, head, sizeof(head)) &&
-             sort_skip(points, (1ULL + SCAN_READINGS) * sizeof(unsigned long long)) &&
-             sort_read(drift, drift_head, sizeof(drift_head)) &&
              ((head[0] == 0u) || sort_frame_read(points, drift, head, 0u, &walk->frames[0]));
     results->components = 0ULL;
     results->chosen = 0ULL;
@@ -1874,11 +1844,16 @@ static int sort_first(const char *sample, const unsigned int weights[ENGINE_AXES
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
+    platform_cell_released(walk->counts, platform_place_g_program_owner);
+    walk->counts = NULL;
+    walk->counted = 0u;
     return ok;
 }
 
-static int sort_sample(const SortRequest *request, const char *sample, const unsigned int weights[ENGINE_AXES],
-                       SortWalk *walk, SortResults *results)
+// one sample. Its frames and the cells of the device come once at `max_points`, the max points of a frame of the
+// sample. sort_points_max counts it first
+static int sort_sample(const SortRequest *request, const char *sample, unsigned int max_points,
+                       const unsigned int weights[ENGINE_AXES], SortWalk *walk, SortResults *results)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = results, .bytes = sizeof(*results), .val = 0);
     char points_path[ENGINE_PATH_CAPACITY];
@@ -1906,11 +1881,30 @@ static int sort_sample(const SortRequest *request, const char *sample, const uns
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
     }
-    walk->key_count = 0u;
+    // a frame past the matching's bound errors at its read. The cells stop at that bound
+    const unsigned int capacity = (max_points <= SORT_COUNT_MAX) ? max_points : SORT_COUNT_MAX;
+    const int taken = (links_file != NULL) && sort_frame_taken(&walk->frames[0], capacity) &&
+                      sort_frame_taken(&walk->frames[1], capacity) && ((capacity == 0u) || sort_reserve(capacity));
+    if ((links_file != NULL) && (taken == 0))
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  sort: ");
+        mmgr_line_put(&engine_note.line, sample);
+        mmgr_line_put(&engine_note.line, ": the pool refused the frames or the cells of the device at ");
+        mmgr_line_decimal(&engine_note.line, capacity, 1u);
+        mmgr_line_put(&engine_note.line, " points");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     const int ok =
-        (links_file != NULL) &&
+        taken &&
         sort_frames(sample, weights, request->still, request->first, points, drift, links_file, walk, results) &&
         ((request->first == 0u) || sort_first(sample, weights, points, drift, links_file, walk, results));
+    sort_links_release(&walk->links);
+    sort_given();
+    sort_frame_free(&walk->frames[1]);
+    sort_frame_free(&walk->frames[0]);
     const int closed = (links_file != NULL) && (platform_file_close(links_file) == 0);
     if (points != NULL)
     {
@@ -2023,7 +2017,9 @@ extern "C" long sort_link_set(const SortRequest *request)
     {
         SortResults results;
         const char *const sample = request->samples[at];
-        if (sort_sample(request, sample, weights, &walk, &results) == 0)
+        unsigned int max_points = 0u;
+        const int counted = sort_points_max(request->set, &request->samples[at], 1u, &max_points);
+        if ((counted == 0) || (sort_sample(request, sample, max_points, weights, &walk, &results) == 0))
         {
             {
                 EngineNote engine_note;
@@ -2145,12 +2141,5 @@ extern "C" long sort_link_set(const SortRequest *request)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    sort_frame_free(&walk.frames[0]);
-    sort_frame_free(&walk.frames[1]);
-    sort_links_release(&walk.links);
-    platform_cell_released(walk.words, platform_place_g_program_owner);
-    platform_cell_released(walk.keys, platform_place_g_program_owner);
-    platform_cell_released(walk.counts, platform_place_g_program_owner);
-    sort_release();
     return (failed == 0u) ? 0L : SORT_ERROR;
 }
