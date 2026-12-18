@@ -284,8 +284,8 @@ root.translate(px 0 0) separate
 The handles of a key are its handle out, in its own curve, and its handle in, in the curve of the key before it. The
 states change the edits of the Graph, and the pose and the bake do not read them.
 
-`attachment`, `draworder`, `inherit`, `reset` and an event have no curve. A curve or a state on one of them, a bezier
-with the wrong count of numbers, or the states in another order, is a refusal for the count of words.
+`attachment`, `draworder`, `inherit`, `reset` and an event have no curve. A curve or a state on one of them is a
+refusal for the count of words. So are a bezier with the wrong count of numbers and the states in another order.
 
 A move of a key in the Dopesheet takes the handles with it, and so does a new value of the key. Each handle keeps its
 place in the step and its height from its key, as Spine keeps them.

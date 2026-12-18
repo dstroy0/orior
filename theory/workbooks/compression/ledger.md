@@ -3227,3 +3227,56 @@ The sort costs the machine (log n)^2 passes, against p passes of a count on the 
 of a TESS frame, that is 276 sweeps against 2 passes. The sort thus stays on the host unless a device run proves
 otherwise. The machine lives in the engine, and arto links no engine. These are candidates for the engine's session,
 untested.
+
+## What the coder favors: arto -P over the words and the ranks (R6)
+
+A sysadmin or a data scientist can now name what the coder favors. arto's `-P` takes at most one goal and a set of
+forms. The goal of size codes each form of the set and keeps the fewest bytes, as the last entry did. The goals of
+encode and decode code one form: the one whose coder runs over the fewer lanes.
+
+The words' lanes are the samples' lanes
+of 16 bits. The ranks' lanes are a plane of ranks and the table's square. A rule of counts picks the form, and no
+clock does. Each run thus writes the same crystal. The words stay where no form of the set holds.
+
+The two goals of speed choose alike while the forms are the words and the ranks. The ranks code and decode faster
+wherever they code fewer lanes (the last entry). The forms of the device session will part them: a raw stream encodes
+fastest and decodes fastest, yet holds the most bytes.
+
+Each run below wrote its crystal, passed `arto -t`, and wrote its source back byte for byte with `arto -d`. The times
+are whole runs of arto on the Pi in milliseconds. The encode holds the read back and the rebuild that check the crystal.
+
+| set | -P | bytes | kept | encode | decode |
+|---|---|---|---|---|---|
+| TESS s0001 1-1, int32 | none | 3,889,546 | ranks | 6,764 | 1,734 |
+| | size | 3,889,546 | ranks | 6,428 | 1,667 |
+| | words | 7,712,143 | words | 6,003 | 2,993 |
+| | ranks | 3,889,546 | ranks | 3,575 | 1,592 |
+| | encode | 3,889,546 | ranks | 3,461 | 1,581 |
+| | decode | 3,889,546 | ranks | 3,482 | 1,559 |
+| | decode,words | 7,712,143 | words | 5,685 | 2,816 |
+| | size,ranks | 3,889,546 | ranks | 3,488 | 1,561 |
+| NASA FOSy19g0309t, float32 | none | 12,198 | words | 107 | 6 |
+| | ranks | 13,780 | ranks | 89 | 9 |
+| | decode | 12,198 | words | 84 | 6 |
+| | size,ranks | 13,780 | ranks | 90 | 9 |
+| NASA NICMOS n4hk12010, a shard | none | 498,172 | both | 565 | 164 |
+| | words | 533,477 | words | 561 | 171 |
+| | decode | 498,172 | both | 546 | 165 |
+| Keck LRIS 41155, 16 bits | none | 4,756,795 | words | 3,344 | 1,650 |
+| | ranks | 4,756,795 | words | 3,274 | 1,649 |
+| | decode | 4,756,795 | words | 3,292 | 1,628 |
+| TESS s0040 2-4, tiles under -M 64000000 | none | 4,281,264 | ranks | 7,266 | 1,802 |
+| | words | 8,320,236 | words | 6,703 | 3,212 |
+| | decode | 4,281,264 | ranks | 4,139 | 1,803 |
+
+The goals of speed keep the bytes of size on these sets and nearly halve the encode of TESS: 3,461 ms against 6,764.
+They skip the code of the form they do not keep. On FOS the rule picks the words: its ranks code 12,578 lanes, and its
+words 8,256. A set of the ranks alone forces them there, and the crystal grows 1,582 bytes.
+
+A 16-bit set holds no ranks
+and keeps its words under any `-P`. A shard keeps a form for each image. NICMOS kept the ranks where they hold and the
+words elsewhere.
+
+`-P speed` and `-P size,decode` each stop arto with its usage, exit 2, before any file. The tiles of the host go
+through the whole-image path, which codes only the forms chosen. A batch of tiles on the device codes the words first,
+whatever the goal. No run here tested its choice, and the device session holds that run.

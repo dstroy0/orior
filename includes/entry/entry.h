@@ -49,6 +49,8 @@ extern "C"
         // the parent's members that the bridge wrote again from the crystal read back, byte for byte; 0 where the
         // parent's format has no bridge yet
         unsigned long long parent_members;
+        // the forms that the crystals of the ingest kept, one bit each (EntryForm in entry_crystal.h)
+        unsigned long long forms;
     } EngineSampleRecord;
 
     typedef struct

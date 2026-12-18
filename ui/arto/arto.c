@@ -4,8 +4,9 @@
 // includes/entry. It runs the bodies that the engine runs: the same read, code, seal, read back and bridge. It links no
 // C library.
 //
-// `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` compresses a source, a
-// file or a folder that is one store, such as a zarr.
+// `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] [-P <goal,form,...>] <source>`
+// compresses a source. A source is a file, or a folder that is one store, such as a zarr. The flag -P names what the
+// coder favors among the forms of a crystal's stream (entry_crystal.h).
 // `arto -d [-o <folder>] <in.kcr>` writes its parent again. `arto -t <in.kcr>...` checks each crystal, and
 // `arto -l <in.kcr>...` reads each crystal's head. The flag -p with any run gives the time of each phase after it.
 //
@@ -65,6 +66,8 @@ typedef struct
     const char *axes;
     unsigned int channel;
     unsigned long long memory;
+    // what -P asks the coder to favor among the forms (entry_crystal.h)
+    EntryPrefer prefer;
     int first_path;
     int argc;
     char **argv;
@@ -79,6 +82,62 @@ static int arto_same(const char *left, const char *right)
 {
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = right,
                       .ci = EMBED_FALSE) != 0;
+}
+
+// 1 where the `length` bytes at `word` are the text `name`
+static int arto_word_is(const char *word, unsigned long long length, const char *name)
+{
+    unsigned long long at = 0ULL;
+    while ((at < length) && (name[at] != '\0') && (name[at] == word[at]))
+    {
+        at += 1ULL;
+    }
+    return (at == length) && (name[at] == '\0');
+}
+
+// The preference that -P names: goals and forms, split by commas. One goal at most, and the size where -P names none.
+// The forms that -P names make the set, and every form is in it where -P names none. 0 where a word names neither
+static int arto_preferred(const char *text, EntryPrefer *prefer)
+{
+    static const char *const goal_names[3] = {"size", "encode", "decode"};
+    static const unsigned int goal_values[3] = {ENTRY_GOAL_SIZE, ENTRY_GOAL_ENCODE, ENTRY_GOAL_DECODE};
+    static const char *const form_names[2] = {"words", "ranks"};
+    static const unsigned int form_values[2] = {ENTRY_FORM_WORDS, ENTRY_FORM_RANKS};
+    prefer->goal = ENTRY_GOAL_SIZE;
+    prefer->forms = 0u;
+    unsigned int goals = 0u;
+    const char *word = text;
+    for (;;)
+    {
+        unsigned long long length = 0ULL;
+        while ((word[length] != '\0') && (word[length] != ','))
+        {
+            length += 1ULL;
+        }
+        int known = 0;
+        for (unsigned int at = 0u; at < 3u; at += 1u)
+        {
+            const int named = arto_word_is(word, length, goal_names[at]);
+            prefer->goal = named ? goal_values[at] : prefer->goal;
+            goals += named ? 1u : 0u;
+            known |= named;
+        }
+        for (unsigned int at = 0u; at < 2u; at += 1u)
+        {
+            const int named = arto_word_is(word, length, form_names[at]);
+            prefer->forms |= named ? form_values[at] : 0u;
+            known |= named;
+        }
+        if ((known == 0) || (goals > 1u))
+        {
+            return 0;
+        }
+        if (word[length] == '\0')
+        {
+            return 1;
+        }
+        word = &word[length + 1ULL];
+    }
 }
 
 static void arto_say(int errors, VerbaLinea *line)
@@ -97,7 +156,8 @@ static void arto_text(int errors, const char *text)
 
 static void arto_usage(void)
 {
-    arto_text(1, "use: arto [-f] [-s] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>\n"
+    arto_text(1, "use: arto [-f] [-s] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>]\n"
+                 "     [-P <goal,form,...>] <source>\n"
                  "     a source is a file, or a folder that is one store, such as a zarr\n"
                  "     arto -d [-o <folder>] <in.kcr>\n"
                  "     arto -t <in.kcr>...\n"
@@ -113,7 +173,11 @@ static void arto_usage(void)
                  "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
                  "     tiles\n"
                  "     -s writes a seal (.ksg) beside each file of the crystal; arto writes none without it\n"
-                 "     -p with any run gives the milliseconds of each phase of the work after it\n");
+                 "     -p with any run gives the milliseconds of each phase of the work after it\n"
+                 "     -P names what the coder favors: one goal of size (the default), encode or decode, and the\n"
+                 "     forms it may take, words and ranks (all where none is named). The size codes each form and\n"
+                 "     keeps the least. The encode and the decode code the one form whose coder runs over the fewest\n"
+                 "     lanes. The words stay where no form named holds\n");
 }
 
 // The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
@@ -156,7 +220,8 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
     {
         const char *const word = argv[at];
         const int valued = arto_same(word, "-o") || arto_same(word, "-m") || arto_same(word, "-a") ||
-                           arto_same(word, "-n") || arto_same(word, "-M") || arto_same(word, "-F");
+                           arto_same(word, "-n") || arto_same(word, "-M") || arto_same(word, "-F") ||
+                           arto_same(word, "-P");
         if (valued && ((at + 1) >= argc))
         {
             return 0;
@@ -197,6 +262,13 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
         else if (arto_same(word, "-o"))
         {
             args->out = argv[at + 1];
+        }
+        else if (arto_same(word, "-P"))
+        {
+            if (arto_preferred(argv[at + 1], &args->prefer) == 0)
+            {
+                return 0;
+            }
         }
         else if (arto_same(word, "-m"))
         {
@@ -330,8 +402,8 @@ static int arto_compress(const ArtoArgs *args)
     }
     EngineSampleRecord record;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
-    const EntryCrystalIngest ingest = {source,  args->member, args->axes, args->channel,
-                                       crystal, &record,      &error,     lanes_most};
+    const EntryCrystalIngest ingest = {source,  args->member, args->axes, args->channel, crystal,
+                                       &record, &error,       lanes_most, args->prefer};
     if ((sharded ? entry_shard_ingest(&ingest) : entry_crystal_ingest(&ingest)) == 0)
     {
         entry_directories_remove(crystal, 0, made);
@@ -356,6 +428,12 @@ static int arto_compress(const ArtoArgs *args)
         mmgr_line_decimal(&line, record.construction_bytes, 1u);
         mmgr_line_put(&line, " bytes");
     }
+    // the forms that the crystals kept: one form for a crystal, and each that a shard's crystals kept
+    const int words_kept = ((record.forms & ENTRY_FORM_WORDS) != 0ULL);
+    const int ranks_kept = ((record.forms & ENTRY_FORM_RANKS) != 0ULL);
+    mmgr_line_put(&line, (words_kept && ranks_kept) ? ", as words and as ranks"
+                         : ranks_kept               ? ", as ranks"
+                                                    : ", as words");
     mmgr_line_put(&line, ", sealed, read back and rebuilt, root ");
     entry_signum_text(&line, &record.root);
     if (record.parent_members != 0ULL)

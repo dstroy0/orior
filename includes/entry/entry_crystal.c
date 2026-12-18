@@ -9,37 +9,82 @@
 #include "entry_names.h"
 #include "memoria_operor/memoria_operor.h"
 
-// An element of 4 or 8 bytes codes too as its ranks among its distinct values (kcr.h), and the crystal keeps the
-// smaller against its `base`. The ranks win where the element takes few values, the words where nearly each sample
-// holds a value of its own (the ledger). The lanes and the seal stay the same in either form.
-//
-// `written` holds the stream of words in `cells`, its head words set. Where the ranks win, `written`, `cells` and
-// `floors` take theirs. A stream on a basis keeps its words. 1, or 0 with the error set
-static int entry_ranks_kept(const unsigned short *lanes, EngineStream *written, CompressionCells *cells,
-                            unsigned int *floors, const unsigned long long *base, EngineError *error)
+// the head words of `head` that no code sets, put on `stream`: the lane offset, the leaves, the parent and the basis
+static void entry_head_words(EngineStream *stream, const EngineStream *head)
 {
-    if ((entry_parent_planes(written->parent.element) < 2u) || (written->basis != 0ULL))
+    stream->lane_offset = head->lane_offset;
+    stream->leaves = head->leaves;
+    stream->parent = head->parent;
+    stream->basis = head->basis;
+}
+
+// The forms that `prefer` codes for the lanes of `head`, whose ranks hold where `keys` holds keys. The words are the
+// form of every element, and they code where no other form of the set holds. The size codes each form of the set. The
+// encode and the decode code the one whose coder runs over the fewer lanes. The ranks code fewer lanes where the
+// element takes few values. They then code and decode faster too (the ledger)
+static unsigned int entry_forms_coded(EntryPrefer prefer, const EngineStream *head, const EntryRankKeys *keys)
+{
+    const unsigned int allowed = (prefer.forms == 0u) ? (unsigned int)ENTRY_FORMS_ALL : prefer.forms;
+    if ((keys->keys == NULL) || ((allowed & ENTRY_FORM_RANKS) == 0u))
     {
-        return 1;
+        return ENTRY_FORM_WORDS;
     }
-    CompressionCells rank_cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &rank_cells, .bytes = sizeof(rank_cells), .val = 0);
-    EngineStream ranked;
-    unsigned int rank_floors = 0u;
-    const int ok =
-        entry_ranks_encode(lanes, written->extent, written->parent.element, &rank_cells, &ranked, &rank_floors, error);
-    ranked.lane_offset = written->lane_offset;
-    ranked.leaves = written->leaves;
-    ranked.parent = written->parent;
-    if (ok && (ranked.ranks != 0ULL) && (krep_crystal_bytes(&ranked, base) < krep_crystal_bytes(written, base)))
+    if (((allowed & ENTRY_FORM_WORDS) == 0u) || (prefer.goal != ENTRY_GOAL_SIZE))
     {
-        const CompressionCells words_cells = *cells;
-        *cells = rank_cells;
-        rank_cells = words_cells;
-        *written = ranked;
-        *floors = rank_floors;
+        const int fewer =
+            (entry_ranks_lanes(head->extent, head->parent.element, keys->count) < entry_lanes(head->extent));
+        return (((allowed & ENTRY_FORM_WORDS) == 0u) || fewer) ? (unsigned int)ENTRY_FORM_RANKS
+                                                               : (unsigned int)ENTRY_FORM_WORDS;
     }
-    compression_cells_release(&rank_cells);
+    return ENTRY_FORMS_ALL;
+}
+
+// The stream of `lanes` in the forms that `prefer` codes, the one kept in `written`, `cells` and `floors`. `head`
+// gives the extent and the head words that no code sets. Where two forms code, the least bytes against `base` stay.
+// A stream on a basis keeps its words. The lanes and the seal stay the same in each form.
+//
+// `coded` is 1 where `written` already holds the words' stream in `cells`, as a batch codes them on the device.
+// `kept` takes the form that stays. 1, or 0 with the error set
+static int entry_formed(const unsigned short *lanes, const EngineStream *head, EntryPrefer prefer,
+                        const unsigned long long *base, int coded, CompressionCells *cells, EngineStream *written,
+                        unsigned int *floors, unsigned int *kept, EngineError *error)
+{
+    const unsigned int planes = entry_parent_planes(head->parent.element);
+    const unsigned int allowed = (prefer.forms == 0u) ? (unsigned int)ENTRY_FORMS_ALL : prefer.forms;
+    EntryRankKeys keys;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &keys, .bytes = sizeof(keys), .val = 0);
+    int ok = (planes < 2u) || (head->basis != 0ULL) || ((allowed & ENTRY_FORM_RANKS) == 0u) ||
+             entry_ranks_keyed(lanes, head->extent, head->parent.element, &keys, error);
+    const unsigned int forms = ok ? entry_forms_coded(prefer, head, &keys) : 0u;
+    if (ok && (coded == 0) && ((forms & ENTRY_FORM_WORDS) != 0u))
+    {
+        ok = entry_iapx_encode(lanes, head->extent, planes, cells, written, floors, error);
+    }
+    entry_head_words(written, head);
+    *kept = ENTRY_FORM_WORDS;
+    if (ok && ((forms & ENTRY_FORM_RANKS) != 0u))
+    {
+        CompressionCells rank_cells;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &rank_cells, .bytes = sizeof(rank_cells), .val = 0);
+        EngineStream ranked;
+        unsigned int rank_floors = 0u;
+        ok = entry_ranks_encode(lanes, head->extent, head->parent.element, &keys, &rank_cells, &ranked, &rank_floors,
+                                error);
+        entry_head_words(&ranked, head);
+        // the ranks stay where the rule chose them alone, or where they are the fewer bytes of the two
+        if (ok && (((forms & ENTRY_FORM_WORDS) == 0u) ||
+                   (krep_crystal_bytes(&ranked, base) < krep_crystal_bytes(written, base))))
+        {
+            const CompressionCells words_cells = *cells;
+            *cells = rank_cells;
+            rank_cells = words_cells;
+            *written = ranked;
+            *floors = rank_floors;
+            *kept = ENTRY_FORM_RANKS;
+        }
+        compression_cells_release(&rank_cells);
+    }
+    entry_ranks_released(&keys);
     return ok;
 }
 
@@ -85,12 +130,15 @@ int entry_crystal_ingest(const EntryCrystalIngest *ingest)
     // the stream lies in these cells until the crystal is on the disk, and the check reads it back from there
     CompressionCells cells;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
-    ok = ok && (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), &cells, &written, &floors,
-                                  error) != 0);
-    written.lane_offset = lane_offset;
-    written.leaves = side.leaves;
-    written.parent = parent;
-    ok = ok && entry_ranks_kept(host_lanes, &written, &cells, &floors, NULL, error);
+    EngineStream head;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head.extent, .src = extent, .bytes = sizeof(head.extent));
+    head.lane_offset = lane_offset;
+    head.leaves = side.leaves;
+    head.parent = parent;
+    unsigned int kept = 0u;
+    ok = ok && entry_formed(host_lanes, &head, ingest->prefer, NULL, 0, &cells, &written, &floors, &kept, error);
+    record->forms |= kept;
     ok = ok && entry_seal_make(host_lanes, &written, &side, &seal, error);
     // A construction set left at the path by an earlier crystal would sit beside this one, and fail against its seal.
     // The ingest thus takes it away before it writes the pair
@@ -839,14 +887,17 @@ static int entry_shard_part(const EntryCrystalIngest *ingest, const EngineSideBy
     // shares no cell with another
     CompressionCells cells;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
+    EngineStream head;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &head, .bytes = sizeof(head), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = head.extent, .src = extent, .bytes = sizeof(head.extent));
+    head.lane_offset = lane_offset;
+    head.leaves = side->leaves;
+    head.parent = parent;
+    head.basis = basis;
+    unsigned int kept = 0u;
     int ok = ENGINE_CHECK(lanes != 0ULL, extent, error, ENGINE_ERROR_REQUEST) &&
-             (entry_iapx_encode(host_lanes, extent, entry_parent_planes(parent.element), &cells, written, &floors,
-                                error) != 0);
-    written->lane_offset = lane_offset;
-    written->leaves = side->leaves;
-    written->parent = parent;
-    written->basis = basis;
-    ok = ok && entry_ranks_kept(host_lanes, written, &cells, &floors, writer->base, error);
+             entry_formed(host_lanes, &head, ingest->prefer, writer->base, 0, &cells, written, &floors, &kept, error);
+    record->forms |= kept;
     ok = ok && entry_seal_make(host_lanes, written, side, &seal, error);
     const unsigned long long bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
     // the crystal's bytes end with this call: a cell of the temporary tier
@@ -1186,8 +1237,13 @@ static int entry_batch_sealed(const EntryCrystalIngest *ingest, const EngineSide
     EngineStream *const written = &tile->written;
     unsigned long long extent[4];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = extent, .src = written->extent, .bytes = sizeof(extent));
-    int ok = entry_ranks_kept(tile->host_lanes, written, &tile->cells, &tile->floors, writer->base, error) &&
+    // the batch coded the words on the device before this call, whatever the goal
+    const EngineStream head = *written;
+    unsigned int kept = 0u;
+    int ok = entry_formed(tile->host_lanes, &head, ingest->prefer, writer->base, 1, &tile->cells, written,
+                          &tile->floors, &kept, error) &&
              entry_seal_make(tile->host_lanes, written, side, &tile->seal, error);
+    record->forms |= kept;
     tile->bytes = ok ? krep_crystal_bytes(written, writer->base) : 0ULL;
     // the tile holds its crystal until its batch drops it, inside the ingest's call: a cell of the temporary tier
     tile->crystal = ok ? (unsigned char *)platform_cell_taken((size_t)tile->bytes + 1u, platform_place_g_program_owner,

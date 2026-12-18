@@ -267,12 +267,55 @@ extern "C"
     int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                           CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error);
 
-    // The lanes of a wide `element` of 4 or 8 bytes, as kcr.h's ranks: the rank of each among its distinct values,
-    // then their table. The stream lies in `cells`, the caller's. Its ranks word counts the values.
-    // An element of more than KREP_RANKS_MOST values gets no stream, and its ranks word stays 0. 1, or 0 with the
-    // error set
+    // The sorted distinct keys of a wide element (kcr.h's ranks) and their count. The keys are NULL where the count
+    // passes KREP_RANKS_MOST
+    typedef struct
+    {
+        unsigned long long *keys;
+        unsigned long long count;
+    } EntryRankKeys;
+
+    // The keys of the lanes of a wide `element` of 4 or 8 bytes, in a cell of the caller's that
+    // entry_ranks_released gives back. 1, or 0 with the error set
+    int entry_ranks_keyed(const unsigned short *lanes, const unsigned long long extent[4], unsigned long long element,
+                          EntryRankKeys *keys, EngineError *error);
+    void entry_ranks_released(EntryRankKeys *keys);
+
+    // the lanes that a stream of ranks of `distinct` values codes and decodes: the ranks and the table's square
+    unsigned long long entry_ranks_lanes(const unsigned long long extent[4], unsigned long long element,
+                                         unsigned long long distinct);
+
+    // The lanes of a wide `element` as kcr.h's ranks: the rank of each among `keys`, then their table. The stream
+    // lies in `cells`, the caller's, and its ranks word counts the keys. 1, or 0 with the error set
     int entry_ranks_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned long long element,
-                           CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error);
+                           const EntryRankKeys *keys, CompressionCells *cells, EngineStream *stream,
+                           unsigned int *floors, EngineError *error);
+
+    // The forms that a crystal's stream may take: the lanes' words, and the ranks of a wide element (kcr.h). The words
+    // are the form of every element. A set without them still takes them where no form of the set holds
+    typedef enum
+    {
+        ENTRY_FORM_WORDS = 1,
+        ENTRY_FORM_RANKS = 2,
+        ENTRY_FORMS_ALL = 3
+    } EntryForm;
+
+    // What the coder favors among the forms it may take. The size codes each form and keeps the least. The encode and
+    // the decode each code one form, the one whose coder runs over the fewest lanes. A rule of counts picks it, and no
+    // clock does. A crystal thus comes out the same on each run
+    typedef enum
+    {
+        ENTRY_GOAL_SIZE = 0,
+        ENTRY_GOAL_ENCODE = 1,
+        ENTRY_GOAL_DECODE = 2
+    } EntryGoal;
+
+    // A caller's preference: a goal and a set of forms. All 0 is the size over every form
+    typedef struct
+    {
+        unsigned int goal;
+        unsigned int forms;
+    } EntryPrefer;
 
     // The encode of entry_iapx_encode in its parts, as a batch of crystals runs it. The lift takes the samples `lanes`
     // into `coefficients`, a cell of the caller of the lanes of the extent. The begin of the code waits in the slots
@@ -348,7 +391,8 @@ extern "C"
     // is the caller's to make and to remove.
     //
     // `lanes_most` is the most lanes one crystal of a shard may hold, 0 for no bound. An image of more goes into a grid
-    // of tiles, each a crystal under it
+    // of tiles, each a crystal under it. `prefer` is what the coder favors among the forms. A caller that leaves it 0
+    // takes the least bytes over every form
     typedef struct
     {
         const char *source;
@@ -359,6 +403,7 @@ extern "C"
         EngineSampleRecord *record;
         EngineError *error;
         unsigned long long lanes_most;
+        EntryPrefer prefer;
     } EntryCrystalIngest;
 
     // The bytes one lane of a crystal takes at most while the crystal codes and checks. The source's lanes take 2 and

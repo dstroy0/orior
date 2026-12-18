@@ -871,11 +871,10 @@ static int entry_ranks_joined(const EngineStream *ranks, const EngineStream *tab
     return 1;
 }
 
-int entry_ranks_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned long long element,
-                       CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error)
+int entry_ranks_keyed(const unsigned short *lanes, const unsigned long long extent[4], unsigned long long element,
+                      EntryRankKeys *keys, EngineError *error)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = keys, .bytes = sizeof(*keys), .val = 0);
     const unsigned int planes = entry_parent_planes(element);
     const unsigned long long count = entry_lanes(extent) / planes;
     const unsigned long long sign = 1ULL << ((16u * planes) - 1u);
@@ -886,53 +885,97 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
         return 0;
     }
     const unsigned long long ranks_begun = platform_clock_ns();
-    // the cells go back before the call returns: the temporary tier
-    unsigned long long *const keys = (unsigned long long *)platform_cell_taken(
+    // The keys last until entry_ranks_released, within the caller's call: the temporary tier. The spare and the counts
+    // lie above them and go back first
+    unsigned long long *const sorted = (unsigned long long *)platform_cell_taken(
         (size_t)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const spare = (unsigned long long *)platform_cell_taken(
         (size_t)count * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned long long *const counts = (unsigned long long *)platform_cell_taken(
         65537u * sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = ENGINE_CHECK((keys != NULL) && (spare != NULL) && (counts != NULL), &keys, error, ENGINE_ERROR_RESOURCE);
+    const int ok =
+        ENGINE_CHECK((sorted != NULL) && (spare != NULL) && (counts != NULL), &sorted, error, ENGINE_ERROR_RESOURCE);
     unsigned long long distinct = 0ULL;
     if (ok)
     {
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
-            keys[at] = entry_rank_key(entry_rank_lanes_key(lanes, at, count, planes), sign, floats);
+            sorted[at] = entry_rank_key(entry_rank_lanes_key(lanes, at, count, planes), sign, floats);
         }
-        entry_rank_sorted(keys, spare, counts, count, planes);
+        entry_rank_sorted(sorted, spare, counts, count, planes);
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {
-            if ((at == 0ULL) || (keys[at] != keys[distinct - 1ULL]))
+            if ((at == 0ULL) || (sorted[at] != sorted[distinct - 1ULL]))
             {
-                keys[distinct] = keys[at];
+                sorted[distinct] = sorted[at];
                 distinct += 1ULL;
             }
         }
     }
     platform_cell_released(counts, platform_place_g_program_owner);
-    // an element of more values than 16-bit ranks hold takes the words alone, and the stream then counts no ranks
+    platform_cell_released(spare, platform_place_g_program_owner);
+    keys->count = distinct;
+    // an element of more values than 16-bit ranks hold keeps no keys, as no stream of ranks codes it
     if ((ok == 0) || (distinct > KREP_RANKS_MOST))
     {
-        platform_cell_released(spare, platform_place_g_program_owner);
-        platform_cell_released(keys, platform_place_g_program_owner);
-        entry_phase_timed(ENTRY_PHASE_RANKS, ranks_begun);
-        return ok;
+        platform_cell_released(sorted, platform_place_g_program_owner);
     }
-    // the spare cell holds the ranks, and then the table's words
-    unsigned short *const ranks = (unsigned short *)spare;
-    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    else
     {
-        ranks[at] =
-            entry_rank_of(keys, distinct, entry_rank_key(entry_rank_lanes_key(lanes, at, count, planes), sign, floats));
+        keys->keys = sorted;
+    }
+    entry_phase_timed(ENTRY_PHASE_RANKS, ranks_begun);
+    return ok;
+}
+
+void entry_ranks_released(EntryRankKeys *keys)
+{
+    platform_cell_released(keys->keys, platform_place_g_program_owner);
+    keys->keys = NULL;
+    keys->count = 0ULL;
+}
+
+unsigned long long entry_ranks_lanes(const unsigned long long extent[4], unsigned long long element,
+                                     unsigned long long distinct)
+{
+    const unsigned int planes = entry_parent_planes(element);
+    const unsigned long long side = entry_rank_side(distinct);
+    return (entry_lanes(extent) / planes) + (planes * side * side);
+}
+
+int entry_ranks_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned long long element,
+                       const EntryRankKeys *keys, CompressionCells *cells, EngineStream *stream, unsigned int *floors,
+                       EngineError *error)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = stream, .bytes = sizeof(*stream), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = extent, .bytes = sizeof(stream->extent));
+    const unsigned int planes = entry_parent_planes(element);
+    const unsigned long long count = entry_lanes(extent) / planes;
+    const unsigned long long sign = 1ULL << ((16u * planes) - 1u);
+    const int floats = (KREP_PARENT_ELEMENT_TYPE(element) == ENGINE_ELEMENT_FLOAT);
+    const unsigned long long distinct = keys->count;
+    if (ENGINE_CHECK((planes >= 2u) && (count != 0ULL) && ((extent[0] % planes) == 0ULL) && (keys->keys != NULL) &&
+                         (distinct != 0ULL) && (distinct <= KREP_RANKS_MOST),
+                     keys, error, ENGINE_ERROR_REQUEST) == 0)
+    {
+        return 0;
+    }
+    const unsigned long long ranks_begun = platform_clock_ns();
+    // the ranks and then the table's words go back before the call returns: the temporary tier
+    unsigned short *const ranks = (unsigned short *)platform_cell_taken(
+        (size_t)count * sizeof(unsigned short), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = ENGINE_CHECK(ranks != NULL, &ranks, error, ENGINE_ERROR_RESOURCE);
+    for (unsigned long long at = 0ULL; ok && (at < count); at += 1ULL)
+    {
+        ranks[at] = entry_rank_of(keys->keys, distinct,
+                                  entry_rank_key(entry_rank_lanes_key(lanes, at, count, planes), sign, floats));
     }
     const unsigned long long rank_extent[4] = {extent[0] / planes, extent[1], extent[2], extent[3]};
     CompressionCells rank_cells;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &rank_cells, .bytes = sizeof(rank_cells), .val = 0);
     EngineStream rank_stream;
     entry_phase_timed(ENTRY_PHASE_RANKS, ranks_begun);
-    ok = entry_iapx_encode(ranks, rank_extent, 1u, &rank_cells, &rank_stream, floors, error);
+    ok = ok && entry_iapx_encode(ranks, rank_extent, 1u, &rank_cells, &rank_stream, floors, error);
     // The table's steps: the first key, then each key less the one before. The steps of a sensor's levels repeat,
     // and code smaller than the keys (the ledger)
     const unsigned long long table_begun = platform_clock_ns();
@@ -943,7 +986,7 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     ok = ok && ENGINE_CHECK(words != NULL, &words, error, ENGINE_ERROR_RESOURCE);
     for (unsigned long long at = 0ULL; ok && (at < distinct); at += 1ULL)
     {
-        const unsigned long long step = (at == 0ULL) ? keys[0] : (keys[at] - keys[at - 1ULL]);
+        const unsigned long long step = (at == 0ULL) ? keys->keys[0] : (keys->keys[at] - keys->keys[at - 1ULL]);
         for (unsigned int plane = 0u; plane < planes; plane += 1u)
         {
             words[(plane * square) + at] = (unsigned short)((step >> (16u * (planes - 1u - plane))) & 0xFFFFULL);
@@ -961,8 +1004,7 @@ int entry_ranks_encode(const unsigned short *lanes, const unsigned long long ext
     compression_cells_release(&table_cells);
     compression_cells_release(&rank_cells);
     platform_cell_released(words, platform_place_g_program_owner);
-    platform_cell_released(spare, platform_place_g_program_owner);
-    platform_cell_released(keys, platform_place_g_program_owner);
+    platform_cell_released(ranks, platform_place_g_program_owner);
     return ok;
 }
 

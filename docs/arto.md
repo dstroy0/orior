@@ -13,7 +13,7 @@ The two builds write the same crystal from the same source.
 
 | call | what it does |
 | --- | --- |
-| `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] <source>` | compresses a file, or a folder that is one store, such as a zarr |
+| `arto [-f] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] [-P <goal,form,...>] <source>` | compresses a file, or a folder that is one store, such as a zarr |
 | `arto -d [-o <folder>] <in.kcr>` | writes the source again |
 | `arto -t <in.kcr>...` | checks each crystal |
 | `arto -l <in.kcr>...` | reads the head of each crystal |
@@ -23,6 +23,22 @@ The two builds write the same crystal from the same source.
 The flag `-p` with any call gives the time of each phase after the run. The flag `-s` writes a seal, `.ksg`, beside each file of the crystal. Each call that takes a `.kcr` also takes a shard, `.ksh`.
 
 Arto reads zarr, OME-zarr and N5, TIFF and OME-TIFF, HDF5 and IMS, npy and npz, NRRD, NIfTI, `.stack` and FITS.
+
+## What the coder favors
+
+A crystal's stream takes one of several forms. The words form codes each sample's 16-bit words, and every element has it. The ranks form codes each sample's rank among the element's distinct values, then the table of those values. It holds for an element of 4 or 8 bytes of at most 65,536 values.
+
+The flag `-P` names what the coder favors: at most one goal and the forms it may take, in any order, split by commas.
+
+| goal | what the coder does |
+| --- | --- |
+| `size`, the default | codes each form of the set, and keeps the fewest bytes |
+| `encode` | codes one form: the one whose coder runs over the fewest lanes |
+| `decode` | the same rule as `encode`, as the same lanes then decode |
+
+A rule of counts picks the form of `encode` and `decode`, and no clock does. Each run thus writes the same crystal. The forms are `words` and `ranks`, and the set holds both where `-P` names none. The words stay where no form of the set holds. For example, `-P decode` favors the decode over every form, and `-P size,words` codes the words alone.
+
+A compress says which forms its crystals kept. The [compression workbook](https://github.com/dstroy0/orior/tree/main/theory/workbooks/compression) gives the bytes and the time of each form.
 
 ## Memory
 
