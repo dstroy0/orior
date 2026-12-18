@@ -54,17 +54,14 @@ static lean_object *lng_lift_column(const LngTable *table, const char *column)
 }
 
 const char *lng_lift(const LngTable *transpiler, const LngTable *from, const char *from_name, const LngTable *to,
-                     const char *to_name, const char *bridge, LngList *refusals)
+                     const char *to_name, const char *bridge, LngNotes *refusals)
 {
     if (!lng_lift_started())
     {
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, refusals);
-            mmgr_line_put(&lng_note.line, "the Lean runtime did not start, and no lift goes through ");
-            mmgr_line_put(&lng_note.line, bridge);
-            lng_note_written(&lng_note);
-        }
+        VerbaLinea *const note = lng_note_line(refusals);
+        mmgr_line_put(note, "the Lean runtime did not start, and no lift goes through ");
+        mmgr_line_put(note, bridge);
+        lng_note_ended(refusals);
         return NULL;
     }
     lean_object *const answer = lng_lean_lift(
@@ -83,7 +80,8 @@ const char *lng_lift(const LngTable *transpiler, const LngTable *from, const cha
     }
     for (size_t at = 1u; at < lean_array_size(answer); at += 1u)
     {
-        lng_list_add(refusals, lean_string_cstr(lean_array_get_core(answer, at)));
+        mmgr_line_put(lng_note_line(refusals), lean_string_cstr(lean_array_get_core(answer, at)));
+        lng_note_ended(refusals);
     }
     lean_dec_ref(answer);
     return word;

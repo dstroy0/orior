@@ -1507,6 +1507,26 @@
         "includes/formats/parquet"
       ]
     },
+    "lng_check": {
+      "desc": "Builds lng_check and checks the three language tables against the tree and against each other (lng_check.c).",
+      "script": "src/lng/lng_check.sh",
+      "src": [
+        "+<lng/*>"
+      ],
+      "tests": [
+        "src/lng"
+      ]
+    },
+    "lng_check_test": {
+      "desc": "Builds lng_check_test against the Lean lift and grades lng.c and lng_lift.c on tables whose defects and findings it states by hand.",
+      "script": "utils/test/src/lng/lng_check_test.sh",
+      "src": [
+        "+<lng/*>"
+      ],
+      "tests": [
+        "utils/test/src/lng"
+      ]
+    },
     "obsignatio_job": {
       "desc": "The seals of the lanes and of a stream of bits as jobs of the device, their bytes crossed in through tessera and their signa crossed out. The lanes job agrees with obsignatio_lanes node for node, with rows below one chunk and across three chunks. The bits job agrees with obsignatio_bits signum for signum, and an offset past the stream errors both ways.",
       "script": "utils/test/src/cu/engine/runtime/obsignatio/obsignatio_job_test.sh",

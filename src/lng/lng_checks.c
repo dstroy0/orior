@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lng_checks.c: the checks of the language tables against the forms, against each other and against the
 // targets. It also holds the files of the tree that the checks read, and the anchors of the forms.
+//
+// The check counts each set and each map first, takes it once at its count, fills it and sorts it once, as lng.c
+// describes. A map of a key to a set holds pairs, and a run of one key is its set.
 #include "lng_internal.h"
 
 // the operator C writes for `operator_text`
@@ -18,151 +21,273 @@ static const char *lng_family(const char *operator_text)
     return operator_text;
 }
 
-void lng_form_findings(const LngTable *table, const LngList *names, const LngList *texts, LngList *findings)
+// the length of the terminated `text`
+static size_t lng_length(const char *text)
 {
-    // the operators each word claims, every row of it taken together, C's operator for each
-    LngSets claims = {{NULL, 0u, 0u}, NULL, 0u};
-    LngList doing = {NULL, 0u, 0u};
+    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+}
+
+// 1 where the terminated texts `left` and `right` hold the same bytes
+static int lng_same(const char *left, const char *right)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = right,
+                      .ci = EMBED_FALSE);
+}
+
+// the place past the run of one key that starts at `at` of the `count` sorted pairs at `pairs`
+static unsigned long long lng_pairs_end(const LngPair *pairs, unsigned long long count, unsigned long long at)
+{
+    unsigned long long end = at + 1ULL;
+    while ((end < count) && lng_same(pairs[at].key.text, pairs[end].key.text))
+    {
+        end += 1ULL;
+    }
+    return end;
+}
+
+// a cell of the temporary tier for `count` pairs, which the caller gives back
+static LngPair *lng_pairs_taken(unsigned long long count)
+{
+    return (LngPair *)lng_taken(platform_cell_taken((count + 1ULL) * sizeof(LngPair), platform_place_g_program_owner,
+                                                    PLATFORM_TIER_TEMPORARY));
+}
+
+// the pair at `pair` made `key` and `member`
+static void lng_pair_set(LngPair *pair, const char *key, const char *member)
+{
+    lng_word_set(&pair->key, key, lng_length(key));
+    lng_word_set(&pair->member, member, lng_length(member));
+}
+
+// the members of the `count` pairs at `pairs` put on `line`, `between` between each two
+static void lng_members_put(VerbaLinea *line, const LngPair *pairs, unsigned long long count, const char *between)
+{
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        mmgr_line_put(line, (at == 0ULL) ? "" : between);
+        mmgr_line_put(line, pairs[at].member.text);
+    }
+}
+
+// 1 where the run of `count` pairs at `one` and the run of `other_count` pairs at `other` hold the same members
+static int lng_members_same(const LngPair *one, unsigned long long count, const LngPair *other,
+                            unsigned long long other_count)
+{
+    int same = (count == other_count);
+    for (unsigned long long at = 0ULL; same && (at < count); at += 1ULL)
+    {
+        same = lng_same(one[at].member.text, other[at].member.text);
+    }
+    return same;
+}
+
+void lng_form_findings(const LngTable *table, const LngWord *names, const char *const *texts,
+                       unsigned long long count, LngNotes *findings)
+{
+    // The operators each word claims, every row of it taken together, C's operator for each: a pair of the word and
+    // the operator. The call counts the pairs, then takes them once and fills them. A target's own word names no form
+    // of the transpiler's
+    unsigned long long claim_count = 0ULL;
     for (unsigned int row = 0u; row < table->rows; row += 1u)
     {
-        // a target's own word names no form of the transpiler's
+        if (!lng_row_targeted(table, row))
+        {
+            LngFew operators;
+            lng_operators_of(table, row, &operators);
+            claim_count += operators.count;
+        }
+    }
+    LngPair *const claims = lng_pairs_taken(claim_count);
+    LngWord *const doing = lng_words_taken(table->rows);
+    unsigned long long filled = 0ULL;
+    unsigned long long doing_count = 0ULL;
+    for (unsigned int row = 0u; row < table->rows; row += 1u)
+    {
         if (lng_row_targeted(table, row))
         {
             continue;
         }
         const char *const word = lng_cell_or_none(table, row, "word");
-        LngList *const claimed = lng_sets_at(&claims, word);
-        LngList operators = {NULL, 0u, 0u};
+        LngFew operators;
         lng_operators_of(table, row, &operators);
         for (unsigned int at = 0u; at < operators.count; at += 1u)
         {
-            lng_set_add(claimed, operators.text[at]);
+            lng_pair_set(&claims[filled], word, lng_family(operators.word[at].text));
+            filled += 1ULL;
         }
-        lng_list_free(&operators);
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(table, row, "type"),
-                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "doing", .ci = EMBED_FALSE))
+        if (lng_same(lng_cell_or_none(table, row, "type"), "doing"))
         {
-            lng_set_add(&doing, word);
+            lng_word_set(&doing[doing_count], word, lng_length(word));
+            doing_count += 1ULL;
         }
     }
-    for (unsigned int form = 0u; form < names->count; form += 1u)
+    claim_count = lng_pairs_settled(claims, filled);
+    doing_count = lng_words_settled(doing, doing_count);
+    for (unsigned long long form = 0ULL; form < count; form += 1ULL)
     {
-        const char *const name = names->text[form];
-        LngList words = {NULL, 0u, 0u};
+        const char *const name = names[form].text;
+        LngFew words;
+        words.count = 0u;
         lng_words_of(name, &words);
-        LngList claimed = {NULL, 0u, 0u};
+        // the operators every word of the name claims, counted over the runs, then taken once, filled and settled
+        unsigned long long claimed_count = 0ULL;
         for (unsigned int at = 0u; at < words.count; at += 1u)
         {
-            const LngList *const its = lng_sets_get(&claims, words.text[at]);
-            for (unsigned int one = 0u; (its != NULL) && (one < its->count); one += 1u)
+            unsigned long long first = 0ULL;
+            claimed_count += lng_pairs_run(claims, claim_count, words.word[at].text, &first);
+        }
+        LngWord *const claimed = lng_words_taken(claimed_count);
+        claimed_count = 0ULL;
+        for (unsigned int at = 0u; at < words.count; at += 1u)
+        {
+            unsigned long long first = 0ULL;
+            const unsigned long long its = lng_pairs_run(claims, claim_count, words.word[at].text, &first);
+            for (unsigned long long one = 0ULL; one < its; one += 1ULL)
             {
-                lng_set_add(&claimed, lng_family(its->text[one]));
+                claimed[claimed_count] = claims[first + one].member;
+                claimed_count += 1ULL;
             }
         }
-        LngList written = {NULL, 0u, 0u};
-        lng_c_operators(texts->text[form], &written);
+        claimed_count = lng_words_settled(claimed, claimed_count);
+        LngFew written;
+        lng_c_operators(texts[form], &written);
         for (unsigned int at = 0u; at < words.count; at += 1u)
         {
-            const LngList *const its = lng_sets_get(&claims, words.text[at]);
-            LngList checked = {NULL, 0u, 0u};
-            for (unsigned int one = 0u; (its != NULL) && (one < its->count); one += 1u)
+            unsigned long long first = 0ULL;
+            const unsigned long long its = lng_pairs_run(claims, claim_count, words.word[at].text, &first);
+            // the run holds its members in the order of their bytes, each once, and so does `checked`
+            LngFew checked;
+            checked.count = 0u;
+            for (unsigned long long one = 0ULL; one < its; one += 1ULL)
             {
-                const char *const family = lng_family(its->text[one]);
+                const char *const family = claims[first + one].member.text;
                 if (lng_one_of(family, g_lng_checked, LNG_CHECKED))
                 {
-                    lng_set_add(&checked, family);
+                    lng_few_add(&checked, family, lng_length(family));
                 }
             }
             int writes = 0;
             for (unsigned int one = 0u; (one < checked.count) && !writes; one += 1u)
             {
-                writes = lng_set_has(&written, checked.text[one]);
+                writes = lng_words_has(written.word, written.count, checked.word[one].text);
             }
-            if (lng_set_has(&doing, words.text[at]) && (checked.count != 0u) && !writes)
+            if (lng_words_has(doing, doing_count, words.word[at].text) && (checked.count != 0u) && !writes)
             {
-                char *const claim = lng_list_joined(&checked, " ");
-                {
-                    LngNote lng_note;
-                    lng_note_begun(&lng_note, findings);
-                    mmgr_line_put(&lng_note.line, name);
-                    mmgr_line_put(&lng_note.line, " claims ");
-                    mmgr_line_put(&lng_note.line, claim);
-                    mmgr_line_put(&lng_note.line, " through ");
-                    mmgr_line_put(&lng_note.line, words.text[at]);
-                    mmgr_line_put(&lng_note.line, ", and its form writes none of it");
-                    lng_note_written(&lng_note);
-                }
-                platform_cell_released(claim, platform_place_g_program_owner);
+                VerbaLinea *const note = lng_note_line(findings);
+                mmgr_line_put(note, name);
+                mmgr_line_put(note, " claims ");
+                lng_words_put(note, checked.word, checked.count, " ");
+                mmgr_line_put(note, " through ");
+                mmgr_line_put(note, words.word[at].text);
+                mmgr_line_put(note, ", and its form writes none of it");
+                lng_note_ended(findings);
             }
-            lng_list_free(&checked);
         }
-        LngList unclaimed = {NULL, 0u, 0u};
+        LngFew unclaimed;
+        unclaimed.count = 0u;
         for (unsigned int at = 0u; at < written.count; at += 1u)
         {
-            if (!lng_set_has(&claimed, written.text[at]))
+            if (!lng_words_has(claimed, claimed_count, written.word[at].text))
             {
-                lng_set_add(&unclaimed, written.text[at]);
+                unclaimed.word[unclaimed.count] = written.word[at];
+                unclaimed.count += 1u;
             }
         }
         if (unclaimed.count != 0u)
         {
-            char *const unclaimed_text = lng_list_joined(&unclaimed, " ");
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, findings);
-                mmgr_line_put(&lng_note.line, name);
-                mmgr_line_put(&lng_note.line, " writes ");
-                mmgr_line_put(&lng_note.line, unclaimed_text);
-                mmgr_line_put(&lng_note.line, ", which no word of its name claims");
-                lng_note_written(&lng_note);
-            }
-            platform_cell_released(unclaimed_text, platform_place_g_program_owner);
+            VerbaLinea *const note = lng_note_line(findings);
+            mmgr_line_put(note, name);
+            mmgr_line_put(note, " writes ");
+            lng_words_put(note, unclaimed.word, unclaimed.count, " ");
+            mmgr_line_put(note, ", which no word of its name claims");
+            lng_note_ended(findings);
         }
-        lng_list_free(&unclaimed);
-        lng_list_free(&written);
-        lng_list_free(&claimed);
-        lng_list_free(&words);
+        platform_cell_released(claimed, platform_place_g_program_owner);
     }
-    lng_list_free(&doing);
-    lng_sets_free(&claims);
+    platform_cell_released(doing, platform_place_g_program_owner);
+    platform_cell_released(claims, platform_place_g_program_owner);
 }
 
 // The last row of `table` with the word `word` and the type `type`, or the table's count of rows where none is. A row
 // with a target is not a row of the transpiler, and this skips it
 static unsigned int lng_row_of(const LngTable *table, const char *word, const char *type)
 {
+    unsigned int count = 0u;
+    const unsigned int *const rows = lng_rows_of(table, "word", word, &count);
     unsigned int found = table->rows;
-    for (unsigned int row = 0u; row < table->rows; row += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        found = (!lng_row_targeted(table, row) &&
-                 EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(table, row, "word"),
-                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = word, .ci = EMBED_FALSE) &&
-                 EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(table, row, "type"),
-                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = type, .ci = EMBED_FALSE))
-                    ? row
+        found = (!lng_row_targeted(table, rows[at]) && lng_same(lng_cell_or_none(table, rows[at], "type"), type))
+                    ? rows[at]
                     : found;
     }
     return found;
 }
 
-void lng_hol_check(const LngTable *transpiler, const LngTable *hol, LngList *defects, LngList *findings)
+// The words of the rows of `table` with no target, into `words`, and the things among them into `things`. Each goes
+// in the order of its bytes, each once, and the answers go into `word_count` and `thing_count`
+static void lng_own_words(const LngTable *table, LngWord *words, unsigned long long *word_count, LngWord *things,
+                          unsigned long long *thing_count)
 {
-    LngList things = {NULL, 0u, 0u};
-    LngList words = {NULL, 0u, 0u};
-    // the high order language crosses into the transpiler's own words, and no target's word
-    for (unsigned int row = 0u; row < transpiler->rows; row += 1u)
+    unsigned long long count = 0ULL;
+    unsigned long long thing = 0ULL;
+    for (unsigned int row = 0u; row < table->rows; row += 1u)
     {
-        if (lng_row_targeted(transpiler, row))
+        if (lng_row_targeted(table, row))
         {
             continue;
         }
-        lng_set_add(&words, lng_cell_or_none(transpiler, row, "word"));
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(transpiler, row, "type"),
-                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "thing", .ci = EMBED_FALSE))
+        const char *const word = lng_cell_or_none(table, row, "word");
+        lng_word_set(&words[count], word, lng_length(word));
+        count += 1ULL;
+        if (lng_same(lng_cell_or_none(table, row, "type"), "thing"))
         {
-            lng_set_add(&things, lng_cell_or_none(transpiler, row, "word"));
+            lng_word_set(&things[thing], word, lng_length(word));
+            thing += 1ULL;
         }
     }
+    *word_count = lng_words_settled(words, count);
+    *thing_count = lng_words_settled(things, thing);
+}
+
+// The operators each row of `table` marks, as a pair of the operator and the row's word, into `pairs` where it is not
+// NULL. Where `core` is 1, a row whose type is not `core op` gives none. The answer is the count of pairs
+static unsigned long long lng_meanings(const LngTable *table, int core, LngPair *pairs)
+{
+    unsigned long long count = 0ULL;
+    for (unsigned int row = 0u; row < table->rows; row += 1u)
+    {
+        if (core && !lng_same(lng_cell_or_none(table, row, "type"), "core op"))
+        {
+            continue;
+        }
+        LngFew operators;
+        lng_operators_of(table, row, &operators);
+        for (unsigned int at = 0u; (pairs != NULL) && (at < operators.count); at += 1u)
+        {
+            lng_pair_set(&pairs[count + at], operators.word[at].text, lng_cell_or_none(table, row, "word"));
+        }
+        count += operators.count;
+    }
+    return count;
+}
+
+// the pairs of `table` that lng_meanings gives, counted, taken once, filled and settled, with their count into `count`
+static LngPair *lng_meanings_settled(const LngTable *table, int core, unsigned long long *count)
+{
+    LngPair *const pairs = lng_pairs_taken(lng_meanings(table, core, NULL));
+    *count = lng_pairs_settled(pairs, lng_meanings(table, core, pairs));
+    return pairs;
+}
+
+void lng_hol_check(const LngTable *transpiler, const LngTable *hol, LngNotes *defects, LngNotes *findings)
+{
+    // the high order language crosses into the transpiler's own words, and no target's word
+    LngWord *const words = lng_words_taken(transpiler->rows);
+    LngWord *const things = lng_words_taken(transpiler->rows);
+    unsigned long long word_count = 0ULL;
+    unsigned long long thing_count = 0ULL;
+    lng_own_words(transpiler, words, &word_count, things, &thing_count);
     for (unsigned int row = 0u; row < hol->rows; row += 1u)
     {
         const char *const crossed = lng_cell_or_none(hol, row, "transpiler");
@@ -174,194 +299,150 @@ void lng_hol_check(const LngTable *transpiler, const LngTable *hol, LngList *def
         const char *const bits = lng_cell_or_none(hol, row, "bits");
         const char *const sign = lng_cell_or_none(hol, row, "signed");
         const unsigned int other = lng_row_of(transpiler, crossed, "thing");
-        if (!lng_set_has(&words, crossed))
+        if (!lng_words_has(words, word_count, crossed))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " crosses to ");
-            mmgr_line_put(&lng_note.line, crossed);
-            mmgr_line_put(&lng_note.line, ", which the transpiler has no word for");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_note_line(defects);
+            mmgr_line_put(note, word);
+            mmgr_line_put(note, " crosses to ");
+            mmgr_line_put(note, crossed);
+            mmgr_line_put(note, ", which the transpiler has no word for");
+            lng_note_ended(defects);
         }
-        else if ((other != transpiler->rows) &&
-                 ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(transpiler, other, "bits"),
-                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = bits, .ci = EMBED_FALSE)) ||
-                  (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(transpiler, other, "signed"),
-                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = sign, .ci = EMBED_FALSE))))
+        else if ((other != transpiler->rows) && ((!lng_same(lng_cell_or_none(transpiler, other, "bits"), bits)) ||
+                                                 (!lng_same(lng_cell_or_none(transpiler, other, "signed"), sign))))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " is ");
-            mmgr_line_put(&lng_note.line, bits);
-            mmgr_line_put(&lng_note.line, " bits signed ");
-            mmgr_line_put(&lng_note.line, sign);
-            mmgr_line_put(&lng_note.line, " and crosses to ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(transpiler, other, "word"));
-            mmgr_line_put(&lng_note.line, ", which is ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(transpiler, other, "bits"));
-            mmgr_line_put(&lng_note.line, " bits signed ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(transpiler, other, "signed"));
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_note_line(defects);
+            mmgr_line_put(note, word);
+            mmgr_line_put(note, " is ");
+            mmgr_line_put(note, bits);
+            mmgr_line_put(note, " bits signed ");
+            mmgr_line_put(note, sign);
+            mmgr_line_put(note, " and crosses to ");
+            mmgr_line_put(note, lng_cell_or_none(transpiler, other, "word"));
+            mmgr_line_put(note, ", which is ");
+            mmgr_line_put(note, lng_cell_or_none(transpiler, other, "bits"));
+            mmgr_line_put(note, " bits signed ");
+            mmgr_line_put(note, lng_cell_or_none(transpiler, other, "signed"));
+            lng_note_ended(defects);
         }
     }
-    LngList found = {NULL, 0u, 0u};
+    // the width and sign of each high order type, as one key
+    LngWord *const found = lng_words_taken(hol->rows);
+    unsigned long long found_count = 0ULL;
     for (unsigned int row = 0u; row < hol->rows; row += 1u)
     {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(hol, row, "type"),
-                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "type", .ci = EMBED_FALSE))
+        if (lng_same(lng_cell_or_none(hol, row, "type"), "type"))
         {
-            LngList width = {NULL, 0u, 0u};
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, &width);
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(hol, row, "bits"));
-                mmgr_line_put(&lng_note.line, "\x1f");
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(hol, row, "signed"));
-                lng_note_written(&lng_note);
-            }
-            lng_set_add(&found, width.text[0]);
-            lng_list_free(&width);
+            VerbaLinea width_line = mmgr_line_over(found[found_count].text, sizeof(found[found_count].text));
+            mmgr_line_put(&width_line, lng_cell_or_none(hol, row, "bits"));
+            mmgr_line_put(&width_line, "\x1f");
+            mmgr_line_put(&width_line, lng_cell_or_none(hol, row, "signed"));
+            lng_word_kept(&width_line);
+            found_count += 1ULL;
         }
     }
-    for (unsigned int at = 0u; at < things.count; at += 1u)
+    found_count = lng_words_settled(found, found_count);
+    for (unsigned long long at = 0ULL; at < thing_count; at += 1ULL)
     {
-        const unsigned int row = lng_row_of(transpiler, things.text[at], "thing");
+        const unsigned int row = lng_row_of(transpiler, things[at].text, "thing");
         const char *const bits = lng_cell_or_none(transpiler, row, "bits");
         const char *const sign = lng_cell_or_none(transpiler, row, "signed");
-        LngList width = {NULL, 0u, 0u};
+        LngWord width;
+        VerbaLinea width_line = mmgr_line_over(width.text, sizeof(width.text));
+        mmgr_line_put(&width_line, bits);
+        mmgr_line_put(&width_line, "\x1f");
+        mmgr_line_put(&width_line, sign);
+        lng_word_kept(&width_line);
+        if (lng_one_of(bits, g_lng_hol_bits, LNG_HOL_BITS) && !lng_words_has(found, found_count, width.text))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, &width);
-            mmgr_line_put(&lng_note.line, bits);
-            mmgr_line_put(&lng_note.line, "\x1f");
-            mmgr_line_put(&lng_note.line, sign);
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_note_line(findings);
+            mmgr_line_put(note, "the transpiler's ");
+            mmgr_line_put(note, things[at].text);
+            mmgr_line_put(note, " is ");
+            mmgr_line_put(note, bits);
+            mmgr_line_put(note, " bits signed ");
+            mmgr_line_put(note, sign);
+            mmgr_line_put(note, ", and no high order type is");
+            lng_note_ended(findings);
         }
-        if (lng_one_of(bits, g_lng_hol_bits, LNG_HOL_BITS) && !lng_set_has(&found, width.text[0]))
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, "the transpiler's ");
-            mmgr_line_put(&lng_note.line, things.text[at]);
-            mmgr_line_put(&lng_note.line, " is ");
-            mmgr_line_put(&lng_note.line, bits);
-            mmgr_line_put(&lng_note.line, " bits signed ");
-            mmgr_line_put(&lng_note.line, sign);
-            mmgr_line_put(&lng_note.line, ", and no high order type is");
-            lng_note_written(&lng_note);
-        }
-        lng_list_free(&width);
     }
 
-    LngList hol_means = {NULL, 0u, 0u};
-    LngSets ops = {{NULL, 0u, 0u}, NULL, 0u};
-    for (unsigned int row = 0u; row < hol->rows; row += 1u)
+    // every operator a row of the high order table marks, each with its words, and the core ops of each
+    unsigned long long hol_count = 0ULL;
+    LngPair *const hol_means = lng_meanings_settled(hol, 0, &hol_count);
+    unsigned long long core_count = 0ULL;
+    LngPair *const ops = lng_meanings_settled(hol, 1, &core_count);
+    unsigned long long means_count = 0ULL;
+    LngPair *const transpiler_means = lng_meanings_settled(transpiler, 0, &means_count);
+    for (unsigned long long at = 0ULL; at < means_count;)
     {
-        LngList operators = {NULL, 0u, 0u};
-        lng_operators_of(hol, row, &operators);
-        const int core = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(hol, row, "type"),
-                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "core op", .ci = EMBED_FALSE));
-        for (unsigned int at = 0u; at < operators.count; at += 1u)
+        const unsigned long long end = lng_pairs_end(transpiler_means, means_count, at);
+        const char *const operator_text = transpiler_means[at].key.text;
+        unsigned long long first = 0ULL;
+        if ((lng_pairs_run(hol_means, hol_count, operator_text, &first) == 0ULL) &&
+            !lng_one_of(operator_text, g_lng_hol_as_c, LNG_HOL_AS_C))
         {
-            lng_set_add(&hol_means, operators.text[at]);
-            if (core)
-            {
-                lng_set_add(lng_sets_at(&ops, operators.text[at]), lng_cell_or_none(hol, row, "word"));
-            }
+            VerbaLinea *const note = lng_note_line(findings);
+            mmgr_line_put(note, "the high order language has no word for ");
+            mmgr_line_put(note, operator_text);
+            mmgr_line_put(note, ", which the transpiler means by ");
+            lng_members_put(note, &transpiler_means[at], end - at, ", ");
+            lng_note_ended(findings);
         }
-        lng_list_free(&operators);
-    }
-    LngSets transpiler_means = {{NULL, 0u, 0u}, NULL, 0u};
-    for (unsigned int row = 0u; row < transpiler->rows; row += 1u)
-    {
-        LngList operators = {NULL, 0u, 0u};
-        lng_operators_of(transpiler, row, &operators);
-        for (unsigned int at = 0u; at < operators.count; at += 1u)
-        {
-            lng_set_add(lng_sets_at(&transpiler_means, operators.text[at]), lng_cell_or_none(transpiler, row, "word"));
-        }
-        lng_list_free(&operators);
-    }
-    for (unsigned int at = 0u; at < transpiler_means.key.count; at += 1u)
-    {
-        const char *const operator_text = transpiler_means.key.text[at];
-        if (!lng_set_has(&hol_means, operator_text) && !lng_one_of(operator_text, g_lng_hol_as_c, LNG_HOL_AS_C))
-        {
-            char *const meant = lng_list_joined(&transpiler_means.set[at], ", ");
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, findings);
-                mmgr_line_put(&lng_note.line, "the high order language has no word for ");
-                mmgr_line_put(&lng_note.line, operator_text);
-                mmgr_line_put(&lng_note.line, ", which the transpiler means by ");
-                mmgr_line_put(&lng_note.line, meant);
-                lng_note_written(&lng_note);
-            }
-            platform_cell_released(meant, platform_place_g_program_owner);
-        }
+        at = end;
     }
     for (unsigned int row = 0u; row < transpiler->rows; row += 1u)
     {
-        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(transpiler, row, "type"),
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "doing", .ci = EMBED_FALSE))
+        if (!lng_same(lng_cell_or_none(transpiler, row, "type"), "doing"))
         {
             continue;
         }
         const char *const word = lng_cell_or_none(transpiler, row, "word");
-        LngList operators = {NULL, 0u, 0u};
+        LngFew operators;
         lng_operators_of(transpiler, row, &operators);
         for (unsigned int at = 0u; at < operators.count; at += 1u)
         {
-            const LngList *const core = lng_sets_get(&ops, operators.text[at]);
-            if ((core != NULL) && !lng_set_has(core, word))
+            unsigned long long first = 0ULL;
+            const unsigned long long core = lng_pairs_run(ops, core_count, operators.word[at].text, &first);
+            int named = 0;
+            for (unsigned long long one = 0ULL; (one < core) && !named; one += 1ULL)
             {
-                char *const named = lng_list_joined(core, ", ");
-                {
-                    LngNote lng_note;
-                    lng_note_begun(&lng_note, findings);
-                    mmgr_line_put(&lng_note.line, "the transpiler names ");
-                    mmgr_line_put(&lng_note.line, operators.text[at]);
-                    mmgr_line_put(&lng_note.line, " ");
-                    mmgr_line_put(&lng_note.line, word);
-                    mmgr_line_put(&lng_note.line, " where the core op is ");
-                    mmgr_line_put(&lng_note.line, named);
-                    lng_note_written(&lng_note);
-                }
-                platform_cell_released(named, platform_place_g_program_owner);
+                named = lng_same(ops[first + one].member.text, word);
+            }
+            if ((core != 0ULL) && !named)
+            {
+                VerbaLinea *const note = lng_note_line(findings);
+                mmgr_line_put(note, "the transpiler names ");
+                mmgr_line_put(note, operators.word[at].text);
+                mmgr_line_put(note, " ");
+                mmgr_line_put(note, word);
+                mmgr_line_put(note, " where the core op is ");
+                lng_members_put(note, &ops[first], core, ", ");
+                lng_note_ended(findings);
             }
         }
-        lng_list_free(&operators);
     }
-    lng_sets_free(&transpiler_means);
-    lng_sets_free(&ops);
-    lng_list_free(&hol_means);
-    lng_list_free(&found);
-    lng_list_free(&words);
-    lng_list_free(&things);
+    platform_cell_released(transpiler_means, platform_place_g_program_owner);
+    platform_cell_released(ops, platform_place_g_program_owner);
+    platform_cell_released(hol_means, platform_place_g_program_owner);
+    platform_cell_released(found, platform_place_g_program_owner);
+    platform_cell_released(things, platform_place_g_program_owner);
+    platform_cell_released(words, platform_place_g_program_owner);
 }
 
 const char *lng_arrow_of(const LngTable *table, unsigned int row)
 {
     const char *const left = lng_cell_or_none(table, row, "left");
     const char *const right = lng_cell_or_none(table, row, "right");
-    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(table, row, "table"),
-                   .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "the branch pair", .ci = EMBED_FALSE))
+    if (lng_same(lng_cell_or_none(table, row, "table"), "the branch pair"))
     {
         return "";
     }
-    if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "-",
-                    .ci = EMBED_FALSE)) ||
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = right, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "-",
-                    .ci = EMBED_FALSE)))
+    if (lng_same(left, "-") || lng_same(right, "-"))
     {
         return "*>";
     }
-    if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "=",
-                     .ci = EMBED_FALSE)) &&
-        (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = right, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "=",
-                     .ci = EMBED_FALSE)))
+    if (!lng_same(left, "=") && !lng_same(right, "="))
     {
         return "x>";
     }
@@ -371,331 +452,314 @@ const char *lng_arrow_of(const LngTable *table, unsigned int row)
 // the mirror of `side`, with lead and rite in each other's places
 static const char *lng_mirror(const char *side)
 {
-    return (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "lead",
-                       .ci = EMBED_FALSE))
-               ? "rite"
-               : ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .other = "rite", .ci = EMBED_FALSE))
-                      ? "lead"
-                      : side);
+    return lng_same(side, "lead") ? "rite" : (lng_same(side, "rite") ? "lead" : side);
 }
 
-// the `field`th field of `key`, its fields apart by \x1f, copied into an allocation of the caller's to free
-static char *lng_key_field(const char *key, unsigned int field)
+// the `field`th field of `key`, its fields apart by \x1f, into `to`, and "" where the key holds fewer
+static void lng_key_field(const char *key, unsigned int field, LngWord *to)
 {
     size_t start = 0u;
     size_t size = 0u;
-    if (!lng_field(key, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR), '\x1f',
-                   field, &start, &size))
+    if (!lng_field(key, lng_length(key), '\x1f', field, &start, &size))
     {
-        return lng_copy("", 0u);
+        to->text[0] = '\0';
+        return;
     }
-    return lng_copy(&key[start], size);
+    lng_word_set(to, &key[start], size);
 }
 
-void lng_asm_check(const LngTable *table, LngList *defects, LngList *findings)
+// the past, the present and the table of the row `row` of `table` put on `line` as "past to present in table"
+static void lng_transition_put(VerbaLinea *line, const LngTable *table, unsigned int row)
+{
+    mmgr_line_put(line, lng_cell_or_none(table, row, "past"));
+    mmgr_line_put(line, " to ");
+    mmgr_line_put(line, lng_cell_or_none(table, row, "present"));
+    mmgr_line_put(line, " in ");
+    mmgr_line_put(line, lng_cell_or_none(table, row, "table"));
+}
+
+// the arrow of each row of `table` that its bits do not give, a defect in `defects`
+static void lng_arrows_check(const LngTable *table, LngNotes *defects)
 {
     for (unsigned int row = 0u; row < table->rows; row += 1u)
     {
         const char *const arrow = lng_arrow_of(table, row);
         const char *const written = lng_cell(table, row, "arrow");
         const char *const given = (written != NULL) ? written : arrow;
-        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = given, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = arrow,
-                        .ci = EMBED_FALSE))
+        if (!lng_same(given, arrow))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "past"));
-            mmgr_line_put(&lng_note.line, " to ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "present"));
-            mmgr_line_put(&lng_note.line, " in ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "table"));
-            mmgr_line_put(&lng_note.line, " is written ");
-            mmgr_line_put(&lng_note.line, (given[0] != '\0') ? given : "no arrow");
-            mmgr_line_put(&lng_note.line, " and its bits give ");
-            mmgr_line_put(&lng_note.line, (arrow[0] != '\0') ? arrow : "none");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_note_line(defects);
+            lng_transition_put(note, table, row);
+            mmgr_line_put(note, " is written ");
+            mmgr_line_put(note, (given[0] != '\0') ? given : "no arrow");
+            mmgr_line_put(note, " and its bits give ");
+            mmgr_line_put(note, (arrow[0] != '\0') ? arrow : "none");
+            lng_note_ended(defects);
         }
     }
-    LngList states = {NULL, 0u, 0u};
-    LngList mnemonics = {NULL, 0u, 0u};
-    for (unsigned int row = 0u; row < table->rows; row += 1u)
-    {
-        lng_set_add(&states, lng_cell_or_none(table, row, "past"));
-        lng_set_add(&states, lng_cell_or_none(table, row, "present"));
-        lng_set_add(&mnemonics, lng_cell_or_none(table, row, "mnemonic"));
-    }
-    for (unsigned int at = 0u; at < mnemonics.count; at += 1u)
-    {
-        if (!lng_set_has(&states, mnemonics.text[at]))
-        {
-            continue;
-        }
-        LngList transitions = {NULL, 0u, 0u};
-        for (unsigned int row = 0u; row < table->rows; row += 1u)
-        {
-            if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(table, row, "mnemonic"),
-                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = mnemonics.text[at], .ci = EMBED_FALSE))
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, &transitions);
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "past"));
-                mmgr_line_put(&lng_note.line, " to ");
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "present"));
-                mmgr_line_put(&lng_note.line, " in ");
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "table"));
-                lng_note_written(&lng_note);
-            }
-        }
-        char *const joined = lng_list_joined(&transitions, ", ");
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, mnemonics.text[at]);
-            mmgr_line_put(&lng_note.line, " is a state and also the mnemonic of ");
-            mmgr_line_put(&lng_note.line, joined);
-            lng_note_written(&lng_note);
-        }
-        platform_cell_released(joined, platform_place_g_program_owner);
-        lng_list_free(&transitions);
-    }
-
-    // A key for each transition: its table, its past and its present, with \x1f between them. The \x1f sorts before
-    // every character of a cell, and the keys sort in the order of the three. Each key maps to the mnemonics each
-    // table gives the transition
-    LngSets named = {{NULL, 0u, 0u}, NULL, 0u};
-    LngSets doing = {{NULL, 0u, 0u}, NULL, 0u};
-    for (unsigned int row = 0u; row < table->rows; row += 1u)
-    {
-        LngList key = {NULL, 0u, 0u};
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, &key);
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "table"));
-            mmgr_line_put(&lng_note.line, "\x1f");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "past"));
-            mmgr_line_put(&lng_note.line, "\x1f");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "present"));
-            lng_note_written(&lng_note);
-        }
-        lng_set_add(lng_sets_at(&named, key.text[0]), lng_cell_or_none(table, row, "mnemonic"));
-        lng_list_free(&key);
-        const char *const left = lng_cell_or_none(table, row, "left");
-        const char *const right = lng_cell_or_none(table, row, "right");
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = left, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "-",
-                         .ci = EMBED_FALSE)) &&
-            (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = right, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "-",
-                         .ci = EMBED_FALSE)))
-        {
-            LngList pair = {NULL, 0u, 0u};
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, &pair);
-                mmgr_line_put(&lng_note.line, left);
-                mmgr_line_put(&lng_note.line, "\x1f");
-                mmgr_line_put(&lng_note.line, right);
-                lng_note_written(&lng_note);
-            }
-            lng_set_add(lng_sets_at(&doing, lng_cell_or_none(table, row, "mnemonic")), pair.text[0]);
-            lng_list_free(&pair);
-        }
-    }
-    LngSets across = {{NULL, 0u, 0u}, NULL, 0u};
-    for (unsigned int at = 0u; at < named.key.count; at += 1u)
-    {
-        char *const table_name = lng_key_field(named.key.text[at], 0u);
-        char *const past = lng_key_field(named.key.text[at], 1u);
-        char *const present = lng_key_field(named.key.text[at], 2u);
-        if (named.set[at].count > 1u)
-        {
-            char *const both = lng_list_joined(&named.set[at], " and ");
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, defects);
-                mmgr_line_put(&lng_note.line, table_name);
-                mmgr_line_put(&lng_note.line, " names ");
-                mmgr_line_put(&lng_note.line, past);
-                mmgr_line_put(&lng_note.line, " to ");
-                mmgr_line_put(&lng_note.line, present);
-                mmgr_line_put(&lng_note.line, " both ");
-                mmgr_line_put(&lng_note.line, both);
-                lng_note_written(&lng_note);
-            }
-            platform_cell_released(both, platform_place_g_program_owner);
-        }
-        if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = table_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = g_lng_matrix, .ci = EMBED_FALSE)) ||
-            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = table_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = g_lng_high_energy_matrix, .ci = EMBED_FALSE)))
-        {
-            LngList key = {NULL, 0u, 0u};
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, &key);
-                mmgr_line_put(&lng_note.line, past);
-                mmgr_line_put(&lng_note.line, "\x1f");
-                mmgr_line_put(&lng_note.line, present);
-                lng_note_written(&lng_note);
-            }
-            lng_set_add(lng_sets_at(&across, key.text[0]), table_name);
-            lng_list_free(&key);
-        }
-        platform_cell_released(table_name, platform_place_g_program_owner);
-        platform_cell_released(past, platform_place_g_program_owner);
-        platform_cell_released(present, platform_place_g_program_owner);
-    }
-    for (unsigned int at = 0u; at < across.key.count; at += 1u)
-    {
-        char *const past = lng_key_field(across.key.text[at], 0u);
-        char *const present = lng_key_field(across.key.text[at], 1u);
-        LngList names = {NULL, 0u, 0u};
-        LngList each = {NULL, 0u, 0u};
-        for (unsigned int one = 0u; one < across.set[at].count; one += 1u)
-        {
-            LngList key = {NULL, 0u, 0u};
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, &key);
-                mmgr_line_put(&lng_note.line, across.set[at].text[one]);
-                mmgr_line_put(&lng_note.line, "\x1f");
-                mmgr_line_put(&lng_note.line, past);
-                mmgr_line_put(&lng_note.line, "\x1f");
-                mmgr_line_put(&lng_note.line, present);
-                lng_note_written(&lng_note);
-            }
-            const LngList *const its = lng_sets_get(&named, key.text[0]);
-            for (unsigned int name = 0u; name < its->count; name += 1u)
-            {
-                lng_set_add(&names, its->text[name]);
-            }
-            char *const joined = lng_list_joined(its, " ");
-            lng_list_add(&each, joined);
-            platform_cell_released(joined, platform_place_g_program_owner);
-            lng_list_free(&key);
-        }
-        if ((across.set[at].count > 1u) && (names.count > 1u) && !lng_set_has(&names, "sync"))
-        {
-            char *const joined = lng_list_joined(&each, " in one matrix and ");
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, findings);
-                mmgr_line_put(&lng_note.line, past);
-                mmgr_line_put(&lng_note.line, " to ");
-                mmgr_line_put(&lng_note.line, present);
-                mmgr_line_put(&lng_note.line, " is ");
-                mmgr_line_put(&lng_note.line, joined);
-                lng_note_written(&lng_note);
-            }
-            platform_cell_released(joined, platform_place_g_program_owner);
-        }
-        lng_list_free(&each);
-        lng_list_free(&names);
-        platform_cell_released(past, platform_place_g_program_owner);
-        platform_cell_released(present, platform_place_g_program_owner);
-    }
-    for (unsigned int at = 0u; at < doing.key.count; at += 1u)
-    {
-        if (doing.set[at].count <= 1u)
-        {
-            continue;
-        }
-        LngList pairs = {NULL, 0u, 0u};
-        for (unsigned int one = 0u; one < doing.set[at].count; one += 1u)
-        {
-            char *const left = lng_key_field(doing.set[at].text[one], 0u);
-            char *const right = lng_key_field(doing.set[at].text[one], 1u);
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, &pairs);
-                mmgr_line_put(&lng_note.line, "left ");
-                mmgr_line_put(&lng_note.line, left);
-                mmgr_line_put(&lng_note.line, " right ");
-                mmgr_line_put(&lng_note.line, right);
-                lng_note_written(&lng_note);
-            }
-            platform_cell_released(left, platform_place_g_program_owner);
-            platform_cell_released(right, platform_place_g_program_owner);
-        }
-        char *const joined = lng_list_joined(&pairs, ", ");
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, doing.key.text[at]);
-            mmgr_line_put(&lng_note.line, " does ");
-            mmgr_line_put(&lng_note.line, joined);
-            mmgr_line_put(&lng_note.line, " to the pair");
-            lng_note_written(&lng_note);
-        }
-        platform_cell_released(joined, platform_place_g_program_owner);
-        lng_list_free(&pairs);
-    }
-    for (unsigned int at = 0u; at < named.key.count; at += 1u)
-    {
-        char *const table_name = lng_key_field(named.key.text[at], 0u);
-        char *const past = lng_key_field(named.key.text[at], 1u);
-        char *const present = lng_key_field(named.key.text[at], 2u);
-        const char *const mirror_past = lng_mirror(past);
-        const char *const mirror_present = lng_mirror(present);
-        LngList key = {NULL, 0u, 0u};
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, &key);
-            mmgr_line_put(&lng_note.line, table_name);
-            mmgr_line_put(&lng_note.line, "\x1f");
-            mmgr_line_put(&lng_note.line, mirror_past);
-            mmgr_line_put(&lng_note.line, "\x1f");
-            mmgr_line_put(&lng_note.line, mirror_present);
-            lng_note_written(&lng_note);
-        }
-        const LngList *const mirror = lng_sets_get(&named, key.text[0]);
-        const int order = lng_text_order(past, mirror_past, PLATFORM_TEXT_TO_TERMINATOR);
-        const int sooner =
-            (order < 0) || ((order == 0) && (lng_text_order(present, mirror_present, PLATFORM_TEXT_TO_TERMINATOR) < 0));
-        if ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key.text[0], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                         .other = named.key.text[at], .ci = EMBED_FALSE)) &&
-            (mirror != NULL) && !lng_list_same(mirror, &named.set[at]) && sooner)
-        {
-            char *const mine = lng_list_joined(&named.set[at], " ");
-            char *const theirs = lng_list_joined(mirror, " ");
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, findings);
-                mmgr_line_put(&lng_note.line, table_name);
-                mmgr_line_put(&lng_note.line, " names ");
-                mmgr_line_put(&lng_note.line, past);
-                mmgr_line_put(&lng_note.line, " to ");
-                mmgr_line_put(&lng_note.line, present);
-                mmgr_line_put(&lng_note.line, " ");
-                mmgr_line_put(&lng_note.line, mine);
-                mmgr_line_put(&lng_note.line, " and its mirror ");
-                mmgr_line_put(&lng_note.line, mirror_past);
-                mmgr_line_put(&lng_note.line, " to ");
-                mmgr_line_put(&lng_note.line, mirror_present);
-                mmgr_line_put(&lng_note.line, " ");
-                mmgr_line_put(&lng_note.line, theirs);
-                lng_note_written(&lng_note);
-            }
-            platform_cell_released(mine, platform_place_g_program_owner);
-            platform_cell_released(theirs, platform_place_g_program_owner);
-        }
-        lng_list_free(&key);
-        platform_cell_released(table_name, platform_place_g_program_owner);
-        platform_cell_released(past, platform_place_g_program_owner);
-        platform_cell_released(present, platform_place_g_program_owner);
-    }
-    lng_sets_free(&across);
-    lng_sets_free(&doing);
-    lng_sets_free(&named);
-    lng_list_free(&mnemonics);
-    lng_list_free(&states);
 }
 
-// the suffixes a walk seeks, `count` of them, and the set of each, at the suffix's place
+// each mnemonic of `table` that is also the name of a state, a finding in `findings`
+static void lng_states_check(const LngTable *table, LngNotes *findings)
+{
+    LngWord *const states = lng_words_taken(2ULL * table->rows);
+    LngWord *const mnemonics = lng_words_taken(table->rows);
+    for (unsigned int row = 0u; row < table->rows; row += 1u)
+    {
+        const char *const past = lng_cell_or_none(table, row, "past");
+        const char *const present = lng_cell_or_none(table, row, "present");
+        const char *const mnemonic = lng_cell_or_none(table, row, "mnemonic");
+        lng_word_set(&states[2u * row], past, lng_length(past));
+        lng_word_set(&states[(2u * row) + 1u], present, lng_length(present));
+        lng_word_set(&mnemonics[row], mnemonic, lng_length(mnemonic));
+    }
+    const unsigned long long state_count = lng_words_settled(states, 2ULL * table->rows);
+    const unsigned long long mnemonic_count = lng_words_settled(mnemonics, table->rows);
+    for (unsigned long long at = 0ULL; at < mnemonic_count; at += 1ULL)
+    {
+        if (!lng_words_has(states, state_count, mnemonics[at].text))
+        {
+            continue;
+        }
+        unsigned int count = 0u;
+        const unsigned int *const rows = lng_rows_of(table, "mnemonic", mnemonics[at].text, &count);
+        VerbaLinea *const note = lng_note_line(findings);
+        mmgr_line_put(note, mnemonics[at].text);
+        mmgr_line_put(note, " is a state and also the mnemonic of ");
+        for (unsigned int one = 0u; one < count; one += 1u)
+        {
+            mmgr_line_put(note, (one == 0u) ? "" : ", ");
+            lng_transition_put(note, table, rows[one]);
+        }
+        lng_note_ended(findings);
+    }
+    platform_cell_released(mnemonics, platform_place_g_program_owner);
+    platform_cell_released(states, platform_place_g_program_owner);
+}
+
+// a key of the fields `first`, `second` and `third` apart by \x1f into `to`, the third left out where it is NULL
+static void lng_key_made(LngWord *to, const char *first, const char *second, const char *third)
+{
+    VerbaLinea key_line = mmgr_line_over(to->text, sizeof(to->text));
+    mmgr_line_put(&key_line, first);
+    mmgr_line_put(&key_line, "\x1f");
+    mmgr_line_put(&key_line, second);
+    if (third != NULL)
+    {
+        mmgr_line_put(&key_line, "\x1f");
+        mmgr_line_put(&key_line, third);
+    }
+    lng_word_kept(&key_line);
+}
+
+// Each transition of the matrices of the `named_count` settled pairs at `named`, named by two tables or more with more
+// than one mnemonic, a finding in `findings`. Two matrices share only the mnemonic sync
+static void lng_across_check(const LngPair *named, unsigned long long named_count, LngNotes *findings)
+{
+    // a pair of each transition of a matrix, its past and present as the key, and the matrix as the member
+    unsigned long long across_count = 0ULL;
+    for (unsigned long long at = 0ULL; at < named_count; at = lng_pairs_end(named, named_count, at))
+    {
+        across_count += 1ULL;
+    }
+    LngPair *const across = lng_pairs_taken(across_count);
+    unsigned long long filled = 0ULL;
+    for (unsigned long long at = 0ULL; at < named_count; at = lng_pairs_end(named, named_count, at))
+    {
+        LngWord table_name;
+        LngWord past;
+        LngWord present;
+        lng_key_field(named[at].key.text, 0u, &table_name);
+        lng_key_field(named[at].key.text, 1u, &past);
+        lng_key_field(named[at].key.text, 2u, &present);
+        if (lng_same(table_name.text, g_lng_matrix) || lng_same(table_name.text, g_lng_high_energy_matrix))
+        {
+            lng_key_made(&across[filled].key, past.text, present.text, NULL);
+            lng_word_set(&across[filled].member, table_name.text, lng_length(table_name.text));
+            filled += 1ULL;
+        }
+    }
+    across_count = lng_pairs_settled(across, filled);
+    for (unsigned long long at = 0ULL; at < across_count;)
+    {
+        const unsigned long long end = lng_pairs_end(across, across_count, at);
+        LngWord past;
+        LngWord present;
+        lng_key_field(across[at].key.text, 0u, &past);
+        lng_key_field(across[at].key.text, 1u, &present);
+        // the mnemonics every matrix of the run gives the transition, each once
+        LngFew names;
+        names.count = 0u;
+        for (unsigned long long one = at; one < end; one += 1ULL)
+        {
+            LngWord key;
+            lng_key_made(&key, across[one].member.text, past.text, present.text);
+            unsigned long long first = 0ULL;
+            const unsigned long long its = lng_pairs_run(named, named_count, key.text, &first);
+            for (unsigned long long name = 0ULL; name < its; name += 1ULL)
+            {
+                lng_few_add(&names, named[first + name].member.text, lng_length(named[first + name].member.text));
+            }
+        }
+        lng_few_settled(&names);
+        if (((end - at) > 1ULL) && (names.count > 1u) && !lng_words_has(names.word, names.count, "sync"))
+        {
+            VerbaLinea *const note = lng_note_line(findings);
+            mmgr_line_put(note, past.text);
+            mmgr_line_put(note, " to ");
+            mmgr_line_put(note, present.text);
+            mmgr_line_put(note, " is ");
+            for (unsigned long long one = at; one < end; one += 1ULL)
+            {
+                LngWord key;
+                lng_key_made(&key, across[one].member.text, past.text, present.text);
+                unsigned long long first = 0ULL;
+                const unsigned long long its = lng_pairs_run(named, named_count, key.text, &first);
+                mmgr_line_put(note, (one == at) ? "" : " in one matrix and ");
+                lng_members_put(note, &named[first], its, " ");
+            }
+            lng_note_ended(findings);
+        }
+        at = end;
+    }
+    platform_cell_released(across, platform_place_g_program_owner);
+}
+
+// Each transition of the `named_count` settled pairs at `named` whose mirror in the same table has other mnemonics, a
+// finding in `findings`. The transition that sorts first of the two gives the finding
+static void lng_mirrors_check(const LngPair *named, unsigned long long named_count, LngNotes *findings)
+{
+    for (unsigned long long at = 0ULL; at < named_count;)
+    {
+        const unsigned long long end = lng_pairs_end(named, named_count, at);
+        LngWord table_name;
+        LngWord past;
+        LngWord present;
+        lng_key_field(named[at].key.text, 0u, &table_name);
+        lng_key_field(named[at].key.text, 1u, &past);
+        lng_key_field(named[at].key.text, 2u, &present);
+        const char *const mirror_past = lng_mirror(past.text);
+        const char *const mirror_present = lng_mirror(present.text);
+        LngWord key;
+        lng_key_made(&key, table_name.text, mirror_past, mirror_present);
+        unsigned long long first = 0ULL;
+        const unsigned long long mirror = lng_pairs_run(named, named_count, key.text, &first);
+        const int order = lng_text_order(past.text, mirror_past, PLATFORM_TEXT_TO_TERMINATOR);
+        const int sooner = (order < 0) ||
+                           ((order == 0) && (lng_text_order(present.text, mirror_present, PLATFORM_TEXT_TO_TERMINATOR) < 0));
+        if (!lng_same(key.text, named[at].key.text) && (mirror != 0ULL) &&
+            !lng_members_same(&named[first], mirror, &named[at], end - at) && sooner)
+        {
+            VerbaLinea *const note = lng_note_line(findings);
+            mmgr_line_put(note, table_name.text);
+            mmgr_line_put(note, " names ");
+            mmgr_line_put(note, past.text);
+            mmgr_line_put(note, " to ");
+            mmgr_line_put(note, present.text);
+            mmgr_line_put(note, " ");
+            lng_members_put(note, &named[at], end - at, " ");
+            mmgr_line_put(note, " and its mirror ");
+            mmgr_line_put(note, mirror_past);
+            mmgr_line_put(note, " to ");
+            mmgr_line_put(note, mirror_present);
+            mmgr_line_put(note, " ");
+            lng_members_put(note, &named[first], mirror, " ");
+            lng_note_ended(findings);
+        }
+        at = end;
+    }
+}
+
+void lng_asm_check(const LngTable *table, LngNotes *defects, LngNotes *findings)
+{
+    lng_arrows_check(table, defects);
+    lng_states_check(table, findings);
+
+    // A pair for each transition: its table, its past and its present as the key, with \x1f between them, and its
+    // mnemonic as the member. The \x1f sorts before every character of a cell, and the keys sort in the order of the
+    // three. A pair for each mnemonic and what each transition of it does to the pair, where both sides hold a bit
+    LngPair *const named = lng_pairs_taken(table->rows);
+    LngPair *const doing = lng_pairs_taken(table->rows);
+    unsigned long long doing_count = 0ULL;
+    for (unsigned int row = 0u; row < table->rows; row += 1u)
+    {
+        const char *const mnemonic = lng_cell_or_none(table, row, "mnemonic");
+        lng_key_made(&named[row].key, lng_cell_or_none(table, row, "table"), lng_cell_or_none(table, row, "past"),
+                     lng_cell_or_none(table, row, "present"));
+        lng_word_set(&named[row].member, mnemonic, lng_length(mnemonic));
+        const char *const left = lng_cell_or_none(table, row, "left");
+        const char *const right = lng_cell_or_none(table, row, "right");
+        if (!lng_same(left, "-") && !lng_same(right, "-"))
+        {
+            lng_word_set(&doing[doing_count].key, mnemonic, lng_length(mnemonic));
+            lng_key_made(&doing[doing_count].member, left, right, NULL);
+            doing_count += 1ULL;
+        }
+    }
+    const unsigned long long named_count = lng_pairs_settled(named, table->rows);
+    doing_count = lng_pairs_settled(doing, doing_count);
+    for (unsigned long long at = 0ULL; at < named_count;)
+    {
+        const unsigned long long end = lng_pairs_end(named, named_count, at);
+        if ((end - at) > 1ULL)
+        {
+            LngWord table_name;
+            LngWord past;
+            LngWord present;
+            lng_key_field(named[at].key.text, 0u, &table_name);
+            lng_key_field(named[at].key.text, 1u, &past);
+            lng_key_field(named[at].key.text, 2u, &present);
+            VerbaLinea *const note = lng_note_line(defects);
+            mmgr_line_put(note, table_name.text);
+            mmgr_line_put(note, " names ");
+            mmgr_line_put(note, past.text);
+            mmgr_line_put(note, " to ");
+            mmgr_line_put(note, present.text);
+            mmgr_line_put(note, " both ");
+            lng_members_put(note, &named[at], end - at, " and ");
+            lng_note_ended(defects);
+        }
+        at = end;
+    }
+    lng_across_check(named, named_count, findings);
+    for (unsigned long long at = 0ULL; at < doing_count;)
+    {
+        const unsigned long long end = lng_pairs_end(doing, doing_count, at);
+        if ((end - at) > 1ULL)
+        {
+            VerbaLinea *const note = lng_note_line(findings);
+            mmgr_line_put(note, doing[at].key.text);
+            mmgr_line_put(note, " does ");
+            for (unsigned long long one = at; one < end; one += 1ULL)
+            {
+                LngWord left;
+                LngWord right;
+                lng_key_field(doing[one].member.text, 0u, &left);
+                lng_key_field(doing[one].member.text, 1u, &right);
+                mmgr_line_put(note, (one == at) ? "left " : ", left ");
+                mmgr_line_put(note, left.text);
+                mmgr_line_put(note, " right ");
+                mmgr_line_put(note, right.text);
+            }
+            mmgr_line_put(note, " to the pair");
+            lng_note_ended(findings);
+        }
+        at = end;
+    }
+    lng_mirrors_check(named, named_count, findings);
+    platform_cell_released(doing, platform_place_g_program_owner);
+    platform_cell_released(named, platform_place_g_program_owner);
+}
+
+// The suffixes a walk seeks, `count` of them, and the set of each at the suffix's place. The first walk counts the
+// paths of each set into its count, with `filling` 0. The second fills each set's cell up to its room, with `filling` 1
 typedef struct
 {
     const char *const *suffixes;
     unsigned int count;
-    LngList *found;
+    LngPaths *found;
+    unsigned long long *room;
+    int filling;
 } LngWalk;
 
 // The entry `name` of the folder `folder`, a folder where `folder_exists`. For a folder, each file under it that the
@@ -704,39 +768,40 @@ typedef struct
 static void lng_files_under(const char *folder, const LngWalk *walk);
 static void lng_entry_taken(const char *folder, const char *name, int folder_exists, const LngWalk *walk)
 {
-    if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ".",
-                    .ci = EMBED_FALSE)) ||
-        (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "..",
-                    .ci = EMBED_FALSE)))
+    if (lng_same(name, ".") || lng_same(name, ".."))
     {
         return;
     }
-    LngList path = {NULL, 0u, 0u};
-    {
-        LngNote lng_note;
-        lng_note_begun(&lng_note, &path);
-        mmgr_line_put(&lng_note.line, folder);
-        mmgr_line_put(&lng_note.line, "/");
-        mmgr_line_put(&lng_note.line, name);
-        lng_note_written(&lng_note);
-    }
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    LngPath path;
+    VerbaLinea path_line = mmgr_line_over(path.text, sizeof(path.text));
+    mmgr_line_put(&path_line, folder);
+    mmgr_line_put(&path_line, "/");
+    mmgr_line_put(&path_line, name);
+    lng_word_kept(&path_line);
     if (folder_exists)
     {
-        lng_files_under(path.text[0], walk);
+        lng_files_under(path.text, walk);
+        return;
     }
-    for (unsigned int at = 0u; !folder_exists && (at < walk->count); at += 1u)
+    const size_t length = lng_length(name);
+    for (unsigned int at = 0u; at < walk->count; at += 1u)
     {
-        const size_t ending =
-            EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = walk->suffixes[at], .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        if ((length >= ending) &&
-            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = &name[length - ending], .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = walk->suffixes[at], .ci = EMBED_FALSE)))
+        const size_t ending = lng_length(walk->suffixes[at]);
+        if ((length < ending) || !lng_same(&name[length - ending], walk->suffixes[at]))
         {
-            lng_set_add(&walk->found[at], path.text[0]);
+            continue;
         }
+        LngPaths *const found = &walk->found[at];
+        if (walk->filling && (found->count >= walk->room[at]))
+        {
+            lng_refused("the second walk of the tree finds more paths than the first");
+        }
+        if (walk->filling)
+        {
+            found->path[found->count] = path;
+        }
+        found->count += 1ULL;
     }
-    lng_list_free(&path);
 }
 
 // what one listing of a folder hands to the platform: the folder and the walk that it is part of
@@ -761,13 +826,48 @@ static void lng_files_under(const char *folder, const LngWalk *walk)
     (void)platform_folder_listed(folder, lng_entry_heard, &listing);
 }
 
-void lng_files_ending(const char *const *suffixes, unsigned int count, LngList *found)
+// the order of two paths as their bytes order, for a sort
+static int lng_path_order(const void *left, const void *right)
+{
+    return lng_text_order(((const LngPath *)left)->text, ((const LngPath *)right)->text, PLATFORM_TEXT_TO_TERMINATOR);
+}
+
+void lng_files_ending(const char *const *suffixes, unsigned int count, LngPaths *found)
 {
     static const char *const s_searched[2] = {"src", "utils"};
-    const LngWalk walk = {suffixes, count, found};
+    // the rooms of the sets, a count of suffixes at most that the caller's array holds
+    unsigned long long room[8] = {0ULL};
+    if (count > 8u)
+    {
+        lng_refused("a walk seeks more than 8 suffixes");
+    }
+    LngWalk walk = {suffixes, count, found, room, 0};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        found[at].path = NULL;
+        found[at].count = 0ULL;
+    }
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         lng_files_under(s_searched[at], &walk);
+    }
+    // the process keeps the paths of the tree until the run ends, past every call but the caller's: the persistent
+    // tier
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        room[at] = found[at].count;
+        found[at].path = (LngPath *)lng_taken(platform_cell_taken(
+            (room[at] + 1ULL) * sizeof(LngPath), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
+        found[at].count = 0ULL;
+    }
+    walk.filling = 1;
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        lng_files_under(s_searched[at], &walk);
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        lng_sorted(found[at].path, found[at].count, sizeof(LngPath), lng_path_order);
     }
 }
 
@@ -782,55 +882,49 @@ void lng_target_of(const char *path, char *target, size_t capacity)
     const char *const name = (separator != NULL) ? (separator + 1) : path;
     const char *const dot =
         EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '.');
-    const size_t length =
-        (dot != NULL) ? (size_t)(dot - name)
-                      : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const size_t length = (dot != NULL) ? (size_t)(dot - name) : lng_length(name);
     const size_t retained = (length < capacity) ? length : (capacity - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = name, .bytes = retained);
     target[retained] = '\0';
 }
 
-void lng_used_check(const LngTable *table, const char *path, const LngMap *used, LngList *defects)
+void lng_used_check(const LngTable *table, const char *path, const LngUses *used, LngNotes *defects)
 {
     char target[256];
     lng_target_of(path, target, sizeof(target));
-    for (unsigned int at = 0u; at < used->key.count; at += 1u)
+    for (unsigned long long at = 0ULL; at < used->count; at += 1ULL)
     {
+        unsigned int count = 0u;
+        const unsigned int *const rows = lng_rows_of(table, "word", used->use[at].word.text, &count);
         int contained = 0;
-        for (unsigned int row = 0u; (row < table->rows) && !contained; row += 1u)
+        for (unsigned int one = 0u; (one < count) && !contained; one += 1u)
         {
-            const char *const row_target = lng_cell_or_none(table, row, "target");
-            contained =
-                (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(table, row, "word"),
-                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = used->key.text[at], .ci = EMBED_FALSE)) &&
-                ((row_target[0] == '\0') ||
-                 (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = row_target, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = target, .ci = EMBED_FALSE)));
+            const char *const row_target = lng_cell_or_none(table, rows[one], "target");
+            contained = (row_target[0] == '\0') || lng_same(row_target, target);
         }
         if (!contained)
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, used->key.text[at]);
-            mmgr_line_put(&lng_note.line, " is used at ");
-            mmgr_line_put(&lng_note.line, used->value.text[at]);
-            mmgr_line_put(&lng_note.line, " and no table contains it");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_note_line(defects);
+            mmgr_line_put(note, used->use[at].word.text);
+            mmgr_line_put(note, " is used at ");
+            mmgr_line_put(note, used->use[at].where);
+            mmgr_line_put(note, " and no table contains it");
+            lng_note_ended(defects);
         }
     }
 }
 
-// the row of the transpiler's own words in `transpiler` whose word is `word`, or the table's count of rows where none
-// is
+// the first row of the transpiler's own words in `transpiler` whose word is `word`, or the table's count of rows where
+// none is
 static unsigned int lng_bridge_word_row(const LngTable *transpiler, const char *word)
 {
-    for (unsigned int row = 0u; row < transpiler->rows; row += 1u)
+    unsigned int count = 0u;
+    const unsigned int *const rows = lng_rows_of(transpiler, "word", word, &count);
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (!lng_row_targeted(transpiler, row) &&
-            (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(transpiler, row, "word"),
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = word, .ci = EMBED_FALSE)))
+        if (!lng_row_targeted(transpiler, rows[at]))
         {
-            return row;
+            return rows[at];
         }
     }
     return transpiler->rows;
@@ -840,21 +934,49 @@ static unsigned int lng_bridge_word_row(const LngTable *transpiler, const char *
 // rows where none does
 static unsigned int lng_bridged_row(const LngTable *target, const char *bridge)
 {
-    for (unsigned int row = 0u; row < target->rows; row += 1u)
-    {
-        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(target, row, "transpiler"),
-                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = bridge, .ci = EMBED_FALSE))
-        {
-            return row;
-        }
-    }
-    return target->rows;
+    unsigned int count = 0u;
+    const unsigned int *const rows = lng_rows_of(target, "transpiler", bridge, &count);
+    return (count != 0u) ? rows[0] : target->rows;
 }
 
-void lng_target_check(const LngTable *transpiler, const LngTable *target, const char *name, LngList *defects,
-                      LngList *findings)
+// the start of a note of the target table `name` about its word `word`: "name's word"
+static VerbaLinea *lng_target_note(LngNotes *notes, const char *name, const char *word)
 {
-    LngList bridged = {NULL, 0u, 0u};
+    VerbaLinea *const note = lng_note_line(notes);
+    mmgr_line_put(note, name);
+    mmgr_line_put(note, "'s ");
+    mmgr_line_put(note, word);
+    return note;
+}
+
+void lng_target_check(const LngTable *transpiler, const LngTable *target, const char *name, LngNotes *defects,
+                      LngNotes *findings)
+{
+    // each row whose bridge word the transpiler has, with that word as its key; a row of a run after its first
+    // bridges twice
+    LngKeyed *const keyed = (LngKeyed *)lng_taken(platform_cell_taken(
+        ((size_t)target->rows + 1u) * sizeof(LngKeyed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    unsigned char *const twice = (unsigned char *)lng_taken(platform_cell_cleared(
+        (size_t)target->rows + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    unsigned long long reached = 0ULL;
+    for (unsigned int row = 0u; row < target->rows; row += 1u)
+    {
+        const char *const bridge = lng_cell_or_none(target, row, "transpiler");
+        if ((bridge[0] != '\0') && (lng_bridge_word_row(transpiler, bridge) != transpiler->rows))
+        {
+            lng_word_set(&keyed[reached].key, bridge, lng_length(bridge));
+            keyed[reached].row = row;
+            reached += 1ULL;
+        }
+    }
+    lng_keyed_sorted(keyed, reached);
+    for (unsigned long long at = 1ULL; at < reached; at += 1ULL)
+    {
+        if (lng_same(keyed[at - 1ULL].key.text, keyed[at].key.text))
+        {
+            twice[keyed[at].row] = 1u;
+        }
+    }
     for (unsigned int row = 0u; row < target->rows; row += 1u)
     {
         const char *const word = lng_cell_or_none(target, row, "word");
@@ -862,188 +984,144 @@ void lng_target_check(const LngTable *transpiler, const LngTable *target, const 
         const char *const bridge = lng_cell_or_none(target, row, "transpiler");
         const int probed = (lng_cell_or_none(target, row, "probe")[0] != '\0');
         const int expected = (lng_cell_or_none(target, row, "expected")[0] != '\0');
-        const int typed = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                                      .other = "type", .ci = EMBED_FALSE));
+        const int typed = lng_same(type, "type");
         if (!lng_one_of(type, g_lng_hol_types, LNG_HOL_TYPES))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, "'s ");
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " has the type ");
-            mmgr_line_put(&lng_note.line, type);
-            mmgr_line_put(&lng_note.line, ", which no table names");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_target_note(defects, name, word);
+            mmgr_line_put(note, " has the type ");
+            mmgr_line_put(note, type);
+            mmgr_line_put(note, ", which no table names");
+            lng_note_ended(defects);
         }
         // a type's probe prints its expected output; a relation's probe runs on the ladder's cases, which give the
         // expected outputs
         if (typed && (probed != expected))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, "'s ");
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " has a ");
-            mmgr_line_put(&lng_note.line, probed ? "probe" : "expected output");
-            mmgr_line_put(&lng_note.line, " and no ");
-            mmgr_line_put(&lng_note.line, probed ? "expected output" : "probe");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_target_note(defects, name, word);
+            mmgr_line_put(note, " has a ");
+            mmgr_line_put(note, probed ? "probe" : "expected output");
+            mmgr_line_put(note, " and no ");
+            mmgr_line_put(note, probed ? "expected output" : "probe");
+            lng_note_ended(defects);
         }
         if (!typed && expected)
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, "'s ");
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " has an expected output, and the ladder's cases give a relation's outputs");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_target_note(defects, name, word);
+            mmgr_line_put(note, " has an expected output, and the ladder's cases give a relation's outputs");
+            lng_note_ended(defects);
         }
         if (bridge[0] == '\0')
         {
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, defects);
-                mmgr_line_put(&lng_note.line, name);
-                mmgr_line_put(&lng_note.line, "'s ");
-                mmgr_line_put(&lng_note.line, word);
-                mmgr_line_put(&lng_note.line, " bridges to no transpiler word, and no lift takes it to gsm");
-                lng_note_written(&lng_note);
-            }
+            VerbaLinea *const note = lng_target_note(defects, name, word);
+            mmgr_line_put(note, " bridges to no transpiler word, and no lift takes it to gsm");
+            lng_note_ended(defects);
             continue;
         }
         const unsigned int crossed = lng_bridge_word_row(transpiler, bridge);
         if (crossed == transpiler->rows)
         {
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, defects);
-                mmgr_line_put(&lng_note.line, name);
-                mmgr_line_put(&lng_note.line, "'s ");
-                mmgr_line_put(&lng_note.line, word);
-                mmgr_line_put(&lng_note.line, " bridges to ");
-                mmgr_line_put(&lng_note.line, bridge);
-                mmgr_line_put(&lng_note.line, ", which the transpiler has no word for");
-                lng_note_written(&lng_note);
-            }
+            VerbaLinea *const note = lng_target_note(defects, name, word);
+            mmgr_line_put(note, " bridges to ");
+            mmgr_line_put(note, bridge);
+            mmgr_line_put(note, ", which the transpiler has no word for");
+            lng_note_ended(defects);
             continue;
         }
-        if (lng_set_has(&bridged, bridge))
+        if (twice[row] != 0u)
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, " bridges to ");
-            mmgr_line_put(&lng_note.line, bridge);
-            mmgr_line_put(&lng_note.line, " twice");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_note_line(defects);
+            mmgr_line_put(note, name);
+            mmgr_line_put(note, " bridges to ");
+            mmgr_line_put(note, bridge);
+            mmgr_line_put(note, " twice");
+            lng_note_ended(defects);
         }
-        lng_set_add(&bridged, bridge);
         // a type and its bridge agree on width and sign
-        if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "type",
-                        .ci = EMBED_FALSE)) &&
-            ((!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(target, row, "bits"),
-                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = lng_cell_or_none(transpiler, crossed, "bits"),
-                          .ci = EMBED_FALSE)) ||
-             (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(target, row, "signed"),
-                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = lng_cell_or_none(transpiler, crossed, "signed"),
-                          .ci = EMBED_FALSE))))
+        if (typed && ((!lng_same(lng_cell_or_none(target, row, "bits"), lng_cell_or_none(transpiler, crossed, "bits"))) ||
+                      (!lng_same(lng_cell_or_none(target, row, "signed"),
+                                 lng_cell_or_none(transpiler, crossed, "signed")))))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, "'s ");
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " is ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(target, row, "bits"));
-            mmgr_line_put(&lng_note.line, " bits signed ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(target, row, "signed"));
-            mmgr_line_put(&lng_note.line, " and bridges to ");
-            mmgr_line_put(&lng_note.line, bridge);
-            mmgr_line_put(&lng_note.line, ", which is ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(transpiler, crossed, "bits"));
-            mmgr_line_put(&lng_note.line, " bits signed ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(transpiler, crossed, "signed"));
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_target_note(defects, name, word);
+            mmgr_line_put(note, " is ");
+            mmgr_line_put(note, lng_cell_or_none(target, row, "bits"));
+            mmgr_line_put(note, " bits signed ");
+            mmgr_line_put(note, lng_cell_or_none(target, row, "signed"));
+            mmgr_line_put(note, " and bridges to ");
+            mmgr_line_put(note, bridge);
+            mmgr_line_put(note, ", which is ");
+            mmgr_line_put(note, lng_cell_or_none(transpiler, crossed, "bits"));
+            mmgr_line_put(note, " bits signed ");
+            mmgr_line_put(note, lng_cell_or_none(transpiler, crossed, "signed"));
+            lng_note_ended(defects);
         }
         // each relation the row marks, its bridge marks too
-        LngList marked = {NULL, 0u, 0u};
-        LngList bridge_marked = {NULL, 0u, 0u};
+        LngFew marked;
+        LngFew bridge_marked;
         lng_operators_of(target, row, &marked);
         lng_operators_of(transpiler, crossed, &bridge_marked);
         for (unsigned int at = 0u; at < marked.count; at += 1u)
         {
-            if (!lng_set_has(&bridge_marked, marked.text[at]))
+            if (!lng_words_has(bridge_marked.word, bridge_marked.count, marked.word[at].text))
             {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, defects);
-                mmgr_line_put(&lng_note.line, name);
-                mmgr_line_put(&lng_note.line, "'s ");
-                mmgr_line_put(&lng_note.line, word);
-                mmgr_line_put(&lng_note.line, " marks ");
-                mmgr_line_put(&lng_note.line, marked.text[at]);
-                mmgr_line_put(&lng_note.line, ", and its bridge ");
-                mmgr_line_put(&lng_note.line, bridge);
-                mmgr_line_put(&lng_note.line, " does not");
-                lng_note_written(&lng_note);
+                VerbaLinea *const note = lng_target_note(defects, name, word);
+                mmgr_line_put(note, " marks ");
+                mmgr_line_put(note, marked.word[at].text);
+                mmgr_line_put(note, ", and its bridge ");
+                mmgr_line_put(note, bridge);
+                mmgr_line_put(note, " does not");
+                lng_note_ended(defects);
             }
         }
-        lng_list_free(&bridge_marked);
-        lng_list_free(&marked);
         // a relation goes to gsm through the ladder anchor of its bridge word
         const char *const anchor = lng_cell_or_none(transpiler, crossed, "anchor");
         if (!typed && (anchor[0] == '\0'))
         {
-            {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, findings);
-                mmgr_line_put(&lng_note.line, name);
-                mmgr_line_put(&lng_note.line, "'s ");
-                mmgr_line_put(&lng_note.line, word);
-                mmgr_line_put(&lng_note.line, " bridges to ");
-                mmgr_line_put(&lng_note.line, bridge);
-                mmgr_line_put(&lng_note.line, ", which has no gsm cases, and no lift goes through it");
-                lng_note_written(&lng_note);
-            }
+            VerbaLinea *const note = lng_target_note(findings, name, word);
+            mmgr_line_put(note, " bridges to ");
+            mmgr_line_put(note, bridge);
+            mmgr_line_put(note, ", which has no gsm cases, and no lift goes through it");
+            lng_note_ended(findings);
             continue;
         }
         if (!typed && !probed)
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, defects);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, "'s ");
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " bridges to ");
-            mmgr_line_put(&lng_note.line, bridge);
-            mmgr_line_put(&lng_note.line, ", which gsm reads as ");
-            mmgr_line_put(&lng_note.line, anchor);
-            mmgr_line_put(&lng_note.line, ", and has no probe");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_target_note(defects, name, word);
+            mmgr_line_put(note, " bridges to ");
+            mmgr_line_put(note, bridge);
+            mmgr_line_put(note, ", which gsm reads as ");
+            mmgr_line_put(note, anchor);
+            mmgr_line_put(note, ", and has no probe");
+            lng_note_ended(defects);
         }
         if (lng_cell_or_none(target, row, "witness")[0] == '\0')
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, "'s ");
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, " for ");
-            mmgr_line_put(&lng_note.line, bridge);
-            mmgr_line_put(&lng_note.line, " has no witness, and no lift goes through it");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_target_note(findings, name, word);
+            mmgr_line_put(note, " for ");
+            mmgr_line_put(note, bridge);
+            mmgr_line_put(note, " has no witness, and no lift goes through it");
+            lng_note_ended(findings);
         }
     }
-    lng_list_free(&bridged);
+    platform_cell_released(twice, platform_place_g_program_owner);
+    platform_cell_released(keyed, platform_place_g_program_owner);
 }
 
-void lng_targets_holes(const LngTable *const *targets, const char *const *names, unsigned int count, LngList *defects,
-                       LngList *findings)
+void lng_targets_holes(const LngTable *const *targets, const char *const *names, unsigned int count,
+                       LngNotes *defects, LngNotes *findings)
 {
-    // every bridge word a target table gives, with the first table that gives it
-    LngMap given = {{NULL, 0u, 0u}, {NULL, 0u, 0u}};
+    // every bridge word a target table gives, with the place of each table that gives it; the first of a run is the
+    // first table
+    unsigned long long given_count = 0ULL;
+    for (unsigned int table = 0u; table < count; table += 1u)
+    {
+        for (unsigned int row = 0u; row < targets[table]->rows; row += 1u)
+        {
+            given_count += (lng_cell_or_none(targets[table], row, "transpiler")[0] != '\0') ? 1ULL : 0ULL;
+        }
+    }
+    LngKeyed *const given = (LngKeyed *)lng_taken(platform_cell_taken(
+        (given_count + 1ULL) * sizeof(LngKeyed), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
+    unsigned long long filled = 0ULL;
     for (unsigned int table = 0u; table < count; table += 1u)
     {
         for (unsigned int row = 0u; row < targets[table]->rows; row += 1u)
@@ -1051,13 +1129,22 @@ void lng_targets_holes(const LngTable *const *targets, const char *const *names,
             const char *const bridge = lng_cell_or_none(targets[table], row, "transpiler");
             if (bridge[0] != '\0')
             {
-                lng_map_put(&given, bridge, names[table]);
+                lng_word_set(&given[filled].key, bridge, lng_length(bridge));
+                given[filled].row = table;
+                filled += 1ULL;
             }
         }
     }
-    for (unsigned int at = 0u; at < given.key.count; at += 1u)
+    lng_keyed_sorted(given, filled);
+    for (unsigned long long at = 0ULL; at < filled;)
     {
-        const char *const bridge = given.key.text[at];
+        unsigned long long end = at + 1ULL;
+        while ((end < filled) && lng_same(given[at].key.text, given[end].key.text))
+        {
+            end += 1ULL;
+        }
+        const char *const bridge = given[at].key.text;
+        const char *const giver = names[given[at].row];
         const char *first_expected = NULL;
         const char *first_name = NULL;
         for (unsigned int table = 0u; table < count; table += 1u)
@@ -1065,147 +1152,140 @@ void lng_targets_holes(const LngTable *const *targets, const char *const *names,
             const unsigned int row = lng_bridged_row(targets[table], bridge);
             if (row == targets[table]->rows)
             {
-                {
-                    LngNote lng_note;
-                    lng_note_begun(&lng_note, findings);
-                    mmgr_line_put(&lng_note.line, names[table]);
-                    mmgr_line_put(&lng_note.line, " has no row for ");
-                    mmgr_line_put(&lng_note.line, bridge);
-                    mmgr_line_put(&lng_note.line, ", which ");
-                    mmgr_line_put(&lng_note.line, given.value.text[at]);
-                    mmgr_line_put(&lng_note.line, " bridges to");
-                    lng_note_written(&lng_note);
-                }
+                VerbaLinea *const note = lng_note_line(findings);
+                mmgr_line_put(note, names[table]);
+                mmgr_line_put(note, " has no row for ");
+                mmgr_line_put(note, bridge);
+                mmgr_line_put(note, ", which ");
+                mmgr_line_put(note, giver);
+                mmgr_line_put(note, " bridges to");
+                lng_note_ended(findings);
                 continue;
             }
             // one bridge word, one output for every target's probe
             const char *const expected = lng_cell_or_none(targets[table], row, "expected");
-            if ((first_expected != NULL) &&
-                (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first_expected, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = expected, .ci = EMBED_FALSE)))
+            if ((first_expected != NULL) && !lng_same(first_expected, expected))
             {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, defects);
-                mmgr_line_put(&lng_note.line, first_name);
-                mmgr_line_put(&lng_note.line, " expects ");
-                mmgr_line_put(&lng_note.line, first_expected);
-                mmgr_line_put(&lng_note.line, " for ");
-                mmgr_line_put(&lng_note.line, bridge);
-                mmgr_line_put(&lng_note.line, ", and ");
-                mmgr_line_put(&lng_note.line, names[table]);
-                mmgr_line_put(&lng_note.line, " expects ");
-                mmgr_line_put(&lng_note.line, expected);
-                lng_note_written(&lng_note);
+                VerbaLinea *const note = lng_note_line(defects);
+                mmgr_line_put(note, first_name);
+                mmgr_line_put(note, " expects ");
+                mmgr_line_put(note, first_expected);
+                mmgr_line_put(note, " for ");
+                mmgr_line_put(note, bridge);
+                mmgr_line_put(note, ", and ");
+                mmgr_line_put(note, names[table]);
+                mmgr_line_put(note, " expects ");
+                mmgr_line_put(note, expected);
+                lng_note_ended(defects);
             }
             first_expected = (first_expected == NULL) ? expected : first_expected;
             first_name = (first_name == NULL) ? names[table] : first_name;
         }
+        at = end;
     }
-    lng_map_free(&given);
+    platform_cell_released(given, platform_place_g_program_owner);
 }
 
-void lng_theorem_names(const char *const *line, unsigned int lines, LngList *names)
+// The name of the theorem the line `text` states, into `name`. 1, or 0 where the line states none
+static int lng_theorem_name(const char *text, LngWord *name)
 {
     static const char s_theorem[] = "theorem ";
-    for (unsigned int at = 0u; at < lines; at += 1u)
+    if (lng_text_order(text, s_theorem, (size_t)(sizeof(s_theorem) - 1u)) != 0)
     {
-        if (lng_text_order(line[at], s_theorem, (size_t)(sizeof(s_theorem) - 1u)) != 0)
-        {
-            continue;
-        }
-        // a name that Lean keeps for itself goes in guillemets, as «not»
-        const char *start = line[at] + sizeof(s_theorem) - 1u;
-        const int guarded = (lng_text_order(start, "\xc2\xab", (size_t)(2u)) == 0);
-        start += guarded ? 2u : 0u;
-        // the name up to a space, a colon or the close of its guillemets. Each lead byte 0xc2 reached is the close
-        // where 0xbb follows it, and is part of the name where not
-        size_t length = 0u;
-        for (;;)
-        {
-            length += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &start[length],
-                                 .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " :\xc2");
-            if ((start[length] != '\xc2') || (lng_text_order(&start[length], "\xc2\xbb", (size_t)(2u)) == 0))
-            {
-                break;
-            }
-            length += 1u;
-        }
-        LngList name = {NULL, 0u, 0u};
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, &name);
-            mmgr_line_put_max(&lng_note.line, start, (size_t)((int)length));
-            lng_note_written(&lng_note);
-        }
-        lng_set_add(names, name.text[0]);
-        lng_list_free(&name);
+        return 0;
     }
+    // a name that Lean keeps for itself goes in guillemets, as «not»
+    const char *start = text + sizeof(s_theorem) - 1u;
+    const int guarded = (lng_text_order(start, "\xc2\xab", (size_t)(2u)) == 0);
+    start += guarded ? 2u : 0u;
+    // the name up to a space, a colon or the close of its guillemets. Each lead byte 0xc2 reached is the close where
+    // 0xbb follows it, and is part of the name where not
+    size_t length = 0u;
+    for (;;)
+    {
+        length += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &start[length], .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = " :\xc2");
+        if ((start[length] != '\xc2') || (lng_text_order(&start[length], "\xc2\xbb", (size_t)(2u)) == 0))
+        {
+            break;
+        }
+        length += 1u;
+    }
+    if (name != NULL)
+    {
+        lng_word_set(name, start, length);
+    }
+    return 1;
 }
 
-void lng_target_proofs(const LngTable *target, const char *name, const char *path, const LngList *theorems,
-                       LngList *findings)
+void lng_theorem_names(const char *const *line, unsigned int lines, LngWords *names)
+{
+    unsigned long long count = 0ULL;
+    for (unsigned int at = 0u; at < lines; at += 1u)
+    {
+        count += (unsigned long long)lng_theorem_name(line[at], NULL);
+    }
+    names->word = lng_words_taken(count);
+    unsigned long long filled = 0ULL;
+    for (unsigned int at = 0u; at < lines; at += 1u)
+    {
+        filled += (unsigned long long)lng_theorem_name(line[at], &names->word[filled]);
+    }
+    names->count = lng_words_settled(names->word, filled);
+}
+
+void lng_target_proofs(const LngTable *target, const char *name, const char *path, const LngWords *theorems,
+                       LngNotes *findings)
 {
     if (theorems == NULL)
     {
-        {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, " has no proof file, ");
-            mmgr_line_put(&lng_note.line, path);
-            lng_note_written(&lng_note);
-        }
+        VerbaLinea *const note = lng_note_line(findings);
+        mmgr_line_put(note, name);
+        mmgr_line_put(note, " has no proof file, ");
+        mmgr_line_put(note, path);
+        lng_note_ended(findings);
         return;
     }
     for (unsigned int row = 0u; row < target->rows; row += 1u)
     {
         const char *const bridge = lng_cell_or_none(target, row, "transpiler");
         // a type and a hole have no proof to give: a type is a width, and a hole is no symbol of the relation
-        if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(target, row, "type"),
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "type", .ci = EMBED_FALSE)) ||
-            (bridge[0] == '\0') || (lng_cell_or_none(target, row, "witness")[0] == '\0'))
+        if (lng_same(lng_cell_or_none(target, row, "type"), "type") || (bridge[0] == '\0') ||
+            (lng_cell_or_none(target, row, "witness")[0] == '\0'))
         {
             continue;
         }
-        if (!lng_set_has(theorems, bridge))
+        if (!lng_words_has(theorems->word, theorems->count, bridge))
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, name);
-            mmgr_line_put(&lng_note.line, "'s ");
-            mmgr_line_put(&lng_note.line, lng_cell_or_none(target, row, "word"));
-            mmgr_line_put(&lng_note.line, " for ");
-            mmgr_line_put(&lng_note.line, bridge);
-            mmgr_line_put(&lng_note.line, " has no proof in ");
-            mmgr_line_put(&lng_note.line, path);
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_target_note(findings, name, lng_cell_or_none(target, row, "word"));
+            mmgr_line_put(note, " for ");
+            mmgr_line_put(note, bridge);
+            mmgr_line_put(note, " has no proof in ");
+            mmgr_line_put(note, path);
+            lng_note_ended(findings);
         }
     }
 }
 
 const char *lng_side_anchor(const char *operation)
 {
-    if ((operation[0] == '\0') || (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation,
-                                              .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "-", .ci = EMBED_FALSE)))
+    if ((operation[0] == '\0') || lng_same(operation, "-"))
     {
         return NULL;
     }
     // a side that keeps its bit copies it, and a side that reaches the other bit inverts it
-    return (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = operation, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "=",
-                       .ci = EMBED_FALSE))
-               ? "copy"
-               : "invert";
+    return lng_same(operation, "=") ? "copy" : "invert";
 }
 
 // the transpiler's own word whose anchor is `anchor`, or NULL where no word or two words have it
 static const char *lng_anchor_word(const LngTable *transpiler, const char *anchor)
 {
+    unsigned int count = 0u;
+    const unsigned int *const rows = lng_rows_of(transpiler, "anchor", anchor, &count);
     const char *found = NULL;
-    for (unsigned int row = 0u; row < transpiler->rows; row += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (lng_row_targeted(transpiler, row) ||
-            (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(transpiler, row, "anchor"),
-                         .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = anchor, .ci = EMBED_FALSE)))
+        if (lng_row_targeted(transpiler, rows[at]))
         {
             continue;
         }
@@ -1213,7 +1293,7 @@ static const char *lng_anchor_word(const LngTable *transpiler, const char *ancho
         {
             return NULL;
         }
-        found = lng_cell_or_none(transpiler, row, "word");
+        found = lng_cell_or_none(transpiler, rows[at], "word");
     }
     return found;
 }
@@ -1232,12 +1312,13 @@ int lng_asm_form(const LngTable *transpiler, const LngTable *table, unsigned int
     return (*left != NULL) && (*right != NULL);
 }
 
-unsigned int lng_asm_forms(const LngTable *transpiler, const LngTable *table, LngList *defects, LngList *findings)
+unsigned int lng_asm_forms(const LngTable *transpiler, const LngTable *table, LngNotes *defects, LngNotes *findings)
 {
-    LngList mnemonics = {NULL, 0u, 0u};
+    LngWord *const mnemonics = lng_words_taken(table->rows);
     for (unsigned int row = 0u; row < table->rows; row += 1u)
     {
-        lng_set_add(&mnemonics, lng_cell_or_none(table, row, "mnemonic"));
+        const char *const mnemonic = lng_cell_or_none(table, row, "mnemonic");
+        lng_word_set(&mnemonics[row], mnemonic, lng_length(mnemonic));
         const char *const left = lng_side_anchor(lng_cell_or_none(table, row, "left"));
         const char *const right = lng_side_anchor(lng_cell_or_none(table, row, "right"));
         const char *const sides[2] = {left, right};
@@ -1245,57 +1326,49 @@ unsigned int lng_asm_forms(const LngTable *transpiler, const LngTable *table, Ln
         {
             if ((sides[side] != NULL) && (lng_anchor_word(transpiler, sides[side]) == NULL))
             {
-                LngNote lng_note;
-                lng_note_begun(&lng_note, defects);
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "past"));
-                mmgr_line_put(&lng_note.line, " to ");
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "present"));
-                mmgr_line_put(&lng_note.line, " in ");
-                mmgr_line_put(&lng_note.line, lng_cell_or_none(table, row, "table"));
-                mmgr_line_put(&lng_note.line, " takes the anchor ");
-                mmgr_line_put(&lng_note.line, sides[side]);
-                mmgr_line_put(&lng_note.line, ", and no one transpiler word has it");
-                lng_note_written(&lng_note);
+                VerbaLinea *const note = lng_note_line(defects);
+                lng_transition_put(note, table, row);
+                mmgr_line_put(note, " takes the anchor ");
+                mmgr_line_put(note, sides[side]);
+                mmgr_line_put(note, ", and no one transpiler word has it");
+                lng_note_ended(defects);
             }
         }
     }
+    const unsigned long long mnemonic_count = lng_words_settled(mnemonics, table->rows);
     unsigned int formed = 0u;
-    for (unsigned int at = 0u; at < mnemonics.count; at += 1u)
+    for (unsigned long long at = 0ULL; at < mnemonic_count; at += 1ULL)
     {
+        unsigned int count = 0u;
+        const unsigned int *const rows = lng_rows_of(table, "mnemonic", mnemonics[at].text, &count);
         unsigned int given = 0u;
-        for (unsigned int row = 0u; row < table->rows; row += 1u)
+        for (unsigned int one = 0u; one < count; one += 1u)
         {
             const char *left = NULL;
             const char *right = NULL;
-            if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(table, row, "mnemonic"),
-                            .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = mnemonics.text[at], .ci = EMBED_FALSE)) &&
-                lng_asm_form(transpiler, table, row, &left, &right))
-            {
-                given += 1u;
-            }
+            given += lng_asm_form(transpiler, table, rows[one], &left, &right) ? 1u : 0u;
         }
         if (given == 0u)
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, mnemonics.text[at]);
-            mmgr_line_put(&lng_note.line, " has no transpiler form: no transition of it gives each side a bit");
-            lng_note_written(&lng_note);
+            VerbaLinea *const note = lng_note_line(findings);
+            mmgr_line_put(note, mnemonics[at].text);
+            mmgr_line_put(note, " has no transpiler form: no transition of it gives each side a bit");
+            lng_note_ended(findings);
         }
         formed += (given != 0u) ? 1u : 0u;
     }
-    lng_list_free(&mnemonics);
+    platform_cell_released(mnemonics, platform_place_g_program_owner);
     return formed;
 }
 
 const char *lng_g_anchor(const LngTable *hol, const LngTable *transpiler, const char *symbol, const char **word)
 {
-    for (unsigned int row = 0u; row < hol->rows; row += 1u)
+    unsigned int count = 0u;
+    const unsigned int *const rows = lng_rows_of(hol, "type", "core op", &count);
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(hol, row, "type"),
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "core op", .ci = EMBED_FALSE) ||
-            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(hol, row, symbol),
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "1", .ci = EMBED_FALSE))
+        const unsigned int row = rows[at];
+        if (!lng_same(lng_cell_or_none(hol, row, symbol), "1"))
         {
             continue;
         }
@@ -1314,47 +1387,56 @@ const char *lng_g_anchor(const LngTable *hol, const LngTable *transpiler, const 
     return NULL;
 }
 
-unsigned int lng_g_bindings(const LngTable *hol, const LngTable *transpiler, LngList *findings)
+// The operators each row of `hol` that is no type marks, into `symbols` where it is not NULL. The answer is their
+// count
+static unsigned long long lng_symbols(const LngTable *hol, LngWord *symbols)
 {
-    LngList symbols = {NULL, 0u, 0u};
+    unsigned long long count = 0ULL;
     for (unsigned int row = 0u; row < hol->rows; row += 1u)
     {
-        if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = lng_cell_or_none(hol, row, "type"),
-                        .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "type", .ci = EMBED_FALSE))
+        if (lng_same(lng_cell_or_none(hol, row, "type"), "type"))
         {
-            lng_operators_of(hol, row, &symbols);
+            continue;
         }
+        LngFew operators;
+        lng_operators_of(hol, row, &operators);
+        for (unsigned int at = 0u; (symbols != NULL) && (at < operators.count); at += 1u)
+        {
+            symbols[count + at] = operators.word[at];
+        }
+        count += operators.count;
     }
+    return count;
+}
+
+unsigned int lng_g_bindings(const LngTable *hol, const LngTable *transpiler, LngNotes *findings)
+{
+    LngWord *const symbols = lng_words_taken(lng_symbols(hol, NULL));
+    const unsigned long long symbol_count = lng_words_settled(symbols, lng_symbols(hol, symbols));
     unsigned int bound = 0u;
-    for (unsigned int at = 0u; at < symbols.count; at += 1u)
+    for (unsigned long long at = 0ULL; at < symbol_count; at += 1ULL)
     {
         const char *word = NULL;
-        if (lng_g_anchor(hol, transpiler, symbols.text[at], &word) != NULL)
+        if (lng_g_anchor(hol, transpiler, symbols[at].text, &word) != NULL)
         {
             bound += 1u;
             continue;
         }
+        VerbaLinea *const note = lng_note_line(findings);
+        mmgr_line_put(note, "the .g operator ");
+        mmgr_line_put(note, symbols[at].text);
         if (word == NULL)
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, "the .g operator ");
-            mmgr_line_put(&lng_note.line, symbols.text[at]);
-            mmgr_line_put(&lng_note.line, " has no core op, and no gsm cases");
-            lng_note_written(&lng_note);
+            mmgr_line_put(note, " has no core op, and no gsm cases");
         }
         else
         {
-            LngNote lng_note;
-            lng_note_begun(&lng_note, findings);
-            mmgr_line_put(&lng_note.line, "the .g operator ");
-            mmgr_line_put(&lng_note.line, symbols.text[at]);
-            mmgr_line_put(&lng_note.line, " reads ");
-            mmgr_line_put(&lng_note.line, word);
-            mmgr_line_put(&lng_note.line, ", which has no gsm cases");
-            lng_note_written(&lng_note);
+            mmgr_line_put(note, " reads ");
+            mmgr_line_put(note, word);
+            mmgr_line_put(note, ", which has no gsm cases");
         }
+        lng_note_ended(findings);
     }
-    lng_list_free(&symbols);
+    platform_cell_released(symbols, platform_place_g_program_owner);
     return bound;
 }

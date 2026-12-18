@@ -27,14 +27,26 @@
 #define LNG_HOL_BITS 4u
 // the operators the high order language writes as C writes them, with no word of its own
 #define LNG_HOL_AS_C 21u
+// the bytes the notes of a check grow to at max
+#define LNG_NOTES_MAX (1ULL << 26u)
+// the bytes of the words of one group of synonyms, joined, their terminator among them
+#define LNG_GROUP_BYTES 1024u
 
-// a set of texts for each key of a set: the set of `key` contains the keys, and `set` the set of each at its place
+// A key and the row it comes from. They sort in the order of the keys, and then of the rows. A run of one key then
+// holds its rows in their order
 typedef struct
 {
-    LngList key;
-    LngList *set;
-    unsigned int room;
-} LngSets;
+    LngWord key;
+    unsigned int row;
+} LngKeyed;
+
+// A key and one member of its set. They sort in the order of the keys, and then of the members, none twice. A run
+// of one key is then its set
+typedef struct
+{
+    LngWord key;
+    LngWord member;
+} LngPair;
 
 // The state that more than one of the lng files reads. The file that defines each one describes it
 extern const char *const g_lng_family[LNG_FAMILY][2];
@@ -46,11 +58,22 @@ extern const char g_lng_high_energy_matrix[];
 
 // The calls that one of the lng files makes into another. The file that defines each one describes it
 int lng_text_order(const char *left, const char *right, size_t cap);
-char *lng_copy(const char *text, size_t length);
-int lng_set_has(const LngList *set, const char *text);
-LngList *lng_sets_at(LngSets *sets, const char *key);
-const LngList *lng_sets_get(const LngSets *sets, const char *key);
-void lng_sets_free(LngSets *sets);
+void lng_refused(const char *reason);
+void *lng_taken(void *cell);
+void lng_sorted(void *elements, unsigned long long count, size_t size, int (*order)(const void *, const void *));
+unsigned long long lng_words_settled(LngWord *words, unsigned long long count);
+void lng_few_settled(LngFew *few);
+int lng_words_same(const LngWord *left, unsigned long long left_count, const LngWord *right,
+                   unsigned long long right_count);
+void lng_word_kept(VerbaLinea *line);
+LngWord *lng_words_taken(unsigned long long count);
+void lng_keyed_sorted(LngKeyed *keyed, unsigned long long count);
+unsigned long long lng_keyed_run(const LngKeyed *keyed, unsigned long long count, const char *key,
+                                 unsigned long long *first);
+unsigned long long lng_pairs_settled(LngPair *pairs, unsigned long long count);
+unsigned long long lng_pairs_run(const LngPair *pairs, unsigned long long count, const char *key,
+                                 unsigned long long *first);
+const unsigned int *lng_rows_of(const LngTable *table, const char *column, const char *value, unsigned int *count);
 int lng_one_of(const char *text, const char *const *texts, unsigned int count);
 int lng_row_targeted(const LngTable *table, unsigned int row);
 int lng_field(const char *text, size_t length, char mark, unsigned int field, size_t *start, size_t *size);
