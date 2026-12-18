@@ -9,4 +9,5 @@ import Arith.MinMax
 import Arith.RootWhole
 import Arith.Round
 import Arith.RoundEven
+import Arith.Scale
 import Arith.Hypotheses

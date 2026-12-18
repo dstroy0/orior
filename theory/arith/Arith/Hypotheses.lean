@@ -1,25 +1,27 @@
 import Arith.MinMax
 import Arith.RootWhole
-import Arith.RoundEven
+import Arith.Scale
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
-`Round.lean` and `RoundEven.lean` holds under its hypotheses. This file gives witnesses: values where all the
-hypotheses of a theorem hold at the same time. So no theorem holds only because no value meets its hypotheses.
+`Round.lean`, `RoundEven.lean` and `Scale.lean` holds under its hypotheses. This file gives witnesses: values where
+all the hypotheses of a theorem hold at the same time. So no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `round_exact` are its ends: the least subnormal, the greatest finite double, and 1. The witnesses of
 `whole_value` are one double in each branch of `arith_whole`: 0.5 below the point, 2.5 with the point inside the
-fraction, and `2 ^ 60` past it. The witnesses of `floor_value` and `ceil_value` are 2.5 and -2.5. The witnesses of
-`round_value` are 2.5, -2.5 and 2.25, one in each branch of `arith_round`. The witnesses of `roundEven_value` are 2.25,
-2.75, 2.5 and 3.5, one in each branch of `arith_round_even`. The witnesses of `rootWhole_exact` are 0 and the greatest
-word.
+fraction, and `2 ^ 60` past it. The witnesses of `floor_value` and `ceil_value` are 2.5 and -2.5.
+
+The witnesses of `round_value` are 2.5, -2.5 and 2.25, one in each branch of `arith_round`. The witnesses of
+`roundEven_value` are 2.25, 2.75, 2.5 and 3.5, one in each branch of `arith_round_even`. The witnesses of
+`frexp_value` are 1 and the least subnormal, one in each branch of `arith_frexp`. The witnesses of `rootWhole_exact`
+are 0 and the greatest word.
 -/
 
 namespace Arith.Hypotheses
 
-open Arith Arith.Exact Arith.Bits Arith.Whole Arith.Floor Arith.Round Arith.Functions
+open Arith Arith.Exact Arith.Bits Arith.Whole Arith.Floor Arith.Round Arith.Scale Arith.Functions
 
 /-! ## The power of two of a rational -/
 
@@ -198,6 +200,50 @@ theorem away_witness : binary64.finite Functions.half = true ∧ Functions.half 
 /-- `truncate_half` takes bits that hold half of an integer. The bits of 1/2 hold half of 1. -/
 theorem truncate_half_witness : binary64.value Functions.half = ((1 : Int) : Rat) * (1 / 2) := by
   rw [half_facts.2.1, Rat.intCast_one, Rat.one_mul]
+
+/-! ## The powers of two, the scale by one, and the split into a significand and a power -/
+
+/-- `and_split` and `or_split` take low parts below `2 ^ i`. At the bit 1, 0 and 1 are such parts. -/
+theorem split_witness : 0 < 2 ^ 1 ∧ 1 < 2 ^ 1 := by decide
+
+/-- `twoTo_bits`, `twoTo_facts` and `ldexp_near` take a power from -1022 to 1023. Its ends and 0 are such powers. -/
+theorem twoTo_witness : (-1022 ≤ (-1022 : Int) ∧ (-1022 : Int) ≤ 1023) ∧
+    (-1022 ≤ (0 : Int) ∧ (0 : Int) ≤ 1023) ∧ (-1022 ≤ (1023 : Int) ∧ (1023 : Int) ≤ 1023) := by decide
+
+/-- `mul_twoTo` at 1 and the power 1: 1 is the significand 1 at the power 0, and 2 is a double. -/
+theorem mul_twoTo_witness :
+    binary64.finite one = true ∧ 1 < 2 ^ 53 ∧
+      binary64.value one = signOf false * ((1 : Nat) : Rat) * pow2 0 ∧ -1074 ≤ (0 : Int) + 1 ∧
+      ((Nat.log2 1 : Nat) : Int) + (0 + 1) ≤ 1023 := by
+  refine ⟨one_facts.1, by decide, ?_, by decide, by decide⟩
+  rw [one_facts.2.2.1, pow2_zero]
+  simp [signOf]
+
+/-- `frexp_bits` takes an exponent field below 2048 and a fraction below `2 ^ 52`. The bits of 2.5 have such parts. -/
+theorem frexp_bits_witness : binary64.field twoAndHalf < 2048 ∧ binary64.fraction twoAndHalf < 2 ^ 52 := by decide
+
+/-- `frexp_normal` takes finite bits below `2 ^ 64` with an exponent field other than 0. The bits of 2.5 are such
+bits. -/
+theorem frexp_normal_witness :
+    twoAndHalf < 2 ^ 64 ∧ binary64.field twoAndHalf ≠ 0 ∧ binary64.finite twoAndHalf = true := by decide
+
+/-- The bits of the least subnormal value, `2 ^ -1074`. -/
+def leastSubnormal : Nat := 1
+
+/-- `frexp_value` takes finite bits below `2 ^ 64` of a value other than 0. The bits of 1 are such bits on the normal
+branch, and the bits of the least subnormal value on the branch that scales up by `2 ^ 54`. -/
+theorem frexp_witness :
+    (one < 2 ^ 64 ∧ binary64.finite one = true ∧ binary64.value one ≠ 0) ∧
+      (leastSubnormal < 2 ^ 64 ∧ binary64.finite leastSubnormal = true ∧ exponent leastSubnormal = -1023 ∧
+        binary64.value leastSubnormal ≠ 0) := by
+  refine ⟨⟨one_facts.2.2.2, one_facts.1, by rw [one_facts.2.2.1]; decide⟩, by decide, by decide, by decide, ?_⟩
+  have f0 : binary64.field leastSubnormal = 0 := by decide
+  rw [value_subnormal leastSubnormal f0, show binary64.sign leastSubnormal = false by decide,
+    show binary64.fraction leastSubnormal = 1 by decide]
+  simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul]
+  have one_cast : ((1 : Nat) : Rat) = 1 := by simp
+  rw [one_cast, Rat.one_mul]
+  exact Rat.ne_of_gt (pow2_pos (-1074))
 
 /-! ## The least, the greatest and the clamp -/
 
