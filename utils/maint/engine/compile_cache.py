@@ -93,7 +93,14 @@ def key(roots):
         partial = "%s.%d.part" % (written, os.getpid())
         with open(partial, "w", encoding="utf-8") as handle:
             handle.write("\n".join(lines) + "\n")
-        os.replace(partial, written)
+        try:
+            os.replace(partial, written)
+        except PermissionError:
+            # Windows refuses a replace while another suite holds the file open. The key fixes the text of the file.
+            # A file that is already there thus holds the same lines, and the partial goes
+            if not os.path.isfile(written):
+                raise
+            os.remove(partial)
     return answer
 
 
