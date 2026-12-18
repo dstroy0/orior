@@ -38,7 +38,7 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"
 
-// The pool of the check. A part's record of 16 MB opens with its text form, and the four rooms hold more than 64 MB
+// The pool of the check. A part's record opens over its file, and its tables take less than the file
 const unsigned long long g_program_pool_bytes = 1ULL << 30u;
 
 static unsigned int s_checks = 0u;
@@ -60,41 +60,47 @@ static void check_that(int passed, const char *what)
     }
 }
 
-// The rooms that hold a file read or a record rendered, four at once, and the bytes of each. A file is at max what a
-// record contains, but its text form can be longer. A word of one byte in the record can be sixteen hex digits in the
-// text. A room grows to what it must contain
-static char *s_room[4];
-static size_t s_room_bytes[4];
+// The bytes of a room that holds a file read. A file of the run is at max the ring of its writer. One byte more ends it
+#define CHECK_FILE_BYTES ((size_t)QRY_WRITER_RING_BYTES + 1u)
+// The bytes of a room that holds a text form. A word of one byte in the record can be sixteen hex digits in the text.
+// The bound holds twice the ring of the writer
+#define CHECK_RENDER_BYTES ((size_t)QRY_WRITER_RING_BYTES * 2u)
 
-// room `room` given at least `bytes`: 1, or 0 where there was no memory for it, the room as it was
-static int room_fits(unsigned int room, size_t bytes)
+// The rooms that hold a file read or a record rendered, four at once, each a static array at its bound. Rooms 0 and 2
+// hold files, and rooms 1 and 3 hold text forms
+static char s_file_room_0[CHECK_FILE_BYTES];
+static char s_render_room_1[CHECK_RENDER_BYTES];
+static char s_file_room_2[CHECK_FILE_BYTES];
+static char s_render_room_3[CHECK_RENDER_BYTES];
+static char *const s_room[4] = {s_file_room_0, s_render_room_1, s_file_room_2, s_render_room_3};
+static const size_t s_room_bytes[4] = {CHECK_FILE_BYTES, CHECK_RENDER_BYTES, CHECK_FILE_BYTES, CHECK_RENDER_BYTES};
+
+// a room that a file or a text did not fit, named with the bytes it holds
+static void room_refused(unsigned int room, const char *what)
 {
-    if (s_room_bytes[room] >= bytes)
-    {
-        return 1;
-    }
-    // The room lasts for the run, and the renderer writes its bytes in place, which a movable cell does not give: the
-    // persistent tier
-    char *const larger = (char *)platform_cell_grown(s_room[room], s_room_bytes[room], bytes,
-                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (larger == NULL)
-    {
-        return 0;
-    }
-    s_room[room] = larger;
-    s_room_bytes[room] = bytes;
-    return 1;
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, "    ");
+    mmgr_line_put(output_line, what);
+    mmgr_line_put(output_line, " passes its room of ");
+    mmgr_line_decimal(output_line, (unsigned long long)s_room_bytes[room], 1u);
+    mmgr_line_put(output_line, " bytes\n");
+    platform_line_out_ended();
 }
 
 // The whole file at `path` into the room `room`, ended, and its length in `size`. The call reads it as the run stores
 // it, or from the disk where the run stores none (qry_member_file_blob). The room, or NULL where it did not read or
-// there was no memory for it
+// does not fit the room
 static char *file_read(const char *path, size_t *size, unsigned int room)
 {
     const unsigned char *blob = NULL;
     unsigned long long length = 0ULL;
-    if (!qry_member_file_blob(path, &blob, &length) || !room_fits(room, (size_t)length + 1u))
+    if (!qry_member_file_blob(path, &blob, &length))
     {
+        return NULL;
+    }
+    if (length >= (unsigned long long)s_room_bytes[room])
+    {
+        room_refused(room, "a file");
         return NULL;
     }
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_room[room], .src = blob, .bytes = (size_t)length);
@@ -103,21 +109,17 @@ static char *file_read(const char *path, size_t *size, unsigned int room)
     return s_room[room];
 }
 
-// `record` written as its text form into the room `room`, and its length in `size`. Each who is its code. The room
-// grows until the text fits. The room, or NULL where there was no memory for it
+// `record` written as its text form into the room `room`, and its length in `size`. Each who is its code. The room,
+// or NULL where the text does not fit the room
 static char *rendered(const KqrRecord *record, size_t *size, unsigned int room)
 {
-    size_t bytes = QRY_WRITER_RING_BYTES / 2ULL;
-    while (room_fits(room, bytes))
+    const size_t at = kqr_text_rendered(record, s_room[room], s_room_bytes[room], 0u, 0);
+    if (verba_finis.ok(&(VerbaFinisCfg){.cap = s_room_bytes[room], .at = at}))
     {
-        const size_t at = kqr_text_rendered(record, s_room[room], s_room_bytes[room], 0u, 0);
-        if (verba_finis.ok(&(VerbaFinisCfg){.cap = s_room_bytes[room], .at = at}))
-        {
-            *size = verba_finis.finish(&(VerbaFinisCfg){.out = s_room[room], .cap = s_room_bytes[room], .at = at});
-            return s_room[room];
-        }
-        bytes = s_room_bytes[room] * 2u;
+        *size = verba_finis.finish(&(VerbaFinisCfg){.out = s_room[room], .cap = s_room_bytes[room], .at = at});
+        return s_room[room];
     }
+    room_refused(room, "a text form");
     return NULL;
 }
 
