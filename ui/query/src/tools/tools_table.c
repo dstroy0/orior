@@ -12,6 +12,8 @@ const char *const g_query_file_defs[] = {"includes/file_defs/qry/writer/*.c",
                                          "includes/platform/posix/posix_qry_run.c",
                                          "includes/parsers/line_read.c",
                                          "includes/file_defs/qry/qry_read.c",
+                                         "includes/file_defs/ksg/ksg_seal.c",
+                                         "includes/file_defs/ksg/ksg_writing.c",
                                          "includes/parsers/who.c",
                                          "src/cu/transpiler/lstar/protocol/table_text.c",
                                          "includes/file_defs/krep/krep_records/*.c",
@@ -257,9 +259,13 @@ static const char *const s_rmc[] = {"src/cu/engine/rmc", NULL};
 static const char *const s_gsm_write[] = {"includes/file_defs/gsm/gsm_write.c",
                                           "includes/file_defs/vendor_writer_run.c", NULL};
 
-static const char *const s_member_c[] = {
-    "includes/file_defs/qry/writer/*.c", "includes/platform/windows/windows_qry_run.c",
-    "includes/platform/posix/posix_qry_run.c", "includes/file_defs/qry/qry_read.c", NULL};
+static const char *const s_member_c[] = {"includes/file_defs/qry/writer/*.c",
+                                         "includes/platform/windows/windows_qry_run.c",
+                                         "includes/platform/posix/posix_qry_run.c",
+                                         "includes/file_defs/qry/qry_read.c",
+                                         "includes/file_defs/ksg/ksg_seal.c",
+                                         "includes/file_defs/ksg/ksg_writing.c",
+                                         NULL};
 
 // the regular expressions the table's tools read their texts by (table_regexp.h)
 static const char *const s_regexp_c[] = {"includes/regexp/*.c",
