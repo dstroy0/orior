@@ -389,6 +389,7 @@ int machine_grow(void **host, void **device, size_t bytes)
 {
     platform_cell_released(*host, platform_place_g_program_owner);
     machine_cell_given(device);
-    *host = platform_cell_taken(bytes, platform_place_g_program_owner, 0);
+    // the machine keeps the host table beside its device table until it grows again or closes: the persistent tier
+    *host = platform_cell_taken(bytes, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     return ((*host != NULL) && machine_cell_taken(device, bytes)) ? 1 : 0;
 }

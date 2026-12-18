@@ -209,19 +209,21 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     // listed_count widens from unsigned int to size_t. Listed_count + 1 cannot wrap in 32 bits
     const size_t capacity = (size_t)listed_count + 1u;
     const size_t residents = machine->capacity;
-    machine->core_earlier =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->core_later =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->core_side =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->core_leaf =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->core_match =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->core_lag = (int *)platform_cell_taken(capacity * 3u * sizeof(int), platform_place_g_program_owner, 0);
-    machine->core_width_first =
-        (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    // the machine keeps the cores until the next core or its close, across calls: the persistent tier
+    machine->core_earlier = (unsigned int *)platform_cell_taken(
+        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->core_later = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->core_side = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->core_leaf = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->core_match = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->core_lag = (int *)platform_cell_taken(capacity * 3u * sizeof(int), platform_place_g_program_owner,
+                                                   PLATFORM_TIER_PERSISTENT);
+    machine->core_width_first = (unsigned int *)platform_cell_taken(
+        (capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     unsigned int *const listed_resident = (unsigned int *)platform_cell_taken(
         capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const listed_run_first = (unsigned int *)platform_cell_taken(
@@ -299,9 +301,10 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     {
         resident_first[resident + 1u] += resident_first[resident];
     }
+    // the fill of each resident ends with this call: the temporary tier
     unsigned int *const resident_fill =
         steps_succeeded ? (unsigned int *)platform_cell_taken((residents + 1u) * sizeof(unsigned int),
-                                                              platform_place_g_program_owner, 0)
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                         : NULL;
     steps_succeeded = steps_succeeded && (resident_fill != NULL);
     if (steps_succeeded)
@@ -361,29 +364,32 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     unsigned int *const device_match = (unsigned int *)room[6];
     unsigned long long *const device_bins = (unsigned long long *)room[7];
     unsigned int *const device_error = (unsigned int *)room[8];
-    unsigned int *const item_run_first = steps_succeeded
-                                             ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
-                                                                                   platform_place_g_program_owner, 0)
-                                             : NULL;
-    unsigned int *const item_run_end = steps_succeeded
-                                           ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
-                                                                                 platform_place_g_program_owner, 0)
-                                           : NULL;
-    int *const item_center = steps_succeeded ? (int *)platform_cell_taken(item_capacity * 3u * sizeof(int),
-                                                                          platform_place_g_program_owner, 0)
-                                             : NULL;
-    unsigned int *const item_match = steps_succeeded
-                                         ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
-                                                                               platform_place_g_program_owner, 0)
-                                         : NULL;
+    // the host's copies of the items and the bins end with this call: the temporary tier
+    unsigned int *const item_run_first =
+        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                        : NULL;
+    unsigned int *const item_run_end =
+        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                        : NULL;
+    int *const item_center =
+        steps_succeeded ? (int *)platform_cell_taken(item_capacity * 3u * sizeof(int), platform_place_g_program_owner,
+                                                     PLATFORM_TIER_TEMPORARY)
+                        : NULL;
+    unsigned int *const item_match =
+        steps_succeeded ? (unsigned int *)platform_cell_taken(item_capacity * sizeof(unsigned int),
+                                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                        : NULL;
     unsigned long long *const host_bins =
         steps_succeeded ? (unsigned long long *)platform_cell_taken((bins + 1u) * sizeof(unsigned long long),
-                                                                    platform_place_g_program_owner, 0)
+                                                                    platform_place_g_program_owner,
+                                                                    PLATFORM_TIER_TEMPORARY)
                         : NULL;
     steps_succeeded = steps_succeeded && (item_run_first != NULL) && (item_run_end != NULL) && (item_center != NULL) &&
                       (item_match != NULL) && (host_bins != NULL);
     // the staged sums of each width of each item, a record of CLIMB_MACHINE_CORE_FIELDS words each. They grow across
-    // every resident, so they go on the movable tier
+    // every resident. The movable tier holds them
     PlatformArray staged;
     platform_array_begun(&staged, CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
                          platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
@@ -482,10 +488,11 @@ extern "C" int climb_machine_core(ClimbMachine *machine, ClimbMachineCore *core)
     unsigned int error = 0u;
     steps_succeeded = steps_succeeded && tessera_job_crossed_out(&error, device_error, sizeof(unsigned int)) &&
                       (error == 0u) && (staged_count <= 0xFFFFFFFFULL);
+    // the machine keeps the fields of the cores until the next core or its close, across calls: the persistent tier
     machine->core_fields = steps_succeeded
                                ? (unsigned long long *)platform_cell_taken(
                                      (staged_count + 1u) * CLIMB_MACHINE_CORE_FIELDS * sizeof(unsigned long long),
-                                     platform_place_g_program_owner, 0)
+                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
                                : NULL;
     steps_succeeded = steps_succeeded && (machine->core_fields != NULL);
     size_t widths_written = 0u;

@@ -126,26 +126,28 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     const size_t capacity = (size_t)boxed + 1u;
     const unsigned long long cells = (unsigned long long)boxed * CLIMB_MACHINE_BOX_CELLS;
     const size_t cell_count = (cells <= 0x7FFFFFFFULL) ? (size_t)cells : 0u;
-    machine->box_earlier =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->box_later =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->box_leaf =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->box_cell_first =
-        (unsigned int *)platform_cell_taken((capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->box_cell_shift =
-        (int *)platform_cell_taken((cell_count + 1u) * 3u * sizeof(int), platform_place_g_program_owner, 0);
-    machine->box_entry_first = (unsigned int *)platform_cell_taken((cell_count + 1u) * sizeof(unsigned int),
-                                                                   platform_place_g_program_owner, 0);
-    unsigned int *const climber_of_box =
-        (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const cell_climber = (unsigned int *)platform_cell_taken((cell_count + 1u) * sizeof(unsigned int),
-                                                                           platform_place_g_program_owner, 0);
-    unsigned int *const cell_total = (unsigned int *)platform_cell_taken((cell_count + 1u) * sizeof(unsigned int),
-                                                                         platform_place_g_program_owner, 0);
-    unsigned int *const cell_raw = (unsigned int *)platform_cell_taken((cell_count + 1u) * sizeof(unsigned int),
-                                                                       platform_place_g_program_owner, 0);
+    // the machine keeps the boxes until the next box or its close, across calls: the persistent tier
+    machine->box_earlier = (unsigned int *)platform_cell_taken(
+        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->box_later = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->box_leaf = (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int),
+                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->box_cell_first = (unsigned int *)platform_cell_taken(
+        (capacity + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->box_cell_shift = (int *)platform_cell_taken((cell_count + 1u) * 3u * sizeof(int),
+                                                         platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->box_entry_first = (unsigned int *)platform_cell_taken(
+        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    // the climber of each box and the counts of each cell end with this call: the temporary tier
+    unsigned int *const climber_of_box = (unsigned int *)platform_cell_taken(
+        capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const cell_climber = (unsigned int *)platform_cell_taken(
+        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const cell_total = (unsigned int *)platform_cell_taken(
+        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const cell_raw = (unsigned int *)platform_cell_taken(
+        (cell_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (cells <= 0x7FFFFFFFULL) && (machine->box_earlier != NULL) && (machine->box_later != NULL) &&
              (machine->box_leaf != NULL) && (machine->box_cell_first != NULL) && (machine->box_cell_shift != NULL) &&
              (machine->box_entry_first != NULL) && (climber_of_box != NULL) && (cell_climber != NULL) &&
@@ -270,11 +272,14 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
         machine->box_entry_first[cell_count] = (unsigned int)entries;
     }
     const size_t entry_count = ok ? (size_t)entries : 0u;
+    // the machine keeps the entries of the boxes until the next box or its close, across calls: the persistent tier
     machine->box_target = ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
-                                                                   platform_place_g_program_owner, 0)
+                                                                   platform_place_g_program_owner,
+                                                                   PLATFORM_TIER_PERSISTENT)
                              : NULL;
     machine->box_count = ok ? (unsigned int *)platform_cell_taken((entry_count + 1u) * sizeof(unsigned int),
-                                                                  platform_place_g_program_owner, 0)
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT)
                             : NULL;
     const unsigned long long entry_words = ((unsigned long long)entry_count + 1ULL) * sizeof(unsigned int);
     void *target_cell = NULL;

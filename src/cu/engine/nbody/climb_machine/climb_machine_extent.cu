@@ -115,7 +115,6 @@ extern "C" void climb_machine_close(ClimbMachine *machine)
     machine_cell_given((void **)&machine->device_unsorted_start);
     machine_cell_given((void **)&machine->device_unsorted_length);
     machine_cell_given((void **)&machine->device_unsorted_leaf);
-    platform_cell_released(machine->unsorted_leaf, platform_place_g_program_owner);
     platform_cell_released(machine->order, platform_place_g_program_owner);
     machine_cell_given((void **)&machine->device_order);
     platform_cell_released(machine->leaf_counts, platform_place_g_program_owner);

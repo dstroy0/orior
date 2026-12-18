@@ -49,12 +49,14 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
              machine_cell_taken((void **)&machine->device_unsorted_leaf, capacity_bytes);
         ok = ok &&
              machine_grow((void **)&machine->order, (void **)&machine->device_order, capacity * sizeof(unsigned int));
-        platform_cell_released(machine->unsorted_leaf, platform_place_g_program_owner);
-        machine->unsorted_leaf =
-            (unsigned int *)platform_cell_taken(capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-        ok = ok && (machine->unsorted_leaf != NULL);
         machine->unsorted_capacity = (ok != 0) ? capacity : 0u;
     }
+    // the leaf of each run, read back from the device and sorted on the host within this call: the temporary tier
+    unsigned int *const unsorted_leaf =
+        (ok != 0) ? (unsigned int *)platform_cell_taken((runs + 1u) * sizeof(unsigned int),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                  : NULL;
+    ok = ok && (unsorted_leaf != NULL);
     ok = ok && tessera_job_crossed_into(machine->device_row_offsets, machine->row_counts, row_bytes);
     if (ok != 0)
     {
@@ -70,10 +72,11 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
                                1u, machine->device_map);
         ok = machine_launched();
     }
-    ok = ok && tessera_job_crossed_out(machine->unsorted_leaf, machine->device_unsorted_leaf,
+    ok = ok && tessera_job_crossed_out(unsorted_leaf, machine->device_unsorted_leaf,
                                        (unsigned long long)runs * sizeof(unsigned int));
     if (ok == 0)
     {
+        platform_cell_released(unsorted_leaf, platform_place_g_program_owner);
         return 0;
     }
 
@@ -81,7 +84,7 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = ((size_t)leaves + 1u) * sizeof(unsigned int), .val = 0);
     for (size_t run = 0u; run < runs; run += 1u)
     {
-        counts[machine->unsorted_leaf[run] + 1u] += 1u;
+        counts[unsorted_leaf[run] + 1u] += 1u;
     }
     for (unsigned int leaf = 0u; leaf < leaves; leaf += 1u)
     {
@@ -89,10 +92,11 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     }
     for (size_t run = 0u; run < runs; run += 1u)
     {
-        const unsigned int leaf = machine->unsorted_leaf[run];
+        const unsigned int leaf = unsorted_leaf[run];
         machine->order[counts[leaf]] = (unsigned int)run;
         counts[leaf] += 1u;
     }
+    platform_cell_released(unsorted_leaf, platform_place_g_program_owner);
 
     if (runs > machine->run_capacity)
     {
@@ -156,13 +160,14 @@ static int machine_split_runs(ClimbMachine *machine, unsigned int resident, cons
     platform_cell_released(machine->resident_leaf_bundles[resident], platform_place_g_program_owner);
     platform_cell_released(machine->resident_bundle_first[resident], platform_place_g_program_owner);
     platform_cell_released(machine->resident_bundle_end[resident], platform_place_g_program_owner);
+    // the bundles of a resident frame last until the frame leaves the machine, across calls: the persistent tier
     machine->resident_leaf_bundles[resident] = (unsigned int *)platform_cell_taken(
-        ((size_t)leaves + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)leaves + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     const size_t bundle_capacity = (runs / CLIMB_MACHINE_BUNDLE) + (size_t)leaves + 1u;
-    machine->resident_bundle_first[resident] =
-        (unsigned int *)platform_cell_taken(bundle_capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->resident_bundle_end[resident] =
-        (unsigned int *)platform_cell_taken(bundle_capacity * sizeof(unsigned int), platform_place_g_program_owner, 0);
+    machine->resident_bundle_first[resident] = (unsigned int *)platform_cell_taken(
+        bundle_capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->resident_bundle_end[resident] = (unsigned int *)platform_cell_taken(
+        bundle_capacity * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok = ok && (machine->resident_leaf_bundles[resident] != NULL) &&
          (machine->resident_bundle_first[resident] != NULL) && (machine->resident_bundle_end[resident] != NULL);
     unsigned int bundles = 0u;
@@ -194,8 +199,11 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
     {
         return NULL;
     }
-    ClimbMachine *const machine =
-        (ClimbMachine *)platform_cell_cleared(1u, sizeof(ClimbMachine), platform_place_g_program_owner, 0);
+    // The machine and its host tables last from its open to its close, across the calls of its caller. No call holds
+    // that life: the persistent tier
+    ClimbMachine *const machine = (ClimbMachine *)platform_cell_cleared(1u, sizeof(ClimbMachine),
+                                                                        platform_place_g_program_owner,
+                                                                        PLATFORM_TIER_PERSISTENT);
     if (machine == NULL)
     {
         return NULL;
@@ -224,22 +232,23 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
          machine_cell_taken((void **)&machine->row_first,
                             (unsigned long long)residents *
                                 (((unsigned long long)extent->depth * extent->height) + 1ULL) * sizeof(unsigned int));
-    machine->resident_frame =
-        (unsigned int *)platform_cell_taken(residents * sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->resident_leaves =
-        (unsigned int *)platform_cell_cleared(residents, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->resident_runs =
-        (unsigned int *)platform_cell_cleared(residents, sizeof(unsigned int), platform_place_g_program_owner, 0);
-    machine->resident_leaf_bundles =
-        (unsigned int **)platform_cell_cleared(residents, sizeof(unsigned int *), platform_place_g_program_owner, 0);
-    machine->resident_bundle_first =
-        (unsigned int **)platform_cell_cleared(residents, sizeof(unsigned int *), platform_place_g_program_owner, 0);
-    machine->resident_bundle_end =
-        (unsigned int **)platform_cell_cleared(residents, sizeof(unsigned int *), platform_place_g_program_owner, 0);
-    machine->resident_contact_start =
-        (unsigned int **)platform_cell_cleared(residents, sizeof(unsigned int *), platform_place_g_program_owner, 0);
-    machine->resident_contacts =
-        (unsigned int **)platform_cell_cleared(residents, sizeof(unsigned int *), platform_place_g_program_owner, 0);
+    machine->resident_frame = (unsigned int *)platform_cell_taken(residents * sizeof(unsigned int),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_PERSISTENT);
+    machine->resident_leaves = (unsigned int *)platform_cell_cleared(
+        residents, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->resident_runs = (unsigned int *)platform_cell_cleared(
+        residents, sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->resident_leaf_bundles = (unsigned int **)platform_cell_cleared(
+        residents, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->resident_bundle_first = (unsigned int **)platform_cell_cleared(
+        residents, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->resident_bundle_end = (unsigned int **)platform_cell_cleared(
+        residents, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->resident_contact_start = (unsigned int **)platform_cell_cleared(
+        residents, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    machine->resident_contacts = (unsigned int **)platform_cell_cleared(
+        residents, sizeof(unsigned int *), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok = ok && (machine->resident_frame != NULL) && (machine->resident_leaves != NULL) &&
          (machine->resident_runs != NULL) && (machine->resident_leaf_bundles != NULL) &&
          (machine->resident_bundle_first != NULL) && (machine->resident_bundle_end != NULL) &&
@@ -259,7 +268,8 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
     ok = ok &&
          machine_cell_taken((void **)&machine->device_row_offsets, (unsigned long long)rows * sizeof(unsigned int));
     machine->leaf_counts = (unsigned int *)platform_cell_taken(
-        ((size_t)extent->peak_capacity + 2u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+        ((size_t)extent->peak_capacity + 2u) * sizeof(unsigned int), platform_place_g_program_owner,
+        PLATFORM_TIER_PERSISTENT);
     ok = ok && (machine->leaf_counts != NULL);
     ok = ok && machine_cell_taken((void **)&machine->device_moved, 2ULL * sizeof(unsigned int));
     if (ok == 0)
@@ -322,10 +332,12 @@ extern "C" int climb_machine_store(ClimbMachine *machine, const ClimbMachineFram
     if ((ok != 0) && (frame->contact_start != NULL) && (frame->contacts != NULL))
     {
         const size_t contacts = (size_t)frame->contact_start[frame->leaf_count];
+        // the contacts of a resident frame last until the frame leaves the machine, across calls: the persistent tier
         machine->resident_contact_start[resident] = (unsigned int *)platform_cell_taken(
-            ((size_t)frame->leaf_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+            ((size_t)frame->leaf_count + 1u) * sizeof(unsigned int), platform_place_g_program_owner,
+            PLATFORM_TIER_PERSISTENT);
         machine->resident_contacts[resident] = (unsigned int *)platform_cell_taken(
-            (contacts + 1u) * sizeof(unsigned int), platform_place_g_program_owner, 0);
+            (contacts + 1u) * sizeof(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
         ok = (machine->resident_contact_start[resident] != NULL) && (machine->resident_contacts[resident] != NULL);
         if (ok != 0)
         {
