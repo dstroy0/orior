@@ -1,14 +1,20 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# The compilation database clangd reads, written to build/compile_commands.json; .clangd at the repository's root
-# points clangd at it. The engine, its sims and its tests build through nvcc, whose command lines clangd cannot read,
-# so each source is given here as clang parses it: a .cu as CUDA for this machine's GPU, a .c as C11, and a header as
-# C where some .c file reaches it through its includes and as CUDA where only .cu files do.
-# Every folder of the trees below that holds a header is on the include path. This path holds more than run.sh and
+# The compilation database that clangd reads, at build/compile_commands.json. The .clangd file at the root of the
+# repository points clangd at it. The engine, its sims and its tests build through nvcc. clangd cannot read the
+# command lines of nvcc. Thus this script gives each source as clang parses it.
+#
+# A .cu goes as CUDA for the GPU of this machine, and a .c goes as C11. A header goes as C where a .c file reaches it
+# through its includes. It goes as CUDA where only .cu files reach it.
+#
+# Each folder of the trees below that holds a header is on the include path. This path holds more than run.sh and
 # CMakeLists.txt name. For a source of an example, the folders of the example come first. For a source in a version
 # folder of an example, such as v2, the folders of that version come before them. Each program of ui, such as ui/cli,
-# is a scope of its own in the same way. The script checks that no two headers in one program have the same name. Thus
-# the union finds each include as the builds find it. Run the script again after you add or move a source or a header.
+# is a scope of its own in the same way.
+#
+# Two headers of one program can have one name where each include of that name finds its header from its own folder.
+# The script refuses a bare include of a shared name. Thus the union finds each include as the builds find it. Run the
+# script again after you add or move a source or a header.
 #
 # The scanner of the sonarcloud workflow reads the same entries. It gives --under for src, includes, ui, examples and
 # evidence, so that the sources of those folders get an entry. A folder in --under does not give an entry to MMgr or
@@ -33,9 +39,10 @@ TREES = ("src", "includes", os.path.join("utils", "test"), os.path.join("utils",
 SKIPPED = {"python", "build", "node_modules", ".git"}
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.MULTILINE)
 OUT = os.path.join(ROOT, "build", "compile_commands.json")
-# MMgr and the embedded types under it retain a library's own layout, each include named from its include and src
-# folders, where two headers may share a name: their headers are outside the union and are read as C, and every
-# entry is given the folders and settings file_defs.sh gives a program that links MMgr (FILE_DEFS_MMGR_FLAGS)
+# MMgr and the embedded types under it keep the layout of a library. Each include names its header from their include
+# and src folders, and two headers there can share a name. Their headers stay outside the union, and clang reads them
+# as C. Every entry takes the folders and settings that file_defs.sh gives a program that links MMgr
+# (FILE_DEFS_MMGR_FLAGS)
 LIBRARIES = tuple(os.path.join(ROOT, "includes", name) for name in ("mmgr", "embedded_types"))
 FILE_DEFS = os.path.join(ROOT, "includes", "file_defs", "file_defs.sh")
 ASSIGNED = re.compile(r'^([A-Z_]+)="([^"]*)"$', re.MULTILINE)

@@ -1,4 +1,4 @@
-# clangd reads the compilation database utils/maint/engine/clangd_database.py writes to build/; run it once after a clone and again
-# after a source or header is added or moved
+# clangd reads the compilation database in build/. utils/maint/engine/clangd_database.py writes it. Run that script
+# once after a clone, and again after you add or move a source or a header
 CompileFlags:
   CompilationDatabase: build

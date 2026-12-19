@@ -2,7 +2,6 @@
 # A count may fall and never rise. The hook stops a commit that raises one, and a commit that
 # lowers one writes the lower number here. Regenerate by hand with --ratchet-write only when a
 # file moves, since a moved file starts again at zero under its new name.
-.clangd	2
 .githooks/pre-commit	38
 .github/codeql/ui.yml	1
 .github/workflows/codeql.yml	2
@@ -637,7 +636,6 @@ utils/maint/data/salishan/pdf2png.py	2
 utils/maint/engine/build_engine.ps1	20
 utils/maint/engine/build_gpu_raster.ps1	12
 utils/maint/engine/check_arm_families.py	9
-utils/maint/engine/clangd_database.py	7
 utils/maint/engine/digest_exact_emit.py	11
 utils/maint/engine/emission_headers/sys/auxv.h	8
 utils/maint/engine/emit_crc_key.py	1
