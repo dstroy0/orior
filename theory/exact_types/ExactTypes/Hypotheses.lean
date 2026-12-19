@@ -1,21 +1,22 @@
 import ExactTypes.Word
 import ExactTypes.Limbs
 import ExactTypes.Integer
+import ExactTypes.Shift
 
 /-!
 # exact_types, the tests of the hypotheses
 
-Each theorem of `Word.lean`, `Limbs.lean` and `Integer.lean` holds under its hypotheses. This file gives witnesses:
-values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no value meets
-its hypotheses.
+Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean` and `Shift.lean` holds under its hypotheses. This file gives
+witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no
+value meets its hypotheses.
 
-The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec` and `equal_spec` are 5, -3 and 0 at a
-width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
+The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
+5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
 -/
 
 namespace ExactTypes.Hypotheses
 
-open ExactTypes.Limbs ExactTypes.Integer
+open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift
 
 /-! ## The population count -/
 
@@ -45,8 +46,8 @@ theorem used_witness : 2 ≤ [1#32, 0#32].length := by decide
 /-- `fromI64_spec` takes a width of 2 limbs or more. 2 is one. -/
 theorem width_witness : 2 ≤ 2 := Nat.le_refl 2
 
-/-- `valid_cases`, `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec` and `equal_spec` take `valid` integers.
-5, -3 and 0 at a width of 2 limbs are each one. -/
+/-- `valid_cases`, `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` take
+`valid` integers. 5, -3 and 0 at a width of 2 limbs are each one. -/
 theorem valid_witness : (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 ∧ (zero 2).valid 2 :=
   ⟨(fromI64_spec 2 _ width_witness).1, (fromI64_spec 2 _ width_witness).1, (zero_valid 2).1⟩
 
@@ -72,5 +73,38 @@ theorem meets_fail_witness :
     ¬ (-((2 ^ (32 * 2) : Nat) : Int) < ((2 ^ 64 : Nat) : Int) ∧
       ((2 ^ 64 : Nat) : Int) < ((2 ^ (32 * 2) : Nat) : Int)) := by
   decide
+
+/-! ## The shift to the left -/
+
+/-- `leadingZeros_bounds` takes a limb that is not zero, and `leadingZeros_steps` takes a limb that `k` shifts bring to
+bit 31. The limb 1 meets each, with 31 shifts. -/
+theorem leading_witness : (1#32 ≠ 0#32) ∧ 2 ^ 31 ≤ (1#32).toNat * 2 ^ 31 := by decide
+
+/-- `digit_shift_low` takes a limb below `whole`, and `digit_high` takes an integer below `2 ^ (32 * used)` and a limb
+from `used` up. -/
+theorem digit_witness : 0 < 1 ∧ 5 < 2 ^ (32 * 1) ∧ 1 ≤ 1 := by decide
+
+/-- `source_limb` and `shiftValue_digit` take a magnitude below `2 ^ (32 * used)` and a part below 32. -/
+theorem source_witness : value [5#32] < 2 ^ (32 * 1) ∧ 3 < 32 := by decide
+
+/-- `shiftValue_congr` takes two lists that agree at the source and below. A list meets it with itself. -/
+theorem congr_witness : ∀ i, i ≤ 1 → [1#32, 2#32].getD i 0 = [1#32, 2#32].getD i 0 := fun _ _ => rfl
+
+/-- `getD_set` takes an index below the length. `zeroBelow_getD` takes a count up to the length. -/
+theorem set_witness : 0 < [1#32].length ∧ 1 ≤ [1#32, 2#32].length := by decide
+
+/-- `shiftWalk_getD` takes a start of the length of the source, a walk inside it, and agreement below the walk. The
+source itself meets each, with `whole` 1 and one step. -/
+theorem walk_witness :
+    [1#32, 2#32].length = [1#32, 2#32].length ∧ 1 + 1 ≤ [1#32, 2#32].length ∧
+      ∀ i, i < 1 + 1 → [1#32, 2#32].getD i 0 = [1#32, 2#32].getD i 0 :=
+  ⟨rfl, by decide, fun _ _ => rfl⟩
+
+/-- `bitLength_bounds` takes limbs of the width, with a used count above 0. 5 at a width of 2 limbs meets it. -/
+theorem bitLength_witness : [5#32, 0#32].length = 2 ∧ 0 < usedAt [5#32, 0#32] 2 := by decide
+
+/-- `fits_iff` takes a length of 1 or more and an integer in `[2 ^ (length - 1), 2 ^ length)`. 5 with the length 3
+meets it. -/
+theorem fits_witness : 1 ≤ 3 ∧ 2 ^ (3 - 1) ≤ 5 ∧ 5 < 2 ^ 3 := by decide
 
 end ExactTypes.Hypotheses
