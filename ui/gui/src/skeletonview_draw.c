@@ -162,6 +162,55 @@ EMBED_INLINE void skeletonview_favor_draw(const SkeletonviewCtx *args)
                .lit = 0ULL);
 }
 
+// The field `at` of the bar, CLI_SKELETON_FIELD_*, on the well's ground. It shows its number, or the digits typed while
+// it is open. The digits stand on the hover's ground while they are whole as the selection. A caret follows the digits
+// of the open field
+EMBED_INLINE void skeletonview_field_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const CliSkeletonEditorShown *const shown = args->shown;
+    const Rect rect = args->laid->fields[args->at];
+    if (rect.width <= 0)
+    {
+        return;
+    }
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    const int open = shown->field_open && (shown->field == args->at);
+    const unsigned int number =
+        (args->at == CLI_SKELETON_FIELD_FRAME) ? shown->at : shown->loop_ends[args->at - CLI_SKELETON_FIELD_START];
+    char digits[24];
+    VerbaLinea line = {digits, sizeof(digits), 0u, NULL, NULL, 0u};
+    if (!open && (number != REDDO2D_NONE))
+    {
+        mmgr_line_decimal(&line, number, 1u);
+    }
+    const char *const text = open ? shown->field_text : digits;
+    const unsigned long long length = open ? (unsigned long long)shown->field_length : line.at;
+    const float wide =
+        ((work->glyphs != NULL) && (length != 0ULL))
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
+                         .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = text,
+                         .length = length)
+            : 0.0f;
+    // the width of a few digits is a few dozen pixels, far inside an int
+    const int across = (int)arith_ceil_f32(wide);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->well);
+    if (open && shown->field_selected && (length != 0ULL))
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+                   .rect = (Rect){rect.x + pad, rect.y, across, rect.height}, .color = palette->hover);
+    }
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x + pad, .text = text,
+               .length = length, .color = palette->text);
+    if (open)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+                   .rect = (Rect){rect.x + pad + across, rect.y + (pad / 2), 1, rect.height - pad},
+                   .color = palette->text);
+    }
+}
+
 // The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control
 // that plays, and the loop where it is on, stand on the hover's ground. Then come the lock and its words, the frame on
 // show and the name of the active animation. The rows and the keys under them draw in skeletonview_sheet.c
@@ -214,7 +263,7 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
         states[1] &= (key->selected == 0u) || (key->separate != 0u);
         selected |= key->selected;
     }
-    if (plotted && (laid->foot.height != 0))
+    if (laid->foot.height != 0)
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                    .rect = (Rect){laid->foot.x, laid->foot.y, laid->foot.width, 1}, .color = palette->line);
@@ -287,20 +336,21 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->current, .text = "Current",
                .lit = (unsigned long long)(shown->sheet_current != 0));
-    // the frame on show and the name of the animation follow Current, or the last word of the lock
-    const Rect last = (laid->current.width > 0) ? laid->current : locking[GUI_SKELETONVIEW_LOCK_WORDS];
-    char number[24];
-    VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
-    mmgr_line_decimal(&line, shown->at, 1u);
-    const int x = last.x + last.width + (2 * pad);
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->head, .x = x, .text = number,
-               .length = line.at, .color = palette->text);
-    const unsigned int size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work);
-    const float wide = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                                  .face = FACE_HEAD, .size = size, .text = number, .length = line.at);
-    // a number's width is a few dozen pixels, far inside an int
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOOP_WORDS; at += 1u)
+    {
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->looping[at],
+                   .text = gui_skeletonview_loop_words[at],
+                   .lit = (unsigned long long)(shown->loop_ends[at] != REDDO2D_NONE));
+    }
+    for (unsigned int at = 0u; at < CLI_SKELETON_FIELDS; at += 1u)
+    {
+        EMBED_CALL(skeletonview_field_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at);
+    }
+    // the name of the animation follows the last field on show
+    const Rect end = laid->fields[CLI_SKELETON_FIELD_END];
+    const Rect last = (end.width > 0) ? end : laid->fields[CLI_SKELETON_FIELD_FRAME];
     EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->head,
-               .x = x + (int)arith_ceil_f32(wide) + (2 * pad), .text = shown->span->name,
+               .x = last.x + last.width + (2 * pad), .text = shown->span->name,
                .length = cellul.len(&(CatenaFinitaCfg){.src = shown->span->name, .cap = REDDO2D_CHAIN_BYTES}),
                .color = palette->text_2);
 }

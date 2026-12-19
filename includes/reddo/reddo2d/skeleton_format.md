@@ -544,7 +544,7 @@ Where its key at 0 moves away, a new key goes at 0. The new key and the last key
 loop at its end, and thus the loop stays whole. A selected key of another timeline moves as in a drag. Offset in a
 second drag starts from the keys as they are, and a key at 0 that it made stays.
 
-Shift and Offset in the bar of the Dopesheet turn each on or off, and each is lit while it is on. While Shift is on,
+Shift and Offset in the strip at the foot of the Dopesheet turn each on or off, and each is lit while it is on. While Shift is on,
 each drag of keys in the Dopesheet carries the keys after them, as Alt does. While Offset is on, each drag moves the
 keys inside the loop, as Ctrl and Alt do. Offset goes before Shift.
 
@@ -560,7 +560,16 @@ right and the rows up and down, as Spine pans them.
 Current in the bar is lit while it is on. While it is on, the frames
 follow the frame on show in a playback. Where that frame leaves the view, it goes to its left edge.
 
-Copy, Cut, Delete and Paste in the bar of the Dopesheet do as Ctrl+C, Ctrl+X, Delete and Ctrl+V do. A paste puts a
+The frame field in the bar of the Dopesheet shows the frame on show. A press opens it with its number selected. A
+digit goes over the selection, or after the digits, and Backspace erases. Enter or Tab shows the typed frame, the last
+frame at most, and Escape closes the field. A frame is whole, and so the field takes digits alone.
+
+Loop Start and End in the bar set the ends of the loop range to the frame on show. Each is lit while it holds its end,
+and a second press clears it. The box after each shows its end, and takes a typed end as the frame field does. An
+empty box clears its end. While the range has both ends and Repeat is on, a playback goes round inside the range. The range
+is not part of the text, and a change of the active animation clears it.
+
+Copy, Cut, Delete and Paste in the strip at the foot of the Dopesheet do as Ctrl+C, Ctrl+X, Delete and Ctrl+V do. A paste puts a
 key of the transform of a bone onto the bone of the selection, as Spine does. It puts a key of the attachment or the
 color of a `slot` onto the `slot` of the selection. Each other key stays on its own record, and so does a key where
 the selection is of another kind.

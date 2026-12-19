@@ -92,8 +92,9 @@
 // From GUI_SKELETONVIEW_SNAPPING on, the axes buttons Left/right and Up/down, then Snapping. From
 // GUI_SKELETONVIEW_HANDLING on, the handle modes Value and Shape, then Store and Swap from GUI_SKELETONVIEW_STORING
 // on. From GUI_SKELETONVIEW_SHIFTING on, Shift and Offset of the Dopesheet, and from GUI_SKELETONVIEW_CLIPPING on, its
-// clipboard buttons. GUI_SKELETONVIEW_CURRENT is its Current. From GUI_SKELETONVIEW_ROWS on, the row of the tree whose
-// index is the number less GUI_SKELETONVIEW_ROWS.
+// clipboard buttons. GUI_SKELETONVIEW_CURRENT is its Current. From GUI_SKELETONVIEW_FIELD on, the fields of
+// CLI_SKELETON_FIELD_*, and from GUI_SKELETONVIEW_LOOPING on, Loop Start and End. From GUI_SKELETONVIEW_ROWS on, the
+// row of the tree whose index is the number less GUI_SKELETONVIEW_ROWS.
 //
 // GUI_SKELETONVIEW_SHEET is the empty room of the Dopesheet, and GUI_SKELETONVIEW_RULER is its ruler. From
 // GUI_SKELETONVIEW_NAMES on, the name of the row of the Dopesheet whose index is the number less
@@ -124,6 +125,8 @@
 #define GUI_SKELETONVIEW_SHIFTING 52u
 #define GUI_SKELETONVIEW_CLIPPING 56u
 #define GUI_SKELETONVIEW_CURRENT 60u
+#define GUI_SKELETONVIEW_FIELD 61u
+#define GUI_SKELETONVIEW_LOOPING 64u
 #define GUI_SKELETONVIEW_ROWS 96u
 #define GUI_SKELETONVIEW_SHEET 0x100000u
 #define GUI_SKELETONVIEW_RULER 0x100001u
@@ -141,7 +144,9 @@
 #define GUI_SKELETONVIEW_FILTER 0xa00000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
-// Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap
+// Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of
+// Favor, the words after the lock, and the filters. Last come Shift and Offset, the clipboard buttons, Loop Start and
+// End, and the fields of the bar of the Dopesheet
 #define GUI_SKELETONVIEW_TABS 2u
 #define GUI_SKELETONVIEW_PLOT_WORDS 2u
 #define GUI_SKELETONVIEW_CURVE_WORDS 3u
@@ -154,6 +159,8 @@
 #define GUI_SKELETONVIEW_FILTER_WORDS 24u
 #define GUI_SKELETONVIEW_SHIFT_WORDS 2u
 #define GUI_SKELETONVIEW_CLIP_WORDS 4u
+#define GUI_SKELETONVIEW_LOOP_WORDS 2u
+#define GUI_SKELETONVIEW_FIELDS 3u
 _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVIEW_MODE) &&
                    (GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES <= GUI_SKELETONVIEW_KEYING) &&
                    (GUI_SKELETONVIEW_KEYING + GUI_SKELETONVIEW_TOOLS <= GUI_SKELETONVIEW_AUTO) &&
@@ -169,7 +176,9 @@ _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVI
                    (GUI_SKELETONVIEW_FILTERING < GUI_SKELETONVIEW_SHIFTING) &&
                    (GUI_SKELETONVIEW_SHIFTING + GUI_SKELETONVIEW_SHIFT_WORDS <= GUI_SKELETONVIEW_CLIPPING) &&
                    (GUI_SKELETONVIEW_CLIPPING + GUI_SKELETONVIEW_CLIP_WORDS <= GUI_SKELETONVIEW_CURRENT) &&
-                   (GUI_SKELETONVIEW_CURRENT < GUI_SKELETONVIEW_ROWS),
+                   (GUI_SKELETONVIEW_CURRENT < GUI_SKELETONVIEW_FIELD) &&
+                   (GUI_SKELETONVIEW_FIELD + GUI_SKELETONVIEW_FIELDS <= GUI_SKELETONVIEW_LOOPING) &&
+                   (GUI_SKELETONVIEW_LOOPING + GUI_SKELETONVIEW_LOOP_WORDS <= GUI_SKELETONVIEW_ROWS),
                "the numbers of each part of the view stand apart");
 
 // the skeleton editor's table of the work host

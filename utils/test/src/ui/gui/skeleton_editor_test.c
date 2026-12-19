@@ -1411,18 +1411,18 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the key of the slot");
 }
 
-// The clipboard buttons of the bar of the Dopesheet, with a second bone tip. Copy of the first key of root, then Paste
-// at frame 1 with the cursor on the statement of tip, puts the key onto tip. Cut takes the key out, and Delete deletes
-// it. One undo takes back each edit, and one more the bone
+// The clipboard buttons of the strip at the foot of the Dopesheet, with a second bone tip. Copy of the first key of
+// root, then Paste at frame 1 with the cursor on the statement of tip, puts the key onto tip. Cut takes the key out,
+// and Delete deletes it. One undo takes back each edit, and one more the bone
 static void clip_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
     const Rect rect = frame->editor;
-    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_GAP + 1;
+    const int foot_y = rect.y + rect.height - GUI_SKELETONVIEW_BAR + GUI_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
         const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                             .glyphs = glyphs, .x = x, .y = bar_y) -
+                                             .glyphs = glyphs, .x = x, .y = foot_y) -
                                   GUI_SKELETONVIEW_CLIPPING;
         // each button found sets its bit
         found |= (part < GUI_SKELETONVIEW_CLIP_WORDS) ? (1u << part) : 0u;
@@ -1436,7 +1436,7 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *g
     cursor_stepped(key, 13ULL);
     (void)EMBED_CALL(cli_skeleton_sheet.keyed, CliSkeletonEditorCfg, .at = shown_read().sheet[1].first);
     cli_check((found == 15u) && (pressed(work, frame, glyphs, GUI_SKELETONVIEW_CLIPPING) == (int)WORK_TAKEN),
-              "the bar of the Dopesheet holds Copy, Cut, Delete and Paste, and Copy keeps the selected key");
+              "the foot of the Dopesheet holds Copy, Cut, Delete and Paste, and Copy keeps the selected key");
     cursor_stepped(key, 6ULL);
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 1u);
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CLIPPING + 3u) == (int)WORK_EDITED) &&
@@ -1533,6 +1533,99 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, Glyphs *gly
                      .y = ruler_y, .rows = 10);
     cli_check((shown_read().sheet_from == 0.0f) && (shown_read().sheet_across == 3.0f),
               "the wheel down over the ruler zooms out no further than each frame");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
+// `text` typed into the view, one byte
+static int field_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
+{
+    return EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = text,
+                      .length = 1ULL);
+}
+
+// The fields of the bar of the Dopesheet, with a key at 2 seconds that gives the animation turn 4 frames. The store
+// bakes the text with the key, and the first text again after the undo. The frame
+// field shows a typed frame. Loop Start and End set the ends of the loop range, and a playback with Repeat stays inside
+// it. A box sets an end, and an empty box clears it
+static void sheet_fields_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    static const char s_later[] = "time 2\nroot.rotate(deg 90)\n";
+    const ViewInput later = {.type = VIEW_REPLACE,
+                             .text = s_later,
+                             .length = sizeof(s_later) - 1u,
+                             .from = {17ULL, 0ULL},
+                             .to = {17ULL, 0ULL}};
+    view_input(key, &later);
+    char text[1024];
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    baked("skel/dot.skeleton", text, 2ULL);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    const Rect rect = frame->editor;
+    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_GAP + 1;
+    unsigned int found = 0u;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                             .glyphs = glyphs, .x = x, .y = bar_y) -
+                                  GUI_SKELETONVIEW_FIELD;
+        // each field and each loop button found sets its bit
+        found |= (part < GUI_SKELETONVIEW_LOOPING + GUI_SKELETONVIEW_LOOP_WORDS - GUI_SKELETONVIEW_FIELD) ? (1u << part)
+                                                                                                          : 0u;
+    }
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELD_FRAME);
+    cli_check((found == 0x1fu) && (shown_read().frames == 4u) && shown_read().field_open &&
+                  shown_read().field_selected && (shown_read().field_length == 1u) &&
+                  (shown_read().field_text[0] == '0'),
+              "the bar holds the frame field, Loop Start and End with their boxes, and a press opens the frame field");
+    cli_check((field_typed(work, frame, glyphs, "3") == (int)WORK_TAKEN) &&
+                  (key_typed(work, frame, glyphs, "Enter") == (int)WORK_TAKEN) && !shown_read().field_open &&
+                  (shown_read().at == 3u),
+              "a digit typed over the selection and Enter show that frame");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELD_FRAME);
+    (void)field_typed(work, frame, glyphs, "9");
+    (void)field_typed(work, frame, glyphs, "x");
+    (void)field_typed(work, frame, glyphs, "9");
+    cli_check((shown_read().field_length == 2u) && (key_typed(work, frame, glyphs, "Tab") == (int)WORK_TAKEN) &&
+                  (shown_read().at == 3u),
+              "a byte other than a digit changes nothing, and Tab shows the last frame for a frame past it");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELD_FRAME);
+    (void)field_typed(work, frame, glyphs, "1");
+    cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && !shown_read().field_open &&
+                  (shown_read().at == 3u),
+              "Escape closes the field with no change");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 3u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING + 1u);
+    cli_check((shown_read().loop_ends[0] == 1u) && (shown_read().loop_ends[1] == 3u),
+              "Loop Start and End set the ends of the loop range to the frame on show");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_LOOP);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
+    unsigned int shown_frames[4] = {0u, 0u, 0u, 0u};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        (void)stepped_at(key, EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key));
+        shown_frames[at] = shown_read().at;
+    }
+    cli_check((shown_frames[0] == 1u) && (shown_frames[1] == 2u) && (shown_frames[2] == 3u) && (shown_frames[3] == 1u),
+              "a playback with Repeat goes round inside the loop range");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELD_END);
+    (void)field_typed(work, frame, glyphs, "2");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    const unsigned int typed_end = shown_read().loop_ends[1];
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELD_END);
+    (void)key_typed(work, frame, glyphs, "Backspace");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING);
+    cli_check((typed_end == 2u) && (shown_read().loop_ends[1] == REDDO2D_NONE) &&
+                  (shown_read().loop_ends[0] == REDDO2D_NONE),
+              "a typed box sets its end, an empty box clears it, and a second press of Loop Start clears its end");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_LOOP);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the key at 2 seconds");
+    baked("skel/dot.skeleton", s_square, 3ULL);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
@@ -1656,6 +1749,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     sheet_rows_checked(work, frame, glyphs, key);
     clip_buttons_checked(work, frame, glyphs, key);
     sheet_view_checked(work, frame, glyphs, key);
+    sheet_fields_checked(work, frame, glyphs, key);
 }
 
 // whether the key `at` of the row of the bone root stands selected
@@ -1763,9 +1857,10 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     unsigned int toggles = 0u;
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
-        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
-                                             .glyphs = glyphs, .x = x, .y = sheet_y + GUI_SKELETONVIEW_GAP + 1) -
-                                  GUI_SKELETONVIEW_SHIFTING;
+        const unsigned int part =
+            EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                       .y = rect.y + rect.height - GUI_SKELETONVIEW_BAR + GUI_SKELETONVIEW_GAP + 1) -
+            GUI_SKELETONVIEW_SHIFTING;
         // each toggle found sets its bit
         toggles |= (part < GUI_SKELETONVIEW_SHIFT_WORDS) ? (1u << part) : 0u;
     }

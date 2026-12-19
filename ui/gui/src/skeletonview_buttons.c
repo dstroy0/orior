@@ -8,9 +8,11 @@
 // and a press steps to the next mode, or to the mode before with Shift. The slider and the heart of Spine follow.
 //
 // Lock, Refresh and Select of Spine stand in the bar of the Graph and of the Dopesheet, after the controls of the
-// playback. Each acts on the view on show. Shift and Offset of the Dopesheet stand before the tabs, each lit while it
-// is on. The clipboard buttons Copy, Cut, Delete and Paste stand before them. Current follows the lock, and is lit
-// while it is on
+// playback. Each acts on the view on show. Current follows the lock in the bar of the Dopesheet, and is lit while it is
+// on. The frame field follows Current, then Loop Start and End with their boxes. A press on a field opens it.
+//
+// The strip at the foot of the Dopesheet holds the clipboard buttons Copy, Cut, Delete and Paste. Shift and Offset
+// follow them, each lit while it is on
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -31,6 +33,8 @@ const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS] = {"R
 const char *const gui_skeletonview_shift_words[GUI_SKELETONVIEW_SHIFT_WORDS] = {"Shift", "Offset"};
 // the clipboard buttons of the bar of the Dopesheet, as Spine orders them
 const char *const gui_skeletonview_clip_words[GUI_SKELETONVIEW_CLIP_WORDS] = {"Copy", "Cut", "Delete", "Paste"};
+// the buttons of the ends of the loop range, as Spine names them
+const char *const gui_skeletonview_loop_words[GUI_SKELETONVIEW_LOOP_WORDS] = {"Loop Start", "End"};
 // the modes of the Favor slider, as Spine names them, in the order of CLI_SKELETON_FAVOR_*
 const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS] = {
     "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
@@ -44,7 +48,9 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GAP);
     const int high = bar - (2 * gap);
-    const int footed = laid->foot.height >= bar;
+    // the strip of the Graph lays out in the tab Graph alone, and the strip of the Dopesheet in its own tab
+    const int footed = (laid->foot.height >= bar) && (args->shown->tab == CLI_SKELETON_EDITOR_GRAPH);
+    const int sheet_footed = (laid->foot.height >= bar) && (args->shown->tab == CLI_SKELETON_EDITOR_DOPESHEET);
     // the groups of the strip, each with the places of its buttons, its words and its count
     const struct
     {
@@ -108,25 +114,41 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
         (Rect){place + (2 * pad), last.y,
                sheet ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = "Current") : 0,
                sheet ? side : 0};
-    // Shift and Offset end a gap before the tabs, in the bar of the Dopesheet alone
-    place = laid->tabs[0].x - (2 * pad);
-    for (unsigned int at = GUI_SKELETONVIEW_SHIFT_WORDS; at > 0u; at -= 1u)
+    // The frame field follows Current, or the lock in the Graph. Loop Start and End follow it in the Dopesheet, each
+    // with its box
+    const int digits = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = "00000");
+    int field = laid->current.x + laid->current.width + (sheet ? (2 * pad) : 0);
+    laid->fields[CLI_SKELETON_FIELD_FRAME] = (Rect){field, last.y, (side > 0) ? digits : 0, side};
+    field += digits + (2 * pad);
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOOP_WORDS; at += 1u)
     {
         const int width = sheet ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                             .text = gui_skeletonview_shift_words[at - 1u])
+                                             .text = gui_skeletonview_loop_words[at])
                                 : 0;
-        place -= width;
-        laid->shifting[at - 1u] = (Rect){place, last.y, width, sheet ? side : 0};
+        laid->looping[at] = (Rect){field, last.y, width, sheet ? side : 0};
+        laid->fields[CLI_SKELETON_FIELD_START + at] =
+            (Rect){field + width, last.y, sheet ? digits : 0, sheet ? side : 0};
+        field += sheet ? (width + digits + pad) : 0;
     }
-    // the clipboard buttons end a gap before Shift
-    place -= 2 * pad;
-    for (unsigned int at = GUI_SKELETONVIEW_CLIP_WORDS; at > 0u; at -= 1u)
+    // The clipboard buttons stand at the left of the strip at the foot of the Dopesheet, and Shift and Offset follow
+    // them after a gap
+    place = laid->foot.x + pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CLIP_WORDS; at += 1u)
     {
-        const int width = sheet ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                             .text = gui_skeletonview_clip_words[at - 1u])
-                                : 0;
-        place -= width;
-        laid->clipping[at - 1u] = (Rect){place, last.y, width, sheet ? side : 0};
+        const int width = sheet_footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                                    .text = gui_skeletonview_clip_words[at])
+                                       : 0;
+        laid->clipping[at] = (Rect){place, laid->foot.y + gap, width, sheet_footed ? high : 0};
+        place += width;
+    }
+    place += 2 * pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_SHIFT_WORDS; at += 1u)
+    {
+        const int width = sheet_footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                                    .text = gui_skeletonview_shift_words[at])
+                                       : 0;
+        laid->shifting[at] = (Rect){place, laid->foot.y + gap, width, sheet_footed ? high : 0};
+        place += width;
     }
 }
 
@@ -269,6 +291,17 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
 // The press of `work` on Copy, Cut, Delete or Paste of the bar of the Dopesheet. WORK_PASSED for another part
 static unsigned int skeletonview_clip_press(const SkeletonviewCtx *args)
 {
+    const unsigned int index = args->work->index;
+    if ((index >= GUI_SKELETONVIEW_FIELD) && (index < GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELDS))
+    {
+        EMBED_CALL(cli_skeleton_field.opened, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_FIELD);
+        return WORK_TAKEN;
+    }
+    if ((index >= GUI_SKELETONVIEW_LOOPING) && (index < GUI_SKELETONVIEW_LOOPING + GUI_SKELETONVIEW_LOOP_WORDS))
+    {
+        EMBED_CALL(cli_skeleton_field.loop_set, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_LOOPING);
+        return WORK_TAKEN;
+    }
     if (args->work->index == GUI_SKELETONVIEW_CURRENT)
     {
         EMBED_CALL(cli_skeleton_sheet.current_turned, CliSkeletonEditorCfg, .key = NULL);

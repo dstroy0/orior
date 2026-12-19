@@ -29,9 +29,9 @@ void skeletonview_sheet_laid(const SkeletonviewCtx *args)
     const int names = (sheet.width > (2 * wide)) ? wide : (sheet.width / 2);
     const int head = (sheet.height < bar) ? sheet.height : bar;
     const int ruler = (sheet.height - head < laid->row) ? (sheet.height - head) : laid->row;
-    // the Graph keeps a strip at its foot for its buttons
+    // the Graph and the Dopesheet each keep a strip at the foot for their buttons
     const int room = sheet.height - head - ruler;
-    const int foot = (args->shown->tab == CLI_SKELETON_EDITOR_GRAPH) ? ((room < bar) ? room : bar) : 0;
+    const int foot = (room < bar) ? room : bar;
     const int rows = room - foot;
     laid->head = (Rect){sheet.x, sheet.y, sheet.width, head};
     laid->ruler = (Rect){sheet.x + names, sheet.y + head, sheet.width - names, ruler};

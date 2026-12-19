@@ -1,11 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_keys.c: the keys and the typed text of the skeleton editor, with the hotkeys of Spine. A key that edits
-// a text does nothing over the view, and the text under the view stays as it is
+// a text does nothing over the view, and the text under the view stays as it is. An open field of the bar takes each
+// key and each typed text first
 #include "skeletonview_internal.h"
 
 unsigned int skeletonview_key(const WorkCfg *args)
 {
+    if (EMBED_CALL(cli_skeleton_field.key, CliSkeletonEditorCfg, .name = args->name))
+    {
+        return WORK_TAKEN;
+    }
     const int removes = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Delete", .cap = 16ULL}) ||
                         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
     if (removes)
@@ -58,6 +63,10 @@ unsigned int skeletonview_key(const WorkCfg *args)
 
 unsigned int skeletonview_text_typed(const WorkCfg *args)
 {
+    if (EMBED_CALL(cli_skeleton_field.typed, CliSkeletonEditorCfg, .text = args->text, .length = args->length))
+    {
+        return WORK_TAKEN;
+    }
     const int keys = (args->length == 1ULL) && ((args->text[0] == 'k') || (args->text[0] == 'K'));
     return (keys && EMBED_CALL(cli_skeleton_key.changes, CliSkeletonEditorCfg, .key = NULL)) ? WORK_EDITED : WORK_TAKEN;
 }

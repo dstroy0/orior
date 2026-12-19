@@ -26,18 +26,24 @@ static unsigned long long play_duration(void)
 }
 
 // The frame on show moved one frame the way `way`, 1 forward and -1 backward. At an end it goes round to the other end
-// where the loop is on. Else it stays, and the play ends
-static void play_stepped(int way)
+// where the loop is on. Else it stays, and the play ends. With `ranges`, a play with the loop on stays inside the loop
+// range where it has both its ends. A frame outside the range goes round into it
+static void play_stepped(int way, int ranges)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const unsigned int last = editor->span.frames - 1u;
+    unsigned int low = 0u;
+    unsigned int high = 0u;
+    const int ranged = skeleton_editor_loop_range(&low, &high) && ranges && editor->loop;
+    low = ranged ? low : 0u;
+    high = ranged ? high : (editor->span.frames - 1u);
     const int forward = way > 0;
-    const unsigned int end = forward ? last : 0u;
-    const unsigned int round = forward ? 0u : last;
-    const int at_end = editor->at == end;
+    const unsigned int end = forward ? high : low;
+    const unsigned int round = forward ? low : high;
+    const int at_end = forward ? (editor->at >= end) : (editor->at <= end);
+    const int outside = ranged && ((editor->at < low) || (editor->at > high));
     const unsigned int next = forward ? (editor->at + 1u) : (editor->at - 1u);
     editor->playing = (at_end && !editor->loop) ? 0 : editor->playing;
-    editor->at = at_end ? (editor->loop ? round : end) : next;
+    editor->at = (at_end || outside) ? (editor->loop ? round : end) : next;
     skeleton_editor_sheet_current_kept();
     skeleton_editor_frame_read();
 }
@@ -69,6 +75,8 @@ void skeleton_editor_span_found(void)
                                                                .other = name, .cap = REDDO2D_CHAIN_BYTES);
     editor->span = kept ? editor->span : (CliSheetSpan){0};
     editor->playing = kept ? editor->playing : 0;
+    editor->loop_ends[0] = kept ? editor->loop_ends[0] : REDDO2D_NONE;
+    editor->loop_ends[1] = kept ? editor->loop_ends[1] : REDDO2D_NONE;
     editor->at = (kept && (editor->at < editor->span.frames)) ? editor->at : 0u;
 }
 
@@ -79,7 +87,7 @@ int skeleton_editor_advanced(unsigned long long now_ms)
     {
         return 0;
     }
-    play_stepped(editor->playing);
+    play_stepped(editor->playing, 1);
     // a play that falls behind by more than a frame starts its count again from now
     const unsigned long long next = editor->due_ms + play_duration();
     editor->due_ms = (next > now_ms) ? next : (now_ms + play_duration());
@@ -124,6 +132,8 @@ int cli_skeleton_editor_animated(const CliSkeletonEditorCfg *args)
         ordinal += (unsigned int)(editor->tree[at].kind == REDDO2D_TREE_ANIMATION);
     }
     play_span_read(ordinal);
+    editor->loop_ends[0] = REDDO2D_NONE;
+    editor->loop_ends[1] = REDDO2D_NONE;
     skeleton_editor_changes_cleared();
     skeleton_editor_sheet_read();
     editor->mode = CLI_SKELETON_EDITOR_ANIMATE;
@@ -166,7 +176,7 @@ int cli_skeleton_editor_played(const CliSkeletonEditorCfg *args)
     editor->playing = stops ? 0 : editor->playing;
     if ((control == CLI_SKELETON_EDITOR_PREVIOUS) || (control == CLI_SKELETON_EDITOR_NEXT))
     {
-        play_stepped((control == CLI_SKELETON_EDITOR_NEXT) ? 1 : -1);
+        play_stepped((control == CLI_SKELETON_EDITOR_NEXT) ? 1 : -1, 0);
         return 1;
     }
     if ((control == CLI_SKELETON_EDITOR_REVERSE) || (control == CLI_SKELETON_EDITOR_PLAY))

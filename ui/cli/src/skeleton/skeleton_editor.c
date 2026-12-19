@@ -92,6 +92,9 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     editor->span = (CliSheetSpan){0};
     editor->at = 0u;
     editor->playing = 0;
+    editor->field_open = 0;
+    editor->loop_ends[0] = REDDO2D_NONE;
+    editor->loop_ends[1] = REDDO2D_NONE;
     editor->sheet_rows = 0u;
     editor->key_count = 0u;
     editor->expansions = 0u;
@@ -226,7 +229,13 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .filter_open = g_skeleton_editor.filter_open,
         .sheet_shift = g_skeleton_editor.sheet_shift,
         .sheet_offset = g_skeleton_editor.sheet_offset,
-        .sheet_current = g_skeleton_editor.sheet_current};
+        .sheet_current = g_skeleton_editor.sheet_current,
+        .field_open = g_skeleton_editor.field_open,
+        .field = g_skeleton_editor.field,
+        .field_text = g_skeleton_editor.field_text,
+        .field_length = g_skeleton_editor.field_length,
+        .field_selected = g_skeleton_editor.field_selected,
+        .loop_ends = {g_skeleton_editor.loop_ends[0], g_skeleton_editor.loop_ends[1]}};
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 

@@ -147,6 +147,12 @@ typedef struct
     float sheet_pressed[2];
     unsigned int sheet_first_held;
     int sheet_current;
+    int field_open;
+    unsigned int field;
+    char field_text[CLI_SKELETON_FIELD_BYTES];
+    unsigned int field_length;
+    int field_selected;
+    unsigned int loop_ends[2];
     char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[CLI_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;
@@ -304,6 +310,9 @@ void skeleton_editor_sheet_viewed(float *from_out, float *across_out);
 // The columns of the Dopesheet moved so that the frame on show stands at its left edge where it stands outside them.
 // Only while Current is on (skeleton_editor_sheet_view.c)
 void skeleton_editor_sheet_current_kept(void);
+// The ends of the loop range into `start_out` and `end_out`, and 1 where it has both and the start is before the end.
+// Else 0, with the first frame and the last (skeleton_editor_fields.c)
+int skeleton_editor_loop_range(unsigned int *start_out, unsigned int *end_out);
 // 1 where a drag of the Favor slider holds, else 0 (skeleton_editor_favor.c)
 int skeleton_editor_favor_held(void);
 // the drag of the Favor slider ended, with the slider at its place (skeleton_editor_favor.c)

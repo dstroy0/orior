@@ -112,6 +112,14 @@ typedef struct
 #define CLI_SKELETON_EDITOR_GRAPH 1u
 #define CLI_SKELETON_EDITOR_FOOT 2u
 
+// The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
+// Spine. Then their count, and the bytes of the text of a field with its end
+#define CLI_SKELETON_FIELD_FRAME 0u
+#define CLI_SKELETON_FIELD_START 1u
+#define CLI_SKELETON_FIELD_END 2u
+#define CLI_SKELETON_FIELDS 3u
+#define CLI_SKELETON_FIELD_BYTES 8u
+
 // The rows, the keys and the points of the Graph at most. Then the curves whose dots stay set at most, and the most
 // records whose dots each set where the Graph shows each bone
 #define CLI_SKELETON_GRAPH_ROWS 256u
@@ -265,8 +273,12 @@ typedef struct
 // The filters of that view follow. First come the bits of CLI_SKELETON_FILTER_* in the mask. Then come whether the
 // filters are on and whether their menu is open. Then come whether Shift and Offset of the Dopesheet are on.
 //
-// Last come the column at the left edge of the Dopesheet, the count of columns across it, and whether Current is on.
-// Column c holds the frame c
+// Then come the column at the left edge of the Dopesheet, the count of columns across it, and whether Current is on.
+// Column c holds the frame c.
+//
+// Last come the fields of the bar of the Dopesheet. First comes whether a field is open, and which,
+// CLI_SKELETON_FIELD_*. Then come its digits, their count, and whether its text is whole as the selection. Last come
+// the ends of the loop range, REDDO2D_NONE for an end that the range does not hold
 typedef struct
 {
     const char *key;
@@ -323,6 +335,12 @@ typedef struct
     float sheet_from;
     float sheet_across;
     int sheet_current;
+    int field_open;
+    unsigned int field;
+    const char *field_text;
+    unsigned int field_length;
+    int field_selected;
+    unsigned int loop_ends[2];
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -452,6 +470,9 @@ struct CliSkeletonEditorCfg
     float snap;
     int flips;
     unsigned int lengths;
+    const char *name;
+    const char *text;
+    unsigned long long length;
 };
 
 typedef struct
@@ -785,6 +806,39 @@ int cli_skeleton_clip_cut(const CliSkeletonEditorCfg *args);
 // from the first of them, and a key of the same timeline at that time goes. The pasted keys become the selection,
 // as one step of undo. 1 where the text changed
 int cli_skeleton_clip_pasted(const CliSkeletonEditorCfg *args);
+
+// The field `at`, CLI_SKELETON_FIELD_*, opened with its number selected. A box opens empty where the range has no such
+// end
+void cli_skeleton_field_opened(const CliSkeletonEditorCfg *args);
+// The `length` bytes of `text` typed into the open field. Digits go over the selection, or after the digits. Another
+// byte, or digits past the room of the field, change nothing. 1 where a field is open, else 0
+int cli_skeleton_field_typed(const CliSkeletonEditorCfg *args);
+// The key `name` pressed in the open field. Backspace erases, Enter or Tab puts the number, and Escape closes the
+// field. The frame field shows its frame, and a box sets its end, or clears it where it is empty. 1 where a field is
+// open
+int cli_skeleton_field_key(const CliSkeletonEditorCfg *args);
+// the open field closed with no change
+void cli_skeleton_field_closed(const CliSkeletonEditorCfg *args);
+// Loop Start of Spine for `at` 0, and End for 1. The end goes to the frame on show, or clears where the range holds it
+void cli_skeleton_loop_set(const CliSkeletonEditorCfg *args);
+
+// the fields of the bar of the Dopesheet and the ends of the loop range
+typedef struct
+{
+    void (*opened)(const CliSkeletonEditorCfg *args);
+    int (*typed)(const CliSkeletonEditorCfg *args);
+    int (*key)(const CliSkeletonEditorCfg *args);
+    void (*closed)(const CliSkeletonEditorCfg *args);
+    void (*loop_set)(const CliSkeletonEditorCfg *args);
+} CliSkeletonFieldNs;
+EMBED_TABLE_LAYOUT(CliSkeletonFieldNs, opened, typed, key, closed, loop_set);
+EMBED_TABLE_STORAGE CliSkeletonFieldNs cli_skeleton_field EMBED_UNUSED = {
+    .opened = cli_skeleton_field_opened,
+    .typed = cli_skeleton_field_typed,
+    .key = cli_skeleton_field_key,
+    .closed = cli_skeleton_field_closed,
+    .loop_set = cli_skeleton_loop_set,
+};
 
 // the clipboard of the keys
 typedef struct

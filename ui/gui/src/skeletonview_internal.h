@@ -13,6 +13,7 @@
 #include "../../../includes/window/icons.h"
 #include "../../cli/src/skeleton/skeleton_editor.h"
 
+_Static_assert(GUI_SKELETONVIEW_FIELDS == CLI_SKELETON_FIELDS, "the view has a part for each field of the bar");
 _Static_assert(GUI_SKELETONVIEW_CONTROLS == CLI_SKELETON_EDITOR_CONTROLS,
                "the view shows each control of the playback of the editor");
 _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKELETONVIEW_SHEET) &&
@@ -54,6 +55,7 @@ extern const char *const gui_skeletonview_filter_words[GUI_SKELETONVIEW_FILTER_W
 extern const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS];
 extern const char *const gui_skeletonview_shift_words[GUI_SKELETONVIEW_SHIFT_WORDS];
 extern const char *const gui_skeletonview_clip_words[GUI_SKELETONVIEW_CLIP_WORDS];
+extern const char *const gui_skeletonview_loop_words[GUI_SKELETONVIEW_LOOP_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -106,6 +108,8 @@ typedef struct
     Rect shifting[GUI_SKELETONVIEW_SHIFT_WORDS];
     Rect clipping[GUI_SKELETONVIEW_CLIP_WORDS];
     Rect current;
+    Rect fields[CLI_SKELETON_FIELDS];
+    Rect looping[GUI_SKELETONVIEW_LOOP_WORDS];
     Rect menu;
     Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];
 } SkeletonviewLaid;

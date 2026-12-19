@@ -181,7 +181,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[18] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[20] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -198,8 +198,10 @@ static int skeletonview_hit(const WorkCfg *args)
                    {&laid.filtering, 1u, GUI_SKELETONVIEW_FILTERING},
                    {laid.shifting, GUI_SKELETONVIEW_SHIFT_WORDS, GUI_SKELETONVIEW_SHIFTING},
                    {laid.clipping, GUI_SKELETONVIEW_CLIP_WORDS, GUI_SKELETONVIEW_CLIPPING},
-                   {&laid.current, 1u, GUI_SKELETONVIEW_CURRENT}};
-    for (unsigned int part = 0u; part < 18u; part += 1u)
+                   {&laid.current, 1u, GUI_SKELETONVIEW_CURRENT},
+                   {laid.fields, CLI_SKELETON_FIELDS, GUI_SKELETONVIEW_FIELD},
+                   {laid.looping, GUI_SKELETONVIEW_LOOP_WORDS, GUI_SKELETONVIEW_LOOPING}};
+    for (unsigned int part = 0u; part < 20u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -253,6 +255,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    // a press off the open field closes it with no change
+    if ((args->index < GUI_SKELETONVIEW_FIELD) || (args->index >= GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELDS))
+    {
+        EMBED_CALL(cli_skeleton_field.closed, CliSkeletonEditorCfg, .key = NULL);
+    }
     const unsigned int filtered = EMBED_CALL(skeletonview_filter_press, SkeletonviewCtx, .work = args);
     if (filtered != WORK_PASSED)
     {
