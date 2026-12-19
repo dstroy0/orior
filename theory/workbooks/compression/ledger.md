@@ -3601,3 +3601,46 @@ about a third of this machine's CPU in this run. The times thus show the bytes a
 | Sentinel-2 B8A | 23,968,787 | 4db01517d1920f59 |
 
 Status: measured. The host's byte form waits for its flat form in each crystal.
+
+## The formula catalog in Lean, the tower's step, and the range coder (host)
+
+The noise catalog's Lean now holds a model of each formula that the sieve reads. A formula joins the catalog as a value
+of `Formula`, and its fields are its proofs:
+
+- `strip_valid`: the strip keeps the lattice valid and of its extent.
+- `restore_strip`: the restore of the strip gives the lattice back. This is the bijection.
+- `read_strips`: the strip takes each term that its own reader reads.
+- `witness_takes`: a lattice where the strip changes the field, checked by `decide`.
+
+`Efficacy` names a measure and a hypothesis, and proves that the strip never raises the measure there. The ten readers
+of `arto_sieve_readers[]` are formulas. `Integrated.lean` proves the sieve over any formulas, in any order, at any price
+that reads the sieve's state. It ends at a valid rest whose restore gives the source back.
+
+`Arto.lean` adds arto's two passes. Its count is the start, or the bytes of the kept terms plus the rest's.
+`Hypotheses.lean` checks the catalog against `noise_catalog[]`. The eight categories that no reader reads stay listed there.
+
+| file | what it proves |
+|---|---|
+| Formulas/Term.lean | the mean image, the row and column bands, the level of each frame |
+| Formulas/Scales.lean | the common step, the step with remainders, the ranks, the ranks at each site |
+| Formulas/Points.lean | the clips and the impulses; the 48-bit gaps of the points restore |
+| Tower.lean | the 5/3 step's inverse for each line of 2 values or more; the floor plan |
+| Range.lean | kcr's range coder gives back every decision (unverified) |
+
+Each theorem rests on propext, Quot.sound and Classical.choice at most, and no file holds `sorry`. The C checks hold
+the models to the code:
+
+| check | rows | result |
+|---|---|---|
+| noise_catalog_test | Term.lean's and Points.lean's rows | 73 ok, 38 of 38 catalog rows equal |
+| tower_lifting_check | the line 3, 7, 4, 9, 5 lifts to 5, 6, 8, 4, 5; each length 2 to 257 | 7 checks, 0 failed |
+| kcr_range_check | 64 walks of 65,536 decisions; 581 carries into a run of 0xFF | 8 checks, 0 failed |
+
+Two findings came out of the proofs. A line of one value makes the tower's step read the place past the line. Each
+caller skips an extent below 2, and `forward_reads_past_one` shows that the skip guards it. The floor plan's
+`(extent + 1ULL) / 2ULL` wraps at 2^64 - 1. No buffer of that extent exists, and `step.count` wraps first.
+
+Two compiles of Range.lean crashed the Pi, the first beside an arto sweep. The file went to the device host on the
+branch range-lean-wip.
+
+Status: the kernel checks the catalog and the tower, and both are on main. The range coder's proof waits on its compile.
