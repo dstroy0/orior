@@ -3,10 +3,11 @@ import Arith.RootBound
 import Arith.MinMax
 
 /-!
-# arith, the error of the arc sine
+# arith, the error of the arc sine and the arc cosine
 
 `arith_asin` clamps its argument to `[-1, 1]`, and gives `π / 2` at the ends. Between them it takes the arc tangent of
-`b / √((1 - b) * (1 + b))`.
+`b / √((1 - b) * (1 + b))`. `arith_acos` clamps its argument the same way, and gives `π` at `-1`. Above `-1` it takes
+twice the arc tangent of `√((1 - b) / (1 + b))`.
 
 - `grid`, `below_one`. A double below 1 in size is at most `1 - 2 ^ -53` in size.
 - `sqrt_rel`. The root moves by at most the relative error of its argument.
@@ -14,7 +15,14 @@ import Arith.MinMax
 - `asin_real`. The quotient of `arith_asin` on rounded values lies within `2 ^ -47` of `b / √(1 - b ^ 2)`, relative.
 - `le_test`, `ge_test`. `le` and `ge` of finite bits are the order of their values.
 - `halfPi_facts`. The bits of `π / 2` lie within `4 * 2 ^ -53` of `π / 2`.
+- `minus_one_facts`, `pi_bits`, `clamp_facts`. The bits of `-1`, `π` and a clamped argument.
 - `asin_bound`. `arith_asin` of any finite argument lies within `2 ^ -39` of `arcsin`.
+- `half_angle`. The arc cosine of `b` in `(-1, 1]` is twice the arc tangent of `√((1 - b) / (1 + b))`.
+- `sqrt_holder`, `sqrt_near`. The root moves by at most the root of the change, and by a relative and absolute part.
+- `acos_real`. The quotient of `arith_acos` on rounded values lies within `5 * 2 ^ -53` of `(1 - b) / (1 + b)`,
+  relative.
+- `root_near`. `arith_root` of any finite bits lies within `2 ^ -50` of the real root, relative.
+- `acos_bound`. `arith_acos` of any finite argument lies within `2 ^ -38` of `arccos`.
 -/
 
 namespace Arith.ArcBound
@@ -300,6 +308,49 @@ theorem halfPi_facts : binary64.finite (Functions.div Functions.pi Functions.two
     ((binary64.value Functions.pi : ℝ) / 2) (Real.pi / 2)
   linarith
 
+/-- The bits of `-1` are finite, of value `-1`, and below `2 ^ 64`. -/
+theorem minus_one_facts : binary64.finite (Functions.lit (-1)) = true ∧ binary64.value (Functions.lit (-1)) = -1 ∧
+    Functions.lit (-1) < 2 ^ 64 := by
+  obtain ⟨m1f, -, m1v, m1b⟩ := round_exact true 1 0 (by decide) (by decide) (by decide) (by decide)
+  have e1 : signOf true * ((1 : Nat) : Rat) * pow2 0 = -1 := by norm_num [signOf, pow2]
+  rw [e1] at m1f m1v m1b
+  exact ⟨m1f, m1v, m1b⟩
+
+/-- The bits of `π` are below `2 ^ 64`. -/
+theorem pi_bits : Functions.pi < 2 ^ 64 := by
+  unfold Functions.pi
+  exact (Absolute.lit_value 3.141592653589793 7074237752028440 1 (by norm_num [pow2]) (by norm_num [pow2]) (by decide)
+    (by decide) (by norm_num [pow2]) (by norm_num [pow2])).2.1
+
+/-- `clamp` of finite bits of `S` to `[-1, 1]` is finite and below `2 ^ 64`, and its value is `S` clamped. -/
+theorem clamp_facts (s : Nat) (hs : s < 2 ^ 64) (fs : binary64.finite s = true) :
+    binary64.finite (Functions.clamp s (Functions.lit (-1)) Functions.one) = true ∧
+      Functions.clamp s (Functions.lit (-1)) Functions.one < 2 ^ 64 ∧
+      binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) =
+        if 1 < (if binary64.value s < -1 then -1 else binary64.value s) then 1
+        else (if binary64.value s < -1 then -1 else binary64.value s) := by
+  obtain ⟨m1f, m1v, m1b⟩ := minus_one_facts
+  obtain ⟨onef, -, onev, oneb⟩ := Floor.one_facts
+  have Bc : Functions.clamp s (Functions.lit (-1)) Functions.one = s ∨
+      Functions.clamp s (Functions.lit (-1)) Functions.one = Functions.lit (-1) ∨
+      Functions.clamp s (Functions.lit (-1)) Functions.one = Functions.one := by
+    unfold Functions.clamp Functions.minimum Functions.maximum
+    split_ifs
+    · exact Or.inr (Or.inr rfl)
+    · exact Or.inr (Or.inl rfl)
+    · exact Or.inr (Or.inr rfl)
+    · exact Or.inl rfl
+  refine ⟨MinMax.minimum_finite _ _ (MinMax.maximum_finite _ _ fs m1f) onef, ?_, ?_⟩
+  · rcases Bc with h | h | h
+    · rw [h]
+      exact hs
+    · rw [h]
+      exact m1b
+    · rw [h]
+      exact oneb
+  · unfold Functions.clamp
+    rw [MinMax.minimum_value _ _ (MinMax.maximum_finite _ _ fs m1f) onef, MinMax.maximum_value _ _ fs m1f, onev, m1v]
+
 /-- `arith_asin` of finite bits of `S` is finite and below `2 ^ 64`. It lies within `2 ^ -39` of `arcsin S`. -/
 theorem asin_bound (s : Nat) (hs : s < 2 ^ 64) (fs : binary64.finite s = true) :
     binary64.finite (Functions.asin s) = true ∧ Functions.asin s < 2 ^ 64 ∧
@@ -311,39 +362,10 @@ theorem asin_bound (s : Nat) (hs : s < 2 ^ 64) (fs : binary64.finite s = true) :
     rw [show (1 : ℝ) / 2 ^ 200 = 2 ^ (-200 : ℤ) by norm_num]
     exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   have η0 : (0 : ℝ) ≤ 2 ^ (-1075 : ℤ) := by positivity
-  obtain ⟨m1f, -, m1v, m1b⟩ := round_exact true 1 0 (by decide) (by decide) (by decide) (by decide)
-  have e1 : signOf true * ((1 : Nat) : Rat) * pow2 0 = -1 := by norm_num [signOf, pow2]
-  rw [e1] at m1f m1v m1b
-  have m1f' : binary64.finite (Functions.lit (-1)) = true := m1f
-  have m1v' : binary64.value (Functions.lit (-1)) = -1 := m1v
-  have m1b' : Functions.lit (-1) < 2 ^ 64 := m1b
-  obtain ⟨onef, -, onev, oneb⟩ := Floor.one_facts
+  obtain ⟨m1f', m1v', -⟩ := minus_one_facts
+  obtain ⟨onef, -, onev, -⟩ := Floor.one_facts
   obtain ⟨hpf, hpb, hpe⟩ := halfPi_facts
-  have Bf : binary64.finite (Functions.clamp s (Functions.lit (-1)) Functions.one) = true :=
-    MinMax.minimum_finite _ _ (MinMax.maximum_finite _ _ fs m1f') onef
-  have Bc : Functions.clamp s (Functions.lit (-1)) Functions.one = s ∨
-      Functions.clamp s (Functions.lit (-1)) Functions.one = Functions.lit (-1) ∨
-      Functions.clamp s (Functions.lit (-1)) Functions.one = Functions.one := by
-    unfold Functions.clamp Functions.minimum Functions.maximum
-    split_ifs
-    · exact Or.inr (Or.inr rfl)
-    · exact Or.inr (Or.inl rfl)
-    · exact Or.inr (Or.inr rfl)
-    · exact Or.inl rfl
-  have Bb : Functions.clamp s (Functions.lit (-1)) Functions.one < 2 ^ 64 := by
-    rcases Bc with h | h | h
-    · rw [h]
-      exact hs
-    · rw [h]
-      exact m1b'
-    · rw [h]
-      exact oneb
-  have Bv : binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) =
-      if 1 < (if binary64.value s < -1 then -1 else binary64.value s) then 1
-      else (if binary64.value s < -1 then -1 else binary64.value s) := by
-    unfold Functions.clamp
-    rw [MinMax.minimum_value _ _ (MinMax.maximum_finite _ _ fs m1f') onef, MinMax.maximum_value _ _ fs m1f', onev,
-      m1v']
+  obtain ⟨Bf, Bb, Bv⟩ := clamp_facts s hs fs
   unfold Functions.asin
   dsimp only
   rw [ge_test _ _ Bf onef, le_test _ _ Bf m1f', onev, m1v']
@@ -423,6 +445,293 @@ theorem asin_bound (s : Nat) (hs : s < 2 ^ 64) (fs : binary64.finite s = true) :
       (Functions.add Functions.one B)))) : ℝ))
     (Real.arctan ((binary64.value s : ℝ) / Real.sqrt ((1 - (binary64.value s : ℝ)) * (1 + (binary64.value s : ℝ)))))
   have : (1 : ℝ) / 2 ^ 40 + 2 * (1 / 2 ^ 47) + 1 / 2 ^ 60 ≤ 1 / 2 ^ 39 := by norm_num
+  linarith
+
+/-- The arc cosine of `b` in `(-1, 1]` is twice the arc tangent of `√((1 - b) / (1 + b))`. -/
+theorem half_angle (b : ℝ) (lo : -1 < b) (hi : b ≤ 1) :
+    Real.arccos b = 2 * Real.arctan (Real.sqrt ((1 - b) / (1 + b))) := by
+  have t0 := Real.arccos_nonneg b
+  have t1 : Real.arccos b < Real.pi := Real.arccos_lt_pi.mpr lo
+  have pp := Real.pi_pos
+  have cb : Real.cos (Real.arccos b) = b := Real.cos_arccos lo.le hi
+  have hc := Real.cos_half (x := Real.arccos b) (by linarith) t1.le
+  have hs := Real.sin_half_eq_sqrt (x := Real.arccos b) t0 (by linarith)
+  rw [cb] at hc hs
+  have cne : (1 + b) ≠ 0 := ne_of_gt (by linarith)
+  have tn : Real.tan (Real.arccos b / 2) = Real.sqrt ((1 - b) / (1 + b)) := by
+    rw [Real.tan_eq_sin_div_cos, hs, hc, ← Real.sqrt_div (by linarith : (0 : ℝ) ≤ (1 - b) / 2)]
+    congr 1
+    field_simp
+  rw [← tn, Real.arctan_tan (by linarith) (by linarith)]
+  ring
+
+/-- The root of `q` lies within the root of `|q - X|` of the root of `X`. -/
+theorem sqrt_holder (q X : ℝ) (X0 : 0 ≤ X) : |Real.sqrt q - Real.sqrt X| ≤ Real.sqrt |q - X| := by
+  apply Real.abs_le_sqrt
+  have c0 := Real.sqrt_nonneg X
+  have cc := Real.mul_self_sqrt X0
+  rcases le_or_gt 0 q with q0 | q0
+  · have a0 := Real.sqrt_nonneg q
+    have aa := Real.mul_self_sqrt q0
+    have ac : |Real.sqrt q - Real.sqrt X| ≤ Real.sqrt q + Real.sqrt X := by
+      rw [abs_le]
+      constructor <;> linarith
+    have e : q - X = (Real.sqrt q - Real.sqrt X) * (Real.sqrt q + Real.sqrt X) := by
+      calc q - X = Real.sqrt q * Real.sqrt q - Real.sqrt X * Real.sqrt X := by rw [aa, cc]
+        _ = (Real.sqrt q - Real.sqrt X) * (Real.sqrt q + Real.sqrt X) := by ring
+    rw [e, abs_mul, abs_of_nonneg (add_nonneg a0 c0), ← sq_abs]
+    rw [sq]
+    exact mul_le_mul_of_nonneg_left ac (abs_nonneg _)
+  · rw [Real.sqrt_eq_zero'.mpr q0.le, zero_sub, neg_sq, sq, cc, abs_of_neg (by linarith)]
+    linarith
+
+/-- A value `q` within `δ * X + η` of `X` has its root within `δ * √X + √(2 * η)` of `√X`. -/
+theorem sqrt_near (q X δ η : ℝ) (X0 : 0 ≤ X) (δ0 : 0 ≤ δ) (δ1 : δ ≤ 1 / 2) (η0 : 0 ≤ η) (h : |q - X| ≤ δ * X + η) :
+    |Real.sqrt q - Real.sqrt X| ≤ δ * Real.sqrt X + Real.sqrt (2 * η) := by
+  have sX := Real.sqrt_nonneg X
+  have δX : δ * X ≤ X / 2 := by nlinarith
+  have s2 : Real.sqrt η ≤ Real.sqrt (2 * η) := Real.sqrt_le_sqrt (by linarith)
+  have dsX : 0 ≤ δ * Real.sqrt X := mul_nonneg δ0 sX
+  rcases le_or_gt X η with hX | hX
+  · have t : |q - X| ≤ 2 * η := by linarith
+    have := le_trans (sqrt_holder q X X0) (Real.sqrt_le_sqrt t)
+    linarith
+  · have Xp : 0 < X := lt_of_le_of_lt η0 hX
+    rcases le_or_gt q 0 with q0 | q0
+    · rw [Real.sqrt_eq_zero'.mpr q0, zero_sub, abs_neg, abs_of_nonneg sX]
+      have : X ≤ 2 * η := by
+        rw [abs_le] at h
+        linarith
+      have := Real.sqrt_le_sqrt this
+      linarith
+    · have st := Real.sqrt_nonneg q
+      have sXp : 0 < Real.sqrt X := Real.sqrt_pos.mpr Xp
+      have sp : 0 < Real.sqrt q + Real.sqrt X := by linarith
+      have e : Real.sqrt q - Real.sqrt X = (q - X) / (Real.sqrt q + Real.sqrt X) := by
+        rw [eq_div_iff (ne_of_gt sp), show (Real.sqrt q - Real.sqrt X) * (Real.sqrt q + Real.sqrt X) =
+          Real.sqrt q * Real.sqrt q - Real.sqrt X * Real.sqrt X by ring, Real.mul_self_sqrt q0.le,
+          Real.mul_self_sqrt X0]
+      rw [e, abs_div, abs_of_pos sp, div_le_iff₀ sp]
+      have ηX : Real.sqrt η ≤ Real.sqrt X := Real.sqrt_le_sqrt hX.le
+      have p1 : Real.sqrt η * Real.sqrt η ≤ Real.sqrt (2 * η) * Real.sqrt X :=
+        mul_le_mul s2 ηX (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)
+      rw [Real.mul_self_sqrt η0] at p1
+      have p2 : (δ * Real.sqrt X + Real.sqrt (2 * η)) * Real.sqrt X ≤
+          (δ * Real.sqrt X + Real.sqrt (2 * η)) * (Real.sqrt q + Real.sqrt X) :=
+        mul_le_mul_of_nonneg_left (by linarith) (add_nonneg dsX (Real.sqrt_nonneg _))
+      have p3 : (δ * Real.sqrt X + Real.sqrt (2 * η)) * Real.sqrt X = δ * X + Real.sqrt (2 * η) * Real.sqrt X := by
+        rw [add_mul, mul_assoc, Real.mul_self_sqrt X0]
+      linarith
+
+/-- `arith_acos`'s quotient on rounded values. For `b` in `(-1, 1]` with `1 + b` at least `2 ^ -53`, `m` and `p`
+lie near `1 - b` and `1 + b`, and `q` lies near `m / p`. Then `q` lies within `5 * 2 ^ -53` of `(1 - b) / (1 + b)`,
+relative, and `2 ^ -130` absolute. -/
+theorem acos_real (b m p η : ℝ) (lo : 1 / 2 ^ 53 ≤ 1 + b) (hi : b ≤ 1) (η1 : η ≤ 1 / 2 ^ 250)
+    (hm : |m - (1 - b)| ≤ |1 - b| * (1 / 2 ^ 53) + η) (hp : |p - (1 + b)| ≤ |1 + b| * (1 / 2 ^ 53) + η) :
+    0 < p ∧ |m / p| ≤ 2 ^ 56 ∧ ∀ q : ℝ, |q - m / p| ≤ |m / p| * (1 / 2 ^ 53) + η →
+      |q - (1 - b) / (1 + b)| ≤ 5 / 2 ^ 53 * ((1 - b) / (1 + b)) + 1 / 2 ^ 130 := by
+  have a0 : 0 ≤ 1 - b := by linarith
+  have c0 : 0 < 1 + b := lt_of_lt_of_le (by positivity) lo
+  rw [abs_of_nonneg a0] at hm
+  rw [abs_of_pos c0] at hp
+  have small : (1 : ℝ) / 2 ^ 250 ≤ 1 / 2 ^ 53 * (1 / 2 ^ 60) := by norm_num
+  have ηc : η ≤ (1 + b) * (1 / 2 ^ 60) := by nlinarith
+  have pk : (1 + b) * (1 - 2 / 2 ^ 53) ≤ p := by
+    rw [abs_le] at hp
+    linarith
+  have ppos : 0 < p := by linarith
+  have X0 : 0 ≤ (1 - b) / (1 + b) := div_nonneg a0 c0.le
+  have Xle : (1 - b) / (1 + b) ≤ 2 ^ 54 := by
+    rw [div_le_iff₀ c0]
+    linarith
+  have near : |m / p - (1 - b) / (1 + b)| ≤ 3 / 2 ^ 53 * ((1 - b) / (1 + b)) + 1 / 2 ^ 140 := by
+    have e : m / p - (1 - b) / (1 + b) =
+        ((m - (1 - b)) * (1 + b) - (p - (1 + b)) * (1 - b)) / (p * (1 + b)) := by
+      rw [div_sub_div _ _ (ne_of_gt ppos) (ne_of_gt c0)]
+      congr 1
+      ring
+    rw [e, abs_div, abs_of_pos (mul_pos ppos c0), div_le_iff₀ (mul_pos ppos c0)]
+    have n1 : |(m - (1 - b)) * (1 + b) - (p - (1 + b)) * (1 - b)| ≤
+        ((1 - b) * (1 / 2 ^ 53) + η) * (1 + b) + ((1 + b) * (1 / 2 ^ 53) + η) * (1 - b) := by
+      refine le_trans (abs_sub _ _) ?_
+      rw [abs_mul, abs_mul, abs_of_pos c0, abs_of_nonneg a0]
+      exact add_le_add (mul_le_mul_of_nonneg_right hm c0.le) (mul_le_mul_of_nonneg_right hp a0)
+    have r : (1 - b) / (1 + b) * (p * (1 + b)) = (1 - b) * p := by
+      calc (1 - b) / (1 + b) * (p * (1 + b)) = (1 - b) * p * ((1 + b) / (1 + b)) := by ring
+        _ = (1 - b) * p := by rw [div_self (ne_of_gt c0), mul_one]
+    rw [add_mul, mul_assoc (3 / 2 ^ 53), r]
+    have h1 : (1 - b) * ((1 + b) * (1 - 2 / 2 ^ 53)) ≤ (1 - b) * p := mul_le_mul_of_nonneg_left pk a0
+    have h2 : (1 + b) * ((1 + b) * (1 - 2 / 2 ^ 53)) ≤ (1 + b) * p := mul_le_mul_of_nonneg_left pk c0.le
+    have h3 : 1 / 2 ^ 53 * (1 / 2 ^ 53) ≤ (1 + b) * (1 + b) := mul_le_mul lo lo (by positivity) c0.le
+    have hac : 0 ≤ (1 - b) * (1 + b) := mul_nonneg a0 c0.le
+    nlinarith
+  have mpb : |m / p| ≤ (1 + 3 / 2 ^ 53) * ((1 - b) / (1 + b)) + 1 / 2 ^ 140 := by
+    have := abs_sub_abs_le_abs_sub (m / p) ((1 - b) / (1 + b))
+    rw [abs_of_nonneg X0] at this
+    linarith
+  refine ⟨ppos, by linarith, ?_⟩
+  intro q hq
+  have := abs_sub_le q (m / p) ((1 - b) / (1 + b))
+  have := mul_le_mul_of_nonneg_right mpb (show (0 : ℝ) ≤ 1 / 2 ^ 53 by positivity)
+  nlinarith
+
+/-- `arith_root` of finite bits is finite and below `2 ^ 64`, within `2 ^ -50` of the real root, times the root. At
+or below 0 it gives 0, and the real root is 0. -/
+theorem root_near (q : Nat) (hq : q < 2 ^ 64) (fq : binary64.finite q = true) :
+    binary64.finite (Functions.root q) = true ∧ Functions.root q < 2 ^ 64 ∧
+      |(binary64.value (Functions.root q) : ℝ) - Real.sqrt (binary64.value q)| ≤
+        1 / 2 ^ 50 * Real.sqrt (binary64.value q) := by
+  rcases le_or_gt (binary64.value q) 0 with h | h
+  · obtain ⟨zf, zv, zb⟩ := Round.zero_facts false
+    have zbits : Functions.zero = binary64.zero false := rfl
+    have r0 : Functions.root q = Functions.zero := by
+      unfold Functions.root
+      rw [le_test _ _ fq (by rw [zbits]; exact zf), zbits, zv]
+      simp [h]
+    have hR : (binary64.value q : ℝ) ≤ 0 := by exact_mod_cast h
+    rw [r0, zbits, zv, Real.sqrt_eq_zero'.mpr hR]
+    exact ⟨zf, zb, by simp⟩
+  · obtain ⟨f, b, e⟩ := RootBound.root_bound q hq fq h
+    rw [show (2 : ℝ) ^ (-50 : ℤ) = 1 / 2 ^ 50 by norm_num] at e
+    exact ⟨f, b, e⟩
+
+/-- `arith_acos` of finite bits of `C` is finite and below `2 ^ 64`. It lies within `2 ^ -38` of `arccos C`. -/
+theorem acos_bound (s : Nat) (hs : s < 2 ^ 64) (fs : binary64.finite s = true) :
+    binary64.finite (Functions.acos s) = true ∧ Functions.acos s < 2 ^ 64 ∧
+      |(binary64.value (Functions.acos s) : ℝ) - Real.arccos (binary64.value s : ℝ)| ≤ 1 / 2 ^ 38 := by
+  have tiny := ExpBound.tiny_le
+  have u : (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 := by norm_num
+  have k := ExpBound.k_le
+  have η250 : (2 : ℝ) ^ (-1075 : ℤ) ≤ 1 / 2 ^ 250 := by
+    rw [show (1 : ℝ) / 2 ^ 250 = 2 ^ (-250 : ℤ) by norm_num]
+    exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  obtain ⟨m1f, m1v, -⟩ := minus_one_facts
+  obtain ⟨onef, -, onev, -⟩ := Floor.one_facts
+  obtain ⟨-, -, pif, piN, -, -, -, twof, twoR⟩ := AtanBound.atan_consts
+  obtain ⟨Bf, Bb, Bv⟩ := clamp_facts s hs fs
+  have oneR : (binary64.value Functions.one : ℝ) = 1 := by rw [onev]; norm_num
+  unfold Functions.acos
+  dsimp only
+  rw [show Functions.minimum (Functions.maximum s (Functions.lit (-1))) Functions.one =
+    Functions.clamp s (Functions.lit (-1)) Functions.one from rfl, le_test _ _ Bf m1f, m1v]
+  rcases le_or_gt (binary64.value s) (-1) with h2 | h2
+  · have b2 : binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) = -1 := by
+      rw [Bv]
+      split_ifs <;> linarith
+    rw [b2]
+    simp only [le_refl, decide_true, ↓reduceIte]
+    refine ⟨pif, pi_bits, ?_⟩
+    rw [Real.arccos_of_le_neg_one (by exact_mod_cast h2)]
+    have : (2 : ℝ) / 2 ^ 53 ≤ 1 / 2 ^ 38 := by norm_num
+    linarith
+  have bgt : -1 < binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) := by
+    rw [Bv]
+    split_ifs <;> linarith
+  have hiQ : binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) ≤ 1 := by
+    rw [Bv]
+    split_ifs <;> linarith
+  simp only [show ¬ (binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) ≤ -1) from not_le.mpr bgt,
+    decide_false, Bool.false_eq_true, ↓reduceIte]
+  have hacos : Real.arccos (binary64.value s : ℝ) =
+      Real.arccos (binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) : ℝ) := by
+    rcases le_or_gt 1 (binary64.value s) with h1 | h1
+    · have b1 : binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) = 1 := by
+        rw [Bv]
+        split_ifs <;> linarith
+      rw [b1, Real.arccos_of_one_le (by exact_mod_cast h1)]
+      push_cast
+      rw [Real.arccos_one]
+    · have b3 : binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) = binary64.value s := by
+        rw [Bv]
+        split_ifs <;> linarith
+      rw [b3]
+  have lo : 1 / 2 ^ 53 ≤ 1 + (binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) : ℝ) := by
+    rcases lt_or_ge (binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one)) 1 with h | h
+    · have hR : (binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) : ℝ) < 1 := by
+        exact_mod_cast h
+      have gR : -1 < (binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) : ℝ) := by
+        exact_mod_cast bgt
+      have := below_one _ (by rw [abs_lt]; exact ⟨gR, hR⟩)
+      rw [abs_le] at this
+      linarith
+    · have : (1 : ℝ) ≤ binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) := by exact_mod_cast h
+      have : (1 : ℝ) / 2 ^ 53 ≤ 2 := by norm_num
+      linarith
+  have hi : (binary64.value (Functions.clamp s (Functions.lit (-1)) Functions.one) : ℝ) ≤ 1 := by exact_mod_cast hiQ
+  rw [hacos, half_angle _ (by linarith) hi]
+  generalize Functions.clamp s (Functions.lit (-1)) Functions.one = B at Bf Bb lo hi ⊢
+  obtain ⟨mf, mb, me⟩ := Absolute.sub_abs _ _ onef Bf Bb
+    (by
+      rw [oneR]
+      exact le_trans (show |1 - (binary64.value B : ℝ)| ≤ 1024 by rw [abs_le]; constructor <;> linarith) k)
+  rw [u, oneR] at me
+  obtain ⟨pf, -, pe⟩ := Absolute.add_abs _ _ onef Bf
+    (by
+      rw [oneR]
+      exact le_trans (show |1 + (binary64.value B : ℝ)| ≤ 1024 by rw [abs_le]; constructor <;> linarith) k)
+  rw [u, oneR] at pe
+  obtain ⟨ppos, mpb, rest⟩ := acos_real _ _ _ _ lo hi η250 me pe
+  generalize Functions.sub Functions.one B = M at mf mb ppos mpb rest ⊢
+  generalize Functions.add Functions.one B = P at pf ppos mpb rest ⊢
+  have pz : binary64.value P ≠ 0 := by
+    intro h
+    have : (binary64.value P : ℝ) = 0 := by rw [h]; simp
+    linarith
+  have g56 : (2 : ℝ) ^ 56 ≤ 2 ^ (1023 : ℤ) := by
+    calc (2 : ℝ) ^ 56 = 2 ^ (56 : ℤ) := by norm_num
+      _ ≤ 2 ^ (1023 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  obtain ⟨qf, qb, qe⟩ := Absolute.div_abs _ _ mf pf pz (le_trans mpb g56)
+  rw [u] at qe
+  have hq := rest _ qe
+  generalize Functions.div M P = Q at qf qb hq ⊢
+  obtain ⟨wf, wb, we⟩ := root_near Q qb qf
+  generalize Functions.root Q = W at wf wb we ⊢
+  have X0 : 0 ≤ (1 - (binary64.value B : ℝ)) / (1 + (binary64.value B : ℝ)) :=
+    div_nonneg (by linarith) (by linarith)
+  generalize (1 - (binary64.value B : ℝ)) / (1 + (binary64.value B : ℝ)) = X at X0 hq ⊢
+  have sn := sqrt_near _ _ (5 / 2 ^ 53) (1 / 2 ^ 130) X0 (by positivity) (by norm_num) (by positivity) hq
+  have s130 : Real.sqrt (2 * (1 / 2 ^ 130)) ≤ 1 / 2 ^ 64 := by
+    rw [show (1 : ℝ) / 2 ^ 64 = Real.sqrt ((1 / 2 ^ 64) ^ 2) by rw [Real.sqrt_sq (by positivity)]]
+    exact Real.sqrt_le_sqrt (by norm_num)
+  have sX := Real.sqrt_nonneg X
+  have sq : Real.sqrt (binary64.value Q) ≤ (1 + 5 / 2 ^ 53) * Real.sqrt X + 1 / 2 ^ 64 := by
+    rw [abs_le] at sn
+    linarith
+  have wX : |(binary64.value W : ℝ) - Real.sqrt X| ≤ 1 / 2 ^ 49 * |Real.sqrt X| + 1 / 2 ^ 63 := by
+    rw [abs_of_nonneg sX]
+    have := abs_sub_le (binary64.value W : ℝ) (Real.sqrt (binary64.value Q)) (Real.sqrt X)
+    have := mul_le_mul_of_nonneg_left sq (show (0 : ℝ) ≤ 1 / 2 ^ 50 by positivity)
+    linarith
+  have rel := arctan_rel _ _ (1 / 2 ^ 49) (1 / 2 ^ 63) (by positivity) (by norm_num) (by positivity) (by norm_num)
+    wX
+  obtain ⟨af, -, ae⟩ := AtanBound.atan_bound _ wb wf
+  generalize Functions.atan W = A at af ae ⊢
+  have arcb : |Real.arctan (Real.sqrt X)| ≤ 2 := by
+    have := Real.arctan_lt_pi_div_two (Real.sqrt X)
+    have := Real.neg_pi_div_two_lt_arctan (Real.sqrt X)
+    have := Real.pi_lt_d2
+    rw [abs_le]
+    constructor <;> linarith
+  have aA := abs_sub_le (binary64.value A : ℝ) (Real.arctan (binary64.value W)) (Real.arctan (Real.sqrt X))
+  have Ab : |2 * (binary64.value A : ℝ)| ≤ 6 := by
+    rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+    have := abs_sub_abs_le_abs_sub (binary64.value A : ℝ) (Real.arctan (Real.sqrt X))
+    have : (1 : ℝ) / 2 ^ 40 + 2 * (1 / 2 ^ 49) + 1 / 2 ^ 63 ≤ 1 := by norm_num
+    linarith
+  obtain ⟨rf, rb, re⟩ := Absolute.mul_abs _ _ twof af
+    (by
+      rw [twoR]
+      exact le_trans Ab (le_trans (by norm_num) k))
+  rw [u, twoR] at re
+  refine ⟨rf, rb, ?_⟩
+  have e2 : |2 * (binary64.value A : ℝ) - 2 * Real.arctan (Real.sqrt X)| =
+      2 * |(binary64.value A : ℝ) - Real.arctan (Real.sqrt X)| := by
+    rw [← mul_sub, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 2)]
+  have := abs_sub_le (binary64.value (Functions.mul Functions.two A) : ℝ) (2 * (binary64.value A : ℝ))
+    (2 * Real.arctan (Real.sqrt X))
+  have := mul_le_mul_of_nonneg_right Ab (show (0 : ℝ) ≤ 1 / 2 ^ 53 by positivity)
+  have : (6 : ℝ) / 2 ^ 53 + 1 / 2 ^ 60 + 2 * (1 / 2 ^ 40 + 2 * (1 / 2 ^ 49) + 1 / 2 ^ 63) ≤ 1 / 2 ^ 38 := by
+    norm_num
   linarith
 
 end Arith.ArcBound

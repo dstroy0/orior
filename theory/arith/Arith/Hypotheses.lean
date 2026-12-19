@@ -1031,4 +1031,18 @@ theorem asin_witness :
   rw [Real.sqrt_one]
   norm_num
 
+/-- `b = 0` meets the hypotheses of `half_angle`. `q = X = 1` with `δ = η = 0` meets those of `sqrt_holder` and
+`sqrt_near`. `b = 0`, `m = p = 1` and `η = 0` meet those of `acos_real`, and `q = 1` meets the hypothesis it states.
+The bits of 0 meet those of `root_near`, `clamp_facts` and `acos_bound`. -/
+theorem acos_witness :
+    (-1 : ℝ) < 0 ∧ (0 : ℝ) ≤ 1 ∧ (0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 1 / 2 ∧ |(1 : ℝ) - 1| ≤ 0 * 1 + 0 ∧
+      (1 : ℝ) / 2 ^ 53 ≤ 1 + 0 ∧ (0 : ℝ) ≤ 1 / 2 ^ 250 ∧
+      |(1 : ℝ) - (1 - 0)| ≤ |(1 : ℝ) - 0| * (1 / 2 ^ 53) + 0 ∧ |(1 : ℝ) - (1 + 0)| ≤ |(1 : ℝ) + 0| * (1 / 2 ^ 53) + 0 ∧
+      |(1 : ℝ) - 1 / 1| ≤ |(1 : ℝ) / 1| * (1 / 2 ^ 53) + 0 ∧ zero < 2 ^ 64 ∧ binary64.finite zero = true := by
+  obtain ⟨zf, -, zb⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits]
+  refine ⟨by norm_num, by norm_num, le_refl _, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num,
+    by norm_num, by norm_num, zb, zf⟩
+
 end Arith.Hypotheses
