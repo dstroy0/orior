@@ -110,14 +110,12 @@ static float path_curve_found(const float *lengths, float p, unsigned int *curve
     return (p - before) / (lengths[*curve] - before);
 }
 
-// The length of each of the curves of the path of `count` curves in `world`, in 4 parts for each curve, as Spine
-// measures them. The answer is the length of the whole path
-static float path_curves_measured(PathWork *work, unsigned int count)
+float pose_path_measured(const float *world, unsigned int count, float *curves)
 {
     float length = 0.0f;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const float *const w = &work->world[6u * at];
+        const float *const w = &world[6u * at];
         const float tmpx = (w[0] - (w[2] * 2.0f) + w[4]) * 0.1875f;
         const float tmpy = (w[1] - (w[3] * 2.0f) + w[5]) * 0.1875f;
         const float dddfx = (((w[2] - w[4]) * 3.0f) - w[0] + w[6]) * 0.09375f;
@@ -138,7 +136,7 @@ static float path_curves_measured(PathWork *work, unsigned int count)
         dfx += ddfx + dddfx;
         dfy += ddfy + dddfy;
         length += arith_hypot_f32(dfx, dfy);
-        work->curves[at] = length;
+        curves[at] = length;
     }
     return length;
 }
@@ -251,7 +249,7 @@ static void path_placed_by_speed(PathWork *work, const float *values, unsigned i
             work->world[at] = work->all[at + 2u];
         }
     }
-    const float length = path_curves_measured(work, curves);
+    const float length = pose_path_measured(work->world, curves, work->curves);
     float position = values[REDDO2D_PATH_POSITION];
     position *= ((unsigned int)values[REDDO2D_PATH_POSITION_MODE] == PATH_POSITION_PERCENT) ? length : 1.0f;
     const float multiplier = path_multiplier((unsigned int)values[REDDO2D_PATH_SPACING_MODE], length, count);

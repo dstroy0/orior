@@ -4,7 +4,7 @@
 // Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
 // matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose and its
 // tools alone include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c,
-// edit.c, edit_chain.c)
+// edit.c, edit_chain.c, edit_vertex.c, edit_knot.c, edit_vertex_write.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
 #include "../../arith/arith.h"
@@ -75,6 +75,10 @@ void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint, unsigne
 // The path constraint `constraint` of the skeleton of the pose applied, where its target `slot` shows a path. Each bone
 // that it moves takes a 1 in `moved` (pose_path.c)
 void pose_path_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
+// The length to the end of each of the `count` curves at `world` into `curves`, in 4 parts for each curve, as Spine
+// measures them. Each curve is eight numbers, a knot, two handles and a knot, and the next curve begins at its last
+// knot. The answer is the length of the whole path (pose_path.c)
+float pose_path_measured(const float *world, unsigned int count, float *curves);
 // The physics constraint `constraint` of the skeleton of the pose applied, by the physics and the mode of the pose. Its
 // bone takes a 1 in `moved` (pose_physics.c)
 void pose_physics_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);

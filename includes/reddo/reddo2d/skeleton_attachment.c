@@ -52,9 +52,6 @@ static const StatementKey *const s_type_keys[] = {s_region_keys, NULL,          
 static const unsigned int s_type_counts[] = {9u, 0u, 4u, 2u, 5u, 7u, 3u};
 static const StatementKey s_box_keys[] = {{"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
 
-// the most bones of one vertex of a mesh: a vertex with weights takes four words for each bone, in REDDO2D_WORDS
-#define SKELETON_VERTEX_BONES 7u
-
 // An attachment of the open skin, with its keys. The block becomes the body that can begin where the type takes one.
 // The answer is REDDO2D_READ, or a refusal
 unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
@@ -196,11 +193,11 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const StatementWor
         double bones = 0.0;
         answer = statement_number(words[at], &bones);
         if ((answer == REDDO2D_READ) &&
-            ((bones < 1.0) || (bones > (double)SKELETON_VERTEX_BONES) || (bones != (double)(unsigned int)bones)))
+            ((bones < 1.0) || (bones > (double)REDDO2D_VERTEX_BONES) || (bones != (double)(unsigned int)bones)))
         {
             return REDDO2D_RANGE;
         }
-        // the count of the bones is a whole number from 1 to SKELETON_VERTEX_BONES
+        // the count of the bones is a whole number from 1 to REDDO2D_VERTEX_BONES
         const unsigned int each = (answer == REDDO2D_READ) ? (unsigned int)bones : 0u;
         if ((at + 1u + (4u * each)) > count)
         {

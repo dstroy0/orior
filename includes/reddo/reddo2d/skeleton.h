@@ -153,6 +153,8 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 
 // the most vertices of a path: three for each of 256 knots
 #define REDDO2D_PATH_VERTICES 768u
+// the most bones of one vertex with weights: a vertex with weights takes four words for each bone, in REDDO2D_WORDS
+#define REDDO2D_VERTEX_BONES 7u
 
 // the texts of a linked mesh: the name of its parent, and the name of the skin of its parent
 #define REDDO2D_LINKED_PARENT 0u

@@ -6,6 +6,10 @@
 //
 // The Pose tool of Spine turns a chain of bones until the tip of its last bone reaches the pointer (edit_chain.c).
 //
+// The vertices of a path, a `boundingbox` and a clip move as the editor of Spine moves them. A path also takes a new
+// knot between two knots, and gives one up. The lines of `vertices` of the attachment then take the new vertices
+// (edit_vertex.c, edit_knot.c, edit_vertex_write.c).
+//
 // The tools are Rotate, Translate, Scale and Shear of Spine. Rotate and Shear follow the turn of the pointer round the
 // origin of the bone. Translate follows the move of the pointer. Scale follows the stretch of the pointer from the
 // origin, along the axes Local, Parent or World. A place is in the units of the pose, as its world gives them.
@@ -33,6 +37,18 @@ typedef struct Reddo2dEditCfg Reddo2dEditCfg;
 
 // The bit of each value of a bone that a move changes, by its place in the values of a bone (skeleton.h)
 #define REDDO2D_EDIT_BIT(value_) (1u << (value_))
+
+// The most vertices of an attachment that the vertex tools take, and the most weights and numbers of their vertices.
+// The words of the bits of the selected vertices follow, one bit for each vertex
+#define REDDO2D_EDIT_VERTICES REDDO2D_PATH_VERTICES
+#define REDDO2D_EDIT_WEIGHTS (REDDO2D_EDIT_VERTICES * REDDO2D_VERTEX_BONES)
+#define REDDO2D_EDIT_NUMBERS (REDDO2D_EDIT_VERTICES + (3u * REDDO2D_EDIT_WEIGHTS))
+#define REDDO2D_EDIT_VERTEX_WORDS (REDDO2D_EDIT_VERTICES / 64u)
+_Static_assert((REDDO2D_EDIT_VERTICES % 64u) == 0u, "edit.h: the bits of the selected vertices fill whole words");
+// The keys of a move of the handle of a knot. Alt of Spine moves the handle alone, with no move of the handle on the
+// other side of the knot. Shift of Spine keeps the angle of the handle, and its length alone changes
+#define REDDO2D_EDIT_ALONE 1u
+#define REDDO2D_EDIT_ANGLE 2u
 
 // a matrix of the world and its place: the four numbers a, b, c and d, then x and y
 typedef struct
@@ -64,6 +80,39 @@ typedef struct
     float turned;
     unsigned int shear_x;
 } Reddo2dEditDrag;
+
+// The vertices of the attachment of a `slot`, the place of the attachment and its type. Then come the count of the
+// vertices, whether they have weights, and the count of their numbers and of their weights. Then come whether a path
+// closes and whether its speed is constant, and whether its block gives `lengths`.
+//
+// The numbers of the vertices follow, in the order of the attachment (skeleton.h), and the bone of each weight. Last
+// come the world place of each vertex, x and y, in the pose of the take
+typedef struct
+{
+    unsigned int slot;
+    unsigned int attachment;
+    unsigned int type;
+    unsigned int vertices;
+    unsigned int weighted;
+    unsigned int numbers;
+    unsigned int weights;
+    unsigned int closed;
+    unsigned int constant;
+    unsigned int lengths;
+    float number[REDDO2D_EDIT_NUMBERS];
+    unsigned int bone[REDDO2D_EDIT_WEIGHTS];
+    float world[2u * REDDO2D_EDIT_VERTICES];
+} Reddo2dEditVertices;
+
+// A drag of the selected vertices of an attachment. It holds a bit for each selected vertex, the place of the press,
+// and the vertices at the press
+typedef struct
+{
+    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS];
+    float from_x;
+    float from_y;
+    Reddo2dEditVertices press;
+} Reddo2dEditVertexDrag;
 
 // A drag of the Pose tool of Spine on a chain of bones, each an ancestor of the next. It holds the count of the bones
 // and their places in the table of the skeleton, the first bone first. Then, for each bone, come the matrix of its
@@ -98,6 +147,40 @@ unsigned int reddo2d_edit_chain_moved(const Reddo2dEditCfg *args);
 // The statement of a bone, the `length` bytes at `text`, onto `out` with the values of `values_read` that the bits of
 // `changed` name. 1, or 0 where the text is no statement of a bone or `out` is full
 int reddo2d_edit_written(const Reddo2dEditCfg *args);
+// The vertices of the attachment of the `slot` `slot` of `pose_read` into `vertices_out`, with their world places in
+// the pose. 1, or 0 where the attachment is no path, `boundingbox` or clip, or passes the bounds (edit_vertex.c)
+int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args);
+// The vertex of `vertices_read` nearest the place `x`, `y`, REDDO2D_NONE where no vertex is inside `grip` of the place
+// (edit_vertex.c)
+unsigned int reddo2d_edit_vertex_found(const Reddo2dEditCfg *args);
+// The drag of the vertices of the `slot` `slot` of `pose_read` begun into `vertex_drag`, at the place `x`, `y`. The
+// bits of `vertex_picks` name the selected vertices. 1, or 0 where the take refuses (edit_vertex.c)
+int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args);
+// The move of `vertex_drag_read` to the place `x`, `y`, with the new vertices into `vertices_out`. The bones of
+// `pose_read` take the move back into the numbers of each vertex, and the bits of `keep` name the keys of the move.
+//
+// A selected vertex moves with the pointer, and a selected knot carries its two handles. A moved handle turns the
+// handle on the other side of its knot, where the selection and `keep` hold neither that handle nor Alt.
+// A handle moves along its own line where `keep` holds Shift (edit_vertex.c)
+void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args);
+// A new knot on the path of `vertices_read` at the place on its curves nearest `x`, `y`, into `vertices_out`. The knot
+// splits its curve, and the curve keeps its shape. The new knot takes the bones and the weights of the nearer knot of
+// its curve. 1, or 0 where no curve is inside `grip` of the place or the vertices are at their bound (edit_knot.c)
+int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args);
+// The vertex `vertex` of `vertices_read` deleted into `vertices_out`. A vertex of a path takes its knot and both its
+// handles with it. 1, or 0 where a path has two knots or a polygon has three vertices (edit_knot.c)
+int reddo2d_edit_vertex_deleted(const Reddo2dEditCfg *args);
+// The block of the attachment of `vertices_read` in the `length` bytes at `text`, onto `out` with the new vertices.
+// The block begins at the line `line`, from 1, and ends at its `end`. The count of its lines goes into `lines_out`.
+//
+// The lines of `vertices` give way to new lines at the place of the first of them, with the bones of `skeleton_read`.
+// A path gives its `lengths` where its block gave them or its speed is not constant. 1, or 0 where the block has no
+// `end` or `out` is full (edit_vertex_write.c)
+int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args);
+// The statement of an attachment, the `length` bytes at `text`, onto `out` with the value `value_word` for the key
+// `key_word`. A key that the statement leaves out goes at its end. 1, or 0 where the text is no statement of an
+// attachment or `out` is full (edit_vertex_write.c)
+int reddo2d_edit_attachment_keyed(const Reddo2dEditCfg *args);
 
 struct Reddo2dEditCfg
 {
@@ -119,6 +202,19 @@ struct Reddo2dEditCfg
     const char *text;
     unsigned int length;
     VerbaLinea *out;
+    const Reddo2dSkeleton *skeleton_read;
+    unsigned int slot;
+    unsigned int vertex;
+    unsigned int keep;
+    unsigned int line;
+    unsigned int *lines_out;
+    const unsigned long long *vertex_picks;
+    Reddo2dEditVertices *vertices_out;
+    const Reddo2dEditVertices *vertices_read;
+    Reddo2dEditVertexDrag *vertex_drag;
+    const Reddo2dEditVertexDrag *vertex_drag_read;
+    const char *key_word;
+    const char *value_word;
 };
 
 typedef struct
@@ -128,14 +224,31 @@ typedef struct
     int (*written)(const Reddo2dEditCfg *args);
     void (*chain_begun)(const Reddo2dEditCfg *args);
     unsigned int (*chain_moved)(const Reddo2dEditCfg *args);
+    int (*vertices_taken)(const Reddo2dEditCfg *args);
+    unsigned int (*vertex_found)(const Reddo2dEditCfg *args);
+    int (*vertices_begun)(const Reddo2dEditCfg *args);
+    void (*vertices_moved)(const Reddo2dEditCfg *args);
+    int (*knot_inserted)(const Reddo2dEditCfg *args);
+    int (*vertex_deleted)(const Reddo2dEditCfg *args);
+    int (*vertices_written)(const Reddo2dEditCfg *args);
+    int (*attachment_keyed)(const Reddo2dEditCfg *args);
 } Reddo2dEditNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved);
+EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved, vertices_taken, vertex_found,
+                   vertices_begun, vertices_moved, knot_inserted, vertex_deleted, vertices_written, attachment_keyed);
 EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .begun = reddo2d_edit_begun,
     .moved = reddo2d_edit_moved,
     .written = reddo2d_edit_written,
     .chain_begun = reddo2d_edit_chain_begun,
     .chain_moved = reddo2d_edit_chain_moved,
+    .vertices_taken = reddo2d_edit_vertices_taken,
+    .vertex_found = reddo2d_edit_vertex_found,
+    .vertices_begun = reddo2d_edit_vertices_begun,
+    .vertices_moved = reddo2d_edit_vertices_moved,
+    .knot_inserted = reddo2d_edit_knot_inserted,
+    .vertex_deleted = reddo2d_edit_vertex_deleted,
+    .vertices_written = reddo2d_edit_vertices_written,
+    .attachment_keyed = reddo2d_edit_attachment_keyed,
 };
 
 #endif
