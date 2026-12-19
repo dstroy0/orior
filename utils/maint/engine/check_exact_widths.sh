@@ -2,12 +2,12 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Grade the exact integer at every width a build may select, 1 limb to 32768, which is 32 bits to
+# Grade the exact integer at every width a build may select, 2 limbs to 32768, which is 64 bits to
 # 1048576 bits.
 #
 #   bash utils/maint/engine/check_exact_widths.sh [--from N] [--to N] [--gpu]
 #
-#   --from N   narrowest limb count to grade (default 1)
+#   --from N   narrowest limb count to grade (default 2)
 #   --to N     widest limb count to grade (default 32768)
 #   --gpu      also build and grade the CUDA arm at each width, through build_gpu_arm.sh
 #
@@ -42,7 +42,7 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/build/exact_widths"
 
-from=1
+from=2
 to=32768
 gpu=0
 while [ "$#" -gt 0 ]; do

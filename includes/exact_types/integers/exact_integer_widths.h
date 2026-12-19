@@ -29,8 +29,8 @@ extern "C"
  *       fixed position.
  * @note The width scales by a factor of two, 4096 to 8192 to 16384 bits, with the position fixed at each.
  *       The guard below gives an error on a width that is not a power of two.
- * @note A build can select any power of two from 1 limb up, 32 bits up, with no ceiling.
- * @note utils/maint/engine/check_exact_widths.sh grades each arm from 1 limb to 32768.
+ * @note A build can select any power of two from 2 limbs up, 64 bits up, with no ceiling.
+ * @note utils/maint/engine/check_exact_widths.sh grades each arm from 2 limbs to 32768.
  *       utils/test/includes/exact_types/integers/exact_transform_test.sh grades the portable reference to
  *       4194304 bits.
  * @note A width below 4096 bits cannot hold the floor of 1024 digits. A build that selects one declares
@@ -77,7 +77,7 @@ extern "C"
 #define ORIOR_EXACT_DIGITS 1024u
 #endif
 
-/* The width is a power of two of at least one limb. The top coefficient of the expansion,
+/* The width is a power of two of at least two limbs. The top coefficient of the expansion,
  * 2^ORIOR_EXACT_BITS, is then a power of two.
  *
  * The top magnitude bit then sits at a fixed position at each size that the build selects. The width
@@ -101,26 +101,28 @@ extern "C"
  * Without this guard nvcc does not compile the header, and no GPU arm gets built. An old bench program
  * with no CUDA symbols then shows a "cuda" arm that is the portable arm under another name. */
 #if defined(__cplusplus)
-    static_assert(((unsigned long long)(ORIOR_EXACT_BITS) >= 32ULL) &&
+    static_assert(((unsigned long long)(ORIOR_EXACT_BITS) >= 64ULL) &&
                       (((unsigned long long)(ORIOR_EXACT_BITS) & ((unsigned long long)(ORIOR_EXACT_BITS)-1ULL)) ==
                        0ULL),
-                  "ORIOR_EXACT_BITS must be a power of two of at least 32, so the width scales by doubling");
+                  "ORIOR_EXACT_BITS must be a power of two of at least 64, so the width holds each 64-bit "
+                  "integer and scales by doubling");
     static_assert((unsigned long long)(ORIOR_EXACT_BITS) == ((unsigned long long)(ORIOR_EXACT_LIMBS) * 32ULL),
                   "ORIOR_EXACT_BITS and ORIOR_EXACT_LIMBS must name the same width");
     static_assert(((((unsigned long long)(ORIOR_EXACT_DIGITS) * 3322ULL) / 1000ULL) + 1ULL) <=
                       (unsigned long long)(ORIOR_EXACT_BITS),
                   "ORIOR_EXACT_DIGITS declares more decimal digits than ORIOR_EXACT_LIMBS represents");
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
-_Static_assert(((unsigned long long)(ORIOR_EXACT_BITS) >= 32ULL) &&
+_Static_assert(((unsigned long long)(ORIOR_EXACT_BITS) >= 64ULL) &&
                    (((unsigned long long)(ORIOR_EXACT_BITS) & ((unsigned long long)(ORIOR_EXACT_BITS)-1ULL)) == 0ULL),
-               "ORIOR_EXACT_BITS must be a power of two of at least 32, so the width scales by doubling");
+               "ORIOR_EXACT_BITS must be a power of two of at least 64, so the width holds each 64-bit "
+               "integer and scales by doubling");
 _Static_assert((unsigned long long)(ORIOR_EXACT_BITS) == ((unsigned long long)(ORIOR_EXACT_LIMBS) * 32ULL),
                "ORIOR_EXACT_BITS and ORIOR_EXACT_LIMBS must name the same width");
 _Static_assert(((((unsigned long long)(ORIOR_EXACT_DIGITS) * 3322ULL) / 1000ULL) + 1ULL) <=
                    (unsigned long long)(ORIOR_EXACT_BITS),
                "ORIOR_EXACT_DIGITS declares more decimal digits than ORIOR_EXACT_LIMBS represents");
 #else
-typedef char orior_exact_bits_are_a_power_of_two[(((unsigned long long)(ORIOR_EXACT_BITS) >= 32ULL) &&
+typedef char orior_exact_bits_are_a_power_of_two[(((unsigned long long)(ORIOR_EXACT_BITS) >= 64ULL) &&
                                                   (((unsigned long long)(ORIOR_EXACT_BITS) &
                                                     ((unsigned long long)(ORIOR_EXACT_BITS)-1ULL)) == 0ULL))
                                                      ? 1
