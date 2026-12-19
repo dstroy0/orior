@@ -1,6 +1,7 @@
 import Arith.Real
 import Arith.Whole
 import Arith.Bits
+import Arith.Scale
 
 /-!
 # arith, the root against the real root
@@ -315,5 +316,289 @@ theorem step_bits (v r : Nat) (fv : binary64.finite v = true) (fr : binary64.fin
   refine ⟨mfin, mb, ?_⟩
   rw [← hQ] at hq
   exact newton_real s R D A _ δ hs hr hδ hq ht hn
+
+/-- A normal value above 0 lies from `2 ^ -1022` to below `2 ^ 1024`. -/
+theorem normal_range (v : Nat) (hv : v < 2 ^ 64) (hs : binary64.sign v = false) (F1 : binary64.field v ≠ 0)
+    (F2 : binary64.field v ≠ 2047) :
+    (2 : ℝ) ^ (-1022 : ℤ) ≤ (binary64.value v : ℝ) ∧ (binary64.value v : ℝ) < (2 : ℝ) ^ (1024 : ℤ) := by
+  obtain ⟨-, Flt, flt⟩ := decompose v hv
+  have vval := value_normal v F1
+  rw [hs] at vval
+  simp only [signOf, Bool.false_eq_true, ↓reduceIte, one_mul] at vval
+  have vR : (binary64.value v : ℝ) = ((2 ^ 52 + binary64.fraction v : Nat) : ℝ) *
+      (2 : ℝ) ^ ((binary64.field v : ℤ) - 1075) := by
+    rw [vval]
+    push_cast
+    rw [pow2_real]
+  rw [vR]
+  have flo : (1 : ℤ) ≤ binary64.field v := by omega
+  have fhi : (binary64.field v : ℤ) ≤ 2046 := by omega
+  have m1 : (2 : ℝ) ^ (52 : ℕ) ≤ ((2 ^ 52 + binary64.fraction v : Nat) : ℝ) := by
+    exact_mod_cast (show 2 ^ 52 ≤ 2 ^ 52 + binary64.fraction v by omega)
+  have m2 : ((2 ^ 52 + binary64.fraction v : Nat) : ℝ) < (2 : ℝ) ^ (53 : ℕ) := by
+    exact_mod_cast (show 2 ^ 52 + binary64.fraction v < 2 ^ 53 by omega)
+  have e1 : (2 : ℝ) ^ (-1022 : ℤ) = 2 ^ (52 : ℕ) * 2 ^ ((1 : ℤ) - 1075) := by
+    rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]
+    norm_num
+  have e2 : (2 : ℝ) ^ (1024 : ℤ) = 2 ^ (53 : ℕ) * 2 ^ ((2046 : ℤ) - 1075) := by
+    rw [← zpow_natCast, ← zpow_add₀ (by norm_num)]
+    norm_num
+  have p1 : (2 : ℝ) ^ ((1 : ℤ) - 1075) ≤ 2 ^ ((binary64.field v : ℤ) - 1075) :=
+    zpow_le_zpow_right₀ (by norm_num) (by omega)
+  have p2 : (2 : ℝ) ^ ((binary64.field v : ℤ) - 1075) ≤ 2 ^ ((2046 : ℤ) - 1075) :=
+    zpow_le_zpow_right₀ (by norm_num) (by omega)
+  have q0 : (0 : ℝ) < 2 ^ ((binary64.field v : ℤ) - 1075) := by positivity
+  constructor
+  · rw [e1]
+    exact mul_le_mul m1 p1 (by positivity) (by positivity)
+  · rw [e2]
+    calc ((2 ^ 52 + binary64.fraction v : Nat) : ℝ) * 2 ^ ((binary64.field v : ℤ) - 1075)
+        < 2 ^ (53 : ℕ) * 2 ^ ((binary64.field v : ℤ) - 1075) := mul_lt_mul_of_pos_right m2 q0
+      _ ≤ 2 ^ (53 : ℕ) * 2 ^ ((2046 : ℤ) - 1075) := mul_le_mul_of_nonneg_left p2 (by positivity)
+
+/-- The root of a value from `2 ^ -1022` to below `2 ^ 1024` lies from `2 ^ -511` to `2 ^ 512`. -/
+theorem sqrt_range (V : ℝ) (lo : (2 : ℝ) ^ (-1022 : ℤ) ≤ V) (hi : V < (2 : ℝ) ^ (1024 : ℤ)) :
+    (2 : ℝ) ^ (-511 : ℤ) ≤ Real.sqrt V ∧ Real.sqrt V ≤ (2 : ℝ) ^ (512 : ℤ) := by
+  have sq1 : ((2 : ℝ) ^ (-511 : ℤ)) ^ 2 = 2 ^ (-1022 : ℤ) := by
+    rw [← zpow_natCast, ← zpow_mul]
+    norm_num
+  have sq2 : ((2 : ℝ) ^ (512 : ℤ)) ^ 2 = 2 ^ (1024 : ℤ) := by
+    rw [← zpow_natCast, ← zpow_mul]
+    norm_num
+  constructor
+  · apply Real.le_sqrt_of_sq_le
+    rw [sq1]
+    exact lo
+  · rw [Real.sqrt_le_left (by positivity)]
+    rw [sq2]
+    exact hi.le
+
+/-- A guess above 0, whose square lies from `19 / 20` to `11 / 10` of `s ^ 2`, lies within `s / 20` of `s`. -/
+theorem guess_near (s G : ℝ) (hs : 0 < s) (hG : 0 < G)
+    (lo : 19 / 20 * s ^ 2 ≤ G ^ 2) (hi : G ^ 2 ≤ 11 / 10 * s ^ 2) :
+    |G - s| ≤ 1 / 20 * s := by
+  rw [abs_le]
+  constructor
+  · nlinarith
+  · nlinarith
+
+/-- The step bound, weakened to a set bound `D'` of the next step. -/
+theorem step_next (v r : Nat) (fv : binary64.finite v = true) (fr : binary64.finite r = true) (s D D' : ℝ)
+    (hs : 0 < s) (sv : (binary64.value v : ℝ) = s ^ 2) (slo : (2 : ℝ) ^ (-511 : ℤ) ≤ s)
+    (shi : s ≤ (2 : ℝ) ^ (512 : ℤ)) (hr : |(binary64.value r : ℝ) - s| ≤ D * s) (hD : D ≤ 1 / 16)
+    (next : 3 / 5 * D ^ 2 + 3 * (2 : ℝ) ^ (-53 : ℤ) ≤ D') :
+    binary64.finite (Functions.rootStep v r) = true ∧ Functions.rootStep v r < 2 ^ 64 ∧
+      |(binary64.value (Functions.rootStep v r) : ℝ) - s| ≤ D' * s := by
+  obtain ⟨f, b, h⟩ := step_bits v r fv fr s D hs sv slo shi hr hD
+  exact ⟨f, b, le_trans h (mul_le_mul_of_nonneg_right next hs.le)⟩
+
+/-- `rootNormal` at bits of a normal value above 0 lies within `2 ^ -51` of the real root, times the root. -/
+theorem rootNormal_bound (v : Nat) (hv : v < 2 ^ 64) (hs : binary64.sign v = false) (F1 : binary64.field v ≠ 0)
+    (F2 : binary64.field v ≠ 2047) :
+    binary64.finite (Functions.rootNormal v) = true ∧ Functions.rootNormal v < 2 ^ 64 ∧
+      |(binary64.value (Functions.rootNormal v) : ℝ) - Real.sqrt (binary64.value v)| ≤
+        (2 : ℝ) ^ (-51 : ℤ) * Real.sqrt (binary64.value v) := by
+  obtain ⟨Vlo, Vhi⟩ := normal_range v hv hs F1 F2
+  have Vpos : (0 : ℝ) < (binary64.value v : ℝ) := lt_of_lt_of_le (by positivity) Vlo
+  obtain ⟨slo, shi⟩ := sqrt_range _ Vlo Vhi
+  have hs0 : 0 < Real.sqrt (binary64.value v) := Real.sqrt_pos.mpr Vpos
+  have sv : (binary64.value v : ℝ) = Real.sqrt (binary64.value v) ^ 2 := (Real.sq_sqrt Vpos.le).symm
+  have fv : binary64.finite v = true := finite_of_field v (by have := (decompose v hv).2.1; omega)
+  obtain ⟨gf, gb, gpos, glo, ghi⟩ := guess_square v hv hs F1
+  generalize Real.sqrt (binary64.value v) = s at hs0 sv slo shi ⊢
+  rw [sv] at glo ghi
+  have g0 := guess_near s _ hs0 gpos glo ghi
+  have u : (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 := by norm_num
+  have u51 : (2 : ℝ) ^ (-51 : ℤ) = 1 / 2 ^ 51 := by norm_num
+  unfold Functions.rootNormal
+  obtain ⟨f1, b1, h1⟩ := step_next v _ fv gf s (1 / 20) (1 / 600) hs0 sv slo shi g0 (by norm_num)
+    (by rw [u]; norm_num)
+  obtain ⟨f2, b2, h2⟩ := step_next v _ fv f1 s (1 / 600) (1 / 500000) hs0 sv slo shi h1 (by norm_num)
+    (by rw [u]; norm_num)
+  obtain ⟨f3, b3, h3⟩ := step_next v _ fv f2 s (1 / 500000) (1 / 2 ^ 38) hs0 sv slo shi h2 (by norm_num)
+    (by rw [u]; norm_num)
+  obtain ⟨f4, b4, h4⟩ := step_next v _ fv f3 s (1 / 2 ^ 38) (2 ^ (-51 : ℤ)) hs0 sv slo shi h3 (by norm_num)
+    (by rw [u, u51]; norm_num)
+  exact ⟨f4, b4, h4⟩
+
+/-- Bits with a set sign hold a value at most 0. So bits of a value above 0 have a clear sign. -/
+theorem sign_of_pos (v : Nat) (pos : 0 < binary64.value v) : binary64.sign v = false := by
+  cases h : binary64.sign v
+  · rfl
+  · exfalso
+    unfold Format.value at pos
+    rw [h] at pos
+    simp only [↓reduceIte] at pos
+    have s0 : (0 : Rat) ≤ (binary64.significand v : Rat) := Rat.natCast_nonneg
+    have p0 := pow2_pos (binary64.scale v)
+    have : (-1 : Rat) * (binary64.significand v : Rat) * pow2 (binary64.scale v) ≤ 0 := by
+      have := Rat.mul_nonneg s0 (Rat.le_of_lt p0)
+      grind
+    exact absurd pos (Rat.not_lt.mpr this)
+
+/-- The value of bits with an exponent field of 0: the fraction at the power -1074. -/
+theorem subnormal_value (v : Nat) (F0 : binary64.field v = 0) :
+    binary64.value v = signOf (binary64.sign v) * (binary64.fraction v : Rat) * pow2 (-1074) := by
+  unfold Format.value Format.significand Format.scale
+  simp only [F0, ↓reduceIte]
+  unfold signOf
+  rfl
+
+/-- `arith_root` of finite bits of a value above 0 lies within `2 ^ -50` of the real root, times the root. Its bits
+are finite and below `2 ^ 64`. -/
+theorem root_bound (v : Nat) (hv : v < 2 ^ 64) (fv : binary64.finite v = true) (pos : 0 < binary64.value v) :
+    binary64.finite (Functions.root v) = true ∧ Functions.root v < 2 ^ 64 ∧
+      |(binary64.value (Functions.root v) : ℝ) - Real.sqrt (binary64.value v)| ≤
+        (2 : ℝ) ^ (-50 : ℤ) * Real.sqrt (binary64.value v) := by
+  have hs := sign_of_pos v pos
+  obtain ⟨-, Flt, flt⟩ := decompose v hv
+  have F2 : binary64.field v ≠ 2047 := by
+    unfold Format.finite at fv
+    rw [Exact.fieldMax] at fv
+    simpa using fv
+  obtain ⟨zf, zv, -⟩ := Round.zero_facts false
+  have zbits : Functions.zero = binary64.zero false := rfl
+  have notLe : Functions.le v Functions.zero = false := by
+    unfold Functions.le Format.le
+    rw [zbits, Floor.lt_finite v _ fv zf, Round.eq_finite v _ fv zf, zv]
+    simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]
+    exact ⟨Rat.not_lt.mpr (Rat.le_of_lt pos), fun h => absurd h (Rat.ne_of_gt pos)⟩
+  have u50 : (2 : ℝ) ^ (-51 : ℤ) ≤ 2 ^ (-50 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  have Vpos : (0 : ℝ) < (binary64.value v : ℝ) := by exact_mod_cast pos
+  have s0 : 0 ≤ Real.sqrt (binary64.value v) := Real.sqrt_nonneg _
+  unfold Functions.root
+  rw [notLe, finite_field, fv, exponent_field]
+  simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_true]
+  by_cases F0 : binary64.field v = 0
+  · -- a subnormal value: scaled up by 2 ^ 54, its root scaled down by 2 ^ 27
+    rw [ite_eq_left (by omega)]
+    have sv := subnormal_value v F0
+    rw [hs] at sv
+    have fpos : 0 < binary64.fraction v := by
+      rcases Nat.eq_zero_or_pos (binary64.fraction v) with h | h
+      · rw [sv, h] at pos
+        simp at pos
+      · exact h
+    have L : (binary64.fraction v).log2 < 52 := (Nat.log2_lt (by omega)).mpr flt
+    obtain ⟨wf, wv, wb⟩ := Scale.mul_twoTo v 54 fv (by norm_num) (by norm_num) false (binary64.fraction v) (-1074)
+      (by omega) sv (by norm_num) (by omega)
+    generalize hw : Functions.mul v (Functions.twoTo 54) = w at wf wv wb ⊢
+    have wpos : 0 < binary64.value w := by
+      rw [wv]
+      exact Rat.mul_pos pos (pow2_pos 54)
+    have ws := sign_of_pos w wpos
+    obtain ⟨-, Fw, -⟩ := decompose w wb
+    have Fw2 : binary64.field w ≠ 2047 := by
+      unfold Format.finite at wf
+      rw [Exact.fieldMax] at wf
+      simpa using wf
+    have Fw0 : binary64.field w ≠ 0 := by
+      intro h
+      have wsv := subnormal_value w h
+      rw [ws] at wsv
+      have fl : binary64.fraction w < 2 ^ 52 := (decompose w wb).2.2
+      have big : pow2 (-1020) ≤ binary64.value w := by
+        rw [wv, sv]
+        simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul]
+        rw [Rat.mul_assoc, ← pow2_add]
+        have : (1 : Rat) ≤ (binary64.fraction v : Rat) := by exact_mod_cast fpos
+        have := Rat.mul_le_mul_of_nonneg_right this (Rat.le_of_lt (pow2_pos (-1074 + 54)))
+        rw [Rat.one_mul] at this
+        exact this
+      have small : binary64.value w < pow2 (-1022) := by
+        rw [wsv]
+        simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul]
+        have c : ((binary64.fraction w : Nat) : Rat) < ((2 ^ 52 : Nat) : Rat) := by exact_mod_cast fl
+        rw [← pow2_natCast 52] at c
+        have := Rat.mul_lt_mul_of_pos_right c (pow2_pos (-1074))
+        rw [← pow2_add] at this
+        exact this
+      have := pow2_le_pow2 (show (-1022 : Int) ≤ -1020 by decide)
+      exact absurd (Rat.le_trans this big) (Rat.not_le.mpr small)
+    obtain ⟨rf, -, rb⟩ := rootNormal_bound w wb ws Fw0 Fw2
+    generalize hr : Functions.rootNormal w = r at rf rb ⊢
+    -- the root of the scaled value is the root times 2 ^ 27
+    obtain ⟨Wlo, Whi⟩ := normal_range w wb ws Fw0 Fw2
+    obtain ⟨Slo, Shi⟩ := sqrt_range _ Wlo Whi
+    have wR : (binary64.value w : ℝ) = (binary64.value v : ℝ) * 2 ^ (54 : ℤ) := by
+      rw [wv]
+      push_cast
+      rw [pow2_real]
+    have root54 : Real.sqrt ((binary64.value v : ℝ) * 2 ^ (54 : ℤ)) =
+        Real.sqrt (binary64.value v) * 2 ^ (27 : ℤ) := by
+      rw [Real.sqrt_mul' _ (by positivity)]
+      congr 1
+      rw [show (2 : ℝ) ^ (54 : ℤ) = (2 ^ (27 : ℤ)) ^ 2 by rw [← zpow_natCast, ← zpow_mul]; norm_num]
+      exact Real.sqrt_sq (by positivity)
+    rw [wR, root54] at rb Slo Shi
+    -- the product with 2 ^ -27
+    obtain ⟨tf, -, tv, -⟩ := Scale.twoTo_facts (-27) (by norm_num) (by norm_num)
+    have xcast : ((binary64.value r * binary64.value (Functions.twoTo (-27)) : Rat) : ℝ) =
+        (binary64.value r : ℝ) * 2 ^ (-27 : ℤ) := by
+      rw [tv]
+      push_cast
+      rw [pow2_real]
+    have PT : (2 : ℝ) ^ (27 : ℤ) * 2 ^ (-27 : ℤ) = 1 := by
+      rw [← zpow_add₀ (by norm_num)]
+      norm_num
+    have E3 : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 / 2 * (2 ^ (-511 : ℤ) * 2 ^ (-27 : ℤ)) := by
+      rw [← zpow_add₀ (by norm_num)]
+      have : (2 : ℝ) ^ (-1022 : ℤ) ≤ 2 ^ (-539 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+      have e : (2 : ℝ) ^ (-511 + -27 : ℤ) = 2 ^ (-539 : ℤ) * 2 := by
+        rw [show (-511 + -27 : ℤ) = -539 + 1 by norm_num, zpow_add₀ (by norm_num), zpow_one]
+      rw [e]
+      linarith
+    have E4 : 2 * (2 ^ (512 : ℤ) * 2 ^ (-27 : ℤ)) ≤ (2 : ℝ) ^ (1023 : ℤ) := by
+      have e : (2 : ℝ) * (2 ^ (512 : ℤ) * 2 ^ (-27 : ℤ)) = 2 ^ (486 : ℤ) := by
+        rw [← zpow_add₀ (by norm_num), ← zpow_one_add₀ (by norm_num)]
+        norm_num
+      rw [e]
+      exact zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+    have u51 : (2 : ℝ) ^ (-51 : ℤ) = 1 / 2 ^ 51 := by norm_num
+    have u53 : (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 := by norm_num
+    have u50' : (2 : ℝ) ^ (-50 : ℤ) = 1 / 2 ^ 50 := by norm_num
+    have T0 : (0 : ℝ) < 2 ^ (-27 : ℤ) := by positivity
+    have spos : 0 < Real.sqrt (binary64.value v) := Real.sqrt_pos.mpr Vpos
+    generalize Real.sqrt (binary64.value v) = s at rb s0 spos Slo Shi ⊢
+    generalize hR : (binary64.value r : ℝ) = R at rb xcast
+    generalize (2 : ℝ) ^ (27 : ℤ) = P at rb Slo Shi PT
+    generalize (2 : ℝ) ^ (-27 : ℤ) = T at xcast PT E3 E4 T0
+    rw [u51] at rb
+    obtain ⟨b1, b2⟩ := abs_le.mp rb
+    -- the scaled root s * P times T is s
+    have sPT : s * P * T = s := by rw [mul_assoc, PT, mul_one]
+    have RT1 : (1 - 1 / 2 ^ 51) * (s * P * T) ≤ R * T := by
+      rw [← mul_assoc]
+      exact mul_le_mul_of_nonneg_right (by linarith) T0.le
+    have RT2 : R * T ≤ (1 + 1 / 2 ^ 51) * (s * P * T) := by
+      rw [← mul_assoc]
+      exact mul_le_mul_of_nonneg_right (by linarith) T0.le
+    have sl : 2 ^ (-511 : ℤ) * T ≤ s * P * T := mul_le_mul_of_nonneg_right Slo T0.le
+    have sh : s * P * T ≤ 2 ^ (512 : ℤ) * T := mul_le_mul_of_nonneg_right Shi T0.le
+    have xpos : 0 < R * T := by nlinarith
+    have xlo : (2 : ℝ) ^ (-1022 : ℤ) ≤
+        |((binary64.value r * binary64.value (Functions.twoTo (-27)) : Rat) : ℝ)| := by
+      rw [xcast, abs_of_pos xpos]
+      nlinarith
+    have xhi : |((binary64.value r * binary64.value (Functions.twoTo (-27)) : Rat) : ℝ)| ≤
+        (2 : ℝ) ^ (1023 : ℤ) := by
+      rw [xcast, abs_of_pos xpos]
+      have Y0 : 0 ≤ (2 : ℝ) ^ (512 : ℤ) * T := by positivity
+      calc R * T ≤ (1 + 1 / 2 ^ 51) * (s * P * T) := RT2
+        _ ≤ (1 + 1 / 2 ^ 51) * (2 ^ (512 : ℤ) * T) := mul_le_mul_of_nonneg_left sh (by norm_num)
+        _ ≤ 2 * (2 ^ (512 : ℤ) * T) := mul_le_mul_of_nonneg_right (by norm_num) Y0
+        _ ≤ 2 ^ (1023 : ℤ) := E4
+    obtain ⟨g1, g2⟩ := range_ok _ xlo xhi
+    obtain ⟨m1, m2, mf, mb⟩ := Relative.mul_rel r (Functions.twoTo (-27)) rf tf g1 g2
+    have hm := rel_real _ _ m1 m2
+    rw [xcast, abs_of_pos xpos, u53] at hm
+    obtain ⟨c1, c2⟩ := abs_le.mp hm
+    unfold Functions.mul
+    refine ⟨mf, mb, ?_⟩
+    rw [u50', abs_le]
+    constructor <;> nlinarith
+  · rw [ite_eq_right (by omega)]
+    obtain ⟨f, b, h⟩ := rootNormal_bound v hv hs F0 F2
+    exact ⟨f, b, le_trans h (mul_le_mul_of_nonneg_right u50 s0)⟩
 
 end Arith.RootBound

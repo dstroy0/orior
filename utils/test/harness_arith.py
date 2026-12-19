@@ -75,7 +75,7 @@ def cmd_prove(a):
     """theory/arith built, every proof closed, and no axiom of the theory's own."""
     built = subprocess.run(["lake", "build", "Arith"], cwd=THEORY)
     if built.returncode != 0:
-        print("arith prove: lake build failed")
+        print(f"arith prove: lake build failed with exit code {built.returncode:#x}")
         return 1
     places = open_proofs()
     for place in places:

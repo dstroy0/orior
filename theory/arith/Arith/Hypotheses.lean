@@ -564,6 +564,31 @@ theorem root_witness : 0 < 2 ^ 64 ∧ 2 ^ 64 - 1 < 2 ^ 64 := by decide
 /-- `loops_exact` takes a guess at or below `rootWholeMax`. `rootWholeMax` itself is one, and 0 is one. -/
 theorem guess_witness : rootWholeMax ≤ rootWholeMax ∧ 0 ≤ rootWholeMax := by decide
 
+/-- `normal_range` and `rootNormal_bound` take bits below `2 ^ 64` with a clear sign and an exponent field neither 0 nor
+2047. The bits of 1 meet them. -/
+theorem root_normal_witness : 0x3FF0000000000000 < 2 ^ 64 ∧ binary64.sign 0x3FF0000000000000 = false ∧
+    binary64.field 0x3FF0000000000000 ≠ 0 ∧ binary64.field 0x3FF0000000000000 ≠ 2047 := by
+  decide
+
+/-- `sqrt_range` takes a value from `2 ^ -1022` to below `2 ^ 1024`. `guess_near` takes a root and a guess above 0,
+with the square of the guess from `19 / 20` to `11 / 10` of the square of the root. The value 1, the root 1 and the
+guess 1 meet them. -/
+theorem root_range_witness : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 ∧ (1 : ℝ) < 2 ^ (1024 : ℤ) ∧ (0 : ℝ) < 1 ∧
+    19 / 20 * (1 : ℝ) ^ 2 ≤ 1 ^ 2 ∧ (1 : ℝ) ^ 2 ≤ 11 / 10 * 1 ^ 2 := by
+  refine ⟨zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num), ?_, by norm_num, by norm_num, by norm_num⟩
+  exact one_lt_zpow₀ (by norm_num) (by norm_num)
+
+/-- `root_bound` takes finite bits below `2 ^ 64` of a value above 0. `sign_of_pos` takes bits of a value above 0. The
+bits of 1 meet them. -/
+theorem root_bound_witness : one < 2 ^ 64 ∧ binary64.finite one = true ∧ 0 < binary64.value one := by
+  obtain ⟨f, -, v, b⟩ := one_facts
+  refine ⟨b, f, ?_⟩
+  rw [v]
+  decide
+
+/-- `subnormal_value` takes bits with an exponent field of 0. The bits of the least subnormal meet it. -/
+theorem subnormal_witness : binary64.field 1 = 0 := by decide
+
 /-- `rootWhole_unique` takes two whole roots of one value. At 24, 4 is a whole root. -/
 theorem unique_witness : 4 * 4 ≤ 24 ∧ 24 < (4 + 1) * (4 + 1) := by decide
 
