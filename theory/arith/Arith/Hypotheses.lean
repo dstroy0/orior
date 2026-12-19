@@ -3,15 +3,15 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.HypotBound
+import Arith.CbrtBound
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
-`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean` and `HypotBound.lean` holds under its
-hypotheses.
+`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean` and `CbrtBound.lean`
+holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -613,5 +613,30 @@ theorem hypot_witness :
   have l5 : (2 : ℝ) ^ (1 : ℤ) ≤ 2 ^ (1023 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
   rw [zpow_one] at l5
   exact ⟨f, l1, l2, l3, l4, le_trans l3 (by norm_num), l5, le_refl 0, by norm_num, by norm_num, by norm_num⟩
+
+/-- `exact_cube_step` and `newton_cube_real` take a cube root `c` above 0, a guess within `δ * c` of it with `δ` at
+most `1 / 16`, and five roundings. The root 1, the guess 1 and `δ = 0` meet them, with a square of 1, a quotient of 1,
+a double of 2, a sum of 3 and a third of 1. -/
+theorem cube_step_witness : (0 : ℝ) < 1 ∧ |(1 : ℝ) - 1| ≤ 0 * 1 ∧ (0 : ℝ) ≤ 1 / 16 ∧
+    |(1 : ℝ) - 1 * 1| ≤ |(1 : ℝ) * 1| * 2 ^ (-53 : ℤ) ∧
+    |(1 : ℝ) - 1 ^ 3 / 1| ≤ |(1 : ℝ) ^ 3 / 1| * 2 ^ (-53 : ℤ) ∧
+    |(2 : ℝ) - 2 * 1| ≤ |(2 : ℝ) * 1| * 2 ^ (-53 : ℤ) ∧
+    |(3 : ℝ) - (2 + 1)| ≤ |(2 : ℝ) + 1| * 2 ^ (-53 : ℤ) ∧
+    |(1 : ℝ) - 3 / 3| ≤ |(3 : ℝ) / 3| * 2 ^ (-53 : ℤ) := by
+  refine ⟨by norm_num, by norm_num, by norm_num, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    exact le_trans (by norm_num) (mul_nonneg (abs_nonneg _) (by positivity))
+
+/-- `div_real` takes finite bits and bits of a value other than 0, with a quotient from `2 ^ -1022` to `2 ^ 1023` in
+size. `step_cube_bits` takes finite bits of `c ^ 3` with `c` from `2 ^ -341` to `2 ^ 342`. The bits of 1 and the root
+1 meet them. -/
+theorem cube_bits_witness : binary64.finite one = true ∧ binary64.value one ≠ 0 ∧
+    (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value one : ℝ) / (binary64.value one : ℝ)| ∧
+    |(binary64.value one : ℝ) / (binary64.value one : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ) ∧
+    (binary64.value one : ℝ) = 1 ^ 3 ∧ (2 : ℝ) ^ (-341 : ℤ) ≤ 1 ∧ (1 : ℝ) ≤ 2 ^ (342 : ℤ) := by
+  obtain ⟨f, -, v, -⟩ := one_facts
+  rw [v, Rat.cast_one, div_one, abs_one]
+  exact ⟨f, by decide, zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num),
+    one_le_zpow₀ (by norm_num) (by norm_num), by norm_num, zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num),
+    one_le_zpow₀ (by norm_num) (by norm_num)⟩
 
 end Arith.Hypotheses
