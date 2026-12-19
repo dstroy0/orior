@@ -81,7 +81,7 @@ theorem mul_twoTo (v : Nat) (p : Int) (hfin : binary64.finite v = true) (low : -
 /-- `ldexp` by a power from -1022 to 1023 takes no step of its loops: it is one product with `twoTo`. -/
 theorem ldexp_near (v : Nat) (p : Int) (low : -1022 ≤ p) (high : p ≤ 1023) : ldexp v p = mul v (twoTo p) := by
   unfold Functions.ldexp
-  generalize p.natAbs / 1022 = k
+  generalize p.natAbs / 969 = k
   have up : ¬ (1023 < p) := by omega
   have down : ¬ (p < -1022) := by omega
   simp only [Functions.ldexpUp, Functions.ldexpDown, up, down, ↓reduceIte]

@@ -581,7 +581,7 @@ double arith_log2(double value)
 
 double arith_ldexp(double value, int power)
 {
-    // a step of at most 2^1023 up or 2^-1022 down holds a normal factor, which scales a double exactly
+    // a step up of 2^1023 holds a normal factor, which scales a double exactly
     double scaled = value;
     int left = power;
     while (left > 1023)
@@ -589,10 +589,12 @@ double arith_ldexp(double value, int power)
         scaled *= arith_value((embed_u64)(1023LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
         left -= 1023;
     }
+    // a step down of 2^-969 is 2^-1022 times 2^53. A step rounds only below 2^-1022, where the whole result lies below
+    // 2^-1075 and rounds to 0. Thus no result rounds twice
     while (left < -1022)
     {
-        scaled *= arith_value((embed_u64)(-1022LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
-        left += 1022;
+        scaled *= arith_value((embed_u64)(-969LL + ARITH_BIAS) << ARITH_MANTISSA_BITS);
+        left += 969;
     }
     // Explicit casts take the step, between -1022 and 1023, as the biased exponent of the factor
     return scaled * arith_value((embed_u64)((embed_i64)left + ARITH_BIAS) << ARITH_MANTISSA_BITS);

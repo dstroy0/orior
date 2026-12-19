@@ -341,7 +341,7 @@ def log2 (v : Nat) : Nat :=
     add (ofInt (power - 1)) (mul (log (mul m two)) log2E)
 
 /-- The loop of `arith_ldexp` that scales up by `2 ^ 1023` while the power left is past 1023, then down by
-`2 ^ -1022` while it is below -1022. The fuel bounds the steps. -/
+`2 ^ -969` while it is below -1022. The fuel bounds the steps. -/
 def ldexpUp : Nat → Nat → Int → Nat × Int
   | 0, scaled, left => (scaled, left)
   | fuel + 1, scaled, left =>
@@ -350,10 +350,10 @@ def ldexpUp : Nat → Nat → Int → Nat × Int
 def ldexpDown : Nat → Nat → Int → Nat × Int
   | 0, scaled, left => (scaled, left)
   | fuel + 1, scaled, left =>
-    if left < -1022 then ldexpDown fuel (mul scaled (twoTo (-1022))) (left + 1022) else (scaled, left)
+    if left < -1022 then ldexpDown fuel (mul scaled (twoTo (-969))) (left + 969) else (scaled, left)
 
 def ldexp (v : Nat) (power : Int) : Nat :=
-  let fuel := power.natAbs / 1022 + 1
+  let fuel := power.natAbs / 969 + 1
   let (up, left) := ldexpUp fuel v power
   let (down, left) := ldexpDown fuel up left
   mul down (twoTo left)

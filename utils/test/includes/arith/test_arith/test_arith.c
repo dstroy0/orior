@@ -11,7 +11,8 @@
 // and against their identity. The exponential and the logarithm as each other's inverse, and the power.
 //
 // The floor and the ceiling as integers, the whole root at each square, and the clamp. The cube root, the tangent and
-// the arc sine, two to a power and the logarithm of base ten. The logarithm and the root of a subnormal value
+// the arc sine, two to a power and the logarithm of base ten. The logarithm and the root of a subnormal value. The
+// scale of a value into the subnormal range, which rounds once
 #include "includes/arith/arith.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -287,4 +288,14 @@ void test_two_to_a_power_and_the_logarithm_of_base_ten(void)
     TEST_ASSERT_TRUE(arith_log10(0.0) < -1.0e308);
     TEST_ASSERT_FLOAT_WITHIN(1e-6F, 0.6931472F, arith_log_f32(2.0F));
     TEST_ASSERT_FLOAT_WITHIN(1e-6F, 3.0F, arith_log2_f32(8.0F));
+}
+
+void test_scale_into_the_subnormal_range_rounds_once(void)
+{
+    // (2^52 + 5) * 2^-54 times 2^-1023 is 2^49 + 0.625 units of 2^-1074, and rounds up to 2^49 + 1 units. A step of
+    // 2^-1022 must not come first: it rounds to 2^50 + 1 units, and the last product takes that tie down to 2^49
+    TEST_ASSERT_EQUAL_UINT64(0x0002000000000001ULL, arith_bits(arith_ldexp(arith_value(0x3FD0000000000005ULL), -1023)));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, arith_bits(arith_ldexp(1.0, -1074)));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, arith_bits(arith_ldexp(1.0, -1076)));
+    TEST_ASSERT_EQUAL_UINT64(0x7FE0000000000000ULL, arith_bits(arith_ldexp(0.5, 1024)));
 }
