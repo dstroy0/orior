@@ -7,14 +7,15 @@ import ExactTypes.Karatsuba
 import ExactTypes.Multiply
 import ExactTypes.Fermat
 import ExactTypes.Fourier
+import ExactTypes.Transform
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
-`Multiply.lean`, `Fermat.lean` and `Fourier.lean` holds under its hypotheses. This file gives witnesses: values where
-all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no value meets its
-hypotheses.
+`Multiply.lean`, `Fermat.lean`, `Fourier.lean` and `Transform.lean` holds under its hypotheses. This file gives
+witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no
+value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -23,7 +24,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 namespace ExactTypes.Hypotheses
 
 open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba ExactTypes.Multiply
-  ExactTypes.Fermat ExactTypes.Fourier
+  ExactTypes.Fermat ExactTypes.Fourier ExactTypes.Transform
 
 /-! ## The population count -/
 
@@ -196,11 +197,12 @@ theorem inj_witness : [1#32, 2#32].length = [1#32, 2#32].length ∧ value [1#32,
 
 /-! ## The product of two integers -/
 
-/-- `rungs_gives`, `multiply_meets` and `multiply_transform_sound` take a transform that meets `Gives`. A transform that
-never meets its workspace meets it, and so does long multiplication in the place of the transform. Long
-multiplication also always gives the product, as `rungs_some` and `multiply_transform_sound` take. -/
+/-- `rungs_gives`, `multiply_meets` and `multiply_transform_sound` take a transform that meets `Gives` below a bound
+of `2 ^ 64` or less. A transform that never meets its workspace meets it, and so does long multiplication in the place
+of the transform. Long multiplication also always gives the product, as `rungs_some` and `multiply_transform_sound`
+take. -/
 theorem transform_witness :
-    Gives (fun _ _ => none) ∧ Gives (fun left right => some (longProduct left right)) ∧
+    Gives (2 ^ 64) (fun _ _ => none) ∧ Gives (2 ^ 64) (fun left right => some (longProduct left right)) ∧
       ∀ left right : List (BitVec 32),
         ((fun left right => some (longProduct left right)) left right : Option (List (BitVec 32))).isSome := by
   refine ⟨?_, ?_, fun _ _ => rfl⟩
@@ -216,8 +218,8 @@ theorem used_bounds_witness : [5#32, 0#32].length = 2 ∧ 0 < value [5#32, 0#32]
 /-- `sign_product`, `fits_of_lt` and `not_fits` take a sign of -1 or 1, and a magnitude below or at least `p`. -/
 theorem sign_witness_product : ((1 : Int) = -1 ∨ (1 : Int) = 1) ∧ 3 < 4 ∧ 4 ≤ 5 := by decide
 
-/-- `multiply_spec`, `multiply_meets` and `multiply_transform_sound` take a width with one limb more below `2 ^ 64`,
-and two `valid` integers. 5 and -3 at a width of 2 limbs meet them. -/
+/-- `multiply_meets` and `multiply_transform_sound` take a width with one limb more below `2 ^ 64`. They and
+`multiply_spec` take two `valid` integers. 5 and -3 at a width of 2 limbs meet them. -/
 theorem multiply_witness : 2 + 1 < 2 ^ 64 ∧ (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
   ⟨by decide, (fromI64_spec 2 _ width_witness).1, (fromI64_spec 2 _ width_witness).1⟩
 
@@ -289,5 +291,183 @@ theorem fourier_witness :
         0 :=
   ⟨fun _ => ring_witness.2.1, by decide, by decide, by decide,
     (stages_spec 1 16 2 0 (Nat.le_refl 1) (by decide) _ (fun _ => ring_witness.2.1) 0 (by decide)).2⟩
+
+
+/-! ## The product by the Fermat transform -/
+
+/-- `hits` takes a count above 0, a sum below twice the count and an index below the count. 5 and 1 at a count of 4
+meet it. -/
+theorem hits_witness : 0 < 4 ∧ 5 < 2 * 4 ∧ 1 < 4 := by decide
+
+/-- `cyclic` takes a depth of 1 or more, a root with `r * 2 ^ d = 2 * n` and an index below `2 ^ d`. `wrap` and
+`negacyclic` take a weight with `e * D = n` and an index below `D`. At 1 limb, the root 16 at a depth of 2, and the
+weight 8 in 4 parts meet them. -/
+theorem cyclic_witness : 1 ≤ 2 ∧ 16 * 2 ^ 2 = 2 * (32 * 1) ∧ 1 < 2 ^ 2 ∧ 8 * 4 = 32 * 1 ∧ 1 < 4 := by decide
+
+/-- `dvd_small` takes a modulus above 0 that divides a value inside it. `same_small` takes an element at or below
+`2 ^ n` and a value from 0 up to `2 ^ n` that is the same. 0 in 5, and 5 at 1 limb, meet them. -/
+theorem small_witness :
+    (0 : Int) < 5 ∧ (5 : Int) ∣ 0 ∧ -(5 : Int) < 0 ∧ (0 : Int) < 5 ∧ 5 ≤ 2 ^ (32 * 1) ∧ (0 : Int) ≤ 5 ∧
+      (5 : Int) ≤ ((2 ^ (32 * 1) : Nat) : Int) ∧ Same 1 ((5 : Nat) : Int) 5 :=
+  ⟨by decide, Int.dvd_zero 5, by decide, by decide, by decide, by decide, by decide, same_refl 1 5⟩
+
+/-- `belowZero_iff` and `magnitude` take an element of a ring of 1 limb or more. `magnitude` also takes a value that is
+the same and is inside `2 ^ (32 * inner - 2)`. The element 5 at 1 limb and the value 5 meet them. -/
+theorem magnitude_witness :
+    1 ≤ 1 ∧ InRing 1 [5#32, 0#32] ∧ Same 1 (value [5#32, 0#32]) 5 ∧ -((2 ^ (32 * 1 - 2) : Nat) : Int) < 5 ∧
+      (5 : Int) < ((2 ^ (32 * 1 - 2) : Nat) : Int) :=
+  ⟨Nat.le_refl 1, ring_witness.2.1, same_of_eq' 1 _ _ (by decide), by decide, by decide⟩
+
+/-- `addAt_value` takes an added array that ends inside the sum, with a total that fits. 5 at limb 1 of three zeros
+meets it. -/
+theorem addAt_witness :
+    1 + [5#32].length ≤ [0#32, 0#32, 0#32].length ∧
+      value [0#32, 0#32, 0#32] + value [5#32] * 2 ^ (32 * 1) < 2 ^ (32 * [0#32, 0#32, 0#32].length) := by decide
+
+/-- `foldRun_spec` takes a ring of 1 limb or more, fuel for each limb and an element of the ring. Three limbs, fuel of
+3 and the element 0 at 1 limb meet it. -/
+theorem foldRun_witness : 1 ≤ 1 ∧ [5#32, 7#32, 9#32].length ≤ 3 ∧ InRing 1 [0#32, 0#32] :=
+  ⟨Nat.le_refl 1, by decide, ⟨rfl, by decide⟩⟩
+
+/-- `round_up` takes a step above 0, and `pow_dvd_of_le` takes two powers of 2 in order. 32, `2 ^ 1` and `2 ^ 3` meet
+them. `ceilLog_bound` takes a power of 2 below twice the value. `2 ^ 0` and 1 meet it. -/
+theorem round_witness : 0 < 32 ∧ 2 ^ 1 ≤ 2 ^ 3 ∧ 2 ^ 0 < 2 * 1 := by decide
+
+/-- `weigh_spec` takes an inner ring of 1 limb or more, a piece at or below it and a piece inside the element. Piece 1
+of 1 limb of `[5, 7, 0]` in a ring of 2 limbs meets it. -/
+theorem weigh_witness : 1 ≤ 2 ∧ 1 ≤ 2 ∧ (1 + 1) * 1 ≤ [5#32, 7#32, 0#32].length := by decide
+
+/-- `total_bound` takes terms inside `M`. `term_bound` takes a factor from 0 below `X` and a factor inside `X`.
+`nega_bound` takes pieces from 0 below `X`, and `geometric` takes a base of 2 or more. The terms 1 inside 1, the
+factors 2 and -3 inside 4, the pieces 2 below 4 and the base 2 meet them. -/
+theorem bound_witness :
+    (∀ m, m < 3 → -(1 : Int) ≤ (fun _ => (1 : Int)) m ∧ (fun _ => (1 : Int)) m ≤ 1) ∧
+      (0 : Int) ≤ 2 ∧ (2 : Int) < 4 ∧ -(4 : Int) < -3 ∧ (-3 : Int) < 4 ∧
+      (∀ m : Nat, 0 ≤ (fun _ => (2 : Int)) m ∧ (fun _ => (2 : Int)) m < 4) ∧ 2 ≤ 2 :=
+  ⟨fun _ _ => by simp, by decide, by decide, by decide, by decide, fun _ => by simp, by decide⟩
+
+/-- `same_mul_both` takes two pairs that are the same. 5 and 5, and 7 and 7, meet it. -/
+theorem both_witness : Same 1 5 5 ∧ Same 1 7 7 := ⟨same_refl 1 5, same_refl 1 7⟩
+
+/-- `fold_term`, `coefficient_spec` and `forward_in` take an inner ring of 1 limb or more, a depth of 1 or more and a
+step with `n = 2 ^ depth * w`. They take elements of the ring and pieces that are the same as the weighed elements.
+They also take products that are the same as the products of the forward transforms. At 1 limb, a depth of 1 and a
+step of 16, elements of 0 meet them, with pieces of 0 and the index 1. -/
+theorem coefficient_witness :
+    1 ≤ 1 ∧ 1 ≤ 1 ∧ 32 * 1 = 2 ^ 1 * 16 ∧ (∀ i : Nat, InRing 1 ((fun _ => [0#32, 0#32]) i)) ∧
+      (∀ i, i < 2 ^ 1 → Same 1 (num (fun _ => [0#32, 0#32]) i)
+        (num (fourier 1 (2 * 16) 1 (fun _ => [0#32, 0#32])) i * num (fourier 1 (2 * 16) 1 (fun _ => [0#32, 0#32])) i)) ∧
+      (∀ m, m < 2 ^ 1 → Same 1 (num (fun _ => [0#32, 0#32]) m) ((fun _ => (0 : Int)) m * pw (m * 16))) ∧
+      1 < 2 ^ 1 := by
+  have zin : ∀ i : Nat, InRing 1 ((fun _ => [0#32, 0#32]) i) := fun _ => ringZero_in 1
+  have z0 : ∀ i, num (fun _ => [0#32, 0#32]) i = 0 := fun _ => rfl
+  refine ⟨Nat.le_refl 1, Nat.le_refl 1, by decide, zin, fun i hi => ?_, fun m _ => ?_, by decide⟩
+  · have f := (fourier_spec 1 (2 * 16) 1 0 (Nat.le_refl 1) (by decide) _ zin).2 i hi
+    rw [total_zero _ _ (fun k _ => by simp only [z0, Int.zero_mul])] at f
+    have p := same_mul_both 1 _ _ _ _ f f
+    rw [Int.mul_zero] at p
+    rw [z0]
+    exact same_symm _ _ _ p
+  · rw [z0, Int.zero_mul]
+    exact same_refl 1 0
+
+/-- `spread_spec` takes a ring of 1 limb or more, pieces of 1 limb or more, and coefficients in the ring that are the
+same as values inside `2 ^ (32 * inner - 2)`. It also takes room for each coefficient and a sum that fits. One
+coefficient 5 at 1 limb, pieces of 1 limb and sums of 3 limbs meet it. -/
+theorem spread_witness :
+    1 ≤ 1 ∧ 1 ≤ 1 ∧
+      (∀ i, i < 1 → InRing 1 ((fun _ => [5#32, 0#32]) i) ∧ Same 1 (value ((fun _ => [5#32, 0#32]) i)) 5 ∧
+        -((2 ^ (32 * 1 - 2) : Nat) : Int) < 5 ∧ (5 : Int) < ((2 ^ (32 * 1 - 2) : Nat) : Int)) ∧
+      (∀ i, i < 1 → i * 1 + (1 + 1) ≤ 3) ∧ 2 ^ (32 * 1 - 2) * (2 ^ (32 * 1)) ^ 1 ≤ 2 ^ (32 * 3) :=
+  ⟨Nat.le_refl 1, Nat.le_refl 1,
+    fun _ _ => ⟨ring_witness.2.1, magnitude_witness.2.2.1, magnitude_witness.2.2.2⟩,
+    fun i hi => by omega, by decide⟩
+
+/-- With all its products, `allSome` holds. -/
+theorem allSome_of (points : Nat → Option (List (BitVec 32))) (h : ∀ i, (points i).isSome = true) :
+    ∀ n, allSome points n = true
+  | 0 => rfl
+  | n + 1 => by simp only [allSome, allSome_of points h n, h n, Bool.and_self]
+
+/-- `ringStep` with a depth below 2, a pool that meets its blocks and a base that always gives a product, gives an
+element. -/
+theorem step_some (mult : Nat → List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32)))
+    (base : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) (depthOf : Nat → Nat)
+    (met : Nat → Bool) (limbs : Nat) (left right : List (BitVec 32)) (hd : depthOf limbs < 2) (hm : met limbs = true)
+    (hb : ∀ l r, (base l r).isSome = true) : (ringStep mult base depthOf met limbs left right).isSome = true := by
+  unfold ringStep
+  by_cases t : left.getD limbs 0 ≠ 0 ∨ right.getD limbs 0 ≠ 0
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true t)]
+    split <;> rfl
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false t), ite_eq_left_of_eq_true _ _ (eq_true hd),
+      ite_eq_left_of_eq_true _ _ (eq_true hm)]
+    have e := hb (left.take limbs) (right.take limbs)
+    cases hp : base (left.take limbs) (right.take limbs) with
+    | none => rw [hp] at e; cases e
+    | some product => rfl
+
+/-- `allSome_spec` takes products that all exist. Two products of `[0]` meet it. `top_cases` takes an element of the
+ring, and the element 5 at 1 limb meets it. -/
+theorem allSome_witness : allSome (fun _ => some [0#32]) 2 = true ∧ InRing 1 [5#32, 0#32] :=
+  ⟨rfl, ring_witness.2.1⟩
+
+/-- `pieces_value` takes pieces that tile the limbs, `limbs + 1` limbs and a value below `2 ^ (32 * limbs)`. `[5, 7,
+0]` in 2 pieces of 1 limb meets it. `coefficient_small` takes an inner ring that holds two pieces, the depth and 2
+bits. Pieces of 1 limb at a depth of 1 in 3 limbs meet it. -/
+theorem pieces_witness :
+    2 * 1 = 2 ∧ [5#32, 7#32, 0#32].length = 2 + 1 ∧ value [5#32, 7#32, 0#32] < 2 ^ (32 * 2) ∧
+      2 * (32 * 1) + 1 + 2 ≤ 32 * 3 := by decide
+
+/-- The ring product of the recursion one level deep at depth 0 below 65 limbs. -/
+theorem depth_small (n : Nat) (hn : n ≤ 64) : fermatDepth n = 0 := by
+  unfold fermatDepth
+  rw [fermatCost]
+  simp only [hn, ↓reduceIte]
+
+/-- `transformCore_spec` and `transformRun_spec` take a ring product that gives the product, and parts that divide the
+limbs. They take an inner ring that holds two pieces, elements below `2 ^ n`, and a transform that gives an element.
+The ring product one level deep, 2 limbs at a depth of 1 with an inner ring of 3 limbs, and 5 on each side meet
+them. `transformRun` has the inner ring of 3 limbs. -/
+theorem core_witness :
+    RingGives (ringMultiply (ladder 4 2 true) fermatDepth (fun _ _ => true) 1) ∧ 1 ≤ 2 ∧ 1 ≤ 1 ∧ 2 % 2 ^ 1 = 0 ∧
+      32 * 3 = 2 ^ 1 * 48 ∧ 2 * (32 * (2 / 2 ^ 1)) + 1 + 2 ≤ 32 * 3 ∧ 2 * 3 < 2 ^ 64 ∧
+      2 * (innerBitsOf 64 (2 / 2 ^ 1 * 32) 1 / 32) < 2 ^ 64 ∧ InRing 2 [5#32, 0#32, 0#32] ∧
+      value [5#32, 0#32, 0#32] < 2 ^ (32 * 2) ∧
+      (transformCore (ringMultiply (ladder 4 2 true) fermatDepth (fun _ _ => true) 1) true 2 1 3 48 (2 * 48)
+        (2 * (32 * 3)) [5#32, 0#32, 0#32] [5#32, 0#32, 0#32]).isSome = true ∧
+      transformRun (ringMultiply (ladder 4 2 true) fermatDepth (fun _ _ => true) 1) true 2 1 [5#32, 0#32, 0#32]
+          [5#32, 0#32, 0#32] =
+        transformCore (ringMultiply (ladder 4 2 true) fermatDepth (fun _ _ => true) 1) true 2 1 3 48 (2 * 48)
+          (2 * (32 * 3)) [5#32, 0#32, 0#32] [5#32, 0#32, 0#32] := by
+  have pt : ∀ a b, (ringMultiply (ladder 4 2 true) fermatDepth (fun _ _ => true) 1 3 a b).isSome = true :=
+    fun a b => step_some _ _ _ _ 3 a b (by rw [depth_small 3 (by decide)]; decide) rfl (fun _ _ => rfl)
+  refine ⟨ringMultiply_gives _ (ladder_gives (2 ^ 64) (Nat.le_refl _) 4 (by decide) 2 true) fermatDepth
+    fermatDepth_splits _ 1, by decide, by decide, by decide, by decide, by decide, by decide, by decide,
+    ⟨rfl, by decide⟩, by decide, ?_, rfl⟩
+  unfold transformCore
+  have all : allSome (points (ringMultiply (ladder 4 2 true) fermatDepth (fun _ _ => true) 1) 3 (2 * 48) 1
+      (2 / 2 ^ 1) 48 [5#32, 0#32, 0#32] [5#32, 0#32, 0#32]) (2 ^ 1) = true :=
+    allSome_of _ (fun _ => pt _ _) _
+  rw [all]
+  rfl
+
+/-- `depthLoop_inv` takes a first trial of 2 or more and a best below `2 ^ 64` at depth 0. `top_cost` takes a cost
+below all ones. The trial 2, the best 0 and a test that holds meet them. -/
+theorem depth_witness :
+    2 ≤ 2 ∧ (0, 0).1 < 2 ^ 64 ∧ ((0, 0) : Nat × Nat).2 = 0 ∧
+      (if _ : True then (0 : Nat) else 2 ^ 64 - 1) < 2 ^ 64 - 1 := by decide
+
+/-- `productLimbs_bounds` takes fewer than `2 ^ 56` used limbs, and 5 meets it. `gives_mono` takes a rung that gives
+below a bound at or above the low bound. `transform_gives` takes a threshold of 4 or more. `limbs_product` below
+`2 ^ 64` and 4 meet them. -/
+theorem product_bound_witness :
+    5 < 2 ^ 56 ∧ Gives (2 ^ 64) (ladder 4 2 true) ∧ 2 ^ 56 ≤ 2 ^ 64 ∧ 4 ≤ 4 :=
+  ⟨by decide, ladder_gives (2 ^ 64) (Nat.le_refl _) 4 (by decide) 2 true, by decide, by decide⟩
+
+/-- `multiply_meets_transform` takes a width that keeps the sides below `2 ^ 56` limbs, a threshold of 4 or more and
+two `valid` integers. 5 and -3 at a width of 2 limbs meet it. -/
+theorem multiply_transform_witness :
+    2 + 2 ≤ 2 ^ 56 ∧ 4 ≤ 4 ∧ (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
+  ⟨by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
 
 end ExactTypes.Hypotheses

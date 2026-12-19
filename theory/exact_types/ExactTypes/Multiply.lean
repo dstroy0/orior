@@ -24,9 +24,9 @@ namespace ExactTypes.Multiply
 open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba
 
 /-- A rung gives the product of two magnitudes in as many limbs as the two sides have, or `none` where it cannot take
-its workspace. -/
-def Gives (rung : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) : Prop :=
-  ∀ left right product, left.length + right.length < 2 ^ 64 → rung left right = some product →
+its workspace. The two sides have fewer than `bound` limbs together. -/
+def Gives (bound : Nat) (rung : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) : Prop :=
+  ∀ left right product, left.length + right.length < bound → rung left right = some product →
     product.length = left.length + right.length ∧ value product = value left * value right
 
 /-- `limbs_product`: the product of `limbs_product_in`, or `none` where the pool cannot meet its workspace. -/
@@ -34,13 +34,13 @@ def ladder (threshold fuel : Nat) (met : Bool) (left right : List (BitVec 32)) :
   if met = true then some (productIn threshold fuel left right) else none
 
 /-- With a threshold of 4 or more, `limbs_product` gives each product. -/
-theorem ladder_gives (threshold : Nat) (h4 : 4 ≤ threshold) (fuel : Nat) (met : Bool) :
-    Gives (ladder threshold fuel met) := by
+theorem ladder_gives (bound : Nat) (hb : bound ≤ 2 ^ 64) (threshold : Nat) (h4 : 4 ≤ threshold) (fuel : Nat)
+    (met : Bool) : Gives bound (ladder threshold fuel met) := by
   intro left right product hs h
   unfold ladder at h
   split at h
   · cases h
-    exact productIn_value threshold h4 fuel left right hs
+    exact productIn_value threshold h4 fuel left right (by omega)
   · cases h
 
 /-- The rungs of `exact_multiply_by`. The transform comes first where the caller asks for it alone, or where the
@@ -55,9 +55,10 @@ def rungs (transformOnly : Bool) (transformLimbs : Nat)
   | none => if transformOnly = true then none else some ((ladder left right).getD (longProduct left right))
 
 /-- With a transform and a ladder that give each product, the rungs give each product. -/
-theorem rungs_gives (transformOnly : Bool) (transformLimbs : Nat)
+theorem rungs_gives (bound : Nat) (hb : bound ≤ 2 ^ 64) (transformOnly : Bool) (transformLimbs : Nat)
     (transform ladder : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32)))
-    (ht : Gives transform) (hl : Gives ladder) : Gives (rungs transformOnly transformLimbs transform ladder) := by
+    (ht : Gives bound transform) (hl : Gives bound ladder) :
+    Gives bound (rungs transformOnly transformLimbs transform ladder) := by
   intro left right product hs h
   unfold rungs at h
   generalize hf : (if transformOnly = true ∨ transformLimbs ≤ min left.length right.length then transform left right
@@ -183,9 +184,10 @@ def multiplyBy (width : Nat) (wideMet : Bool)
           (if left.sign = right.sign then 1 else -1))
 
 /-- `exact_multiply_by` is `Sound`. Where the pool meets the work block and the rung gives each product, it meets the
-contract with the product of the two integers. -/
-theorem multiply_spec (width : Nat) (hw : width + 1 < 2 ^ 64) (wideMet : Bool)
-    (rung : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) (hg : Gives rung)
+contract with the product of the two integers. The rung gives the products of sides of `width + 1` limbs together
+or fewer. -/
+theorem multiply_spec (width : Nat) (wideMet : Bool)
+    (rung : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) (hg : Gives (width + 2) rung)
     (x y result : Exact) (hx : x.valid width) (hy : y.valid width) :
     Sound width (x.int * y.int) result (multiplyBy width wideMet rung x y result) ∧
       (wideMet = true → (∀ left right, (rung left right).isSome) →
@@ -241,7 +243,7 @@ theorem multiply_spec (width : Nat) (hw : width + 1 < 2 ^ 64) (wideMet : Bool)
     have := all (x.limb.take (usedAt x.limb width)) (y.limb.take (usedAt y.limb width))
     simp [hr] at this
   | some wide =>
-    obtain ⟨wl, wv⟩ := hgx wide (by rw [uxl, uyl, two_64] at *; omega) hr
+    obtain ⟨wl, wv⟩ := hgx wide (by rw [uxl, uyl]; omega) hr
     rw [uxl, uyl] at wl
     rw [uxv, uyv] at wv
     simp only []
@@ -289,10 +291,10 @@ theorem multiply_spec (width : Nat) (hw : width + 1 < 2 ^ 64) (wideMet : Bool)
 
 /-- `orior_exact_multiply`: the transform from `transformLimbs` limbs on the shorter side, then `limbs_product`, then
 long multiplication. Where the pool meets the work block, the call meets the contract with the product. It is
-`Sound` in each case. -/
+`Sound` in each case. The transform gives the products of sides of `width + 1` limbs together or fewer. -/
 theorem multiply_meets (width : Nat) (hw : width + 1 < 2 ^ 64) (wideMet : Bool) (transformLimbs threshold fuel : Nat)
     (h4 : 4 ≤ threshold) (ladderMet : Bool)
-    (transform : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) (ht : Gives transform)
+    (transform : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) (ht : Gives (width + 2) transform)
     (x y result : Exact) (hx : x.valid width) (hy : y.valid width) :
     Sound width (x.int * y.int) result
         (multiplyBy width wideMet (rungs false transformLimbs transform (ladder threshold fuel ladderMet))
@@ -300,20 +302,24 @@ theorem multiply_meets (width : Nat) (hw : width + 1 < 2 ^ 64) (wideMet : Bool) 
       (wideMet = true → Meets width (x.int * y.int) result
         (multiplyBy width wideMet (rungs false transformLimbs transform (ladder threshold fuel ladderMet))
           x y result)) :=
-  have s := multiply_spec width hw wideMet _
-    (rungs_gives false transformLimbs transform _ ht (ladder_gives threshold h4 fuel ladderMet)) x y result hx hy
+  have s := multiply_spec width wideMet _
+    (rungs_gives (width + 2) (by omega) false transformLimbs transform _ ht
+      (ladder_gives (width + 2) (by omega) threshold h4 fuel ladderMet)) x y result hx hy
   ⟨s.1, fun w => s.2 w (rungs_some false transformLimbs transform _ (Or.inl rfl))⟩
 
 /-- `orior_exact_multiply_transform`: the transform alone. The call is `Sound`. Where the pool meets the work block
-and the transform always meets its workspace, it meets the contract with the product. -/
+and the transform always meets its workspace, it meets the contract with the product. The transform and the ladder
+give the products of sides of `width + 1` limbs together or fewer. -/
 theorem multiply_transform_sound (width : Nat) (hw : width + 1 < 2 ^ 64) (wideMet : Bool) (transformLimbs : Nat)
-    (transform ladder : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32))) (ht : Gives transform)
-    (hl : Gives ladder) (x y result : Exact) (hx : x.valid width) (hy : y.valid width) :
+    (transform ladder : List (BitVec 32) → List (BitVec 32) → Option (List (BitVec 32)))
+    (ht : Gives (width + 2) transform) (hl : Gives (width + 2) ladder) (x y result : Exact) (hx : x.valid width)
+    (hy : y.valid width) :
     Sound width (x.int * y.int) result
         (multiplyBy width wideMet (rungs true transformLimbs transform ladder) x y result) ∧
       (wideMet = true → (∀ left right, (transform left right).isSome) → Meets width (x.int * y.int) result
         (multiplyBy width wideMet (rungs true transformLimbs transform ladder) x y result)) :=
-  have s := multiply_spec width hw wideMet _ (rungs_gives true transformLimbs transform ladder ht hl) x y result hx hy
+  have s := multiply_spec width wideMet _
+    (rungs_gives (width + 2) (by omega) true transformLimbs transform ladder ht hl) x y result hx hy
   ⟨s.1, fun w all => s.2 w (rungs_some true transformLimbs transform ladder (Or.inr all))⟩
 
 end ExactTypes.Multiply
