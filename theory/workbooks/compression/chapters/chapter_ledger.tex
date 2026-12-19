@@ -5515,3 +5515,115 @@ decode & 428,180,557 & 428,201,820 & 428,190,372 \\
 }
 
 Status: measured.
+
+\section{\texorpdfstring{The sieve over the least of four forms (host)}{The sieve over the least of four forms (host)}}
+
+arto -N ran on the build of 2bfa2db14, with the readers of the sites. Each crystal of the sieve now takes the least of the words' four forms. They are the tower's code, the flat code, the byte coder and the raw bytes. The same 71 sets ran as under the readers of the sites, one at a time on the Pi. Each restore gives every sample back, and each run exits 0.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1348\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1729\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1774\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1711\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1756\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1682\linewidth-2\tabcolsep\relax}}
+\toprule
+sets & start, sites & start, four forms & end, sites & end, four forms & end, change \\
+\midrule
+\endhead
+40 camera raws & 458,060,420 & 440,796,376 & 384,911,021 & 384,853,376 & -57,645 \\
+31 earlier sets & 729,060,766 & 707,948,467 & 705,771,226 & 688,461,150 & -17,310,076 \\
+\bottomrule
+\end{longtable}
+}
+
+On the camera raws the four forms cut the start by 17,264,044 bytes, but the end moves by 57,645 alone. The ranks at each site already took what the other forms take. On the earlier sets the gain of the forms passes through the sieve. No earlier set grows. 12 sets end lower, and 19 end the same.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2246\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1946\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1958\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1912\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1938\linewidth-2\tabcolsep\relax}}
+\toprule
+set & end, sites & end, four forms & change & kept, four forms \\
+\midrule
+\endhead
+hst\_\allowbreak{}acs & 56,408,070 & 48,503,529 & -7,904,541 & the ranks at each site \\
+adv\_\allowbreak{}tile & 5,116,740 & 220,370 & -4,896,370 & the ranks at each site \\
+adv\_\allowbreak{}palette & 5,063,195 & 1,376,090 & -3,687,105 & none \\
+adv\_\allowbreak{}labels & 528,123 & 114,801 & -413,322 & the ranks of the values \\
+adv\_\allowbreak{}noise16 & 8,581,987 & 8,388,766 & -193,221 & none \\
+adv\_\allowbreak{}noise12 & 6,479,659 & 6,306,738 & -172,921 & none \\
+sdss\_\allowbreak{}cube & 3,856,124 & 3,823,175 & -32,949 & the level of each frame \\
+adv\_\allowbreak{}mask & 20,998 & 14,225 & -6,773 & none \\
+adv\_\allowbreak{}impulse & 1,108,169 & 1,105,612 & -2,557 & the clipped samples \\
+adv\_\allowbreak{}stripes & 4,656 & 4,442 & -214 & the row bands \\
+adv\_\allowbreak{}checker & 435 & 381 & -54 & the ranks at each site \\
+adv\_\allowbreak{}constant & 241 & 192 & -49 & the common step \\
+\bottomrule
+\end{longtable}
+}
+
+On adv\_\allowbreak{}palette the ranks of the values no longer pay. The start in its least form takes 1,376,090 bytes, and the ranks with their rest take 1,379,502. On sdss\_\allowbreak{}cube the ranks of the values pay no more after the level of each frame.
+
+Three camera raws change. On the HUAWEI VOG-L29 the term of the step with its remainders falls from 181,954 bytes to 96,189. The term's own crystal takes its least form too. The set ends 85,765 bytes lower. Two sets grow, by a fault of the first pass:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1511\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2088\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2178\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1699\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2525\linewidth-2\tabcolsep\relax}}
+\toprule
+set & end, sites & end, four forms & change & lost \\
+\midrule
+\endhead
+FIMI X8SE & 5,547,321 & 5,551,695 & +4,374 & the row bands after the ranks at each site \\
+Leica M8 & 5,075,233 & 5,098,979 & +23,746 & the row bands after the ranks at each site \\
+\bottomrule
+\end{longtable}
+}
+
+Under the readers of the sites, the row bands paid alone on both sets and then paid after the ranks. Under the four forms the start falls below the row bands' sum alone. The first pass then leaves them out of the order, and the second pass never offers them. hst\_\allowbreak{}acs shows the same gate. Its level of each frame paid after the ranks at each site under the sites. Alone under the four forms it sums to 57,007,079 bytes against a start of 56,552,615. The next entry tests the sieve without the gate.
+
+The cost. Each price codes every form of the set, and the byte form is the slowest of them.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1719\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1848\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1915\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2233\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2286\linewidth-2\tabcolsep\relax}}
+\toprule
+sets & ms, sites & ms, four forms & peak kB, sites & peak kB, four forms \\
+\midrule
+\endhead
+40 camera raws & 1,748,380 & 4,448,500 & 465,984 (QooCam) & 853,600 (QooCam) \\
+31 earlier sets & 3,473,480 & 9,292,040 & 1,922,864 (ccd\_\allowbreak{}flat) & 2,238,768 (ccd\_\allowbreak{}flat) \\
+\bottomrule
+\end{longtable}
+}
+
+The peak grows most where the byte form's blocks run side by side. adv\_\allowbreak{}swapped goes from 454,432 kB to 881,968 kB, and keck\_\allowbreak{}lris from 245,648 kB to 522,656 kB. A goal of -P could limit the sieve's prices to one form. No run here tested that.
+
+Status: measured. The reports lie in \textasciitilde{}/compress\_\allowbreak{}bench/sensors/run\_\allowbreak{}merged and \textasciitilde{}/compress\_\allowbreak{}bench/noise\_\allowbreak{}catalog/run\_\allowbreak{}merged31. merged\_\allowbreak{}compare.py in \textasciitilde{}/compress\_\allowbreak{}bench/sensors/tools gives each table.
+
+\section{\texorpdfstring{The efficacy of each formula in Lean (host)}{The efficacy of each formula in Lean (host)}}
+
+Each formula of the catalog now holds an efficacy in Lean beside its restore (NoiseCatalog/Efficacy.lean). An efficacy names a measure and the fields where the formula applies. It proves that the strip never raises the measure there. It also gives a witness where the measure falls. NoiseCatalog/Hypotheses.lean names the witnesses of all eleven formulas in one theorem, \texttt{efficacy\_\allowbreak{}witnessed}.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2776\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2572\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2093\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2560\linewidth-2\tabcolsep\relax}}
+\toprule
+formula & measure & hypothesis & witness \\
+\midrule
+\endhead
+the common step & the total of the rest & none & 100, 104, 108, 112: 424 to 6 \\
+the step with its remainders & the total of the rest & none & the mosaic 0, 4, 3, 7: 14 to 1 \\
+the ranks of the values & the total of the rest & none & 5, 9, 5: 19 to 1 \\
+the ranks at each site & the total of the rest & none & one value at each site: 27 to 0 \\
+the mean image & the total of the rest & \texttt{No\allowbreak{}Wrap} & two frames: 64 to 4 \\
+the row bands & the total of the rest & \texttt{No\allowbreak{}Wrap} & bands: 28 to 4 \\
+the column bands & the total of the rest & \texttt{No\allowbreak{}Wrap} & bands: 28 to 12 \\
+the level of each frame & the total of the rest & \texttt{No\allowbreak{}Wrap} & two frames: 64 to 20 \\
+the clips at 65,535 & the span of the rest & none & 0, 7, 9: 9 to 2 \\
+the clips at 255 & the span of the rest & none & 255, 7, 9: 248 to 2 \\
+the impulses & the span of the rest & none & the spike: 80 to 0 \\
+\bottomrule
+\end{longtable}
+}
+
+\texttt{No\allowbreak{}Wrap} asks that each value of the term less the least rest lie at or above 0. A term formula then takes from each sample a value no larger than the sample (\texttt{term\_\allowbreak{}lowers}). The total cannot measure the points. A clip at 0 takes its neighbor's value, and the total rises. The span, the greatest sample less the least, never widens for any marks (\texttt{points\_\allowbreak{}lowers}). Each prediction is a sample of the field, a neighbor in its own row (\texttt{prediction\_\allowbreak{}mem}).
+
+A measure of the rest bounds no crystal's bytes. kcr's price lies outside the model, and the sieve's counts settle what pays. The efficacy proves the direction of each strip, and the witness proves a fall in that direction.
+
+Status: proved. lake build is clean, with no sorry. Each theorem rests on propext, Quot.sound and Classical.choice.
