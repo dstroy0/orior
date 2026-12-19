@@ -28,14 +28,6 @@ static float edit_angle(const Reddo2dEditDrag *drag, float x, float y)
     return arith_atan2_f32(y - drag->world.y, x - drag->world.x) * POSE_DEGREES;
 }
 
-// a turn in degrees from -360 to 360 brought into -180 to 180
-static float edit_wrapped(float turn)
-{
-    const float over = (turn > 180.0f) ? -360.0f : 0.0f;
-    const float under = (turn < -180.0f) ? 360.0f : 0.0f;
-    return turn + over + under;
-}
-
 // The sign of a turn of the world on the values of the bone. It is -1 where the parent reflects and the bone takes the
 // reflection of its parent, else 1
 static float edit_turn_sign(const Reddo2dEditDrag *drag)
@@ -134,10 +126,10 @@ static unsigned int edit_scaled(const Reddo2dEditDrag *drag, float x, float y, f
     pose_values_found(parent, stretched, (int)drag->root, &after);
     const int scaled_x = arith_abs_f32(before.scale_x) > EDIT_SMALL;
     const int scaled_y = arith_abs_f32(before.scale_y) > EDIT_SMALL;
-    values->rotation = drag->local.rotation + edit_wrapped(after.rotation - before.rotation);
+    values->rotation = drag->local.rotation + pose_wrapped(after.rotation - before.rotation);
     values->scale_x = scaled_x ? (drag->local.scale_x * (after.scale_x / before.scale_x)) : drag->local.scale_x;
     values->scale_y = scaled_y ? (drag->local.scale_y * (after.scale_y / before.scale_y)) : drag->local.scale_y;
-    values->shear_y = drag->local.shear_y + edit_wrapped(after.shear_y - before.shear_y);
+    values->shear_y = drag->local.shear_y + pose_wrapped(after.shear_y - before.shear_y);
     return REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) |
            REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SHEAR_Y);
 }
@@ -158,7 +150,7 @@ static unsigned int edit_translated(const Reddo2dEditDrag *drag, float x, float 
 unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
 {
     Reddo2dEditDrag *const drag = args->drag;
-    drag->turned += edit_wrapped(edit_angle(drag, args->x, args->y) - edit_angle(drag, drag->last_x, drag->last_y));
+    drag->turned += pose_wrapped(edit_angle(drag, args->x, args->y) - edit_angle(drag, drag->last_x, drag->last_y));
     drag->last_x = args->x;
     drag->last_y = args->y;
     Reddo2dPoseValues *const values = args->values_out;

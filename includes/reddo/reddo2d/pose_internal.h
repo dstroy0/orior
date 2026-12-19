@@ -4,7 +4,7 @@
 // Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
 // matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose and its
 // tools alone include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c,
-// edit.c)
+// edit.c, edit_chain.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
 #include "../../arith/arith.h"
@@ -23,6 +23,14 @@ EMBED_INLINE float pose_cos(float degrees)
 EMBED_INLINE float pose_sin(float degrees)
 {
     return arith_sin_f32(degrees * POSE_RADIANS);
+}
+
+// a turn in degrees from -360 to 360 brought into -180 to 180
+EMBED_INLINE float pose_wrapped(float turn)
+{
+    const float over = (turn > 180.0f) ? -360.0f : 0.0f;
+    const float under = (turn < -180.0f) ? 360.0f : 0.0f;
+    return turn + over + under;
 }
 
 // a matrix of the world and its place: the four numbers a, b, c and d, then x and y

@@ -8,7 +8,10 @@
 // values follow. Shear turns the axis of the bone nearer the press.
 //
 // The statement of a bone takes each new value in the place of its key. A key that it leaves out goes at its end. A
-// quoted value loses its quotes, and a value near 0 writes 0. A statement of another kind writes nothing
+// quoted value loses its quotes, and a value near 0 writes 0. A statement of another kind writes nothing.
+//
+// The Pose tool turns one bone to point at the pointer, and under a parent that reflects the turn goes the other way.
+// On a chain, the tip of the last bone reaches a pointer in reach, and a chain points straight at a pointer past it
 #include "../../../../../../includes/arith/arith.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
@@ -151,6 +154,53 @@ static int written_as(const char *text, const Reddo2dPoseValues *values, unsigne
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = expected, .cap = sizeof(put));
 }
 
+// the radians of one degree
+#define CHECK_RADIANS ((float)(ARITH_PI / 180.0))
+
+static Reddo2dEditChain s_chain;
+
+// a drag of the Pose tool on the `count` bones `names`, the first bone first, moved to `x`, `y`
+static void chain_moved(const char *const *names, unsigned int count, float x, float y, Reddo2dPoseValues *values)
+{
+    unsigned int bones[4];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        bones[at] = bone_of(names[at]);
+    }
+    EMBED_CALL(reddo2d_edit.chain_begun, Reddo2dEditCfg, .pose_read = &s_pose, .bones = bones, .count = count,
+               .chain = &s_chain);
+    (void)EMBED_CALL(reddo2d_edit.chain_moved, Reddo2dEditCfg, .chain_read = &s_chain, .x = x, .y = y,
+                     .values_out = values);
+}
+
+// The Pose tool. The arm starts at 15, 20 and points down, 10 long, and the hand lies along it, 2 long. The finger
+// starts at 6, 20 under the flip and points left
+static void pose_checked(void)
+{
+    static const char *const s_arm_only[1] = {"root.arm"};
+    static const char *const s_finger[1] = {"root.flip.finger"};
+    static const char *const s_arm_hand[2] = {"root.arm", "root.arm.hand"};
+    Reddo2dPoseValues values[2];
+    chain_moved(s_arm_only, 1u, 25.0f, 20.0f, values);
+    cli_check(near(values[0].rotation, 0.0f), "the Pose tool turns one bone to point at the pointer");
+    chain_moved(s_finger, 1u, 6.0f, 30.0f, values);
+    cli_check(near(values[0].rotation, 90.0f),
+              "under a parent that reflects, the turn of the Pose tool goes the other way");
+    chain_moved(s_arm_hand, 2u, 21.0f, 26.0f, values);
+    // the root has no turn, and so the turn of the arm is its turn in the world
+    const float arm = values[0].rotation;
+    const float hand = arm + values[1].rotation;
+    const float tip_x =
+        15.0f + (10.0f * arith_cos_f32(arm * CHECK_RADIANS)) + (2.0f * arith_cos_f32(hand * CHECK_RADIANS));
+    const float tip_y =
+        20.0f + (10.0f * arith_sin_f32(arm * CHECK_RADIANS)) + (2.0f * arith_sin_f32(hand * CHECK_RADIANS));
+    cli_check(near(tip_x, 21.0f) && near(tip_y, 26.0f),
+              "on a chain, the tip of the last bone reaches a pointer in reach");
+    chain_moved(s_arm_hand, 2u, 115.0f, 20.0f, values);
+    cli_check((arith_abs_f32(values[0].rotation) < 0.5f) && (arith_abs_f32(values[1].rotation) < 0.5f),
+              "a chain points straight at a pointer past its reach");
+}
+
 static void written_checked(void)
 {
     const Reddo2dPoseValues values = {
@@ -183,5 +233,6 @@ int program_main(int word_count, char **words)
     scale_checked();
     shear_checked();
     written_checked();
+    pose_checked();
     return cli_on_check();
 }
