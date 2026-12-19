@@ -37,6 +37,8 @@ typedef struct CompositorCoverCfg CompositorCoverCfg;
 typedef struct CompositorLightsCfg CompositorLightsCfg;
 typedef struct CompositorLightRowCfg CompositorLightRowCfg;
 typedef struct CompositorNormalsCfg CompositorNormalsCfg;
+typedef struct CompositorLampsCfg CompositorLampsCfg;
+typedef struct CompositorCastersCfg CompositorCastersCfg;
 typedef struct CompositorBlurCfg CompositorBlurCfg;
 typedef struct CompositorShadowCfg CompositorShadowCfg;
 typedef struct CompositorReplayCfg CompositorReplayCfg;
@@ -125,6 +127,122 @@ typedef struct
     embed_u32 color;
 } CompositorLight;
 
+// The kinds of a lamp, as Unity names its 2D lights. A global lamp lights each pixel of its layers the same. A spot has
+// a reach and a cone. A freeform lamp fills a polygon and fades over a band round it. A sprite lamp takes its shape and
+// its colors from a rectangle of an image
+#define COMPOSITOR_LAMP_GLOBAL 0u
+#define COMPOSITOR_LAMP_SPOT 1u
+#define COMPOSITOR_LAMP_FREEFORM 2u
+#define COMPOSITOR_LAMP_SPRITE 3u
+#define COMPOSITOR_LAMP_KINDS 4u
+
+// How a lamp joins the lamps of its blend style before it: their sum, or a blend by its own attenuation
+#define COMPOSITOR_OVERLAP_ADDITIVE 0u
+#define COMPOSITOR_OVERLAP_ALPHA_BLEND 1u
+
+// How a lamp reads the normal maps: not at all, or with the light at its normal distance over the plane. Fast and
+// accurate give the same pixels, as no step here needs a shorter way
+#define COMPOSITOR_NORMALS_OFF 0u
+#define COMPOSITOR_NORMALS_FAST 1u
+#define COMPOSITOR_NORMALS_ACCURATE 2u
+
+// The blend styles of a surface, and the channel of the mask image that a style reads: none, red, green, blue, alpha
+#define COMPOSITOR_STYLES 4u
+#define COMPOSITOR_MASK_NONE 0u
+#define COMPOSITOR_MASK_RED 1u
+#define COMPOSITOR_MASK_GREEN 2u
+#define COMPOSITOR_MASK_BLUE 3u
+#define COMPOSITOR_MASK_ALPHA 4u
+
+// The points of a freeform lamp at most
+#define COMPOSITOR_LAMP_POINTS 64u
+
+// A lamp over a surface, a 2D light of Unity. All places and sides are in the pixels of the surface, with y down.
+//
+// It holds its kind, the bits of the layers that it lights, its blend style and how it joins the lamps before it. Its
+// color is 0xAARRGGBB with no premultiply. Its light is the color times `intensity` times the alpha of the color.
+//
+// A spot has its place and the way it faces as a unit vector. It has its inner and outer radius, and its inner and
+// outer angle in degrees. An inner angle of 360 lights all round. `falloff_strength` is from 0 to 1, and a greater
+// strength falls off faster.
+//
+// A freeform lamp has its points `first_point` on, `point_count` of them, in the point table of the surface. Its band
+// is `falloff` pixels wide. A sprite lamp reads the rectangle of `image` from `source_x`, `source_y`, `width` by
+// `height` texels. That rectangle covers the box from `left`, `top`, `wide` by `high` pixels.
+//
+// `shadow_strength` is the share of the light that the casters block, 0 for no shadow. `shadow_softness` widens the
+// edge of a shadow, from 0 to 1, and `shadow_falloff` shapes that edge. `volume` is the strength of the light in empty
+// space, and `volume_shadow` is the share of it that the casters block. Last come the normal mode and the height of the
+// light over the plane for the normal maps
+typedef struct
+{
+    embed_u32 kind;
+    embed_u32 layers;
+    embed_u32 style;
+    embed_u32 overlap;
+    embed_u32 color;
+    float intensity;
+    float x;
+    float y;
+    float facing_x;
+    float facing_y;
+    float inner_radius;
+    float outer_radius;
+    float inner_angle;
+    float outer_angle;
+    float falloff;
+    float falloff_strength;
+    embed_u32 first_point;
+    embed_u32 point_count;
+    embed_u32 image;
+    embed_u32 source_x;
+    embed_u32 source_y;
+    embed_u32 width;
+    embed_u32 height;
+    float left;
+    float top;
+    float wide;
+    float high;
+    float shadow_strength;
+    float shadow_softness;
+    float shadow_falloff;
+    float volume;
+    float volume_shadow;
+    embed_u32 normals;
+    float normal_distance;
+} CompositorLamp;
+_Static_assert(sizeof(CompositorLamp) == 136u, "a lamp is 136 bytes of 4-byte fields, with no padding");
+
+// A point of a freeform lamp, in the pixels of the surface
+typedef struct
+{
+    float x;
+    float y;
+} CompositorPoint;
+
+// A blend style of a surface: the share of its light that multiplies the color and the share that adds to it. Then
+// the channel of the mask that scales the light, and whether the mask counts from 1 down
+typedef struct
+{
+    float multiplicative;
+    float additive;
+    embed_u32 channel;
+    embed_u32 inverted;
+} CompositorStyle;
+
+// An edge of a shadow caster, from x0, y0 to x1, y1 in the pixels of the surface. The outside of the caster is at the
+// right of the way from the first end to the second, as the screen shows it. It casts onto the layers of `layers`.
+// Where `self` is 0, only the edges that face away from a lamp cast, and so the caster's own shape stays lit
+typedef struct
+{
+    float x0;
+    float y0;
+    float x1;
+    float y1;
+    embed_u32 layers;
+    embed_u32 self;
+} CompositorEdge;
+
 // A pixel of a normal map, as the tools of sprite art write it. Red is the way across, green is the way up the image,
 // and blue is the way out of the plane. Each byte is 128 plus 127 times its share of the unit length. The flat normal
 // points out of the plane
@@ -148,9 +266,12 @@ typedef struct
 // which differs for a run with other glyphs. Then it holds the first and last tile that it covers across and down.
 //
 // A region holds more. Its color is the light color of its tint, and `dark` is the dark color. It holds the top left
-// of its rectangle in the image, its blend mode, and its flip. Last it holds the handle of its normal map plus 1, or 0
-// where the lights of the surface do not light it. The normal map has the layout of the image. Each other command
-// holds 0 in those fields.
+// of its rectangle in the image, its blend mode, and its flip. Then it holds the handle of its normal map plus 1, or 0
+// for none.
+//
+// The lights of the surface light a region with a normal map. A layer that a lamp lights reads the map for its lamps
+// instead. Last a region holds the handle of its mask plus 1, or 0 for none. The normal map and the mask have the
+// layout of the image. Each other command holds 0 in those fields.
 //
 // A capsule holds the box that it covers in its place and its size, and its radius in `count`, in 16.16. Its line
 // goes from the top of the box to the bottom, each end the radius and half a pixel in from the edges. The bit
@@ -176,8 +297,9 @@ typedef struct
     embed_u8 mode;
     embed_u8 flip;
     embed_u16 normals;
+    embed_u32 mask;
 } CompositorCommand;
-_Static_assert(sizeof(CompositorCommand) == 56u, "a command is 56 bytes on every target, with no padding");
+_Static_assert(sizeof(CompositorCommand) == 60u, "a command is 60 bytes on every target, with no padding");
 
 // A glyph of a run: its pen on the baseline in 16.16, and its entry in the atlas, baked at the place its x falls on
 typedef struct
@@ -237,7 +359,10 @@ typedef struct
 // The sizes of a compositor. They are the widest and tallest surface, and the most commands that a layer records. Then
 // come the rectangles that the clip ring of a surface holds before it folds. Then come the retained tiles of all the
 // surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
-// Last come the glyphs that the atlas holds, and the glyphs that the runs of a layer hold together
+// Then come the glyphs that the atlas holds, and the glyphs that the runs of a layer hold together.
+//
+// Last come the lamps, the freeform points and the caster edges of a surface. A compositor with 0 lamps has no lamps
+// and takes no room for them
 struct CompositorLimitsCfg
 {
     embed_u32 width_max;
@@ -249,6 +374,9 @@ struct CompositorLimitsCfg
     embed_u32 atlas_pages;
     embed_u32 glyphs_max;
     embed_u32 items_max;
+    embed_u32 lamps_max;
+    embed_u32 points_max;
+    embed_u32 edges_max;
 };
 
 // A layer of a surface. It holds the commands that it recorded last and the commands that it records now, with how many
@@ -273,8 +401,11 @@ typedef struct
 
 // A surface. It holds whether it is open, its size in pixels and in tiles, and the color under the backdrop. It holds
 // which layers keep their pixels, a bit for each, and the tiles that its clip ring marked, a bit for each. It holds its
-// clip ring and how many rectangles that holds, the words of a set of tile bits, and its layers. Last it holds the
-// lights over it, how many, and the color of the light that falls on each pixel from no place
+// clip ring and how many rectangles that holds, the words of a set of tile bits, and its layers. Then it holds the
+// lights over it, how many, and the color of the light that falls on each pixel from no place.
+//
+// Last it holds its lamps with the box that each reaches, its freeform points and its caster edges, with how many of
+// each. It holds its blend styles, and the bits of the layers that a lamp lights
 typedef struct
 {
     int open;
@@ -292,6 +423,15 @@ typedef struct
     CompositorLight light[COMPOSITOR_LIGHTS];
     embed_u32 lights;
     embed_u32 ambient;
+    CompositorLamp *lamp;
+    CompositorRect *lamp_box;
+    embed_u32 lamps;
+    CompositorPoint *point;
+    embed_u32 points;
+    CompositorEdge *edge;
+    embed_u32 edges;
+    CompositorStyle style[COMPOSITOR_STYLES];
+    embed_u32 lamp_layers;
 } CompositorSurface;
 
 // An image a command puts: its pixels, BGRA multiplied by their alpha, row after row of its width
@@ -307,7 +447,11 @@ typedef struct
 //
 // It holds its atlas. That is the coverage bytes of the pages, the pages, and the glyph entries. It is the hash of the
 // entries past the ranges, with its mask. It is also the ranges and how many. It is the contrast tables that lift a
-// run, a byte of coverage to a byte for each band. Last is the stamp that each compose moves on
+// run, a byte of coverage to a byte for each band. Then is the stamp that each compose moves on.
+//
+// Last is the work of a lit tile, all surfaces share it. It holds a tile of one command's pixels and a tile of normals,
+// four floats a pixel. It holds the light of each blend style over the tile, three floats a pixel. It holds the lamps
+// and the edges that reach the tile
 typedef struct
 {
     CompositorLimitsCfg limits;
@@ -326,6 +470,11 @@ typedef struct
     embed_u32 reserved;
     unsigned char contrast[COMPOSITOR_BANDS][256];
     embed_u32 stamp;
+    embed_u32 *lamp_pixels;
+    float *lamp_normals;
+    float *lamp_field;
+    embed_u32 *lamp_reaching;
+    embed_u32 *edge_reaching;
 } Compositor;
 
 // the bytes of the block a compositor needs for `limits`, 0 where a limit is 0 or the tiles pass COMPOSITOR_NONE
@@ -352,11 +501,12 @@ int compositor_fill(const CompositorFillCfg *args);
 int compositor_put(const CompositorPutCfg *args);
 // The rectangle of the image `image` from `source_x`, `source_y`, `width` by `height` pixels, recorded with its top
 // left at x, y in 16.16, without its fraction. It goes through the tint of `light` and `dark`, turns over as `flip`
-// says, and blends by `mode`. Where `lit` is 1, the lights of the surface light it through the image `normals`.
+// says, and blends by `mode`. Where `lit` is 1, the image `normals` is its normal map, and the lights of the surface
+// light it through that map. Where `masked` is 1, the image `mask` is its mask for the blend styles of the lamps.
 //
 // The result is 1, or 0 as for a fill. It is 0 where the handle names no image. It is 0 where the rectangle passes the
 // image or a side of 65535. It is 0 for a mode or a flip past its table. It is 0 where a region is lit and `normals`
-// names no image of the size of `image`
+// names no image of the size of `image`, and the same for a mask
 int compositor_region(const CompositorRegionCfg *args);
 // The line from x0, y0 to x1, y1 with round ends `radius` from it, all in 16.16, recorded in `color`. A pixel takes the
 // share of the color that the distance from its middle to the edge gives, from 0 to 1. A line of no length is a disc.
@@ -364,7 +514,8 @@ int compositor_region(const CompositorRegionCfg *args);
 int compositor_capsule(const CompositorCapsuleCfg *args);
 // `count` pixels of the capsule from `from_x`, `from_y` to `to_x`, `to_y` with the radius `radius` into `pixels`. The
 // middle of the first pixel is at x, y, and the next pixels go across. Each pixel is `color` times its share. The call
-// does four at a time in a vector where the target has one. The scalar form does one at a time and gives the same pixels
+// does four at a time in a vector where the target has one. The scalar form does one at a time and gives the same
+// pixels
 void compositor_capsule_row(const CompositorCapsuleRowCfg *args);
 void compositor_capsule_row_scalar(const CompositorCapsuleRowCfg *args);
 // The lights over `surface` set to the `count` of `lights`, with the light `ambient` from no place. Each tile of each
@@ -376,6 +527,22 @@ int compositor_lights(const CompositorLightsCfg *args);
 // scalar form does one at a time and gives the same pixels
 void compositor_light_row(const CompositorLightRowCfg *args);
 void compositor_light_row_scalar(const CompositorLightRowCfg *args);
+// The lamps over `surface` set to the `count` of `lamps`, in the order that they light, the least light order first.
+// The freeform lamps read their places from the `point_count` of `points`. `styles` holds COMPOSITOR_STYLES blend
+// styles. Where it is NULL, the styles are those of a new 2D renderer of Unity. They are multiply, additive, multiply
+// with the red mask, and additive with the red mask. The call marks the tiles that each changed lamp reaches, before
+// and after.
+//
+// The result is 1, or 0 with no change where the surface is not open or a count passes its limit. It is 0 where a lamp
+// has a kind, a style, an overlap or a normal mode past its table. It is 0 where its points pass the points given, or
+// where a sprite lamp names no image or a rectangle past it
+int compositor_lamps(const CompositorLampsCfg *args);
+// The caster edges over `surface` set to the `count` of `edges`. The call marks the tiles that each shadowed lamp
+// reaches. The result is 1, or 0 with no change where the surface is not open or the count passes its limit
+int compositor_casters(const CompositorCastersCfg *args);
+// The attenuation of a lamp at `share`, 0 to 1, with the falloff strength `strength`, 0 to 1. It is the falloff curve
+// of Unity: `share` to the power ln(1 - b) / ln(b), with b = (127 * strength + 64) / 256
+float compositor_lamp_falloff(float share, float strength);
 // The normal map of a field of heights, the alpha of `heights`. The slope of a pixel is half the step of the heights
 // on its two sides, times `depth`. A height past the field is 0
 void compositor_normals(const CompositorNormalsCfg *args);
@@ -513,6 +680,8 @@ struct CompositorRegionCfg
     embed_u32 flip;
     int lit;
     embed_u32 normals;
+    int masked;
+    embed_u32 mask;
 };
 
 struct CompositorCapsuleCfg
@@ -562,6 +731,25 @@ struct CompositorLightRowCfg
     const CompositorLight *lights;
     embed_u32 light_count;
     embed_u32 ambient;
+};
+
+struct CompositorLampsCfg
+{
+    Compositor *compositor;
+    embed_u32 surface;
+    const CompositorLamp *lamps;
+    embed_u32 count;
+    const CompositorPoint *points;
+    embed_u32 point_count;
+    const CompositorStyle *styles;
+};
+
+struct CompositorCastersCfg
+{
+    Compositor *compositor;
+    embed_u32 surface;
+    const CompositorEdge *edges;
+    embed_u32 count;
 };
 
 struct CompositorNormalsCfg
@@ -815,6 +1003,19 @@ EMBED_TABLE_STORAGE CompositorLightNs compositor_light EMBED_UNUSED = {
     .row = compositor_light_row,
     .row_scalar = compositor_light_row_scalar,
     .normals = compositor_normals,
+};
+
+typedef struct
+{
+    int (*set)(const CompositorLampsCfg *args);
+    int (*casters)(const CompositorCastersCfg *args);
+    float (*falloff)(float share, float strength);
+} CompositorLampNs;
+EMBED_TABLE_LAYOUT(CompositorLampNs, set, casters, falloff);
+EMBED_TABLE_STORAGE CompositorLampNs compositor_lamp EMBED_UNUSED = {
+    .set = compositor_lamps,
+    .casters = compositor_casters,
+    .falloff = compositor_lamp_falloff,
 };
 
 typedef struct

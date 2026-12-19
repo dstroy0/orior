@@ -3903,3 +3903,6 @@ number	source
 0x0f41	includes/reddo/reddo2d/dopesheet_paste.c
 0x0f42	includes/reddo/reddo2d/dopesheet_offset.c
 0x0f43	utils/test/src/ui/gui/r2d_test.c
+0x0f44	includes/compositor/compositor_lamp.c
+0x0f45	utils/test/includes/codecs/kcr/kcr_bytes_check.c
+0x0f46	utils/test/src/ui/gui/compositor_lamp_test.c

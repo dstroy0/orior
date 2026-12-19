@@ -190,37 +190,6 @@ void compositor_blend_row(const CompositorBlendCfg *args)
     blend_rest(&row, at);
 }
 
-typedef struct
-{
-    const CompositorCommand *command;
-    const CompositorImage *image;
-    embed_u32 source_row;
-    embed_u32 across;
-    embed_u32 count;
-    embed_u32 *turned;
-} RegionCtx;
-
-// The `count` pixels of a row of the region in the image, from `across` on, in the order that the region draws them.
-// A region turned over across reads its row from the end into `turned`
-EMBED_INLINE const embed_u32 *region_row(const RegionCtx *args)
-{
-    const CompositorCommand *const command = args->command;
-    const embed_u32 *const from = args->image->pixels +
-                                  ((embed_u64)(command->source_y + args->source_row) * args->image->width) +
-                                  command->source_x;
-    if ((command->flip & COMPOSITOR_FLIP_ACROSS) == 0u)
-    {
-        return from + args->across;
-    }
-    // the region's width is a whole pixel count, not negative
-    const embed_u32 *const end = from + (embed_u32)COMPOSITOR_PIXEL(command->width) - 1u - args->across;
-    for (embed_u32 at = 0u; at < args->count; at += 1u)
-    {
-        args->turned[at] = *(end - at);
-    }
-    return args->turned;
-}
-
 void compositor_region_draw(const CompositorDrawCfg *args)
 {
     const CompositorCommand *const command = args->command;
@@ -230,9 +199,9 @@ void compositor_region_draw(const CompositorDrawCfg *args)
     {
         return;
     }
-    // a region with no normal map left to read draws unlit
+    // a region with no normal map left to read draws unlit, and so does a region that the lamps light later
     const CompositorImage *const normals =
-        ((command->normals != 0u) && (compositor->image[command->normals - 1u].pixels != NULL))
+        (!args->lamps && (command->normals != 0u) && (compositor->image[command->normals - 1u].pixels != NULL))
             ? &compositor->image[command->normals - 1u]
             : NULL;
     const embed_i32 x = COMPOSITOR_PIXEL(command->x);
@@ -259,8 +228,8 @@ void compositor_region_draw(const CompositorDrawCfg *args)
                                   (embed_u32)(args->left - args->rect.x);
         if (normals == NULL)
         {
-            EMBED_CALL(compositor_blend_row, CompositorBlendCfg, .target = target, .source = source,
-                       .count = count, .light = command->color, .dark = command->dark, .mode = command->mode);
+            EMBED_CALL(compositor_blend_row, CompositorBlendCfg, .target = target, .source = source, .count = count,
+                       .light = command->color, .dark = command->dark, .mode = command->mode);
             continue;
         }
         // A lit row goes through its tint over a clear row, then through the lights, then blends by its mode. A

@@ -1,0 +1,329 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// compositor_lamp_test.c: the check of the lamps of the compositor, the 2D lights of Unity. The falloff curve is the
+// curve of Unity. A lamp with a field past its table changes nothing. A global lamp scales the color of its layer, and
+// an additive style adds light that the color does not scale. A mask scales the light of its style.
+//
+// A spot lights its disc and not past it. A freeform lamp is whole inside its polygon and fades over its band. A sprite
+// lamp takes the color of its cookie. Overlaps add or blend. A caster blocks the light behind its back edges. Its own
+// shape stays lit until it shadows itself.
+//
+// A normal map turned from a lamp takes less of it. A volume lights empty space. A lamp set the same again draws
+// nothing, and a surface with no lamp draws its layers unlit again
+#include "../../../../../includes/compositor/compositor.h"
+#include "../cli/cli_check.h"
+
+#define TEST_WIDTH 64u
+#define TEST_HEIGHT 64u
+#define TEST_CLEAR FORMATS_RGB(0x10u, 0x10u, 0x10u)
+#define TEST_GRAY 0xff808080u
+#define TEST_ALL (1u << COMPOSITOR_CONTENT)
+
+static unsigned char s_block[1u << 22u];
+static Compositor s_compositor;
+static embed_u32 s_raster[TEST_WIDTH * TEST_HEIGHT];
+static const embed_u32 s_image[4] = {0xff404040u, 0xff404040u, 0xff404040u, 0xff404040u};
+static const embed_u32 s_flat[4] = {COMPOSITOR_FLAT, COMPOSITOR_FLAT, COMPOSITOR_FLAT, COMPOSITOR_FLAT};
+static const embed_u32 s_black[4] = {0xff000000u, 0xff000000u, 0xff000000u, 0xff000000u};
+static const embed_u32 s_red[4] = {0xffff0000u, 0xffff0000u, 0xffff0000u, 0xffff0000u};
+
+// the dirty tiles of surface 0 made into the check's raster
+static embed_u32 composed(void)
+{
+    Raster raster = {TEST_WIDTH, TEST_HEIGHT, s_raster, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    return EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
+                      .raster = &raster);
+}
+
+// the pixel at x, y of the raster
+static embed_u32 at_raster(embed_u32 x, embed_u32 y)
+{
+    return s_raster[(y * TEST_WIDTH) + x];
+}
+
+// the red of the pixel at x, y of the raster
+static embed_u32 red_at(embed_u32 x, embed_u32 y)
+{
+    return (at_raster(x, y) >> 16u) & 0xffu;
+}
+
+// the content layer recorded as a fill of the whole surface in `color`
+static void filled(embed_u32 color)
+{
+    EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = COMPOSITOR_CONTENT);
+    (void)EMBED_CALL(compositor_compositor_record.fill, CompositorFillCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT, .x = 0, .y = 0, .width = COMPOSITOR_FIXED(TEST_WIDTH),
+                     .height = COMPOSITOR_FIXED(TEST_HEIGHT), .color = color);
+    (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT);
+}
+
+// The content layer recorded as the image 0, 2 by 2, at 8, 8, with the normals of `normals` and the mask of `mask`,
+// each the handle plus 1, or 0 for none
+static int region_recorded(embed_u32 normals, embed_u32 mask)
+{
+    EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = COMPOSITOR_CONTENT);
+    const int recorded =
+        EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor, .surface = 0u,
+                   .layer = COMPOSITOR_CONTENT, .x = COMPOSITOR_FIXED(8), .y = COMPOSITOR_FIXED(8), .image = 0u,
+                   .width = 2u, .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .lit = normals != 0u,
+                   .normals = (normals != 0u) ? (normals - 1u) : 0u, .masked = mask != 0u,
+                   .mask = (mask != 0u) ? (mask - 1u) : 0u);
+    (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT);
+    return recorded;
+}
+
+// the lamps of surface 0 set to the `count` of `lamps`, with the points of `points` and the default styles
+static int lamps_set(const CompositorLamp *lamps, embed_u32 count, const CompositorPoint *points, embed_u32 point_count)
+{
+    return EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = &s_compositor, .surface = 0u,
+                      .lamps = lamps, .count = count, .points = points, .point_count = point_count, .styles = NULL);
+}
+
+// a white global lamp of the content layer, in `style`, at `intensity`
+static CompositorLamp global_lamp(embed_u32 style, float intensity)
+{
+    return (CompositorLamp){.kind = COMPOSITOR_LAMP_GLOBAL,
+                            .layers = TEST_ALL,
+                            .style = style,
+                            .color = 0xffffffffu,
+                            .intensity = intensity};
+}
+
+// a white spot of the content layer at x, y, all round, of the radius `radius`, with its falloff linear
+static CompositorLamp spot_lamp(float x, float y, float radius)
+{
+    return (CompositorLamp){.kind = COMPOSITOR_LAMP_SPOT,
+                            .layers = TEST_ALL,
+                            .color = 0xffffffffu,
+                            .intensity = 1.0f,
+                            .x = x,
+                            .y = y,
+                            .outer_radius = radius,
+                            .inner_angle = 360.0f,
+                            .outer_angle = 360.0f,
+                            .falloff_strength = 0.5f};
+}
+
+static int near(float value, float expected)
+{
+    return (value > (expected - 0.01f)) && (value < (expected + 0.01f));
+}
+
+static void falloff_checked(void)
+{
+    cli_check((compositor_lamp.falloff(0.0f, 0.3f) == 0.0f) && (compositor_lamp.falloff(1.0f, 0.3f) == 1.0f),
+              "the falloff curve runs from 0 to 1");
+    cli_check(near(compositor_lamp.falloff(0.5f, 0.5f), 0.504f),
+              "the falloff curve at a strength of a half is near a line, as Unity's row 63 of 128 gives it");
+    cli_check(compositor_lamp.falloff(0.5f, 0.0f) > compositor_lamp.falloff(0.5f, 1.0f),
+              "a greater falloff strength falls off faster");
+}
+
+static void placed_checked(void)
+{
+    const CompositorLimitsCfg limits = {TEST_WIDTH, TEST_HEIGHT, 64u, 4u, 16u, 64u, 2u, 64u, 64u, 8u, 16u, 16u};
+    const embed_u64 bytes = compositor_compositor.bytes(&limits);
+    cli_check((bytes != 0ULL) && (bytes <= sizeof(s_block)) &&
+                  EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor,
+                             .limits = limits, .block = s_block, .bytes = sizeof(s_block)) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = TEST_CLEAR) &&
+                  EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 0u,
+                             .pixels = s_image, .width = 2u, .height = 2u) &&
+                  EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 1u,
+                             .pixels = s_flat, .width = 2u, .height = 2u) &&
+                  EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 2u,
+                             .pixels = s_black, .width = 2u, .height = 2u) &&
+                  EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 3u,
+                             .pixels = s_red, .width = 2u, .height = 2u),
+              "the compositor with lamps is placed, a surface opens, and the images are named");
+    CompositorLamp lamp = global_lamp(0u, 1.0f);
+    lamp.kind = COMPOSITOR_LAMP_KINDS;
+    const CompositorPoint points[3] = {{0.0f, 0.0f}, {8.0f, 0.0f}, {0.0f, 8.0f}};
+    CompositorLamp freeform = global_lamp(0u, 1.0f);
+    freeform.kind = COMPOSITOR_LAMP_FREEFORM;
+    freeform.first_point = 1u;
+    freeform.point_count = 3u;
+    CompositorLamp lamps[9];
+    for (embed_u32 at = 0u; at < 9u; at += 1u)
+    {
+        lamps[at] = global_lamp(0u, 1.0f);
+    }
+    cli_check(!lamps_set(&lamp, 1u, NULL, 0u) && !lamps_set(&freeform, 1u, points, 3u) &&
+                  !lamps_set(lamps, 9u, NULL, 0u) && (s_compositor.surface[0].lamp_layers == 0u),
+              "a lamp of no kind, points past those given, or more lamps than the limit change nothing");
+}
+
+static void globals_checked(void)
+{
+    filled(TEST_GRAY);
+    (void)composed();
+    CompositorLamp lamp = global_lamp(0u, 1.0f);
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == TEST_GRAY),
+              "a white global lamp of the multiply style leaves its layer as it is");
+    lamp.intensity = 0.5f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff404040u),
+              "a global lamp at half its intensity halves the color");
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 0u), "a lamp set the same again draws no tile");
+    lamp = global_lamp(1u, 0.25f);
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff404040u),
+              "an additive style alone adds its light, and no multiply style keeps the color");
+    CompositorLamp pair[2] = {global_lamp(0u, 1.0f), global_lamp(0u, 1.0f)};
+    pair[1].color = 0xffff0000u;
+    pair[1].overlap = COMPOSITOR_OVERLAP_ALPHA_BLEND;
+    cli_check(lamps_set(pair, 2u, NULL, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff800000u),
+              "a lamp that blends by its share puts its light in place of the light under it");
+    pair[1].overlap = COMPOSITOR_OVERLAP_ADDITIVE;
+    cli_check(lamps_set(pair, 2u, NULL, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xffff8080u),
+              "lamps that add sum their light");
+}
+
+static void masks_checked(void)
+{
+    CompositorLamp lamp = global_lamp(2u, 1.0f);
+    cli_check(region_recorded(0u, 3u) && lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) &&
+                  (at_raster(9u, 9u) == 0xff000000u),
+              "a style with the red mask gives no light where the mask has no red");
+    cli_check(region_recorded(0u, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff404040u),
+              "a region with no mask reads a white mask");
+    cli_check(region_recorded(0u, 4u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff404040u),
+              "a red mask gives the style its whole light");
+    cli_check(!EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor,
+                          .surface = 0u, .layer = COMPOSITOR_CONTENT, .image = 0u, .width = 2u, .height = 2u,
+                          .masked = 1, .mask = 9u),
+              "a region refuses a mask that names no image");
+}
+
+static void shapes_checked(void)
+{
+    filled(TEST_GRAY);
+    CompositorLamp lamp = spot_lamp(32.5f, 32.5f, 16.0f);
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(32u, 32u) == TEST_GRAY) &&
+                  (red_at(40u, 32u) < 0x80u) && (red_at(40u, 32u) > red_at(44u, 32u)) &&
+                  (at_raster(32u, 52u) == 0xff000000u),
+              "a spot lights its center whole, falls off over its radius, and gives no light past it");
+    lamp.inner_angle = 90.0f;
+    lamp.outer_angle = 90.0f;
+    lamp.facing_x = 1.0f;
+    lamp.facing_y = 0.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(38u, 32u) > 0u) &&
+                  (at_raster(26u, 32u) == 0xff000000u) && (at_raster(32u, 38u) == 0xff000000u),
+              "a cone of a quarter turn lights the way that it faces and not the other ways");
+    const CompositorPoint square[4] = {{16.0f, 16.0f}, {48.0f, 16.0f}, {48.0f, 48.0f}, {16.0f, 48.0f}};
+    lamp = global_lamp(0u, 1.0f);
+    lamp.kind = COMPOSITOR_LAMP_FREEFORM;
+    lamp.point_count = 4u;
+    lamp.falloff = 8.0f;
+    lamp.falloff_strength = 0.5f;
+    cli_check(lamps_set(&lamp, 1u, square, 4u) && (composed() == 1u) && (at_raster(32u, 32u) == TEST_GRAY) &&
+                  (red_at(51u, 32u) > 0u) && (red_at(51u, 32u) < 0x80u) && (at_raster(58u, 32u) == 0xff000000u),
+              "a freeform lamp is whole in its polygon, fades over its band, and gives no light past it");
+    lamp = global_lamp(0u, 1.0f);
+    lamp.kind = COMPOSITOR_LAMP_SPRITE;
+    lamp.image = 3u;
+    lamp.width = 2u;
+    lamp.height = 2u;
+    lamp.left = 8.0f;
+    lamp.top = 8.0f;
+    lamp.wide = 16.0f;
+    lamp.high = 16.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(12u, 12u) == 0xff800000u) &&
+                  (at_raster(30u, 12u) == 0xff000000u),
+              "a sprite lamp takes the color of its cookie over its box");
+}
+
+static void casters_checked(void)
+{
+    filled(TEST_GRAY);
+    CompositorLamp lamp = spot_lamp(8.5f, 32.5f, 80.0f);
+    lamp.falloff_strength = 0.0f;
+    lamp.shadow_strength = 1.0f;
+    // a box from 24 to 32 across and 24 to 40 down, its outside at the right of each edge's way
+    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u},
+                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 0u},
+                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u}};
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) &&
+                  EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                             .edges = box, .count = 4u) &&
+                  (composed() == 1u) && (at_raster(48u, 32u) == 0xff000000u) && (red_at(48u, 8u) > 0u) &&
+                  (red_at(28u, 32u) > 0u),
+              "a caster blocks the light behind it, lights what is beside it, and keeps its own shape lit");
+    CompositorEdge self[4];
+    for (embed_u32 at = 0u; at < 4u; at += 1u)
+    {
+        self[at] = box[at];
+        self[at].self = 1u;
+    }
+    cli_check(EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                         .edges = self, .count = 4u) &&
+                  (composed() == 1u) && (at_raster(28u, 32u) == 0xff000000u),
+              "a caster with self shadows shadows its own shape");
+    lamp.shadow_strength = 0.5f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(48u, 32u) > 0u) &&
+                  (red_at(48u, 32u) < red_at(48u, 8u)),
+              "a shadow strength of a half lets half the light through");
+    lamp.shadow_strength = 1.0f;
+    lamp.shadow_softness = 0.25f;
+    // the edge of the shadow is the way from the lamp through the corner at 24, 24, at 48, 10 across the box
+    cli_check(EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                         .edges = box, .count = 4u) &&
+                  lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(48u, 32u) == 0xff000000u) &&
+                  (red_at(48u, 10u) > 0u) && (red_at(48u, 10u) < red_at(48u, 2u)),
+              "a soft shadow keeps its core and fades at its edge");
+    cli_check(EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                         .edges = NULL, .count = 0u) &&
+                  (composed() == 1u) && (red_at(48u, 32u) > 0u),
+              "with no caster the light falls behind the box again");
+}
+
+static void normals_checked(void)
+{
+    CompositorLamp lamp = spot_lamp(40.5f, 8.5f, 64.0f);
+    lamp.falloff_strength = 0.0f;
+    cli_check(region_recorded(2u, 0u) && lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u),
+              "a region with a normal map draws in the light of a spot");
+    const embed_u32 whole = red_at(9u, 9u);
+    lamp.normals = COMPOSITOR_NORMALS_ACCURATE;
+    lamp.normal_distance = 4.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(9u, 9u) < whole) && (red_at(9u, 9u) > 0u),
+              "a flat normal takes less of a low lamp off to its side");
+}
+
+static void volumes_checked(void)
+{
+    EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = COMPOSITOR_CONTENT);
+    (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT);
+    CompositorLamp lamp = spot_lamp(32.5f, 32.5f, 16.0f);
+    lamp.volume = 0.5f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(32u, 32u) > 0x10u) &&
+                  (at_raster(32u, 60u) == TEST_CLEAR),
+              "a volume lights the empty space of its top layer, and not past its radius");
+    cli_check(lamps_set(NULL, 0u, NULL, 0u) && (s_compositor.surface[0].lamp_layers == 0u) && (composed() == 1u) &&
+                  (at_raster(32u, 32u) == TEST_CLEAR),
+              "with no lamp the surface draws its layers unlit");
+    cli_check(region_recorded(0u, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff404040u),
+              "a layer with no lamp draws a region as it is");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    falloff_checked();
+    placed_checked();
+    globals_checked();
+    masks_checked();
+    shapes_checked();
+    casters_checked();
+    normals_checked();
+    volumes_checked();
+    return cli_on_check();
+}

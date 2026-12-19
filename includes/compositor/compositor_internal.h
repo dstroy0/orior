@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_internal.h: what the sources of the compositor share. That is the gate of the vector blend and the
 // vectors of four pixels, and the draw of a region into a tile. The compositor's own sources alone include this
-// (compositor.c, compositor_blend.c)
+// (compositor.c, compositor_blend.c, compositor_capsule.c, compositor_lamp.c)
 #ifndef COMPOSITOR_INTERNAL_H
 #define COMPOSITOR_INTERNAL_H
 #include "compositor.h"
 
 #include "embed_compiler_directives.h"
+
+// the pixels of a tile
+#define COMPOSITOR_TILE_PIXELS (COMPOSITOR_TILE * COMPOSITOR_TILE)
 
 // whether the build has the vector blend: the target has vectors and the compiler has the builtins that turn and widen
 // them
@@ -59,15 +62,41 @@ EMBED_INLINE embed_u32 compositor_covered(embed_u32 color, embed_u32 cover)
     return red_blue | (alpha_green << 8u);
 }
 
+// `source` put over `target`, one pixel: each channel the source's plus the target's kept by what the source's alpha
+// leaves, clamped to 255
+EMBED_INLINE embed_u32 compositor_over_one(embed_u32 target, embed_u32 source)
+{
+    const embed_u32 retain = 255u - (source >> 24u);
+    embed_u32 made = 0u;
+    for (embed_u32 shift = 0u; shift < 32u; shift += 8u)
+    {
+        const embed_u32 sum = compositor_scaled((target >> shift) & 0xffu, retain) + ((source >> shift) & 0xffu);
+        made |= ((sum > 255u) ? 255u : sum) << shift;
+    }
+    return made;
+}
+
 typedef struct CompositorDrawCfg CompositorDrawCfg;
+typedef struct CompositorPartCfg CompositorPartCfg;
 
 // The region `command` drawn into the target. The pixels `left` to `right` across and `top` to `bottom` down are the
 // part that it draws, both ends in. The top left of the target is the pixel at the x and y of `rect`, `stride` pixels
-// a row. A row of the part is a tile's at most
+// a row. A row of the part is a tile's at most. Where `lamps` is 1, the lamps light the region later, and the lights
+// of the surface do not light it
 void compositor_region_draw(const CompositorDrawCfg *args);
 // The capsule `command` drawn into the target, its part `left` to `right` and `top` to `bottom`, as a region draws
 // (compositor_capsule.c)
 void compositor_capsule_draw(const CompositorDrawCfg *args);
+// The command `command` of the layer `layer_read` drawn into the target, cut to the tile `rect`, as a compose draws it.
+// `part_out` takes the pixels that it covers, both ends in. The result is 1, or 0 where it misses the tile and draws
+// nothing (compositor.c)
+int compositor_part_draw(const CompositorPartCfg *args);
+// The COMPOSITOR_STYLES blend styles of `styles` put in `style`. Where `styles` is NULL, the styles are those of a new
+// 2D renderer of Unity. They are multiply, additive, and each of the two with the red mask (compositor_lamp.c)
+void compositor_lamp_styles(CompositorStyle *style, const CompositorStyle *styles);
+// The layer `layer` of `surface_read` drawn over the tile `rect` of the target in the light of the lamps of the
+// surface. Then each lamp whose top layer it is adds its light in empty space (compositor_lamp.c)
+void compositor_lamp_layer(const CompositorPartCfg *args);
 
 struct CompositorDrawCfg
 {
@@ -81,6 +110,55 @@ struct CompositorDrawCfg
     embed_i32 top;
     embed_i32 right;
     embed_i32 bottom;
+    int lamps;
 };
+
+struct CompositorPartCfg
+{
+    Compositor *compositor;
+    const CompositorSurface *surface_read;
+    const CompositorLayer *layer_read;
+    embed_u32 layer;
+    const CompositorCommand *command;
+    embed_u32 *target;
+    embed_u32 stride;
+    CompositorRect rect;
+    int lamps;
+    CompositorRect *part_out;
+};
+
+// The read of a row of a region. It holds the command, the image that it reads and the row of the image. It holds the
+// first pixel of the part from the left of the region, and how many pixels. A region turned over across reads into
+// `turned`
+typedef struct
+{
+    const CompositorCommand *command;
+    const CompositorImage *image;
+    embed_u32 source_row;
+    embed_u32 across;
+    embed_u32 count;
+    embed_u32 *turned;
+} RegionCtx;
+
+// The `count` pixels of a row of the region in the image, from `across` on, in the order that the region draws them.
+// A region turned over across reads its row from the end into `turned`
+EMBED_INLINE const embed_u32 *region_row(const RegionCtx *args)
+{
+    const CompositorCommand *const command = args->command;
+    const embed_u32 *const from = args->image->pixels +
+                                  ((embed_u64)(command->source_y + args->source_row) * args->image->width) +
+                                  command->source_x;
+    if ((command->flip & COMPOSITOR_FLIP_ACROSS) == 0u)
+    {
+        return from + args->across;
+    }
+    // the region's width is a whole pixel count, not negative
+    const embed_u32 *const end = from + (embed_u32)COMPOSITOR_PIXEL(command->width) - 1u - args->across;
+    for (embed_u32 at = 0u; at < args->count; at += 1u)
+    {
+        args->turned[at] = *(end - at);
+    }
+    return args->turned;
+}
 
 #endif
