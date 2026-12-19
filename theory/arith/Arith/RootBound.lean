@@ -13,6 +13,10 @@ theorems here bound the guess and each step against the real root.
   One for each case of the parity of the exponent field and the carry of the sum into it.
 - `ratio_close`. A square of `T * 2 ^ a` against `X * 2 ^ E`, from such a polynomial bound.
 - `guess_square`. The square of the guess lies from `19 / 20` to `11 / 10` of a normal value above 0.
+- `newton_real`, `step_bits`, `step_next`. One step of Newton squares the distance to the root, plus a rounding.
+- `rootNormal_bound`. Four steps from the guess end within `2 ^ -51` of the real root, times the root.
+- `root_bound`. `arith_root` of a finite value above 0 lies within `2 ^ -50` of the real root, times the root. A
+  subnormal value scales up by `2 ^ 54`, and its root scales down by `2 ^ 27`.
 -/
 
 namespace Arith.RootBound

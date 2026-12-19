@@ -3,14 +3,15 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.RootBound
+import Arith.HypotBound
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
-`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean` and `RootBound.lean` holds under its hypotheses.
+`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean` and `HypotBound.lean` holds under its
+hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -591,5 +592,26 @@ theorem subnormal_witness : binary64.field 1 = 0 := by decide
 
 /-- `rootWhole_unique` takes two whole roots of one value. At 24, 4 is a whole root. -/
 theorem unique_witness : 4 * 4 ≤ 24 ∧ 24 < (4 + 1) * (4 + 1) := by decide
+
+/-- `mul_real` and `add_real` take finite bits with a product or a sum from `2 ^ -1022` to `2 ^ 1023` in size.
+`square_range` and `hypot_bound` take values from `2 ^ -511` to `2 ^ 510` in size. The bits of 1 meet them all.
+`sqrt_near` takes `u` from 0 to 1 and a value from `(1 - u) ^ 2` to `(1 + u) ^ 2` times `X`. At `u = 0`, 1 meets it. -/
+theorem hypot_witness :
+    binary64.finite one = true ∧ (2 : ℝ) ^ (-511 : ℤ) ≤ |(binary64.value one : ℝ)| ∧
+      |(binary64.value one : ℝ)| ≤ (2 : ℝ) ^ (510 : ℤ) ∧
+      (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value one : ℝ) * (binary64.value one : ℝ)| ∧
+      |(binary64.value one : ℝ) * (binary64.value one : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ) ∧
+      (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value one : ℝ) + (binary64.value one : ℝ)| ∧
+      |(binary64.value one : ℝ) + (binary64.value one : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ) ∧
+      (0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 1 ∧ (1 - (0 : ℝ)) ^ 2 * 1 ≤ 1 ∧ (1 : ℝ) ≤ (1 + 0) ^ 2 * 1 := by
+  obtain ⟨f, -, v, -⟩ := one_facts
+  rw [v, Rat.cast_one, mul_one, abs_one, one_add_one_eq_two, abs_two]
+  have l1 : (2 : ℝ) ^ (-511 : ℤ) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  have l2 : (1 : ℝ) ≤ 2 ^ (510 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
+  have l3 : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  have l4 : (1 : ℝ) ≤ 2 ^ (1023 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
+  have l5 : (2 : ℝ) ^ (1 : ℤ) ≤ 2 ^ (1023 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  rw [zpow_one] at l5
+  exact ⟨f, l1, l2, l3, l4, le_trans l3 (by norm_num), l5, le_refl 0, by norm_num, by norm_num, by norm_num⟩
 
 end Arith.Hypotheses
