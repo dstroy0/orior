@@ -420,6 +420,7 @@ struct CliSkeletonEditorCfg
     unsigned int curve;
     unsigned int preset;
     int separates;
+    int carries;
     float snap;
     int flips;
     unsigned int lengths;

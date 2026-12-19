@@ -238,6 +238,7 @@ void skeleton_editor_keys_body_taken(const Reddo2dSkeleton *skeleton, void *cont
         least = ((entry->selected != 0u) && (entry->time < least)) ? entry->time : least;
     }
     take->count = count;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
     take->length = take->body.bytes;
     take->fps = skeleton->fps;
     take->least = least;
@@ -324,8 +325,9 @@ static int keys_body_written(unsigned int write, double shift, double pivot, dou
     {
         const Reddo2dDopesheetEntry *const entry = &take->entries[at];
         editor->selection[editor->selections] = take->body.line + entry->line;
-        // a selected key that the write keeps adds its new line
-        editor->selections += (unsigned int)((entry->selected != 0u) && (entry->line != REDDO2D_NONE));
+        // a selected key that the write keeps adds its new line, and a key that Shift carries adds nothing
+        editor->selections +=
+            (unsigned int)((entry->selected != 0u) && (entry->line != REDDO2D_NONE) && (take->carried[at] == 0u));
     }
     skeleton_editor_sheet_read();
     skeleton_editor_selection_sorted();
@@ -351,9 +353,11 @@ int cli_skeleton_sheet_held(const CliSkeletonEditorCfg *args)
     }
     s_keys_take.place = args->place;
     s_keys_take.shift = 0.0;
+    s_keys_take.carries = 0;
     s_keys_take.held = 1;
     s_keys_take.written = 0;
     s_keys_take.copies = args->copies;
+    skeleton_editor_keys_carry_found();
     return 1;
 }
 
@@ -374,12 +378,17 @@ int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args)
     const double whole = (double)(long long)(frames + ((frames < 0.0) ? -0.5 : 0.5));
     const double moved = ((args->free != 0) ? frames : whole) / take->fps;
     const double shift = ((take->least + moved) < 0.0) ? -take->least : moved;
-    if (shift == take->shift)
+    const unsigned int write = (take->copies != 0) ? REDDO2D_DOPESHEET_COPIED : REDDO2D_DOPESHEET_MOVED;
+    // Alt in a move carries the keys after the selection, as Shift of Spine does
+    const int carries = (args->carries != 0) && (take->copies == 0);
+    const int turned = carries != take->carries;
+    if ((shift == take->shift) && !turned)
     {
         return 0;
     }
-    const unsigned int write = (take->copies != 0) ? REDDO2D_DOPESHEET_COPIED : REDDO2D_DOPESHEET_MOVED;
+    skeleton_editor_keys_carry_put(carries);
     const int written = skeleton_editor_keys_written(write, shift, take->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+    take->carries = written ? carries : take->carries;
     take->shift = written ? shift : take->shift;
     take->written = take->written || written;
     return written;

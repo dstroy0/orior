@@ -520,7 +520,9 @@ static float plot_value(const Rect plot, int y)
 // The edits of the keys of rotate in the plot, at the frames 0 and 2 and the values 0 and 180. A press on a key
 // selects it alone and shows its frame, and Ctrl adds it or takes it out. A press in empty room begins a box, and the
 // box selects the key inside it. A drag of a key moves it a whole frame and by the rise of the pointer, under a time
-// of its own. One undo takes back the drag. A drag straight up keeps the time of the key
+// of its own. One undo takes back the drag.
+//
+// A drag straight up keeps the time of the key. Alt carries the keys after it
 static void plot_edits_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect plot)
 {
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
@@ -583,6 +585,12 @@ static void plot_edits_checked(Work *work, const WindowFrame *frame, Glyphs *gly
                   (shown_read().graph_keys[shown_read().graph[2].first_key + 1u].value > 180.0f),
               "a drag of a key straight up keeps its time and raises its value");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag up");
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, start_y, 0u, 1u) == (int)WORK_TAKEN) &&
+                  (moved_to(work, frame, glyphs, middle_x, start_y, MOD_ALT) == WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1.5\nroot.rotate(deg 180)\n") &&
+                  plot_key_selected(0u) && !plot_key_selected(1u),
+              "with Alt a drag of a key of the plot carries the keys after it in time, and keeps their values");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag with Shift in the plot");
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
@@ -1481,6 +1489,15 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
             view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 0.5\nroot.rotate(deg 0)\ntime 1\n"),
         "a drag with Ctrl and Shift copies the key");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the copy");
+    cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
+                  (moved_to(work, frame, glyphs, middle_x, row_y, MOD_ALT) == WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1.5\nroot.rotate(deg 180)\n") &&
+                  key_selected(0u) && !key_selected(1u),
+              "with Alt a drag carries the keys after the moved key, as Shift does");
+    cli_check((moved_to(work, frame, glyphs, middle_x, row_y, 0u) == WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\n"),
+              "Alt let go in the drag puts the keys after the moved key back");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the move with Shift");
     cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
                   (moved_to(work, frame, glyphs, middle_x - 3, row_y, MOD_SHIFT) == WORK_EDITED) &&
                   view_holds(key, "time 0.") && !view_holds(key, "time 0.5\n") && !view_holds(key, "time 0\n"),

@@ -208,7 +208,8 @@ void skeleton_editor_line_chosen(unsigned int line, int adds);
 // of a selected key, and the lines of the body in the text now.
 //
 // The drag of the Dopesheet ends the record: the frame of its press and the shift of its last write. Then whether it
-// holds, whether it wrote, and whether it copies
+// holds, whether it wrote, whether it copies, and whether its last write carried the keys after it. Last, 1 for each
+// key that Shift carries with the drag
 typedef struct
 {
     Reddo2dDopesheetEntry entries[CLI_SKELETON_EDITOR_SHEET_KEYS];
@@ -224,6 +225,8 @@ typedef struct
     int held;
     int written;
     int copies;
+    int carries;
+    unsigned char carried[CLI_SKELETON_EDITOR_SHEET_KEYS];
 } SkeletonKeysTake;
 
 // The tables that a trace of the Graph fills: its rows, its keys and its points, each with its count
@@ -271,6 +274,12 @@ int skeleton_editor_keys_taken(void);
 // The take of the whole body of the active animation, with each key as the selection holds it. 1, or 0 where no
 // animation is active or the text does not read (skeleton_editor_keys.c)
 int skeleton_editor_keys_whole_taken(void);
+// Shift of Spine: each key of the take outside the selection, after the first selected key of its timeline, gets
+// its mark in `carried`. Other keys lose the mark
+void skeleton_editor_keys_carry_found(void);
+// The keys with the mark in `carried` move with the drag where `carries` is 1, and stay where it is 0. A write keeps
+// them out of the selection
+void skeleton_editor_keys_carry_put(int carries);
 // The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
 // is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
 // keys, and the Dopesheet and the Graph read again (skeleton_editor_keys.c)

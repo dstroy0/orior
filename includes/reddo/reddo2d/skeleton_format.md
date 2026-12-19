@@ -521,6 +521,10 @@ Key shown, in the bar of the Graph, or Ctrl+Shift+L, keys what the Graph or the 
 on show takes a key of the tool of that key, with its values at the frame on show. Thus the keys hold the pose of that
 frame. A key of a slot or of a constraint keys nothing. One undo takes back all of the keys.
 
+Alt in a drag of keys is Shift of Spine: the keys after the moved keys move with them. Only a timeline with a
+moved key changes, and its keys after its first moved key move. They keep their values and stay out of the
+selection. Alt let go in the drag puts them back. In the Graph, Alt with Shift or Ctrl does not carry them.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
