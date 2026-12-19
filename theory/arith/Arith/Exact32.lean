@@ -1,0 +1,204 @@
+import Arith.Exact
+
+/-!
+# arith, the values a float holds exactly
+
+A float holds `±m * 2 ^ e` exactly where `m < 2 ^ 24`, `-149 ≤ e`, and the value is below `2 ^ 128`. This file shows
+that `round` of `binary32` gives back such a value, with its sign. The theorems take the shape of `Exact.lean`, at the
+widths of a float.
+
+- `encode_value`. The bits that `encode` gives for a significand and a power hold that value, below `2 ^ 32`.
+- `roundMagnitude_exact`. On a value that a float holds, `roundMagnitude` finds its significand and its power.
+- `round_exact`. `round` gives the bits of a value that a float holds, with its sign, below `2 ^ 32`.
+-/
+
+namespace Arith.Exact32
+
+open Arith Arith.Exact
+
+/-- The constants of `binary32`. -/
+theorem fractionBits : binary32.fractionBits = 23 := rfl
+theorem exponentBits : binary32.exponentBits = 8 := rfl
+theorem minScale : binary32.minScale = -149 := by decide
+theorem maxScale : binary32.maxScale = 104 := by decide
+theorem fieldMax : binary32.fieldMax = 255 := by decide
+theorem signPlace : binary32.signPlace = 31 := by decide
+
+/-- The bits that `encode` gives for a significand below `2 ^ 24` and a power from -149 to 104 hold that value. A
+significand below `2 ^ 23` is subnormal, at the power -149. -/
+theorem encode_value (negative : Bool) (n : Nat) (E : Int) (hn : n < 2 ^ 24) (low : -149 ≤ E) (high : E ≤ 104)
+    (normal : 2 ^ 23 ≤ n ∨ E = -149) :
+    binary32.finite (binary32.encode negative n E) = true ∧
+      binary32.sign (binary32.encode negative n E) = negative ∧
+      binary32.value (binary32.encode negative n E) = signOf negative * (n : Rat) * pow2 E ∧
+      binary32.encode negative n E < 2 ^ 32 := by
+  have not_over : ¬ binary32.maxScale < E := by rw [maxScale]; omega
+  obtain ⟨t, ht⟩ : ∃ t : Nat, (t : Int) = E + 149 := ⟨(E + 149).toNat, by omega⟩
+  have s_bits : binary32.signBits negative = if negative then 2 ^ 31 else 0 := by
+    unfold Format.signBits
+    rw [signPlace]
+  by_cases sub : n < 2 ^ 23
+  · -- a subnormal significand, at the power -149
+    have hE : E = -149 := by
+      rcases normal with h | h
+      · omega
+      · exact h
+    have bits : binary32.encode negative n E = (if negative then 2 ^ 31 else 0) + n := by
+      unfold Format.encode
+      rw [ite_eq_right not_over, fractionBits, ite_eq_left sub, s_bits]
+    rw [bits]
+    have field0 : binary32.field ((if negative then 2 ^ 31 else 0) + n) = 0 := by
+      unfold Format.field
+      rw [fractionBits, exponentBits]
+      cases negative <;> simp <;> omega
+    have fraction_n : binary32.fraction ((if negative then 2 ^ 31 else 0) + n) = n := by
+      unfold Format.fraction
+      rw [fractionBits]
+      cases negative <;> simp <;> omega
+    have sign_s : binary32.sign ((if negative then 2 ^ 31 else 0) + n) = negative := by
+      unfold Format.sign
+      rw [signPlace]
+      cases negative <;> simp <;> omega
+    refine ⟨?_, sign_s, ?_, by cases negative <;> simp <;> omega⟩
+    · unfold Format.finite
+      rw [field0, fieldMax]
+      decide
+    · unfold Format.value Format.significand Format.scale
+      rw [field0, fraction_n, sign_s, minScale, hE]
+      simp [signOf]
+  · -- a normal significand: the field is the power and 150, and the fraction is the significand less its top bit
+    have hnorm : 2 ^ 23 ≤ n := Nat.le_of_not_lt sub
+    have bits : binary32.encode negative n E =
+        (if negative then 2 ^ 31 else 0) + (t + 1) * 2 ^ 23 + (n - 2 ^ 23) := by
+      unfold Format.encode
+      rw [ite_eq_right not_over, fractionBits, ite_eq_right sub, s_bits, minScale]
+      have : (E - -149 + 1).toNat = t + 1 := by omega
+      rw [this]
+    rw [bits]
+    have t_max : t ≤ 253 := by omega
+    have field_t : binary32.field ((if negative then 2 ^ 31 else 0) + (t + 1) * 2 ^ 23 + (n - 2 ^ 23)) = t + 1 := by
+      unfold Format.field
+      rw [fractionBits, exponentBits]
+      cases negative <;> simp <;> omega
+    have fraction_n : binary32.fraction ((if negative then 2 ^ 31 else 0) + (t + 1) * 2 ^ 23 + (n - 2 ^ 23)) =
+        n - 2 ^ 23 := by
+      unfold Format.fraction
+      rw [fractionBits]
+      cases negative <;> simp <;> omega
+    have sign_s : binary32.sign ((if negative then 2 ^ 31 else 0) + (t + 1) * 2 ^ 23 + (n - 2 ^ 23)) = negative := by
+      unfold Format.sign
+      rw [signPlace]
+      cases negative <;> simp <;> omega
+    refine ⟨?_, sign_s, ?_, by cases negative <;> simp <;> omega⟩
+    · unfold Format.finite
+      rw [field_t, fieldMax]
+      simp
+      omega
+    · unfold Format.value Format.significand Format.scale
+      rw [field_t, fraction_n, sign_s, minScale, fractionBits]
+      have field_ne : t + 1 ≠ 0 := by omega
+      have whole : 2 ^ 23 + (n - 2 ^ 23) = n := by omega
+      have power : ((t + 1 : Nat) : Int) + -149 - 1 = E := by omega
+      simp only [field_ne, ite_false, whole, power]
+      rfl
+
+/-- The power that `roundMagnitude` of `binary32` chooses for `m * 2 ^ e`: 23 below the power of the top bit, and
+-149 at least. -/
+def chosen (m : Nat) (e : Int) : Int := max ((m.log2 : Int) + e - 23) (-149)
+
+/-- On a value that a float holds, `roundMagnitude` gives the significand `m * 2 ^ (e - chosen)` at the chosen
+power. -/
+theorem roundMagnitude_exact (m : Nat) (e : Int) (hm : 0 < m) (hm24 : m < 2 ^ 24) (he : -149 ≤ e) :
+    binary32.roundMagnitude ((m : Rat) * pow2 e) = (m * 2 ^ (e - chosen m e).toNat, chosen m e) := by
+  have L24 : m.log2 < 24 := (Nat.log2_lt (by omega)).mpr hm24
+  have below : chosen m e ≤ e := by unfold chosen; omega
+  obtain ⟨d, hd⟩ : ∃ d : Nat, (d : Int) = e - chosen m e := ⟨(e - chosen m e).toNat, by omega⟩
+  have d_eq : (e - chosen m e).toNat = d := by omega
+  rw [d_eq]
+  have m_high : m < 2 ^ (m.log2 + 1) := Nat.lt_log2_self
+  have n_bound : m * 2 ^ d < 2 ^ 24 := by
+    have d_le : m.log2 + 1 + d ≤ 24 := by unfold chosen at hd; omega
+    calc m * 2 ^ d < 2 ^ (m.log2 + 1) * 2 ^ d := Nat.mul_lt_mul_of_pos_right m_high (Nat.two_pow_pos d)
+      _ = 2 ^ (m.log2 + 1 + d) := (Nat.pow_add 2 (m.log2 + 1) d).symm
+      _ ≤ 2 ^ 24 := Nat.pow_le_pow_right (by decide) d_le
+  have scaled : (m : Rat) * pow2 e * pow2 (-chosen m e) = ((m * 2 ^ d : Nat) : Rat) := by
+    rw [Rat.mul_assoc, ← pow2_add, ← Int.sub_eq_add_neg, ← hd, pow2_natCast, Rat.natCast_mul]
+  unfold Format.roundMagnitude
+  simp only [floorLog2_scaled m e hm, fractionBits, minScale]
+  have chosen_eq : max ((m.log2 : Int) + e - ((23 : Nat) : Int)) (-149) = chosen m e := rfl
+  rw [chosen_eq, scaled]
+  have floor_n : (((m * 2 ^ d : Nat) : Rat).floor).toNat = m * 2 ^ d := by
+    rw [← Rat.intCast_natCast, Rat.floor_intCast]
+    rfl
+  rw [floor_n]
+  have rest_zero : ((m * 2 ^ d : Nat) : Rat) - ((m * 2 ^ d : Nat) : Rat) = 0 := Rat.sub_self
+  rw [rest_zero]
+  have no_up : ¬ ((1 : Rat) / 2 < 0 ∨ ((0 : Rat) = 1 / 2 ∧ m * 2 ^ d % 2 = 1)) := by grind
+  rw [ite_eq_right no_up]
+  have no_carry : m * 2 ^ d ≠ 2 ^ (23 + 1) := by omega
+  rw [ite_eq_right no_carry]
+
+/-- A float holds `±m * 2 ^ e` with `m` from 1 to below `2 ^ 24`, `e` at least -149, and its top bit at most at the
+power 127. `round` of `binary32` gives its bits, a finite value of its sign. -/
+theorem round_exact (negative : Bool) (m : Nat) (e : Int) (hm : 0 < m) (hm24 : m < 2 ^ 24) (he : -149 ≤ e)
+    (top : (m.log2 : Int) + e ≤ 127) :
+    binary32.finite (binary32.round (signOf negative * (m : Rat) * pow2 e)) = true ∧
+      binary32.sign (binary32.round (signOf negative * (m : Rat) * pow2 e)) = negative ∧
+      binary32.value (binary32.round (signOf negative * (m : Rat) * pow2 e)) = signOf negative * (m : Rat) * pow2 e ∧
+      binary32.round (signOf negative * (m : Rat) * pow2 e) < 2 ^ 32 := by
+  have m_pos : (0 : Rat) < (m : Rat) := Rat.natCast_lt_natCast.mpr hm
+  have magnitude_pos : 0 < (m : Rat) * pow2 e := Rat.mul_pos m_pos (pow2_pos e)
+  have q_eq : signOf negative * (m : Rat) * pow2 e = signOf negative * ((m : Rat) * pow2 e) := Rat.mul_assoc _ _ _
+  have q_ne : signOf negative * ((m : Rat) * pow2 e) ≠ 0 := by
+    cases negative <;> simp only [signOf] <;> grind
+  have q_neg : decide (signOf negative * ((m : Rat) * pow2 e) < 0) = negative := by
+    cases negative
+    · rw [decide_eq_false_iff_not]
+      simp only [signOf]
+      grind
+    · rw [decide_eq_true_iff]
+      simp only [signOf]
+      grind
+  have q_abs : (if signOf negative * ((m : Rat) * pow2 e) < 0 then -(signOf negative * ((m : Rat) * pow2 e))
+      else signOf negative * ((m : Rat) * pow2 e)) = (m : Rat) * pow2 e := by
+    cases negative <;> simp only [signOf] <;> split <;> grind
+  have L24 : m.log2 < 24 := (Nat.log2_lt (by omega)).mpr hm24
+  have below : chosen m e ≤ e := by unfold chosen; omega
+  obtain ⟨d, hd⟩ : ∃ d : Nat, (d : Int) = e - chosen m e := ⟨(e - chosen m e).toNat, by omega⟩
+  have d_eq : (e - chosen m e).toNat = d := by omega
+  have m_low : 2 ^ m.log2 ≤ m := Nat.log2_self_le (by omega)
+  have m_high : m < 2 ^ (m.log2 + 1) := Nat.lt_log2_self
+  have n_bound : m * 2 ^ d < 2 ^ 24 := by
+    have d_le : m.log2 + 1 + d ≤ 24 := by unfold chosen at hd; omega
+    calc m * 2 ^ d < 2 ^ (m.log2 + 1) * 2 ^ d := Nat.mul_lt_mul_of_pos_right m_high (Nat.two_pow_pos d)
+      _ = 2 ^ (m.log2 + 1 + d) := (Nat.pow_add 2 (m.log2 + 1) d).symm
+      _ ≤ 2 ^ 24 := Nat.pow_le_pow_right (by decide) d_le
+  have normal : 2 ^ 23 ≤ m * 2 ^ d ∨ chosen m e = -149 := by
+    by_cases at_least : -149 ≤ (m.log2 : Int) + e - 23
+    · left
+      have d_val : d = 23 - m.log2 := by unfold chosen at hd; omega
+      calc 2 ^ 23 = 2 ^ m.log2 * 2 ^ d := by rw [← Nat.pow_add, d_val]; congr 1; omega
+        _ ≤ m * 2 ^ d := Nat.mul_le_mul_right _ m_low
+    · right
+      unfold chosen
+      omega
+  have encoded := encode_value negative (m * 2 ^ d) (chosen m e) n_bound (by unfold chosen; omega)
+    (by unfold chosen; omega) normal
+  have value_eq : signOf negative * ((m * 2 ^ d : Nat) : Rat) * pow2 (chosen m e) =
+      signOf negative * (m : Rat) * pow2 e := by
+    rw [Rat.natCast_mul, Rat.natCast_pow, Rat.mul_assoc, Rat.mul_assoc, Rat.mul_assoc]
+    congr 1
+    congr 1
+    rw [show ((2 : Nat) : Rat) ^ d = pow2 (d : Int) by rw [pow2_natCast, Rat.natCast_pow], ← pow2_add, hd]
+    congr 1
+    omega
+  unfold Format.round
+  rw [q_eq, ite_eq_right q_ne]
+  simp only [q_abs]
+  simp only [q_neg]
+  rw [roundMagnitude_exact m e hm hm24 he, d_eq]
+  refine ⟨encoded.1, encoded.2.1, ?_, encoded.2.2.2⟩
+  rw [encoded.2.2.1, value_eq]
+  exact q_eq
+
+end Arith.Exact32

@@ -2,14 +2,15 @@ import Arith.MinMax
 import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
+import Arith.F32
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
-`Round.lean`, `RoundEven.lean`, `Scale.lean` and `Integer.lean` holds under its hypotheses. This file gives witnesses:
-values where all the hypotheses of a theorem hold at the same time. So no theorem holds only because no value meets its
-hypotheses.
+`Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean` and `F32.lean` holds under its hypotheses.
+This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
+because no value meets its hypotheses.
 
 The witnesses of `round_exact` are its ends: the least subnormal, the greatest finite double, and 1. The witnesses of
 `whole_value` are one double in each branch of `arith_whole`: 0.5 below the point, 2.5 with the point inside the
@@ -301,6 +302,85 @@ theorem whole_int_witness :
   obtain ⟨f1, c1, r1⟩ := one_whole
   rw [f1, c1, r1]
   exact ⟨one_facts.2.2.2, one_facts.1, by decide, by decide, by decide⟩
+
+/-! ## The values that a float holds -/
+
+/-- `Exact32.encode_value` at the least subnormal, at the least normal, and at the greatest finite float. -/
+theorem encode32_witness :
+    (1 < 2 ^ 24 ∧ -149 ≤ (-149 : Int) ∧ (-149 : Int) ≤ 104 ∧ (2 ^ 23 ≤ 1 ∨ (-149 : Int) = -149)) ∧
+      (2 ^ 23 < 2 ^ 24 ∧ -149 ≤ (-149 : Int) ∧ (-149 : Int) ≤ 104 ∧
+        (2 ^ 23 ≤ 2 ^ 23 ∨ (-149 : Int) = -149)) ∧
+      (2 ^ 24 - 1 < 2 ^ 24 ∧ -149 ≤ (104 : Int) ∧ (104 : Int) ≤ 104 ∧
+        (2 ^ 23 ≤ 2 ^ 24 - 1 ∨ (104 : Int) = -149)) := by
+  decide
+
+/-- `Exact32.roundMagnitude_exact` and `Exact32.round_exact` at the least subnormal float, at 1, and at the greatest
+finite float. -/
+theorem round32_witness :
+    (0 < 1 ∧ 1 < 2 ^ 24 ∧ -149 ≤ (-149 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + -149 ≤ 127) ∧
+      (0 < 1 ∧ 1 < 2 ^ 24 ∧ -149 ≤ (0 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + 0 ≤ 127) ∧
+      (0 < 2 ^ 24 - 1 ∧ 2 ^ 24 - 1 < 2 ^ 24 ∧ -149 ≤ (104 : Int) ∧
+        ((Nat.log2 (2 ^ 24 - 1) : Nat) : Int) + 104 ≤ 127) := by
+  decide
+
+/-! ## The float forms -/
+
+/-- The bits of the float 2.5 and of the float 1. -/
+def twoAndHalf32 : Nat := 0x40200000
+def one32 : Nat := 0x3F800000
+
+/-- The value of the float bits of 1 is 1. -/
+theorem one32_value : binary32.value one32 = 1 := by
+  rw [F32.value32, show binary32.sign one32 = false by decide, show binary32.significand one32 = 2 ^ 23 by decide,
+    show binary32.scale one32 = -23 by decide, show (-23 : Int) = -((23 : Nat) : Int) from rfl]
+  simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul]
+  rw [← pow2_natCast, pow2_mul_neg]
+
+/-- `widen_value`, `floorF32_value` and `ceilF32_value` take finite float bits. The bits of 2.5, and of 1, are such
+bits. -/
+theorem f32_witness : binary32.finite twoAndHalf32 = true ∧ binary32.finite one32 = true := by decide
+
+/-- `narrow_exact` takes finite double bits of a value that a float holds. The double bits of 1 are such bits, the
+significand 1 at the power 0. -/
+theorem narrow_witness :
+    binary64.finite one = true ∧ binary64.value one = signOf false * ((1 : Nat) : Rat) * pow2 0 ∧ 1 < 2 ^ 24 ∧
+      -149 ≤ (0 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + 0 ≤ 127 := by
+  refine ⟨one_facts.1, ?_, by decide, by decide, by decide⟩
+  rw [one_facts.2.2.1, pow2_zero]
+  simp [signOf]
+
+/-- `int_holds` takes an integer from `-2 ^ 23` to `2 ^ 23`. Each end is one. -/
+theorem int_holds_witness :
+    (-(2 ^ 23) ≤ (-(2 ^ 23) : Int) ∧ (-(2 ^ 23) : Int) ≤ 2 ^ 23) ∧
+      (-(2 ^ 23) ≤ ((2 ^ 23) : Int) ∧ ((2 ^ 23) : Int) ≤ 2 ^ 23) := by
+  decide
+
+/-- `floor_holds` takes a significand below `2 ^ 24` at a power from -149. The significand 1 at the power 0 is one
+on the branch of a whole value, and 5 at the power -1, the value 2.5, on the branch below `2 ^ 23`. -/
+theorem floor_holds_witness :
+    (1 < 2 ^ 24 ∧ -149 ≤ (0 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + 0 ≤ 127 ∧ 0 ≤ (0 : Int)) ∧
+      (5 < 2 ^ 24 ∧ -149 ≤ (-1 : Int) ∧ ((Nat.log2 5 : Nat) : Int) + -1 ≤ 127 ∧ (-1 : Int) < 0) := by
+  decide
+
+/-- `floorWholeF32_value`, `ceilWholeF32_value` and `roundWholeF32_value` take finite float bits whose whole value
+lies from `-2 ^ 63` to below `2 ^ 63`. The float bits of 1 meet them, with each whole value 1. -/
+theorem whole_f32_witness :
+    binary32.finite one32 = true ∧
+      (-(2 ^ 63) ≤ (binary32.value one32).floor ∧ (binary32.value one32).floor < 2 ^ 63) ∧
+      (-(2 ^ 63) ≤ -((-binary32.value one32).floor) ∧ -((-binary32.value one32).floor) < 2 ^ 63) ∧
+      (-(2 ^ 63) ≤ nearest (binary32.value one32) (binary64.truncate (widen one32)) ∧
+        nearest (binary32.value one32) (binary64.truncate (widen one32)) < 2 ^ 63) := by
+  obtain ⟨-, wval, -⟩ := F32.widen_value one32 (by decide)
+  rw [one32_value] at wval
+  have t1 := Integer.truncate_int (widen one32) 1 (by rw [wval]; rfl)
+  have v1 : binary32.value one32 = ((1 : Int) : Rat) := by
+    rw [one32_value]
+    rfl
+  have below : (-1 / 2 : Rat) < 0 := (Rat.div_lt_iff (by decide)).mpr (by rw [Rat.zero_mul]; decide)
+  rw [t1, v1, ← Rat.intCast_neg, Rat.floor_intCast, Rat.floor_intCast]
+  unfold nearest
+  rw [Rat.sub_self, ite_eq_right (Rat.not_le.mpr RoundEven.half_pos), ite_eq_right (Rat.not_le.mpr below)]
+  exact ⟨by decide, by decide, by decide, by decide⟩
 
 /-! ## The least, the greatest and the clamp -/
 
