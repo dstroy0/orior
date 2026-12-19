@@ -5301,3 +5301,196 @@ Two findings came out of the proofs. A line of one value makes the tower's step 
 Two compiles of Range.lean crashed the Pi, the first beside an arto sweep. The file went to the device host on the branch range-lean-wip.
 
 Status: the kernel checks the catalog and the tower, and both are on main. The range coder's proof waits on its compile.
+
+\section{\texorpdfstring{Four sensor sources against xz and zstd (device)}{Four sensor sources against xz and zstd (device)}}
+
+Device arto codes three of the four sensor sources. Each run writes the crystal with \texttt{-\allowbreak{}p}, then runs \texttt{arto -\allowbreak{}t} and \texttt{arto -\allowbreak{}d}. Each source comes back byte for byte. xz runs at \texttt{-\allowbreak{}9e -\allowbreak{}T1} and zstd at \texttt{-\allowbreak{}19 -\allowbreak{}-\allowbreak{}long=27}, each over the raw samples. The EM movie is in the host section below.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1934\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1763\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1709\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1727\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1797\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1071\linewidth-2\tabcolsep\relax}}
+\toprule
+source & samples & xz & zstd & arto -P size & kept \\
+\midrule
+\endhead
+depth piece, 64 × 480 × 640, 16 bits, 528 values & 39,321,600 & 3,700,452 & 4,147,008 & 4,904,254 & bytes \\
+TESS cube, 4 × 2078 × 2136, 32 bits, 15,724 values & 71,017,728 & 18,667,108 & 21,166,960 & 10,372,260 & ranks \\
+SAR scene, 16001 × 16001, 8 bits & 256,032,001 & 134,550,316 & 142,626,639 & 124,660,216 & flat \\
+\bottomrule
+\end{longtable}
+}
+
+On the depth piece, xz and zstd both code smaller than arto. The byte form keeps the depth piece. Its matcher looks back 32 KiB, and one frame holds 614,400 bytes. A guess, untested: the matcher cannot reach the frame before.
+
+\texttt{-\allowbreak{}P size} against \texttt{-\allowbreak{}P decode}. The encode is the time of the whole run, and \texttt{-\allowbreak{}d} writes the source again:
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1535\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1249\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1872\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1156\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1462\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1402\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1324\linewidth-2\tabcolsep\relax}}
+\toprule
+source & -P & bytes & kept & encode & -t & -d \\
+\midrule
+\endhead
+depth piece, .stack & size & 4,904,254 & bytes & 14,961 ms & 424 ms & no bridge \\
+depth piece, .stack & decode & 13,105,792 & words & 5,927 ms & 3,029 ms & no bridge \\
+depth piece, TIFF & size & 4,904,903 & bytes & 16,950 ms & 494 ms & 711 ms \\
+depth piece, TIFF & decode & 13,106,441 & words & 6,531 ms & 3,208 ms & 3,417 ms \\
+TESS cube & size & 10,372,260 & ranks & 49,480 ms & 4,050 ms & 8,911 ms \\
+TESS cube & decode & 10,372,260 & ranks & 15,264 ms & 4,085 ms & 8,055 ms \\
+SAR scene & size & 124,660,216 & flat & 221,857 ms & 106,937 ms & 70,994 ms \\
+SAR scene & decode & 182,902,797 & words & 68,409 ms & 60,798 ms & 59,322 ms \\
+\bottomrule
+\end{longtable}
+}
+
+The TIFF adds a construction set of 649 bytes to the crystal of the depth piece. The .stack format has no bridge for \texttt{-\allowbreak{}d}. The TIFF holds the same samples and carries the byte round trip. The ranks keep the TESS cube under both goals.
+
+The phases of \texttt{-\allowbreak{}P size}:
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1403\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1116\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1275\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1275\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1150\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1265\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1116\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1400\linewidth-2\tabcolsep\relax}}
+\toprule
+source & lift & code & flat & bytes & decode & ranks & total \\
+\midrule
+\endhead
+depth piece, .stack & 103 ms & 2,841 ms & 9,392 ms & 2,208 ms & 132 ms & 0 ms & 14,828 ms \\
+TESS cube & 272 ms & 10,673 ms & 29,425 ms & 1,899 ms & 3,473 ms & 1,208 ms & 49,351 ms \\
+SAR scene & 1,143 ms & 35,358 ms & 89,150 ms & 321 ms & 87,517 ms & 0 ms & 221,649 ms \\
+\bottomrule
+\end{longtable}
+}
+
+The TESS cube and the SAR scene run at -M 50327272. The SAR scene is a TIFF of tiles of 512 × 512. arto does not cut a .stack source or a TIFF of many pages into tiles. Each needs a budget over its whole working set. The depth piece runs at -M 268435456, and at -M 50327272 it asks a cell of 78.6 MB from a pool of 64 MB.
+
+The EM movie does not code on the device:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2432\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.7568\linewidth-2\tabcolsep\relax}}
+\toprule
+-M & result \\
+\midrule
+\endhead
+16 GiB & after a lift of 97 s, a cell of 3.58 GB, with 2.85 GB between the tiers \\
+24 GiB & a commit of 48.4 GB and a working set of 29.7 GB, with no output in 21 min, then a stop \\
+32 GiB & the TIFF reader does not read the file \\
+\bottomrule
+\end{longtable}
+}
+
+The device pool is one cuMemAlloc of -M less the staging region. The card holds 8 GB. Above that, WDDM pages the pool to system memory, and the commit reaches about twice -M.
+
+The sieve on the device takes the depth piece in 104.9 s, and no term pays. The crystal of kcr takes 4,904,246 bytes:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3060\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2104\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2418\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2418\linewidth-2\tabcolsep\relax}}
+\toprule
+reader & term & rest & in all \\
+\midrule
+\endhead
+the mean image & 217,132 & 14,482,407 & 14,699,539 \\
+the row bands & 26,011 & 7,302,042 & 7,328,053 \\
+the column bands & 37,099 & 14,465,339 & 14,502,438 \\
+the level of each frame & 241 & 5,002,946 & 5,003,187 \\
+the common step & no term &  &  \\
+the ranks of the values & 400 & 4,956,874 & 4,957,274 \\
+the clipped samples & no term &  &  \\
+the impulses & no term &  &  \\
+\bottomrule
+\end{longtable}
+}
+
+The restore gives 19,660,800 of 19,660,800 samples back. The sieve on the device has a pool of 256 MiB. The SAR scene asks a cell of 1,024,128,004 bytes there, and host arto runs its sieve.
+
+xz and zstd over each crystal. Each output is larger than its crystal:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2427\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2540\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2504\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2528\linewidth-2\tabcolsep\relax}}
+\toprule
+crystal & bytes & xz & zstd \\
+\midrule
+\endhead
+depth piece, size & 4,904,254 & 4,904,560 & 4,904,381 \\
+depth piece, decode & 13,105,792 & 13,106,504 & 13,106,106 \\
+TESS cube & 10,372,260 & 10,372,840 & 10,372,514 \\
+SAR scene, size & 124,660,216 & 124,666,452 & 124,663,086 \\
+SAR scene, decode & 182,902,797 & 182,911,916 & 182,906,999 \\
+\bottomrule
+\end{longtable}
+}
+
+Status: measured.
+
+\section{\texorpdfstring{Four sensor sources against xz and zstd (host)}{Four sensor sources against xz and zstd (host)}}
+
+Host arto codes the EM movie: 76 × 4092 × 5760, 8 bits, 231 values, at -M 16 GiB with \texttt{-\allowbreak{}a tyx}. Its working set reaches about 12.3 GB. xz and zstd run as in the device section. The bytes of arto count the crystal and its construction set.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1310\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2096\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1750\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1799\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1971\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1074\linewidth-2\tabcolsep\relax}}
+\toprule
+source & samples & xz & zstd & arto -P size & kept \\
+\midrule
+\endhead
+EM movie & 1,791,313,920 & 300,915,768 & 302,729,382 & 275,385,191 & flat \\
+\bottomrule
+\end{longtable}
+}
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1465\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2128\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1372\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1736\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1650\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1650\linewidth-2\tabcolsep\relax}}
+\toprule
+-P & bytes & kept & encode & -t & -d \\
+\midrule
+\endhead
+size & 275,385,191 & flat & 753,691 ms & 187,458 ms & 205,160 ms \\
+decode & 428,181,317 & words & 497,387 ms & 197,506 ms & 209,494 ms \\
+\bottomrule
+\end{longtable}
+}
+
+The phases of \texttt{-\allowbreak{}P size}: lift 58,153 ms, code 137,293 ms, flat 141,602 ms, bytes 198,474 ms, decode 151,186 ms, total 750,168 ms. The movie comes back byte for byte under both goals.
+
+The sieve on host arto. No term pays on either source, and each restore gives every sample back. The SAR scene runs with the default pool. The EM movie runs at -M 24 GiB in 4,272 s, and at -M 16 GiB it asks a cell of 7.17 GB.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2050\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1955\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2181\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1746\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2069\linewidth-2\tabcolsep\relax}}
+\toprule
+reader & SAR term & SAR in all & EM term & EM in all \\
+\midrule
+\endhead
+the mean image & 124,141,809 & 124,142,217 & 1,931,048 & 409,199,291 \\
+the row bands & 2,351 & 147,431,762 & 164 & 374,211,783 \\
+the column bands & 2,215 & 151,325,534 & 337 & 283,259,128 \\
+the level of each frame & 156 & 124,300,243 & 152 & 275,384,575 \\
+the common step & 4 & 124,300,091 & no term &  \\
+the ranks of the values & 175 & 124,300,262 & 188 & 275,384,735 \\
+the clipped samples & 4,927 & 124,146,738 & no term &  \\
+the impulses & 5,602,646 & 129,844,581 & 138,009 & 275,414,536 \\
+\bottomrule
+\end{longtable}
+}
+
+The crystal of kcr takes 124,141,807 bytes for the SAR scene and 275,384,423 for the EM movie. On the EM movie the impulses leave a rest of 275,276,527 bytes, and their term of 138,009 bytes costs more than that saves.
+
+xz and zstd over each crystal of the movie. Each output is larger than its crystal:
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2009\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2702\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2615\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2674\linewidth-2\tabcolsep\relax}}
+\toprule
+crystal & bytes & xz & zstd \\
+\midrule
+\endhead
+size & 275,384,431 & 275,398,128 & 275,390,751 \\
+decode & 428,180,557 & 428,201,820 & 428,190,372 \\
+\bottomrule
+\end{longtable}
+}
+
+Status: measured.
