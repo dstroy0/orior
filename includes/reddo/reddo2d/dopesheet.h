@@ -226,6 +226,9 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args);
 // The selection holds it. Where the first key that stays at the time has another curve, the new key keeps its curve as
 // a curve of its own.
 //
+// Where `record` is not NULL, the key goes onto the record of that whole name. Its statement then takes that name in
+// place of its own record.
+//
 // The count of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
 int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args);
 // Offset of Spine: the selected keys of the `entries_count` keys at `entries` of a take moved `shift` seconds. The
@@ -291,6 +294,7 @@ struct Reddo2dDopesheetCfg
     Reddo2dDopesheetEntry *partner;
     const Reddo2dDopesheetEntry *pasted;
     int (*key_kept)(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline);
+    const char *record;
 };
 
 typedef struct

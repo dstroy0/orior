@@ -62,9 +62,9 @@ typedef struct
 // open (skeleton_editor_filter.c).
 //
 // The records of the Dopesheet follow: the line of the cursor at their last read, from 1, and the whole name of the
-// record on show. Then comes the whole name of the record of the selection. Each name is empty for no record
-// (skeleton_editor_sheet_rows.c). Last come whether Shift of Spine is on, and whether Offset is on
-// (skeleton_editor_keys.c).
+// record on show. Then come the whole name of the record of the selection and its kind of REDDO2D_SKELETON_*. Each
+// name is empty, and the kind REDDO2D_NONE, for no record (skeleton_editor_sheet_rows.c). Last come whether Shift of
+// Spine is on, and whether Offset is on (skeleton_editor_keys.c).
 //
 // Then come the curves whose dot is on, each as the whole name of its record and its mark, and their count. A mark
 // is the timeline and the place of the curve in one number. Then come the box of the plot and whether Auto is on
@@ -138,6 +138,7 @@ typedef struct
     unsigned long long sheet_line;
     char sheet_record[REDDO2D_CHAIN_BYTES];
     char sheet_selected[REDDO2D_CHAIN_BYTES];
+    unsigned int sheet_selected_kind;
     int sheet_shift;
     int sheet_offset;
     char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];

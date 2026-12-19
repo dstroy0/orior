@@ -553,6 +553,11 @@ Ctrl+V pastes the keys at the frame on show, and each keeps its time from the fi
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
 key at its time has another curve, the pasted key takes a curve of its own.
 
+Copy, Cut, Delete and Paste in the bar of the Dopesheet do as Ctrl+C, Ctrl+X, Delete and Ctrl+V do. A paste puts a
+key of the transform of a bone onto the bone of the selection, as Spine does. It puts a key of the attachment or the
+color of a `slot` onto the `slot` of the selection. Each other key stays on its own record, and so does a key where
+the selection is of another kind.
+
 An edit of the text from outside the editor, such as an undo, keeps the selection on its keys. A key keeps its
 selection where its record, its timeline and its frame stay. Where the edit keeps the count of keys, a selected key
 that moved keeps the line of its statement.

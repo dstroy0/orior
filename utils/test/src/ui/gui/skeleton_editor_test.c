@@ -1411,6 +1411,58 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the key of the slot");
 }
 
+// The clipboard buttons of the bar of the Dopesheet, with a second bone tip. Copy of the first key of root, then Paste
+// at frame 1 with the cursor on the statement of tip, puts the key onto tip. Cut takes the key out, and Delete deletes
+// it. One undo takes back each edit, and one more the bone
+static void clip_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const Rect rect = frame->editor;
+    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_GAP + 1;
+    unsigned int found = 0u;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                             .glyphs = glyphs, .x = x, .y = bar_y) -
+                                  GUI_SKELETONVIEW_CLIPPING;
+        // each button found sets its bit
+        found |= (part < GUI_SKELETONVIEW_CLIP_WORDS) ? (1u << part) : 0u;
+    }
+    static const char s_tip[] = "bone tip length 2\n";
+    const ViewInput tipped = {
+        .type = VIEW_REPLACE, .text = s_tip, .length = sizeof(s_tip) - 1u, .from = {6ULL, 0ULL}, .to = {6ULL, 0ULL}};
+    view_input(key, &tipped);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    // the statement of the animation is on the line 14 now, and it selects no record
+    cursor_stepped(key, 13ULL);
+    (void)EMBED_CALL(cli_skeleton_sheet.keyed, CliSkeletonEditorCfg, .at = shown_read().sheet[1].first);
+    cli_check((found == 15u) && (pressed(work, frame, glyphs, GUI_SKELETONVIEW_CLIPPING) == (int)WORK_TAKEN),
+              "the bar of the Dopesheet holds Copy, Cut, Delete and Paste, and Copy keeps the selected key");
+    cursor_stepped(key, 6ULL);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 1u);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CLIPPING + 3u) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0.5\ntip.rotate(deg 0)\ntime 1\n"),
+              "Paste with the bone tip selected puts the key of root onto tip at the frame on show");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the paste onto tip");
+    cursor_stepped(key, 13ULL);
+    (void)EMBED_CALL(cli_skeleton_sheet.keyed, CliSkeletonEditorCfg, .at = shown_read().sheet[1].first);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CLIPPING + 1u) == (int)WORK_EDITED) &&
+                  !view_holds(key, "root.rotate(deg 0)"),
+              "Cut takes the selected key out");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the cut");
+    (void)EMBED_CALL(cli_skeleton_sheet.keyed, CliSkeletonEditorCfg, .at = shown_read().sheet[1].first);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CLIPPING + 2u) == (int)WORK_EDITED) &&
+                  !view_holds(key, "root.rotate(deg 0)"),
+              "Delete deletes the selected key");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the delete");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(!view_holds(key, "bone tip") && undone(work, frame, glyphs, key), "one more undo takes back the bone");
+    cursor_stepped(key, 12ULL);
+    (void)EMBED_CALL(cli_skeleton_sheet.keyed, CliSkeletonEditorCfg, .at = shown_read().sheet[1].first + 1u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -1529,6 +1581,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   (shown_read().tab == CLI_SKELETON_EDITOR_DOPESHEET),
               "a press on the tab Dopesheet shows the Dopesheet again");
     sheet_rows_checked(work, frame, glyphs, key);
+    clip_buttons_checked(work, frame, glyphs, key);
 }
 
 // whether the key `at` of the row of the bone root stands selected

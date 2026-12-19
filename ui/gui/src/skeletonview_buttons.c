@@ -9,7 +9,7 @@
 //
 // Lock, Refresh and Select of Spine stand in the bar of the Graph and of the Dopesheet, after the controls of the
 // playback. Each acts on the view on show. Shift and Offset of the Dopesheet stand before the tabs, each lit while it
-// is on
+// is on. The clipboard buttons Copy, Cut, Delete and Paste stand before them
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -28,6 +28,8 @@ const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS] = {
 const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select", "Key shown"};
 // the toggles of the bar of the Dopesheet, as Spine names them
 const char *const gui_skeletonview_shift_words[GUI_SKELETONVIEW_SHIFT_WORDS] = {"Shift", "Offset"};
+// the clipboard buttons of the bar of the Dopesheet, as Spine orders them
+const char *const gui_skeletonview_clip_words[GUI_SKELETONVIEW_CLIP_WORDS] = {"Copy", "Cut", "Delete", "Paste"};
 // the modes of the Favor slider, as Spine names them, in the order of CLI_SKELETON_FAVOR_*
 const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS] = {
     "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
@@ -110,6 +112,16 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
         place -= width;
         laid->shifting[at - 1u] = (Rect){place, last.y, width, sheet ? side : 0};
     }
+    // the clipboard buttons end a gap before Shift
+    place -= 2 * pad;
+    for (unsigned int at = GUI_SKELETONVIEW_CLIP_WORDS; at > 0u; at -= 1u)
+    {
+        const int width = sheet ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                             .text = gui_skeletonview_clip_words[at - 1u])
+                                : 0;
+        place -= width;
+        laid->clipping[at - 1u] = (Rect){place, last.y, width, sheet ? side : 0};
+    }
 }
 
 float skeletonview_favor_place(const SkeletonviewCtx *args)
@@ -191,6 +203,9 @@ static unsigned int skeletonview_favor_press(const SkeletonviewCtx *args)
     return EMBED_CALL(skeletonview_lock_press, SkeletonviewCtx, .work = work);
 }
 
+// the press on the clipboard buttons, after the strip and before the Favor group
+static unsigned int skeletonview_clip_press(const SkeletonviewCtx *args);
+
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
 {
     const unsigned int index = args->work->index;
@@ -241,6 +256,32 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
     {
         EMBED_CALL(cli_skeleton_sheet.offset_turned, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
+    }
+    return EMBED_CALL(skeletonview_clip_press, SkeletonviewCtx, .work = args->work);
+}
+
+// The press of `work` on Copy, Cut, Delete or Paste of the bar of the Dopesheet. WORK_PASSED for another part
+static unsigned int skeletonview_clip_press(const SkeletonviewCtx *args)
+{
+    const unsigned int clip = args->work->index - GUI_SKELETONVIEW_CLIPPING;
+    if (clip == 0u)
+    {
+        (void)EMBED_CALL(cli_skeleton_clip.copied, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if (clip == 1u)
+    {
+        return EMBED_CALL(cli_skeleton_clip.cut, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+    }
+    if (clip == 2u)
+    {
+        return EMBED_CALL(cli_skeleton_sheet.deleted, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_SHEET_KEYS)
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
+    }
+    if (clip == 3u)
+    {
+        return EMBED_CALL(cli_skeleton_clip.pasted, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     return EMBED_CALL(skeletonview_favor_press, SkeletonviewCtx, .work = args->work);
 }

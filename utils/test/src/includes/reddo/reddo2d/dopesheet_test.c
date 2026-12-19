@@ -282,6 +282,48 @@ static void paste_checked(void)
               "the text of the paste reads whole");
 }
 
+// The stepped rotate of hero at 0.2 pasted onto the bone hero.arm at the same time. The write gives a rotate of arm
+// with the value of hero, and its text reads whole
+static void paste_onto_checked(void)
+{
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int pasted =
+        skeleton_read() && (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                       .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
+                                       .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                                       .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    const Reddo2dDopesheetEntry clipboard = entries[2];
+    char text[1024];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_text + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    pasted =
+        pasted && EMBED_CALL(reddo2d_dopesheet.pasted, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
+                             .entries_room = 8u, .entries_count_out = &count, .text = s_text + body.from,
+                             .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length,
+                             .pasted = &clipboard, .entry = 0u, .seconds = 0.2, .record = "hero.arm");
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    pasted = pasted && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                  .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                  .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    static const char s_onto[] = "hero.arm.rotate(deg 10)\n";
+    cli_check(pasted && (count == 6u) &&
+                  (EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = put, .cap = out.at, .other = s_onto,
+                              .other_len = sizeof(s_onto) - 1u) != NULL),
+              "a paste onto another bone puts the name of that bone in place of the record of the key");
+    char whole[1024];
+    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    (void)mmgr_line_put_n(&joined, s_text, body.from);
+    (void)mmgr_line_put_n(&joined, put, out.at);
+    (void)mmgr_line_put(&joined, "end\n");
+    // the text of the check is far inside an unsigned int
+    cli_check(text_read(whole, (unsigned int)joined.at) && (s_skeleton.animations[0].keys == 6u),
+              "the text of the paste onto another bone reads whole");
+}
+
 // A loop of a turn, and the bodies that Offset must give. The first moves the key at 0 by 0.1 seconds. A new key
 // goes at 0, and it and the last key take 30, the value of the loop at its end. The second moves the key at 0.2 by
 // 0.3 seconds, past the end. It comes back in at 0.1
@@ -991,6 +1033,7 @@ int program_main(int word_count, char **words)
     write_checked();
     key_checked();
     paste_checked();
+    paste_onto_checked();
     offset_checked();
     own_curve_checked();
     value_checked();

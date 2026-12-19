@@ -5,7 +5,10 @@
 //
 // Paste puts the kept keys into the active animation at the frame on show. Each key keeps its time from the first
 // kept key. A key of the same timeline at that time goes. The pasted keys become the selection, and a paste is one
-// step of undo (dopesheet_paste.c)
+// step of undo (dopesheet_paste.c).
+//
+// A key of a bone transform goes onto the bone of the selection, as Spine pastes it. A key of the attachment or the
+// color of a `slot` goes onto the `slot` of the selection. Each other key stays on its own record
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/editor/view.h"
@@ -23,6 +26,15 @@ typedef struct
 } SkeletonClipboard;
 
 static SkeletonClipboard s_clipboard;
+
+// The kind of REDDO2D_SKELETON_* of the record that a key of the timeline `timeline` can go onto, REDDO2D_NONE where
+// the key stays on its own record
+static unsigned int clip_kind(unsigned int timeline)
+{
+    const int bone = timeline <= REDDO2D_TIMELINE_SHEAR_Y;
+    const int slot = (timeline >= REDDO2D_TIMELINE_ATTACHMENT) && (timeline <= REDDO2D_TIMELINE_RGB2);
+    return bone ? REDDO2D_SKELETON_BONE : (slot ? REDDO2D_SKELETON_SLOT : REDDO2D_NONE);
+}
 
 int cli_skeleton_clip_copied(const CliSkeletonEditorCfg *args)
 {
@@ -88,17 +100,22 @@ int cli_skeleton_clip_pasted(const CliSkeletonEditorCfg *args)
     {
         take->entries[at].selected = 0u;
     }
+    const SkeletonEditor *const editor = &g_skeleton_editor;
     // a frame of an animation is far inside the places of a double
-    const double start = (double)g_skeleton_editor.at / take->fps;
+    const double start = (double)editor->at / take->fps;
     int put = 1;
     for (unsigned int at = 0u; put && (at < clipboard->count); at += 1u)
     {
+        const unsigned int kind = clip_kind(clipboard->keys[at].timeline);
+        const int onto =
+            (kind != REDDO2D_NONE) && (kind == editor->sheet_selected_kind) && (editor->sheet_selected[0] != '\0');
         put = EMBED_CALL(reddo2d_dopesheet.pasted, Reddo2dDopesheetCfg, .entries = take->entries,
                          .entries_count = take->count, .entries_room = CLI_SKELETON_EDITOR_SHEET_KEYS,
                          .entries_count_out = &take->count, .text = clipboard->text, .text_out = take->text,
                          .length = take->length, .text_room = SKELETON_KEYS_BODY, .length_out = &take->length,
                          .pasted = &clipboard->keys[at], .entry = at,
-                         .seconds = start + (clipboard->keys[at].time - clipboard->first));
+                         .seconds = start + (clipboard->keys[at].time - clipboard->first),
+                         .record = onto ? editor->sheet_selected : NULL);
     }
     return put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
 }

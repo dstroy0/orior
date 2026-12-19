@@ -7,7 +7,9 @@
 // that timeline in the take gives its group to the new key. Else the new key gets a group past each group of a take.
 //
 // A `time` takes the curve of its first key after a write (dopesheet_write.c). Where that first key has another
-// curve, the new key takes its curve as a curve of its own
+// curve, the new key takes its curve as a curve of its own.
+//
+// A paste onto another record puts the whole name of that record in place of the record of the statement
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -56,16 +58,54 @@ static int dopesheet_paste_same_curve(const Reddo2dDopesheetEntry *one, const Re
                                    .bytes = sizeof(one->bezier)) == 0));
 }
 
+// The bytes of the record of the statement of `pasted` in `text` that a paste onto the record `record` cuts. They run
+// from the first byte of its statement to the dot before its timeline. 0 where `record` is NULL or the words have no
+// dot
+static unsigned int dopesheet_paste_cut(const char *text, const Reddo2dDopesheetEntry *pasted, const char *record)
+{
+    const unsigned int start = dopesheet_paste_start(text, pasted);
+    const StatementLine words = dopesheet_paste_timeline(text, pasted);
+    const char *const dot = (record != NULL) ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = words.text,
+                                                          .cap = words.length, .byte = '.')
+                                             : NULL;
+    // the dot lies inside the statement, after its first byte
+    return (dot != NULL) ? (unsigned int)(dot - (text + start)) : 0u;
+}
+
 int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dDopesheetEntry *const pasted = args->pasted;
-    if ((pasted == NULL) || (args->seconds < 0.0))
+    if ((pasted == NULL) || (args->seconds < 0.0) || (args->length > args->text_room))
     {
         return 0;
     }
-    const StatementLine name = dopesheet_paste_timeline(args->text, pasted);
+    const unsigned int start = dopesheet_paste_start(args->text, pasted);
+    const unsigned int bytes = pasted->from + pasted->bytes - start;
+    const unsigned int cut = dopesheet_paste_cut(args->text, pasted, args->record);
+    // a name of a record is at most REDDO2D_CHAIN_BYTES bytes, far inside an unsigned int
+    const unsigned int named = (cut != 0u) ? (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->record,
+                                                                      .cap = REDDO2D_CHAIN_BYTES)
+                                           : 0u;
+    const unsigned int written = named + bytes - cut;
+    if (written > args->text_room - args->length)
+    {
+        return 0;
+    }
+    // The statement goes after the text first, with the name of `record` in place of its own record. No key holds
+    // those bytes until the paste ends
+    if (named != 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->text_out + args->length, .src = args->record, .bytes = named);
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->text_out + args->length + named, .src = args->text + start + cut,
+               .bytes = bytes - cut);
+    Reddo2dDopesheetEntry put = *pasted;
+    put.from = args->length;
+    put.bytes = written;
+    put.lead = 0u;
+    const StatementLine name = dopesheet_paste_timeline(args->text_out, &put);
     const long long tick = dopesheet_paste_tick(args->seconds);
-    // The first pass changes nothing. It finds the key that goes, the group of the timeline, and the first key that
+    // The first pass changes no key. It finds the key that goes, the group of the timeline, and the first key that
     // stays at the time
     unsigned int gone = REDDO2D_NONE;
     unsigned int group = REDDO2D_NONE;
@@ -82,10 +122,7 @@ int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args)
         group = (same && (group == REDDO2D_NONE)) ? entry->group : group;
         first = (at_time && !goes && (first == REDDO2D_NONE)) ? at : first;
     }
-    const unsigned int start = dopesheet_paste_start(args->text, pasted);
-    const unsigned int bytes = pasted->from + pasted->bytes - start;
-    const unsigned int count = args->entries_count - ((gone != REDDO2D_NONE) ? 1u : 0u);
-    if ((count >= args->entries_room) || (bytes > args->text_room - args->length) || (args->length > args->text_room))
+    if (args->entries_count - ((gone != REDDO2D_NONE) ? 1u : 0u) >= args->entries_room)
     {
         return 0;
     }
@@ -98,14 +135,10 @@ int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args)
         // the key that goes adds 0, and each other key 1
         kept += (unsigned int)(at != gone);
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->text_out + args->length, .src = args->text + start, .bytes = bytes);
     Reddo2dDopesheetEntry *const entry = &args->entries[kept];
-    *entry = *pasted;
+    *entry = put;
     entry->time = args->seconds;
-    entry->from = args->length;
-    entry->bytes = bytes;
     entry->lines = pasted->lines - pasted->lead;
-    entry->lead = 0u;
     entry->statement = 0u;
     entry->selected = 1u;
     entry->line = REDDO2D_NONE;
@@ -120,6 +153,6 @@ int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args)
         entry->own = entry->curve;
     }
     *args->entries_count_out = kept + 1u;
-    *args->length_out = args->length + bytes;
+    *args->length_out = args->length + written;
     return 1;
 }

@@ -74,6 +74,7 @@ void skeleton_editor_sheet_target_found(const Reddo2dSkeleton *skeleton)
     const unsigned int target =
         editor->locked[CLI_SKELETON_EDITOR_DOPESHEET] ? sheet_record_found(skeleton, editor->sheet_record) : selection;
     sheet_record_put(skeleton, selection, editor->sheet_selected);
+    editor->sheet_selected_kind = (selection != REDDO2D_NONE) ? REDDO2D_SKELETON_KIND(selection) : REDDO2D_NONE;
     sheet_record_put(skeleton, target, editor->sheet_record);
     s_sheet_target = target;
 }
