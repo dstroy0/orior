@@ -13,4 +13,6 @@ import Arith.Scale
 import Arith.Integer
 import Arith.Exact32
 import Arith.F32
+import Arith.Near
+import Arith.Split
 import Arith.Hypotheses

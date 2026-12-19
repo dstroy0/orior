@@ -3,6 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
+import Arith.Split
 
 /-!
 # arith, the tests of the hypotheses
@@ -388,6 +389,50 @@ theorem whole_f32_witness :
   unfold nearest
   rw [Rat.sub_self, ite_eq_right (Rat.not_le.mpr RoundEven.half_pos), ite_eq_right (Rat.not_le.mpr below)]
   exact ⟨by decide, by decide, by decide, by decide⟩
+
+/-! ## The rounding of a value that a double does not hold -/
+
+/-- 1 lies from 0 to the greatest finite double. -/
+theorem one_le_greatest : (1 : Rat) ≤ Near.greatest := by
+  rw [← pow2_zero]
+  exact Rat.le_trans (pow2_le_pow2 (by decide)) Near.pow1023_le
+
+/-- `roundMagnitude_near`, `magnitude_signed`, `magnitude_pos`, `quantum_le` and `round_near` take a rational above 0,
+or other than 0, at most the greatest finite double. 1 is one. -/
+theorem near_witness : (0 : Rat) < 1 ∧ (1 : Rat) ≠ 0 ∧ Near.magnitude 1 ≤ Near.greatest := by
+  refine ⟨by decide, by decide, ?_⟩
+  rw [show Near.magnitude 1 = 1 by unfold Near.magnitude; exact ite_eq_right (by decide)]
+  exact one_le_greatest
+
+/-- `rn_int` takes an integer other than 0 with its top bit at `52 + j`, at a power `e` from -1074, with
+`52 + j + e` at most 1022. `2 ^ 52` at `j = 0` is one, and `2 ^ 53 + 1` at `j = 1`, which rounds. -/
+theorem rn_int_witness :
+    ((2 ^ 52 : Int) ≠ 0 ∧ (2 ^ 52 : Int).natAbs.log2 = 52 + 0 ∧ -1074 ≤ (0 : Int) ∧
+        (52 + 0 : Int) + 0 ≤ 1022) ∧
+      ((2 ^ 53 + 1 : Int) ≠ 0 ∧ (2 ^ 53 + 1 : Int).natAbs.log2 = 52 + 1 ∧ -1074 ≤ (0 : Int) ∧
+        (52 + 1 : Int) + 0 ≤ 1022) := by
+  decide
+
+/-- `log2_eq` takes a number from `2 ^ k` to below `2 ^ (k + 1)`. 32 at `k = 5` is one. `exact_int` takes an integer
+below `2 ^ 53` in size at a power from -1074 to 970. 1 at the power 0 is one. -/
+theorem log2_exact_witness :
+    (2 ^ 5 ≤ 32 ∧ 32 < 2 ^ (5 + 1)) ∧
+      ((1 : Int).natAbs < 2 ^ 53 ∧ -1074 ≤ (0 : Int) ∧ (0 : Int) ≤ 970) := by
+  decide
+
+/-- `add_round`, `mul_round` and `sub_round` take finite bits, and `sub_round` its second below `2 ^ 64`. The bits of
+1 are such bits. -/
+theorem ops_witness : binary64.finite one = true ∧ one < 2 ^ 64 := ⟨one_facts.1, one_facts.2.2.2⟩
+
+/-- `split_value` takes finite bits below `2 ^ 64` of a normal significand `X` at a power from -1074 to 940. The bits
+of 1 are `2 ^ 52` at the power -52. -/
+theorem veltkamp_witness :
+    one < 2 ^ 64 ∧ binary64.finite one = true ∧
+      binary64.value one = ((2 ^ 52 : Int) : Rat) * pow2 (-52) ∧ 2 ^ 52 ≤ (2 ^ 52 : Int).natAbs ∧
+      (2 ^ 52 : Int).natAbs < 2 ^ 53 ∧ -1074 ≤ (-52 : Int) ∧ (-52 : Int) ≤ 940 := by
+  refine ⟨one_facts.2.2.2, one_facts.1, ?_, by decide, by decide, by decide, by decide⟩
+  rw [one_facts.2.2.1, show ((2 ^ 52 : Int) : Rat) = pow2 ((52 : Nat) : Int) by rw [pow2_natCast]; rfl,
+    show (-52 : Int) = -((52 : Nat) : Int) from rfl, pow2_mul_neg]
 
 /-! ## The least, the greatest and the clamp -/
 
