@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.AtanBound
+import Arith.ArcBound
 
 /-!
 # arith, the tests of the hypotheses
@@ -12,7 +12,7 @@ Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lea
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
 `Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
 `Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean`, `PowBound.lean`, `ExpFamily.lean`,
-`TrigBound.lean` and `AtanBound.lean` holds under its hypotheses.
+`TrigBound.lean`, `AtanBound.lean` and `ArcBound.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -1007,6 +1007,28 @@ theorem fold_witness :
   obtain ⟨-, zv, -⟩ := zero_facts false
   have zbits : zero = binary64.zero false := rfl
   rw [zbits, zv]
+  norm_num
+
+/-- The bits of 0 meet the hypotheses of `below_one` and `asin_bound`. `t = T = 1` with `ε = 0` meets those of
+`sqrt_rel`. `X = Q = 2` with `δ = η = 0` meets those of `arctan_rel_far` and `arctan_rel`. -/
+theorem arc_witness :
+    |(binary64.value zero : ℝ)| < 1 ∧ zero < 2 ^ 64 ∧ binary64.finite zero = true ∧
+      (0 : ℝ) < 1 ∧ |(1 : ℝ) - 1| ≤ 0 * 1 ∧
+      (2 : ℝ) ≤ 2 ∧ (0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 1 / 4 ∧ |(2 : ℝ) - 2| ≤ 0 * 2 + 0 ∧ |(2 : ℝ) - 2| ≤ 0 * |(2 : ℝ)| + 0 := by
+  obtain ⟨zf, zv, zb⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv]
+  refine ⟨by norm_num, zb, zf, ?_⟩
+  norm_num
+
+/-- `S = 0`, `m = p = 1` and `η = 0` meet the hypotheses of `asin_real`. Then `t = 1`, `w = 1` and `q = 0` meet the
+hypotheses it states in turn. -/
+theorem asin_witness :
+    |(0 : ℝ)| ≤ 1 - 1 / 2 ^ 53 ∧ (0 : ℝ) ≤ 1 / 2 ^ 200 ∧
+      |(1 : ℝ) - (1 - 0)| ≤ |(1 : ℝ) - 0| * (1 / 2 ^ 53) + 0 ∧ |(1 : ℝ) - (1 + 0)| ≤ |(1 : ℝ) + 0| * (1 / 2 ^ 53) + 0 ∧
+      |(1 : ℝ) - 1 * 1| ≤ |(1 : ℝ) * 1| * (1 / 2 ^ 53) + 0 ∧ |(1 : ℝ) - Real.sqrt 1| ≤ 1 / 2 ^ 50 * Real.sqrt 1 ∧
+      |(0 : ℝ) - 0 / 1| ≤ |(0 : ℝ) / 1| * (1 / 2 ^ 53) + 0 := by
+  rw [Real.sqrt_one]
   norm_num
 
 end Arith.Hypotheses

@@ -30,4 +30,5 @@ import Arith.PowBound
 import Arith.ExpFamily
 import Arith.TrigBound
 import Arith.AtanBound
+import Arith.ArcBound
 import Arith.Hypotheses
