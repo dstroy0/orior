@@ -141,6 +141,7 @@ typedef struct
     unsigned int sheet_selected_kind;
     int sheet_shift;
     int sheet_offset;
+    int sheet_adjust;
     float sheet_view[2];
     int sheet_hold;
     float sheet_held[2];
@@ -344,6 +345,16 @@ void skeleton_editor_offset_restored(void);
 // Offset of Spine on the take: the selected keys moved `shift` seconds inside the loop of the animation. A write with
 // no shift then puts them into the text. 1, or 0 where the keys or the text have no room
 int skeleton_editor_offset_wrapped(double shift);
+// The keys of the take written with no shift over the body in the text, as the step of undo `drag`. The cursor of the
+// view then goes back to its line. Where it is after the body, it moves by the lines that the body gained or lost. 1
+// where the text changed (skeleton_editor_keys.c)
+int skeleton_editor_keys_placed_written(unsigned int drag);
+// Adjust of Spine for the move of a drag of the bone `bone` in animate mode, from the values `before` of the press to
+// `values`. The selected keys of the timeline of the tool on the bone take the change. The body goes into the text as
+// the step of undo `drag`. 1 where the text changed. 0 where Adjust is off, the tool is Shear, or no selected key
+// is on that timeline (skeleton_editor_adjust.c)
+int skeleton_editor_adjusted(unsigned int bone, const Reddo2dPoseValues *before, const Reddo2dPoseValues *values,
+                             unsigned int drag);
 // The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
 // is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
 // keys, and the Dopesheet and the Graph read again (skeleton_editor_keys.c)

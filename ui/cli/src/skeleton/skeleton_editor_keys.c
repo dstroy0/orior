@@ -345,6 +345,32 @@ int skeleton_editor_keys_scaled(double pivot, double factor, unsigned int drag)
     return keys_body_written(REDDO2D_DOPESHEET_SCALED, 0.0, pivot, factor, drag);
 }
 
+int skeleton_editor_keys_placed_written(unsigned int drag)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const SkeletonKeysTake *const take = &s_keys_take;
+    Position cursor = {0ULL, 0ULL};
+    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
+    const unsigned long long end = (unsigned long long)take->body.line - 1ULL + take->lines;
+    const unsigned long long before = take->lines;
+    if (!keys_body_written(REDDO2D_DOPESHEET_MOVED, 0.0, 0.0, 1.0, drag))
+    {
+        return 0;
+    }
+    // The replace puts the cursor after the body, and the cursor goes back to its line. A line after the body moves by
+    // the lines that the body gained or lost, and the body keeps at least one line
+    const unsigned long long row = (cursor.line >= end) ? (cursor.line + take->lines - before) : cursor.line;
+    const ViewInput placed_back = {.type = VIEW_POSITION, .row = row, .column = cursor.col};
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    if (placed)
+    {
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed_back,
+                         .err_msg = &err_msg);
+    }
+    return 1;
+}
+
 int cli_skeleton_sheet_held(const CliSkeletonEditorCfg *args)
 {
     s_keys_take.held = 0;

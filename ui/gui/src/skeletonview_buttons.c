@@ -11,8 +11,8 @@
 // playback. Each acts on the view on show. Current follows the lock in the bar of the Dopesheet, and is lit while it is
 // on. The frame field follows Current, then Loop Start and End with their boxes. A press on a field opens it.
 //
-// The strip at the foot of the Dopesheet holds the clipboard buttons Copy, Cut, Delete and Paste. Shift and Offset
-// follow them, each lit while it is on
+// The strip at the foot of the Dopesheet holds the clipboard buttons Copy, Cut, Delete and Paste. Shift, Offset and
+// Adjust follow them, each lit while it is on
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -30,7 +30,7 @@ const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS] = {
 // the words after the lock, as Spine names them
 const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select", "Key shown"};
 // the toggles of the bar of the Dopesheet, as Spine names them
-const char *const gui_skeletonview_shift_words[GUI_SKELETONVIEW_SHIFT_WORDS] = {"Shift", "Offset"};
+const char *const gui_skeletonview_shift_words[GUI_SKELETONVIEW_SHIFT_WORDS] = {"Shift", "Offset", "Adjust"};
 // the clipboard buttons of the bar of the Dopesheet, as Spine orders them
 const char *const gui_skeletonview_clip_words[GUI_SKELETONVIEW_CLIP_WORDS] = {"Copy", "Cut", "Delete", "Paste"};
 // the buttons of the ends of the loop range, as Spine names them
@@ -283,6 +283,11 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
     if (index == GUI_SKELETONVIEW_SHIFTING + 1u)
     {
         EMBED_CALL(cli_skeleton_sheet.offset_turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if (index == GUI_SKELETONVIEW_SHIFTING + 2u)
+    {
+        EMBED_CALL(cli_skeleton_sheet.adjust_turned, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
     return EMBED_CALL(skeletonview_clip_press, SkeletonviewCtx, .work = args->work);

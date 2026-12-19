@@ -414,26 +414,7 @@ int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, uns
     SkeletonKeysPut put = {tools, lines, lines_count, 0};
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_text_taken,
                      .context = &put);
-    Position cursor = {0ULL, 0ULL};
-    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
-    const unsigned long long end = (unsigned long long)take->body.line - 1ULL + take->lines;
-    const unsigned long long before = take->lines;
-    if (!put.put || !skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, drag))
-    {
-        return 0;
-    }
-    // The replace puts the cursor after the body, and the cursor goes back to its line. A line after the body moves by
-    // the lines that the body gained or lost, and the body keeps at least one line
-    const unsigned long long row = (cursor.line >= end) ? (cursor.line + take->lines - before) : cursor.line;
-    const ViewInput placed_back = {.type = VIEW_POSITION, .row = row, .column = cursor.col};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    if (placed)
-    {
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed_back,
-                         .err_msg = &err_msg);
-    }
-    return 1;
+    return put.put && skeleton_editor_keys_placed_written(drag);
 }
 
 // the lines of the keys on show for Key Shown, sorted once and kept once each

@@ -7,7 +7,10 @@
 // The keys of the timelines of the tool on the bone at the frame go. The first of them gives its place, its time, its
 // curve and the lines round its statement to the new key. Its curve of its own stays, and the write moves its handles
 // with the new values. Else the new key goes after the last key, at the time of the frame. The write then puts each key
-// in the order of its time (dopesheet_write.c)
+// in the order of its time (dopesheet_write.c).
+//
+// Adjust adds the change of a drag of the bone to each selected key of the timeline of the tool. The change is the
+// difference of the values that a key would take before and after the drag
 #include "dopesheet.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -231,5 +234,48 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
     *args->entries_count_out = count + ((first != REDDO2D_NONE) ? 0u : 1u);
     // the text of the take is far below 4 GB, and so is the place after the new key
     *args->length_out = length + (unsigned int)out.at;
+    return 1;
+}
+
+int reddo2d_dopesheet_adjusted(const Reddo2dDopesheetCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (args->values_read == NULL) ||
+        (args->values_before == NULL) || (args->length > args->text_room))
+    {
+        return 0;
+    }
+    double after[2] = {0.0, 0.0};
+    double before[2] = {0.0, 0.0};
+    dopesheet_numbers(args, after);
+    dopesheet_numbers(
+        &(Reddo2dDopesheetCfg){
+            .skeleton_read = skeleton, .bone = args->bone, .tool = args->tool, .values_read = args->values_before},
+        before);
+    const unsigned int group = dopesheet_group(args);
+    const unsigned int timeline = s_dopesheet_timelines[args->tool];
+    unsigned int length = args->length;
+    unsigned int adjusted = 0u;
+    int put = 1;
+    for (unsigned int at = 0u; put && (at < args->entries_count); at += 1u)
+    {
+        const Reddo2dDopesheetEntry *const entry = &args->entries[at];
+        const int taken = (entry->selected != 0u) && (entry->group == group) && (entry->timeline == timeline);
+        for (unsigned int value = 0u; put && taken && (value < entry->curves) && (value < 2u); value += 1u)
+        {
+            put = EMBED_CALL(reddo2d_dopesheet.valued, Reddo2dDopesheetCfg, .entries = args->entries,
+                             .entries_count = args->entries_count, .entry = at, .value = value,
+                             .number = (double)entry->values[value] + (after[value] - before[value]),
+                             .text_out = args->text_out, .length = length, .text_room = args->text_room,
+                             .length_out = &length);
+        }
+        // a selected key of the timeline adds 1, and each other key 0
+        adjusted += (unsigned int)taken;
+    }
+    if (!put || (adjusted == 0u))
+    {
+        return 0;
+    }
+    *args->length_out = length;
     return 1;
 }

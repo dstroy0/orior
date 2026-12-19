@@ -312,8 +312,8 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
     {
         return;
     }
-    // Shift and Offset are lit, 1 or 0, while each is on
-    const int toggles[GUI_SKELETONVIEW_SHIFT_WORDS] = {shown->sheet_shift, shown->sheet_offset};
+    // Shift, Offset and Adjust are lit, 1 or 0, while each is on
+    const int toggles[GUI_SKELETONVIEW_SHIFT_WORDS] = {shown->sheet_shift, shown->sheet_offset, shown->sheet_adjust};
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_SHIFT_WORDS; at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->shifting[at],

@@ -12,8 +12,10 @@
 // The edits of the keys rewrite the body of the animation (dopesheet_write.c). A key of the pose on show goes into the
 // body at its frame, as a statement of its tool (dopesheet_key.c). A key of the Graph takes a new value of one of its
 // curves in its statement (dopesheet_value.c). It also takes a new handle of its bezier, or a new curve
-// (dopesheet_curve.c). A key of a clipboard goes into the body at a new time (dopesheet_paste.c). Offset moves keys
-// inside the loop of the animation (dopesheet_offset.c)
+// (dopesheet_curve.c). A key of a clipboard goes into the body at a new time (dopesheet_paste.c).
+//
+// Offset moves keys inside the loop of the animation (dopesheet_offset.c). Adjust adds the change of a drag to the
+// selected keys of a bone (dopesheet_key.c)
 #ifndef REDDO2D_DOPESHEET_H
 #define REDDO2D_DOPESHEET_H
 #include "edit.h"
@@ -246,6 +248,15 @@ int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args);
 // The count of the keys goes into `entries_count_out`, and the new length into `length_out`. The sort takes a cell
 // from `owner`, and gives it back. The answer is 1, or 0 where the keys, the text or the cell have no room
 int reddo2d_dopesheet_offset(const Reddo2dDopesheetCfg *args);
+// Adjust of Spine. The bone `bone` changes from the local values `values_before` to `values_read`. Each selected key
+// of the timeline of the tool `tool` on that bone takes that change. The keys are the `entries_count` keys at `entries`
+// of a take of the animation `animation` of `skeleton_read`. The change is in the values of a key, as the key buttons
+// give them. A write with no shift then puts the keys into the body.
+//
+// The `length` bytes at `text_out` are the bytes of the take, and new lines go after them inside `text_room` bytes.
+// The new length goes into `length_out`. The answer is 1 where a key took the change. It is 0 where no key did, or
+// where the text has no room
+int reddo2d_dopesheet_adjusted(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -298,6 +309,7 @@ struct Reddo2dDopesheetCfg
     const char *record;
     double loop_from;
     double loop_to;
+    const Reddo2dPoseValues *values_before;
 };
 
 typedef struct
@@ -315,9 +327,10 @@ typedef struct
     int (*shaped)(const Reddo2dDopesheetCfg *args);
     int (*pasted)(const Reddo2dDopesheetCfg *args);
     int (*offset)(const Reddo2dDopesheetCfg *args);
+    int (*adjusted)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset);
+                   pasted, offset, adjusted);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -332,6 +345,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .shaped = reddo2d_dopesheet_shaped,
     .pasted = reddo2d_dopesheet_pasted,
     .offset = reddo2d_dopesheet_offset,
+    .adjusted = reddo2d_dopesheet_adjusted,
 };
 
 #endif

@@ -446,6 +446,88 @@ static int offset_matches(const OffsetCase *offset_case, const char *wanted, uns
            text_read(whole, (unsigned int)joined.at);
 }
 
+// Spine's example of Adjust: keys of 0, 50 and 85 of a turn, and the bodies that Adjust must give with a turn of 15
+static const char s_adjust[] = "skeleton a\n"
+                               "fps 10\n"
+                               "bone hero\n"
+                               "animation spin\n"
+                               "time 0\n"
+                               "hero.rotate(deg 0)\n"
+                               "time 0.2\n"
+                               "hero.rotate(deg 50)\n"
+                               "time 0.4\n"
+                               "hero.rotate(deg 85)\n"
+                               "end\n";
+static const char s_adjusted[] = "time 0\n"
+                                 "hero.rotate(deg 15)\n"
+                                 "time 0.2\n"
+                                 "hero.rotate(deg 65)\n"
+                                 "time 0.4\n"
+                                 "hero.rotate(deg 100)\n";
+static const char s_adjusted_two[] = "time 0\n"
+                                     "hero.rotate(deg 0)\n"
+                                     "time 0.2\n"
+                                     "hero.rotate(deg 65)\n"
+                                     "time 0.4\n"
+                                     "hero.rotate(deg 100)\n";
+
+// The keys of Spine's example adjusted with the tool `tool`, a turn from 10 to 25 degrees. Each key from
+// `selected_from` on stands selected. 1 where the answer is `answer`, and with a key changed, the body is `wanted`
+static int adjust_matches(unsigned int tool, unsigned int selected_from, int answer, const char *wanted)
+{
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    // the text of the check is far inside an unsigned int
+    const unsigned int adjust_length = (unsigned int)(sizeof(s_adjust) - 1u);
+    int adjust =
+        text_read(s_adjust, adjust_length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_adjust, .length = adjust_length, .body_out = &body, .entries_out = entries,
+                    .entries_room = 8u, .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    char text[1024];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_adjust + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        entries[at].selected = at >= selected_from;
+    }
+    const Reddo2dPoseValues before = {.rotation = 10.0f, .scale_x = 1.0f, .scale_y = 1.0f};
+    const Reddo2dPoseValues after = {.rotation = 25.0f, .scale_x = 1.0f, .scale_y = 1.0f};
+    const int adjusted = EMBED_CALL(
+        reddo2d_dopesheet.adjusted, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u, .bone = 0u,
+        .tool = tool, .values_read = &after, .values_before = &before, .entries = entries, .entries_count = count,
+        .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
+    if (!adjust || (adjusted != answer))
+    {
+        return 0;
+    }
+    if (!adjusted)
+    {
+        return 1;
+    }
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    adjust = EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text, .entries = entries,
+                        .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0, .out = &out,
+                        .lines_out = &lines, .owner = g_view_owner);
+    const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
+    return adjust && (out.at == wanted_length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)wanted_length) == 0);
+}
+
+// Adjust adds the turn of a drag to each selected key of rotate, and a key not selected stays. With Translate, no key
+// of rotate takes the change
+static void adjust_checked(void)
+{
+    cli_check(adjust_matches(REDDO2D_TOOL_ROTATE, 0u, 1, s_adjusted),
+              "Adjust adds a turn of 15 to keys of 0, 50 and 85, which become 15, 65 and 100");
+    cli_check(adjust_matches(REDDO2D_TOOL_ROTATE, 1u, 1, s_adjusted_two), "Adjust leaves a key not selected as it is");
+    cli_check(adjust_matches(REDDO2D_TOOL_TRANSLATE, 0u, 0, NULL),
+              "Adjust with Translate changes no key of rotate, and answers 0");
+}
+
 // Offset moves the key at 0 of a loop, and a new key keeps the loop whole. A key past the end comes back in at 0. In a
 // loop range, a key past its end comes back in at its start, and a key outside it stays
 static void offset_checked(void)
@@ -1091,6 +1173,7 @@ int program_main(int word_count, char **words)
     paste_checked();
     paste_onto_checked();
     offset_checked();
+    adjust_checked();
     own_curve_checked();
     value_checked();
     handle_checked();

@@ -544,9 +544,14 @@ Where its key at the start moves away, a new key goes at the start. The new key 
 of the loop at its end, and thus the loop stays whole. A selected key of another timeline moves as in a drag. Offset in a
 second drag starts from the keys as they are, and a key at the start that it made stays.
 
-Shift and Offset in the strip at the foot of the Dopesheet turn each on or off, and each is lit while it is on.
-While Shift is on, each drag of keys in the Dopesheet carries the keys after them, as Alt does. While Offset is on, each drag moves the
-keys inside the loop, as Ctrl and Alt do. Offset goes before Shift.
+Shift, Offset and Adjust stand in the strip at the foot of the Dopesheet. A press turns each on or off, and each is
+lit while it is on. While Shift is on, each drag of keys in the Dopesheet carries the keys after them, as Alt does. While Offset is
+on, each drag moves the keys inside the loop, as Ctrl and Alt do. Offset goes before Shift.
+
+While Adjust is on, a drag of a bone in animate mode with Rotate, Translate or Scale changes keys. It changes the
+selected keys of the timeline of its tool on that bone. Each of those keys takes the change of the drag, as a key button gives the values
+of a key. Keys of 0, 50 and 85 with a turn of 15 become 15, 65 and 100. One undo takes back the drag. Where no
+selected key is on that timeline, the drag is a change that no key holds, as with Adjust off.
 
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same

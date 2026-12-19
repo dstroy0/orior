@@ -1909,12 +1909,12 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
         // each toggle found sets its bit
         toggles |= (part < GUI_SKELETONVIEW_SHIFT_WORDS) ? (1u << part) : 0u;
     }
-    cli_check((toggles == 3u) && (pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING) == (int)WORK_TAKEN) &&
+    cli_check((toggles == 7u) && (pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING) == (int)WORK_TAKEN) &&
                   shown_read().sheet_shift &&
                   (key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
                   (moved_to(work, frame, glyphs, middle_x, row_y, 0u) == WORK_EDITED) &&
                   view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1.5\nroot.rotate(deg 180)\n"),
-              "the bar holds Shift and Offset, and with Shift on a drag carries the keys after the moved key");
+              "the foot holds Shift, Offset and Adjust, and with Shift on a drag carries the keys after the moved key");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the move with Shift on");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING + 1u) == (int)WORK_TAKEN) &&
                   shown_read().sheet_offset &&
@@ -1976,6 +1976,51 @@ static unsigned int bone_dragged(Work *work, const WindowFrame *frame, Glyphs *g
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                      .index = GUI_SKELETONVIEW_VIEWPORT, .x = box.x + 80, .y = box.y + 66);
     return moved_to(work, frame, glyphs, box.x + 112, box.y + 66, 0u);
+}
+
+// Adjust with Translate, with keys of translate at 0 and 1 seconds and each key selected. A drag of the bone four units
+// across adds 4 to each key of translate, and the keys of rotate stay. The text keeps no change that no key holds. One
+// undo takes back the drag, and two more the keys of translate
+static void adjust_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect box)
+{
+    static const char s_later[] = "root.translate(px 10 0)\n";
+    static const char s_first[] = "root.translate(px 0 0)\n";
+    const ViewInput later = {.type = VIEW_REPLACE,
+                             .text = s_later,
+                             .length = sizeof(s_later) - 1u,
+                             .from = {17ULL, 0ULL},
+                             .to = {17ULL, 0ULL}};
+    view_input(key, &later);
+    const ViewInput first = {.type = VIEW_REPLACE,
+                             .text = s_first,
+                             .length = sizeof(s_first) - 1u,
+                             .from = {15ULL, 0ULL},
+                             .to = {15ULL, 0ULL}};
+    view_input(key, &first);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    EMBED_CALL(cli_skeleton_sheet.all, CliSkeletonEditorCfg, .key = key);
+    EMBED_CALL(cli_skeleton_sheet.all, CliSkeletonEditorCfg, .key = key);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING + 2u) == (int)WORK_TAKEN) &&
+                  shown_read().sheet_adjust,
+              "a press on Adjust turns it on");
+    cli_check((bone_dragged(work, frame, glyphs, box) == WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\nroot.translate(px 4 0)\ntime 1\n"
+                                  "root.rotate(deg 180)\nroot.translate(px 14 0)\nend\n") &&
+                  (key_state(REDDO2D_TOOL_TRANSLATE) == CLI_SKELETON_EDITOR_KEY_KEYED),
+              "with Adjust a drag adds its change to each selected key of its tool on the bone");
+    cli_check((moved_to(work, frame, glyphs, box.x + 144, box.y + 66, 0u) == WORK_EDITED) &&
+                  view_holds(key, "root.translate(px 8 0)\ntime 1\nroot.rotate(deg 180)\nroot.translate(px 18 0)\n"),
+              "each move of the drag adds the change since the press to the keys as they were at the press");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(view_holds(key, "root.translate(px 0 0)\ntime 1\nroot.rotate(deg 180)\nroot.translate(px 10 0)\n"),
+              "one undo takes back the drag with Adjust");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING + 2u);
+    view_input(key, &undo);
+    cli_check(undone(work, frame, glyphs, key) && !shown_read().sheet_adjust,
+              "two more undos take back the keys of translate, and a second press turns Adjust off");
 }
 
 // K typed over the view
@@ -2048,6 +2093,7 @@ static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     cli_check((pixel_at(raster, box.x + 40, box.y + 40) == 0xffff0000u) &&
                   (pixel_at(raster, box.x + 120, box.y + 40) != 0xffff0000u),
               "with the change lost, the frame of the store shows again");
+    adjust_checked(work, frame, glyphs, key, box);
 }
 
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the

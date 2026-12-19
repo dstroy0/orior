@@ -99,6 +99,12 @@ void cli_skeleton_sheet_offset_turned(const CliSkeletonEditorCfg *args)
     g_skeleton_editor.sheet_offset = !g_skeleton_editor.sheet_offset;
 }
 
+void cli_skeleton_sheet_adjust_turned(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    g_skeleton_editor.sheet_adjust = !g_skeleton_editor.sheet_adjust;
+}
+
 int skeleton_editor_sheet_tracked(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;

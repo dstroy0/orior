@@ -7,7 +7,8 @@
 //
 // Each move gives the bone its new values. In setup mode the statement of the bone takes them. The statement is a line
 // of the text, and the view takes the new line as one replace. In animate mode the values are a change of the bone
-// that no key holds (skeleton_editor_pose.c)
+// that no key holds (skeleton_editor_pose.c). While Adjust is on, they change the selected keys of the bone in place
+// of that (skeleton_editor_adjust.c)
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/editor/document.h"
@@ -151,10 +152,16 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
     Reddo2dPoseValues values;
     const unsigned int changed = EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &s_skeleton_drag.drag,
                                             .x = args->x, .y = args->y, .grip = args->grip, .values_out = &values);
+    const unsigned int drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    if ((g_skeleton_editor.mode == CLI_SKELETON_EDITOR_ANIMATE) &&
+        skeleton_editor_adjusted(s_skeleton_drag.bone, &s_skeleton_drag.drag.local, &values, drag))
+    {
+        s_skeleton_drag.written = 1;
+        return 1;
+    }
     if (g_skeleton_editor.mode == CLI_SKELETON_EDITOR_ANIMATE)
     {
-        const int keyed = skeleton_editor_dragged_keyed(s_skeleton_drag.bone, &values, changed,
-                                                        s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+        const int keyed = skeleton_editor_dragged_keyed(s_skeleton_drag.bone, &values, changed, drag);
         s_skeleton_drag.written = s_skeleton_drag.written || keyed;
         // the bones on show follow each move
         return 1;
@@ -171,7 +178,7 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
                                 .length = write.length,
                                 .from = {s_skeleton_drag.line, 0ULL},
                                 .to = {s_skeleton_drag.line, write.units},
-                                .drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
+                                .drag = drag};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     const int taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,

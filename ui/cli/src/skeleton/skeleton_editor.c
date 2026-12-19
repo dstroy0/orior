@@ -229,6 +229,7 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .filter_open = g_skeleton_editor.filter_open,
         .sheet_shift = g_skeleton_editor.sheet_shift,
         .sheet_offset = g_skeleton_editor.sheet_offset,
+        .sheet_adjust = g_skeleton_editor.sheet_adjust,
         .sheet_current = g_skeleton_editor.sheet_current,
         .field_open = g_skeleton_editor.field_open,
         .field = g_skeleton_editor.field,
