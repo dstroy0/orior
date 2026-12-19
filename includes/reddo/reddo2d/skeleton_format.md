@@ -439,6 +439,10 @@ Store of the Graph keeps the body of the active animation and each of its curves
 dim behind the same curve on show, and a second Store lets the store go. Swap puts the kept body in place of the body
 in the text, as one step of undo. The store then keeps the body that Swap replaced.
 
+The Graph shows the record of the cursor of the text, or each bone where the cursor is on no record. Lock keeps the
+records on show while the cursor moves. Refresh shows the records of the cursor again, and the lock stays. Select puts
+the cursor on the statement of the first record on show.
+
 The Favor slider of the Graph moves the selected keys, and each drag is one step of undo. Its middle keeps the values
 of the keys, and a place past an end goes further. Its modes are those of Spine:
 

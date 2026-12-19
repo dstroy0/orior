@@ -175,7 +175,7 @@ EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
 
 // The Favor group of the Graph: the mode button with the word of the mode, then the slider. The slider is a line
 // with a mark at its middle and a knob at its place, kept inside the line. The knob is lit while a drag holds it.
-// The heart comes last
+// The heart comes last. Lock, Refresh and Select follow the controls of the playback
 EMBED_INLINE void skeletonview_favor_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -202,6 +202,15 @@ EMBED_INLINE void skeletonview_favor_draw(const SkeletonviewCtx *args)
                .color = shown->graph_favoring ? palette->text : palette->text_2);
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = favoring[2], .text = "heart",
                .lit = 0ULL);
+    // the lock is lit, 1 or 0, and shut while it holds
+    const Rect *const locking = args->laid->locking;
+    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = locking[0],
+               .text = shown->graph_locked ? "lock" : "unlock", .lit = (unsigned long long)(shown->graph_locked != 0));
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOCK_WORDS; at += 1u)
+    {
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = locking[at + 1u],
+                   .text = gui_skeletonview_lock_words[at], .lit = 0ULL);
+    }
 }
 
 // The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control

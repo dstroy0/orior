@@ -230,7 +230,8 @@ typedef struct
 //
 // The handle mode of Spine comes next, 0 for Value and 1 for Shape (dopesheet.h). Then come the points of the
 // curves in the store of the Graph, and whether Store holds them. The Favor slider comes last: its mode,
-// CLI_SKELETON_FAVOR_*, and its place, -1 at its left end and 1 at its right end. Then comes whether a drag holds it
+// CLI_SKELETON_FAVOR_*, and its place, -1 at its left end and 1 at its right end. Then comes whether a drag holds it.
+// Last comes whether Lock of Spine holds the records of the Graph
 typedef struct
 {
     const char *key;
@@ -278,6 +279,7 @@ typedef struct
     unsigned int graph_favor_mode;
     float graph_favor;
     int graph_favoring;
+    int graph_locked;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -513,6 +515,14 @@ int cli_skeleton_favor_moved(const CliSkeletonEditorCfg *args);
 void cli_skeleton_favor_moded(const CliSkeletonEditorCfg *args);
 // The heart of Spine: the Favor slider at its middle, with the keys where they are. The next press takes them again
 void cli_skeleton_favor_centered(const CliSkeletonEditorCfg *args);
+// Lock of Spine turned: a lock keeps the records of the Graph while the cursor of the text moves. An unlock shows the
+// records of the cursor again
+void cli_skeleton_rows_locked(const CliSkeletonEditorCfg *args);
+// Refresh of Spine: the Graph shows the records of the cursor of the text, and a lock stays
+void cli_skeleton_rows_refreshed(const CliSkeletonEditorCfg *args);
+// Select of Spine: the line from 1 of the statement of the first record on show in the Graph, for the cursor of the
+// text. 0 where no record is on show
+unsigned long long cli_skeleton_rows_selected(const CliSkeletonEditorCfg *args);
 // The plot zoomed by `rows` turns of the wheel round the frame `x` and the value `y`, both axes by the same amount. A
 // turn down zooms out
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
@@ -626,6 +636,20 @@ EMBED_TABLE_STORAGE CliSkeletonFavorNs cli_skeleton_favor EMBED_UNUSED = {
     .moved = cli_skeleton_favor_moved,
     .moded = cli_skeleton_favor_moded,
     .centered = cli_skeleton_favor_centered,
+};
+
+// the buttons that choose the records of the Graph
+typedef struct
+{
+    void (*locked)(const CliSkeletonEditorCfg *args);
+    void (*refreshed)(const CliSkeletonEditorCfg *args);
+    unsigned long long (*selected)(const CliSkeletonEditorCfg *args);
+} CliSkeletonRowsNs;
+EMBED_TABLE_LAYOUT(CliSkeletonRowsNs, locked, refreshed, selected);
+EMBED_TABLE_STORAGE CliSkeletonRowsNs cli_skeleton_rows EMBED_UNUSED = {
+    .locked = cli_skeleton_rows_locked,
+    .refreshed = cli_skeleton_rows_refreshed,
+    .selected = cli_skeleton_rows_selected,
 };
 
 #endif

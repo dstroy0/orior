@@ -45,9 +45,12 @@
 // its points, each with its count, and the first row on show.
 //
 // Then comes the line of the cursor at the last read of the rows, from 1. The whole name of the record that the rows
-// show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Then come the curves whose dot
-// is on, each as the whole name of its record and its mark, and their count. A mark is the timeline and the place of
-// the curve in one number. Then come the box of the plot and whether Auto is on (skeleton_editor_graph.c).
+// show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Lock of Spine keeps that
+// name, and `graph_locked` is 1 while it holds.
+//
+// Then come the curves whose dot is on, each as the whole name of its record and its mark, and their count. A mark
+// is the timeline and the place of the curve in one number. Then come the box of the plot and whether Auto is on
+// (skeleton_editor_graph.c).
 //
 // The hold of the plot by the right button ends the record. First comes whether it holds. Then come the box of the
 // plot at the press and the place of the press. A place is a share of the plot, across from its left and up from its
@@ -107,6 +110,7 @@ typedef struct
     unsigned long long graph_line;
     char graph_record[REDDO2D_CHAIN_BYTES];
     int graph_each;
+    int graph_locked;
     char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[CLI_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;

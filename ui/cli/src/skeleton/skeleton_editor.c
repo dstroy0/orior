@@ -218,7 +218,8 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .graph_storing = skeleton_editor_store_held(),
         .graph_favor_mode = skeleton_editor_favor_mode(),
         .graph_favor = skeleton_editor_favor_place(),
-        .graph_favoring = skeleton_editor_favor_held()};
+        .graph_favoring = skeleton_editor_favor_held(),
+        .graph_locked = g_skeleton_editor.graph_locked};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

@@ -175,7 +175,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[13] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[14] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -187,8 +187,9 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.snapping, GUI_SKELETONVIEW_SNAP_WORDS, GUI_SKELETONVIEW_SNAPPING},
                    {laid.handling, GUI_SKELETONVIEW_HANDLE_WORDS, GUI_SKELETONVIEW_HANDLING},
                    {laid.storing, GUI_SKELETONVIEW_STORE_WORDS, GUI_SKELETONVIEW_STORING},
-                   {laid.favoring, 3u, GUI_SKELETONVIEW_FAVORING}};
-    for (unsigned int part = 0u; part < 13u; part += 1u)
+                   {laid.favoring, 3u, GUI_SKELETONVIEW_FAVORING},
+                   {laid.locking, 3u, GUI_SKELETONVIEW_LOCKING}};
+    for (unsigned int part = 0u; part < 14u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -231,15 +232,6 @@ EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
     return (SkeletonviewPlace){
         (float)(work->x - laid->box.x) / units, (float)(work->y - laid->box.y) / units,
         (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GRIP) / units};
-}
-
-// the cursor of the text of the view `key` put on the line `line`, from 1
-EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
-{
-    const ViewInput placed = {.type = VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
 }
 
 // A press on a word of the toolbar picks it, and a press on a word of the mode switch sets the mode. A press on a

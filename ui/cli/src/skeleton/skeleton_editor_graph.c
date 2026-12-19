@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_graph.c: the Graph of the skeleton editor, as Spine shows it beside the Dopesheet. The Graph shows
 // the curves of the record whose statement or key holds the cursor of the text. With no such record, it shows the
-// curves of each bone. Its rows are the overview, then each record, then each curve of each timeline of the record.
+// curves of each bone. Lock keeps the record on show, or each bone, while the cursor moves (skeleton_editor_rows.c).
+// Its rows are the overview, then each record, then each curve of each timeline of the record.
 //
 // A curve with a set dot shows in the plot. A new record sets the dot of each of its curves. With each bone on show,
 // the dots of the first bone alone stay set where more than CLI_SKELETON_GRAPH_FEW bones show. The set dots stay as the
@@ -336,7 +337,12 @@ void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
         return;
     }
     editor->graph_line = graph_cursor_line();
-    const unsigned int target = graph_target(skeleton, animation, editor->graph_line);
+    // a lock keeps the record of its name, and each bone where no thing has the name now
+    const unsigned int kept = (editor->graph_each || (editor->graph_record[0] == '\0'))
+                                  ? REDDO2D_NONE
+                                  : EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                               .name = editor->graph_record);
+    const unsigned int target = editor->graph_locked ? kept : graph_target(skeleton, animation, editor->graph_line);
     // the places of the bones are in the order of their index, and so sorted
     unsigned int places[REDDO2D_BONES];
     const unsigned int bones = (skeleton->count.bones < REDDO2D_BONES) ? skeleton->count.bones : REDDO2D_BONES;
@@ -429,7 +435,7 @@ void skeleton_editor_graph_read(void)
 int skeleton_editor_graph_followed(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    if ((editor->tab != CLI_SKELETON_EDITOR_GRAPH) || (editor->span.frames == 0u) ||
+    if ((editor->tab != CLI_SKELETON_EDITOR_GRAPH) || (editor->span.frames == 0u) || editor->graph_locked ||
         (graph_cursor_line() == editor->graph_line))
     {
         return 0;

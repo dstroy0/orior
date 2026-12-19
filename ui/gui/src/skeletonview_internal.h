@@ -9,6 +9,7 @@
 #include "skeletonview.h"
 
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/editor/view.h"
 #include "../../cli/src/skeleton/skeleton_editor.h"
 
 _Static_assert(GUI_SKELETONVIEW_CONTROLS == CLI_SKELETON_EDITOR_CONTROLS,
@@ -46,6 +47,7 @@ extern const char *const gui_skeletonview_preset_words[GUI_SKELETONVIEW_PRESET_W
 extern const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS];
 extern const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS];
 extern const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS];
+extern const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS];
 extern const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
@@ -93,6 +95,7 @@ typedef struct
     Rect handling[GUI_SKELETONVIEW_HANDLE_WORDS];
     Rect storing[GUI_SKELETONVIEW_STORE_WORDS];
     Rect favoring[3];
+    Rect locking[3];
 } SkeletonviewLaid;
 
 typedef struct
@@ -174,6 +177,15 @@ EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
             : 0.0f;
     // a word's width is a few dozen pixels, far inside an int
     return (int)arith_ceil_f32(wide) + (2 * pad);
+}
+
+// the cursor of the text of the view `key` put on the line `line`, from 1
+EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
+{
+    const ViewInput placed = {.type = VIEW_POSITION, .row = args->line - 1ULL, .column = 0ULL};
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &placed, .err_msg = &err_msg);
 }
 
 // the most pixels from the plot of the Graph that a place goes before it stops, far inside an int

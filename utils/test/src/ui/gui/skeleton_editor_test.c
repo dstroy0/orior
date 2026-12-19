@@ -1007,6 +1007,57 @@ static void favor_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
     EMBED_CALL(cli_skeleton_favor.moded, CliSkeletonEditorCfg, .at = CLI_SKELETON_FAVOR_FAVOR);
 }
 
+// Lock, Refresh and Select, each under its place in the bar at the top of the Graph. The lock keeps the bone root
+// while the cursor moves to the slot. Refresh shows the slot, which has no keys, and the lock stays. Select puts the
+// cursor on the first record on show. A second press on the lock follows the cursor again
+static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const Rect rect = frame->editor;
+    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_GAP + 1;
+    unsigned int found = 0u;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                             .glyphs = glyphs, .x = x, .y = bar_y) -
+                                  GUI_SKELETONVIEW_LOCKING;
+        // each part found sets its bit
+        found |= (part < 3u) ? (1u << part) : 0u;
+    }
+    const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
+    const ViewInput on_slot = {.type = VIEW_POSITION, .row = 6ULL, .column = 0ULL};
+    const ViewInput on_head = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
+    view_input(key, &on_bone);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check((found == 7u) && !shown_read().graph_locked && (shown_read().graph_rows == 3u),
+              "the bar holds Lock, Refresh and Select, and the Graph shows the bone of the cursor");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && shown_read().graph_locked,
+              "a press on the lock locks the Graph");
+    view_input(key, &on_slot);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(shown_read().graph_rows == 3u, "the lock keeps the bone while the cursor is on the slot");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().graph_rows == 1u) && shown_read().graph_locked,
+              "Refresh shows the slot of the cursor, which has no keys, and the lock stays");
+    view_input(key, &on_bone);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check((shown_read().graph_rows == 1u) &&
+                  (pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 2u) == (int)WORK_TAKEN),
+              "the lock keeps the slot while the cursor is on the bone, and Select with no record does nothing");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().graph_rows == 3u),
+              "Refresh shows the bone of the cursor");
+    view_input(key, &on_head);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    Position cursor = {0ULL, 0ULL};
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 2u) == (int)WORK_CURSOR) &&
+                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 5ULL),
+              "Select puts the cursor on the statement of the bone on show");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) &&
+                  !shown_read().graph_locked && (shown_read().graph_rows == 3u),
+              "a second press on the lock unlocks the Graph, which follows the cursor on the bone");
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -1102,6 +1153,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     handle_mode_checked(work, frame, glyphs, key, plot);
     store_checked(work, frame, glyphs, key, plot);
     favor_checked(work, frame, glyphs, key);
+    lock_checked(work, frame, glyphs, key);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&

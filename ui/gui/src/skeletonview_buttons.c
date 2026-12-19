@@ -5,7 +5,9 @@
 // stands between two groups. A press on a button gives it to the Graph of the editor (skeleton_editor.h).
 //
 // The Favor slider stands in the bar at the top of the Graph, before Frame and Auto. Its mode button shows its mode,
-// and a press steps to the next mode, or to the mode before with Shift. The slider and the heart of Spine follow
+// and a press steps to the next mode, or to the mode before with Shift. The slider and the heart of Spine follow.
+//
+// Lock, Refresh and Select of Spine stand in the same bar, after the controls of the playback
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -20,6 +22,8 @@ const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS] = {"L
 // the handle modes, in the order of the modes of the editor
 const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS] = {"Value", "Shape"};
 const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS] = {"Store", "Swap"};
+// the words after the lock, as Spine names them
+const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select"};
 // the modes of the Favor slider, as Spine names them, in the order of CLI_SKELETON_FAVOR_*
 const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS] = {
     "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
@@ -76,6 +80,19 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
     laid->favoring[2] = (Rect){heart, frame.y, tall, tall};
     laid->favoring[1] = (Rect){heart - pad - slider, frame.y, slider, tall};
     laid->favoring[0] = (Rect){heart - (2 * pad) - slider - widest, frame.y, widest, tall};
+    // the lock is a square after the controls of the playback, and its words follow
+    const Rect last = laid->controls[GUI_SKELETONVIEW_CONTROLS - 1u];
+    int place = last.x + last.width + (2 * pad);
+    laid->locking[0] = (Rect){place, frame.y, tall, tall};
+    place += tall;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOCK_WORDS; at += 1u)
+    {
+        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                              .text = gui_skeletonview_lock_words[at])
+                                 : 0;
+        laid->locking[at + 1u] = (Rect){place, frame.y, width, tall};
+        place += width;
+    }
 }
 
 float skeletonview_favor_place(const SkeletonviewCtx *args)
@@ -84,6 +101,38 @@ float skeletonview_favor_place(const SkeletonviewCtx *args)
     const int half = track.width / 2;
     // a place on the screen is far inside the range of a float
     return (half > 0) ? ((float)(args->work->x - (track.x + half)) / (float)half) : 0.0f;
+}
+
+// The press of `work` on Lock, Refresh or Select. Select puts the cursor of the text on the first record on show.
+// WORK_PASSED for another part
+static unsigned int skeletonview_lock_press(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const unsigned int part = work->index - GUI_SKELETONVIEW_LOCKING;
+    if (part == 0u)
+    {
+        EMBED_CALL(cli_skeleton_rows.locked, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if (part == 1u)
+    {
+        EMBED_CALL(cli_skeleton_rows.refreshed, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if (part != 2u)
+    {
+        return WORK_PASSED;
+    }
+    const unsigned long long line = EMBED_CALL(cli_skeleton_rows.selected, CliSkeletonEditorCfg, .key = NULL);
+    if (line == 0ULL)
+    {
+        return WORK_TAKEN;
+    }
+    CliSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = line);
+    return WORK_CURSOR;
 }
 
 // The press of `work` on the Favor group: the mode button, the slider, or the heart. WORK_PASSED for another part
@@ -118,7 +167,7 @@ static unsigned int skeletonview_favor_press(const SkeletonviewCtx *args)
         EMBED_CALL(cli_skeleton_favor.centered, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
-    return WORK_PASSED;
+    return EMBED_CALL(skeletonview_lock_press, SkeletonviewCtx, .work = work);
 }
 
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
