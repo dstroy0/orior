@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.Product
+import Arith.Remainder
 
 /-!
 # arith, the tests of the hypotheses
@@ -437,6 +437,43 @@ theorem veltkamp_witness :
 /-- `productError_value` takes two such values, with the sum of their powers from -1074 to 916. The bits of 1 twice
 are such values, at the sum -104. -/
 theorem product_witness : -1074 ≤ (-52 : Int) + -52 ∧ (-52 : Int) + -52 ≤ 916 := by decide
+
+/-! ## The remainder -/
+
+/-- The value 1 is 1 at the power 0. -/
+theorem one_unit : ((1 : Int) : Rat) * pow2 0 = 1 := by rw [pow2_zero, Rat.mul_one]; rfl
+
+/-- `zero_value` takes bits that are a zero. The bits of the zero of a clear sign are one. `div_round` takes a divisor
+that is not a zero. The bits of 1 are one. -/
+theorem zero_div_witness : binary64.isZero (binary64.zero false) = true ∧ binary64.isZero one = false := by
+  refine ⟨by decide, ?_⟩
+  cases h : binary64.isZero one
+  · rfl
+  · have z := Remainder.zero_value one h
+    rw [one_facts.2.2.1] at z
+    exact absurd z (by decide)
+
+/-- `quantum_pow` takes a rational above 0. `floor_mul` and `floor_quotient` take a quotient `x` of `V` by `B`, with
+`B` above 0, `V` other than 0, and the two below `2 ^ 53` together. 1 for each is one. -/
+theorem quotient_witness : (0 : Rat) < 1 ∧ (0 : Int) < 1 ∧ (1 : Int) ≠ 0 ∧
+    (1 : Rat) * ((1 : Int) : Rat) = ((1 : Int) : Rat) ∧
+    (1 : Int).natAbs + (1 : Int).natAbs < 2 ^ 53 := by
+  refine ⟨by decide, by decide, by decide, ?_, by decide⟩
+  rw [Rat.one_mul]
+
+/-- `remainder_value` takes finite bits of `V` and `B` at one power, with `B` other than 0. The two together lie below
+`2 ^ 53`, at a power from -1074 to 970. The bits of 1 for each, at the power 0, meet them all. -/
+theorem remainder_witness : binary64.finite one = true ∧ binary64.value one = ((1 : Int) : Rat) * pow2 0 ∧
+    (1 : Int) ≠ 0 ∧ (1 : Int).natAbs + (1 : Int).natAbs < 2 ^ 53 ∧ -1074 ≤ (0 : Int) ∧ (0 : Int) ≤ 970 := by
+  refine ⟨one_facts.1, ?_, by decide, by decide, by decide, by decide⟩
+  rw [one_unit, one_facts.2.2.1]
+
+/-- `remainderF32_value` takes finite float bits of `V` and `B` at one power, with `B` other than 0. The two together
+lie below `2 ^ 24`, at a power from -149 to 104. The float bits of 1 for each, at the power 0, meet them all. -/
+theorem remainder32_witness : binary32.finite one32 = true ∧ binary32.value one32 = ((1 : Int) : Rat) * pow2 0 ∧
+    (1 : Int).natAbs + (1 : Int).natAbs < 2 ^ 24 ∧ -149 ≤ (0 : Int) ∧ (0 : Int) ≤ 104 := by
+  refine ⟨by decide, ?_, by decide, by decide, by decide⟩
+  rw [one_unit, one32_value]
 
 /-- `step` takes a step whose value is that of `round` of an integer at a power. The bits of 1 are `round` of 1, and
 1 is 1 times `2 ^ 0` at the power 0. -/
