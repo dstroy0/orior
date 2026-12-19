@@ -39,6 +39,7 @@
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../../includes/reddo/reddo2d/state.h"
 #include "../../../../includes/reddo/reddo2d/tree.h"
 #include "../preview/preview.h"
 #include "../servers/sheets.h"
@@ -122,6 +123,47 @@ typedef struct
 
 // the kept boxes of the Dopesheet at most
 #define CLI_SKELETON_SHEET_BOXES 8u
+
+// The sliders of a track of the Preview, as Spine names them: Speed, Mix and Alpha. Then the switches: Repeat, Hold
+// Previous and Additive. Speed goes from 0 to CLI_SKELETON_PREVIEW_SPEED_MOST, Mix in seconds from 0 to
+// CLI_SKELETON_PREVIEW_MIX_MOST, and Alpha from 0 to 1
+#define CLI_SKELETON_PREVIEW_SPEED 0u
+#define CLI_SKELETON_PREVIEW_MIX 1u
+#define CLI_SKELETON_PREVIEW_ALPHA 2u
+#define CLI_SKELETON_PREVIEW_SLIDERS 3u
+#define CLI_SKELETON_PREVIEW_REPEAT 0u
+#define CLI_SKELETON_PREVIEW_HOLD 1u
+#define CLI_SKELETON_PREVIEW_ADDITIVE 2u
+#define CLI_SKELETON_PREVIEW_SWITCHES 3u
+#define CLI_SKELETON_PREVIEW_SPEED_MOST 2.0f
+#define CLI_SKELETON_PREVIEW_MIX_MOST 2.0f
+
+// The floating Preview as the view shows it. It holds whether it is open, its place, and its drag, as the Preferences
+// hold theirs. Then come the active track, and the animation of each track, REDDO2D_NONE for none. Then come the
+// sliders of each track and its switches, a bit for each. Then come the slider of the drag plus 1, 0 for none, and the
+// first row of the list of animations.
+//
+// Last come whether the pose bake reads, and the animations of its skeleton with their count. Then come the frame of
+// the last pose and the size of the box of the skeleton
+typedef struct
+{
+    int open;
+    int placed;
+    float place[2];
+    int held;
+    float grip[2];
+    unsigned int track;
+    unsigned int animations[REDDO2D_TRACKS];
+    float sliders[REDDO2D_TRACKS][CLI_SKELETON_PREVIEW_SLIDERS];
+    unsigned int switches[REDDO2D_TRACKS];
+    unsigned int slider;
+    unsigned int first;
+    int ready;
+    const Reddo2dAnimation *list;
+    unsigned int list_count;
+    CliSheetFrame frame;
+    float size[2];
+} CliSkeletonPreviewShown;
 
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count, and the bytes of the text of a field with its end
@@ -369,6 +411,7 @@ typedef struct
     float preferences_grip[2];
     const float *sheet_boxes;
     unsigned int sheet_box_count;
+    CliSkeletonPreviewShown preview;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -903,6 +946,53 @@ EMBED_TABLE_STORAGE CliSkeletonPreferencesNs cli_skeleton_preferences EMBED_UNUS
     .turned = cli_skeleton_preferences_turned,
     .held = cli_skeleton_preferences_held,
     .placed = cli_skeleton_preferences_placed,
+};
+
+// The floating Preview opened or closed. A close ends its pose bake, and the tracks keep their animations
+// (skeleton_editor_preview.c)
+void cli_skeleton_preview_turned(const CliSkeletonEditorCfg *args);
+// A drag of the title of the Preview begun, with the press at `x`, `y` in the pane. A closed pane begins no drag
+void cli_skeleton_preview_held(const CliSkeletonEditorCfg *args);
+// The Preview placed at `x`, `y` from the top left of the view, while a drag holds it. 1, or 0 with no drag
+int cli_skeleton_preview_placed(const CliSkeletonEditorCfg *args);
+// the track `at` made the active track of the Preview
+void cli_skeleton_preview_tracked(const CliSkeletonEditorCfg *args);
+// The animation `at` set on the active track, or the track emptied where it plays that animation. 1, or 0 where the
+// Preview does not read or the animation is past the table
+int cli_skeleton_preview_animated(const CliSkeletonEditorCfg *args);
+// the track `at` emptied over its Mix. 1, or 0 for a track past the table
+int cli_skeleton_preview_cleared(const CliSkeletonEditorCfg *args);
+// The slider `at` of the active track put at `place`, inside its range, and kept for a drag. 1, or 0 for a slider
+// past the table
+int cli_skeleton_preview_valued(const CliSkeletonEditorCfg *args);
+// the switch `at` of the active track turned on or off
+void cli_skeleton_preview_switched(const CliSkeletonEditorCfg *args);
+// the list of animations of the Preview moved by `rows` rows, from its first animation to its last
+void cli_skeleton_preview_scrolled(const CliSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const CliSkeletonEditorCfg *args);
+    void (*held)(const CliSkeletonEditorCfg *args);
+    int (*placed)(const CliSkeletonEditorCfg *args);
+    void (*tracked)(const CliSkeletonEditorCfg *args);
+    int (*animated)(const CliSkeletonEditorCfg *args);
+    int (*cleared)(const CliSkeletonEditorCfg *args);
+    int (*valued)(const CliSkeletonEditorCfg *args);
+    void (*switched)(const CliSkeletonEditorCfg *args);
+    void (*scrolled)(const CliSkeletonEditorCfg *args);
+} CliSkeletonPreviewNs;
+EMBED_TABLE_LAYOUT(CliSkeletonPreviewNs, turned, held, placed, tracked, animated, cleared, valued, switched, scrolled);
+EMBED_TABLE_STORAGE CliSkeletonPreviewNs cli_skeleton_preview EMBED_UNUSED = {
+    .turned = cli_skeleton_preview_turned,
+    .held = cli_skeleton_preview_held,
+    .placed = cli_skeleton_preview_placed,
+    .tracked = cli_skeleton_preview_tracked,
+    .animated = cli_skeleton_preview_animated,
+    .cleared = cli_skeleton_preview_cleared,
+    .valued = cli_skeleton_preview_valued,
+    .switched = cli_skeleton_preview_switched,
+    .scrolled = cli_skeleton_preview_scrolled,
 };
 
 // the clipboard of the keys

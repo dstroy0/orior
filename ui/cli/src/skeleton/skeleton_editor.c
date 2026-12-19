@@ -57,6 +57,7 @@ void cli_skeleton_editor_closed(const CliSkeletonEditorCfg *args)
     {
         cli_skeleton_editor_released(args);
         skeleton_editor_changes_cleared();
+        skeleton_editor_preview_closed();
         g_skeleton_editor.key[0] = '\0';
     }
 }
@@ -170,7 +171,8 @@ int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
     // the Dopesheet follows the cursor first, and while Sync is on, its read makes the Graph too
     const int tracked = skeleton_editor_sheet_tracked();
     const int graphed = skeleton_editor_graph_followed();
-    return read | advanced | followed | graphed | tracked;
+    const int previewed = skeleton_editor_previewed(args->now_ms);
+    return read | advanced | followed | graphed | tracked | previewed;
 }
 
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
@@ -249,6 +251,7 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .preferences_grip = {g_skeleton_editor.preferences_grip[0], g_skeleton_editor.preferences_grip[1]},
         .sheet_boxes = &g_skeleton_editor.sheet_boxes[0][0],
         .sheet_box_count = g_skeleton_editor.sheet_box_count};
+    skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 
@@ -286,6 +289,10 @@ unsigned long long cli_skeleton_editor_press(const CliSkeletonEditorCfg *args)
 int cli_skeleton_editor_row(const CliPreviewImageCfg *args)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
+    if (args->page == SKELETON_EDITOR_PREVIEW_PAGE)
+    {
+        return skeleton_editor_preview_row(args);
+    }
     if (args->page != SKELETON_EDITOR_POSED_PAGE)
     {
         return EMBED_CALL(cli_servers_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,

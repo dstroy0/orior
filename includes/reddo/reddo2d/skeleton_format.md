@@ -591,6 +591,19 @@ The gear at the foot of the strip of r2d opens and closes the floating Preferenc
 open. They float over the editor, at the top right of the viewport at first. A press on a view setting turns it on or
 off, and a setting is lit while it is on. A drag of the title moves the pane, and the close mark closes it.
 
+Preview in the strip of r2d opens and closes the floating Preview. It plays the text on the tracks of the animation
+state, while the viewport stays the view of the edits. The list of animations is at the bottom left of the pane, and
+the track controls at its bottom right.
+
+A press on a track button makes it the active track. Where the last track on show
+has an animation, another row of tracks shows, up to 15 tracks. A press on an animation sets it on the active track,
+as setAnimation does. A second press empties the track over its Mix, as setEmptyAnimation does.
+
+A right press on a track button empties that track, and a right press on an animation puts the cursor on its
+statement. Speed and Alpha change the track at once. Mix, Repeat, Hold Previous and Additive apply to the next
+animation set on the track. Track 0 shows no Alpha, Hold Previous or Additive. An edit of the text plays at once, and
+each track keeps its animations by their names.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first

@@ -185,6 +185,23 @@ typedef struct
 
 // the page of a frame that names the frame of the pose bake, past every page of a sheet
 #define SKELETON_EDITOR_POSED_PAGE REDDO2D_PAGES
+// the page of a frame that names the frame of the Preview, after the page of the pose bake
+#define SKELETON_EDITOR_PREVIEW_PAGE (REDDO2D_PAGES + 1u)
+
+// The Preview stepped at `now_ms`, and its frame drawn from the pose of its tracks. 1 where the frame changed
+// (skeleton_editor_preview.c)
+int skeleton_editor_previewed(unsigned long long now_ms);
+// the time of the next step of the open Preview, 0 where it is not open (skeleton_editor_preview.c)
+unsigned long long skeleton_editor_preview_deadline(void);
+// the Preview closed with the view of its text, and its pose bake ended (skeleton_editor_preview.c)
+void skeleton_editor_preview_closed(void);
+// the drags of the title and of a slider of the Preview ended (skeleton_editor_preview.c)
+void skeleton_editor_preview_released(void);
+// A row of the frame of the Preview copied out, as cli_skeleton_editor_row gives a row. 1, or 0 outside the frame
+// (skeleton_editor_preview.c)
+int skeleton_editor_preview_row(const CliPreviewImageCfg *args);
+// the Preview as the view shows it, into `shown` (skeleton_editor_preview.c)
+void skeleton_editor_preview_shown(CliSkeletonPreviewShown *shown);
 
 // the mark of a key of the bone `bone_` at the frame `frame_` of the tool `tool_`
 #define SKELETON_EDITOR_MARK(bone_, frame_, tool_)                                                                     \

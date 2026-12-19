@@ -118,6 +118,7 @@ typedef struct
     Rect pane_section;
     Rect menu;
     Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];
+    Rect preview_parts[GUI_SKELETONVIEW_PREVIEW_PARTS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -371,6 +372,23 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args);
 int skeletonview_boxes_hit(const SkeletonviewCtx *args);
 // the kept boxes of the Dopesheet drawn, each with a bar at its left and its right edge (skeletonview_boxes.c)
 void skeletonview_boxes_draw(const SkeletonviewCtx *args);
+// The parts of the floating Preview laid out in `laid_out`, each empty where the Preview is not open. It starts at the
+// top left of the viewport (skeletonview_preview.c)
+void skeletonview_preview_laid(const SkeletonviewCtx *args);
+// 1 where `work` is on the open Preview, with its part put (skeletonview_preview.c)
+int skeletonview_preview_hit(const SkeletonviewCtx *args);
+// The press of `work` on a part of the Preview. WORK_TAKEN, or WORK_PASSED for another part (skeletonview_preview.c)
+unsigned int skeletonview_preview_press(const SkeletonviewCtx *args);
+// The right press of `work` on a part of the Preview. WORK_CURSOR on an animation, WORK_TAKEN on another part of the
+// pane, or WORK_PASSED off it (skeletonview_preview.c)
+unsigned int skeletonview_preview_right_press(const SkeletonviewCtx *args);
+// 1 where the wheel of `work` turns over the list of animations of the Preview, which then scrolls
+// (skeletonview_preview.c)
+int skeletonview_preview_wheel(const SkeletonviewCtx *args);
+// 1 where a drag of the title or of a slider of the Preview moved with the pointer of `work` (skeletonview_preview.c)
+int skeletonview_preview_dragged(const SkeletonviewCtx *args);
+// the Preview drawn over each other part of the view but the Preferences, where it is open (skeletonview_preview.c)
+void skeletonview_preview_draw(const SkeletonviewCtx *args);
 // The selection of a bone ended, as Space, Escape and a double press in the viewport of Spine end it. The cursor of the
 // text goes to the statement of the active animation, or to the first line in setup mode (skeletonview_keys.c)
 unsigned int skeletonview_deselected(const SkeletonviewCtx *args);

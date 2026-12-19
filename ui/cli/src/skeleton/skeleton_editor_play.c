@@ -100,7 +100,11 @@ unsigned long long cli_skeleton_editor_deadline_ms(const CliSkeletonEditorCfg *a
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int plays =
         (editor->mode == CLI_SKELETON_EDITOR_ANIMATE) && (editor->playing != 0) && (editor->span.frames != 0u);
-    return plays ? editor->due_ms : 0ULL;
+    const unsigned long long played = plays ? editor->due_ms : 0ULL;
+    const unsigned long long previewed = skeleton_editor_preview_deadline();
+    // the sooner of the two times, where each is not 0
+    const int sooner = (previewed != 0ULL) && ((played == 0ULL) || (previewed < played));
+    return sooner ? previewed : played;
 }
 
 void cli_skeleton_editor_moded(const CliSkeletonEditorCfg *args)

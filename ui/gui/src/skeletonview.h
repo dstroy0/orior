@@ -144,6 +144,18 @@
 #define GUI_SKELETONVIEW_FILTER 0xa00000u
 // the edges of the kept boxes of the Dopesheet, 2 for each box, the left one first
 #define GUI_SKELETONVIEW_BOX_EDGES 0xb00000u
+// The parts of the floating Preview from GUI_SKELETONVIEW_PREVIEW: the ground, the title, the close mark and the
+// frame. Then come the track buttons, the sliders Speed, Mix and Alpha, and the switches Repeat, Hold Previous and
+// Additive. Last come the rows of the list of animations on show
+#define GUI_SKELETONVIEW_PREVIEW 0xc00000u
+#define GUI_SKELETONVIEW_PREVIEW_FRAME 3u
+#define GUI_SKELETONVIEW_PREVIEW_TRACKS 4u
+#define GUI_SKELETONVIEW_PREVIEW_TRACK_COUNT 15u
+#define GUI_SKELETONVIEW_PREVIEW_SLIDERS (GUI_SKELETONVIEW_PREVIEW_TRACKS + GUI_SKELETONVIEW_PREVIEW_TRACK_COUNT)
+#define GUI_SKELETONVIEW_PREVIEW_SWITCHES (GUI_SKELETONVIEW_PREVIEW_SLIDERS + 3u)
+#define GUI_SKELETONVIEW_PREVIEW_LIST (GUI_SKELETONVIEW_PREVIEW_SWITCHES + 3u)
+#define GUI_SKELETONVIEW_PREVIEW_ROWS 8u
+#define GUI_SKELETONVIEW_PREVIEW_PARTS (GUI_SKELETONVIEW_PREVIEW_LIST + GUI_SKELETONVIEW_PREVIEW_ROWS)
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
 // Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of

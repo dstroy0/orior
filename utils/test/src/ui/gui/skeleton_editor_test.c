@@ -1696,6 +1696,83 @@ static void preferences_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
 }
 
+// The press of the right button at the part `index` of the view, found where it stands. The answer of the view
+static unsigned int right_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index)
+{
+    int x = 0;
+    int y = 0;
+    if (!part_found(work, frame, glyphs, index, &x, &y))
+    {
+        return WORK_PASSED;
+    }
+    return EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
+                      .x = x, .y = y);
+}
+
+// The floating Preview. It opens over the view and plays the text, with the animations in its list. A press on an
+// animation sets it on track 0, and the frame of the pose draws. Another row of tracks shows, and track 1 shows Alpha,
+// which track 0 does not. A switch turns on, and a drag of Speed to its right end puts it at its most.
+//
+// A right press on a track empties it, and a second press on the animation of track 0 empties track 0. The close mark
+// closes the Preview
+static void preview_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const unsigned int part = GUI_SKELETONVIEW_PREVIEW;
+    int x = 0;
+    int y = 0;
+    EMBED_CALL(cli_skeleton_preview.turned, CliSkeletonEditorCfg, .key = NULL);
+    (void)stepped_at(key, 1000ULL);
+    const CliSkeletonPreviewShown opened = shown_read().preview;
+    cli_check(opened.open && opened.ready && (opened.list_count != 0u) &&
+                  part_found(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_LIST, &x, &y),
+              "the Preview opens over the view, and lists the animations of the text");
+    const int alpha_zero =
+        part_found(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_SLIDERS + CLI_SKELETON_PREVIEW_ALPHA, &x, &y);
+    const int set = pressed(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_LIST) == (int)WORK_TAKEN;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)stepped_at(key, 1100ULL);
+    const CliSkeletonPreviewShown played = shown_read().preview;
+    cli_check(set && (played.animations[0] == 0u) && (played.frame.width != 0u) && !alpha_zero,
+              "a press on an animation sets it on track 0, the pose draws, and track 0 shows no Alpha");
+    (void)pressed(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_TRACKS + 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const int alpha_one =
+        part_found(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_SLIDERS + CLI_SKELETON_PREVIEW_ALPHA, &x, &y);
+    (void)pressed(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_SWITCHES + CLI_SKELETON_PREVIEW_ADDITIVE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const CliSkeletonPreviewShown tracked = shown_read().preview;
+    cli_check((tracked.track == 1u) && alpha_one && ((tracked.switches[1] >> CLI_SKELETON_PREVIEW_ADDITIVE) & 1u),
+              "a press on track 1 makes it active with Alpha on show, and a press on Additive turns it on");
+    int speed_x = 0;
+    int speed_y = 0;
+    (void)part_found(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_SLIDERS, &speed_x, &speed_y);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = part + GUI_SKELETONVIEW_PREVIEW_SLIDERS, .x = speed_x, .y = speed_y);
+    (void)moved_to(work, frame, glyphs, speed_x + 2000, speed_y, 0u);
+    const CliSkeletonPreviewShown slid = shown_read().preview;
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((slid.slider == CLI_SKELETON_PREVIEW_SPEED + 1u) &&
+                  (slid.sliders[1][CLI_SKELETON_PREVIEW_SPEED] == CLI_SKELETON_PREVIEW_SPEED_MOST) &&
+                  (shown_read().preview.slider == 0u),
+              "a drag of Speed to its right end puts it at its most, and the release lets it go");
+    (void)pressed(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_LIST);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const unsigned int on_one = shown_read().preview.animations[1];
+    cli_check((on_one == 0u) &&
+                  (right_pressed(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_TRACKS + 1u) == WORK_TAKEN) &&
+                  (shown_read().preview.animations[1] == REDDO2D_NONE),
+              "a right press on a track empties it");
+    (void)pressed(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_TRACKS);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, part + GUI_SKELETONVIEW_PREVIEW_LIST);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().preview.animations[0] == REDDO2D_NONE,
+              "a second press on the animation of track 0 empties the track");
+    cli_check((pressed(work, frame, glyphs, part + 2u) == (int)WORK_TAKEN) && !shown_read().preview.open,
+              "the close mark closes the Preview");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
 // Sync of the Dopesheet. The foot shows the Graph in its top half and the Dopesheet under it, and the lock stands in
 // the Graph alone. The columns of the Dopesheet follow the frames of the plot. A press in the Graph puts its tab on
 // show. With the dot of each curve off, the Dopesheet shows no key. Sync off gives back the tabs
@@ -2063,6 +2140,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     preferences_checked(work, frame, glyphs);
     sync_checked(work, frame, glyphs);
     box_deselect_checked(work, frame, glyphs, key);
+    preview_checked(work, frame, glyphs, key);
 }
 
 // A loop made by a key of 0 at the frame 4. Ctrl and Alt in a drag of the key at 0 move it a frame inside the loop. A
