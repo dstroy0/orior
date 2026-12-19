@@ -14,4 +14,5 @@ import ExactTypes.Decimal
 import ExactTypes.Hash
 import ExactTypes.Line
 import ExactTypes.Record
+import ExactTypes.DoubleFields
 import ExactTypes.Hypotheses

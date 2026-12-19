@@ -14,14 +14,16 @@ import ExactTypes.Decimal
 import ExactTypes.Hash
 import ExactTypes.Line
 import ExactTypes.Record
+import ExactTypes.DoubleFields
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
 `Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean`,
-`Hash.lean`, `Line.lean` and `Record.lean` holds under its hypotheses. This file gives witnesses: values where all
-the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
+`Hash.lean`, `Line.lean`, `Record.lean` and `DoubleFields.lean` holds under its hypotheses. This file gives
+witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no
+value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -996,5 +998,21 @@ theorem record_witness :
     (Record.opened_good recordLane recordTables recordRoom recordRoom recordRoom) 5 (by decide)
   exact ⟨g.1, rfl, rfl, by decide, by decide, by decide, by decide, by decide, by decide,
     Record.gives_holds recordLane recordTables g, rfl⟩
+
+/-! ## The fields of a double -/
+
+/-- A lane that reads the words of 1.5 into member 0, and the sign 1, the exponent 1023 and a mantissa of 3 into
+member 1. -/
+def fieldsLane : Record.Lane := ⟨fun f _ => (([0, 0x3FF80000, 1, 1023, 3, 0] : List Nat).getD f 0 : Int),
+  fun _ _ => 0, 0, fun _ _ => none⟩
+
+/-- `record_fields` takes words below `2^32` and a lane that reads them. `fieldsLane` meets them. `scale_bounds`
+takes a finite double, and 1.5 is one. -/
+theorem fields_witness :
+    (0 : Nat) < 2 ^ 32 ∧ (0x3FF80000 : Nat) < 2 ^ 32 ∧ fieldsLane.read 0 0 = (0 : Nat) ∧
+      fieldsLane.read 1 0 = (0x3FF80000 : Nat) ∧ fieldsLane.read 2 1 = (1 : Nat) ∧ fieldsLane.read 3 1 = (1023 : Nat) ∧
+      fieldsLane.read 4 1 = (3 : Nat) ∧ fieldsLane.read 5 1 = (0 : Nat) ∧
+      (DoubleFields.expOf 0x3FF8000000000000#64).toNat ≠ 0x7FF :=
+  ⟨by decide, by decide, rfl, rfl, rfl, rfl, rfl, rfl, by decide⟩
 
 end ExactTypes.Hypotheses
