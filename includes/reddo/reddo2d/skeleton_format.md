@@ -324,6 +324,24 @@ and `balance`, and each key that it leaves out takes the value of the event.
 `tag <name> from <frame> to <frame> direction <direction>` names frames of a sheet drawn frame by frame, as Aseprite
 names them. The direction is `forward`, `reverse` or `pingpong`.
 
+## The animation state
+
+The animation state plays a skeleton as AnimationState of Spine plays one (`state.h`). It has 15 tracks, and several
+animations apply at one time. Track 0 goes over the setup pose, and each other track goes over the tracks under it.
+
+A set of an animation on a track mixes it in from the animation that plays, over the mix duration, as setAnimation of
+Spine does. A mix duration of 0 changes the animation at once. An empty animation mixes the track out, as
+setEmptyAnimation of Spine does. A turn mixes the short way round.
+
+The alpha of a track gives its share over the tracks under it. With alpha 0, the track has no effect on the pose. A
+value that the track does not key stays as the tracks under it give it. An additive entry adds the change of its keys
+from the setup pose, as MixBlend add of Spine does. With Hold Previous, the animation before an entry applies whole
+while the entry mixes in. The alpha of track 0 is always 1.
+
+The speed of a track multiplies the time of each step, as timeScale of Spine does. An attachment, a draw order, a
+deform key and an inherit go in steps. Each takes the value of the track or the entry over it, where that has any
+weight.
+
 ## The tree
 
 The Outline of the editor shows a skeleton as Spine's tree shows it (`tree.h`). Each root bone comes first. Under a
