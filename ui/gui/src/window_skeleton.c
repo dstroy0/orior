@@ -3,7 +3,7 @@
 // window_skeleton.c: a tab's .skeleton open in r2d, the skeleton editor in a window of its own (r2d_link.h). The tab
 // stays a view of the file's text and keeps its undo. Open As skeleton starts r2d on the file of the tab and holds a
 // link to it. Each edit of r2d comes to the view of the tab, and each change of the text of the tab goes back to r2d.
-// Open As text, or the close of the tab, ends r2d
+// A command of the r2d menu goes to the r2d of its tab. Open As text, or the close of the tab, ends r2d
 #include "../../../includes/comms/comms.h"
 #include "../../../includes/comms/interface.h"
 #include "../../../includes/messages/messages.h"
@@ -141,9 +141,9 @@ static int window_skeleton_started(unsigned int at, const char *key, const char 
     const char *const listen[1] = {link->channel_text};
     const char *const send[1] = {channel_edits};
     const int registered = (mmgr_line_finish(&named) != 0ULL) &&
-                           EMBED_CALL(r2d_channel_named, R2dChannelCfg, .channel_out = link->channel_text, .link = at,
+                           EMBED_CALL(r2d_channel_named, R2dLinkCfg, .channel_out = link->channel_text, .link = at,
                                       .tail = R2D_CHANNEL_TEXT) &&
-                           EMBED_CALL(r2d_channel_named, R2dChannelCfg, .channel_out = channel_edits, .link = at,
+                           EMBED_CALL(r2d_channel_named, R2dLinkCfg, .channel_out = channel_edits, .link = at,
                                       .tail = R2D_CHANNEL_EDITS) &&
                            EMBED_CALL(comms_ipc_address.open, IpcAddressCfg, .address = address, .err_msg = err_msg) &&
                            window_skeleton_keyed(err_msg) &&
@@ -336,6 +336,43 @@ void window_skeleton_closed(const GuiWindowCtx *args)
     {
         window_skeleton_left(link);
     }
+}
+
+int window_skeleton_is(const GuiWindowCtx *args)
+{
+    return EMBED_CALL(r2d_command_named, R2dLinkCfg, .name = args->name);
+}
+
+// The command `name` sent to the r2d of the tab under the key in `words`, or of the tab on display where no word comes.
+// The body holds the mark, a head and the name. It goes through a cell on the stack, as a name fits a line of the
+// catalog. 1 where it went, and 2 with a notice where the tab is not open in r2d or the send fails
+int window_skeleton_run(const GuiWindowCtx *args)
+{
+    args->window->pending = 1;
+    const char *const key =
+        (args->count != 0u) ? args->words[0] : EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    WindowSkeletonLink *const link = (key != NULL) ? window_skeleton_link(key) : NULL;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = LABEL_MAX_LEN});
+    char body[R2D_HEAD_BYTES + LABEL_MAX_LEN];
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    unsigned long long delivered = 0ULL;
+    int sent = 0;
+    if ((link != NULL) && (length < LABEL_MAX_LEN))
+    {
+        memor.set(&(MemoriaCfg){.dst = body, .val = 0, .bytes = R2D_HEAD_BYTES});
+        body[0] = R2D_MARK_COMMAND;
+        memor.cpy(&(MemoriaCfg){.dst = body + R2D_HEAD_BYTES, .src = args->name, .bytes = length});
+        sent = EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_skeleton.key,
+                          .channel = link->channel_text, .body = body, .size = R2D_HEAD_BYTES + length,
+                          .delivered = &delivered, .err_msg = &why);
+    }
+    if (!sent)
+    {
+        notice_post(&(NoticesCfg){.text = command_line_message("window-notice.tab-not-in-r2d"), .failed = 1});
+        return 2;
+    }
+    return 1;
 }
 
 // Each link followed on the window thread. The tab applies a message of r2d that waits. A link that r2d closed ends.

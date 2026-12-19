@@ -4,10 +4,12 @@
 // calls of tab in the order of tab (ui/gui/src/window.c, window_step.c, window_input.c and thread.c). The frame holds
 // one view alone, with no tools in the bar and no menu bar.
 //
-// The strip holds the tools of r2d. Setup and Animate set the mode of the editor, and the tool of the mode is lit.
-// Dopesheet and Graph set the view at the foot, and the tool of that view is lit. Play starts and stops the play, and
-// its tool is lit while the animation plays. Preferences, at the foot of the strip, opens and closes the floating
-// Preferences of the editor. The status bar shows the active animation and its frame
+// The strip holds the tools of r2d. Each tool runs its command of the menu R2D_MENU, as a key or tab runs it. Setup and
+// Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph set the view at the foot,
+// and the tool of that view is lit. Play starts and stops the play, and its tool is lit while the animation plays.
+// Preferences, at the foot of the strip, opens and closes the floating Preferences of the editor.
+//
+// The status bar shows the active animation and its frame
 #include "../../includes/window/lights.h"
 #include "r2d.h"
 
@@ -25,15 +27,20 @@
 #define R2D_ITEM_ANIMATION 1u
 #define R2D_ITEMS 2u
 
-// The tools of the strip at their places. Each opens no menu and has no side pane. No command shows one
+// The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
+// its command in the menu R2D_MENU, and a press runs that command
 static const Tool s_r2d_tools[R2D_TOOLS] = {
-    {"r2d.setup", "structure", "r2d.setup", "", TOOL_TOP, 0, 0},
-    {"r2d.animate", "sim", "r2d.animate", "", TOOL_TOP, 0, 0},
-    {"r2d.dopesheet", "pipeline", "r2d.dopesheet", "", TOOL_TOP, 0, 0},
-    {"r2d.graph", "profile", "r2d.graph", "", TOOL_TOP, 0, 0},
-    {"r2d.play", "play", "r2d.play", "", TOOL_TOP, 0, 0},
-    {"r2d.preferences", "gear", "r2d.preferences", "", TOOL_FOOTER, 0, 0},
+    {"r2d.setup", "structure", "menu.r2d.r2d-setup", "r2d-setup", TOOL_TOP, 0, 0},
+    {"r2d.animate", "sim", "menu.r2d.r2d-animate", "r2d-animate", TOOL_TOP, 0, 0},
+    {"r2d.dopesheet", "pipeline", "menu.r2d.r2d-dopesheet", "r2d-dopesheet", TOOL_TOP, 0, 0},
+    {"r2d.graph", "profile", "menu.r2d.r2d-graph", "r2d-graph", TOOL_TOP, 0, 0},
+    {"r2d.play", "play", "menu.r2d.r2d-play", "r2d-play", TOOL_TOP, 0, 0},
+    {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", "r2d-preferences", TOOL_FOOTER, 0, 0},
 };
+
+// the commands of the menu edit that r2d runs: tab keeps the undo of the text, and r2d asks it for each step
+#define R2D_COMMAND_UNDO "undo"
+#define R2D_COMMAND_REDO "redo"
 
 static const GuiStatusItem s_r2d_items[R2D_ITEMS] = {
     {"r2d.frame", GUI_STATUS_ITEM_HOST},
@@ -71,6 +78,29 @@ static void r2d_item_text(const GuiStatusbarCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
+// the place among the tools of the tool whose command is `name`, R2D_TOOLS where no tool has it
+static unsigned int r2d_tool_of(const char *name)
+{
+    unsigned int at = 0u;
+    while ((at < R2D_TOOLS) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_r2d_tools[at].command, .other = name, .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+// Whether the reader cannot choose `item` in r2d. R2d runs undo, redo and the commands of its tools alone. The keys of
+// every other item of the catalog pass on to the view
+static int r2d_item_disabled(const CommandLineItem *item)
+{
+    return !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = R2D_COMMAND_UNDO,
+                       .cap = LABEL_MAX_LEN) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = R2D_COMMAND_REDO,
+                       .cap = LABEL_MAX_LEN) &&
+           (r2d_tool_of(item->command) == R2D_TOOLS);
+}
+
 int r2d_chrome_begun(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -95,6 +125,7 @@ int r2d_chrome_begun(const R2dCfg *args)
     r2d->frame.single_view = 1;
     r2d->frame.top_menu_tools_count = 0u;
     g_window_woken = r2d_ground_painted;
+    menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled});
     return 1;
 }
 
@@ -211,6 +242,30 @@ int r2d_chrome_pressed(const R2dCfg *args)
     // the tools are fewer than an int counts
     EMBED_CALL(gui_chrome.tool_press, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame, .at = (int)at,
                .time_ms = clock_milliseconds());
+    if (at < R2D_TOOLS)
+    {
+        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = s_r2d_tools[at].command);
+    }
+    r2d->owed = 1;
+    return 1;
+}
+
+int r2d_command_run(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const char *const name = args->text;
+    const int undo =
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_UNDO, .cap = LABEL_MAX_LEN);
+    if (undo || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_REDO, .cap = LABEL_MAX_LEN))
+    {
+        EMBED_CALL(r2d_link_sent, R2dCfg, .r2d = r2d, .mark = undo ? R2D_MARK_UNDO : R2D_MARK_REDO);
+        return 1;
+    }
+    const unsigned int at = r2d_tool_of(name);
+    if ((at == R2D_TOOLS) || !EMBED_CALL(r2d_command_named, R2dLinkCfg, .name = name))
+    {
+        return 0;
+    }
     r2d_tool_used(at);
     r2d->owed = 1;
     return 1;

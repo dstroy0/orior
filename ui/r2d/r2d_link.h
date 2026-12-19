@@ -4,13 +4,16 @@
 // a tab and keeps the text and its undo. R2d keeps a copy of the text and runs the skeleton editor on it.
 //
 // Each message is a mark byte, then an R2dHead, then the bytes of a text. R2d sends each edit of its copy to tab as a
-// replace, and an undo or a redo by its mark. Tab applies each one to the view of the tab. Tab sends the whole text
-// where the text of the tab changes, and where r2d asks for it. R2d applies a whole text only where its sequence is
-// that of the last edit r2d sent. An older text does not hold the edits that r2d made after it (r2d/,
+// replace, and an undo or a redo by its mark. Tab applies each one to the view of the tab.
+//
+// Tab sends the whole text where the text of the tab changes, and where r2d asks for it. R2d applies a whole text only
+// where its sequence is that of the last edit r2d sent. An older text does not hold the edits that r2d made after it.
+// Tab also sends each command of the r2d menu that it runs on the tab, and r2d runs it as its strip does (r2d/,
 // window_skeleton.c)
 #ifndef R2D_LINK_H
 #define R2D_LINK_H
 #include "../../includes/command_line/command_line_base.h"
+#include "../../includes/command_line/commands.h"
 #include "../../includes/editor/document.h"
 
 // the settings that tab gives r2d at its start: the address of the comms of tab and the key of the part of r2d. Then
@@ -28,14 +31,20 @@
 #define R2D_CHANNEL_BYTES 64u
 
 // The marks. From r2d: the window opened, a replace, an undo, a redo, and the window closed. From tab: the whole text,
-// and the quit, where the tab closes or goes back to its text
+// a command of the r2d menu, and the quit. The text of a command is its name. The quit comes where the tab closes or
+// goes back to its text
 #define R2D_MARK_OPENED 'O'
 #define R2D_MARK_REPLACE 'R'
 #define R2D_MARK_UNDO 'U'
 #define R2D_MARK_REDO 'Y'
 #define R2D_MARK_CLOSED 'C'
 #define R2D_MARK_TEXT 'T'
+#define R2D_MARK_COMMAND 'K'
 #define R2D_MARK_QUIT 'Q'
+
+// The word of the menu of the catalog that holds the commands of r2d. Tab sends each command of that menu to the r2d of
+// its tab, and the strip and the keys of r2d run the same commands
+#define R2D_MENU "r2d"
 
 // the links that tab holds at most, one for each tab open in r2d
 #define R2D_LINKS 16u
@@ -55,22 +64,33 @@ typedef struct
 // the bytes before the text of a message: the mark, then the head
 #define R2D_HEAD_BYTES (1u + sizeof(R2dHead))
 
+// The channel that a call writes, the number of its link and the tail of its name. Then the name of a command
 typedef struct
 {
     char *channel_out;
     unsigned int link;
     const char *tail;
-} R2dChannelCfg;
+    const char *name;
+} R2dLinkCfg;
 
 // The channel of the link `link` that `tail` ends, R2D_CHANNEL_EDITS or R2D_CHANNEL_TEXT, written into `channel_out`,
 // sized for R2D_CHANNEL_BYTES. 1, or 0 where it does not fit
-EMBED_INLINE int r2d_channel_named(const R2dChannelCfg *args)
+EMBED_INLINE int r2d_channel_named(const R2dLinkCfg *args)
 {
     VerbaLinea channel = mmgr_line_over(args->channel_out, R2D_CHANNEL_BYTES);
     mmgr_line_put(&channel, "skeleton/");
     mmgr_line_decimal(&channel, args->link, 1u);
     mmgr_line_put(&channel, args->tail);
     return mmgr_line_finish(&channel) != 0ULL;
+}
+
+// 1 where the menu R2D_MENU of the catalog has a row whose command is `name`, and else 0
+EMBED_INLINE int r2d_command_named(const R2dLinkCfg *args)
+{
+    unsigned int menu = 0u;
+    CommandLineItem item;
+    return command_line_menu_by_name(&(CommandsWordCfg){.word_text = R2D_MENU, .menu_pointer = &menu}) &&
+           command_line_menu_command(&(CommandsMenuCfg){.menu = menu, .word_text = args->name, .item = &item});
 }
 
 #endif

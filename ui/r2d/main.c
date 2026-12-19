@@ -3,10 +3,10 @@
 // main.c: the entry of r2d. Its one word is the path of a .skeleton from the top of the tree. Its settings name the
 // top of the tree and the link to tab. It opens a view of the file and the skeleton editor on that view.
 //
-// It takes the block and the glyphs at the size of the largest monitor, and begins the chrome. Then it opens the window
-// at three quarters of that monitor, joins the link, and runs the window until it closes. As the window closes, it lets
-// the link go and gives each part back. The shape copies the game compositor
-// (includes/reddo/reddo2d/game_compositor/main.c)
+// It reads the catalog of the commands first. It takes the block and the glyphs at the size of the largest monitor, and
+// begins the chrome. Then it opens the window at three quarters of that monitor, joins the link, and runs the window
+// until it closes. As the window closes, it lets the link go and gives each part back. The shape copies the game
+// compositor (includes/reddo/reddo2d/game_compositor/main.c)
 #include "../gui/src/faces.h"
 #include "../gui/src/pages.h"
 #include "r2d.h"
@@ -19,19 +19,32 @@ void r2d_said(const R2dCfg *args)
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = args->text, .length = length);
 }
 
-// The refusal `why` said after the path of the file, with the end of a line. The answer is 1, the exit of a refusal
-static int r2d_refused(const R2d *r2d, const char *why)
+int r2d_refused(const R2dCfg *args)
 {
+    const R2d *const r2d = args->r2d;
     char text[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
     VerbaLinea said = mmgr_line_over(text, sizeof(text));
-    mmgr_line_put(&said, "r2d: ");
-    mmgr_line_put(&said, (r2d->relative != NULL) ? r2d->relative : "");
-    mmgr_line_put(&said, ": ");
-    mmgr_line_put(&said, why);
+    command_line_message_put(
+        &(MessageCfg){.id = "r2d.refused",
+                      .out = &said,
+                      .names = (const char *const[]){"path", "reason"},
+                      .values = (const char *const[]){(r2d->relative != NULL) ? r2d->relative : "", args->text},
+                      .count = 2u});
     mmgr_line_ch(&said, '\n');
     (void)mmgr_line_finish(&said);
     EMBED_CALL(r2d_said, R2dCfg, .text = text);
     return 1;
+}
+
+// The message `id` said with the end of a line
+static void r2d_message_said(const char *id)
+{
+    char text[ERR_MSG_MAX_LEN];
+    VerbaLinea said = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&said, command_line_message(id));
+    mmgr_line_ch(&said, '\n');
+    (void)mmgr_line_finish(&said);
+    EMBED_CALL(r2d_said, R2dCfg, .text = text);
 }
 
 // The setting `name` read into `value`, sized for `capacity`. 1, or 0 where the setting is not there or is empty
@@ -67,10 +80,24 @@ static int r2d_words_read(R2d *r2d, int word_count, char **words)
     // the number of the link is below R2D_LINKS, as tested
     r2d->link = (unsigned int)link;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = r2d->relative, .joined = r2d->path);
-    return EMBED_CALL(r2d_channel_named, R2dChannelCfg, .channel_out = r2d->channel_edits, .link = r2d->link,
+    return EMBED_CALL(r2d_channel_named, R2dLinkCfg, .channel_out = r2d->channel_edits, .link = r2d->link,
                       .tail = R2D_CHANNEL_EDITS) &&
-           EMBED_CALL(r2d_channel_named, R2dChannelCfg, .channel_out = r2d->channel_text, .link = r2d->link,
+           EMBED_CALL(r2d_channel_named, R2dLinkCfg, .channel_out = r2d->channel_text, .link = r2d->link,
                       .tail = R2D_CHANNEL_TEXT);
+}
+
+// The catalog of the commands read, as tab reads it, for the commands of the strip and the keys. 1, or 0 with the
+// reason said
+static int r2d_commands_read(R2d *r2d)
+{
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
+    }
+    return 1;
 }
 
 // The view of the file opened, its key read, and the skeleton editor opened on it. 1, or 0 with the reason said
@@ -85,11 +112,12 @@ static int r2d_view_opened(R2d *r2d)
     {
         (void)mmgr_line_finish(&why);
         r2d->view_place = -1;
-        return r2d_refused(r2d, (reason[0] != '\0') ? reason : "the view does not open") == 0;
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
+                          .text = (reason[0] != '\0') ? reason : command_line_message("r2d.view-not-open")) == 0;
     }
     if (!EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = r2d->view_key))
     {
-        return r2d_refused(r2d, "the skeleton editor does not open") == 0;
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.editor-not-open")) == 0;
     }
     return 1;
 }
@@ -102,20 +130,20 @@ static int r2d_parts_taken(R2d *r2d)
     if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = r2d->monitor_width,
                     .height = r2d->monitor_height))
     {
-        return r2d_refused(r2d, "the block of the monitor is not there") == 0;
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.block-not-there")) == 0;
     }
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &r2d->glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
-        return r2d_refused(r2d, reason) == 0;
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
     }
     EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
     r2d->palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
     if (!EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d))
     {
-        return r2d_refused(r2d, "the lattice has no place") == 0;
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.lattice-no-place")) == 0;
     }
     return 1;
 }
@@ -140,7 +168,7 @@ static int r2d_window_opened(R2d *r2d)
     if (r2d->system == NULL)
     {
         (void)mmgr_line_finish(&why);
-        return r2d_refused(r2d, reason) == 0;
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
     }
     // the system's wish for less motion, as the window opens
     r2d->chrome.motion_system =
@@ -193,14 +221,14 @@ int program_main(int word_count, char **words)
 {
     R2d *const r2d = &g_r2d;
     r2d->view_place = -1;
+    (void)pool_made(POOL_BYTES);
     if (!r2d_words_read(r2d, word_count, words))
     {
-        EMBED_CALL(r2d_said, R2dCfg, .text = "r2d <skeleton>, started by tab with the settings of its link\n");
+        r2d_message_said("r2d.usage");
         return 2;
     }
-    (void)pool_made(POOL_BYTES);
     int exit = 1;
-    if (r2d_view_opened(r2d) && r2d_parts_taken(r2d) && r2d_window_opened(r2d))
+    if (r2d_commands_read(r2d) && r2d_view_opened(r2d) && r2d_parts_taken(r2d) && r2d_window_opened(r2d))
     {
         if (EMBED_CALL(r2d_link_joined, R2dCfg, .r2d = r2d))
         {

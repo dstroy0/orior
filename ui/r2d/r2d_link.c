@@ -124,11 +124,31 @@ static void r2d_text_applied(R2d *r2d, const char *text, unsigned long long leng
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = r2d->view_key, .input = &placed, .err_msg = &why);
 }
 
-void r2d_text_taken(const R2dCfg *args)
+// The command of tab in the cell run, where its name fits a line of the catalog and the menu R2D_MENU holds it
+static void r2d_command_taken(R2d *r2d)
+{
+    char name[LABEL_MAX_LEN];
+    const unsigned long long length = r2d->received_size - R2D_HEAD_BYTES;
+    if (length < sizeof(name))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = name, .src = r2d->received_cell + R2D_HEAD_BYTES, .bytes = length});
+        name[length] = '\0';
+        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = name);
+    }
+}
+
+void r2d_message_taken(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->waiting) == 0u)
     {
+        return;
+    }
+    if (r2d->received_cell[0] == R2D_MARK_COMMAND)
+    {
+        r2d_command_taken(r2d);
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->waiting, .value = 0u);
+        embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->waiting});
         return;
     }
     R2dHead head;
@@ -160,9 +180,9 @@ static void r2d_link_ended(R2d *r2d)
     EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
 }
 
-// The whole text in the cell given to the window thread. The reader waits until the window thread applies it, or until
-// r2d ends
-static void r2d_text_given(R2d *r2d)
+// The whole text or the command in the cell given to the window thread. The reader waits until the window thread takes
+// it, or until r2d ends
+static void r2d_message_given(R2d *r2d)
 {
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->waiting, .value = 1u);
     EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
@@ -203,10 +223,10 @@ static void r2d_read(void *context)
             r2d_link_ended(r2d);
             return;
         }
-        if ((mark == R2D_MARK_TEXT) && (size >= R2D_HEAD_BYTES))
+        if (((mark == R2D_MARK_TEXT) || (mark == R2D_MARK_COMMAND)) && (size >= R2D_HEAD_BYTES))
         {
             r2d->received_size = size;
-            r2d_text_given(r2d);
+            r2d_message_given(r2d);
         }
     }
 }
@@ -219,7 +239,7 @@ int r2d_link_joined(const R2dCfg *args)
     r2d->received_cell = (char *)g_platform_guard->persistent_buf_alloc(R2D_RECEIVED_BYTES + 1ULL, g_r2d_owner);
     if (r2d->received_cell == NULL)
     {
-        EMBED_CALL(r2d_said, R2dCfg, .text = "r2d: the cell of the link is not there\n");
+        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.link-cell-not-there"));
         return 0;
     }
     char reason[ERR_MSG_MAX_LEN];
@@ -240,9 +260,8 @@ int r2d_link_joined(const R2dCfg *args)
                        platform_worker_started(&r2d->reader, r2d_read, r2d);
     if (!joined)
     {
-        mmgr_line_ch(&why, '\n');
         (void)mmgr_line_finish(&why);
-        EMBED_CALL(r2d_said, R2dCfg, .text = reason);
+        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason);
         if (r2d->client != NULL)
         {
             EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = r2d->client);

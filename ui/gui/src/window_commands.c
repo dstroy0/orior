@@ -1199,6 +1199,11 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
     }
+    else if (EMBED_CALL(window_skeleton_is, GuiWindowCtx, .name = name))
+    {
+        ran = EMBED_CALL(window_skeleton_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                         .count = args->count) == 1;
+    }
     else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name) ||
              EMBED_CALL(window_export_run, GuiWindowCtx, .window = window, .name = name))
     {

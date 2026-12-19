@@ -64,7 +64,7 @@ void r2d_framed(const R2dCfg *args)
     {
         return;
     }
-    EMBED_CALL(r2d_text_taken, R2dCfg, .r2d = r2d);
+    EMBED_CALL(r2d_message_taken, R2dCfg, .r2d = r2d);
     r2d_baked(r2d);
     EMBED_CALL(cli_skeleton_editor.shown, CliSkeletonEditorCfg, .key = r2d->view_key, .root = NULL, .path = r2d->path);
     r2d->owed = EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = r2d->view_key,
@@ -145,16 +145,15 @@ static void r2d_released(R2d *r2d, const Input *input)
     r2d->held = R2D_HELD_NONE;
 }
 
-// A key that the view passes. Ctrl+Z asks tab to undo, and Ctrl+Y and Ctrl+Shift+Z ask it to redo. The system names
-// Ctrl as Mod in the name of a key. Tab keeps the undo of the text, and its whole text comes back after it
+// A key that the view passes runs the command of its item in the catalog, as the keys of tab do (window_step.c). R2d
+// can choose only undo, redo and the commands of its tools. Tab keeps the undo of the text, and its whole text comes
+// back after each step
 static void r2d_key_passed(R2d *r2d, const char *name)
 {
-    const int undo = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "Mod+Z", .cap = NAME_MAX_LEN);
-    const int redo = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "Mod+Y", .cap = NAME_MAX_LEN) ||
-                     EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = "Mod+Shift+Z", .cap = NAME_MAX_LEN);
-    if (undo || redo)
+    CommandLineItem item;
+    if (menus_keyed(&(MenusCfg){.name = name, .item = &item}))
     {
-        EMBED_CALL(r2d_link_sent, R2dCfg, .r2d = r2d, .mark = undo ? R2D_MARK_UNDO : R2D_MARK_REDO);
+        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = item.command);
     }
 }
 

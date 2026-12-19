@@ -19,6 +19,7 @@
 #include "../../includes/comms/comms.h"
 #include "../../includes/comms/interface.h"
 #include "../../includes/editor/view.h"
+#include "../../includes/messages/messages.h"
 #include "../../includes/pool/pool.h"
 #include "../../includes/raster/raster.h"
 #include "../../includes/system_calls/query_calls.h"
@@ -146,6 +147,13 @@ typedef struct
 
 // the text `text` written to the standard error (main.c)
 void r2d_said(const R2dCfg *args);
+// The refusal `text` said after the path of the file, by the message r2d.refused, with the end of a line. The answer is
+// 1, the exit of a refusal (main.c)
+int r2d_refused(const R2dCfg *args);
+// The command `text` of the menu R2D_MENU run, as the strip, a key or tab gives it. Undo and redo go to tab. A tool's
+// command sets the mode, the view at the foot or the play, or opens and closes Preferences. 1 where r2d ran it, and 0
+// where r2d has no such command (r2d_chrome.c)
+int r2d_command_run(const R2dCfg *args);
 // The frame of the window: the sheet baked again where the text changed, the editor stepped, and the chrome ticked.
 // Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the next
 // deadline (r2d_frame.c)
@@ -166,7 +174,7 @@ void r2d_chrome_ended(const R2dCfg *args);
 // claim. 1, or 0 where the rasters have no room for the size, which then stays as it was (r2d_chrome.c)
 int r2d_chrome_sized(const R2dCfg *args);
 // The press `input` where the chrome takes it: the top band, a control, the caption, a border and the strip's tools.
-// A tool of the strip sets the mode, the view at the foot or the play. 1 where the chrome took the press (r2d_chrome.c)
+// A tool of the strip runs its command of the menu R2D_MENU. 1 where the chrome took the press (r2d_chrome.c)
 int r2d_chrome_pressed(const R2dCfg *args);
 // The release `input`: the beads spring back, and a control pressed and let go over itself acts (r2d_chrome.c)
 void r2d_chrome_released(const R2dCfg *args);
@@ -190,8 +198,8 @@ int r2d_link_joined(const R2dCfg *args);
 void r2d_link_left(const R2dCfg *args);
 // the undo or the redo that `mark` names sent to tab, R2D_MARK_UNDO or R2D_MARK_REDO (r2d_link.c)
 void r2d_link_sent(const R2dCfg *args);
-// The whole text that waits, put in the place of the text of the view where it differs, with the cursor kept. Then the
-// reader goes on. On the window thread alone (r2d_link.c)
-void r2d_text_taken(const R2dCfg *args);
+// The message of tab that waits. A command runs. A whole text goes in the place of the text of the view where it
+// differs, with the cursor kept. Then the reader goes on. On the window thread alone (r2d_link.c)
+void r2d_message_taken(const R2dCfg *args);
 
 #endif

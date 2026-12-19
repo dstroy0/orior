@@ -454,6 +454,18 @@
       ]
     },
     {
+      "title": "menu.r2d",
+      "popup": true,
+      "items": [
+        { "label": "menu.r2d.r2d-setup", "command": "r2d-setup", "args": "[file]" },
+        { "label": "menu.r2d.r2d-animate", "command": "r2d-animate", "args": "[file]" },
+        { "label": "menu.r2d.r2d-dopesheet", "command": "r2d-dopesheet", "args": "[file]" },
+        { "label": "menu.r2d.r2d-graph", "command": "r2d-graph", "args": "[file]" },
+        { "label": "menu.r2d.r2d-play", "command": "r2d-play", "args": "[file]" },
+    { "label": "menu.r2d.r2d-preferences", "command": "r2d-preferences", "args": "[file]" }
+      ]
+    },
+    {
       "title": "menu.explorer",
       "popup": true,
       "items": [
