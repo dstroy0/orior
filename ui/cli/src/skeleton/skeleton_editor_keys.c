@@ -238,6 +238,7 @@ void skeleton_editor_keys_body_taken(const Reddo2dSkeleton *skeleton, void *cont
         least = ((entry->selected != 0u) && (entry->time < least)) ? entry->time : least;
     }
     take->count = count;
+    take->wrapped = 0;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = take->carried, .val = 0u, .bytes = sizeof(take->carried));
     take->length = take->body.bytes;
     take->fps = skeleton->fps;
@@ -357,7 +358,9 @@ int cli_skeleton_sheet_held(const CliSkeletonEditorCfg *args)
     s_keys_take.held = 1;
     s_keys_take.written = 0;
     s_keys_take.copies = args->copies;
+    s_keys_take.offsets = 0;
     skeleton_editor_keys_carry_found();
+    skeleton_editor_offset_kept();
     return 1;
 }
 
@@ -377,18 +380,24 @@ int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args)
     const double frames = (double)(args->place - take->place);
     const double whole = (double)(long long)(frames + ((frames < 0.0) ? -0.5 : 0.5));
     const double moved = ((args->free != 0) ? frames : whole) / take->fps;
-    const double shift = ((take->least + moved) < 0.0) ? -take->least : moved;
+    // Ctrl and Alt in a move are Offset of Spine, which moves keys before 0 to the end of the loop
+    const int offsets = (args->offsets != 0) && (take->copies == 0);
+    const double shift = (offsets || ((take->least + moved) >= 0.0)) ? moved : -take->least;
     const unsigned int write = (take->copies != 0) ? REDDO2D_DOPESHEET_COPIED : REDDO2D_DOPESHEET_MOVED;
     // Alt in a move carries the keys after the selection, as Shift of Spine does
     const int carries = (args->carries != 0) && (take->copies == 0);
-    const int turned = carries != take->carries;
+    const int turned = (carries != take->carries) || (offsets != take->offsets);
     if ((shift == take->shift) && !turned)
     {
         return 0;
     }
+    skeleton_editor_offset_restored();
     skeleton_editor_keys_carry_put(carries);
-    const int written = skeleton_editor_keys_written(write, shift, take->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+    const int put = !offsets || skeleton_editor_offset_wrapped(shift);
+    const int written = put && skeleton_editor_keys_written(write, offsets ? 0.0 : shift,
+                                                            take->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     take->carries = written ? carries : take->carries;
+    take->offsets = written ? offsets : take->offsets;
     take->shift = written ? shift : take->shift;
     take->written = take->written || written;
     return written;

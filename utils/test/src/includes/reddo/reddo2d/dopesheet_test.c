@@ -267,6 +267,86 @@ static void paste_checked(void)
               "the text of the paste reads whole");
 }
 
+// A loop of a turn, and the bodies that Offset must give. The first moves the key at 0 by 0.1 seconds. A new key
+// goes at 0, and it and the last key take 30, the value of the loop at its end. The second moves the key at 0.2 by
+// 0.3 seconds, past the end. It comes back in at 0.1
+static const char s_loop[] = "skeleton o\n"
+                             "fps 10\n"
+                             "bone hero\n"
+                             "animation spin\n"
+                             "time 0\n"
+                             "hero.rotate(deg 0)\n"
+                             "time 0.2\n"
+                             "hero.rotate(deg 90)\n"
+                             "time 0.4\n"
+                             "hero.rotate(deg 0)\n"
+                             "end\n";
+static const char s_started[] = "time 0\n"
+                                "hero.rotate(deg 30)\n"
+                                "time 0.1\n"
+                                "hero.rotate(deg 0)\n"
+                                "time 0.2\n"
+                                "hero.rotate(deg 90)\n"
+                                "time 0.4\n"
+                                "hero.rotate(deg 30)\n";
+static const char s_wrapped[] = "time 0\n"
+                                "hero.rotate(deg 0)\n"
+                                "time 0.1\n"
+                                "hero.rotate(deg 90)\n"
+                                "time 0.4\n"
+                                "hero.rotate(deg 0)\n";
+
+// The key `selected` of the loop moved `shift` seconds by Offset. 1 where the body is `wanted`, with `wanted_count`
+// keys, and its text reads whole
+static int offset_matches(unsigned int selected, double shift, const char *wanted, unsigned int wanted_count)
+{
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    // the text of the check is far inside an unsigned int
+    const unsigned int loop_length = (unsigned int)(sizeof(s_loop) - 1u);
+    int offset =
+        text_read(s_loop, loop_length) &&
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = s_loop, .length = loop_length, .body_out = &body, .entries_out = entries,
+                    .entries_room = 8u, .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    char text[1024];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_loop + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        entries[at].selected = at == selected;
+    }
+    offset =
+        offset && EMBED_CALL(reddo2d_dopesheet.offset, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
+                             .entries_room = 8u, .entries_count_out = &count, .text_out = text, .length = length,
+                             .text_room = sizeof(text), .length_out = &length, .shift = shift, .owner = g_view_owner);
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    offset = offset && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                  .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                  .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    const unsigned long long wanted_length = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = sizeof(put)});
+    char whole[1024];
+    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    (void)mmgr_line_put_n(&joined, s_loop, body.from);
+    (void)mmgr_line_put_n(&joined, put, out.at);
+    (void)mmgr_line_put(&joined, "end\n");
+    return offset && (count == wanted_count) && (out.at == wanted_length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = wanted, .bytes = (size_t)wanted_length) == 0) &&
+           // the text of the check is far inside an unsigned int
+           text_read(whole, (unsigned int)joined.at);
+}
+
+// Offset moves the key at 0 of a loop, and a new key keeps the loop whole. A key past the end comes back in at 0
+static void offset_checked(void)
+{
+    cli_check(offset_matches(0u, 0.1, s_started, 4u),
+              "Offset moves the key at 0 of a loop, and a key at 0 and the last key take the value of the loop");
+    cli_check(offset_matches(1u, 0.3, s_wrapped, 3u), "Offset brings a key past the end of a loop back in at 0");
+}
+
 // The body that the keys must give. The rotate of hero at the frame 2 takes 25 in its place, and keeps its curve. The
 // translate of arm at the frame 3 gets a time of its own. The shear of hero at the frame 0 joins the keys of that time
 static const char s_keyed[] = "time 0\n"
@@ -896,6 +976,7 @@ int program_main(int word_count, char **words)
     write_checked();
     key_checked();
     paste_checked();
+    offset_checked();
     own_curve_checked();
     value_checked();
     handle_checked();

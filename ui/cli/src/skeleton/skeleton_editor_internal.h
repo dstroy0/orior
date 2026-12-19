@@ -208,8 +208,9 @@ void skeleton_editor_line_chosen(unsigned int line, int adds);
 // of a selected key, and the lines of the body in the text now.
 //
 // The drag of the Dopesheet ends the record: the frame of its press and the shift of its last write. Then whether it
-// holds, whether it wrote, whether it copies, and whether its last write carried the keys after it. Last, 1 for each
-// key that Shift carries with the drag
+// holds, whether it wrote, whether it copies, and whether its last write carried the keys after it. Then whether its
+// last write used Offset, and whether Offset changed the keys since the press. Last, 1 for each key that Shift
+// carries with the drag
 typedef struct
 {
     Reddo2dDopesheetEntry entries[CLI_SKELETON_EDITOR_SHEET_KEYS];
@@ -226,6 +227,8 @@ typedef struct
     int written;
     int copies;
     int carries;
+    int offsets;
+    int wrapped;
     unsigned char carried[CLI_SKELETON_EDITOR_SHEET_KEYS];
 } SkeletonKeysTake;
 
@@ -280,6 +283,13 @@ void skeleton_editor_keys_carry_found(void);
 // The keys with the mark in `carried` move with the drag where `carries` is 1, and stay where it is 0. A write keeps
 // them out of the selection
 void skeleton_editor_keys_carry_put(int carries);
+// The keys of the take kept at the press of a drag, for Offset (skeleton_editor_offset.c)
+void skeleton_editor_offset_kept(void);
+// The take given back its keys of the press, where Offset changed them
+void skeleton_editor_offset_restored(void);
+// Offset of Spine on the take: the selected keys moved `shift` seconds inside the loop of the animation. A write with
+// no shift then puts them into the text. 1, or 0 where the keys or the text have no room
+int skeleton_editor_offset_wrapped(double shift);
 // The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
 // is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
 // keys, and the Dopesheet and the Graph read again (skeleton_editor_keys.c)

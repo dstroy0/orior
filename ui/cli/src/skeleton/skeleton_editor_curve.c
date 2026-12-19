@@ -85,6 +85,7 @@ typedef struct
     int after;
     unsigned long long cursor_column;
     int carries;
+    int offsets;
 } CurveDrag;
 
 static CurveDrag s_curve_drag;
@@ -203,7 +204,9 @@ int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args)
     curve_curves_held(take);
     curve_drag_begun(take, args);
     skeleton_editor_keys_carry_found();
+    skeleton_editor_offset_kept();
     drag->carries = 0;
+    drag->offsets = 0;
     // the key of the press anchors the snaps of the drag
     const unsigned int row = (args->at < editor->graph_key_count) ? curve_row_found(args->at) : REDDO2D_NONE;
     const unsigned int entry =
@@ -422,7 +425,9 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
     const double frames = (double)(args->x - drag->pressed[0]);
     const double whole = (double)(long long)(frames + ((frames < 0.0) ? -0.5 : 0.5));
     const double moved = (((args->free != 0) || handles) ? frames : whole) / take->fps;
-    const double reached = (handles || ((take->least + moved) >= 0.0)) ? moved : -take->least;
+    // Ctrl and Alt in a move of keys are Offset of Spine, which moves keys before 0 to the end of the loop
+    const int offsets = !handles && (args->offsets != 0);
+    const double reached = (handles || offsets || ((take->least + moved) >= 0.0)) ? moved : -take->least;
     // the axes buttons hold a drag of keys to its time or to its value
     const unsigned int axes = CLI_SKELETON_GRAPH_AXES & ~g_skeleton_editor.graph_axes_off;
     const int across = handles || ((axes & CLI_SKELETON_GRAPH_LEFT_RIGHT) != 0u);
@@ -444,18 +449,22 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
                                                               drag->anchor != REDDO2D_NONE);
     // Alt in a move of keys carries the keys after them in time, as Shift of Spine does
     const int carries = !handles && (args->carries != 0);
-    if ((shift == drag->shift) && (rise == drag->rise) && !turned && (carries == drag->carries))
+    if ((shift == drag->shift) && (rise == drag->rise) && !turned && (carries == drag->carries) &&
+        (offsets == drag->offsets))
     {
         return 0;
     }
+    skeleton_editor_offset_restored();
     skeleton_editor_keys_carry_put(carries);
-    const int put = handles ? curve_handle_put(take, shift, rise, (args->lengths > 1u) ? factor : 0.0)
-                            : curve_values_put(take, rise);
-    const int written = put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, handles ? 0.0 : shift,
+    const int put = (handles ? curve_handle_put(take, shift, rise, (args->lengths > 1u) ? factor : 0.0)
+                             : curve_values_put(take, rise)) &&
+                    (!offsets || skeleton_editor_offset_wrapped(shift));
+    const int written = put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, (handles || offsets) ? 0.0 : shift,
                                                             drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     drag->shift = written ? shift : drag->shift;
     drag->rise = written ? rise : drag->rise;
     drag->carries = written ? carries : drag->carries;
+    drag->offsets = written ? offsets : drag->offsets;
     drag->written = drag->written || written;
     return written;
 }

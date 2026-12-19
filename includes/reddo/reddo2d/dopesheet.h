@@ -12,7 +12,8 @@
 // The edits of the keys rewrite the body of the animation (dopesheet_write.c). A key of the pose on show goes into the
 // body at its frame, as a statement of its tool (dopesheet_key.c). A key of the Graph takes a new value of one of its
 // curves in its statement (dopesheet_value.c). It also takes a new handle of its bezier, or a new curve
-// (dopesheet_curve.c). A key of a clipboard goes into the body at a new time (dopesheet_paste.c)
+// (dopesheet_curve.c). A key of a clipboard goes into the body at a new time (dopesheet_paste.c). Offset moves keys
+// inside the loop of the animation (dopesheet_offset.c)
 #ifndef REDDO2D_DOPESHEET_H
 #define REDDO2D_DOPESHEET_H
 #include "edit.h"
@@ -224,6 +225,20 @@ int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args);
 //
 // The count of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
 int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args);
+// Offset of Spine: the selected keys of the `entries_count` keys at `entries` of a take moved `shift` seconds. The
+// time of each key goes into its record, and a write with no shift puts them into the body. The `length` bytes at
+// `text_out` are the bytes of the take, and new lines go after them inside `text_room` bytes.
+//
+// The loop of the animation goes from 0 to the time of the last key of the take. A timeline loops where its first
+// key is at 0 and its last key at the end of the loop, with the same values. A selected key of such a timeline moves
+// inside the loop, and comes back in at the other end where it passes one. Its last key stays.
+//
+// Where its key at 0 moves away, a copy of that key goes at 0. That copy and the last key take the value of the loop
+// at its end. A selected key of another timeline moves no earlier than 0, as a move gives it.
+//
+// The count of the keys goes into `entries_count_out`, and the new length into `length_out`. The sort takes a cell
+// from `owner`, and gives it back. The answer is 1, or 0 where the keys, the text or the cell have no room
+int reddo2d_dopesheet_offset(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -288,9 +303,10 @@ typedef struct
     int (*curved)(const Reddo2dDopesheetCfg *args);
     int (*shaped)(const Reddo2dDopesheetCfg *args);
     int (*pasted)(const Reddo2dDopesheetCfg *args);
+    int (*offset)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted);
+                   pasted, offset);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -304,6 +320,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .curved = reddo2d_dopesheet_curved,
     .shaped = reddo2d_dopesheet_shaped,
     .pasted = reddo2d_dopesheet_pasted,
+    .offset = reddo2d_dopesheet_offset,
 };
 
 #endif

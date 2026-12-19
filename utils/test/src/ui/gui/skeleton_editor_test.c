@@ -1434,6 +1434,43 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
 }
 
 // whether the key `at` of the row of the bone root stands selected
+// A loop made by a key of 0 at the frame 4. Ctrl and Alt in a drag of the key at 0 move it a frame inside the loop. A
+// key at 0 and the last key take 60, the value of the loop at its end. Ctrl and Alt let go put the keys back, as a
+// move gives them. One undo takes back the drag, and one more the new key
+static void offset_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, unsigned int first,
+                           int row_y)
+{
+    // the ruler keeps the frames of the last bake, 0 to 2
+    const int start_x = sheet_frame_x(frame, 0u);
+    const int middle_x = sheet_frame_x(frame, 1u);
+    // the line `end` of the animation is the row 17 from 0
+    const char loop[] = "time 2\nroot.rotate(deg 0)\n";
+    const ViewInput added = {
+        .type = VIEW_REPLACE, .text = loop, .length = sizeof(loop) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
+    view_input(key, &added);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    const int looped = view_holds(key, "time 2\nroot.rotate(deg 0)\nend\n");
+    // the key of 0 at the frame 4 adds a key to the overview, and thus the row of the bone starts one key later
+    const unsigned int root = GUI_SKELETONVIEW_KEYS + shown_read().sheet[1].first;
+    cli_check(looped && (root == first + 1u) &&
+                  (key_pressed(work, frame, glyphs, root, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
+                  (moved_to(work, frame, glyphs, middle_x, row_y, MOD_CONTROL | MOD_ALT) == WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 60)\ntime 0.5\nroot.rotate(deg 0)\ntime 1\n"
+                                  "root.rotate(deg 180)\ntime 2\nroot.rotate(deg 60)\nend\n"),
+              "with Ctrl and Alt a drag moves the key at 0 inside the loop, and a new key keeps the loop whole");
+    cli_check((moved_to(work, frame, glyphs, middle_x, row_y, 0u) == WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\ntime 2\n"
+                                  "root.rotate(deg 0)\nend\n"),
+              "Ctrl and Alt let go in the drag put the keys back, as a move gives them");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag with Offset, and one the new key");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
+// whether the key `at` of the row of the bone root stands selected
 static int key_selected(unsigned int at)
 {
     const CliSkeletonEditorShown shown = shown_read();
@@ -1498,6 +1535,7 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\n"),
               "Alt let go in the drag puts the keys after the moved key back");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the move with Shift");
+    offset_checked(work, frame, glyphs, key, first, row_y);
     cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
                   (moved_to(work, frame, glyphs, middle_x - 3, row_y, MOD_SHIFT) == WORK_EDITED) &&
                   view_holds(key, "time 0.") && !view_holds(key, "time 0.5\n") && !view_holds(key, "time 0\n"),

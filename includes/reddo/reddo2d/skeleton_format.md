@@ -525,6 +525,15 @@ Alt in a drag of keys is Shift of Spine: the keys after the moved keys move with
 moved key changes, and its keys after its first moved key move. They keep their values and stay out of the
 selection. Alt let go in the drag puts them back. In the Graph, Alt with Shift or Ctrl does not carry them.
 
+Ctrl and Alt in a drag of keys are Offset of Spine. The loop of the animation goes from 0 to its last key. A
+timeline loops where its first key is at 0 and its last key at the end of the loop, with the same values. Its
+selected keys move inside the loop, and a key that passes an end comes back in at the other end. Its last key
+stays.
+
+Where its key at 0 moves away, a new key goes at 0. The new key and the last key take the value of the
+loop at its end, and thus the loop stays whole. A selected key of another timeline moves as in a drag. Offset in a
+second drag starts from the keys as they are, and a key at 0 that it made stays.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
