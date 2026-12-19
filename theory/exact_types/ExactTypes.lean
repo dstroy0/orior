@@ -10,4 +10,5 @@ import ExactTypes.Fourier
 import ExactTypes.Transform
 import ExactTypes.Divide
 import ExactTypes.Gcd
+import ExactTypes.Decimal
 import ExactTypes.Hypotheses

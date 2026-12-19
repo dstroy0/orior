@@ -10,14 +10,15 @@ import ExactTypes.Fourier
 import ExactTypes.Transform
 import ExactTypes.Divide
 import ExactTypes.Gcd
+import ExactTypes.Decimal
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
-`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean` and `Gcd.lean` holds under its
-hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no
-theorem holds only because no value meets its hypotheses.
+`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean` and `Decimal.lean`
+holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same
+time. Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -779,5 +780,79 @@ theorem gcd_witness :
     1 ≤ 2 ∧ (6#64).toNat < 2 ^ (32 * 2) ∧ value [6#32] < 2 ^ 64 ∧ 2 * 2 + 3 ≤ 2 ^ 56 ∧ 4 ≤ 4 ∧
       (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
   ⟨by decide, by decide, by decide, by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
+
+/-! ## The decimal reading -/
+
+/-- `smallChain_value` and `addRun_spec` take a factor and a carry below `2 ^ 32`. 10 and 0 meet them. -/
+theorem small_chain_witness : (10#64).toNat < 2 ^ 32 ∧ (0#64).toNat < 2 ^ 32 := by decide
+
+/-- `multiplySmall_spec`, `addSmall_spec` and `scaleTen_spec` take a magnitude at the width with a used count that
+bounds it. `scaleTen_spec` takes a power at most its fuel, and `tenTo_value` a step at most 9. `drop_zero` takes a
+count at least the used count. 5 at a width of 2 limbs with 1 used limb meets them. -/
+theorem small_scale_witness :
+    [5#32, 0#32].length = 2 ∧ 1 ≤ 2 ∧ value [5#32, 0#32] < 2 ^ (32 * 1) ∧ 3 ≤ 3 ∧ 9 ≤ 9 ∧ 1 ≤ 2 := by decide
+
+/-- `scaled_none` takes a refusal on a smaller product, at the width. `2 ^ 32` and `2 ^ 33` at a width of 1 limb
+meet it. -/
+theorem scaled_none_witness : Decimal.Scaled 1 (2 ^ 32) none ∧ 2 ^ 32 ≤ 2 ^ 33 := ⟨by simp [Decimal.Scaled], by decide⟩
+
+/-- `settle_scaled` and `scaleByTen_spec` take a `valid` integer. `settle_scaled` takes limbs at the width that hold
+its magnitude times the factor. -3 and 30 at a width of 2 limbs meet them, with the factor 10. -/
+theorem scale_witness :
+    (fromI64 2 (-3#64)).valid 2 ∧ [30#32, 0#32].length = 2 ∧
+      value [30#32, 0#32] = value (fromI64 2 (-3#64)).limb * 10 :=
+  ⟨multiply_witness.2.2, by decide, by decide⟩
+
+/-- The text `-1.50(3)`. -/
+def measuredText : List Nat := [45, 49, 46, 53, 48, 40, 51, 41]
+
+/-- The layout of `measuredText`: the sign -1, the digits `1`, the fraction `50` and the uncertainty `3`. -/
+def measuredLayout : Decimal.Layout := ⟨-1, [49], [53, 48], [51], true⟩
+
+/-- `layout_shaped` takes a text that `decimal_layout` takes, and `layout_of_shaped` a text of the grammar.
+`measuredText` meets both. -/
+theorem layout_witness :
+    Decimal.layout measuredText = some measuredLayout ∧ Decimal.Shaped measuredText measuredLayout :=
+  ⟨by rfl, (Decimal.layout_iff _ _).mp (by rfl)⟩
+
+/-- `run_split` takes a run and a byte past it that the test refuses. `run_empty` and `run_empty_all` take a run with
+nothing past it, and `head_mem` a first byte. `1` and then `.` meet them for the digits, and a space for the spaces. -/
+theorem run_witness :
+    (∀ a ∈ [49], Decimal.digitByte a = true) ∧ (∀ b, [46].head? = some b → Decimal.digitByte b = false) ∧
+      (∀ a ∈ [32], Decimal.spaceByte a = true) ∧ [32].dropWhile Decimal.spaceByte = [] ∧ [32].head? = some 32 :=
+  ⟨by decide, fun b e => by simp at e; rw [← e]; decide, by decide, by decide, by decide⟩
+
+/-- `signOf_eq` takes a sign text and its sign, `pointOf_eq` a point with its digits and a bracket past them, and
+`bracketOf_eq` a bracket of digits. The parts of `measuredText` meet them. `space_not` takes a space and `digit_not` a
+digit. -/
+theorem part_witness :
+    (([45] : List Nat) = [] ∧ (-1 : Int) = 1 ∨ [45] = [43] ∧ (-1 : Int) = 1 ∨ [45] = [45] ∧ (-1 : Int) = -1) ∧
+      (([46] : List Nat) = [] ∧ [53, 48] = [] ∨ [46] = [46]) ∧ (∀ a ∈ [53, 48], Decimal.digitByte a = true) ∧
+      (∀ b, [40].head? = some b → Decimal.digitByte b = false ∧ b ≠ 46) ∧
+      ((40 :: ([51] ++ [41]) = [] ∧ true = false ∧ [51] = []) ∨
+        (40 :: ([51] ++ [41]) = 40 :: ([51] ++ [41]) ∧ true = true ∧ [51] ≠ [])) ∧
+      Decimal.spaceByte 32 = true ∧ Decimal.digitByte 48 = true :=
+  ⟨by decide, by decide, by decide, fun b e => by simp at e; rw [← e]; decide, by decide, by decide, by decide⟩
+
+/-- `digitsValue_lt`, `chunk_fold`, `chunkWord_value` and `trim_digits` take a run of digits, and `chunkWord_value` at
+most nine of them. `accumulate_spec` takes the zero at the width with no used limb and a fuel past the count.
+`decimalOf_eq` takes a printed fraction that the places hold. `15` at a width of 2 limbs and 3 places meets them. -/
+theorem digits_witness :
+    (∀ a ∈ [49, 53], Decimal.digitByte a = true) ∧ [49, 53].length ≤ 9 ∧
+      (0#32).toNat * 10 ^ 2 + Decimal.digitsValue [49, 53] < 2 ^ 32 ∧ (List.replicate 2 0#32).length = 2 ∧ 0 ≤ 2 ∧
+      value (List.replicate 2 0#32) < 2 ^ (32 * 0) ∧ [49, 53].length ≤ 2 ∧ measuredLayout.fraction.length ≤ 3 := by
+  decide
+
+/-- `readParts_spec` takes a layout of digits, and `settle_valid` limbs at the width with a sign of 1 or -1.
+`measuredLayout` meets them, and fits 2 limbs at 3 places. `orior_exact_from_measured` then reads `-1.50(3)` as
+-1500 with the uncertainty 30. -/
+theorem decimal_witness :
+    (∀ a ∈ measuredLayout.integer, Decimal.digitByte a = true) ∧
+      (∀ a ∈ measuredLayout.fraction, Decimal.digitByte a = true) ∧
+      (∀ a ∈ measuredLayout.uncertainty, Decimal.digitByte a = true) ∧ Decimal.ReadFits 2 3 measuredLayout ∧
+      (Decimal.fromMeasured 2 true measuredText 3 (zero 2) (zero 2) false).1 = .ok ∧
+      (Decimal.fromMeasured 2 true measuredText 3 (zero 2) (zero 2) false).2.1.int = -1500 ∧
+      (Decimal.fromMeasured 2 true measuredText 3 (zero 2) (zero 2) false).2.2.1.int = 30 :=
+  ⟨by decide, by decide, by decide, by unfold Decimal.ReadFits; decide, by decide, by decide, by decide⟩
 
 end ExactTypes.Hypotheses
