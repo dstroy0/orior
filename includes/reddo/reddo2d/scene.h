@@ -11,7 +11,10 @@
 //
 // The layers of a map below its first object layer go under the instances. The image layers before its first tile
 // layer go on the far layer, and the rest go on the near layer. Each layer after the first object layer goes in front
-// of the instances. A map with no object layer has each of its layers under the instances (scene.c, scene_draw.c)
+// of the instances. A map with no object layer has each of its layers under the instances.
+//
+// The lights of a game come to the compositor as lamps at each draw. A shadow caster gives the edges of its shape, and
+// a tile with the flag `shadow` gives the edges of its square (scene.c, scene_draw.c, scene_light.c)
 #ifndef REDDO2D_SCENE_H
 #define REDDO2D_SCENE_H
 #include "../../compositor/compositor.h"
@@ -22,9 +25,18 @@
 
 typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 
-// the sprites of a scene at most, and the images that the compositor holds for it
+// The sprites of a scene at most, and the images that the compositor holds for it. Each image of a file has a normal
+// map and a mask after it. Thus the images of files are a third of those at most
 #define REDDO2D_SPRITES 4096u
 #define REDDO2D_SCENE_IMAGES COMPOSITOR_IMAGES
+#define REDDO2D_SCENE_BASES (REDDO2D_SCENE_IMAGES / 3u)
+
+// The lamps of one frame at most, the points of their freeform shapes, and the edges of their shadow casters
+#define REDDO2D_LAMPS 64u
+#define REDDO2D_LAMP_POINTS (REDDO2D_LAMPS * REDDO2D_LIGHT_POINTS)
+#define REDDO2D_EDGES 4096u
+_Static_assert(REDDO2D_LIGHT_POINTS <= COMPOSITOR_LAMP_POINTS, "a freeform light fits a lamp of the compositor");
+_Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light are the layers of the compositor");
 
 // The glyphs of the words that the texts of a game draw, all together at most, and of the texts of one frame. Then the
 // texts of one frame at most. Then the figures of a value: the ten digits, the sign and the point. Then the face of the
@@ -37,10 +49,13 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 #define REDDO2D_TEXT_FACE 0u
 #define REDDO2D_TEXT_COLOR 0xffffffffu
 
-// What an image of a scene is: a page of an atlas, the image of a tileset, or the image of an image layer
+// What an image of a scene is: a page of an atlas, the image of a tileset, or the image of an image layer. Then the
+// normal map and the mask of one of those images, `<name>_n.png` and `<name>_m.png` beside its file
 #define REDDO2D_SCENE_PAGE 0u
 #define REDDO2D_SCENE_TILESET 1u
 #define REDDO2D_SCENE_LAYER 2u
+#define REDDO2D_SCENE_NORMALS 3u
+#define REDDO2D_SCENE_MASK 4u
 
 // A frame of a sprite as the draw takes it: the image of its page, and its rectangle on the page. Then the top left of
 // its pixels from the origin of the sprite, in pixels
@@ -56,7 +71,8 @@ typedef struct
 } Reddo2dSceneFrame;
 
 // An image of a scene. It holds what it is, then the atlas or the map of the game of its first use. Then it holds the
-// page, the tileset or the layer of that use. Last, it holds the path of its file from the folder of the game
+// page, the tileset or the layer of that use. A normal map or a mask holds the handle of its image there instead.
+// Last, it holds the path of its file from the folder of the game
 typedef struct
 {
     unsigned int kind;
@@ -83,9 +99,16 @@ typedef struct
 // Then it holds the images with the handle of each page, tileset and image layer. It holds the layer of the compositor
 // for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers.
 //
+// It holds the count of the images of files. The normal map of the image `n` of those is the image `n + bases`, and its
+// mask is the image `n + 2 * bases`. It holds the sprite of each sprite light, and the bit of the flag `shadow` in each
+// map, 0 where no tile has it.
+//
 // The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
 // the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
 // the order of the draw of the instances, with the room that its sort takes.
+//
+// The lamps of the last draw follow, as it gathers them and in their light order, with the keys of their sort. Then
+// come the points of the freeform lamps and the edges of the shadow casters.
 //
 // Last are the texts. A word that a rule draws is a run of glyphs in the atlas of the compositor. Each glyph has its
 // pen from the top left of the text, in the pixels of the window. Each rule holds the first glyph of its run and their
@@ -113,10 +136,19 @@ typedef struct
     unsigned int layer_image[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned char layer_place[REDDO2D_MAPS][REDDO2D_MAP_LAYERS];
     unsigned int reach[REDDO2D_MAPS];
+    unsigned int bases;
+    unsigned int light_sprite[REDDO2D_LIGHTS];
+    embed_u32 shadow_bit[REDDO2D_MAPS];
     Reddo2dSceneFrame drawn_frames[REDDO2D_REGIONS];
     unsigned int drawn_scale;
     embed_u64 order[REDDO2D_INSTANCES];
     embed_u64 order_spare[REDDO2D_INSTANCES];
+    CompositorLamp lamps_gathered[REDDO2D_LAMPS];
+    CompositorLamp lamps[REDDO2D_LAMPS];
+    embed_u64 lamp_order[REDDO2D_LAMPS];
+    embed_u64 lamp_order_spare[REDDO2D_LAMPS];
+    CompositorPoint lamp_points[REDDO2D_LAMP_POINTS];
+    CompositorEdge edges[REDDO2D_EDGES];
     CompositorGlyph text_glyphs[REDDO2D_TEXT_GLYPHS];
     unsigned int text_glyphs_count;
     unsigned int text_first[REDDO2D_EVENTS];
@@ -147,6 +179,7 @@ typedef struct
 // - REDDO2D_RANGE for a turned region, or a map whose tiles turn across the diagonal or as a hexagon turns.
 // - REDDO2D_UNKNOWN for a tileset of single images, with no image of its own.
 // - REDDO2D_NO_CELL where the pool has no cell for a sort.
+// - REDDO2D_NAME_UNKNOWN, at the line of the `light` statement, for a sprite light whose sprite the atlases do not hold.
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
 // The glyphs of the texts of `game_read` baked from the font `program`, each once. They bake at `size` times `scale`,
 // the whole scale of the window, 1 where it is 0, and FONT_PROGRAM_PIXELS_MAX at most. They go into the atlas of
@@ -159,8 +192,12 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
 unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 // The room and the instances of `world_read` recorded into the layers of `surface` of `compositor`, from the far
 // layer to the front layer. Each place is the share `alpha` of the way from its place before the step to its place
-// after, in 16.16 from 0 to 1. An instance takes the sign of its image scale as a flip. The answer is the count of the
-// commands that the compositor refused, 0 for a whole draw
+// after, in 16.16 from 0 to 1. An instance takes the sign of its image scale as a flip.
+//
+// A game with lights gives the compositor its lamps, its blend styles and the edges of its shadow casters before the
+// record (scene_light.c). A region on a layer that a lamp lights then reads its normal map and its mask, where its
+// image has them. The answer is the count of the commands that the compositor refused, 0 for a whole draw. It also
+// counts each lamp, point and edge past its bound, and each that the compositor refused
 unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args);
 // The texts of the draw of the GUI of `world_read` laid into `scene` at the places of the window. The view shows at the
 // whole scale `scale` with its top left at `left`, `top`, and `clip` is the view in the window. The rules of the game

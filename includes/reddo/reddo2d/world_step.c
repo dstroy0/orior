@@ -25,6 +25,11 @@ PhysicsBox world_box(const Reddo2dWorld *world, unsigned int row, embed_i32 x, e
                         .body = row};
 }
 
+void reddo2d_world_boxed(const Reddo2dWorldCfg *args)
+{
+    *args->box_out = world_box(args->world_read, args->row, args->x, args->y);
+}
+
 // whether the row is in the world
 static int step_alive(const Reddo2dWorld *world, unsigned int row)
 {

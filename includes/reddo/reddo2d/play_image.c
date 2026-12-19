@@ -130,16 +130,39 @@ static unsigned int image_svg_drawn(Reddo2dPlay *play, unsigned int image, const
     return answer;
 }
 
+// whether the image `image` of the scene of `play` is the normal map or the mask of another image
+static int image_companion(const Reddo2dPlay *play, unsigned int image)
+{
+    const unsigned int kind = play->scene.images[image].kind;
+    return (kind == REDDO2D_SCENE_NORMALS) || (kind == REDDO2D_SCENE_MASK);
+}
+
+// whether the image `image` of the scene of `play` is a page of a skeleton that the play baked
+static int image_baked(const Reddo2dPlay *play, unsigned int image)
+{
+    const Reddo2dSceneImage *const named = &play->scene.images[image];
+    return (named->kind == REDDO2D_SCENE_PAGE) && (play->baked[named->file] != 0u);
+}
+
 // The PNG image `image` of the scene of `play` read from its file into a cell of the play, at its own size. An SVG
-// image reads nothing here. The answer is REDDO2D_READ, or a refusal put into the play
+// image reads nothing here. A normal map or a mask reads only where its file is on the disk and the play did not bake
+// its image. Its colors are values, and the read does not multiply them by the alpha. The answer is REDDO2D_READ, or a
+// refusal put into the play
 static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const CellOwner *owner)
 {
     const Reddo2dSceneImage *const named = &play->scene.images[image];
+    const int companion = image_companion(play, image);
+    play->images[image] = companion ? (Raster){0} : play->images[image];
     char path[REDDO2D_MAP_PATH_BYTES];
     unsigned int answer = image_path(play, image, path);
     if ((answer != REDDO2D_READ) || image_is_svg(path))
     {
         return answer;
+    }
+    unsigned long long size = 0ULL;
+    if (companion && (image_baked(play, named->part) || !platform_file_size(path, &size)))
+    {
+        return REDDO2D_READ;
     }
     char *bytes = NULL;
     unsigned int length = 0u;
@@ -158,7 +181,7 @@ static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const Cell
     play->taken[image] = 1u;
     const int multiplied =
         (named->kind == REDDO2D_SCENE_PAGE) && (play->atlases[named->file].pages[named->part].pma != 0u);
-    if (!multiplied)
+    if (!multiplied && !companion)
     {
         image_multiplied(play->images[image].pixels,
                          (unsigned long long)play->images[image].width * play->images[image].height);
@@ -171,7 +194,7 @@ unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner)
     for (unsigned int image = 0u; image < play->scene.images_count; image += 1u)
     {
         const Reddo2dSceneImage *const named = &play->scene.images[image];
-        const int baked = (named->kind == REDDO2D_SCENE_PAGE) && (play->baked[named->file] != 0u);
+        const int baked = image_baked(play, image);
         play->images[image] = baked ? play->pages[named->file][named->part] : play->images[image];
         const unsigned int answer = baked ? REDDO2D_READ : image_read(play, image, owner);
         if (answer != REDDO2D_READ)
@@ -198,21 +221,40 @@ static unsigned int image_enlarged(Reddo2dPlay *play, unsigned int image, unsign
     return REDDO2D_READ;
 }
 
+// The size of the drawn normal map or mask `image` of `play` against the size of the drawn image that it serves. The
+// answer is REDDO2D_READ for one of the same size or for none, or REDDO2D_RANGE put into the play
+static unsigned int image_companion_sized(Reddo2dPlay *play, unsigned int image)
+{
+    const Raster *const companion = &play->drawn[image];
+    const Raster *const base = &play->drawn[play->scene.images[image].part];
+    if ((companion->pixels == NULL) || ((companion->width == base->width) && (companion->height == base->height)))
+    {
+        return REDDO2D_READ;
+    }
+    char path[REDDO2D_MAP_PATH_BYTES];
+    const unsigned int answer = image_path(play, image, path);
+    return (answer == REDDO2D_READ) ? play_refused(play, path, 0u, REDDO2D_RANGE) : answer;
+}
+
 unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const CellOwner *owner)
 {
     unsigned int answer = REDDO2D_READ;
     for (unsigned int image = 0u; (answer == REDDO2D_READ) && (image < play->scene.images_count); image += 1u)
     {
-        const Reddo2dSceneImage *const named = &play->scene.images[image];
-        const int baked = (named->kind == REDDO2D_SCENE_PAGE) && (play->baked[named->file] != 0u);
+        const int baked = image_baked(play, image);
+        const int absent = image_companion(play, image) && (play->images[image].pixels == NULL);
         char path[REDDO2D_MAP_PATH_BYTES];
         answer = baked ? REDDO2D_READ : image_path(play, image, path);
         const int svg = (answer == REDDO2D_READ) && !baked && image_is_svg(path);
         play->drawn[image] = (scale == 1u) ? play->images[image] : (Raster){0};
-        answer = (answer != REDDO2D_READ)   ? answer
-                 : svg                      ? image_svg_drawn(play, image, path, scale, owner)
-                 : (baked || (scale == 1u)) ? REDDO2D_READ
-                                            : image_enlarged(play, image, scale, owner);
+        answer = (answer != REDDO2D_READ)             ? answer
+                 : svg                                ? image_svg_drawn(play, image, path, scale, owner)
+                 : (baked || absent || (scale == 1u)) ? REDDO2D_READ
+                                                      : image_enlarged(play, image, scale, owner);
+    }
+    for (unsigned int image = 0u; (answer == REDDO2D_READ) && (image < play->scene.images_count); image += 1u)
+    {
+        answer = image_companion(play, image) ? image_companion_sized(play, image) : answer;
     }
     play->drawn_count = play->scene.images_count;
     return answer;

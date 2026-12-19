@@ -92,7 +92,9 @@ or zstd. A tileset is in the map, or in a `.tsx` or `.tsj` file of its own. A ro
 32767 pixels across and down.
 
 A property of a tile that is a bool and true is a flag of the tile. The flag `solid` makes the tile solid, and a
-solid instance stops at it. The event `tile.<object>.<flag>` runs for an instance over a tile with the flag.
+solid instance stops at it. The event `tile.<object>.<flag>` runs for an instance over a tile with the flag. The flag
+`shadow` makes the tile a shadow caster. Each side of the tile that no other tile with the flag covers blocks the
+light.
 
 The object layers of a map put an instance of the object that the type of each object names. Tiled also calls the
 type the class. An object of no type puts no instance, and a type that names no object stops the game at its start.
@@ -355,7 +357,21 @@ these:
 
 An object names a light with its `light` key. Each instance of the object carries a copy of the light, at the place of
 the instance plus `light_x` and `light_y`. A spot, freeform or sprite light lights only through those instances. A
-global light lights once, whether an object names it or not.
+global light lights once, whether an object names it or not. The light of an instance and its shadow caster are in
+the world while the instance is, whether it is visible or not. Each frame of the window puts them between the places
+before the step and after it, as it puts the instance.
+
+A negative `image_xscale` or `image_yscale` mirrors the light of the instance: its place from the instance, its
+direction and the points of a freeform light. The sprite of a sprite light goes to the other side of the place, and
+its colors do not mirror. A `box` caster is the mask of the instance, mirrored as the collisions mirror it.
+
+Each image of the game can have a normal map and a mask beside it. A page, a tileset or an image layer `<name>.png`
+or `<name>.svg` has its normal map in `<name>_n.png` and its mask in `<name>_m.png`. Each is a PNG at the size of the
+image, and its colors are values. Thus the alpha does not multiply them.
+
+An image with no such file has none, and a page that the game bakes from a skeleton has none. A sprite on a layer that
+a light lights reads the normal map and the mask of its page. A normal map or a mask of another size stops the game at
+its start.
 
 | Key | Value | Default |
 |---|---|---|

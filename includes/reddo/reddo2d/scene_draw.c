@@ -6,20 +6,20 @@
 //
 // Each place of the view goes to the pixels of the window times the drawn scale of the scene. Each frame is a drawn
 // frame at that scale. A sprite of live limbs draws a capsule for each stroke instead, at the joints of its pose. The
-// texts of the GUI draw over the window apart from the view (scene_gui.c)
+// texts of the GUI draw over the window apart from the view (scene_gui.c).
+//
+// The lamps of the game come first (scene_light.c). A region on a layer that a lamp lights reads the normal map and
+// the mask of its image, where the play read them
 #include "../../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
-#include "scene.h"
-
-// the whole share of the way between two steps, and of an opacity, in 16.16
-#define DRAW_WHOLE 65536
+#include "scene_internal.h"
 
 // the reach of a place of the window in pixels, past which a command draws nothing that a window shows
 #define DRAW_REACH 30000
 
 // A draw. It holds the scene, the world, the surface of the compositor and the view in 16.16. Then it holds the
-// share of the way between the two steps and the scale of the drawn frames. Last is the count of the commands that
-// the compositor refused
+// share of the way between the two steps and the scale of the drawn frames. Then it holds the count of the commands
+// that the compositor refused. Last are the bits of the layers that a lamp lights
 typedef struct
 {
     Reddo2dScene *scene;
@@ -31,14 +31,8 @@ typedef struct
     embed_i32 alpha;
     embed_i32 scale;
     unsigned int refused;
+    embed_u32 lit;
 } SceneDraw;
-
-// the place the share `alpha` of the way from `before` to `after`, all in 16.16
-static embed_i32 draw_between(embed_i32 before, embed_i32 after, embed_i32 alpha)
-{
-    // two places of a room lie inside 32767 pixels, and a share of their way stays inside 32 bits
-    return before + (embed_i32)((((embed_i64)after - (embed_i64)before) * alpha) / DRAW_WHOLE);
-}
 
 // `value` over `size`, rounded down, with `size` above 0
 static embed_i32 draw_floored(embed_i32 value, embed_i32 size)
@@ -57,9 +51,9 @@ static embed_i32 draw_inside(embed_i32 value, embed_i32 low, embed_i32 high)
 // the light of the tint of an opacity in 16.16, white times the opacity on each channel
 static embed_u32 draw_light(embed_i32 opacity)
 {
-    const embed_i32 share = draw_inside(opacity, 0, DRAW_WHOLE);
+    const embed_i32 share = draw_inside(opacity, 0, SCENE_WHOLE);
     // a share of 65536 at most times 255 stays inside 32 bits, and the result is a byte
-    const embed_u32 alpha = (embed_u32)(((share * 255) + (DRAW_WHOLE / 2)) / DRAW_WHOLE);
+    const embed_u32 alpha = (embed_u32)(((share * 255) + (SCENE_WHOLE / 2)) / SCENE_WHOLE);
     return alpha * 0x01010101u;
 }
 
@@ -82,23 +76,30 @@ static embed_u32 draw_tinted(embed_i32 opacity, embed_i32 blend)
 // the window. It stays inside DRAW_REACH pixels, as a place past it draws nothing that a window shows
 static embed_i32 draw_scaled(const SceneDraw *draw, embed_i32 place, embed_i32 pixels)
 {
-    const embed_i64 scaled = ((embed_i64)place * draw->scale) + ((embed_i64)pixels * DRAW_WHOLE);
-    const embed_i64 reach = (embed_i64)DRAW_REACH * DRAW_WHOLE;
+    const embed_i64 scaled = ((embed_i64)place * draw->scale) + ((embed_i64)pixels * SCENE_WHOLE);
+    const embed_i64 reach = (embed_i64)DRAW_REACH * SCENE_WHOLE;
     const embed_i64 kept = (scaled < -reach) ? -reach : ((scaled > reach) ? reach : scaled);
     // a place inside DRAW_REACH pixels holds in 16.16
     return (embed_i32)kept;
 }
 
 // The rectangle of the image of `frame` from its source, at the place x, y of the view in 16.16 moved by `left`, `top`
-// pixels of the window
+// pixels of the window. On a layer that a lamp lights, the region reads the normal map and the mask of its image. It
+// reads each where the compositor holds its pixels
 static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32 y, embed_i32 left, embed_i32 top,
                         const Reddo2dSceneFrame *frame, embed_u32 light, embed_u32 flip)
 {
+    const unsigned int bases = draw->scene->bases;
+    const int lit = (((draw->lit >> layer) & 1u) != 0u) && (frame->image < bases);
+    const embed_u32 normals = lit ? (frame->image + bases) : 0u;
+    const embed_u32 mask = lit ? (frame->image + (2u * bases)) : 0u;
     const int recorded = EMBED_CALL(
         compositor_compositor_record.region, CompositorRegionCfg, .compositor = draw->compositor,
         .surface = draw->surface, .layer = layer, .x = draw_scaled(draw, x, left), .y = draw_scaled(draw, y, top),
         .image = frame->image, .source_x = frame->source_x, .source_y = frame->source_y, .width = frame->width,
-        .height = frame->height, .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL, .flip = flip);
+        .height = frame->height, .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL, .flip = flip,
+        .lit = lit && (draw->compositor->image[normals].pixels != NULL), .normals = normals,
+        .masked = lit && (draw->compositor->image[mask].pixels != NULL), .mask = mask);
     draw->refused += recorded ? 0u : 1u;
 }
 
@@ -108,11 +109,11 @@ static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned i
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
     const Reddo2dWorld *const world = draw->world;
-    const embed_i32 moved_x = draw_between(world->layer_xprevious[at], world->layer_x[at], draw->alpha);
-    const embed_i32 moved_y = draw_between(world->layer_yprevious[at], world->layer_y[at], draw->alpha);
+    const embed_i32 moved_x = scene_between(world->layer_xprevious[at], world->layer_x[at], draw->alpha);
+    const embed_i32 moved_y = scene_between(world->layer_yprevious[at], world->layer_y[at], draw->alpha);
     // a view inside 32767 pixels times a parallax stays inside 32 bits after the shift
-    *x = layer->offset_x + moved_x - (embed_i32)(((embed_i64)draw->view_x * layer->parallax_x) / DRAW_WHOLE);
-    *y = layer->offset_y + moved_y - (embed_i32)(((embed_i64)draw->view_y * layer->parallax_y) / DRAW_WHOLE);
+    *x = layer->offset_x + moved_x - (embed_i32)(((embed_i64)draw->view_x * layer->parallax_x) / SCENE_WHOLE);
+    *y = layer->offset_y + moved_y - (embed_i32)(((embed_i64)draw->view_y * layer->parallax_y) / SCENE_WHOLE);
 }
 
 // The tile of the gid `raw` of `map`, with its flips, at the top left of its cell `x`, `y` in 16.16. A tile taller
@@ -239,7 +240,7 @@ static DrawPose draw_pose(const Reddo2dScene *scene, unsigned int sprite, embed_
     // a frame inside the frames of a sprite is above 0
     const unsigned int first = scene->first[sprite];
     return (DrawPose){scene->live_frame[first + (unsigned int)frame], scene->live_frame[first + (unsigned int)next],
-                      index & (DRAW_WHOLE - 1)};
+                      index & (SCENE_WHOLE - 1)};
 }
 
 // The value `at` of the joint `slot` of `live` in the pose `pose`, the share of the way between its two frames. The
@@ -250,7 +251,7 @@ static embed_i32 draw_joint_value(const Reddo2dLive *live, const DrawPose *pose,
     const Reddo2dLiveJoint *const to = &live->joints[((size_t)pose->to * live->slots) + slot];
     const embed_i32 one = (at < 6u) ? from->matrix[at] : from->pen;
     const embed_i32 other = (at < 6u) ? to->matrix[at] : to->pen;
-    return draw_between(one, other, pose->share);
+    return scene_between(one, other, pose->share);
 }
 
 // the channel at `shift` of two colors multiplied by their alpha, multiplied together and rounded as the compositor
@@ -303,7 +304,7 @@ static embed_i32 draw_point(const SceneDraw *draw, const PhysicsRagdoll *ragdoll
 {
     const embed_i32 *const before = down ? ragdoll->y_previous : ragdoll->x_previous;
     const embed_i32 *const after = down ? ragdoll->y : ragdoll->x;
-    return draw_between(before[point], after[point], draw->alpha) - (down ? draw->view_y : draw->view_x);
+    return scene_between(before[point], after[point], draw->alpha) - (down ? draw->view_y : draw->view_x);
 }
 
 // The place of the point `point` in the pose that the capsules draw, from the root of the frame and mirrored by the
@@ -319,10 +320,10 @@ static embed_i32 draw_pose_point(const SceneDraw *draw, const DrawLive *instance
         const size_t at = ((size_t)point * 2u) + down;
         const embed_i32 from = live->targets[((size_t)poses[pose]->from * REDDO2D_LIVE_POINTS * 2u) + at];
         const embed_i32 to = live->targets[((size_t)poses[pose]->to * REDDO2D_LIVE_POINTS * 2u) + at];
-        place[pose] = draw_between(from, to, poses[pose]->share);
+        place[pose] = scene_between(from, to, poses[pose]->share);
     }
     const embed_i32 sign = (down != 0u) ? instance->down : instance->across;
-    return sign * draw_between(place[0], draw_between(place[1], place[2], draw->alpha), instance->blend);
+    return sign * scene_between(place[0], scene_between(place[1], place[2], draw->alpha), instance->blend);
 }
 
 // The body of the joint `slot` of a live instance. The turn takes the bone from its origin to its end in the pose
@@ -362,9 +363,9 @@ static void draw_joint(SceneDraw *draw, const DrawLive *instance, unsigned int s
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
         const embed_i32 target =
-            draw_between(draw_joint_value(instance->live, &instance->before, slot, at),
+            scene_between(draw_joint_value(instance->live, &instance->before, slot, at),
                          draw_joint_value(instance->live, &instance->after, slot, at), draw->alpha);
-        value[at] = draw_between(draw_joint_value(instance->live, &instance->start, slot, at), target, instance->blend);
+        value[at] = scene_between(draw_joint_value(instance->live, &instance->start, slot, at), target, instance->blend);
     }
     const embed_u32 light = draw_product(joint->light, instance->light);
     const DrawBody body = draw_body(draw, instance, slot);
@@ -377,8 +378,8 @@ static void draw_joint(SceneDraw *draw, const DrawLive *instance, unsigned int s
             const embed_i64 x = (point == 0u) ? capsule->x0 : capsule->x1;
             const embed_i64 y = (point == 0u) ? capsule->y0 : capsule->y1;
             // a place of a limb lies inside 32767 units of the skeleton, and its matrix holds small scales
-            const embed_i32 bone_x = instance->across * (embed_i32)(((value[0] * x) + (value[1] * y)) / DRAW_WHOLE);
-            const embed_i32 bone_y = instance->down * (embed_i32)(((value[2] * x) + (value[3] * y)) / DRAW_WHOLE);
+            const embed_i32 bone_x = instance->across * (embed_i32)(((value[0] * x) + (value[1] * y)) / SCENE_WHOLE);
+            const embed_i32 bone_y = instance->down * (embed_i32)(((value[2] * x) + (value[3] * y)) / SCENE_WHOLE);
             // a turned place of a limb stays inside 32767 pixels, and its float holds it close enough to draw
             const embed_i32 turned_x = (embed_i32)((body.cosine * (float)bone_x) - (body.sine * (float)bone_y));
             const embed_i32 turned_y = (embed_i32)((body.sine * (float)bone_x) + (body.cosine * (float)bone_y));
@@ -387,7 +388,7 @@ static void draw_joint(SceneDraw *draw, const DrawLive *instance, unsigned int s
                 body.held ? (body.y + turned_y) : (instance->y + bone_y + (instance->down * value[5]));
         }
         // a radius of a limb times its pen and the scale of the window stays inside 32767 pixels
-        const embed_i32 radius = (embed_i32)(((embed_i64)capsule->radius * value[6]) / DRAW_WHOLE) * draw->scale;
+        const embed_i32 radius = (embed_i32)(((embed_i64)capsule->radius * value[6]) / SCENE_WHOLE) * draw->scale;
         const int recorded = EMBED_CALL(
             compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
             .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, end[0], 0),
@@ -425,7 +426,7 @@ static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, em
         same ? draw_pose(scene, before, world->image_index_previous[row]) : after,
         after,
         blends ? draw_pose(scene, start, world->blend_index[row]) : after,
-        blends ? ((((REDDO2D_BLEND_TICKS - left) * DRAW_WHOLE) + draw->alpha) / REDDO2D_BLEND_TICKS) : DRAW_WHOLE,
+        blends ? ((((REDDO2D_BLEND_TICKS - left) * SCENE_WHOLE) + draw->alpha) / REDDO2D_BLEND_TICKS) : SCENE_WHOLE,
         ((held != REDDO2D_NONE) && (world->ragdoll_live[held] == scene->live[sprite])) ? &world->ragdolls[held] : NULL,
     };
     const Reddo2dLive *const live = instance.live;
@@ -457,8 +458,8 @@ static void draw_instances(SceneDraw *draw)
             continue;
         }
         const embed_i32 blend = world->game->objects[world->object[row]].value[REDDO2D_OBJECT_IMAGE_BLEND];
-        const embed_i32 x = draw_between(world->xprevious[row], world->x[row], draw->alpha) - draw->view_x;
-        const embed_i32 y = draw_between(world->yprevious[row], world->y[row], draw->alpha) - draw->view_y;
+        const embed_i32 x = scene_between(world->xprevious[row], world->x[row], draw->alpha) - draw->view_x;
+        const embed_i32 y = scene_between(world->yprevious[row], world->y[row], draw->alpha) - draw->view_y;
         if (scene->live[sprite] != NULL)
         {
             draw_live(draw, row, sprite, x, y, draw_tinted(world->image_alpha[row], blend));
@@ -482,12 +483,15 @@ static void draw_instances(SceneDraw *draw)
 unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
 {
     const Reddo2dWorld *const world = args->world_read;
-    const embed_i32 alpha = draw_inside(args->alpha, 0, DRAW_WHOLE);
+    const embed_i32 alpha = draw_inside(args->alpha, 0, SCENE_WHOLE);
     SceneDraw draw = {args->scene, world, args->compositor, args->surface,
-                      draw_between(world->view_xprevious, world->view_x, alpha),
-                      draw_between(world->view_yprevious, world->view_y, alpha), alpha,
+                      scene_between(world->view_xprevious, world->view_x, alpha),
+                      scene_between(world->view_yprevious, world->view_y, alpha), alpha,
                       // the scale of a window is a small whole number
-                      (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u};
+                      (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u, 0u};
+    const SceneView view = {draw.scene,  draw.world, draw.compositor, draw.surface,
+                            draw.view_x, draw.view_y, draw.alpha,     draw.scale};
+    draw.refused += scene_lamps_set(&view, &draw.lit);
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {
         EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = args->compositor,

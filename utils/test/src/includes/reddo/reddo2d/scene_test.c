@@ -3,8 +3,11 @@
 // scene_test.c: the check of the scene of a game. The make gives the sprites in the order of their names. Each has
 // its frames, its time and its box, and each image comes once with its path. The draw records a room and its instances
 // into the compositor, and the compose gives the pixels of each. The deeper instance draws first, a negative scale
-// flips, and a draw between two steps puts an instance and a layer between their two places. Last, the make refuses a
-// turned region, a tile turned across its diagonal, a sprite name past its bound, and a tileset with no image
+// flips, and a draw between two steps puts an instance and a layer between their two places.
+//
+// The lights of a game come to the compositor as lamps in their order. The edges of the casters and the normal maps of
+// the lit regions come with them. Last, the make refuses a turned region and a tile turned across its diagonal. It
+// also refuses a sprite name past its bound, a tileset with no image, and a sprite light with no sprite
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -209,12 +212,20 @@ static void made_checked(void)
                   (hero->right == REDDO2D_FIXED(3)) && (coin->left == REDDO2D_FIXED(1)) &&
                   (coin->top == REDDO2D_FIXED(1)) && (coin->bottom == REDDO2D_FIXED(5)),
               "the box of a sprite goes from its pivot, else from the top left of its frame before the trim");
-    cli_check((s_scene.images_count == 3u) &&
+    cli_check((s_scene.bases == 3u) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_scene.images[1].path, .other = "maps/sky.png",
                               .bytes = 13u) == 0) &&
                   (s_scene.page_image[0][0] == 0u) && (s_scene.layer_image[0][0] == 1u) &&
                   (s_scene.tileset_image[0][0] == 2u),
               "each image has its path from the folder of the game, and a handle in the order of the paths");
+    cli_check((s_scene.images_count == 9u) && (s_scene.images[4].kind == REDDO2D_SCENE_NORMALS) &&
+                  (s_scene.images[4].part == 1u) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_scene.images[4].path, .other = "maps/sky_n.png",
+                              .bytes = 15u) == 0) &&
+                  (s_scene.images[8].kind == REDDO2D_SCENE_MASK) && (s_scene.images[8].part == 2u) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_scene.images[8].path, .other = "maps/tiles_m.png",
+                              .bytes = 17u) == 0),
+              "each image has its normal map at the images after it, then its mask, each beside it with its suffix");
     cli_check((s_scene.layer_place[0][0] == REDDO2D_LAYER_FAR) && (s_scene.layer_place[0][1] == REDDO2D_LAYER_NEAR) &&
                   (s_scene.layer_place[0][3] == REDDO2D_LAYER_FRONT),
               "an image before the tiles is far, the tiles under the objects are near, and the rest is in front");
@@ -265,6 +276,101 @@ static void drawn_checked(void)
               "a layer draws between the two places that its speed gives");
 }
 
+// A game of three lights: the sun over all, a spot on the hero, and the coin as the sprite of a light. The box of the
+// mask of the hero is a caster, and the light of the coin draws first
+static const char s_lit_text[] = "game lit\n"
+                                 "view 32 24\n"
+                                 "atlas a a.atlas\n"
+                                 "map one maps/one.tmx\n"
+                                 "light sun global intensity 0.5\n"
+                                 "light torch spot outer_radius 10 direction 0\n"
+                                 "light halo sprite sprite a.coin order -1\n"
+                                 "object hero sprite_index a.hero light torch light_x 2 light_y -1 shadow_caster box\n"
+                                 "object coin sprite_index a.coin depth 10 light halo\n"
+                                 "instance coin 4 4\n";
+
+// the room of the check with its ground a shadow caster
+static const char s_lit_map_text[] =
+    "<map orientation=\"orthogonal\" width=\"4\" height=\"3\" tilewidth=\"8\" tileheight=\"8\">\n"
+    " <tileset firstgid=\"1\" name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"2\" columns=\"2\">\n"
+    "  <image source=\"tiles.png\" width=\"16\" height=\"8\"/>\n"
+    "  <tile id=\"0\"><properties><property name=\"shadow\" type=\"bool\" value=\"true\"/></properties></tile>\n"
+    " </tileset>\n"
+    " <imagelayer name=\"sky\"><image source=\"sky.png\" width=\"8\" height=\"8\"/></imagelayer>\n"
+    " <layer name=\"ground\" width=\"4\" height=\"3\"><data encoding=\"csv\">0,0,0,0,0,0,0,0,1,1,1,1</data></layer>\n"
+    " <objectgroup name=\"things\"><object type=\"hero\" x=\"12\" y=\"12\"/></objectgroup>\n"
+    "</map>\n";
+
+// whether `value` lies inside a thousandth of `expected`
+static int near(float value, float expected)
+{
+    const float gap = value - expected;
+    return (gap < 0.001f) && (gap > -0.001f);
+}
+
+// whether the edge `edge` of the surface goes from x0, y0 to x1, y1
+static int edge_is(unsigned int edge, float x0, float y0, float x1, float y1)
+{
+    const CompositorEdge *const at = &s_compositor.surface[0].edge[edge];
+    return near(at->x0, x0) && near(at->y0, y0) && near(at->x1, x1) && near(at->y1, y1);
+}
+
+static void lights_checked(void)
+{
+    unsigned int line = 0u;
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check((game_of(s_lit_text) == REDDO2D_READ) && (atlas_of(s_atlas_text) == REDDO2D_READ) &&
+                  (map_of(s_lit_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_READ),
+              "the scene of a game with lights is made");
+    cli_check((s_scene.light_sprite[2] == 0u) && (s_scene.light_sprite[0] == REDDO2D_NONE) &&
+                  (s_scene.shadow_bit[0] == 1u),
+              "a sprite light has the place of its sprite, and the flag shadow of the map has its bit");
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 8u, 16u, 32u};
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                         .block = s_block, .bytes = sizeof(s_block)) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
+                             .surface = 0u, .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK,
+                             .retained = 0u),
+              "the compositor of the lights begins");
+    images_given();
+    (void)EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor,
+                     .image = s_scene.bases, .pixels = s_page, .width = 16u, .height = 8u);
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
+                         .sprites = s_scene.sprites, .sprites_count = s_scene.sprites_count, .maps = s_maps,
+                         .line_out = &line) == REDDO2D_READ,
+              "the world of the lights begins");
+    cli_check(drawn(REDDO2D_FIXED(1)) == 0u, "the draw gives each lamp, edge and command");
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    const CompositorLamp *const lamp = surface->lamp;
+    cli_check((surface->lamps == 3u) && (lamp[0].kind == COMPOSITOR_LAMP_SPRITE) &&
+                  (lamp[1].kind == COMPOSITOR_LAMP_GLOBAL) && (lamp[2].kind == COMPOSITOR_LAMP_SPOT),
+              "the lamps come in their order, the least first, and in the order of the gather inside one order");
+    cli_check(near(lamp[2].x, 14.0f) && near(lamp[2].y, 11.0f) && near(lamp[2].facing_x, 1.0f) &&
+                  near(lamp[2].facing_y, 0.0f) && near(lamp[2].outer_radius, 10.0f),
+              "the light of an instance comes at its place plus the place of the light, and faces its direction");
+    cli_check(near(lamp[0].left, 5.0f) && near(lamp[0].top, 5.0f) && near(lamp[0].wide, 4.0f) &&
+                  (lamp[0].source_x == 8u) && (lamp[0].image == 0u),
+              "a sprite light covers the first frame of its sprite at the place of the instance");
+    cli_check((surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) &&
+                  edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) && edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),
+              "a box caster gives the four sides of its mask, and the ground gives each side that no shadow tile covers");
+    const CompositorLayer *const layer = &s_compositor.surface[0].layer[REDDO2D_LAYER_INSTANCES];
+    cli_check((layer->shown_count == 2u) && (layer->shown[0].normals == (s_scene.bases + 1u)) &&
+                  (layer->shown[0].mask == 0u),
+              "a region on a lit layer reads the normal map of its page, and a page with no mask reads none");
+    const unsigned int hero = row_of("hero");
+    s_world.image_xscale[hero] = REDDO2D_FIXED(-1);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check(near(lamp[2].x, 10.0f) && near(lamp[2].facing_x, -1.0f),
+              "a negative scale mirrors the place and the direction of the light of an instance");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check((game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nlight halo sprite sprite a.none\n") ==
+               REDDO2D_READ) &&
+                  (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
+                  (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
+              "a sprite light whose sprite the atlas does not hold does not draw, at the line of the light");
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -304,6 +410,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     made_checked();
     drawn_checked();
+    lights_checked();
     refusals_checked();
     return cli_on_check();
 }

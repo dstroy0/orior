@@ -4,6 +4,7 @@
 // first. The sprites then sort by name once. Each use of an image is a record with its path. The records sort by path
 // once, and each run of one path is one image of the compositor
 #include "scene.h"
+#include "map.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"
@@ -305,8 +306,58 @@ static void scene_handle_put(Reddo2dScene *scene, const Reddo2dSceneImage *use, 
     table[use->part] = image;
 }
 
-// The images of `game` into `scene`, each path once, with the handle of each use. The answer is REDDO2D_READ, or a
-// refusal with the line of its atlas or map in `line_out`
+// The path into `path` of the companion of the image at `base`: its path up to the dot of its extension, then
+// `suffix`. A path with no extension takes `suffix` at its end. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG
+static unsigned int scene_companion_path(char *path, const char *base, const char *suffix)
+{
+    const char *const dot =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '.');
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '/');
+    const char *const back =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '\\');
+    const int named = (dot != NULL) && ((slash == NULL) || (dot > slash)) && ((back == NULL) || (dot > back));
+    // a dot lies inside the path, after its start
+    const size_t stem = named ? (size_t)(dot - base)
+                              : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = base, .cap = REDDO2D_MAP_PATH_BYTES);
+    VerbaLinea line = mmgr_line_over(path, REDDO2D_MAP_PATH_BYTES);
+    (void)mmgr_line_put_n(&line, base, stem);
+    mmgr_line_put(&line, suffix);
+    return (mmgr_line_finish(&line) > 0u) ? REDDO2D_READ : REDDO2D_TEXT_LONG;
+}
+
+// The normal map and the mask of each image of `scene`, after its images. The normal map of the image n is at n plus
+// `bases`, and its mask is at n plus twice `bases`. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG with the line of
+// the atlas or the map of the image in `line_out`
+static unsigned int scene_companions_made(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
+{
+    const unsigned int bases = scene->images_count;
+    static const char *const suffix[2] = {"_n.png", "_m.png"};
+    static const unsigned int kind[2] = {REDDO2D_SCENE_NORMALS, REDDO2D_SCENE_MASK};
+    for (unsigned int base = 0u; base < bases; base += 1u)
+    {
+        for (unsigned int at = 0u; at < 2u; at += 1u)
+        {
+            Reddo2dSceneImage *const image = &scene->images[((at + 1u) * bases) + base];
+            *image = scene->images[base];
+            image->kind = kind[at];
+            image->part = base;
+            if (scene_companion_path(image->path, scene->images[base].path, suffix[at]) != REDDO2D_READ)
+            {
+                const unsigned int file = scene->images[base].file;
+                *args->line_out = (scene->images[base].kind == REDDO2D_SCENE_PAGE) ? args->game_read->atlases[file].line
+                                                                                   : args->game_read->maps[file].line;
+                return REDDO2D_TEXT_LONG;
+            }
+        }
+    }
+    scene->bases = bases;
+    scene->images_count = 3u * bases;
+    return REDDO2D_READ;
+}
+
+// The images of `game` into `scene`, each path once, with the handle of each use. Then the normal map and the mask of
+// each. The answer is REDDO2D_READ, or a refusal with the line of its atlas or map in `line_out`
 static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
 {
     const Reddo2dGame *const game = args->game_read;
@@ -339,7 +390,7 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
     {
         const int same = (at > 0u) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = uses[at].path,
                                                   .other = uses[at - 1u].path, .bytes = REDDO2D_MAP_PATH_BYTES) == 0);
-        if (!same && (scene->images_count == REDDO2D_SCENE_IMAGES))
+        if (!same && (scene->images_count == REDDO2D_SCENE_BASES))
         {
             answer = REDDO2D_TABLE_FULL;
             const unsigned int file = uses[at].file;
@@ -354,7 +405,7 @@ static unsigned int scene_images_made(Reddo2dScene *scene, const Reddo2dSceneCfg
         scene_handle_put(scene, &uses[at], scene->images_count - 1u);
     }
     g_platform_guard->buf_release(uses, args->owner);
-    return answer;
+    return (answer == REDDO2D_READ) ? scene_companions_made(scene, args) : answer;
 }
 
 // The layer of the compositor of each layer of each map of `game`. Then the tiles past the grid that the largest
@@ -387,6 +438,50 @@ static void scene_layers_placed(Reddo2dScene *scene, const Reddo2dGame *game, co
     }
 }
 
+// the place of the sprite named `name` among the sprites of `scene`, REDDO2D_NONE where none has it
+static unsigned int scene_sprite_found(const Reddo2dScene *scene, const char *name)
+{
+    unsigned int low = 0u;
+    unsigned int high = (name[0] == '\0') ? 0u : scene->sprites_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        // a compare gives its sign alone, which an int holds
+        const int order = (int)EMBED_CALL(memor.cmp, MemoriaCfg, .src = scene->sprites[middle].name, .other = name,
+                                          .bytes = REDDO2D_CHAIN_BYTES);
+        if (order == 0)
+        {
+            return middle;
+        }
+        low = (order < 0) ? (middle + 1u) : low;
+        high = (order < 0) ? high : middle;
+    }
+    return REDDO2D_NONE;
+}
+
+// The sprite of each sprite light of `game`, and the bit of the flag `shadow` of each map, 0 where no tile has it. The
+// answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line of the light in `line_out`
+static unsigned int scene_lights_found(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
+{
+    const Reddo2dGame *const game = args->game_read;
+    for (unsigned int light = 0u; light < game->count.lights; light += 1u)
+    {
+        const int sprite = game->lights[light].kind == REDDO2D_LIGHT_SPRITE;
+        scene->light_sprite[light] = sprite ? scene_sprite_found(scene, game->lights[light].sprite) : REDDO2D_NONE;
+        if (sprite && (scene->light_sprite[light] == REDDO2D_NONE))
+        {
+            *args->line_out = game->lights[light].line;
+            return REDDO2D_NAME_UNKNOWN;
+        }
+    }
+    for (unsigned int file = 0u; file < game->count.maps; file += 1u)
+    {
+        const unsigned int bit = EMBED_CALL(reddo2d_map.flag, Reddo2dMapCfg, .map_read = args->maps[file], .name = "shadow");
+        scene->shadow_bit[file] = (bit != REDDO2D_NONE) ? (1u << bit) : 0u;
+    }
+    return REDDO2D_READ;
+}
+
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
 {
     Reddo2dScene *const scene = args->scene;
@@ -396,11 +491,13 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
     *args->line_out = 0u;
     unsigned int answer = scene_images_made(scene, args);
     answer = (answer == REDDO2D_READ) ? scene_sprites_made(scene, args) : answer;
+    answer = (answer == REDDO2D_READ) ? scene_lights_found(scene, args) : answer;
     if (answer != REDDO2D_READ)
     {
         scene->sprites_count = 0u;
         scene->frames_count = 0u;
         scene->images_count = 0u;
+        scene->bases = 0u;
         return answer;
     }
     scene_layers_placed(scene, args->game_read, args->maps);

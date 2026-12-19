@@ -69,7 +69,7 @@ typedef struct CompositorCapsuleRowCfg CompositorCapsuleRowCfg;
 #define COMPOSITOR_TILE_SHIFT 6u
 #define COMPOSITOR_SURFACES 4u
 #ifndef COMPOSITOR_IMAGES
-#define COMPOSITOR_IMAGES 32u
+#define COMPOSITOR_IMAGES 96u
 #endif
 #define COMPOSITOR_FIXED_SHIFT 16
 #define COMPOSITOR_FIXED(pixels_) ((embed_i32)(pixels_) * (embed_i32)65536)

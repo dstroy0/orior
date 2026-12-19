@@ -10,10 +10,12 @@
 
 // The compositor of the view of `runner` begun in a block of its own, with its surface at the view times the whole
 // scale `scale`. Then the play makes its drawn set at the scale, and the compositor takes its images and the glyphs of
-// its texts. No layer of the view records a text. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no
-// cell, or a refusal of the play
+// its texts. No layer of the view records a text. A game with lights takes room for the lamps, their points and the
+// caster edges of the scene. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of
+// the play
 static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int scale)
 {
+    const int lit = runner->play.game.count.lights != 0u;
     const unsigned int width = runner->play.game.view_width * scale;
     const unsigned int height = runner->play.game.view_height * scale;
     const unsigned int tiles = ((width + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE) *
@@ -26,7 +28,10 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
                                            .atlas_side = REDDO2D_RUNNER_ATLAS_SIDE,
                                            .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
                                            .glyphs_max = REDDO2D_RUNNER_GLYPHS,
-                                           .items_max = 1u};
+                                           .items_max = 1u,
+                                           .lamps_max = lit ? REDDO2D_LAMPS : 0u,
+                                           .points_max = lit ? REDDO2D_LAMP_POINTS : 0u,
+                                           .edges_max = lit ? REDDO2D_EDGES : 0u};
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     runner->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
     const int begun =

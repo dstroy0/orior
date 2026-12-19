@@ -190,7 +190,7 @@ static void made_checked(void)
     cli_check((tiles != REDDO2D_NONE) && (s_play.images[tiles].width == 8u) &&
                   (s_play.images[tiles].pixels[0] == CHECK_GRAY),
               "the image of a tileset of its own file reads from beside that file");
-    cli_check((s_play.scene.images_count == 3u) && (s_play.baked[1] == 1u),
+    cli_check((s_play.scene.bases == 3u) && (s_play.baked[1] == 1u),
               "the page of the bake is an image of the scene, with no file");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
     (void)EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
