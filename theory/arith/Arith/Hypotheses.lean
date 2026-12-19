@@ -732,4 +732,22 @@ theorem exp_witness :
   rw [v, zbits, zv]
   exact ⟨by norm_num, by decide, by decide, zf, f, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num⟩
 
+/-- `count_facts`, `left_facts`, `exp_steps` and `exp_bound` hold at the bits of 0, a power from -708 to 709.
+`scale_exact` holds at the bits of 1 and the power `p = 0`. -/
+theorem exp_bound_witness :
+    binary64.finite zero = true ∧ (-708 : ℝ) ≤ (binary64.value zero : ℝ) ∧
+      (binary64.value zero : ℝ) ≤ 709 ∧
+      one < 2 ^ 64 ∧ binary64.finite one = true ∧ (-1022 : Int) ≤ 0 ∧ (0 : Int) ≤ 1023 ∧
+      (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value one : ℝ) * 2 ^ (0 : ℤ)| ∧
+      |(binary64.value one : ℝ) * 2 ^ (0 : ℤ)| < (2 : ℝ) ^ (1024 : ℤ) := by
+  obtain ⟨f, -, v, b⟩ := one_facts
+  obtain ⟨zf, zv, -⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [v, zbits, zv]
+  refine ⟨zf, by norm_num, by norm_num, b, f, by decide, by decide, ?_, ?_⟩
+  · simp only [Rat.cast_one, zpow_zero, mul_one, abs_one]
+    exact zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  · simp only [Rat.cast_one, zpow_zero, mul_one, abs_one]
+    exact one_lt_zpow₀ (by norm_num) (by norm_num)
+
 end Arith.Hypotheses
