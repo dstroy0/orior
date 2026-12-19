@@ -6,7 +6,9 @@
 
 // The sieve over the source at `source`, read as the compress reads it with `member`, `axes` and `channel`. It prints
 // the bytes of the crystal and each offer of a reader, and whether the sieve kept it. Last it restores the kept terms
-// and compares each sample with the source. 1, or 0 where the read, a code or the rebuild fails
-int arto_sieve(const char *source, const char *member, const char *axes, unsigned int channel);
+// and compares each sample with the source. `goal` is -P's goal. Under ENTRY_GOAL_SIZE the sieve offers each reader
+// that reads a term, and under the encode and the decode only the readers that pay alone. 1, or 0 where the read, a
+// code or the rebuild fails
+int arto_sieve(const char *source, const char *member, const char *axes, unsigned int channel, unsigned int goal);
 
 #endif

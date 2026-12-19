@@ -18,7 +18,7 @@ The two builds write the same crystal from the same source.
 | `arto -t <in.kcr>...` | checks each crystal |
 | `arto -l <in.kcr>...` | reads the head of each crystal |
 | `arto -F <folder> [-o <cache>] <in.kcr>...` | mounts the sources at the folder, read only, on Linux |
-| `arto -N [-m <member>] [-a <axes>] [-n <channel>] <source>` | runs the sieve of the noise catalog over the source and reports the bytes, and writes no file |
+| `arto -N [-m <member>] [-a <axes>] [-n <channel>] [-P <goal>] <source>` | runs the sieve of the noise catalog over the source and reports the bytes, and writes no file |
 
 The flag `-p` with any call gives the time of each phase after the run. The flag `-s` writes a seal, `.ksg`, beside each file of the crystal. Each call that takes a `.kcr` also takes a shard, `.ksh`.
 
@@ -62,14 +62,26 @@ On Linux, `arto -F <folder> <in.kcr>...` serves the sources of the crystals as a
 
 The catalog of noise categories, the set N\*, holds 38 categories. Each one gives the law of a draw, its support, its memory, the sums that read it, its strip and the shape of its term. A term is a page, a depth along one axis, a list of points or a value for each frame. Of the 38, 16 have no term, and their draws are the floor. The Lean project in [`theory/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/theory/noise_catalog) states the catalog, and the C table in [`includes/instrument/noise_catalog/`](https://github.com/dstroy0/orior/tree/main/includes/instrument/noise_catalog) follows it row for row.
 
-`arto -N` offers the terms to a source one at a time:
+`arto -N` reads the source with ten readers, each for one kind of term:
 
 1. the mean image, a page;
 2. the row bands, a depth along the rows;
 3. the column bands, a depth along the columns;
-4. the level of each frame.
+4. the level of each frame;
+5. the common step, one value that divides every sample;
+6. the ranks of the values, a table of the values that occur;
+7. the clipped samples, a list of points at the ends of the range;
+8. the impulses, a list of points far from their neighbors;
+9. the ranks at each site of the mosaic, a table for each color of a camera's filter;
+10. the step with its remainders, a step for each site of the mosaic.
 
-The coder prices each offer as the kept terms, the new term and the rest. The sieve keeps a term only where the bytes fall, and so it never ends above the crystal of the source. The run then restores the kept terms and compares each sample with the source.
+The sieve runs in two passes. The first pass tries each reader alone on the source and prices it. The second pass offers the readers again, the cheapest first, each to the field that the kept terms leave.
+
+The coder prices each offer as the kept terms, the new term and the rest. The sieve keeps a term only where the bytes fall. It thus never ends above the crystal of the source. The run then restores the kept terms and compares each sample with the source.
+
+The goal of `-P` picks the readers of the second pass. Under `size`, the default, the second pass offers every reader with a term. A reader that costs bytes alone can still pay after another term. Under `encode` and `decode`, the second pass offers only the readers that paid alone, and the sieve runs faster. `-N` refuses a form in `-P`, since the sieve prices every form.
+
+While the sieve has kept no term, a reader that cost bytes alone goes by with no second price. The field is then still the source, and that price would come out the same.
 
 ## What a crystal must beat
 

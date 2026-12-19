@@ -14,8 +14,9 @@
 // `fusermount3 -u <folder>`. A parent's files show at once. The bridge writes a parent into the cache only as a reader
 // opens one of its files. A read waits for its own bytes alone. On Linux alone, through FUSE (platform_mount.h).
 //
-// `arto -N [-m <member>] [-a <axes>] [-n <channel>] <source>` runs the sieve of the set N* over the source and reports
-// each term's bytes against kcr's crystal. It writes no file (arto_sieve.c).
+// `arto -N [-m <member>] [-a <axes>] [-n <channel>] [-P <goal>] <source>` runs the sieve of the set N* over the source
+// and reports each term's bytes against kcr's crystal. It writes no file (arto_sieve.c). -P's goal picks the readers
+// that the sieve offers.
 //
 // A FITS source of two or more images goes into a shard, <out.ksh>, a crystal for each image and the construction set
 // they share.
@@ -157,30 +158,32 @@ static void arto_text(int errors, const char *text)
 
 static void arto_usage(void)
 {
-    arto_text(1, "use: arto [-f] [-s] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>]\n"
-                 "     [-P <goal,form,...>] <source>\n"
-                 "     a source is a file, or a folder that is one store, such as a zarr\n"
-                 "     arto -d [-o <folder>] <in.kcr>\n"
-                 "     arto -t <in.kcr>...\n"
-                 "     arto -l <in.kcr>...\n"
-                 "     arto -F <folder> [-o <cache>] <in.kcr>...\n"
-                 "     arto -N [-m <member>] [-a <axes>] [-n <channel>] <source>\n"
-                 "     -N runs the sieve of the noise catalog over the source and writes no file\n"
-                 "     -F mounts each parent at <folder>/<in.kcr>.parent, read only, and writes a parent into the\n"
-                 "     cache (<folder>.cache where -o names none) as a reader opens one of its files; Linux alone\n"
-                 "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
-                 "     a zarr store whose chunks are raw, zstd, or blosc of lz4 gives a shard too, and -d writes each\n"
-                 "     file back\n"
-                 "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
-                 "     tiles\n"
-                 "     -s writes a seal (.ksg) beside each file of the crystal; arto writes none without it\n"
-                 "     -p with any run gives the milliseconds of each phase of the work after it\n"
-                 "     -P names what the coder favors: one goal of size (the default), encode or decode, and the\n"
-                 "     forms it may take, words, ranks, flat, bytes and raw (all where none is named). The size codes\n"
-                 "     each form and keeps the least. The encode and the decode code the one form whose coder runs\n"
-                 "     over the fewest lanes, and the words keep the tower's code. The flat, bytes and raw forms of\n"
-                 "     the words code there only where the set names no words. The words stay where no form named\n"
-                 "     holds\n");
+    arto_text(1,
+              "use: arto [-f] [-s] [-o <out.kcr>] [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>]\n"
+              "     [-P <goal,form,...>] <source>\n"
+              "     a source is a file, or a folder that is one store, such as a zarr\n"
+              "     arto -d [-o <folder>] <in.kcr>\n"
+              "     arto -t <in.kcr>...\n"
+              "     arto -l <in.kcr>...\n"
+              "     arto -F <folder> [-o <cache>] <in.kcr>...\n"
+              "     arto -N [-m <member>] [-a <axes>] [-n <channel>] [-P <goal>] <source>\n"
+              "     -N runs the sieve of the noise catalog over the source and writes no file. Under the size\n"
+              "     it offers each reader with a term, and under the encode or the decode only those that pay alone\n"
+              "     -F mounts each parent at <folder>/<in.kcr>.parent, read only, and writes a parent into the\n"
+              "     cache (<folder>.cache where -o names none) as a reader opens one of its files; Linux alone\n"
+              "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
+              "     a zarr store whose chunks are raw, zstd, or blosc of lz4 gives a shard too, and -d writes each\n"
+              "     file back\n"
+              "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
+              "     tiles\n"
+              "     -s writes a seal (.ksg) beside each file of the crystal; arto writes none without it\n"
+              "     -p with any run gives the milliseconds of each phase of the work after it\n"
+              "     -P names what the coder favors: one goal of size (the default), encode or decode, and the\n"
+              "     forms it may take, words, ranks, flat, bytes and raw (all where none is named). The size codes\n"
+              "     each form and keeps the least. The encode and the decode code the one form whose coder runs\n"
+              "     over the fewest lanes, and the words keep the tower's code. The flat, bytes and raw forms of\n"
+              "     the words code there only where the set names no words. The words stay where no form named\n"
+              "     holds\n");
 }
 
 // The failure of one path: the path, what failed, and the engine's error, its type, its part, its site and the status
@@ -313,8 +316,9 @@ static int arto_parsed(int argc, char **argv, ArtoArgs *args)
     args->first_path = at;
     const int paths = argc - at;
     // a compress and a decompress take one path, since -o names one output. A mount takes many, its parents side by
-    // side
-    return (paths >= 1) &&
+    // side. The sieve prices every form. A form that -P names there would change nothing
+    const int formless = (args->mode != ARTO_SIEVE) || (args->prefer.forms == 0u);
+    return (paths >= 1) && formless &&
            ((args->mode == ARTO_TEST) || (args->mode == ARTO_LIST) || (args->mode == ARTO_MOUNT) || (paths == 1));
 }
 
@@ -1146,7 +1150,7 @@ int program_main(int argc, char **argv)
     }
     else if (args.mode == ARTO_SIEVE)
     {
-        failed = arto_sieve(argv[args.first_path], args.member, args.axes, args.channel) ? 0 : 1;
+        failed = arto_sieve(argv[args.first_path], args.member, args.axes, args.channel, args.prefer.goal) ? 0 : 1;
     }
     else
     {

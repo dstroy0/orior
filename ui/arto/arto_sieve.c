@@ -514,9 +514,14 @@ static void arto_sieve_empty_said(const ArtoSieveRun *run, unsigned int at, cons
     arto_sieve_said(0, &line);
 }
 
-// The first pass: each reader alone against the source. The field comes back whole after each. The readers that pay
-// go into `order`, the least sum first, by an insertion that keeps an equal sum in the catalog's order
-static int arto_sieve_alone(ArtoSieveRun *run, unsigned long long start)
+// The first pass: each reader alone against the source. The field comes back whole after each. A reader that reads
+// a term goes into `order`, the least sum first, by an insertion that keeps an equal sum in the catalog's order. A
+// reader that pays alone sums below the start and one that costs at or above it, and so the payers come first
+//
+// Under the goal of size each reader that reads a term goes in. A reader that costs alone can still pay after the
+// terms before it. On 6 of 71 sets such a reader paid, 28,708 bytes in all, for a third more time. Under the encode
+// and the decode the gate on the alone sum stays, and only the readers that pay alone go in (the ledger, 19 December)
+static int arto_sieve_alone(ArtoSieveRun *run, unsigned long long start, unsigned int goal)
 {
     for (unsigned int at = 0u; at < ARTO_SIEVE_READERS; at += 1u)
     {
@@ -542,27 +547,52 @@ static int arto_sieve_alone(ArtoSieveRun *run, unsigned long long start)
         run->alone[at] = own + rest;
         arto_sieve_offer_said(at, "  alone, ", own, rest, 0ULL, start,
                               (run->alone[at] < start) ? ": pays\n" : ": costs\n");
-        if (run->alone[at] < start)
+        if ((goal != ENTRY_GOAL_SIZE) && (run->alone[at] >= start))
         {
-            unsigned int place = run->ordered;
-            while ((place > 0u) && (run->alone[run->order[place - 1u]] > run->alone[at]))
-            {
-                run->order[place] = run->order[place - 1u];
-                place -= 1u;
-            }
-            run->order[place] = at;
-            run->ordered += 1u;
+            continue;
         }
+        unsigned int place = run->ordered;
+        while ((place > 0u) && (run->alone[run->order[place - 1u]] > run->alone[at]))
+        {
+            run->order[place] = run->order[place - 1u];
+            place -= 1u;
+        }
+        run->order[place] = at;
+        run->ordered += 1u;
     }
     return 1;
 }
 
-// The second pass, the sieve over the readers that paid alone, in their order
+// A reader that cost alone, passed over with no read while the sieve keeps no term
+static void arto_sieve_skip_said(unsigned int at, unsigned long long alone, unsigned long long held)
+{
+    char text[ARTO_SIEVE_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "  sieve, ");
+    mmgr_line_put(&line, arto_sieve_readers[at].name);
+    mmgr_line_put(&line, ": no term kept yet, and its sum alone of ");
+    mmgr_line_decimal(&line, alone, 1u);
+    mmgr_line_put(&line, " against ");
+    mmgr_line_decimal(&line, held, 1u);
+    mmgr_line_put(&line, ": passed over\n");
+    arto_sieve_said(0, &line);
+}
+
+// The second pass, the sieve over the readers of the order, in their order
 static int arto_sieve_sieved(ArtoSieveRun *run)
 {
     for (unsigned int place = 0u; place < run->ordered; place += 1u)
     {
         const unsigned int at = run->order[place];
+        // With no term kept, each strip before this one went back, and the field is the source. The read and the
+        // price of the first pass would come again. A sum alone at or above the start thus cannot pay. On the
+        // device's depth and SAR runs these offers doubled the time and kept nothing (the ledger, 18 December)
+        if ((run->sieve.kept_count == 0u) && (run->alone[at] >= run->sieve.held))
+        {
+            (void)noise_sieve_offered(&run->sieve, run->sieve.held);
+            arto_sieve_skip_said(at, run->alone[at], run->sieve.held);
+            continue;
+        }
         unsigned long long own = 0ULL;
         const int read = arto_sieve_read(run, at, &own);
         if (read == ARTO_READ_FAILED)
@@ -743,7 +773,7 @@ static void arto_sieve_begun(const char *source, const ArtoSieveRun *run, unsign
     arto_sieve_said(0, &line);
 }
 
-int arto_sieve(const char *source, const char *member, const char *axes, unsigned int channel)
+int arto_sieve(const char *source, const char *member, const char *axes, unsigned int channel, unsigned int goal)
 {
     ArtoSieveRun run;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
@@ -785,7 +815,7 @@ int arto_sieve(const char *source, const char *member, const char *axes, unsigne
     {
         arto_sieve_begun(source, &run, start);
     }
-    ok = ok && arto_sieve_alone(&run, start) && arto_sieve_sieved(&run);
+    ok = ok && arto_sieve_alone(&run, start, goal) && arto_sieve_sieved(&run);
     if (ok)
     {
         arto_sieve_unread();

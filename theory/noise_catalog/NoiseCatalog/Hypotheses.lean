@@ -125,18 +125,19 @@ def twoRows : Lattice := ⟨2, 1, 4, [10, 20, 30, 40, 10, 20, 30, 40]⟩
 def ownOne : Own := fun _ _ => 1
 
 /-- The run of `arto -N` on `twoRows` from the count of its sum, 200. -/
-def twoRowsRun : Sieve := Arto.sieve ownOne total twoRows 200 (readers true)
+def twoRowsRun : Sieve := Arto.sieve ownOne total twoRows 200 false (readers true)
 
-/-- The hypotheses of `sieve_restores` and `sieve_held` hold on `twoRows`. Eight readers pay alone. The first pass
-orders them by their counts alone, and a tie keeps the order of `arto_sieve_readers[]`. The mean image and the column
-bands tie at 1, and the sites and the remainders at 5. The step and the ranks tie at 13, and the row bands and the
-level of each frame at 121. The second pass keeps the mean image alone, and the rest is 0 at each sample.
+/-- The hypotheses of `sieve_restores` and `sieve_held` hold on `twoRows`. Eight readers read a term, and each
+pays alone. The first pass orders them by their counts alone, and a tie keeps the order of `arto_sieve_readers[]`.
+The mean image and the column bands tie at 1, and the sites and the remainders at 5. The step and the ranks tie at
+13, and the row bands and the level of each frame at 121. The second pass keeps the mean image alone, and the rest is 0 at each sample.
 
 The count falls from 200 to 1, the one byte of the mean image plus the rest's 0. The restore gives `twoRows`
 back. -/
 theorem sieve_witness :
     twoRows.Valid ∧
-      (order (alone ownOne total twoRows 200) 200 (readers true)).map (·.name) =
+      (order (alone ownOne total twoRows 200) (admits (alone ownOne total twoRows 200) 200 twoRows false)
+          (readers true)).map (·.name) =
         ["the mean image", "the column bands", "the ranks at each site of the mosaic", "the step with its remainders",
           "the common step", "the ranks of the values", "the row bands", "the level of each frame"] ∧
       twoRowsRun.kept.map (·.f.name) = ["the mean image"] ∧ twoRowsRun.held = 1 ∧

@@ -3883,3 +3883,72 @@ A measure of the rest bounds no crystal's bytes. kcr's price lies outside the mo
 what pays. The efficacy proves the direction of each strip, and the witness proves a fall in that direction.
 
 Status: proved. lake build is clean, with no sorry. Each theorem rests on propext, Quot.sound and Classical.choice.
+
+## The gate of the sieve's first pass, and -P's goal under -N (host and device)
+
+The first pass of `arto -N` put a reader into the order only where it paid alone. The second pass never offered the
+rest. Under the four forms, FIMI X8SE and Leica M8 lost their row bands to that gate (the entry before). The row bands
+cost alone there, yet they paid after the ranks at each site.
+
+Three builds ran. The first drops the gate: each reader with a term joins the order, and the payers still come first.
+The second adds a skip to the second pass. The third ties the gate to -P's goal.
+
+The gate dropped, with no skip. On the Pi, 18 camera raws ran before the run stopped for the skip. FIMI got its 4,374
+bytes back, and 17 sets ended the same. The 18 took 2,879,610 ms against 2,130,070. The device session ran depth and
+SAR on its host arto, a 5960X:
+
+| source | ms, gate | ms, no gate | end bytes, both | terms kept |
+|---|---|---|---|---|
+| tum_depth_64 | 105,606 | 213,457 | 4,904,246 | 0 |
+| sar_16001 | 1,015,229 | 1,933,239 | 124,141,807 | 0 |
+
+The peaks match within 20,480 bytes on both. The EM movie fails in both builds at -M 24 GiB. A cell of 3,585,189,974
+bytes does not fit the temporary tier. -N refuses the TESS cube, since its element takes 32 bits.
+
+The skip. While the sieve keeps no term, each strip before went back, and the field is the source. A second price of
+a reader then repeats its first price. A reader whose sum alone lies at or above the start thus cannot pay. The second
+pass now passes over it with no read, and the noise sieve still counts the offer. `sieve_skip` in NoiseCatalog/Arto.lean proves that the sieve with the skip ends where the sieve
+without it ends, for every price.
+
+The gate dropped, with the skip, on all 71 sets. Each run exits 0, and each restore gives every sample back.
+
+| set | end, gate | end, no gate | change | the term the gate lost |
+|---|---|---|---|---|
+| Leica M8 | 5,098,979 | 5,075,233 | -23,746 | the row bands, after the ranks at each site |
+| FIMI X8SE | 5,551,695 | 5,547,321 | -4,374 | the row bands, after the ranks at each site |
+| OnePlus One | 8,632,987 | 8,632,817 | -170 | the column bands, after the ranks at each site |
+| adv_ramp | 981 | 824 | -157 | the row and column bands, after the ranks of the values |
+| adv_tile | 220,370 | 220,227 | -143 | the column bands, after the ranks at each site |
+| hst_acs | 48,503,529 | 48,503,411 | -118 | the clipped samples, after the ranks at each site |
+
+| sets | end, gate | end, no gate | ms, gate | ms, no gate |
+|---|---|---|---|---|
+| 40 camera raws | 384,853,376 | 384,825,086 | 4,448,500 | 5,775,300 |
+| 31 earlier sets | 688,461,150 | 688,460,732 | 9,292,040 | 12,372,450 |
+
+No set grows. The 71 sets end 28,708 bytes lower for 4,407,210 ms more. The peaks stay the same. The skip fires on
+10 sets alone. Most sets keep the ranks at each site or the ranks of the values. Each reader that cost alone then takes
+its full second price.
+
+The goal. -P's goal now picks the gate (the user's choice). Under `size`, the default, the first pass orders each
+reader with a term. Under `encode` and `decode` the gate stays. -N refuses a form in -P with exit 2, since the sieve
+prices every form. On FIMI X8SE:
+
+| -P | end bytes | terms kept | restore |
+|---|---|---|---|
+| none | 5,547,321 | 2 | 8,294,400 of 8,294,400 |
+| size | 5,547,321 | 2 | 8,294,400 of 8,294,400 |
+| encode | 5,551,695 | 1 | 8,294,400 of 8,294,400 |
+| decode | 5,551,695 | 1 | 8,294,400 of 8,294,400 |
+
+The Lean model takes the goal as `gate`. `admitted_reads` gives that each reader of the order reads a term. Under the
+encode and the decode, `gated_pays` gives that each reader of the order pays alone. Under the size, `size_admits_all`
+gives that the order holds each reader with a term. `order_payers_first` gives that the payers come first. Each theorem
+rests on propext and Quot.sound at most.
+
+Range.lean on the Pi. The device session made the range coder's proof compile (main 36b5fb50b). The whole noise
+catalog now builds on the Pi in 6.41 s, with a peak of 607,488 kB under a cap of 1,500 MB. The two earlier crashes of
+the Pi came from the file before that fix. `decode_encode` rests on propext, Classical.choice and Quot.sound.
+
+Status: measured; the goal ships. The device session holds a run of depth and SAR with the skip, for its time. The reports lie in
+~/compress_bench/sensors/run_gate, run_gate_noskip and goal_check, and in ~/compress_bench/noise_catalog/run_gate31.
