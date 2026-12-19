@@ -940,4 +940,43 @@ theorem trig_witness :
   refine ⟨by norm_num, zf, ?_⟩
   norm_num
 
+/-- The bits of 0 meet the hypotheses of `sin_small`, `cos_small`, `quadrant_facts`, `trig_parts`, `sin_bound`,
+`cos_bound` and `tan_bound` together. -/
+theorem trig_bound_witness :
+    zero < 2 ^ 64 ∧ binary64.finite zero = true ∧ |(binary64.value zero : ℝ)| ≤ 4 / 5 ∧
+      |(binary64.value zero : ℝ)| ≤ 2 ^ 40 ∧
+      4 * (1 / 2 ^ 43 + |(binary64.value zero : ℝ)| / 2 ^ 52) ≤ |Real.cos (binary64.value zero : ℝ)| := by
+  obtain ⟨zf, zv, zb⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv]
+  refine ⟨zb, zf, by norm_num, by norm_num, ?_⟩
+  rw [Rat.cast_zero, Real.cos_zero]
+  norm_num
+
+/-- The bits of `2 * 10 ^ 15` meet the hypotheses of `trig_far`. -/
+theorem trig_far_witness :
+    ∃ a : Nat, a < 2 ^ 64 ∧ binary64.finite a = true ∧ (10 : ℝ) ^ 15 < |(binary64.value a : ℝ)| := by
+  obtain ⟨f, b, v⟩ := Absolute.lit_value 2.0e15 8000000000000000 50 (by norm_num [pow2]) (by norm_num [pow2])
+    (by decide) (by decide) (by norm_num [pow2]) (by norm_num [pow2])
+  refine ⟨_, b, f, ?_⟩
+  rw [v]
+  push_cast [pow2]
+  norm_num
+
+/-- `A = 0`, with `K = 0`, `h = 15707963 / 10 ^ 7` and each rounded value exact, meets the hypotheses of
+`reduce_real`. `n = N = 0` and `d = D = 1`, with `ε = 2 ^ -43` and `r = 0`, meet those of `quotient_near` and
+`quotient_round`. -/
+theorem reduce_witness :
+    let h : ℝ := 15707963 / 10 ^ 7
+    (15707963 / 10 ^ 7 ≤ h ∧ h ≤ 15707964 / 10 ^ 7 ∧ |(0 : ℝ)| ≤ 2 ^ 40 ∧ (0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 1 / 2 ^ 60 ∧
+      |1 / h - 1 / h| ≤ 1 / 2 ^ 54 ∧ |(0 : ℝ) - 0 * (1 / h)| ≤ |0 * (1 / h)| * (1 / 2 ^ 53) + 0 ∧
+      |(0 : ℝ) - 0| ≤ 1 / 2 ∧ |h - h| ≤ 1 / 2 ^ 53 ∧ |(0 : ℝ)| ≤ 1 / 2 ^ 53 ∧ |h + 0 - h| ≤ 1 / 10 ^ 20 ∧
+      |(0 : ℝ) - 0 * h| ≤ |0 * h| * (1 / 2 ^ 53) + 0 ∧ |(0 : ℝ) - (0 - 0)| ≤ |(0 : ℝ) - 0| * (1 / 2 ^ 53) + 0 ∧
+      |(0 : ℝ) - 0 * 0| ≤ |(0 : ℝ) * 0| * (1 / 2 ^ 53) + 0) ∧
+    (|(0 : ℝ) - 0| ≤ 1 / 2 ^ 43 ∧ |(1 : ℝ) - 1| ≤ 1 / 2 ^ 43 ∧ |(0 : ℝ)| ≤ 1 ∧ (1 : ℝ) / 2 ^ 43 ≤ 1 / 2 ^ 43 ∧
+      4 * (1 / 2 ^ 43) ≤ |(1 : ℝ)| ∧ |(1 : ℝ)| ≤ 1 ∧ (0 : ℝ) ≤ 1 / 2 ^ 60 ∧
+      |(0 : ℝ) - 0 / 1| ≤ |(0 : ℝ) / 1| * (1 / 2 ^ 53) + 0) := by
+  intro h
+  refine ⟨⟨le_refl _, by norm_num [h], ?_⟩, ?_⟩ <;> norm_num
+
 end Arith.Hypotheses
