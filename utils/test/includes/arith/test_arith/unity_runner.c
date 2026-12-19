@@ -22,6 +22,7 @@ extern void test_clamp_holds_a_value_between_its_bounds(void);
 extern void test_cube_root_cubes_back_to_its_value(void);
 extern void test_tangent_and_arc_sine(void);
 extern void test_two_to_a_power_and_the_logarithm_of_base_ten(void);
+extern void test_scale_into_the_subnormal_range_rounds_once(void);
 
 
 /*=======Mock Management=====*/
@@ -121,27 +122,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_two_to_a_power_and_the_logarithm_of_base_ten");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_scale_into_the_subnormal_range_rounds_once");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/arith/test_arith/test_arith.c");
-  run_test(test_floor_and_ceiling_cut_at_whole_values, "test_floor_and_ceiling_cut_at_whole_values", 26);
-  run_test(test_round_takes_a_half_away_from_zero, "test_round_takes_a_half_away_from_zero", 44);
-  run_test(test_absolute_value_least_max_and_remainder, "test_absolute_value_least_max_and_remainder", 57);
-  run_test(test_root_squares_back_to_its_value, "test_root_squares_back_to_its_value", 71);
-  run_test(test_sine_and_cosine_at_the_axes_and_their_identity, "test_sine_and_cosine_at_the_axes_and_their_identity", 84);
-  run_test(test_exponential_and_logarithm_invert_each_other, "test_exponential_and_logarithm_invert_each_other", 108);
-  run_test(test_subnormal_logarithm_and_root, "test_subnormal_logarithm_and_root", 134);
-  run_test(test_hypotenuse_arc_tangent_and_arc_cosine, "test_hypotenuse_arc_tangent_and_arc_cosine", 147);
-  run_test(test_power_and_finite, "test_power_and_finite", 172);
-  run_test(test_floor_and_ceiling_as_integers, "test_floor_and_ceiling_as_integers", 185);
-  run_test(test_whole_root_is_exact_at_each_square_and_its_neighbors, "test_whole_root_is_exact_at_each_square_and_its_neighbors", 196);
-  run_test(test_clamp_holds_a_value_between_its_bounds, "test_clamp_holds_a_value_between_its_bounds", 216);
-  run_test(test_cube_root_cubes_back_to_its_value, "test_cube_root_cubes_back_to_its_value", 226);
-  run_test(test_tangent_and_arc_sine, "test_tangent_and_arc_sine", 242);
-  run_test(test_two_to_a_power_and_the_logarithm_of_base_ten, "test_two_to_a_power_and_the_logarithm_of_base_ten", 272);
+  run_test(test_floor_and_ceiling_cut_at_whole_values, "test_floor_and_ceiling_cut_at_whole_values", 28);
+  run_test(test_round_takes_a_half_away_from_zero, "test_round_takes_a_half_away_from_zero", 46);
+  run_test(test_absolute_value_least_max_and_remainder, "test_absolute_value_least_max_and_remainder", 59);
+  run_test(test_root_squares_back_to_its_value, "test_root_squares_back_to_its_value", 73);
+  run_test(test_sine_and_cosine_at_the_axes_and_their_identity, "test_sine_and_cosine_at_the_axes_and_their_identity", 86);
+  run_test(test_exponential_and_logarithm_invert_each_other, "test_exponential_and_logarithm_invert_each_other", 110);
+  run_test(test_subnormal_logarithm_and_root, "test_subnormal_logarithm_and_root", 136);
+  run_test(test_hypotenuse_arc_tangent_and_arc_cosine, "test_hypotenuse_arc_tangent_and_arc_cosine", 149);
+  run_test(test_power_and_finite, "test_power_and_finite", 174);
+  run_test(test_floor_and_ceiling_as_integers, "test_floor_and_ceiling_as_integers", 187);
+  run_test(test_whole_root_is_exact_at_each_square_and_its_neighbors, "test_whole_root_is_exact_at_each_square_and_its_neighbors", 198);
+  run_test(test_clamp_holds_a_value_between_its_bounds, "test_clamp_holds_a_value_between_its_bounds", 218);
+  run_test(test_cube_root_cubes_back_to_its_value, "test_cube_root_cubes_back_to_its_value", 228);
+  run_test(test_tangent_and_arc_sine, "test_tangent_and_arc_sine", 244);
+  run_test(test_two_to_a_power_and_the_logarithm_of_base_ten, "test_two_to_a_power_and_the_logarithm_of_base_ten", 274);
+  run_test(test_scale_into_the_subnormal_range_rounds_once, "test_scale_into_the_subnormal_range_rounds_once", 293);
 
   return UNITY_END();
 }
