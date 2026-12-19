@@ -35,7 +35,7 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 #define REDDO2D_LAMPS 64u
 #define REDDO2D_LAMP_POINTS (REDDO2D_LAMPS * REDDO2D_LIGHT_POINTS)
 #define REDDO2D_EDGES 4096u
-// the points of the outline of a sprite shadow caster at most
+// the points of the outline of a sprite renderer shadow caster at most
 #define REDDO2D_OUTLINE_POINTS 32u
 _Static_assert(REDDO2D_LIGHT_POINTS <= COMPOSITOR_LAMP_POINTS, "a freeform light fits a lamp of the compositor");
 _Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light are the layers of the compositor");
@@ -105,9 +105,9 @@ typedef struct
 // mask is the image `n + 2 * bases`. It holds the sprite of each sprite light, and the bit of the flag `shadow` in each
 // map, 0 where no tile has it.
 //
-// For each object whose shadow caster is `sprite`, it holds the sprite of its mask, else REDDO2D_NONE. Then it holds
-// the points of the outline of the first frame of that sprite, in pixels from the origin of the sprite. Then their
-// count.
+// For each object whose shadow caster is `sprite_renderer`, it holds the sprite of its mask, else REDDO2D_NONE. Then it
+// holds the points of the outline of the first frame of that sprite, in pixels from the origin of the sprite. Then
+// their count.
 //
 // The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
 // the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
@@ -190,12 +190,13 @@ typedef struct
 // - REDDO2D_NO_CELL where the pool has no cell for a sort.
 // - REDDO2D_NAME_UNKNOWN, at the line of the `light` statement, for a sprite light whose sprite the atlases do not
 // hold.
-//   Also at the line of the `object` statement, for a sprite shadow caster with no mask and no sprite that they hold.
+//   Also at the line of the `object` statement, for a sprite renderer shadow caster with no mask and no sprite that
+//   they hold.
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
-// The outline of each sprite shadow caster of `game_read` put into `scene`, from the alpha of `images`. These are the
-// pixels of each image of the scene at the scale 1. The trace of a frame takes one cell from `owner`, which the call
-// gives back. A frame with no pixel above an alpha of 0 has no outline. The answer is REDDO2D_READ, or REDDO2D_NO_CELL
-// where the pool has no cell for a trace (scene_outline.c)
+// The outline of each sprite renderer shadow caster of `game_read` put into `scene`, from the alpha of `images`. These
+// are the pixels of each image of the scene at the scale 1. The trace of a frame takes one cell from `owner`, which the
+// call gives back. A frame with no pixel above an alpha of 0 has no outline. The answer is REDDO2D_READ, or
+// REDDO2D_NO_CELL where the pool has no cell for a trace (scene_outline.c)
 unsigned int reddo2d_scene_outlined(const Reddo2dSceneCfg *args);
 // The glyphs of the texts of `game_read` baked from the font `program`, each once. They bake at `size` times `scale`,
 // the whole scale of the window, 1 where it is 0, and FONT_PROGRAM_PIXELS_MAX at most. They go into the atlas of

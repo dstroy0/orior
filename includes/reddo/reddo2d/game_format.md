@@ -80,6 +80,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `sound <name> <path>` | a sound, a `.wav` file of PCM | none |
 | `light <name> <kind>` | a light and its keys (Lights) | none |
 | `light_point <light> <x> <y>` | a point of the shape of a freeform light (Lights) | none |
+| `caster_point <object> <x> <y>` | a point of the shape of a `shape_editor` shadow caster (Lights) | none |
 | `blend_style <index> <mode>` | the blend of the light of a style (Lights) | the four styles of Unity |
 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
@@ -220,8 +221,10 @@ value of its parent, and of the default where it has no parent.
 | `slack` | the radians that a joint of the ragdoll bends past the range of the frames of its skeleton, from 0 to pi | 0.26 |
 | `light` | a light that follows the instance (Lights) | none |
 | `light_x`, `light_y` | the place of the light from the place of the instance, in pixels | 0 |
-| `shadow_caster` | the shape that blocks the light: `none`, `box` for the mask, or `sprite` for the outline of the first frame of the mask | `none` |
-| `self_shadows` | a truth: the shadow of the instance falls on its own sprite | `false` |
+| `shadow_caster` | the source of the shape that blocks the light: `none`, `shape_editor`, `sprite_renderer` or `collider_2d` (Lights) | `none` |
+| `casting_option` | the shadows of the caster: `self_shadow`, `cast_shadow`, `cast_and_self_shadow` or `none` | `cast_shadow` |
+| `caster_layers` | the layers that the caster shadows, `far`, `near`, `instances` and `front`, with a comma and no space between two | all four |
+| `alpha_cutoff` | the alpha of the sprite of the caster, from 0 to 1, at and above which the sprite is the renderer of the caster | 0.1 |
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
 and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
@@ -363,15 +366,31 @@ before the step and after it, as it puts the instance.
 
 A negative `image_xscale` or `image_yscale` mirrors the light of the instance: its place from the instance, its
 direction and the points of a freeform light. The sprite of a sprite light goes to the other side of the place, and
-its colors do not mirror. A `box` caster is the mask of the instance, mirrored as the collisions mirror it.
+its colors do not mirror.
 
-A `sprite` caster is the outline of the first frame of the mask sprite of the object, else of its sprite. Unity's
+A shadow caster takes its shape from its source, as Unity's Shadow Caster 2D does. A `collider_2d` caster is the
+mask of the instance, mirrored as the collisions mirror it. A `shape_editor` caster is the shape of the `caster_point`
+statements of its object, in their order, in pixels from the place of the instance. A child object takes the points
+of its parent where it has none of its own.
+
+A shape of 1 or 2 points stops the game at the line of the object. A `shape_editor` caster with no points is the
+mask of the instance. A `caster_point` of an object of another source stops the game at the line of the point.
+
+The `casting_option` sets the shadows of a caster. A caster with `cast_shadow` or `cast_and_self_shadow` casts a
+shadow from its edges. A caster with `self_shadow` or `cast_and_self_shadow` takes its own shadow on its sprite. Any
+other caster keeps the shadow off its sprite.
+
+The pixels of the sprite at and above the `alpha_cutoff` are the renderer of the caster on the `caster_layers`. A
+caster that draws no sprite has no renderer, and its shape takes the place of the renderer. A tile with the flag
+`shadow` casts on each layer, and its cutoff is 0.1.
+
+A `sprite_renderer` caster is the outline of the first frame of the mask sprite of the object, else of its sprite. Unity's
 Shadow Caster 2D takes the shape of the sprite in the same way. The outline goes round the pixels whose alpha is above
 0. It starts at the first such pixel in the order of the rows. It keeps each pixel that touches the shape at a side
 or at a corner. An outline of more than 32 corners keeps 32 at most.
 
 Each corner that the outline keeps is the corner farthest from the lines between the corners before it. It stops where
-no corner is more than a pixel from those lines. The outline mirrors with the instance. A `sprite` caster whose object
+no corner is more than a pixel from those lines. The outline mirrors with the instance. A `sprite_renderer` caster whose object
 has no mask and no sprite stops the game at the line of the object.
 
 Each image of the game can have a normal map and a mask beside it. A page, a tileset or an image layer `<name>.png`

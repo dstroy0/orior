@@ -287,7 +287,8 @@ static const char s_lit_text[] = "game lit\n"
                                  "light sun global intensity 0.5\n"
                                  "light torch spot outer_radius 10 direction 0\n"
                                  "light halo sprite sprite a.coin order -1\n"
-                                 "object hero sprite_index a.hero light torch light_x 2 light_y -1 shadow_caster box\n"
+                                 "object hero sprite_index a.hero light torch light_x 2 light_y -1 shadow_caster "
+                                 "collider_2d\n"
                                  "object coin sprite_index a.coin depth 10 light halo\n"
                                  "instance coin 4 4\n";
 
@@ -322,6 +323,69 @@ static int edge_shaped(unsigned int edge, embed_u32 first, embed_u32 count)
 {
     const CompositorEdge *const at = &s_compositor.surface[0].edge[edge];
     return (at->first == first) && (at->count == count);
+}
+
+// the 3 points of a shape caster of the check, from the place of its instance in 16.16
+static Reddo2dCasterPoint s_triangle[3] = {
+    {0u, 0, 0, 0u, 0u}, {0u, REDDO2D_FIXED(4), 0, 0u, 0u}, {0u, REDDO2D_FIXED(4), REDDO2D_FIXED(4), 0u, 0u}};
+
+// The command of the sprite of the hero on the layer of the instances, in the last draw. The compositor swaps its two
+// lists of commands at each draw, and so the place of the command changes
+static const CompositorCommand *hero_shown(void)
+{
+    return &s_compositor.surface[0].layer[REDDO2D_LAYER_INSTANCES].shown[1];
+}
+
+// The options of the caster of the hero, each put into its object and drawn. The casting option sets which edges cast
+// and the role of the sprite. The caster layers and the alpha cutoff go to the edges and to the sprite. A shape caster
+// gives the edges of its points, else the box of its mask. Last, the values of the hero go back
+static void options_checked(unsigned int hero)
+{
+    Reddo2dObject *const object = &s_game.objects[s_world.object[hero]];
+    embed_i32 *const value = object->value;
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    const CompositorEdge *const edge = surface->edge;
+    value[REDDO2D_OBJECT_CASTING_OPTION] = REDDO2D_FIXED(REDDO2D_CASTING_NONE);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 10u) && (hero_shown()->shadow == COMPOSITOR_SHADOW_UNSHADOWED),
+              "a caster that casts no shadow gives no edge, and its sprite still keeps the shadow off");
+    value[REDDO2D_OBJECT_CASTING_OPTION] = REDDO2D_FIXED(REDDO2D_CASTING_SELF);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 10u) && (hero_shown()->shadow == COMPOSITOR_SHADOW_SELF),
+              "a caster of self shadows alone gives no edge, and its sprite takes its own shadow");
+    value[REDDO2D_OBJECT_CASTING_OPTION] = REDDO2D_FIXED(REDDO2D_CASTING_CAST_AND_SELF);
+    value[REDDO2D_OBJECT_ALPHA_CUTOFF] = REDDO2D_FIXED(1) / 2;
+    object->caster_layers = 1u << REDDO2D_LAYER_INSTANCES;
+    (void)drawn(REDDO2D_FIXED(1));
+    const CompositorCommand *const shown = hero_shown();
+    cli_check((surface->edges == 14u) && (edge[0].cast == 1u) && (edge[0].self == 1u) &&
+                  (edge[0].layers == (1u << REDDO2D_LAYER_INSTANCES)) && (shown->shadow == COMPOSITOR_SHADOW_SELF) &&
+                  (shown->cutoff == 128u) && (shown->caster_layers == (1u << REDDO2D_LAYER_INSTANCES)),
+              "a caster that casts and self shadows gives its edges and its sprite its layers and its cutoff");
+    s_world.flags[hero] &= ~REDDO2D_VISIBLE;
+    value[REDDO2D_OBJECT_CASTING_OPTION] = REDDO2D_FIXED(REDDO2D_CASTING_SELF);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && (edge[0].cast == 0u) && (edge[0].self == 1u) && (edge[0].fills == 1u),
+              "a caster of self shadows alone that draws no sprite fills the self plane with its shape");
+    s_world.flags[hero] |= REDDO2D_VISIBLE;
+    value[REDDO2D_OBJECT_CASTING_OPTION] = REDDO2D_FIXED(REDDO2D_CASTING_CAST);
+    value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_SHAPE_EDITOR);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f),
+              "a shape caster with no points casts the box of its mask");
+    Reddo2dCasterPoint *const points = s_game.caster_points;
+    s_game.caster_points = s_triangle;
+    object->caster_first = 0u;
+    object->caster_points = 3u;
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 13u) && edge_is(0u, 12.0f, 12.0f, 16.0f, 12.0f) &&
+                  edge_is(2u, 16.0f, 16.0f, 12.0f, 12.0f) && edge_shaped(1u, 0u, 3u),
+              "a shape caster casts the edges of its points from the place of its instance");
+    s_game.caster_points = points;
+    object->caster_points = 0u;
+    object->caster_layers = 0xFu;
+    value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D);
+    value[REDDO2D_OBJECT_ALPHA_CUTOFF] = REDDO2D_FIXED(1) / 10;
 }
 
 static void lights_checked(void)
@@ -391,6 +455,7 @@ static void lights_checked(void)
     cli_check((edge[0].fills == 1u) && (edge[3].fills == 1u) && (layer->shown_count == 1u),
               "the shape of a caster that draws no sprite fills the planes in place of its renderer");
     s_world.flags[hero] |= REDDO2D_VISIBLE;
+    options_checked(hero);
     s_world.image_xscale[hero] = REDDO2D_FIXED(-1);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check(near(lamp[2].x, 10.0f) && near(lamp[2].facing_x, -1.0f),
@@ -411,8 +476,8 @@ static const char s_outline_text[] = "game outline\n"
                                      "map one maps/one.tmx\n"
                                      "light torch spot outer_radius 10 direction 0\n"
                                      "object hero sprite_index a.hero light torch light_x 2 light_y -1 "
-                                     "shadow_caster sprite\n"
-                                     "object ball sprite_index a.disc shadow_caster sprite\n";
+                                     "shadow_caster sprite_renderer\n"
+                                     "object ball sprite_index a.disc shadow_caster sprite_renderer\n";
 
 // the hero, an L of 7 pixels with its pivot at 1, 4, and the disc of radius 30 about its pivot at 32, 32
 static const char s_outline_atlas_text[] = "a.png\n"
@@ -516,12 +581,11 @@ static void outlines_checked(void)
     cli_check(edge_is(0u, 9.0f, 12.0f, 13.0f, 12.0f) && edge_is(5u, 13.0f, 12.0f, 13.0f, 8.0f),
               "a negative scale mirrors the outline, and its edges go the other way to keep the outside at the right");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
-    cli_check(
-        (game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nobject ghost shadow_caster sprite\n") ==
-         REDDO2D_READ) &&
-            (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
-            (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
-        "a sprite caster with no mask and no sprite does not draw, at the line of its object");
+    cli_check((game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nobject ghost shadow_caster "
+                       "sprite_renderer\n") == REDDO2D_READ) &&
+                  (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
+                  (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
+              "a sprite caster with no mask and no sprite does not draw, at the line of its object");
 }
 
 static void refusals_checked(void)

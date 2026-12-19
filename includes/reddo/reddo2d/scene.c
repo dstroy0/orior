@@ -459,16 +459,16 @@ static unsigned int scene_sprite_found(const Reddo2dScene *scene, const char *na
     return REDDO2D_NONE;
 }
 
-// The sprite of the mask of each sprite shadow caster of `game`, else of its sprite. An object of another caster has
-// REDDO2D_NONE, and each object has no outline yet. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line
-// of the object in `line_out`
+// The sprite of the mask of each sprite renderer shadow caster of `game`, else of its sprite. An object of another
+// caster has REDDO2D_NONE, and each object has no outline yet. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with
+// the line of the object in `line_out`
 static unsigned int scene_casters_found(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
 {
     const Reddo2dGame *const game = args->game_read;
     for (unsigned int object = 0u; object < game->count.objects; object += 1u)
     {
         const Reddo2dObject *const named = &game->objects[object];
-        const int sprite = named->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE);
+        const int sprite = named->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_RENDERER);
         const unsigned int mask = sprite ? scene_sprite_found(scene, named->mask) : REDDO2D_NONE;
         scene->caster_sprite[object] =
             ((mask == REDDO2D_NONE) && sprite) ? scene_sprite_found(scene, named->sprite) : mask;

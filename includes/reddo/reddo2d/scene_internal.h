@@ -9,13 +9,7 @@
 // the whole share of the way between two steps, and of an opacity, in 16.16
 #define SCENE_WHOLE 65536
 
-// The bits of the four layers of a room. The edges of a caster cast onto them, and the renderer of a caster marks its
-// stencil on them
-#define SCENE_CASTER_LAYERS                                                                                            \
-    ((1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR) | (1u << REDDO2D_LAYER_INSTANCES) |                        \
-     (1u << REDDO2D_LAYER_FRONT))
-
-// the alpha cutoff of the renderer of a caster, 0.1 of a byte as Unity sets it, rounded
+// the alpha cutoff of the renderer of a tile caster, 0.1 of a byte as Unity sets it, rounded up
 #define SCENE_CASTER_CUTOFF 26u
 
 // the place the share `alpha` of the way from `before` to `after`, all in 16.16

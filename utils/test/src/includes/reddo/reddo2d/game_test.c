@@ -319,9 +319,15 @@ static const char s_lit[] =
     "light room freeform\n"
     "light halo sprite sprite hero.halo order 2 blend_style 1\n"
     "blend_style 1 subtractive mask g inverted\n"
-    "object lamp light torch light_y -8 shadow_caster box self_shadows true\n"
+    "object lamp light torch light_y -8 shadow_caster collider_2d casting_option cast_and_self_shadow "
+    "alpha_cutoff 0.5 caster_layers instances,front\n"
     "object lamp.child\n"
-    "object wall shadow_caster sprite\n";
+    "object wall shadow_caster sprite_renderer\n"
+    "caster_point stone 0 0\n"
+    "object stone shadow_caster shape_editor casting_option self_shadow\n"
+    "caster_point stone 8 0\n"
+    "caster_point stone 8 8\n"
+    "object stone.small\n";
 
 // the light that `name` names
 static const Reddo2dLight *light_of(const char *name)
@@ -390,16 +396,34 @@ static void lights_checked(void)
     const Reddo2dObject *const lamp = object_of("lamp");
     const Reddo2dObject *const child = object_of("lamp.child");
     const Reddo2dObject *const wall = object_of("wall");
+    const embed_u32 front = (1u << REDDO2D_LAYER_INSTANCES) | (1u << REDDO2D_LAYER_FRONT);
     cli_check((lamp->lamp == torch_index) && (lamp->value[REDDO2D_OBJECT_LIGHT_Y] == -REDDO2D_FIXED(8)) &&
-                  (lamp->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_BOX)) &&
-                  (lamp->value[REDDO2D_OBJECT_SELF_SHADOWS] == REDDO2D_FIXED(1)),
-              "an object finds its light, its place from the instance and its caster");
+                  (lamp->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D)) &&
+                  (lamp->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_CAST_AND_SELF)) &&
+                  (lamp->value[REDDO2D_OBJECT_ALPHA_CUTOFF] == (REDDO2D_FIXED(1) / 2)) &&
+                  (lamp->caster_layers == front),
+              "an object finds its light, its place from the instance, its caster and the options of its caster");
     cli_check(same(child->light, "torch") && (child->lamp == torch_index) &&
-                  (child->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_BOX)),
-              "an object takes the light and the caster of its parent");
+                  (child->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D)) &&
+                  (child->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_CAST_AND_SELF)) &&
+                  (child->caster_layers == front),
+              "an object takes the light, the caster and the options of the caster of its parent");
     cli_check((wall->lamp == REDDO2D_NONE) &&
-                  (wall->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE)),
+                  (wall->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_RENDERER)),
               "an object with no light has none");
+    cli_check((wall->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_CAST)) &&
+                  (wall->value[REDDO2D_OBJECT_ALPHA_CUTOFF] == (REDDO2D_FIXED(1) / 10)) &&
+                  (wall->caster_layers == 0xFu) && (wall->caster_points == 0u),
+              "a caster that gives no options casts, cuts at an alpha of 0.1 and shadows each layer, as Unity's do");
+    const Reddo2dObject *const stone = object_of("stone");
+    const Reddo2dObject *const small = object_of("stone.small");
+    const Reddo2dCasterPoint *const point = &s_game.caster_points[stone->caster_first];
+    cli_check((s_game.count.caster_points == 3u) && (stone->caster_points == 3u) && (point[0].x == 0) &&
+                  (point[1].x == REDDO2D_FIXED(8)) && (point[1].y == 0) && (point[2].y == REDDO2D_FIXED(8)),
+              "a shape caster takes its points in the order of the file, before its line or after it");
+    cli_check((small->caster_first == stone->caster_first) && (small->caster_points == 3u) &&
+                  (small->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_SELF)),
+              "an object with no points takes the shape of its parent");
 }
 
 // whether the text is a refusal of `answer` at the line `line`
@@ -515,6 +539,21 @@ static void light_refusals_checked(void)
               "a mask with no channel is a refusal");
     cli_check(refused("game g\nobject a light b\n", REDDO2D_NAME_UNKNOWN, 2u), "an object of no light is a refusal");
     cli_check(refused("game g\nobject a shadow_caster wall\n", REDDO2D_UNKNOWN, 2u), "an unknown caster is a refusal");
+    cli_check(refused("game g\nobject a casting_option shade\n", REDDO2D_UNKNOWN, 2u),
+              "an unknown casting option is a refusal");
+    cli_check(refused("game g\nobject a alpha_cutoff 2\n", REDDO2D_RANGE, 2u), "an alpha cutoff past 1 is a refusal");
+    cli_check(refused("game g\nobject a caster_layers hud\n", REDDO2D_UNKNOWN, 2u),
+              "a caster layer outside the layers of the world is a refusal");
+    cli_check(refused("game g\nobject a caster_layers far,far\n", REDDO2D_TWICE, 2u),
+              "a caster layer named twice is a refusal");
+    cli_check(refused("game g\nobject a shadow_caster collider_2d\ncaster_point a 0 0\n", REDDO2D_UNKNOWN, 3u),
+              "a point of a caster that is not a shape is a refusal");
+    cli_check(refused("game g\nobject a shadow_caster shape_editor\ncaster_point a 0 0\ncaster_point a 1 0\n",
+                      REDDO2D_RANGE, 2u),
+              "a shape caster of 1 or 2 points is a refusal at its line");
+    cli_check(refused("game g\ncaster_point b 0 0\n", REDDO2D_NAME_UNKNOWN, 2u), "a point of no object is a refusal");
+    cli_check(refused("game g\nobject a shadow_caster shape_editor\ncaster_point a 0\n", REDDO2D_WORD_COUNT, 3u),
+              "a caster point with no y is a refusal");
 }
 
 int program_main(int word_count, char **words)

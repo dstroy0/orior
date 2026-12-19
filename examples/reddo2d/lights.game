@@ -23,8 +23,8 @@ object hero sprite_index raze.raze.idle light lantern light_x 6 light_y -36 dept
 object window visible false light moonbeam
 object brazier sprite_index props.brazier light embers light_y -14 depth -1
 object lamp sprite_index props.lamp light shaft light_y 10
-object crate sprite_index props.crate shadow_caster box
-object statue sprite_index props.statue shadow_caster sprite
+object crate sprite_index props.crate shadow_caster collider_2d
+object statue sprite_index props.statue shadow_caster sprite_renderer
 instance hero 112 160
 instance window 288 48
 instance brazier 40 160

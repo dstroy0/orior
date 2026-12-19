@@ -10,30 +10,35 @@
 #include "memoria_operor/memoria_operor.h"
 
 // the words of the statements, in the order of their codes
-static const char *const s_statements[GAME_STATEMENTS] = {"game",   "view",        "speed",      "atlas", "map",
-                                                          "object", "variable",    "instance",   "font",  "sound",
-                                                          "light",  "light_point", "blend_style"};
+static const char *const s_statements[GAME_STATEMENTS] = {
+    "game",     "view", "speed", "atlas", "map",         "object",      "variable",
+    "instance", "font", "sound", "light", "light_point", "blend_style", "caster_point"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
 static const char *const s_kept[] = {"self", "other", "instance", "view", "room", "game", "layer", "draw_text"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
-// the shapes that cast a shadow, in the order of REDDO2D_CASTER_*. It is the table of words of the keys of an object
-static const char *const s_casters[] = {"none", "box", "sprite"};
-static const StatementWords s_object_tables[1] = {
-    {s_casters, (unsigned int)(sizeof(s_casters) / sizeof(s_casters[0]))}};
+// The tables of words of the keys of an object. First come the sources of the shape of a caster, in the order of
+// REDDO2D_CASTER_*. Then come the casting options, in the order of REDDO2D_CASTING_*
+static const char *const s_casters[] = {"none", "shape_editor", "sprite_renderer", "collider_2d"};
+static const char *const s_castings[] = {"self_shadow", "cast_shadow", "cast_and_self_shadow", "none"};
+static const StatementWords s_object_tables[2] = {
+    {s_casters, (unsigned int)(sizeof(s_casters) / sizeof(s_casters[0]))},
+    {s_castings, (unsigned int)(sizeof(s_castings) / sizeof(s_castings[0]))}};
 
-// The keys of an object. The sprite, the mask and the light are texts, and each other key is a value of
-// REDDO2D_OBJECT_*
+// The keys of an object. The sprite, the mask, the light and the caster layers are texts. Each other key is a value
+// of REDDO2D_OBJECT_*
 static const StatementKey s_object_keys[] = {
     {"sprite_index", 0u, STATEMENT_TEXT, 0u},
     {"mask_index", 1u, STATEMENT_TEXT, 0u},
     {"light", 2u, STATEMENT_TEXT, 0u},
+    {"caster_layers", 3u, STATEMENT_TEXT, 0u},
     {"light_x", REDDO2D_OBJECT_LIGHT_X, STATEMENT_NUMBER, 0u},
     {"light_y", REDDO2D_OBJECT_LIGHT_Y, STATEMENT_NUMBER, 0u},
     {"shadow_caster", REDDO2D_OBJECT_SHADOW_CASTER, STATEMENT_WORD, 0u},
-    {"self_shadows", REDDO2D_OBJECT_SELF_SHADOWS, STATEMENT_TRUTH, 0u},
+    {"casting_option", REDDO2D_OBJECT_CASTING_OPTION, STATEMENT_WORD, 1u},
+    {"alpha_cutoff", REDDO2D_OBJECT_ALPHA_CUTOFF, STATEMENT_NUMBER, 0u},
     {"depth", REDDO2D_OBJECT_DEPTH, STATEMENT_NUMBER, 0u},
     {"visible", REDDO2D_OBJECT_VISIBLE, STATEMENT_TRUTH, 0u},
     {"solid", REDDO2D_OBJECT_SOLID, STATEMENT_TRUTH, 0u},
@@ -67,7 +72,8 @@ static const StatementKey s_object_keys[] = {
 //
 // The density is half a mass for each square pixel, as GameMaker gives a fixture. A contact holds by a static friction
 // of 0.8, rubs by a dynamic friction of 0.5, and gives back a tenth of its speed. A joint bends 0.26 radians past its
-// frames. Its light is at its place, and it casts no shadow. The tint is white
+// frames. Its light is at its place, and it has no shadow caster. A caster casts its shadow and cuts at an alpha of
+// 0.1, as a Shadow Caster 2D of Unity does. The tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -94,7 +100,8 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    0,
                                                                    0,
                                                                    0,
-                                                                   0,
+                                                                   REDDO2D_FIXED(REDDO2D_CASTING_CAST),
+                                                                   REDDO2D_FIXED(1) / 10,
                                                                    0x00ffffff};
 
 unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
@@ -161,7 +168,8 @@ static unsigned int game_font_read(const GameRead *read, const StatementWord *wo
 }
 
 // The values of the keys that an object gives, as the read of the keys put them in `number`, put in 16.16. A scale is
-// 1 or -1. An opacity, a strength, a damping, a falloff, a friction and a restitution are from 0 to 1. A pushbox is
+// 1 or -1. An opacity, a strength, a damping, a falloff, an alpha cutoff, a friction and a restitution are from 0 to 1.
+// A pushbox is
 // not below 0. A density is from 0 to REDDO2D_DENSITY_MOST, and a slack from 0 to pi. The answer is REDDO2D_READ,
 // or REDDO2D_RANGE
 static unsigned int game_object_values(Reddo2dObject *object, const double *number)
@@ -184,8 +192,9 @@ static unsigned int game_object_values(Reddo2dObject *object, const double *numb
     const double damping = number[REDDO2D_OBJECT_DAMPING];
     const double falloff = number[REDDO2D_OBJECT_FALLOFF];
     const double density = number[REDDO2D_OBJECT_DENSITY];
+    const double cutoff = number[REDDO2D_OBJECT_ALPHA_CUTOFF];
     const int shares = (alpha >= 0.0) && (alpha <= 1.0) && (strength >= 0.0) && (strength <= 1.0) && (damping >= 0.0) &&
-                       (damping <= 1.0) && (falloff >= 0.0) && (falloff <= 1.0);
+                       (damping <= 1.0) && (falloff >= 0.0) && (falloff <= 1.0) && (cutoff >= 0.0) && (cutoff <= 1.0);
     const int weighs = (density >= 0.0) && (density <= (double)REDDO2D_DENSITY_MOST);
     int contacts = 1;
     for (unsigned int at = REDDO2D_OBJECT_STATIC_FRICTION; at <= REDDO2D_OBJECT_RESTITUTION; at += 1u)
@@ -223,10 +232,10 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0,   1.0, 0.0,  1.0, 1.0, 1.0,  1.0, 0.0,       0.0, 0.0,
-                                            270.0, 0.0, 0.0,  0.0, 0.0, 0.25, 1.0, 0.5,       0.5, 0.8,
-                                            0.5,   0.1, 0.26, 0.0, 0.0, 0.0,  0.0, 16777215.0};
-    unsigned int text[6] = {0u, 0u, 0u, 0u, 0u, 0u};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0,   1.0, 0.0,  1.0, 1.0, 1.0,  1.0, 0.0, 0.0,       0.0,
+                                            270.0, 0.0, 0.0,  0.0, 0.0, 0.25, 1.0, 0.5, 0.5,       0.8,
+                                            0.5,   0.1, 0.26, 0.0, 0.0, 0.0,  1.0, 0.1, 16777215.0};
+    unsigned int text[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
     record.text = text;
     answer = statement_keys_read(read->text, s_object_tables, words + 2u, count - 2u, &record);
@@ -238,6 +247,9 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
                      ? REDDO2D_READ
                      : statement_name_set(name, (StatementWord){read->text + text[2u * at], text[(2u * at) + 1u]});
     }
+    answer = ((answer == REDDO2D_READ) && (text[7] != 0u))
+                 ? game_layers_read((StatementWord){read->text + text[6], text[7]}, &object->caster_layers)
+                 : answer;
     answer = (answer == REDDO2D_READ) ? game_object_values(object, number) : answer;
     object->lamp = REDDO2D_NONE;
     object->parent = REDDO2D_NONE;
@@ -341,6 +353,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_light_point_read(read, words, count, at);
     case GAME_STATEMENT_BLEND_STYLE:
         return game_style_read(read, words, count);
+    case GAME_STATEMENT_CASTER_POINT:
+        return game_caster_point_read(read, words, count, at);
     default:
         return game_named_read(read, statement, words, count, at);
     }
@@ -384,8 +398,9 @@ unsigned int game_sprite_found(const Reddo2dGame *game, const char *sprite)
                : REDDO2D_NAME_UNKNOWN;
 }
 
-// The parent of the object `at`, the values that it takes from its parent, and the place of its light. The answer is
-// REDDO2D_READ, or REDDO2D_NAME_UNKNOWN for an object before its parent, a sprite of no atlas, or a light of no name
+// The parent of the object `at`, the values, the caster layers and the points that it takes from its parent, and the
+// place of its light. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN for an object before its parent, a sprite of
+// no atlas, or a light of no name
 static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
 {
     Reddo2dObject *const object = &game->objects[at];
@@ -407,6 +422,7 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
     {
         object->value[value] = ((object->given & (1u << value)) != 0u) ? object->value[value] : from[value];
     }
+    game_caster_parented(object, parented ? &game->objects[object->parent] : NULL);
     if (parented)
     {
         const Reddo2dObject *const parent = &game->objects[object->parent];
@@ -511,11 +527,12 @@ unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned
         *line_out = 0u;
         return REDDO2D_NO_CELL;
     }
+    answer = game_caster_points_resolved(game, text, length, owner, line_out);
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.objects); at += 1u)
     {
         *line_out = game->objects[at].line;
         answer = game_object_parented(game, at);
         answer = (answer == REDDO2D_READ) ? game_object_variables(game, at, line_out) : answer;
     }
-    return answer;
+    return (answer == REDDO2D_READ) ? game_casters_checked(game, line_out) : answer;
 }

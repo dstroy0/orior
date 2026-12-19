@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// scene_outline.c: the outline of each sprite shadow caster, as Unity's Shadow Caster 2D takes the shape of a sprite.
-// The shape is the pixels of the first frame of the mask of the object whose alpha is above 0. The trace starts at the
-// first such pixel in the order of the rows. It keeps that pixel and each pixel that touches the shape at a side or at
-// a corner.
+// scene_outline.c: the outline of each sprite renderer shadow caster, as Unity's Shadow Caster 2D takes the shape of a
+// sprite. The shape is the pixels of the first frame of the mask of the object whose alpha is above 0. The trace starts
+// at the first such pixel in the order of the rows. It keeps that pixel and each pixel that touches the shape at a side
+// or at a corner.
 //
 // The trace goes on the lines between the pixels, with the shape at the left of its way. Thus the outside is at the
 // right, as the edges of a box caster have it. A point of the outline is a corner where the way turns.

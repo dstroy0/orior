@@ -12,14 +12,9 @@
 static const char *const s_kinds[] = {"global", "spot", "freeform", "sprite"};
 static const StatementWords s_kind_words = {s_kinds, (unsigned int)(sizeof(s_kinds) / sizeof(s_kinds[0]))};
 
-// the layers that a light lights, in the order of REDDO2D_LAYER_*
+// the layers that a light lights or that a caster shadows, in the order of REDDO2D_LAYER_*
 static const char *const s_layers[] = {"far", "near", "instances", "front"};
 static const StatementWords s_layer_words = {s_layers, (unsigned int)(sizeof(s_layers) / sizeof(s_layers[0]))};
-
-// the layers that a light lights where its line names none: each layer of the game under the text over it
-#define LIGHT_LAYERS_ALL                                                                                               \
-    ((1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR) | (1u << REDDO2D_LAYER_INSTANCES) |                        \
-     (1u << REDDO2D_LAYER_FRONT))
 
 // the tables of words of the keys of a light: the overlaps, then the normal modes
 static const char *const s_overlaps[] = {"additive", "alpha_blend"};
@@ -82,9 +77,7 @@ static const embed_i32 s_square[4][2] = {{REDDO2D_FIXED(-50), REDDO2D_FIXED(-50)
                                          {REDDO2D_FIXED(50), REDDO2D_FIXED(50)},
                                          {REDDO2D_FIXED(-50), REDDO2D_FIXED(50)}};
 
-// The bits of the layers that the word names, the names apart by commas, into `layers`. The answer is REDDO2D_READ,
-// REDDO2D_UNKNOWN for a word of no layer or an empty name, or REDDO2D_TWICE
-static unsigned int light_layers_read(StatementWord word, unsigned int *layers)
+unsigned int game_layers_read(StatementWord word, unsigned int *layers)
 {
     *layers = 0u;
     unsigned int answer = REDDO2D_READ;
@@ -170,9 +163,9 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
     record.text = text;
     answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, s_light_tables, words + 3u, count - 3u, &record)
                                       : answer;
-    light->layers = LIGHT_LAYERS_ALL;
+    light->layers = REDDO2D_LAYERS_ALL;
     answer = ((answer == REDDO2D_READ) && (text[1] != 0u))
-                 ? light_layers_read((StatementWord){read->text + text[0], text[1]}, &light->layers)
+                 ? game_layers_read((StatementWord){read->text + text[0], text[1]}, &light->layers)
                  : answer;
     answer = ((answer == REDDO2D_READ) && (text[3] != 0u))
                  ? statement_name_set(light->sprite, (StatementWord){read->text + text[2], text[3]})

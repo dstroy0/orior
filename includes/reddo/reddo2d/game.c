@@ -69,6 +69,7 @@ unsigned int reddo2d_game_counted(const Reddo2dGameCfg *args)
     room.rules = game_room(counts[GAME_STATEMENTS], REDDO2D_EVENTS);
     room.lights = game_room(counts[GAME_STATEMENT_LIGHT], REDDO2D_LIGHTS);
     room.light_points = game_room(counts[GAME_STATEMENT_LIGHT_POINT], REDDO2D_LIGHTS * REDDO2D_LIGHT_POINTS);
+    room.caster_points = counts[GAME_STATEMENT_CASTER_POINT];
     room.names = room.objects + room.atlases + room.maps + room.sounds + room.lights + 2u;
     *args->counts_out = room;
     return REDDO2D_READ;
@@ -81,9 +82,10 @@ static unsigned long long game_table_bytes(unsigned int count, unsigned long lon
 }
 
 // the bytes of each table of `counts`, in the order that the lay gives them their places
-#define GAME_TABLES 10u
+#define GAME_TABLES 11u
 static void game_tables_measured(const Reddo2dGameCounts *counts, unsigned long long *bytes)
 {
+    bytes[10] = game_table_bytes(counts->caster_points, sizeof(Reddo2dCasterPoint));
     bytes[8] = game_table_bytes(counts->lights, sizeof(Reddo2dLight));
     bytes[9] = game_table_bytes(counts->light_points, sizeof(Reddo2dLightPoint));
     bytes[0] = game_table_bytes(counts->objects, sizeof(Reddo2dObject));
@@ -130,6 +132,7 @@ void reddo2d_game_laid(const Reddo2dGameCfg *args)
     game->sounds = (Reddo2dGameFile *)tables[7];
     game->lights = (Reddo2dLight *)tables[8];
     game->light_points = (Reddo2dLightPoint *)tables[9];
+    game->caster_points = (Reddo2dCasterPoint *)tables[10];
     game->room = *args->counts;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &game->count, .val = 0, .bytes = sizeof(game->count));
 }

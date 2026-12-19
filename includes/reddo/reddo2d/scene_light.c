@@ -5,9 +5,12 @@
 // image scale turns the lamp over on its way: its place from the instance, its direction, its points and its box.
 //
 // The lamps sort once by their light order, the least first. Then the casters come, inside the box that the lamps with
-// shadows reach. A caster box gives the four edges of the box of its mask. A caster sprite gives the edges of the
-// outline of its mask (scene_outline.c). A tile with the flag `shadow` gives each side of its square that no other such
-// tile covers. All places go to the pixels of the window
+// shadows reach. All places go to the pixels of the window.
+//
+// A collider caster gives the four edges of the box of its mask. A sprite renderer caster gives the edges of the
+// outline of its mask (scene_outline.c). A shape editor caster gives the edges of its points. The casting option of
+// each caster sets which edges cast and which shadow their own renderer. A tile with the flag `shadow` gives each side
+// of its square that no other such tile covers
 #include "../../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene_internal.h"
@@ -251,10 +254,20 @@ static void light_ordered(const LightGather *gather)
     }
 }
 
-// The edge from x0, y0 to x1, y1 of the window put at the end of the edges. It casts. It has `self` 1 where its caster
-// has self shadows, and `fills` 1 where its caster draws no renderer. Its shape is the `count` edges from the edge
-// `first`, and a count of 0 names none. An edge past REDDO2D_EDGES counts as refused
-static void light_edge(LightGather *gather, const float ends[4], embed_u32 self, embed_u32 fills, embed_u32 first,
+// The flags of the edges of one caster. `cast` is 1 where its edges cast a shadow, and `self` is 1 where they shadow
+// its own renderer. `fills` is 1 where the caster draws no renderer, and then its shape fills the planes. Last are the
+// bits of the layers that it shadows
+typedef struct
+{
+    embed_u32 cast;
+    embed_u32 self;
+    embed_u32 fills;
+    embed_u32 layers;
+} LightCaster;
+
+// The edge from x0, y0 to x1, y1 of the window put at the end of the edges, with the flags of `caster`. Its shape is
+// the `count` edges from the edge `first`, and a count of 0 names none. An edge past REDDO2D_EDGES counts as refused
+static void light_edge(LightGather *gather, const float ends[4], const LightCaster *caster, embed_u32 first,
                        embed_u32 count)
 {
     if (gather->edges == REDDO2D_EDGES)
@@ -262,8 +275,8 @@ static void light_edge(LightGather *gather, const float ends[4], embed_u32 self,
         gather->refused += 1u;
         return;
     }
-    gather->view->scene->edges[gather->edges] =
-        (CompositorEdge){ends[0], ends[1], ends[2], ends[3], SCENE_CASTER_LAYERS, 1u, self, fills, first, count};
+    gather->view->scene->edges[gather->edges] = (CompositorEdge){
+        ends[0], ends[1], ends[2], ends[3], caster->layers, caster->cast, caster->self, caster->fills, first, count};
     gather->edges += 1u;
 }
 
@@ -286,7 +299,7 @@ static int light_meets(const LightGather *gather, float left, float top, float r
 // The four edges of the box caster at the row `row` of the world, where it meets the reach of the lamps. Each edge has
 // the outside of the box at the right of its way. They go down the left side, across the bottom, up the right side and
 // back on the top
-static void light_box(LightGather *gather, unsigned int row, embed_u32 self, embed_u32 fills)
+static void light_box(LightGather *gather, unsigned int row, const LightCaster *caster)
 {
     const SceneView *const view = gather->view;
     const Reddo2dWorld *const world = view->world;
@@ -308,73 +321,116 @@ static void light_box(LightGather *gather, unsigned int row, embed_u32 self, emb
         const embed_u32 first = gather->edges;
         for (unsigned int side = 0u; side < 4u; side += 1u)
         {
-            light_edge(gather, sides[side], self, fills, first, 4u);
+            light_edge(gather, sides[side], caster, first, 4u);
         }
     }
 }
 
-// The edges of the outline of the sprite caster at the row `row` of the world, where it meets the reach of the lamps.
-// A negative image scale turns the points over about the instance. Where one side alone turns, each edge goes the
-// other way. Thus the outside stays at the right of each edge
-static void light_outline(LightGather *gather, unsigned int row, embed_u32 self, embed_u32 fills)
+// The points of the shape of a caster from the place of its instance. They are the outline of its mask in whole
+// pixels, or the points of the shape editor in 16.16. `count` is the count of the points
+typedef struct
+{
+    const embed_i32 (*outline)[2];
+    const Reddo2dCasterPoint *points;
+    unsigned int count;
+} LightShape;
+
+// The point `at` of `shape` as a place of the window. The first two of `place` are the place of the instance in the
+// window. The last two are the scale of the window across and down, negative where the image scale turns it
+static void light_point(const LightShape *shape, unsigned int at, const float place[4], float point[2])
+{
+    // a point of an outline lies inside its frame, far inside the 24 bits of a float
+    const float local_x = (shape->outline != NULL) ? (float)shape->outline[at][0] : light_float(shape->points[at].x);
+    const float local_y = (shape->outline != NULL) ? (float)shape->outline[at][1] : light_float(shape->points[at].y);
+    point[0] = place[0] + (place[2] * local_x);
+    point[1] = place[1] + (place[3] * local_y);
+}
+
+// The edges of `shape` of the caster at the row `row` of the world, where it meets the reach of the lamps. A negative
+// image scale turns the points over about the instance. Where one side alone turns, each edge goes the other way.
+// Thus the outside stays at the right of each edge, as Unity winds a shape
+static void light_shape(LightGather *gather, unsigned int row, const LightShape *shape, const LightCaster *caster)
 {
     const SceneView *const view = gather->view;
     const Reddo2dWorld *const world = view->world;
-    const embed_i32(*const outline)[2] = view->scene->outline[world->object[row]];
-    const unsigned int count = view->scene->outline_count[world->object[row]];
-    const float across = (world->image_xscale[row] < 0) ? -gather->scale : gather->scale;
-    const float down = (world->image_yscale[row] < 0) ? -gather->scale : gather->scale;
-    const float x =
-        light_window(gather, scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x);
-    const float y =
-        light_window(gather, scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y);
-    float points[REDDO2D_OUTLINE_POINTS][2];
+    const unsigned int count = shape->count;
+    const float place[4] = {
+        light_window(gather, scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x),
+        light_window(gather, scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y),
+        (world->image_xscale[row] < 0) ? -gather->scale : gather->scale,
+        (world->image_yscale[row] < 0) ? -gather->scale : gather->scale};
     float box[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        // a point of an outline lies inside its frame, far inside the 24 bits of a float
-        points[at][0] = x + (across * (float)outline[at][0]);
-        points[at][1] = y + (down * (float)outline[at][1]);
-        box[0] = ((at == 0u) || (points[at][0] < box[0])) ? points[at][0] : box[0];
-        box[1] = ((at == 0u) || (points[at][1] < box[1])) ? points[at][1] : box[1];
-        box[2] = ((at == 0u) || (points[at][0] > box[2])) ? points[at][0] : box[2];
-        box[3] = ((at == 0u) || (points[at][1] > box[3])) ? points[at][1] : box[3];
+        float point[2];
+        light_point(shape, at, place, point);
+        box[0] = ((at == 0u) || (point[0] < box[0])) ? point[0] : box[0];
+        box[1] = ((at == 0u) || (point[1] < box[1])) ? point[1] : box[1];
+        box[2] = ((at == 0u) || (point[0] > box[2])) ? point[0] : box[2];
+        box[3] = ((at == 0u) || (point[1] > box[3])) ? point[1] : box[3];
     }
     if ((count < 3u) || !light_meets(gather, box[0], box[1], box[2], box[3]) || !light_room(gather, count))
     {
         return;
     }
-    const int back = (across < 0.0f) != (down < 0.0f);
+    const int back = (place[2] < 0.0f) != (place[3] < 0.0f);
     const embed_u32 first = gather->edges;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int next = (at + 1u) % count;
-        const unsigned int from = back ? next : at;
-        const unsigned int to = back ? at : next;
-        const float ends[4] = {points[from][0], points[from][1], points[to][0], points[to][1]};
-        light_edge(gather, ends, self, fills, first, count);
+        float from[2];
+        float to[2];
+        light_point(shape, back ? next : at, place, from);
+        light_point(shape, back ? at : next, place, to);
+        const float ends[4] = {from[0], from[1], to[0], to[1]};
+        light_edge(gather, ends, caster, first, count);
     }
 }
 
-// The edges of each caster in the world: the box of a box caster, and the outline of a sprite caster. A caster that
-// draws no sprite has no renderer, and so its shape fills the planes of the shadow in its place
+// The edges of the caster at the row `row` of the world, by the source of its shape, as Unity's Shadow Caster 2D
+// takes it. A shape editor gives the edges of its points, and the box of its mask where it has none. A sprite renderer
+// gives the outline of the mask of its sprite. A collider gives the box of its mask
+static void light_caster(LightGather *gather, unsigned int row, const Reddo2dObject *object, const LightCaster *caster)
+{
+    const Reddo2dScene *const scene = gather->view->scene;
+    const unsigned int named = gather->view->world->object[row];
+    const embed_u32 source = light_code(object->value[REDDO2D_OBJECT_SHADOW_CASTER]);
+    const int shaped = (source == REDDO2D_CASTER_SHAPE_EDITOR) && (object->caster_points != 0u);
+    if (shaped)
+    {
+        const LightShape shape = {NULL, &gather->view->world->game->caster_points[object->caster_first],
+                                  object->caster_points};
+        light_shape(gather, row, &shape, caster);
+    }
+    if (source == REDDO2D_CASTER_SPRITE_RENDERER)
+    {
+        const LightShape shape = {scene->outline[named], NULL, scene->outline_count[named]};
+        light_shape(gather, row, &shape, caster);
+    }
+    if ((source == REDDO2D_CASTER_COLLIDER_2D) || ((source == REDDO2D_CASTER_SHAPE_EDITOR) && !shaped))
+    {
+        light_box(gather, row, caster);
+    }
+}
+
+// The edges of each caster in the world, by its source and its casting option. The edges cast where the option casts,
+// and shadow their own renderer where the option has self shadows. A caster that draws no sprite has no renderer, and
+// so its shape fills the planes of the shadow in its place. A caster whose edges neither cast nor fill gives none
 static void light_casters(LightGather *gather)
 {
     const Reddo2dWorld *const world = gather->view->world;
     for (unsigned int row = 0u; row < world->count; row += 1u)
     {
-        const embed_i32 *const value = world->game->objects[world->object[row]].value;
-        const embed_u32 caster = light_code(value[REDDO2D_OBJECT_SHADOW_CASTER]);
-        const embed_u32 self = (value[REDDO2D_OBJECT_SELF_SHADOWS] != 0) ? 1u : 0u;
-        const embed_u32 fills =
-            (((world->flags[row] & REDDO2D_VISIBLE) == 0u) || (world->sprite[row] == REDDO2D_NONE)) ? 1u : 0u;
-        if (light_alive(world, row) && (caster == REDDO2D_CASTER_BOX))
+        const Reddo2dObject *const object = &world->game->objects[world->object[row]];
+        const embed_u32 casting = light_code(object->value[REDDO2D_OBJECT_CASTING_OPTION]);
+        const LightCaster caster = {
+            ((casting == REDDO2D_CASTING_CAST) || (casting == REDDO2D_CASTING_CAST_AND_SELF)) ? 1u : 0u,
+            ((casting == REDDO2D_CASTING_SELF) || (casting == REDDO2D_CASTING_CAST_AND_SELF)) ? 1u : 0u,
+            (((world->flags[row] & REDDO2D_VISIBLE) == 0u) || (world->sprite[row] == REDDO2D_NONE)) ? 1u : 0u,
+            object->caster_layers};
+        if (light_alive(world, row) && ((caster.cast != 0u) || (caster.fills != 0u)))
         {
-            light_box(gather, row, self, fills);
-        }
-        if (light_alive(world, row) && (caster == REDDO2D_CASTER_SPRITE))
-        {
-            light_outline(gather, row, self, fills);
+            light_caster(gather, row, object, &caster);
         }
     }
 }
@@ -396,6 +452,9 @@ static int light_shadow(const Reddo2dMap *map, embed_i32 column, embed_i32 row, 
         (column >= 0) && (row >= 0) && (column < (embed_i32)map->width) && (row < (embed_i32)map->height);
     return inside && ((map->bits[((unsigned int)row * map->width) + (unsigned int)column] & bit) != 0u);
 }
+
+// the flags of the edges of a tile with the flag `shadow`: they cast onto each layer, and no self shadow or fill
+static const LightCaster s_tile_caster = {1u, 0u, 0u, REDDO2D_LAYERS_ALL};
 
 // Each side of a tile of the room with the flag `shadow` that no other such tile covers, inside the reach of the
 // lamps. A side has the outside of the tile at the right of its way, as the sides of a box caster have
@@ -440,7 +499,7 @@ static void light_tiles(LightGather *gather)
             {
                 if (!covered[at])
                 {
-                    light_edge(gather, sides[at], 0u, 0u, 0u, 0u);
+                    light_edge(gather, sides[at], &s_tile_caster, 0u, 0u);
                 }
             }
         }

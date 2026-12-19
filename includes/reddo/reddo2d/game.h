@@ -68,20 +68,39 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_DYNAMIC_FRICTION 20u
 #define REDDO2D_OBJECT_RESTITUTION 21u
 #define REDDO2D_OBJECT_SLACK 22u
-// The place of the light of the object from the place of an instance, across and down. Then the shape that casts a
-// shadow, a code of REDDO2D_CASTER_*. Last comes a truth: the shape shadows the light that falls on it
+// The place of the light of the object from the place of an instance, across and down. Then the source of the shape
+// that casts a shadow, a code of REDDO2D_CASTER_*. Then the casting option, a code of REDDO2D_CASTING_*. Last comes the
+// alpha cutoff, from 0 to 1. A pixel of the sprite of the caster below it does not keep the shadow off
 #define REDDO2D_OBJECT_LIGHT_X 23u
 #define REDDO2D_OBJECT_LIGHT_Y 24u
 #define REDDO2D_OBJECT_SHADOW_CASTER 25u
-#define REDDO2D_OBJECT_SELF_SHADOWS 26u
+#define REDDO2D_OBJECT_CASTING_OPTION 26u
+#define REDDO2D_OBJECT_ALPHA_CUTOFF 27u
 // the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
-#define REDDO2D_OBJECT_IMAGE_BLEND 27u
-#define REDDO2D_OBJECT_VALUES 28u
+#define REDDO2D_OBJECT_IMAGE_BLEND 28u
+#define REDDO2D_OBJECT_VALUES 29u
 
-// The shapes of an object that cast a shadow: none, the box of the mask, and the outline of the first frame of the mask
+// The sources of the shape of a caster, in the order of Unity's casting sources. None gives no shape. The shape editor
+// gives the points of the `caster_point` lines of the object, else the box of its mask. The sprite renderer gives the
+// outline of the first frame of the mask, and the 2D collider gives the box of the mask
 #define REDDO2D_CASTER_NONE 0u
-#define REDDO2D_CASTER_BOX 1u
-#define REDDO2D_CASTER_SPRITE 2u
+#define REDDO2D_CASTER_SHAPE_EDITOR 1u
+#define REDDO2D_CASTER_SPRITE_RENDERER 2u
+#define REDDO2D_CASTER_COLLIDER_2D 3u
+
+// The casting options of a caster, in the order of Unity's. Self shadow alone casts no shadow, and the sprite takes
+// its own shadow. Cast shadow casts, and the sprite keeps the shadow off. Cast and self shadow casts, and the sprite
+// takes its own shadow. None casts no shadow, and the sprite still keeps the shadow off
+#define REDDO2D_CASTING_SELF 0u
+#define REDDO2D_CASTING_CAST 1u
+#define REDDO2D_CASTING_CAST_AND_SELF 2u
+#define REDDO2D_CASTING_NONE 3u
+
+// the layers of the world each at its bit: the layers that a light lights, or that a caster shadows, where a game
+// names none
+#define REDDO2D_LAYERS_ALL                                                                                             \
+    ((1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR) | (1u << REDDO2D_LAYER_INSTANCES) |                        \
+     (1u << REDDO2D_LAYER_FRONT))
 
 // The kinds of a light, as Unity has them: a global light, a spot, a freeform polygon, and a sprite
 #define REDDO2D_LIGHT_GLOBAL 0u
@@ -242,8 +261,12 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 
 // An object: its chain, its sprite, its mask and its light, empty where none. Then the place of its light in the table
 // of lights and the place of its parent, REDDO2D_NONE where none. Then its values, each its own or its parent's, and a
-// bit for each value that its own line gives. Then the places of its variables in the table of variables, those of its
-// parents first. Last, its line
+// bit for each value that its own line gives.
+//
+// Then come the bits of the layers that its caster shadows, its own or its parent's. Then come the first of the points
+// of its shape in the table of caster points and their count, its own or its parent's.
+//
+// Then the places of its variables in the table of variables, those of its parents first. Last, its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -254,6 +277,9 @@ typedef struct
     unsigned int parent;
     embed_i32 value[REDDO2D_OBJECT_VALUES];
     unsigned int given;
+    unsigned int caster_layers;
+    unsigned int caster_first;
+    unsigned int caster_points;
     unsigned int variables;
     unsigned int variable[REDDO2D_VARIABLES];
     unsigned int line;
@@ -306,6 +332,18 @@ typedef struct
     unsigned int line;
     unsigned int at;
 } Reddo2dLightPoint;
+
+// A point of the shape of a shape caster. The record holds the place of its object and its own place from the place of
+// an instance, in 16.16. Then it holds its line and the place of that line in the text. After the sort of the names,
+// the read reads that line again for its object. Then the points sort by their object, each in the order of the file
+typedef struct
+{
+    unsigned int object;
+    embed_i32 x;
+    embed_i32 y;
+    unsigned int line;
+    unsigned int at;
+} Reddo2dCasterPoint;
 
 // A blend style: the factor of the light that multiplies the color and the factor that adds to it, each in 16.16. Then
 // the channel of the mask, a code of REDDO2D_CHANNEL_*, and 1 where the mask is 1 less its channel
@@ -392,6 +430,7 @@ typedef struct
     unsigned int names;
     unsigned int lights;
     unsigned int light_points;
+    unsigned int caster_points;
 } Reddo2dGameCounts;
 
 // A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
@@ -423,6 +462,7 @@ typedef struct
     Reddo2dNameKey *names;
     Reddo2dLight *lights;
     Reddo2dLightPoint *light_points;
+    Reddo2dCasterPoint *caster_points;
 } Reddo2dGame;
 
 // The room of each table of the `length` bytes at `text` into `counts_out`. The answer is REDDO2D_READ,

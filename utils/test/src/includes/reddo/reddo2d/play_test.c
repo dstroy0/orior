@@ -249,7 +249,7 @@ static int square_outlined(unsigned int object)
 static void svg_outlined_checked(void)
 {
     text_written("game.game", "game play\nview 32 24\natlas s s.atlas\n"
-                              "object hero sprite_index s.hero shadow_caster sprite\n");
+                              "object hero sprite_index s.hero shadow_caster sprite_renderer\n");
     text_written("s.atlas", "s.svg\nsize: 8, 4\nhero\n  bounds: 0, 0, 4, 4\n");
     text_written("s.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"4\">\n"
                           " <rect x=\"0\" y=\"0\" width=\"4\" height=\"4\" fill=\"#808080\"/>\n"
