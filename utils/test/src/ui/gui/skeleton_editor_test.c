@@ -2692,10 +2692,15 @@ static void vertices_checked(Raster *raster, Work *work, const WindowFrame *fram
                   (cursor.line == 13ULL) && (shown_read().shape_slot == 1u) &&
                   (shown_read().shape_type == REDDO2D_ATTACHMENT_PATH) && (shown_read().vertex_picks[0] == 16ULL),
               "a press on a knot of the path selects the path and the knot");
-    cli_check((arm_moved(work, frame, glyphs, 6.0f, 5.0f) == WORK_EDITED) &&
+    cli_check((arm_moved(work, frame, glyphs, 6.0f, 4.0f) == WORK_EDITED) &&
+                  (arm_moved(work, frame, glyphs, 6.0f, 5.0f) == WORK_EDITED) &&
                   view_holds(key, "vertices -8 3 -6 3 -4 3\nvertices 4 5 6 5 8 5\nend\n"),
               "a drag of the knot moves its handles with it");
+    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 13ULL),
+              "the cursor stays on the statement of the path through the drag");
     arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "vertices 4 3 6 3 8 3\n"), "one undo takes back each move of the drag");
     cli_check((arm_pressed(work, frame, glyphs, 8.0f, 3.0f, 0u) == WORK_CURSOR) &&
                   (shown_read().vertex_picks[0] == 32ULL),
               "a press on a handle selects it alone");
@@ -2717,11 +2722,16 @@ static void vertices_checked(Raster *raster, Work *work, const WindowFrame *fram
               "Closed under the tree closes the path");
     cli_check(shown_read().shape_closed == 1u, "Closed is lit while the path closes");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
-                  view_holds(key, "attachment root.line.line path closed true constantSpeed false\n"),
-              "Constant Speed under the tree turns the constant speed of the path off");
+                  view_holds(key, "attachment root.line.line path closed true constantSpeed false\n") &&
+                  view_holds(key, "vertices 4 3 6 3 8 3\nlengths 12 24\nend\n"),
+              "Constant Speed under the tree turns the constant speed of the path off, and the path takes its lengths");
     cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_CURSOR) &&
                   (shown_read().shape_slot == REDDO2D_NONE) && (shown_read().vertex_picks[0] == 0ULL),
               "Escape ends the selection of the path");
+    // the rows of the tree: root, body, square, line, and then the path
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + 4u) == (int)WORK_CURSOR) &&
+                  (shown_read().shape_slot == 1u) && (shown_read().shape_type == REDDO2D_ATTACHMENT_PATH),
+              "a press on the row of the path in the tree selects the path, and its properties show");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 
