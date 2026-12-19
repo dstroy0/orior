@@ -129,6 +129,17 @@ int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)
     // the handle into the key goes back from it, and the handle out of the next key goes on from it
     turned[1] = (args->handle == 0u) ? turned[1] : (slope * turned[0] * span);
     turned[3] = (args->handle == 0u) ? (slope * (turned[2] - 1.0f) * span) : turned[3];
+    if (args->factor > 0.0)
+    {
+        // the other handle takes the factor of this one round its key, inside its step
+        const float factor = (float)args->factor;
+        const float out = turned[0] * factor;
+        const float in = 1.0f + ((turned[2] - 1.0f) * factor);
+        turned[0] = (args->handle == 0u) ? turned[0] : ((out > 1.0f) ? 1.0f : out);
+        turned[1] = (args->handle == 0u) ? turned[1] : (turned[1] * factor);
+        turned[2] = (args->handle == 0u) ? ((in < 0.0f) ? 0.0f : in) : turned[2];
+        turned[3] = (args->handle == 0u) ? (turned[3] * factor) : turned[3];
+    }
     return 1;
 }
 

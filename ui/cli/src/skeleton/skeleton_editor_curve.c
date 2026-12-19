@@ -11,7 +11,9 @@
 //
 // A drag of a handle of a bezier holds its one curve. The handle follows the pointer inside its step, and the key takes
 // a bezier of its own (dopesheet_curve.c). A key outside the selection becomes the selection at the press. The other
-// handle of the same key turns with it, unless the key is separate, and Alt at the press makes the key separate.
+// handle of the same key turns with it, unless the key is separate. Alt at the press makes the key separate, and Alt
+// down again in the drag turns that. Shift changes the length of the handle alone, and Ctrl with Shift changes the
+// length of both handles (skeleton_editor_snap.c).
 //
 // A drag of an edge of the box of the selected keys scales them in time from the other edge.
 //
@@ -41,6 +43,9 @@ typedef struct
 // `origin` is the frame and the value of the handle there. `partner` is the place in the take of the key with the
 // other handle of the same key, REDDO2D_NONE for none. `partner_kept` is that key at the press.
 //
+// `key` is the frame and the value of the key of the handle. Then come whether the key is separate, and whether Alt
+// was down at the last move.
+//
 // A drag of an edge of the box of the selected keys holds `edge`, 0 for the left and 1 for the right, and
 // REDDO2D_NONE for another drag. `ends` are the first and the last frame of the box at the press.
 //
@@ -66,6 +71,9 @@ typedef struct
     float origin[2];
     unsigned int partner;
     Reddo2dDopesheetEntry partner_kept;
+    float key[2];
+    int separated;
+    int separating;
     unsigned int edge;
     float ends[2];
     unsigned int anchor;
@@ -94,13 +102,17 @@ unsigned int skeleton_editor_entry_found(const SkeletonKeysTake *take, unsigned 
     return ((low < take->count) && (take->entries[low].statement == line)) ? low : REDDO2D_NONE;
 }
 
+// the row of the Graph whose curve holds the key `at`, REDDO2D_NONE where none does
+static unsigned int curve_row_found(unsigned int at);
+
 unsigned long long cli_skeleton_graph_keyed(const CliSkeletonEditorCfg *args)
 {
-    const SkeletonEditor *const editor = &g_skeleton_editor;
+    SkeletonEditor *const editor = &g_skeleton_editor;
     if (args->at >= editor->graph_key_count)
     {
         return 0ULL;
     }
+    editor->graph_anchor = curve_row_found(args->at);
     const unsigned int line = editor->graph_keys[args->at].line;
     const float frame = editor->graph_keys[args->at].frame;
     skeleton_editor_line_chosen(line, args->adds);
@@ -220,6 +232,7 @@ int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args)
     }
     const CliSkeletonGraphKey key = editor->graph_keys[args->at];
     const unsigned int value = editor->graph[row].value;
+    editor->graph_anchor = row;
     skeleton_editor_line_chosen(key.line, 0);
     const unsigned int entry = skeleton_editor_keys_taken()
                                    ? skeleton_editor_entry_found(skeleton_editor_keys_take(), key.line)
@@ -240,12 +253,15 @@ int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args)
     drag->partner = beside ? skeleton_editor_entry_found(take, editor->graph_keys[other].line) : REDDO2D_NONE;
     drag->partner_kept = (drag->partner != REDDO2D_NONE) ? take->entries[drag->partner] : drag->kept;
     // Alt at the press separates the two handles of the key of the handle, as in Spine
-    Reddo2dDopesheetEntry *const pivot =
+    const Reddo2dDopesheetEntry *const pivot =
         (args->handle == 0u) ? &drag->kept : ((drag->partner != REDDO2D_NONE) ? &drag->partner_kept : NULL);
-    if ((args->separates != 0) && (pivot != NULL))
-    {
-        pivot->separate = 1u;
-    }
+    drag->separated = (args->separates != 0) || ((pivot != NULL) && (pivot->separate != 0u));
+    drag->separating = args->separates != 0;
+    // the handle out of a key leaves the key, and the handle into the next key leaves that key
+    const CliSkeletonGraphKey *const owner =
+        (beside || (args->handle == 0u)) ? &editor->graph_keys[args->at + args->handle] : &editor->graph_keys[args->at];
+    drag->key[0] = owner->frame;
+    drag->key[1] = owner->value;
     drag->origin[0] = key.handles[2u * args->handle];
     drag->origin[1] = key.handles[(2u * args->handle) + 1u];
     curve_drag_begun(take, args);
@@ -357,9 +373,9 @@ static int curve_values_put(SkeletonKeysTake *take, float rise)
 }
 
 // The take with the handle of the drag at its place of the press, `shift` seconds and `rise` on. The key of the handle
-// and the key of its other handle go back to their records of the press first. 1, or 0 where the key refuses the
-// handle
-static int curve_handle_put(SkeletonKeysTake *take, double shift, float rise)
+// and the key of its other handle go back to their records of the press first. Then the key takes the separate state
+// of the drag. A `factor` not 0 scales the other handle too. 1, or 0 where the key refuses the handle
+static int curve_handle_put(SkeletonKeysTake *take, double shift, float rise, double factor)
 {
     const CurveDrag *const drag = &s_curve_drag;
     const unsigned int entry = drag->curves[0].entry;
@@ -369,60 +385,15 @@ static int curve_handle_put(SkeletonKeysTake *take, double shift, float rise)
     {
         *partner = drag->partner_kept;
     }
+    Reddo2dDopesheetEntry *const pivot = (drag->handle == 0u) ? &take->entries[entry] : partner;
+    if (pivot != NULL)
+    {
+        pivot->separate = drag->separated ? 1u : 0u;
+    }
     return EMBED_CALL(reddo2d_dopesheet.handled, Reddo2dDopesheetCfg, .entries = take->entries,
                       .entries_count = take->count, .entry = entry, .value = drag->curves[0].value,
                       .handle = drag->handle, .seconds = ((double)drag->origin[0] / take->fps) + shift,
-                      .number = (double)(drag->origin[1] + rise), .partner = partner);
-}
-
-// The value of a key of a curve on show outside the selection nearest to `target`, within `reach`, into `found`. A
-// key of the row `row` comes first, as Spine prefers a key of the same curve. 1, or 0 where no key is within reach
-static int curve_key_near(unsigned int row, float target, float reach, float *found)
-{
-    const SkeletonEditor *const editor = &g_skeleton_editor;
-    // the distances of the nearest key of the same curve and of any curve, past `reach` where none is near
-    float same = reach + 1.0f;
-    float any = reach + 1.0f;
-    float same_value = 0.0f;
-    float any_value = 0.0f;
-    for (unsigned int at = 0u; at < editor->graph_rows; at += 1u)
-    {
-        const CliSkeletonGraphRow *const curve = &editor->graph[at];
-        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
-        for (unsigned int key = 0u; shown && (key < curve->keys); key += 1u)
-        {
-            const CliSkeletonGraphKey *const held = &editor->graph_keys[curve->first_key + key];
-            const float apart = (held->value > target) ? (held->value - target) : (target - held->value);
-            const int free = held->selected == 0u;
-            const int nearer_same = free && (at == row) && (apart < same);
-            const int nearer_any = free && (apart < any);
-            same_value = nearer_same ? held->value : same_value;
-            same = nearer_same ? apart : same;
-            any_value = nearer_any ? held->value : any_value;
-            any = nearer_any ? apart : any;
-        }
-    }
-    *found = (same <= reach) ? same_value : any_value;
-    return (same <= reach) || (any <= reach);
-}
-
-// The rise `rise` of a drag of keys with the snaps of Spine, within the values `args->snap` of the pointer. With key
-// snapping, the key of the press takes the value of a key near it. With Snapping, a rise within reach of 0 keeps the
-// values of the press. Shift and Alt flip key snapping for the move. The snap goes to the white line of the Graph
-static float curve_rise_snapped(const CliSkeletonEditorCfg *args, float rise)
-{
-    SkeletonEditor *const editor = &g_skeleton_editor;
-    const CurveDrag *const drag = &s_curve_drag;
-    const int anchored = drag->anchor != REDDO2D_NONE;
-    const float start = drag->anchor_value;
-    const int snapping = editor->graph_snap_off == 0;
-    const int keys = anchored && (snapping != (args->flips != 0));
-    float found = 0.0f;
-    const int near = keys && curve_key_near(drag->anchor_row, start + rise, args->snap, &found);
-    const int kept = snapping && !near && (rise <= args->snap) && (rise >= -args->snap);
-    editor->plot_snapped = near || (kept && anchored);
-    editor->plot_snap = near ? found : start;
-    return near ? (found - start) : (kept ? 0.0f : rise);
+                      .number = (double)(drag->origin[1] + rise), .partner = partner, .factor = factor);
 }
 
 int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
@@ -453,14 +424,27 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
     const unsigned int axes = CLI_SKELETON_GRAPH_AXES & ~g_skeleton_editor.graph_axes_off;
     const int across = handles || ((axes & CLI_SKELETON_GRAPH_LEFT_RIGHT) != 0u);
     const int up = handles || ((axes & CLI_SKELETON_GRAPH_UP_DOWN) != 0u);
-    const double shift = across ? reached : 0.0;
-    const float pulled = up ? (args->y - drag->pressed[1]) : 0.0f;
-    const float rise = handles ? pulled : curve_rise_snapped(args, pulled);
-    if ((shift == drag->shift) && (rise == drag->rise))
+    // Shift holds a handle to its line through its key, and Ctrl with Shift scales the other handle too
+    float pointer[2] = {args->x, args->y};
+    const double factor =
+        handles ? skeleton_editor_handle_reached(drag->key, drag->origin, drag->pressed, args->lengths != 0u, pointer)
+                : 0.0;
+    // Alt down again in the drag turns the separate state of the key
+    const int turned = handles && (args->separates != 0) && !drag->separating;
+    drag->separated = turned ? !drag->separated : drag->separated;
+    drag->separating = args->separates != 0;
+    const double held = (double)(pointer[0] - drag->pressed[0]) / take->fps;
+    const double shift = handles ? held : (across ? reached : 0.0);
+    const float pulled = up ? (pointer[1] - drag->pressed[1]) : 0.0f;
+    const float rise = handles ? pulled
+                               : skeleton_editor_rise_snapped(args, pulled, drag->anchor_row, drag->anchor_value,
+                                                              drag->anchor != REDDO2D_NONE);
+    if ((shift == drag->shift) && (rise == drag->rise) && !turned)
     {
         return 0;
     }
-    const int put = handles ? curve_handle_put(take, shift, rise) : curve_values_put(take, rise);
+    const int put = handles ? curve_handle_put(take, shift, rise, (args->lengths > 1u) ? factor : 0.0)
+                            : curve_values_put(take, rise);
     const int written = put && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, handles ? 0.0 : shift,
                                                             drag->written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     drag->shift = written ? shift : drag->shift;

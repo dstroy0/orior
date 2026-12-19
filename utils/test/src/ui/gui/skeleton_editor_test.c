@@ -641,6 +641,29 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     view_input(key, &undo);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check((key_pressed(work, frame, glyphs, handles, out_x, out_y, 0u, 1u) == (int)WORK_TAKEN) &&
+                  (moved_to(work, frame, glyphs, out_x + 20, out_y - 20, MOD_SHIFT) == WORK_EDITED) &&
+                  (shown_read().graph_keys[first].handles[0] > 0.52f) &&
+                  near(shown_read().graph_keys[first].handles[1], 0.0f),
+              "Shift holds the handle on its line through its key, and changes its length alone");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check((key_pressed(work, frame, glyphs, handles, out_x, out_y, 0u, 1u) == (int)WORK_TAKEN) &&
+                  (moved_to(work, frame, glyphs, out_x, out_y - 20, 0u) == WORK_EDITED) &&
+                  !view_holds(key, " separate\n") &&
+                  (moved_to(work, frame, glyphs, out_x, out_y - 20, MOD_ALT) == WORK_EDITED) &&
+                  view_holds(key, " separate\n"),
+              "Alt down in the drag of a handle makes its key separate");
+    cli_check((moved_to(work, frame, glyphs, out_x, out_y - 22, MOD_ALT) == WORK_EDITED) &&
+                  view_holds(key, " separate\n") &&
+                  (moved_to(work, frame, glyphs, out_x, out_y - 22, 0u) != WORK_EDITED) &&
+                  (moved_to(work, frame, glyphs, out_x, out_y - 22, MOD_ALT) == WORK_EDITED) &&
+                  !view_holds(key, " separate\n"),
+              "Alt held stays, and Alt down again in the drag ends the separate key");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     cli_check(undone(work, frame, glyphs, key), "a second undo takes back the bezier of the time");
     (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u);
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
@@ -1280,6 +1303,15 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
               "a press on the dot of the curve hides it");
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_DOTS + 1u);
     cli_check(shown_read().graph[2].shown == 1u, "a press on the dot of the bone shows its curves");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = shown_read().graph[2].first_key);
+    cli_check(plot_key_selected(0u) && !plot_key_selected(1u) &&
+                  (EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                              .name = "Mod+A") == (int)WORK_TAKEN) &&
+                  plot_key_selected(0u) && plot_key_selected(1u),
+              "Ctrl+A in the Graph selects each key of the curve of the last press");
+    // a press with Ctrl takes the first key out, and the last key stays as the selection
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = shown_read().graph[2].first_key, .adds = 1);
+    cli_check(!plot_key_selected(0u) && plot_key_selected(1u), "a press with Ctrl takes a key out after Ctrl+A");
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING);
     shown = shown_read();
     cli_check(near(shown.plot[0], 1.4f) && near(shown.plot[1], 179.4f) && near(shown.plot[2], 1.2f),

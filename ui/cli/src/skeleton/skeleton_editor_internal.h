@@ -46,7 +46,8 @@
 //
 // Then comes the line of the cursor at the last read of the rows, from 1. The whole name of the record that the rows
 // show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Lock of Spine keeps that
-// name, and `graph_locked` is 1 while it holds. The filters follow: the bits that their mask leaves out, whether they
+// name, and `graph_locked` is 1 while it holds. `graph_anchor` is the row of the curve of the last press on a key
+// or a handle of the Graph. The filters follow: the bits that their mask leaves out, whether they
 // are on, and whether their menu is open (skeleton_editor_filter.c).
 //
 // Then come the curves whose dot is on, each as the whole name of its record and its mark, and their count. A mark
@@ -112,6 +113,7 @@ typedef struct
     char graph_record[REDDO2D_CHAIN_BYTES];
     int graph_each;
     int graph_locked;
+    unsigned int graph_anchor;
     unsigned int graph_filter_out;
     int graph_filtering;
     int graph_filter_open;
@@ -304,6 +306,16 @@ void skeleton_editor_graph_selected(void);
 // The rows of the Graph read again from the text of the view on show. None where the Graph is not on show or no
 // animation is active (skeleton_editor_graph.c)
 void skeleton_editor_graph_read(void);
+// The rise `rise` of a drag of keys with the snaps of Spine, within the values `args->snap` of the pointer. `row` is
+// the row of the key of the press, `start` its value at the press, and `anchored` 1 where a key holds the press.
+// Shift and Alt flip key snapping for the move. The snap goes to the white line of the Graph (skeleton_editor_snap.c)
+float skeleton_editor_rise_snapped(const CliSkeletonEditorCfg *args, float rise, unsigned int row, float start,
+                                   int anchored);
+// The share of its length at the press that a handle takes from the pointer. Where `lengths` is 1, the pointer moves
+// onto the line of the handle through `key`. `origin` is the handle and `pressed` the pointer, each at the press. 1
+// where `lengths` is 0 (skeleton_editor_snap.c)
+double skeleton_editor_handle_reached(const float *key, const float *origin, const float *pressed, int lengths,
+                                      float *pointer);
 // the mask of the filters of the Graph, the bits of CLI_SKELETON_FILTER_* (skeleton_editor_filter.c)
 unsigned int skeleton_editor_filter_mask(void);
 // 1 where the filters of the Graph show the curve `value` of the row of a timeline `sheet` (skeleton_editor_filter.c)

@@ -423,7 +423,8 @@ static void skeletonview_released(const WorkCfg *args)
     EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .key = NULL);
 }
 
-// Delete and Backspace delete the selected keys of the Dopesheet, and Ctrl+A selects its keys. The other keys that edit
+// Delete and Backspace delete the selected keys of the Dopesheet. Ctrl+A selects the keys of the Dopesheet, or of the
+// Graph where it is on show. The other keys that edit
 // a text do nothing, with the text under the view kept as it is. Escape stays over the view, and each other key
 // passes on
 static unsigned int skeletonview_key(const WorkCfg *args)
@@ -438,7 +439,16 @@ static unsigned int skeletonview_key(const WorkCfg *args)
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+A", .cap = 16ULL}))
     {
-        EMBED_CALL(cli_skeleton_sheet.all, CliSkeletonEditorCfg, .key = NULL);
+        CliSkeletonEditorShown shown;
+        EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+        if (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
+        {
+            EMBED_CALL(cli_skeleton_rows.all, CliSkeletonEditorCfg, .key = NULL);
+        }
+        else
+        {
+            EMBED_CALL(cli_skeleton_sheet.all, CliSkeletonEditorCfg, .key = NULL);
+        }
         return WORK_TAKEN;
     }
     static const char *const s_edits[6] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab", "Escape"};

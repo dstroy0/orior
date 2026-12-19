@@ -422,6 +422,7 @@ struct CliSkeletonEditorCfg
     int separates;
     float snap;
     int flips;
+    unsigned int lengths;
 };
 
 typedef struct
@@ -559,6 +560,9 @@ void cli_skeleton_rows_refreshed(const CliSkeletonEditorCfg *args);
 // Select of Spine: the line from 1 of the statement of the first record on show in the Graph, for the cursor of the
 // text. 0 where no record is on show
 unsigned long long cli_skeleton_rows_selected(const CliSkeletonEditorCfg *args);
+// Ctrl+A in the Graph: the selection takes each key of the curve of the last press on a key or a handle. Where the
+// selection holds each of them, or no curve on show has a press, the selection takes each key on show
+void cli_skeleton_rows_all(const CliSkeletonEditorCfg *args);
 // the bits of the filter `at` of CLI_SKELETON_FILTER_*, Filter and Reset of the menu after them with none
 unsigned int cli_skeleton_filter_bits(const CliSkeletonEditorCfg *args);
 // the menu of the filters of the Graph opened, or closed where it is open
@@ -694,12 +698,14 @@ typedef struct
     void (*locked)(const CliSkeletonEditorCfg *args);
     void (*refreshed)(const CliSkeletonEditorCfg *args);
     unsigned long long (*selected)(const CliSkeletonEditorCfg *args);
+    void (*all)(const CliSkeletonEditorCfg *args);
 } CliSkeletonRowsNs;
-EMBED_TABLE_LAYOUT(CliSkeletonRowsNs, locked, refreshed, selected);
+EMBED_TABLE_LAYOUT(CliSkeletonRowsNs, locked, refreshed, selected, all);
 EMBED_TABLE_STORAGE CliSkeletonRowsNs cli_skeleton_rows EMBED_UNUSED = {
     .locked = cli_skeleton_rows_locked,
     .refreshed = cli_skeleton_rows_refreshed,
     .selected = cli_skeleton_rows_selected,
+    .all = cli_skeleton_rows_all,
 };
 
 // the filters of the Graph and their menu

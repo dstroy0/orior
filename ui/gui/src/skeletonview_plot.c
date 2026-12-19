@@ -178,9 +178,12 @@ unsigned int skeletonview_plot_moved(const SkeletonviewCtx *args)
     // a reach and a height of a few hundred pixels are far inside a float
     const float snap = shown->plot[3] * (float)((side / 2) + 1) / (float)height;
     const unsigned int both = MOD_SHIFT | MOD_ALT;
-    const int written =
-        EMBED_CALL(cli_skeleton_graph.moved, CliSkeletonEditorCfg, .x = place.frame, .y = place.value,
-                   .free = (work->mods & MOD_SHIFT) != 0u, .snap = snap, .flips = (work->mods & both) == both);
+    const int shift = (work->mods & MOD_SHIFT) != 0u;
+    // Shift holds the length of a handle alone, and Ctrl with Shift the lengths of both handles of its key
+    const unsigned int lengths = shift ? (((work->mods & MOD_CONTROL) != 0u) ? 2u : 1u) : 0u;
+    const int written = EMBED_CALL(cli_skeleton_graph.moved, CliSkeletonEditorCfg, .x = place.frame, .y = place.value,
+                                   .free = shift, .snap = snap, .flips = (work->mods & both) == both,
+                                   .separates = (work->mods & MOD_ALT) != 0u, .lengths = lengths);
     // the window takes the view anew after a move of a box. Thus it draws the box again
     return written ? WORK_EDITED : (shown->plot_boxing ? WORK_CURSOR : WORK_PASSED);
 }

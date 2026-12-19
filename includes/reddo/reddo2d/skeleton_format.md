@@ -412,6 +412,8 @@ A press on a key of the plot selects it and shows its frame. With Ctrl the press
 takes it out. The Graph and the Dopesheet share one selection. A drag in empty room of the plot draws a box, and the box
 selects each key of a curve on show that it holds. With Ctrl the box adds its keys to the selection.
 
+Ctrl+A selects each key of the curve of the last press on a key or a handle. A second Ctrl+A selects each key on show.
+
 A drag of a selected key in the plot moves each selected key by whole frames, and with Shift by the move of the pointer.
 Each curve on show of a selected key adds the rise of the pointer to its value (`dopesheet.h`). The value of a color or
 of an alpha stays from 0 to 1. One undo takes back a whole drag.
@@ -478,7 +480,9 @@ the same.
 
 The two handles of a key stay in one line, as Spine links them. A drag of one handle turns the other handle of the same
 key with it, and the other handle keeps its place in its step. A key that is `separate` leaves its other handle where
-it is. Alt at the press on a handle makes its key `separate` first.
+it is. Alt at the press on a handle makes its key `separate` first, and Alt down again in the drag turns that.
+Shift holds the handle on its line through its key, and changes its length alone. Ctrl with Shift changes the
+length of the other handle of the same key by the same share.
 
 The curve buttons Linear, Stepped and Bezier stand in a strip at the foot of the Graph. A press on one gives each
 selected key that curve of its own, as one step of undo. Bezier gives the handles of a line, a third and two thirds
