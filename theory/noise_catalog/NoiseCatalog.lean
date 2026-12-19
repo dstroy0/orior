@@ -4,3 +4,12 @@ import NoiseCatalog.Catalog
 import NoiseCatalog.Floor
 import NoiseCatalog.Shapes
 import NoiseCatalog.Scales
+import NoiseCatalog.Lattice
+import NoiseCatalog.Formula
+import NoiseCatalog.Integrated
+import NoiseCatalog.Formulas.Term
+import NoiseCatalog.Formulas.Scales
+import NoiseCatalog.Formulas.Points
+import NoiseCatalog.Arto
+import NoiseCatalog.Efficacy
+import NoiseCatalog.Hypotheses

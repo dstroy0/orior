@@ -554,6 +554,71 @@ static void test_points(void)
                "one impulse at column 20, 5,000 less its nearer neighbor 104");
 }
 
+// The rows of Formulas/Term.lean and Formulas/Points.lean, on the C. Each lattice here is one of the Lean's, and each
+// value here equals the value that the Lean's `decide` reaches on it. The model of each formula and the C thus agree
+// on each row
+static void test_formula_rows(void)
+{
+    const unsigned int place = platform_place_g_program_owner;
+    unsigned short two[4] = {10u, 20u, 12u, 22u};
+    NoiseField two_field = {.samples = two, .frames = 2u, .rows = 1u, .columns = 2u};
+    unsigned short page[2] = {0u, 0u};
+    NoiseTerm page_term = {.shape = NOISE_SHAPE_PAGE, .values = page};
+    long long lowest = 0LL;
+    const int page_read =
+        noise_page_read(&two_field, 0u, page, place) && noise_term_lowest(&two_field, &page_term, &lowest);
+    test_check(page_read && (page[0] == 11u) && (page[1] == 21u) && (lowest == -1LL),
+               "Term.lean's twoFrames: the mean image 11 and 21, and a least rest of -1");
+    page[0] = (unsigned short)(page[0] + (unsigned short)lowest);
+    page[1] = (unsigned short)(page[1] + (unsigned short)lowest);
+    const unsigned short two_rest[4] = {0u, 0u, 2u, 2u};
+    test_check(noise_term_stripped(&two_field, &page_term) && test_samples_are(two, two_rest, 4u),
+               "Term.lean's twoFrames: the term 10 and 20 leaves 0, 0, 2 and 2");
+
+    unsigned short bands[4] = {3u, 5u, 9u, 11u};
+    NoiseField bands_field = {.samples = bands, .frames = 1u, .rows = 2u, .columns = 2u};
+    unsigned short row_values[2] = {0u, 0u};
+    unsigned short column_values[2] = {0u, 0u};
+    NoiseTerm row_term = {.shape = NOISE_SHAPE_DEPTH, .axis = NOISE_AXIS_ROW, .values = row_values};
+    NoiseTerm column_term = {.shape = NOISE_SHAPE_DEPTH, .axis = NOISE_AXIS_COLUMN, .values = column_values};
+    long long row_lowest = 0LL;
+    long long column_lowest = 0LL;
+    const int depths = noise_depth_read(&bands_field, NOISE_AXIS_ROW, 0u, row_values, place) &&
+                       noise_depth_read(&bands_field, NOISE_AXIS_COLUMN, 0u, column_values, place) &&
+                       noise_term_lowest(&bands_field, &row_term, &row_lowest) &&
+                       noise_term_lowest(&bands_field, &column_term, &column_lowest);
+    test_check(depths && (row_values[0] == 4u) && (row_values[1] == 10u) && (row_lowest == -1LL) &&
+                   (column_values[0] == 6u) && (column_values[1] == 8u) && (column_lowest == -3LL),
+               "Term.lean's bands: rows 4 and 10 with a least rest of -1, columns 6 and 8 with -3");
+
+    unsigned short one[1] = {2u};
+    NoiseField one_field = {.samples = one, .frames = 1u, .rows = 1u, .columns = 1u};
+    unsigned short five[1] = {5u};
+    NoiseTerm scalar_term = {.shape = NOISE_SHAPE_SCALAR, .values = five};
+    const int wrapped = noise_term_stripped(&one_field, &scalar_term) && (one[0] == 65533u);
+    test_check(wrapped && noise_term_restored(&one_field, &scalar_term) && (one[0] == 2u),
+               "Term.lean's wrap: 2 less 5 is 65,533, and the restore gives 2 back");
+
+    unsigned short clipped[3] = {0u, 7u, 9u};
+    NoiseField clip_field = {.samples = clipped, .frames = 1u, .rows = 1u, .columns = 3u};
+    NoisePoint points[4];
+    unsigned long long count = 0ULL;
+    const int clips = noise_clips_read(&clip_field, 65535u, points, 4ULL, &count);
+    test_check(clips && (count == 1ULL) && (points[0].frame == 0u) && (points[0].row == 0u) &&
+                   (points[0].column == 0u) && (points[0].value == 65529u),
+               "Points.lean's clippedRow: one point at column 0 of value 65,529");
+    NoiseTerm clip_term = {.shape = NOISE_SHAPE_COORDINATE, .points = points, .point_count = 1ULL};
+    const unsigned short clip_rest[3] = {7u, 7u, 9u};
+    test_check(noise_term_stripped(&clip_field, &clip_term) && test_samples_are(clipped, clip_rest, 3u),
+               "Points.lean's clippedRow: the strip leaves the prediction 7 at the clip");
+
+    unsigned short spike[5] = {10u, 10u, 10u, 10u, 90u};
+    NoiseField spike_field = {.samples = spike, .frames = 1u, .rows = 1u, .columns = 5u};
+    const int impulses = noise_impulses_read(&spike_field, points, 4ULL, &count, place);
+    test_check(impulses && (count == 1ULL) && (points[0].column == 4u) && (points[0].value == 80u),
+               "Points.lean's spike: a fence of 0, and one point of 80 at column 4");
+}
+
 int program_main(int argc, char **argv)
 {
     if (!platform_open(PLATFORM_POOL_BYTES_LEAST))
@@ -575,5 +640,6 @@ int program_main(int argc, char **argv)
     test_scales();
     test_sites();
     test_points();
+    test_formula_rows();
     return (s_test.failed == 0u) ? 0 : 1;
 }
