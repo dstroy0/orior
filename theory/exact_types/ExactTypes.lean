@@ -6,4 +6,5 @@ import ExactTypes.Product
 import ExactTypes.Karatsuba
 import ExactTypes.Multiply
 import ExactTypes.Fermat
+import ExactTypes.Fourier
 import ExactTypes.Hypotheses

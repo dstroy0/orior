@@ -6,13 +6,15 @@ import ExactTypes.Product
 import ExactTypes.Karatsuba
 import ExactTypes.Multiply
 import ExactTypes.Fermat
+import ExactTypes.Fourier
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
-`Multiply.lean` and `Fermat.lean` holds under its hypotheses. This file gives witnesses: values where all the
-hypotheses of a theorem hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
+`Multiply.lean`, `Fermat.lean` and `Fourier.lean` holds under its hypotheses. This file gives witnesses: values where
+all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no value meets its
+hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -21,7 +23,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 namespace ExactTypes.Hypotheses
 
 open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba ExactTypes.Multiply
-  ExactTypes.Fermat
+  ExactTypes.Fermat ExactTypes.Fourier
 
 /-! ## The population count -/
 
@@ -257,5 +259,35 @@ limb is one. -/
 theorem fold_witness :
     [1#32, 2#32, 0#32, 0#32].length = 2 * 1 + 2 ∧
       value [1#32, 2#32, 0#32, 0#32] < 2 ^ (32 * 1) * 2 ^ (32 * 1) := by decide
+
+
+/-! ## The Fourier transform -/
+
+/-- `total_single` takes one term that is not 0. The term 5 at 1, below 3, meets it. -/
+theorem single_witness : 1 < 3 ∧ ∀ k, k < 3 → k ≠ 1 → (fun k => if k = 1 then (5 : Int) else 0) k = 0 :=
+  ⟨by decide, fun k _ h => by simp [h]⟩
+
+/-- `total_pairs` takes a power of 2 that is -1. `orthogonal` takes a depth of 1 or more and a root with
+`r * 2 ^ d = 2 * n`. At 1 limb, `2 ^ 32` is -1, and the root 16 at a depth of 2 meets them. -/
+theorem root_witness : Same 1 (pw (32 * 1)) (-1) ∧ 1 ≤ 2 ∧ 16 * 2 ^ 2 = 2 * (32 * 1) :=
+  ⟨same_pow_n 1, by decide, by decide⟩
+
+/-- `odd_part` takes a number above 0 and at or below its bound. 6 meets it. -/
+theorem odd_witness : 0 < 6 ∧ 6 ≤ 6 := by decide
+
+/-- `rev_top`, `rev_rev`, `reorder_spec` and `reorder_all` take an index below `2 ^ d`. `rev_shift`, `rev_block` and
+`reverseLoop_eq` take a count of bits at or below the depth. The index 3 and 1 bit at a depth of 2 meet them. -/
+theorem rev_witness : 3 < 2 ^ (1 + 1) ∧ 3 < 2 ^ 2 ∧ 1 ≤ 2 ∧ 1 < 2 ∧ 2 ≤ 2 ^ 2 := by decide
+
+/-- `butterfly_spec`, `steps_spec`, `blocks_spec`, `stage_step`, `stages_spec` and `fourier_spec` take elements of
+the ring and two places that differ. They also take a root with `rootBits * 2 ^ (depth - 1) = 2 * n * q + n`. The
+element 5 at 1 limb, the root 16 at a depth of 2 and a `q` of 0 meet them. `stages_spec` gives the transforms at
+stage 0 that `stage_step` takes. -/
+theorem fourier_witness :
+    (∀ _ : Nat, InRing 1 [5#32, 0#32]) ∧ (0 : Nat) ≠ 1 ∧ 16 * 2 ^ (2 - 1) = 2 * (32 * 1) * 0 + 32 * 1 ∧ 0 < 2 ∧
+      Spectrum 1 16 2 (num (fun _ => [5#32, 0#32])) (stages 1 16 (2 ^ 2) (reorder 2 (fun _ => [5#32, 0#32]) (2 ^ 2)) 0)
+        0 :=
+  ⟨fun _ => ring_witness.2.1, by decide, by decide, by decide,
+    (stages_spec 1 16 2 0 (Nat.le_refl 1) (by decide) _ (fun _ => ring_witness.2.1) 0 (by decide)).2⟩
 
 end ExactTypes.Hypotheses
