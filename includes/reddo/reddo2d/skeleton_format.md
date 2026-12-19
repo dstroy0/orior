@@ -443,6 +443,14 @@ The Graph shows the record of the cursor of the text, or each bone where the cur
 records on show while the cursor moves. Refresh shows the records of the cursor again, and the lock stays. Select puts
 the cursor on the statement of the first record on show.
 
+The filter button of the Graph opens a menu of the filters of Spine. The first four are Rotate, Translate, Scale and
+Shear, each with its X and its Y. The others are Current tool, RGBA, RGB, Alpha, Attach, Deform, Event, Draw order, IK,
+Transform, Path and Physics.
+
+A press on a filter shows its curves alone, and Ctrl or Shift adds the filter or takes it away. Current tool shows the
+bone transform of the tool of the main toolbar. Reset puts back each filter. Filter in the menu, or a right press on
+the button, turns the filters on or off. The button shows red while a filter leaves curves out.
+
 The Favor slider of the Graph moves the selected keys, and each drag is one step of undo. Its middle keeps the values
 of the keys, and a place past an end goes further. Its modes are those of Spine:
 

@@ -146,6 +146,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_strip_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_filter_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
@@ -161,6 +162,11 @@ static int skeletonview_hit(const WorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    // the open menu of the filters stands over each other part
+    if (EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
+    {
+        return 1;
+    }
     // a press on the tree is on the row under it, or past the last row where none is
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
     {
@@ -175,7 +181,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[14] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[15] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -188,8 +194,9 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.handling, GUI_SKELETONVIEW_HANDLE_WORDS, GUI_SKELETONVIEW_HANDLING},
                    {laid.storing, GUI_SKELETONVIEW_STORE_WORDS, GUI_SKELETONVIEW_STORING},
                    {laid.favoring, 3u, GUI_SKELETONVIEW_FAVORING},
-                   {laid.locking, 3u, GUI_SKELETONVIEW_LOCKING}};
-    for (unsigned int part = 0u; part < 14u; part += 1u)
+                   {laid.locking, 3u, GUI_SKELETONVIEW_LOCKING},
+                   {&laid.filtering, 1u, GUI_SKELETONVIEW_FILTERING}};
+    for (unsigned int part = 0u; part < 15u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -243,6 +250,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    const unsigned int filtered = EMBED_CALL(skeletonview_filter_press, SkeletonviewCtx, .work = args);
+    if (filtered != WORK_PASSED)
+    {
+        return filtered;
+    }
     if ((args->index >= GUI_SKELETONVIEW_WORD) && (args->index < GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS))
     {
         const unsigned int word = args->index - GUI_SKELETONVIEW_WORD;
@@ -388,10 +400,15 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
                : WORK_TAKEN;
 }
 
-// A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. Elsewhere
-// the view passes it
+// A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
+// filter button it turns the filters on or off. Elsewhere the view passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
+    if (args->index == GUI_SKELETONVIEW_FILTERING)
+    {
+        EMBED_CALL(cli_skeleton_filter.turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);

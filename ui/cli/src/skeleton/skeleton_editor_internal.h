@@ -46,7 +46,8 @@
 //
 // Then comes the line of the cursor at the last read of the rows, from 1. The whole name of the record that the rows
 // show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Lock of Spine keeps that
-// name, and `graph_locked` is 1 while it holds.
+// name, and `graph_locked` is 1 while it holds. The filters follow: the bits that their mask leaves out, whether they
+// are on, and whether their menu is open (skeleton_editor_filter.c).
 //
 // Then come the curves whose dot is on, each as the whole name of its record and its mark, and their count. A mark
 // is the timeline and the place of the curve in one number. Then come the box of the plot and whether Auto is on
@@ -111,6 +112,9 @@ typedef struct
     char graph_record[REDDO2D_CHAIN_BYTES];
     int graph_each;
     int graph_locked;
+    unsigned int graph_filter_out;
+    int graph_filtering;
+    int graph_filter_open;
     char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[CLI_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;
@@ -300,6 +304,11 @@ void skeleton_editor_graph_selected(void);
 // The rows of the Graph read again from the text of the view on show. None where the Graph is not on show or no
 // animation is active (skeleton_editor_graph.c)
 void skeleton_editor_graph_read(void);
+// the mask of the filters of the Graph, the bits of CLI_SKELETON_FILTER_* (skeleton_editor_filter.c)
+unsigned int skeleton_editor_filter_mask(void);
+// 1 where the filters of the Graph show the curve `value` of the row of a timeline `sheet` (skeleton_editor_filter.c)
+int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *sheet,
+                                  unsigned int value);
 // The dot of the curve row `row` set where `set` is 1, and else cleared. A set past the room of the dots leaves it
 // clear (skeleton_editor_graph.c)
 void skeleton_editor_graph_dot_put(const CliSkeletonGraphRow *row, int set);

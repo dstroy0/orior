@@ -7,23 +7,7 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
-#include "../../../includes/window/icons.h"
 #include "preview.h"
-
-// a word on the hover's ground where it is `lit`, and in the text color. Else in the second text color on no ground
-EMBED_INLINE void skeletonview_word_draw(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    const Palette *const palette = work->palette;
-    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
-    if (args->lit != 0ULL)
-    {
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
-    }
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = args->rect, .x = args->rect.x + pad,
-               .text = args->text, .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text),
-               .color = (args->lit != 0ULL) ? palette->text : palette->text_2);
-}
 
 // The key button `rect` of the state `at`, CLI_SKELETON_EDITOR_KEY_*: a square of half its side in its middle. It is
 // green for no key, red for a key, and yellow for a change that no key holds. A button with no lit bone stands in the
@@ -144,32 +128,6 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
             .y1 =
                 EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = bone->y1, .start = laid->box.y),
             .color = lit ? palette->signal : palette->link, .clip = laid->viewport);
-    }
-}
-
-// The icon `text` drawn in the middle of the control `rect`, on the hover's ground where it is `lit`
-EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    const Palette *const palette = work->palette;
-    if (args->lit != 0ULL)
-    {
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
-    }
-    // an icon's side is far inside an int and stays positive at any scale
-    const unsigned int icon = (unsigned int)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work,
-                                                       .pixels = (int)GUI_SKELETONVIEW_ICON);
-    const RasterMask *const mask_bits =
-        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = args->text,
-                                           .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
-                              : NULL;
-    if (mask_bits != NULL)
-    {
-        // the icon's side is far inside what an int represents
-        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
-                   .x = args->rect.x + ((args->rect.width - (int)icon) / 2),
-                   .y = args->rect.y + ((args->rect.height - (int)icon) / 2),
-                   .color = (args->lit != 0ULL) ? palette->text : palette->text_2, .clip = work->rect);
     }
 }
 
@@ -399,4 +357,8 @@ void skeletonview_drawn(const WorkCfg *args)
                    .lit = lit);
     }
     EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
+    if (graph)
+    {
+        EMBED_CALL(skeletonview_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    }
 }

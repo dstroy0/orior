@@ -139,6 +139,33 @@ typedef struct
 #define CLI_SKELETON_FAVOR_STORE 9u
 #define CLI_SKELETON_FAVOR_MODES 10u
 
+// The filters of the Graph, in the order of their words in the menu of Spine. Translate, Scale and Shear each hold
+// their X and their Y. Current tool holds the bone transform of the tool of the main toolbar. ALL holds each filter
+#define CLI_SKELETON_FILTER_ROTATE 0u
+#define CLI_SKELETON_FILTER_TRANSLATE 1u
+#define CLI_SKELETON_FILTER_TRANSLATE_X 2u
+#define CLI_SKELETON_FILTER_TRANSLATE_Y 3u
+#define CLI_SKELETON_FILTER_SCALE 4u
+#define CLI_SKELETON_FILTER_SCALE_X 5u
+#define CLI_SKELETON_FILTER_SCALE_Y 6u
+#define CLI_SKELETON_FILTER_SHEAR 7u
+#define CLI_SKELETON_FILTER_SHEAR_X 8u
+#define CLI_SKELETON_FILTER_SHEAR_Y 9u
+#define CLI_SKELETON_FILTER_TOOL 10u
+#define CLI_SKELETON_FILTER_RGBA 11u
+#define CLI_SKELETON_FILTER_RGB 12u
+#define CLI_SKELETON_FILTER_ALPHA 13u
+#define CLI_SKELETON_FILTER_ATTACH 14u
+#define CLI_SKELETON_FILTER_DEFORM 15u
+#define CLI_SKELETON_FILTER_EVENT 16u
+#define CLI_SKELETON_FILTER_DRAWORDER 17u
+#define CLI_SKELETON_FILTER_IK 18u
+#define CLI_SKELETON_FILTER_TRANSFORM 19u
+#define CLI_SKELETON_FILTER_PATH 20u
+#define CLI_SKELETON_FILTER_PHYSICS 21u
+#define CLI_SKELETON_FILTERS 22u
+#define CLI_SKELETON_FILTER_ALL ((1u << CLI_SKELETON_FILTERS) - 1u)
+
 // A row of the Graph: its kind, one of REDDO2D_DOPESHEET_*, where a row of a timeline is one curve. Then 1 where its
 // dot is on, else 0. Then the line of the statement of its record, or of the first key of its curve, from 1.
 //
@@ -231,7 +258,10 @@ typedef struct
 // The handle mode of Spine comes next, 0 for Value and 1 for Shape (dopesheet.h). Then come the points of the
 // curves in the store of the Graph, and whether Store holds them. The Favor slider comes last: its mode,
 // CLI_SKELETON_FAVOR_*, and its place, -1 at its left end and 1 at its right end. Then comes whether a drag holds it.
-// Last comes whether Lock of Spine holds the records of the Graph
+// Then comes whether Lock of Spine holds the records of the Graph.
+//
+// The filters of the Graph end the record. First come the bits of CLI_SKELETON_FILTER_* in the mask. Then come
+// whether the filters are on and whether their menu is open
 typedef struct
 {
     const char *key;
@@ -280,6 +310,9 @@ typedef struct
     float graph_favor;
     int graph_favoring;
     int graph_locked;
+    unsigned int graph_filter;
+    int graph_filtering;
+    int graph_filter_open;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -523,6 +556,18 @@ void cli_skeleton_rows_refreshed(const CliSkeletonEditorCfg *args);
 // Select of Spine: the line from 1 of the statement of the first record on show in the Graph, for the cursor of the
 // text. 0 where no record is on show
 unsigned long long cli_skeleton_rows_selected(const CliSkeletonEditorCfg *args);
+// the bits of the filter `at` of CLI_SKELETON_FILTER_*, Filter and Reset of the menu after them with none
+unsigned int cli_skeleton_filter_bits(const CliSkeletonEditorCfg *args);
+// the menu of the filters of the Graph opened, or closed where it is open
+void cli_skeleton_filter_opened(const CliSkeletonEditorCfg *args);
+// the menu of the filters of the Graph closed
+void cli_skeleton_filter_closed(const CliSkeletonEditorCfg *args);
+// The filter `at` picked alone, or turned in the mask where `adds` is 1, as Ctrl or Shift does. The filters go on
+void cli_skeleton_filter_picked(const CliSkeletonEditorCfg *args);
+// the filters of the Graph turned on or off
+void cli_skeleton_filter_turned(const CliSkeletonEditorCfg *args);
+// Reset of Spine: each filter in the mask
+void cli_skeleton_filter_reset(const CliSkeletonEditorCfg *args);
 // The plot zoomed by `rows` turns of the wheel round the frame `x` and the value `y`, both axes by the same amount. A
 // turn down zooms out
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
@@ -650,6 +695,26 @@ EMBED_TABLE_STORAGE CliSkeletonRowsNs cli_skeleton_rows EMBED_UNUSED = {
     .locked = cli_skeleton_rows_locked,
     .refreshed = cli_skeleton_rows_refreshed,
     .selected = cli_skeleton_rows_selected,
+};
+
+// the filters of the Graph and their menu
+typedef struct
+{
+    unsigned int (*bits)(const CliSkeletonEditorCfg *args);
+    void (*opened)(const CliSkeletonEditorCfg *args);
+    void (*closed)(const CliSkeletonEditorCfg *args);
+    void (*picked)(const CliSkeletonEditorCfg *args);
+    void (*turned)(const CliSkeletonEditorCfg *args);
+    void (*reset)(const CliSkeletonEditorCfg *args);
+} CliSkeletonFilterNs;
+EMBED_TABLE_LAYOUT(CliSkeletonFilterNs, bits, opened, closed, picked, turned, reset);
+EMBED_TABLE_STORAGE CliSkeletonFilterNs cli_skeleton_filter EMBED_UNUSED = {
+    .bits = cli_skeleton_filter_bits,
+    .opened = cli_skeleton_filter_opened,
+    .closed = cli_skeleton_filter_closed,
+    .picked = cli_skeleton_filter_picked,
+    .turned = cli_skeleton_filter_turned,
+    .reset = cli_skeleton_filter_reset,
 };
 
 #endif

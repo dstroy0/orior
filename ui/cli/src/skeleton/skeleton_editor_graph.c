@@ -281,7 +281,10 @@ static unsigned int graph_rows_put(const GraphCurve *curve, const Reddo2dDopeshe
             curve->out};
         for (unsigned int value = 0u; value < curves; value += 1u)
         {
-            graph_curve_put(&put, value, curves);
+            if (skeleton_editor_filter_passed(curve->skeleton, sheet, value))
+            {
+                graph_curve_put(&put, value, curves);
+            }
         }
     }
     return records;

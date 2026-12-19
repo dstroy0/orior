@@ -95,6 +95,7 @@ const IconShape icons_shapes[] = {
     {"debug", {"M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z", "M6.7 5.9v4.2L10.1 8z", NULL}, NULL, 0u, 0},
     {"down", {"M4 6l4 4 4-4", NULL, NULL}, NULL, 0u, 0},
     {"eye", {s_logo_strokes, NULL, NULL}, NULL, 0u, 0, s_logo_box, s_logo_iris},
+    {"filter", {"M2.2 3h11.6L9.4 8.4v4.4l-2.8 1.4V8.4z", NULL, NULL}, NULL, 0u, 0},
     {"first", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M3 3h2v10H3zM13 3v10L5.6 8z"},
     {"folder",
      {"M2 4.6A1.6 1.6 0 0 1 3.6 3h2.8l1.6 1.6h4.4A1.6 1.6 0 0 1 14 6.2v5.2a1.6 1.6 0 0 1-1.6 1.6H3.6A1.6 1.6 0 0 1 2 "

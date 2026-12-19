@@ -10,6 +10,7 @@
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
+#include "../../../includes/window/icons.h"
 #include "../../cli/src/skeleton/skeleton_editor.h"
 
 _Static_assert(GUI_SKELETONVIEW_CONTROLS == CLI_SKELETON_EDITOR_CONTROLS,
@@ -48,6 +49,7 @@ extern const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS
 extern const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS];
 extern const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS];
 extern const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS];
+extern const char *const gui_skeletonview_filter_words[GUI_SKELETONVIEW_FILTER_WORDS];
 extern const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
@@ -96,6 +98,9 @@ typedef struct
     Rect storing[GUI_SKELETONVIEW_STORE_WORDS];
     Rect favoring[3];
     Rect locking[3];
+    Rect filtering;
+    Rect menu;
+    Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -179,6 +184,47 @@ EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
     return (int)arith_ceil_f32(wide) + (2 * pad);
 }
 
+// a word on the hover's ground where it is `lit`, and in the text color. Else in the second text color on no ground
+EMBED_INLINE void skeletonview_word_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    if (args->lit != 0ULL)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
+    }
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = args->rect, .x = args->rect.x + pad,
+               .text = args->text, .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text),
+               .color = (args->lit != 0ULL) ? palette->text : palette->text_2);
+}
+
+// The icon `text` drawn in the middle of the control `rect`, on the hover's ground where it is `lit`
+EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    if (args->lit != 0ULL)
+    {
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
+    }
+    // an icon's side is far inside an int and stays positive at any scale
+    const unsigned int icon = (unsigned int)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work,
+                                                       .pixels = (int)GUI_SKELETONVIEW_ICON);
+    const RasterMask *const mask_bits =
+        (work->icons != NULL) ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = args->text,
+                                           .size = icon, .stroke = ICON_STROKE * (float)icon / ICON_UNITS)
+                              : NULL;
+    if (mask_bits != NULL)
+    {
+        // the icon's side is far inside what an int represents
+        EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = mask_bits,
+                   .x = args->rect.x + ((args->rect.width - (int)icon) / 2),
+                   .y = args->rect.y + ((args->rect.height - (int)icon) / 2),
+                   .color = (args->lit != 0ULL) ? palette->text : palette->text_2, .clip = work->rect);
+    }
+}
+
 // the cursor of the text of the view `key` put on the line `line`, from 1
 EMBED_INLINE void skeletonview_cursor_put(const SkeletonviewCtx *args)
 {
@@ -237,6 +283,16 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args);
 // The press of `work` on a button of the strip of the Graph given to the editor. A press on another part gives
 // WORK_PASSED (skeletonview_buttons.c)
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args);
+// The filter button laid before the lock, and the menu of the filters over the viewport while it is open. The lock
+// moves after the button (skeletonview_filter.c)
+void skeletonview_filter_laid(const SkeletonviewCtx *args);
+// 1 where `work` is on the open menu of the filters, with its part put (skeletonview_filter.c)
+int skeletonview_filter_hit(const SkeletonviewCtx *args);
+// The press of `work` on the filter button or on its menu. A press elsewhere closes the menu and gives WORK_PASSED
+// (skeletonview_filter.c)
+unsigned int skeletonview_filter_press(const SkeletonviewCtx *args);
+// the filter button drawn, and the menu of the filters over the rest where it is open (skeletonview_filter.c)
+void skeletonview_filter_draw(const SkeletonviewCtx *args);
 // The place of the pointer of `work` on the Favor slider of `laid`, -1 at its left end and 1 at its right end. A
 // place past an end goes past -1 or 1 (skeletonview_buttons.c)
 float skeletonview_favor_place(const SkeletonviewCtx *args);

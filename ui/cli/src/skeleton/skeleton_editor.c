@@ -219,7 +219,10 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .graph_favor_mode = skeleton_editor_favor_mode(),
         .graph_favor = skeleton_editor_favor_place(),
         .graph_favoring = skeleton_editor_favor_held(),
-        .graph_locked = g_skeleton_editor.graph_locked};
+        .graph_locked = g_skeleton_editor.graph_locked,
+        .graph_filter = skeleton_editor_filter_mask(),
+        .graph_filtering = g_skeleton_editor.graph_filtering,
+        .graph_filter_open = g_skeleton_editor.graph_filter_open};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)
