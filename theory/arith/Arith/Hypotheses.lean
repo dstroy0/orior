@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.LogFamily
+import Arith.PowBound
 
 /-!
 # arith, the tests of the hypotheses
@@ -11,7 +11,7 @@ import Arith.LogFamily
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
 `Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
-`Absolute.lean`, `ExpBound.lean`, `LogBound.lean` and `LogFamily.lean` holds under its hypotheses.
+`Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean` and `PowBound.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -857,6 +857,23 @@ theorem log2_witness :
       (0 : ℝ) < 1 ∧ |(1 : ℝ) * 1 - 1| ≤ 1 / 2 ^ 55 ∧ (0 : ℝ) ≤ 0 ∧ (0 : ℝ) < 1 ∧
       |(0 : ℝ) - 0 * 1| ≤ 1 / 2 ^ 48 * (0 * 1) ∧ |(0 : ℝ) - 0 * 1| ≤ |(0 : ℝ) * 1| * (1 / 2 ^ 53) ∧
       (0 : ℝ) ≤ 1 / 2 ^ 60 ∧ |(0 : ℝ) - (((0 : ℤ) : ℝ) + 0)| ≤ |((0 : ℤ) : ℝ) + 0| * (1 / 2 ^ 53) + 0 := by
+  obtain ⟨f, -, v, b⟩ := one_facts
+  rw [v]
+  refine ⟨b, f, by decide, ?_⟩
+  norm_num
+
+/-! ## The power -/
+
+/-- The bits of 1, as the base and as the power, meet the hypotheses of `pow_bound`. `P = l = y = T = t = s = 0`,
+`η = 0` and `r = 1` meet those of `pow_product`, `pow_step` and `pow_combine`. -/
+theorem pow_witness :
+    one < 2 ^ 64 ∧ binary64.finite one = true ∧ 0 < binary64.value one ∧
+      (-707 : ℝ) ≤ (binary64.value one : ℝ) * Real.log (binary64.value one : ℝ) ∧
+      (binary64.value one : ℝ) * Real.log (binary64.value one : ℝ) ≤ 708 ∧
+      |(0 : ℝ) - 0| ≤ 1 / 2 ^ 48 * |(0 : ℝ)| ∧ |(0 : ℝ) * 0| ≤ 708 ∧ (0 : ℝ) ≤ 1 / 2 ^ 60 ∧
+      |(0 : ℝ) * 0 - 0 * 0| ≤ 1 / 2 ^ 48 * |(0 : ℝ) * 0| ∧ (-707 : ℝ) ≤ 0 * 0 ∧
+      |(0 : ℝ) - 0 * 0| ≤ |(0 : ℝ) * 0| * (1 / 2 ^ 53) + 0 ∧ |(0 : ℝ)| ≤ 708 ∧
+      |(0 : ℝ) - 0| ≤ 104 / 100 / 2 ^ 48 * |(0 : ℝ)| + 0 ∧ |(1 : ℝ) - Real.exp 0| ≤ 1 / 2 ^ 49 * Real.exp 0 := by
   obtain ⟨f, -, v, b⟩ := one_facts
   rw [v]
   refine ⟨b, f, by decide, ?_⟩
