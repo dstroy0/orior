@@ -51,6 +51,11 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
     const int animate = args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE;
     const int button = animate ? high : 0;
     int x = laid->bar.x + pad;
+    // the Pose tool stands first, apart from the tools by a word's padding more, as in the toolbar of Spine
+    const int posing =
+        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_pose);
+    laid->posing = (Rect){x, laid->bar.y + gap, posing, high};
+    x += posing + gap + (2 * pad);
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
     {
         const int width =

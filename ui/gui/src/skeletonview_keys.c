@@ -10,6 +10,7 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     (void)args;
     CliSkeletonEditorShown shown;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    EMBED_CALL(cli_skeleton_bones.cleared, CliSkeletonEditorCfg, .key = NULL);
     // the statement of an animation selects no record
     const int animated =
         (shown.mode == CLI_SKELETON_EDITOR_ANIMATE) && (shown.span != NULL) && (shown.span->line != 0u);

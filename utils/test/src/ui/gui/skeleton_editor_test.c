@@ -20,7 +20,7 @@
 // Animate shows the animation of the square at its frames, and the controls of the playback move the frame on show or
 // play it. The Dopesheet shows the keys of the animation, and a press on a key selects it. A drag of a key moves or
 // copies it, and a double press or Delete deletes it. In animate mode a drag of a bone is a change that no key holds.
-// K, Auto Key and the key buttons key it.
+// K, Auto Key and the key buttons key it. The Pose tool turns a bone, or a chain of selected bones, to the pointer.
 //
 // The tab Graph shows the curves of the bone of the cursor in a plot, and keeps the selection of the Dopesheet. A text
 // that the read refuses shows its refusal
@@ -230,18 +230,27 @@ static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     cli_check(view_holds(key, "bone root length 4\n"), "one undo takes back the whole drag");
 }
 
-// The main toolbar: Rotate and Local lit, then a press on Translate and one on World. The first word starts a pad in
-// from the left of the view
+// The main toolbar: Pose first, a pad in from the left of the view, as Spine puts it. Then Rotate and Local lit, then
+// a press on Translate and one on World
 static void toolbar_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
                             const Palette *palette)
 {
     const Rect rect = frame->editor;
     const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_BAR;
-    const int rotate_x = rect.x + GUI_SKELETONVIEW_PAD + 1;
+    const int pose_x = rect.x + GUI_SKELETONVIEW_PAD + 1;
     const int word_y = bar_y + GUI_SKELETONVIEW_GAP + 1;
-    cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = rotate_x,
-                         .y = word_y) == GUI_SKELETONVIEW_WORD,
-              "the first word of the toolbar is Rotate");
+    int rotate_x = pose_x;
+    // the walk along the row stops at the first pixel of Rotate
+    while ((rotate_x < rect.x + rect.width) &&
+           (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = rotate_x,
+                       .y = word_y) != GUI_SKELETONVIEW_WORD))
+    {
+        rotate_x += 1;
+    }
+    cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = pose_x,
+                          .y = word_y) == GUI_SKELETONVIEW_POSING) &&
+                  (rotate_x < rect.x + rect.width),
+              "the first word of the toolbar is Pose, and Rotate follows it");
     drawn(raster, work, frame, glyphs, palette);
     cli_check(pixel_at(raster, rotate_x, word_y) == palette->hover, "Rotate stands on the hover's ground");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
@@ -2441,6 +2450,157 @@ static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     adjust_checked(work, frame, glyphs, key, box);
 }
 
+// An arm of two bones on the square. The root runs three units across from the middle. The hand stands three units
+// across and two down from it, and runs three units across. Their statements are the lines 6 and 7, from 1. The
+// animation wave keys the turn of the root at 0
+static const char s_arm[] = "skeleton arm\n"
+                            "x -8\n"
+                            "y -8\n"
+                            "size 16 16\n"
+                            "fps 2\n"
+                            "bone root length 3\n"
+                            "bone root.hand x 3 y 2 length 3\n"
+                            "slot root.body attachment square\n"
+                            "skin default\n"
+                            "attachment root.body.square region\n"
+                            "rect -4 -4 8 8 color ff0000ff\n"
+                            "end\n"
+                            "end\n"
+                            "animation wave\n"
+                            "time 0\n"
+                            "root.rotate(deg 0)\n"
+                            "end\n";
+
+// the pixel of the place `units` of the pose across the box `box`, at the zoom of 8
+static int arm_pixel(Rect box, float units)
+{
+    // a place of the arm is a few units, a few dozen pixels
+    return box.x + 64 + (int)(units * 8.0f);
+}
+
+// the pixel of the place `units` of the pose down the box `box`, at the zoom of 8
+static int arm_row(Rect box, float units)
+{
+    // a place of the arm is a few units, a few dozen pixels
+    return box.y + 64 + (int)(units * 8.0f);
+}
+
+// The box of the frame in the viewport. In animate mode the Dopesheet takes its height at the foot, and the box stands
+// in the middle of the rest
+static Rect arm_box(const WindowFrame *frame)
+{
+    const Rect rect = frame->editor;
+    const int sheet = (shown_read().mode == CLI_SKELETON_EDITOR_ANIMATE) ? GUI_SKELETONVIEW_SHEET_HEIGHT : 0;
+    const int width = rect.width - GUI_SKELETONVIEW_TREE;
+    const int height = rect.height - GUI_SKELETONVIEW_BAR - sheet;
+    return (Rect){rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
+}
+
+// the press of the viewport at the place x, y of the pose, with the keys `mods`
+static unsigned int arm_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, float x, float y,
+                                unsigned int mods)
+{
+    const Rect box = arm_box(frame);
+    // the answer of a press is a small count
+    return (unsigned int)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                                    .index = GUI_SKELETONVIEW_VIEWPORT, .x = arm_pixel(box, x), .y = arm_row(box, y),
+                                    .mods = mods);
+}
+
+// the move of the pointer to the place x, y of the pose
+static unsigned int arm_moved(Work *work, const WindowFrame *frame, Glyphs *glyphs, float x, float y)
+{
+    const Rect box = arm_box(frame);
+    return moved_to(work, frame, glyphs, arm_pixel(box, x), arm_row(box, y), 0u);
+}
+
+// the bits of the selected bones in the first word, or 0 where the selection is empty
+static unsigned long long arm_picks(void)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    return (shown.bone_picks != NULL) ? shown.bone_picks[0] : 0ULL;
+}
+
+// one undo in the view `key`, after the release of the press
+static void arm_undone(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+}
+
+// The Pose tool of Spine on the arm. A drag of the hand alone turns the hand to point at the pointer. A Ctrl press on
+// the root adds it to the selection. A drag of the hand then turns both bones until the tip reaches the pointer, and
+// one undo takes back both statements. A press at the origin of the hand moves it.
+//
+// A press in empty space ends the selection, and a drag there draws a box that selects each bone whose origin it
+// holds. In animate mode with Auto Key, the drag of the chain keys both bones
+static void pose_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    file_written("skel/arm.skeleton", s_arm);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/arm.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/arm.skeleton", s_arm, 1ULL);
+    (void)editor_stepped(key, "skel/arm.skeleton");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_TOOLS);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_POSING) == (int)WORK_TAKEN) &&
+                  (shown_read().tool == CLI_SKELETON_TOOL_POSE),
+              "a press on Pose picks the Pose tool");
+    Position cursor = {0ULL, 0ULL};
+    cli_check((arm_pressed(work, frame, glyphs, 4.5f, 2.0f, 0u) == WORK_CURSOR) &&
+                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 6ULL) && (arm_picks() == 2ULL),
+              "a press on the hand selects it alone and puts the cursor on its statement");
+    cli_check((arm_moved(work, frame, glyphs, 3.0f, 6.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 3\nbone root.hand x 3 y 2 length 3 rotation 90\n"),
+              "a drag of the hand turns it alone to point at the pointer");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "bone root length 3\nbone root.hand x 3 y 2 length 3\n"), "one undo takes back the turn");
+    cli_check((arm_pressed(work, frame, glyphs, 1.5f, 0.0f, MOD_CONTROL) == WORK_CURSOR) && (arm_picks() == 3ULL),
+              "a Ctrl press on the root adds it to the selection");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((arm_pressed(work, frame, glyphs, 4.5f, 2.0f, 0u) == WORK_CURSOR) && (arm_picks() == 3ULL),
+              "a press on a selected bone keeps the selection");
+    cli_check((arm_moved(work, frame, glyphs, 0.0f, 5.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 3 rotation ") &&
+                  view_holds(key, "bone root.hand x 3 y 2 length 3 rotation "),
+              "a drag of the hand turns the root and the hand");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "bone root length 3\nbone root.hand x 3 y 2 length 3\n"),
+              "one undo takes back the turns of both bones");
+    cli_check((arm_pressed(work, frame, glyphs, 3.0f, 2.0f, 0u) == WORK_CURSOR) &&
+                  (arm_moved(work, frame, glyphs, 4.0f, 2.0f) == WORK_EDITED) &&
+                  view_holds(key, "bone root.hand x 4 y 2 length 3\n"),
+              "a drag from the origin of the hand moves it");
+    arm_undone(work, frame, glyphs, key);
+    cli_check((arm_pressed(work, frame, glyphs, -6.0f, 6.0f, 0u) == WORK_CURSOR) && (arm_picks() == 0ULL),
+              "a press in empty space ends the selection");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)arm_pressed(work, frame, glyphs, -1.0f, -1.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, 4.0f, 3.0f);
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check(shown_read().bone_boxing &&
+                  (pixel_at(raster, arm_pixel(box, 1.5f), arm_row(box, -1.0f)) == palette->link),
+              "a drag in empty space draws a box");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(!shown_read().bone_boxing && (arm_picks() == 3ULL), "the box selects each bone whose origin it holds");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE + 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO);
+    cli_check((arm_pressed(work, frame, glyphs, 4.5f, 2.0f, 0u) == WORK_CURSOR) && (arm_picks() == 3ULL),
+              "Animate keeps the selection");
+    cli_check((arm_moved(work, frame, glyphs, 0.0f, 5.0f) == WORK_EDITED) && view_holds(key, "root.rotate(deg ") &&
+                  view_holds(key, "root.hand.rotate(deg "),
+              "in animate mode, Auto Key keys the turn of each bone of the chain");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
 // next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
 // on the row of the animation makes it active again
@@ -2578,6 +2738,7 @@ int program_main(int word_count, char **words)
             EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &work),
         "a key that edits a text does nothing, and another key passes on");
     animate_checked(&raster, &work, &frame, &glyphs, palette, key);
+    pose_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];
     const char *const bad = view_opened("skel/bad.skeleton", bad_text);

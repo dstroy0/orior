@@ -88,10 +88,11 @@ static const unsigned int s_filter_curve[FILTER_TIMELINES][2] = {
 static const unsigned int s_filter_mix[4] = {FILTER_BIT(IK), FILTER_BIT(TRANSFORM), FILTER_BIT(PATH),
                                              FILTER_BIT(PHYSICS)};
 
-// the bits of the bone transform of each tool, in the order of REDDO2D_TOOL_*
-static const unsigned int s_filter_tool[4] = {FILTER_BIT(ROTATE), FILTER_BIT(TRANSLATE_X) | FILTER_BIT(TRANSLATE_Y),
-                                              FILTER_BIT(SCALE_X) | FILTER_BIT(SCALE_Y),
-                                              FILTER_BIT(SHEAR_X) | FILTER_BIT(SHEAR_Y)};
+// The bits of the bone transform of each tool, in the order of REDDO2D_TOOL_*, then the Pose tool. The Pose tool turns
+// and translates
+static const unsigned int s_filter_tool[CLI_SKELETON_TOOL_POSE + 1u] = {
+    FILTER_BIT(ROTATE), FILTER_BIT(TRANSLATE_X) | FILTER_BIT(TRANSLATE_Y), FILTER_BIT(SCALE_X) | FILTER_BIT(SCALE_Y),
+    FILTER_BIT(SHEAR_X) | FILTER_BIT(SHEAR_Y), FILTER_BIT(ROTATE) | FILTER_BIT(TRANSLATE_X) | FILTER_BIT(TRANSLATE_Y)};
 
 unsigned int skeleton_editor_filter_mask(unsigned int foot)
 {
@@ -117,8 +118,9 @@ int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2d
     const unsigned int bit =
         (timeline == REDDO2D_TIMELINE_MIX) ? mix : s_filter_curve[timeline][(unsigned int)(value != 0u)];
     const unsigned int mask = skeleton_editor_filter_mask(foot);
-    // a tool is less than 4, and the mask keeps it inside the table
-    const unsigned int tool = ((mask & FILTER_BIT(TOOL)) != 0u) ? s_filter_tool[editor->tool & 3u] : 0u;
+    // a tool past the table takes the bits of the Pose tool
+    const unsigned int picked = (editor->tool < CLI_SKELETON_TOOL_POSE) ? editor->tool : CLI_SKELETON_TOOL_POSE;
+    const unsigned int tool = ((mask & FILTER_BIT(TOOL)) != 0u) ? s_filter_tool[picked] : 0u;
     return !editor->filtering[foot & 1u] || (bit == 0u) || ((bit & (mask | tool)) != 0u);
 }
 

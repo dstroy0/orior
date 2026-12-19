@@ -250,7 +250,10 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .preferences_held = g_skeleton_editor.preferences_held,
         .preferences_grip = {g_skeleton_editor.preferences_grip[0], g_skeleton_editor.preferences_grip[1]},
         .sheet_boxes = &g_skeleton_editor.sheet_boxes[0][0],
-        .sheet_box_count = g_skeleton_editor.sheet_box_count};
+        .sheet_box_count = g_skeleton_editor.sheet_box_count,
+        .bone_picks = skeleton_editor_picks_held() ? editor->bone_picks : NULL,
+        .bone_boxing = editor->bone_boxing,
+        .bone_box = {editor->bone_box[0], editor->bone_box[1], editor->bone_box[2], editor->bone_box[3]}};
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }

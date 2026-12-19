@@ -33,6 +33,9 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->bar, .color = palette->surface);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){laid->bar.x, laid->bar.y, laid->bar.width, 1}, .color = palette->line);
+    // a pick is 1 or 0
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->posing,
+               .text = gui_skeletonview_pose, .lit = (unsigned long long)(args->shown->tool == CLI_SKELETON_TOOL_POSE));
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
     {
         const int picked = (at == args->shown->tool) || (at == GUI_SKELETONVIEW_TOOLS + args->shown->axes);
@@ -68,15 +71,8 @@ EMBED_INLINE void skeletonview_modes_draw(const SkeletonviewCtx *args)
     }
 }
 
-// the place `place` of the pose in the pixels of the viewport, `start` the edge of the box
-EMBED_INLINE int skeletonview_placed(const SkeletonviewCtx *args)
-{
-    // a place near the frame at its zoom is a few thousand pixels, far inside an int
-    return args->start + (int)arith_round_f32(args->place * args->laid->units);
-}
-
 // The viewport drawn: its ground, then the frame on show in its box, then each bone over it. The bone whose statement
-// holds the cursor of the text is lit. A refusal shows in place of the frame
+// holds the cursor of the text is lit, and so is each selected bone. A refusal shows in place of the frame
 EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -116,7 +112,9 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     {
         const Reddo2dBakeBone *const bone = &shown->bones[at];
         // the line of the cursor is the line of a statement, from 1, and 0 for none
-        const int lit = (unsigned long long)head->bone_lines[at] == args->lit;
+        const int picked =
+            (shown->bone_picks != NULL) && (((shown->bone_picks[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
+        const int lit = ((unsigned long long)head->bone_lines[at] == args->lit) || picked;
         EMBED_CALL(
             raster_color_x_0.line, RasterColorX0Cfg, .raster = work->raster,
             .x0 =
@@ -407,6 +405,7 @@ void skeletonview_drawn(const WorkCfg *args)
         EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown.key, .cursor = &cursor) ? (cursor.line + 1ULL)
                                                                                                  : 0ULL;
     EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
+    EMBED_CALL(skeletonview_bones_box_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_bar_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_sheet_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

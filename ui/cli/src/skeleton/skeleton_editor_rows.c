@@ -4,8 +4,8 @@
 // on the view on show at the foot. Unlocked, the Graph shows the record of the cursor of the text, or each bone where
 // the cursor is on no record. The Dopesheet shows the record of its selection (skeleton_editor_sheet_rows.c).
 //
-// Lock keeps the records on show while the cursor moves. Refresh shows the records of the cursor again, and the lock stays.
-// Select puts the cursor on the statement of the first record on show.
+// Lock keeps the records on show while the cursor moves. Refresh shows the records of the cursor again, and the lock
+// stays. Select puts the cursor on the statement of the first record on show.
 //
 // Ctrl+A selects each key of the curve of the last press on a key or a handle. Where the selection holds each of them,
 // or no curve on show has a press, it selects each key on show

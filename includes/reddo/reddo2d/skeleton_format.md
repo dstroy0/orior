@@ -367,8 +367,20 @@ zoom that fits, 8 at most. The editor draws each bone over the frame, as a line 
 gives the place of each bone in each frame (`bake.h`). The bone whose statement holds the cursor is lit. A press on a
 bone puts the cursor on its statement.
 
-The main toolbar of Spine stands at the foot: the tools Rotate, Translate, Scale and Shear, then the axes Local, Parent
-and World. A press on a word picks it, and the word of each pick is lit.
+The main toolbar of Spine stands at the foot. It holds the Pose tool, the tools Rotate, Translate, Scale and Shear,
+then the axes Local, Parent and World. A press on a word picks it, and the word of each pick is lit.
+
+A press on a bone outside the selection selects that bone alone, and a press on a selected bone keeps the selection.
+A Ctrl press puts the bone into the selection or out of it, and moves no bone. Each selected bone is lit. A move of
+the cursor to another statement ends the selection.
+
+The Pose tool of Spine turns and moves bones with no change of tool. A press at the origin of a bone moves that bone
+alone. A press on the rest of a bone turns it to point at the pointer. With selected bones above it, the drag turns
+each of them and the bone, until the tip of the bone reaches the pointer (`edit.h`). A bone outside the selection
+keeps its turn.
+
+With the Pose tool, a press in empty space ends the selection, and a drag there draws a box. At the release, the
+selection takes each bone whose origin lies in the box. With Ctrl, the box adds to the selection.
 
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups

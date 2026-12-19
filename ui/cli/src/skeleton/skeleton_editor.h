@@ -412,6 +412,9 @@ typedef struct
     const float *sheet_boxes;
     unsigned int sheet_box_count;
     CliSkeletonPreviewShown preview;
+    const unsigned long long *bone_picks;
+    int bone_boxing;
+    float bone_box[4];
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -499,6 +502,13 @@ void cli_skeleton_sheet_setting_turned(const CliSkeletonEditorCfg *args);
 int cli_skeleton_sheet_edged(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
+// The Pose tool of Spine, after Rotate, Translate, Scale and Shear of edit.h. It keys the timelines of the tools that
+// its drag changes, and has no key button of its own
+#define CLI_SKELETON_TOOL_POSE REDDO2D_TOOLS
+// the words of the bits of the selected bones, one bit for each bone in the order of the skeleton
+#define CLI_SKELETON_PICK_WORDS (REDDO2D_BONES / 64u)
+_Static_assert((REDDO2D_BONES % 64u) == 0u, "skeleton_editor.h: the bits of the selected bones fill whole words");
+
 // the tool `tool` and the axes `axes` picked
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args);
 // The line of the statement of the bone nearest the place `x`, `y`, from 1. 0 where no bone is inside `grip` units of
@@ -946,6 +956,33 @@ EMBED_TABLE_STORAGE CliSkeletonPreferencesNs cli_skeleton_preferences EMBED_UNUS
     .turned = cli_skeleton_preferences_turned,
     .held = cli_skeleton_preferences_held,
     .placed = cli_skeleton_preferences_placed,
+};
+
+// The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as
+// Ctrl gives, the bone goes into the selection or out of it. Else a bone outside the selection becomes the whole
+// selection, and a selected bone keeps the selection
+void cli_skeleton_bones_picked(const CliSkeletonEditorCfg *args);
+// the selection of the bones ended
+void cli_skeleton_bones_cleared(const CliSkeletonEditorCfg *args);
+// A box of the bones begun at `x`, `y` in the units of the pose. Where `adds` is 1, the bones in the box join the
+// selection at the release. Else they become the whole selection
+void cli_skeleton_bones_boxed(const CliSkeletonEditorCfg *args);
+// the far corner of the box of the bones moved to `x`, `y`. 1, or 0 with no box
+int cli_skeleton_bones_swept(const CliSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*picked)(const CliSkeletonEditorCfg *args);
+    void (*cleared)(const CliSkeletonEditorCfg *args);
+    void (*boxed)(const CliSkeletonEditorCfg *args);
+    int (*swept)(const CliSkeletonEditorCfg *args);
+} CliSkeletonBonesNs;
+EMBED_TABLE_LAYOUT(CliSkeletonBonesNs, picked, cleared, boxed, swept);
+EMBED_TABLE_STORAGE CliSkeletonBonesNs cli_skeleton_bones EMBED_UNUSED = {
+    .picked = cli_skeleton_bones_picked,
+    .cleared = cli_skeleton_bones_cleared,
+    .boxed = cli_skeleton_bones_boxed,
+    .swept = cli_skeleton_bones_swept,
 };
 
 // The floating Preview opened or closed. A close ends its pose bake, and the tracks keep their animations

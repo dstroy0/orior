@@ -20,12 +20,13 @@
 // the bytes of a statement of a bone that a drag writes at most
 #define SKELETON_DRAG_LINE_BYTES 1024u
 
-// The drag that a press began: whether one holds, the line of the statement of its bone from 0, and the place of the
-// bone. Then whether a write of it went to the view, and the place of the press in the units of the pose. Last comes
-// the drag of the edit
+// The drag that a press began: whether one holds, and whether it is a drag of the Pose tool on a chain. Then come the
+// line of the statement of its bone from 0, and the place of the bone. Then come whether a write of it went to the
+// view, and the place of the press in the units of the pose. Last comes the drag of the edit
 typedef struct
 {
     int held;
+    int chained;
     unsigned long long line;
     unsigned int bone;
     int written;
@@ -36,15 +37,18 @@ typedef struct
 
 static SkeletonDrag s_skeleton_drag;
 
-// The read of a press: the place of the press in the units of the pose. Then the line of the statement of the bone,
-// from 0, the place of the bone, and whether the drag began
+// The read of a press: the place of the press in the units of the pose, and the reach of a press. Then the line of the
+// statement of the bone, from 0, the place of the bone, and whether the drag began. Last comes whether it is a drag of
+// the Pose tool on a chain
 typedef struct
 {
     float x;
     float y;
+    float grip;
     unsigned long long line;
     unsigned int bone;
     int begun;
+    int chained;
 } SkeletonDragRead;
 
 // The write of a move: the values of the bone and the bits of those that changed, and the line of the statement. Then
@@ -79,8 +83,20 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     skeleton_editor_posed(skeleton, pose);
-    EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = editor->tool,
-               .axes = editor->axes, .x = read->x, .y = read->y, .drag = &s_skeleton_drag.drag);
+    // the Pose tool translates the bone from a press at its origin, and else turns its chain
+    const Reddo2dPoseBone *const posed = &pose->bones[bone];
+    const float across = read->x - posed->world_x;
+    const float down = read->y - posed->world_y;
+    const int posing = editor->tool == CLI_SKELETON_TOOL_POSE;
+    const int origin = ((across * across) + (down * down)) <= (read->grip * read->grip);
+    read->chained = posing && !origin;
+    if (read->chained)
+    {
+        skeleton_editor_chain_begun(skeleton, pose, bone);
+    }
+    const unsigned int tool = posing ? REDDO2D_TOOL_TRANSLATE : editor->tool;
+    EMBED_CALL(reddo2d_edit.begun, Reddo2dEditCfg, .pose_read = pose, .bone = bone, .tool = tool, .axes = editor->axes,
+               .x = read->x, .y = read->y, .drag = &s_skeleton_drag.drag);
     read->bone = bone;
     read->begun = 1;
     g_platform_guard->buf_release(pose, g_skeleton_owner);
@@ -95,11 +111,12 @@ static void drag_text_read(const EachTextLengthCfg *args)
 
 int cli_skeleton_editor_grabbed(const CliSkeletonEditorCfg *args)
 {
-    SkeletonDragRead read = {args->x, args->y, args->line, REDDO2D_NONE, 0};
+    SkeletonDragRead read = {args->x, args->y, args->grip, args->line, REDDO2D_NONE, 0, 0};
     s_skeleton_drag.held = 0;
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = drag_text_read,
                      .context = &read);
     s_skeleton_drag.held = read.begun;
+    s_skeleton_drag.chained = read.chained;
     s_skeleton_drag.line = args->line;
     s_skeleton_drag.bone = read.bone;
     s_skeleton_drag.written = 0;
@@ -153,6 +170,13 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
     const unsigned int changed = EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &s_skeleton_drag.drag,
                                             .x = args->x, .y = args->y, .grip = args->grip, .values_out = &values);
     const unsigned int drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    if (s_skeleton_drag.chained)
+    {
+        int wrote = 0;
+        const int chained = skeleton_editor_chain_dragged(args->key, args->x, args->y, drag, &wrote);
+        s_skeleton_drag.written = s_skeleton_drag.written || wrote;
+        return chained;
+    }
     if ((g_skeleton_editor.mode == CLI_SKELETON_EDITOR_ANIMATE) &&
         skeleton_editor_adjusted(s_skeleton_drag.bone, &s_skeleton_drag.drag.local, &values, drag))
     {
@@ -166,9 +190,16 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
         // the bones on show follow each move
         return 1;
     }
-    SkeletonDragWrite write = {.values = &values, .changed = changed, .line = s_skeleton_drag.line};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = drag_line_written,
-                     .context = &write);
+    const int taken = skeleton_editor_line_written(args->key, s_skeleton_drag.line, &values, changed, drag);
+    s_skeleton_drag.written = s_skeleton_drag.written || taken;
+    return taken;
+}
+
+int skeleton_editor_line_written(const char *key, unsigned long long line, const Reddo2dPoseValues *values,
+                                 unsigned int changed, unsigned int drag)
+{
+    SkeletonDragWrite write = {.values = values, .changed = changed, .line = line};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = drag_line_written, .context = &write);
     if (!write.differs)
     {
         return 0;
@@ -176,21 +207,20 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
     const ViewInput replaced = {.type = VIEW_REPLACE,
                                 .text = write.put,
                                 .length = write.length,
-                                .from = {s_skeleton_drag.line, 0ULL},
-                                .to = {s_skeleton_drag.line, write.units},
+                                .from = {line, 0ULL},
+                                .to = {line, write.units},
                                 .drag = drag};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const int taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
-                                 .err_msg = &err_msg) != 0;
-    s_skeleton_drag.written = s_skeleton_drag.written || taken;
-    return taken;
+    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
 }
 
 void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args)
 {
     s_skeleton_drag.held = 0;
+    s_skeleton_drag.chained = 0;
     s_skeleton_drag.written = 0;
+    skeleton_editor_picks_released();
     g_skeleton_editor.plot_hold = 0;
     g_skeleton_editor.sheet_hold = 0;
     g_skeleton_editor.preferences_held = 0;

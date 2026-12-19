@@ -43,6 +43,7 @@ extern const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS];
 extern const char *const gui_skeletonview_modes[GUI_SKELETONVIEW_MODES];
 extern const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS];
 extern const char gui_skeletonview_auto[];
+extern const char gui_skeletonview_pose[];
 extern const char *const gui_skeletonview_tabs[GUI_SKELETONVIEW_TABS];
 extern const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS];
 extern const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS];
@@ -98,6 +99,7 @@ typedef struct
     float from;
     Rect keying[GUI_SKELETONVIEW_TOOLS];
     Rect automatic;
+    Rect posing;
     Rect tabs[GUI_SKELETONVIEW_TABS];
     Rect plotting[GUI_SKELETONVIEW_PLOT_WORDS];
     Rect foot;
@@ -204,6 +206,32 @@ EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
                         .size = size, .top = args->rect.y, .pixel_height = args->rect.height),
         .text = args->text, .length = args->length, .color = args->color,
         .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
+}
+
+// The place x, y of the view in the units of the pose, and the reach of a press in those units
+typedef struct
+{
+    float x;
+    float y;
+    float grip;
+} SkeletonviewPlace;
+
+EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const SkeletonviewLaid *const laid = args->laid;
+    const float units = (laid->units > 0.0f) ? laid->units : 1.0f;
+    // a place in the view and a reach are a few thousand pixels, far inside a float
+    return (SkeletonviewPlace){
+        (float)(work->x - laid->box.x) / units, (float)(work->y - laid->box.y) / units,
+        (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GRIP) / units};
+}
+
+// the place `place` of the pose in the pixels of the viewport, `start` the edge of the box
+EMBED_INLINE int skeletonview_placed(const SkeletonviewCtx *args)
+{
+    // a place near the frame at its zoom is a few thousand pixels, far inside an int
+    return args->start + (int)arith_round_f32(args->place * args->laid->units);
 }
 
 // the width of the word `text` with its padding at each side
@@ -372,6 +400,12 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args);
 int skeletonview_boxes_hit(const SkeletonviewCtx *args);
 // the kept boxes of the Dopesheet drawn, each with a bar at its left and its right edge (skeletonview_boxes.c)
 void skeletonview_boxes_draw(const SkeletonviewCtx *args);
+// The press of `work` in the viewport: on a bone, or in empty space with the Pose tool (skeletonview_bones.c)
+unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args);
+// 1 where a box of the bones follows the pointer of `work` (skeletonview_bones.c)
+int skeletonview_bones_swept(const SkeletonviewCtx *args);
+// the box of the bones drawn over the viewport, while a drag holds it (skeletonview_bones.c)
+void skeletonview_bones_box_draw(const SkeletonviewCtx *args);
 // The parts of the floating Preview laid out in `laid_out`, each empty where the Preview is not open. It starts at the
 // top left of the viewport (skeletonview_preview.c)
 void skeletonview_preview_laid(const SkeletonviewCtx *args);

@@ -15,6 +15,8 @@ const char *const gui_skeletonview_words[GUI_SKELETONVIEW_WORDS] = {"Rotate", "T
 const char *const gui_skeletonview_modes[GUI_SKELETONVIEW_MODES] = {"Setup", "Animate"};
 // the word of Auto Key, as Spine names it
 const char gui_skeletonview_auto[] = "Auto Key";
+// the word of the Pose tool, as Spine names it
+const char gui_skeletonview_pose[] = "Pose";
 // the icons of the controls of the playback, in the order of CLI_SKELETON_EDITOR_FIRST and on
 const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS] = {"first", "previous", "reverse", "play",
                                                                        "next",  "last",     "refresh"};
@@ -154,7 +156,8 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[20] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[21] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+                   {&laid.posing, 1u, GUI_SKELETONVIEW_POSING},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -174,7 +177,8 @@ static int skeletonview_hit(const WorkCfg *args)
                    {&laid.current, 1u, GUI_SKELETONVIEW_CURRENT},
                    {laid.fields, CLI_SKELETON_FIELDS, GUI_SKELETONVIEW_FIELD},
                    {laid.looping, GUI_SKELETONVIEW_LOOP_WORDS, GUI_SKELETONVIEW_LOOPING}};
-    for (unsigned int part = 0u; part < 20u; part += 1u)
+    // the count of the parts is the count of the table, a few dozen
+    for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -198,25 +202,6 @@ static int skeletonview_hit(const WorkCfg *args)
         return 1;
     }
     return 0;
-}
-
-// The place x, y of the view in the units of the pose, and the reach of a press in those units
-typedef struct
-{
-    float x;
-    float y;
-    float grip;
-} SkeletonviewPlace;
-
-EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    const SkeletonviewLaid *const laid = args->laid;
-    const float units = (laid->units > 0.0f) ? laid->units : 1.0f;
-    // a place in the view and a reach are a few thousand pixels, far inside a float
-    return (SkeletonviewPlace){
-        (float)(work->x - laid->box.x) / units, (float)(work->y - laid->box.y) / units,
-        (float)EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GRIP) / units};
 }
 
 // A press on a word of the toolbar picks it, and a press on a word of the mode switch sets the mode. A press on a
@@ -250,6 +235,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (filtered != WORK_PASSED)
     {
         return filtered;
+    }
+    if (args->index == GUI_SKELETONVIEW_POSING)
+    {
+        EMBED_CALL(cli_skeleton_editor.picked, CliSkeletonEditorCfg, .tool = CLI_SKELETON_TOOL_POSE,
+                   .axes = shown.axes);
+        return WORK_TAKEN;
     }
     if ((args->index >= GUI_SKELETONVIEW_WORD) && (args->index < GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS))
     {
@@ -326,22 +317,9 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args);
     }
-    if ((args->index != GUI_SKELETONVIEW_VIEWPORT) ||
-        EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box))
-    {
-        return WORK_TAKEN;
-    }
-    const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
-    const unsigned long long line =
-        EMBED_CALL(cli_skeleton_editor.press, CliSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
-    if (line == 0ULL)
-    {
-        return WORK_TAKEN;
-    }
-    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = line);
-    (void)EMBED_CALL(cli_skeleton_editor.grabbed, CliSkeletonEditorCfg, .key = shown.key, .line = line - 1ULL,
-                     .x = place.x, .y = place.y);
-    return WORK_CURSOR;
+    return (args->index == GUI_SKELETONVIEW_VIEWPORT)
+               ? EMBED_CALL(skeletonview_viewport_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
+               : WORK_TAKEN;
 }
 
 // The wheel over the tree scrolls its rows, no further than its last row at its foot. The wheel over the rows of the
@@ -378,6 +356,7 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     if (EMBED_CALL(skeletonview_preferences_dragged, SkeletonviewCtx, .work = args, .shown = &shown) ||
+        EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
