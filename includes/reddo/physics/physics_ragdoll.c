@@ -57,14 +57,14 @@ static void ragdoll_tabled(const PhysicsRagdoll *ragdoll, unsigned int count, Ra
         for (unsigned int part = PHYSICS_SUBSTEPS; part > 1u; part /= 2u)
         {
             // a share of 16.16 is at most 2 to the power 16, and its product with PHYSICS_ONE fits 33 bits
-            left = (embed_i64)physics_root((embed_u64)(left * PHYSICS_ONE));
+            left = (embed_i64)arith_root_whole((embed_u64)(left * PHYSICS_ONE));
         }
         const int rigid = left <= 0;
         const embed_i64 closed = (embed_i64)PHYSICS_ONE - left;
         // the spring a = closed / left of a share below PHYSICS_ONE is below 2 to the power 32, and its root below 2
         // to the power 24. Thus each sum and product fits 64 bits
         const embed_i64 spring = rigid ? 0 : ((closed * PHYSICS_ONE) / left);
-        const embed_i64 frequency = (embed_i64)physics_root((embed_u64)(spring * PHYSICS_ONE));
+        const embed_i64 frequency = (embed_i64)arith_root_whole((embed_u64)(spring * PHYSICS_ONE));
         const embed_i64 damper = (2 * frequency * (embed_i64)args->damping_ratio) / PHYSICS_ONE;
         const embed_i64 whole_share = PHYSICS_ONE + spring + damper;
         // each share is at most PHYSICS_ONE, which fits 32 bits. A rigid drive takes the whole gap
@@ -134,7 +134,7 @@ static void ragdoll_bent(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsig
     const embed_i64 held_y = ragdoll_coarse(ragdoll->y[parent] - ragdoll->y[base]);
     // each part is inside 2 to the power 15. Each square sum is then below 2 to the power 31, and their product fits
     const embed_u64 lengths = arith_root_whole((embed_u64)((pose_x * pose_x) + (pose_y * pose_y)) *
-                                           (embed_u64)((held_x * held_x) + (held_y * held_y)));
+                                               (embed_u64)((held_x * held_x) + (held_y * held_y)));
     const int still = lengths == 0ULL;
     const embed_i64 cosine = still ? 1 : ((pose_x * held_x) + (pose_y * held_y));
     const embed_i64 sine = still ? 0 : ((pose_x * held_y) - (pose_y * held_x));
@@ -193,8 +193,8 @@ static void ragdoll_limited(PhysicsRagdoll *ragdoll, const RagdollStep *step, un
     const embed_i64 aimed_y = (reference_x * limit_sine) + (reference_y * limit_cosine);
     // the square of a reference inside 2 to the power 15 fits 31 bits, and the square of a bone inside 512 pixels 51
     const embed_i64 reference =
-        (embed_i64)physics_root((embed_u64)((reference_x * reference_x) + (reference_y * reference_y)));
-    const embed_i64 length = (embed_i64)physics_root((embed_u64)((bone_x * bone_x) + (bone_y * bone_y)));
+        (embed_i64)arith_root_whole((embed_u64)((reference_x * reference_x) + (reference_y * reference_y)));
+    const embed_i64 length = (embed_i64)arith_root_whole((embed_u64)((bone_x * bone_x) + (bone_y * bone_y)));
     const int some = reference != 0;
     const embed_i64 divisor = some ? (reference * PHYSICS_ONE) : 1;
     // an aimed part of 32 bits times a length of 25 bits fits 57 bits, and the quotient keeps the length of the bone
