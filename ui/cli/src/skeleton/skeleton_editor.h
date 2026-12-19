@@ -125,13 +125,28 @@ typedef struct
 #define CLI_SKELETON_GRAPH_UP_DOWN 2u
 #define CLI_SKELETON_GRAPH_AXES 3u
 
+// The modes of the Favor slider of the Graph, as Spine names them. They are Favor, Blend, Shift, Linear, Average
+// (curve), Average (frame), Average (all), Default, Setup and Store. Last, their count
+#define CLI_SKELETON_FAVOR_FAVOR 0u
+#define CLI_SKELETON_FAVOR_BLEND 1u
+#define CLI_SKELETON_FAVOR_SHIFT 2u
+#define CLI_SKELETON_FAVOR_LINEAR 3u
+#define CLI_SKELETON_FAVOR_AVERAGE_CURVE 4u
+#define CLI_SKELETON_FAVOR_AVERAGE_FRAME 5u
+#define CLI_SKELETON_FAVOR_AVERAGE_ALL 6u
+#define CLI_SKELETON_FAVOR_DEFAULT 7u
+#define CLI_SKELETON_FAVOR_SETUP 8u
+#define CLI_SKELETON_FAVOR_STORE 9u
+#define CLI_SKELETON_FAVOR_MODES 10u
+
 // A row of the Graph: its kind, one of REDDO2D_DOPESHEET_*, where a row of a timeline is one curve. Then 1 where its
 // dot is on, else 0. Then the line of the statement of its record, or of the first key of its curve, from 1.
 //
 // A curve then holds its timeline, its place among the curves of its key, and the count of those curves. The place of
 // its first point and the count of its points follow. Then come the place of its first key and the count of its keys.
 // Then come the name that it shows, and the whole name of its record, empty for the overview. The same curve in the
-// store of the Graph comes last: the place of its first point, and the count of its points, 0 for none
+// store of the Graph comes next: the place of its first point, and the count of its points, 0 for none. Last come the
+// values of the curve at rest, in the units of its keys: the default of Spine, then the setup pose (skeleton.h)
 typedef struct
 {
     unsigned int kind;
@@ -148,6 +163,7 @@ typedef struct
     char record[REDDO2D_CHAIN_BYTES];
     unsigned int stored_first;
     unsigned int stored_points;
+    float rest[2];
 } CliSkeletonGraphRow;
 
 // a point of a curve of the Graph: its frame and its value
@@ -210,9 +226,11 @@ typedef struct
 //
 // The axes and the snapping of a drag of keys come last. `graph_axes` has a bit for each axis that a drag moves,
 // CLI_SKELETON_GRAPH_LEFT_RIGHT and CLI_SKELETON_GRAPH_UP_DOWN. Then comes whether Snapping is on. Last come whether
-// the drag snapped, and the value that it snapped to, for the white line of Spine. The handle mode of Spine ends the
-// record, 0 for Value and 1 for Shape (dopesheet.h). Last come the points of the curves in the store of the Graph,
-// and whether Store holds them
+// the drag snapped, and the value that it snapped to, for the white line of Spine.
+//
+// The handle mode of Spine comes next, 0 for Value and 1 for Shape (dopesheet.h). Then come the points of the
+// curves in the store of the Graph, and whether Store holds them. The Favor slider comes last: its mode,
+// CLI_SKELETON_FAVOR_*, and its place, -1 at its left end and 1 at its right end. Then comes whether a drag holds it
 typedef struct
 {
     const char *key;
@@ -257,6 +275,9 @@ typedef struct
     unsigned int graph_shape;
     const CliSkeletonGraphPoint *graph_stored;
     int graph_storing;
+    unsigned int graph_favor_mode;
+    float graph_favor;
+    int graph_favoring;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -482,6 +503,16 @@ int cli_skeleton_graph_stored(const CliSkeletonEditorCfg *args);
 // store keeps the body that it replaced. 1 where the text changed, and 0 where the store holds no body of the active
 // animation
 int cli_skeleton_graph_swapped(const CliSkeletonEditorCfg *args);
+// A press of the Favor slider of Spine, which holds the selected keys of the curves on show for a drag. A press over
+// other keys, or over keys that an edit moved, puts the slider at its middle first. 1 where the slider holds keys
+int cli_skeleton_favor_grabbed(const CliSkeletonEditorCfg *args);
+// The Favor slider moved to `x`, -1 at its left end and 1 at its right end, with a place past an end as an overshoot.
+// Each key of the slider takes its value at that place, and a drag is one step of undo. 1 where the text changed
+int cli_skeleton_favor_moved(const CliSkeletonEditorCfg *args);
+// the mode of the Favor slider set to `at`, CLI_SKELETON_FAVOR_*, with the slider at its middle
+void cli_skeleton_favor_moded(const CliSkeletonEditorCfg *args);
+// The heart of Spine: the Favor slider at its middle, with the keys where they are. The next press takes them again
+void cli_skeleton_favor_centered(const CliSkeletonEditorCfg *args);
 // The plot zoomed by `rows` turns of the wheel round the frame `x` and the value `y`, both axes by the same amount. A
 // turn down zooms out
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
@@ -579,6 +610,22 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .edged = cli_skeleton_graph_edged,
     .curved = cli_skeleton_graph_curved,
     .shaped = cli_skeleton_graph_shaped,
+};
+
+// the Favor slider of the Graph
+typedef struct
+{
+    int (*grabbed)(const CliSkeletonEditorCfg *args);
+    int (*moved)(const CliSkeletonEditorCfg *args);
+    void (*moded)(const CliSkeletonEditorCfg *args);
+    void (*centered)(const CliSkeletonEditorCfg *args);
+} CliSkeletonFavorNs;
+EMBED_TABLE_LAYOUT(CliSkeletonFavorNs, grabbed, moved, moded, centered);
+EMBED_TABLE_STORAGE CliSkeletonFavorNs cli_skeleton_favor EMBED_UNUSED = {
+    .grabbed = cli_skeleton_favor_grabbed,
+    .moved = cli_skeleton_favor_moved,
+    .moded = cli_skeleton_favor_moded,
+    .centered = cli_skeleton_favor_centered,
 };
 
 #endif

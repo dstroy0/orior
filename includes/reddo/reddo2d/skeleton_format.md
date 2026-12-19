@@ -439,6 +439,26 @@ Store of the Graph keeps the body of the active animation and each of its curves
 dim behind the same curve on show, and a second Store lets the store go. Swap puts the kept body in place of the body
 in the text, as one step of undo. The store then keeps the body that Swap replaced.
 
+The Favor slider of the Graph moves the selected keys, and each drag is one step of undo. Its middle keeps the values
+of the keys, and a place past an end goes further. Its modes are those of Spine:
+
+| Mode | The left end | The right end |
+|---|---|---|
+| Favor | Toward the key before the keys of a curve. A key further from that key moves more slowly. | Toward the key after them, in the same way. |
+| Blend | The key before them. | The key after them. |
+| Shift | Each key moves by the same amount, and the first key goes to the key before them. | The same, and the last key goes to the key after them. |
+| Linear | Away from the line between the keys around them. | Onto that line. |
+| Average (curve) | Away from the average of the keys around them. | Onto that average. |
+| Average (frame) | Away from the average of the selected keys of its frame. | Onto that average. |
+| Average (all) | Away from the average of the keys around the keys of each curve. | Onto that average. |
+| Default | Away from the default of Spine, 0 and 1 for a scale. | Onto the default. |
+| Setup | Away from the setup pose. | Onto the setup pose. |
+| Store | Away from the curve in the store. | Onto the curve in the store. |
+
+In Favor, Blend and Shift, a key with no key before it stays at the left end. A key with no key after it stays at the
+right end. A press over other keys, or over keys that an edit moved, puts the slider at its middle. The heart does
+the same.
+
 The two handles of a key stay in one line, as Spine links them. A drag of one handle turns the other handle of the same
 key with it, and the other handle keeps its place in its step. A key that is `separate` leaves its other handle where
 it is. Alt at the press on a handle makes its key `separate` first.

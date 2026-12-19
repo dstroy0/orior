@@ -191,6 +191,13 @@ static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigne
         (void)mmgr_line_put(&name, part);
     }
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->record, .src = curve->record, .cap = REDDO2D_CHAIN_BYTES);
+    for (unsigned int setup = 0u; setup < 2u; setup += 1u)
+    {
+        float rest[REDDO2D_CURVES] = {0.0f};
+        EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = curve->skeleton, .key_read = first,
+                   .values_out = rest, .setup = (int)setup);
+        row->rest[setup] = rest[value];
+    }
     // a time of an animation is a few minutes, and its frame is far inside a float
     const float fps = (float)curve->skeleton->fps;
     for (unsigned int at = 0u; at < points; at += 1u)
@@ -362,7 +369,8 @@ void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     skeleton_editor_store_matched();
     editor->graph_first = (editor->graph_first < editor->graph_rows) ? editor->graph_first : 0u;
     // the plot stays under the pointer while a drag of keys holds it
-    if (!skeleton_editor_curve_held() && (editor->graph_auto || changed || (editor->plot[2] <= 0.0f)))
+    if (!skeleton_editor_curve_held() && !skeleton_editor_favor_held() &&
+        (editor->graph_auto || changed || (editor->plot[2] <= 0.0f)))
     {
         skeleton_editor_graph_fitted(0);
     }

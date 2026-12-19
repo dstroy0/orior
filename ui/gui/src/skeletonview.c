@@ -175,7 +175,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[12] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[13] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -186,8 +186,9 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.shaping, GUI_SKELETONVIEW_PRESET_WORDS, GUI_SKELETONVIEW_SHAPING},
                    {laid.snapping, GUI_SKELETONVIEW_SNAP_WORDS, GUI_SKELETONVIEW_SNAPPING},
                    {laid.handling, GUI_SKELETONVIEW_HANDLE_WORDS, GUI_SKELETONVIEW_HANDLING},
-                   {laid.storing, GUI_SKELETONVIEW_STORE_WORDS, GUI_SKELETONVIEW_STORING}};
-    for (unsigned int part = 0u; part < 12u; part += 1u)
+                   {laid.storing, GUI_SKELETONVIEW_STORE_WORDS, GUI_SKELETONVIEW_STORING},
+                   {laid.favoring, 3u, GUI_SKELETONVIEW_FAVORING}};
+    for (unsigned int part = 0u; part < 13u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -372,6 +373,13 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     if (EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return WORK_TAKEN;
+    }
+    if (shown.graph_favoring)
+    {
+        return EMBED_CALL(cli_skeleton_favor.moved, CliSkeletonEditorCfg,
+                          .x = EMBED_CALL(skeletonview_favor_place, SkeletonviewCtx, .work = args, .laid = &laid))
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
     }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)

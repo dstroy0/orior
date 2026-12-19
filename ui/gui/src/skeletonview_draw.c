@@ -173,6 +173,37 @@ EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
     }
 }
 
+// The Favor group of the Graph: the mode button with the word of the mode, then the slider. The slider is a line
+// with a mark at its middle and a knob at its place, kept inside the line. The knob is lit while a drag holds it.
+// The heart comes last
+EMBED_INLINE void skeletonview_favor_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const CliSkeletonEditorShown *const shown = args->shown;
+    const Rect *const favoring = args->laid->favoring;
+    const unsigned int mode = (shown->graph_favor_mode < GUI_SKELETONVIEW_FAVOR_WORDS) ? shown->graph_favor_mode : 0u;
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = favoring[0],
+               .text = gui_skeletonview_favor_words[mode], .lit = 0ULL);
+    const Rect track = favoring[1];
+    const int half = track.width / 2;
+    const int middle = track.y + (track.height / 2);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){track.x, middle, track.width, 1},
+               .color = palette->line);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (Rect){track.x + half, track.y + (track.height / 4), 1, track.height / 2},
+               .color = palette->line);
+    const float held = (shown->graph_favor < -1.0f) ? -1.0f : ((shown->graph_favor > 1.0f) ? 1.0f : shown->graph_favor);
+    const int knob = (track.height / 3) + 1;
+    // the knob is inside the track, whose half is far inside an int
+    const int center = track.x + half + (int)(held * (float)half);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (Rect){center - (knob / 2), track.y + (track.height / 4), knob, track.height / 2},
+               .color = shown->graph_favoring ? palette->text : palette->text_2);
+    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = favoring[2], .text = "heart",
+               .lit = 0ULL);
+}
+
 // The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control
 // that plays, and the loop where it is on, stand on the hover's ground. Then come the frame on show and the name of the
 // active animation. The rows and the keys under them draw in skeletonview_sheet.c
@@ -265,6 +296,10 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->storing[at],
                    .text = gui_skeletonview_store_words[at],
                    .lit = (unsigned long long)((at == 0u) && shown->graph_storing));
+    }
+    if (plotted)
+    {
+        EMBED_CALL(skeletonview_favor_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     }
     if (shown->span->frames == 0u)
     {

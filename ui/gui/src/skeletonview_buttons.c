@@ -2,8 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_buttons.c: the strip of buttons at the foot of the Graph, with the words of Spine. The curve buttons
 // come first, then the preset buttons, the axes buttons with Snapping, the handle modes, and Store and Swap. A gap
-// stands between two groups. A press on a button gives it to the Graph of the editor (skeleton_editor.h)
+// stands between two groups. A press on a button gives it to the Graph of the editor (skeleton_editor.h).
+//
+// The Favor slider stands in the bar at the top of the Graph, before Frame and Auto. Its mode button shows its mode,
+// and a press steps to the next mode, or to the mode before with Shift. The slider and the heart of Spine follow
 #include "skeletonview_internal.h"
+
+#include "../../../includes/window/input_event.h"
 
 // the curve buttons of the Graph, as Spine names its curves, in the order of REDDO2D_CURVE_*
 const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS] = {"Linear", "Stepped", "Bezier"};
@@ -15,6 +20,10 @@ const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS] = {"L
 // the handle modes, in the order of the modes of the editor
 const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS] = {"Value", "Shape"};
 const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS] = {"Store", "Swap"};
+// the modes of the Favor slider, as Spine names them, in the order of CLI_SKELETON_FAVOR_*
+const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS] = {
+    "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
+    "Average (frame)", "Average (all)", "Default", "Setup",  "Store"};
 
 void skeletonview_strip_laid(const SkeletonviewCtx *args)
 {
@@ -49,6 +58,67 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
         }
         x += 2 * pad;
     }
+    // the mode button takes the width of the widest mode, and the heart is a square
+    int widest = 0;
+    for (unsigned int at = 0u; footed && (at < GUI_SKELETONVIEW_FAVOR_WORDS); at += 1u)
+    {
+        const int width = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                     .text = gui_skeletonview_favor_words[at]);
+        widest = (width > widest) ? width : widest;
+    }
+    const int slider =
+        footed ? EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_FAVOR_WIDTH)
+               : 0;
+    // the group ends a gap before Frame, from the right: the heart, the slider and the mode button
+    const Rect frame = laid->plotting[0];
+    const int tall = footed ? frame.height : 0;
+    const int heart = frame.x - (2 * pad) - tall;
+    laid->favoring[2] = (Rect){heart, frame.y, tall, tall};
+    laid->favoring[1] = (Rect){heart - pad - slider, frame.y, slider, tall};
+    laid->favoring[0] = (Rect){heart - (2 * pad) - slider - widest, frame.y, widest, tall};
+}
+
+float skeletonview_favor_place(const SkeletonviewCtx *args)
+{
+    const Rect track = args->laid->favoring[1];
+    const int half = track.width / 2;
+    // a place on the screen is far inside the range of a float
+    return (half > 0) ? ((float)(args->work->x - (track.x + half)) / (float)half) : 0.0f;
+}
+
+// The press of `work` on the Favor group: the mode button, the slider, or the heart. WORK_PASSED for another part
+static unsigned int skeletonview_favor_press(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const unsigned int part = work->index - GUI_SKELETONVIEW_FAVORING;
+    if (part == 0u)
+    {
+        CliSkeletonEditorShown shown;
+        SkeletonviewLaid laid;
+        EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
+        const unsigned int step = ((work->mods & MOD_SHIFT) != 0u) ? (GUI_SKELETONVIEW_FAVOR_WORDS - 1u) : 1u;
+        EMBED_CALL(cli_skeleton_favor.moded, CliSkeletonEditorCfg,
+                   .at = (shown.graph_favor_mode + step) % GUI_SKELETONVIEW_FAVOR_WORDS);
+        return WORK_TAKEN;
+    }
+    if (part == 1u)
+    {
+        CliSkeletonEditorShown shown;
+        SkeletonviewLaid laid;
+        EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = work, .shown_out = &shown, .laid_out = &laid);
+        // the knob jumps to the press, and the keys follow at once
+        return (EMBED_CALL(cli_skeleton_favor.grabbed, CliSkeletonEditorCfg, .key = NULL) &&
+                EMBED_CALL(cli_skeleton_favor.moved, CliSkeletonEditorCfg,
+                           .x = EMBED_CALL(skeletonview_favor_place, SkeletonviewCtx, .work = work, .laid = &laid)))
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
+    }
+    if (part == 2u)
+    {
+        EMBED_CALL(cli_skeleton_favor.centered, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    return WORK_PASSED;
 }
 
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
@@ -92,5 +162,5 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
     {
         return EMBED_CALL(cli_skeleton_graph.swapped, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
     }
-    return WORK_PASSED;
+    return EMBED_CALL(skeletonview_favor_press, SkeletonviewCtx, .work = args->work);
 }

@@ -226,6 +226,18 @@ int skeleton_editor_store_held(void);
 // of the box, and each key of a curve on show that the box holds (skeleton_editor_plot.c)
 void skeleton_editor_plot_swept(float frame, float value);
 
+// The place of the key of the take `take` whose statement is at `line` from 1, REDDO2D_NONE where none is. The keys
+// of a take stand in the order of their lines, and a binary search finds one (skeleton_editor_curve.c)
+unsigned int skeleton_editor_entry_found(const SkeletonKeysTake *take, unsigned int line);
+// 1 where a drag of the Favor slider holds, else 0 (skeleton_editor_favor.c)
+int skeleton_editor_favor_held(void);
+// the drag of the Favor slider ended, with the slider at its place (skeleton_editor_favor.c)
+void skeleton_editor_favor_released(void);
+// The mode of the Favor slider, CLI_SKELETON_FAVOR_*, and its place, 0 at its middle where it holds no keys
+// (skeleton_editor_favor.c)
+unsigned int skeleton_editor_favor_mode(void);
+float skeleton_editor_favor_place(void);
+
 // the one take of the key edits (skeleton_editor_keys.c)
 SkeletonKeysTake *skeleton_editor_keys_take(void);
 // The take of the body of the active animation from the text of the view on show. Each key with a line of the

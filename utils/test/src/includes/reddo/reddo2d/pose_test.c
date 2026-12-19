@@ -259,6 +259,57 @@ static void own_curve_checked(void)
     cli_check(posed(s_twist) == REDDO2D_UNKNOWN, "a word after the brackets that is no curve refuses");
 }
 
+// a bone with a turn and a scale of its own, and a `slot` with a color, each with keys
+static const char s_rest[] = "skeleton rest\n"
+                             "bone root rotation 30 scaleX 2\n"
+                             "slot root.body color 336699cc\n"
+                             "animation still\n"
+                             "time 0\n"
+                             "root.rotate(deg 10)\n"
+                             "root.scale(1 1)\n"
+                             "root.body.rgba(ffffffff)\n"
+                             "end\n";
+
+// the first key of the timeline `timeline` of the skeleton that the check read
+static const Reddo2dKey *key_of(unsigned int timeline)
+{
+    const Reddo2dKey *found = &s_skeleton.keys[0];
+    for (unsigned int at = s_skeleton.count.keys; at > 0u; at -= 1u)
+    {
+        found = (s_skeleton.keys[at - 1u].timeline == timeline) ? &s_skeleton.keys[at - 1u] : found;
+    }
+    return found;
+}
+
+// The values at rest of the curves of a key. A key of a bone is an offset from its setup pose, and a key of a scale a
+// share of it. Thus the setup pose of a turn is 0 and its default the negative of its turn. The setup pose of a scale
+// is 1, and its default the reciprocal of its scale. A color takes its channels, and white is its default
+static void rest_checked(void)
+{
+    cli_check(posed(s_rest) == REDDO2D_READ, "a skeleton with a turn, a scale and a color reads");
+    float setup[REDDO2D_CURVES] = {0.0f};
+    float spine[REDDO2D_CURVES] = {0.0f};
+    EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
+               .key_read = key_of(REDDO2D_TIMELINE_ROTATE), .values_out = setup, .setup = 1);
+    EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
+               .key_read = key_of(REDDO2D_TIMELINE_ROTATE), .values_out = spine, .setup = 0);
+    cli_check(near(setup[0], 0.0f) && near(spine[0], -30.0f),
+              "a turn is 0 at the setup pose, and its default takes back the turn of the bone");
+    EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
+               .key_read = key_of(REDDO2D_TIMELINE_SCALE), .values_out = setup, .setup = 1);
+    EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
+               .key_read = key_of(REDDO2D_TIMELINE_SCALE), .values_out = spine, .setup = 0);
+    cli_check(near(setup[0], 1.0f) && near(setup[1], 1.0f) && near(spine[0], 0.5f) && near(spine[1], 1.0f),
+              "a scale is 1 at the setup pose, and its default is the reciprocal of the scale of the bone");
+    EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
+               .key_read = key_of(REDDO2D_TIMELINE_RGBA), .values_out = setup, .setup = 1);
+    EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = &s_skeleton,
+               .key_read = key_of(REDDO2D_TIMELINE_RGBA), .values_out = spine, .setup = 0);
+    cli_check(near(setup[0], 0.2f) && near(setup[1], 0.4f) && near(setup[2], 0.6f) && near(setup[3], 0.8f) &&
+                  near(spine[0], 1.0f) && near(spine[3], 1.0f),
+              "a color takes the channels of its slot at the setup pose, and white by default");
+}
+
 // A turn has a bezier of its own, and its handles are automatic and separate. The handles of a place are separate,
 // with no curve of its own
 static const char s_states[] = "skeleton states\n"
@@ -325,6 +376,7 @@ int program_main(int word_count, char **words)
     transform_checked();
     curve_checked();
     own_curve_checked();
+    rest_checked();
     state_checked();
     return cli_on_check();
 }

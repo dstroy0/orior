@@ -80,9 +80,7 @@ typedef struct
 
 static CurveDrag s_curve_drag;
 
-// The place of the key of the take whose statement is at `line` from 1, REDDO2D_NONE where none is. The keys of a take
-// stand in the order of their lines, and a binary search finds one
-static unsigned int curve_entry_found(const SkeletonKeysTake *take, unsigned int line)
+unsigned int skeleton_editor_entry_found(const SkeletonKeysTake *take, unsigned int line)
 {
     unsigned int low = 0u;
     unsigned int high = take->count;
@@ -126,7 +124,8 @@ static void curve_curves_held(const SkeletonKeysTake *take)
         for (unsigned int at = 0u; moves && (at < curve->keys); at += 1u)
         {
             const CliSkeletonGraphKey *const key = &editor->graph_keys[curve->first_key + at];
-            const unsigned int entry = (key->selected != 0u) ? curve_entry_found(take, key->line) : REDDO2D_NONE;
+            const unsigned int entry =
+                (key->selected != 0u) ? skeleton_editor_entry_found(take, key->line) : REDDO2D_NONE;
             if ((entry == REDDO2D_NONE) || (drag->count >= CLI_SKELETON_GRAPH_KEYS))
             {
                 continue;
@@ -155,7 +154,7 @@ static void curve_drag_begun(const SkeletonKeysTake *take, const CliSkeletonEdit
     drag->placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor);
     const unsigned long long end = (unsigned long long)take->body.line - 1ULL + take->lines;
     // a line of a text that reads as a skeleton is far inside an unsigned int
-    drag->cursor_entry = curve_entry_found(take, (unsigned int)(cursor.line + 1ULL));
+    drag->cursor_entry = skeleton_editor_entry_found(take, (unsigned int)(cursor.line + 1ULL));
     drag->after = cursor.line >= end;
     drag->cursor_line = drag->after ? (cursor.line - end) : cursor.line;
     drag->cursor_column = cursor.col;
@@ -193,7 +192,7 @@ int cli_skeleton_graph_grabbed(const CliSkeletonEditorCfg *args)
     // the key of the press anchors the snaps of the drag
     const unsigned int row = (args->at < editor->graph_key_count) ? curve_row_found(args->at) : REDDO2D_NONE;
     const unsigned int entry =
-        (row != REDDO2D_NONE) ? curve_entry_found(take, editor->graph_keys[args->at].line) : REDDO2D_NONE;
+        (row != REDDO2D_NONE) ? skeleton_editor_entry_found(take, editor->graph_keys[args->at].line) : REDDO2D_NONE;
     const unsigned int value = (row != REDDO2D_NONE) ? editor->graph[row].value : REDDO2D_NONE;
     drag->anchor = REDDO2D_NONE;
     drag->anchor_row = row;
@@ -222,8 +221,9 @@ int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args)
     const CliSkeletonGraphKey key = editor->graph_keys[args->at];
     const unsigned int value = editor->graph[row].value;
     skeleton_editor_line_chosen(key.line, 0);
-    const unsigned int entry =
-        skeleton_editor_keys_taken() ? curve_entry_found(skeleton_editor_keys_take(), key.line) : REDDO2D_NONE;
+    const unsigned int entry = skeleton_editor_keys_taken()
+                                   ? skeleton_editor_entry_found(skeleton_editor_keys_take(), key.line)
+                                   : REDDO2D_NONE;
     if (entry == REDDO2D_NONE)
     {
         return 0;
@@ -237,7 +237,7 @@ int cli_skeleton_graph_handled(const CliSkeletonEditorCfg *args)
     const unsigned int place = args->at - curve->first_key;
     const int beside = (args->handle == 0u) ? (place > 0u) : (place + 1u < curve->keys);
     const unsigned int other = (args->handle == 0u) ? (args->at - 1u) : (args->at + 1u);
-    drag->partner = beside ? curve_entry_found(take, editor->graph_keys[other].line) : REDDO2D_NONE;
+    drag->partner = beside ? skeleton_editor_entry_found(take, editor->graph_keys[other].line) : REDDO2D_NONE;
     drag->partner_kept = (drag->partner != REDDO2D_NONE) ? take->entries[drag->partner] : drag->kept;
     // Alt at the press separates the two handles of the key of the handle, as in Spine
     Reddo2dDopesheetEntry *const pivot =

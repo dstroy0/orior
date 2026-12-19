@@ -467,6 +467,11 @@ const char *reddo2d_skeleton_timeline(const Reddo2dSkeletonCfg *args);
 // the key goes into `values_out` where it is not NULL, which holds REDDO2D_CURVES. A channel of a color goes from 0
 // to 1. A deform key gives 0, or 1 where `end` is 1 and the key ends the step before it
 unsigned int reddo2d_skeleton_curves(const Reddo2dSkeletonCfg *args);
+// The value of each curve of the timeline of the key `key_read` at rest into `values_out`, in the units of the key.
+// That is the setup pose of the record where `setup` is 1, and the default of Spine where it is 0. A key of a bone
+// is an offset from the setup pose, and a key of a scale a share of it. Thus the setup pose of a bone is 0, and 1 for
+// a scale. A curve with no value at rest gives 0
+void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args);
 
 struct Reddo2dSkeletonCfg
 {
@@ -486,6 +491,7 @@ struct Reddo2dSkeletonCfg
     const Reddo2dKey *key_read;
     float *values_out;
     int end;
+    int setup;
 };
 
 typedef struct
@@ -498,8 +504,9 @@ typedef struct
     unsigned int (*attachment)(const Reddo2dSkeletonCfg *args);
     const char *(*timeline)(const Reddo2dSkeletonCfg *args);
     unsigned int (*curves)(const Reddo2dSkeletonCfg *args);
+    void (*rested)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
-EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment, timeline, curves);
+EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, found, attachment, timeline, curves, rested);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
@@ -509,6 +516,7 @@ EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .attachment = reddo2d_skeleton_attachment,
     .timeline = reddo2d_skeleton_timeline,
     .curves = reddo2d_skeleton_curves,
+    .rested = reddo2d_skeleton_rested,
 };
 
 #endif

@@ -45,6 +45,7 @@ extern const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WOR
 extern const char *const gui_skeletonview_preset_words[GUI_SKELETONVIEW_PRESET_WORDS];
 extern const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS];
 extern const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS];
+extern const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS];
 extern const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
@@ -91,6 +92,7 @@ typedef struct
     Rect snapping[GUI_SKELETONVIEW_SNAP_WORDS];
     Rect handling[GUI_SKELETONVIEW_HANDLE_WORDS];
     Rect storing[GUI_SKELETONVIEW_STORE_WORDS];
+    Rect favoring[3];
 } SkeletonviewLaid;
 
 typedef struct
@@ -223,6 +225,9 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args);
 // The press of `work` on a button of the strip of the Graph given to the editor. A press on another part gives
 // WORK_PASSED (skeletonview_buttons.c)
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args);
+// The place of the pointer of `work` on the Favor slider of `laid`, -1 at its left end and 1 at its right end. A
+// place past an end goes past -1 or 1 (skeletonview_buttons.c)
+float skeletonview_favor_place(const SkeletonviewCtx *args);
 
 // what the model shows into `shown_out`, and the view laid out from it (skeletonview.c)
 void skeletonview_read(const SkeletonviewCtx *args);

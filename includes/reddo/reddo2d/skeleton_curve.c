@@ -17,6 +17,22 @@ static const unsigned char s_curve_counts[REDDO2D_TIMELINE_EVENT] = {
 // Thus an ik has two curves
 static const unsigned char s_curve_mixes[] = {2u, 6u, 3u, 1u};
 
+// The place of each curve of a timeline of a bone in the values of the bone, in the order of the timelines
+static const unsigned char s_curve_bone[REDDO2D_TIMELINE_INHERIT][2] = {{REDDO2D_BONE_ROTATION, REDDO2D_BONE_ROTATION},
+                                                                        {REDDO2D_BONE_X, REDDO2D_BONE_Y},
+                                                                        {REDDO2D_BONE_X, REDDO2D_BONE_X},
+                                                                        {REDDO2D_BONE_Y, REDDO2D_BONE_Y},
+                                                                        {REDDO2D_BONE_SCALE_X, REDDO2D_BONE_SCALE_Y},
+                                                                        {REDDO2D_BONE_SCALE_X, REDDO2D_BONE_SCALE_X},
+                                                                        {REDDO2D_BONE_SCALE_Y, REDDO2D_BONE_SCALE_Y},
+                                                                        {REDDO2D_BONE_SHEAR_X, REDDO2D_BONE_SHEAR_Y},
+                                                                        {REDDO2D_BONE_SHEAR_X, REDDO2D_BONE_SHEAR_X},
+                                                                        {REDDO2D_BONE_SHEAR_Y, REDDO2D_BONE_SHEAR_Y}};
+
+// the place of the first mix of each kind of constraint in its values, the mixes of a kind in sequence after it
+static const unsigned char s_curve_mix_first[] = {REDDO2D_IK_MIX, REDDO2D_TRANSFORM_MIX_ROTATE, REDDO2D_PATH_MIX_ROTATE,
+                                                  REDDO2D_PHYSICS_MIX};
+
 // The `count` channels of the color `packed` into `values`, each from 0 to 1. A dark color sits in the low 24 bits
 static void skeleton_channels(double packed, unsigned int count, float *values)
 {
@@ -130,4 +146,82 @@ unsigned int skeleton_curve_read(const SkeletonRead *read, Reddo2dKey *key, cons
         at += (unsigned int)named;
     }
     return (at == count) ? REDDO2D_READ : ((at == 0u) ? REDDO2D_UNKNOWN : REDDO2D_WORD_COUNT);
+}
+
+// the values at rest of the curves of a timeline of the bone `bone` into `values`
+static void skeleton_bone_rested(const Reddo2dBone *bone, unsigned int timeline, int setup, float *values)
+{
+    const int scale = (timeline >= REDDO2D_TIMELINE_SCALE) && (timeline <= REDDO2D_TIMELINE_SCALE_Y);
+    for (unsigned int curve = 0u; curve < 2u; curve += 1u)
+    {
+        const double given = bone->value[s_curve_bone[timeline][curve]];
+        const int small = (given < 1.0e-6) && (given > -1.0e-6);
+        // The default of a bone is 0, and 1 for a scale. A key gives it as an offset from the setup pose, or as a
+        // share of the setup pose for a scale. A value of a bone is far inside the range of a float
+        const double away = scale ? (small ? 1.0 : (1.0 / given)) : -given;
+        values[curve] = (float)((setup != 0) ? (scale ? 1.0 : 0.0) : away);
+    }
+}
+
+// The values at rest of the curves of a timeline of a color, from the values `from` of a `slot`, into `values`. The
+// channels of the light color come first, then those of the dark color
+static void skeleton_color_rested(const double *from, unsigned int timeline, float *values)
+{
+    float light[4] = {0.0f};
+    float dark[3] = {0.0f};
+    skeleton_channels(from[REDDO2D_SLOT_COLOR], 4u, light);
+    skeleton_channels(from[REDDO2D_SLOT_DARK], 3u, dark);
+    const unsigned int count = ((timeline == REDDO2D_TIMELINE_RGBA) || (timeline == REDDO2D_TIMELINE_RGBA2)) ? 4u : 3u;
+    const unsigned int first = (timeline == REDDO2D_TIMELINE_ALPHA) ? 3u : 0u;
+    const unsigned int taken = (timeline == REDDO2D_TIMELINE_ALPHA) ? 1u : count;
+    for (unsigned int channel = 0u; channel < taken; channel += 1u)
+    {
+        values[channel] = light[first + channel];
+    }
+    const int darkened = (timeline == REDDO2D_TIMELINE_RGBA2) || (timeline == REDDO2D_TIMELINE_RGB2);
+    for (unsigned int channel = 0u; darkened && (channel < 3u); channel += 1u)
+    {
+        values[count + channel] = dark[channel];
+    }
+}
+
+void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dKey *const key = args->key_read;
+    const unsigned int timeline = key->timeline;
+    const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
+    float values[REDDO2D_CURVES] = {0.0f};
+    const int color = (timeline >= REDDO2D_TIMELINE_RGBA) && (timeline <= REDDO2D_TIMELINE_RGB2);
+    const int mixed = timeline == REDDO2D_TIMELINE_MIX;
+    const int held = (timeline >= REDDO2D_TIMELINE_POSITION) && (timeline <= REDDO2D_TIMELINE_GRAVITY);
+    if (timeline < REDDO2D_TIMELINE_INHERIT)
+    {
+        skeleton_bone_rested(&skeleton->bones[index], timeline, args->setup, values);
+    }
+    if (color)
+    {
+        skeleton_color_rested((args->setup != 0) ? skeleton->slots[index].value : g_skeleton_slot_defaults, timeline,
+                              values);
+    }
+    if (mixed || held)
+    {
+        const unsigned int kind = skeleton->constraints[index].kind;
+        const double *const from =
+            (args->setup != 0) ? skeleton->constraints[index].value : g_skeleton_constraint_defaults[kind];
+        // The place of the first curve. That is the first mix of the kind, or the place or the spacing of a path.
+        // Else it is a value of the physics, in the order of its timelines
+        const unsigned int first = mixed                                     ? s_curve_mix_first[kind]
+                                   : (timeline == REDDO2D_TIMELINE_POSITION) ? REDDO2D_PATH_POSITION
+                                   : (timeline == REDDO2D_TIMELINE_SPACING)
+                                       ? REDDO2D_PATH_SPACING
+                                       : (REDDO2D_PHYSICS_INERTIA + (timeline - REDDO2D_TIMELINE_INERTIA));
+        const unsigned int count = mixed ? s_curve_mixes[kind] : 1u;
+        for (unsigned int curve = 0u; curve < count; curve += 1u)
+        {
+            // a value of a constraint is far inside the range of a float
+            values[curve] = (float)from[first + curve];
+        }
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->values_out, .src = values, .bytes = sizeof(values));
 }

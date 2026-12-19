@@ -944,6 +944,69 @@ static void store_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The Favor group, each part under its place in the bar at the top of the Graph: the mode button, the slider and
+// the heart. The last key of rotate stands selected, at 180 at frame 2. Favor moves it toward the key before it at
+// the left end, and a place past the end goes further. No key comes after it, and the right end keeps it.
+//
+// One undo takes back a drag. The mode button steps to the next mode, and Shift steps back. Setup moves the key
+// toward the setup pose at the right end. The heart puts the slider at its middle
+static void favor_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const Rect rect = frame->editor;
+    const int strip_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_GAP + 1;
+    int ends[2] = {frame->editor.x + frame->editor.width, frame->editor.x};
+    unsigned int found = 0u;
+    for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
+    {
+        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int part = index - GUI_SKELETONVIEW_FAVORING;
+        // each part found sets its bit, and the slider gives its first and its last column
+        found |= (part < 3u) ? (1u << part) : 0u;
+        ends[0] = ((part == 1u) && (x < ends[0])) ? x : ends[0];
+        ends[1] = ((part == 1u) && (x > ends[1])) ? x : ends[1];
+    }
+    cli_check((found == 7u) && (shown_read().graph_favor_mode == CLI_SKELETON_FAVOR_FAVOR) &&
+                  near(shown_read().graph_favor, 0.0f),
+              "the strip holds the mode button, the slider and the heart, with Favor at the middle");
+    const int half = (ends[1] + 1 - ends[0]) / 2;
+    const int middle = ends[0] + half;
+    const unsigned int slider = GUI_SKELETONVIEW_FAVORING + 1u;
+    cli_check((key_pressed(work, frame, glyphs, slider, middle - (half / 2), strip_y, 0u, 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 1\nroot.rotate(deg 90)\n") && near(shown_read().graph_favor, -0.5f) &&
+                  shown_read().graph_favoring,
+              "a press half way to the left end moves the key half way to the key before it");
+    cli_check((moved_to(work, frame, glyphs, middle - half - (half / 2), strip_y, 0u) == WORK_EDITED) &&
+                  view_holds(key, "time 1\nroot.rotate(deg -90)\n"),
+              "a place past the left end goes past the key before it");
+    cli_check((moved_to(work, frame, glyphs, middle + half, strip_y, 0u) == WORK_EDITED) &&
+                  view_holds(key, "time 1\nroot.rotate(deg 180)\n"),
+              "the right end keeps the last key, as no key comes after it");
+    cli_check(undone(work, frame, glyphs, key) && !shown_read().graph_favoring, "one undo takes back the drag");
+    const unsigned int mode = GUI_SKELETONVIEW_FAVORING;
+    cli_check((key_pressed(work, frame, glyphs, mode, 0, 0, 0u, 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().graph_favor_mode == CLI_SKELETON_FAVOR_BLEND) &&
+                  (key_pressed(work, frame, glyphs, mode, 0, 0, MOD_SHIFT, 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().graph_favor_mode == CLI_SKELETON_FAVOR_FAVOR) &&
+                  (key_pressed(work, frame, glyphs, mode, 0, 0, MOD_SHIFT, 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().graph_favor_mode == CLI_SKELETON_FAVOR_STORE),
+              "the mode button steps to the next mode, and Shift steps back past the first");
+    EMBED_CALL(cli_skeleton_favor.moded, CliSkeletonEditorCfg, .at = CLI_SKELETON_FAVOR_SETUP);
+    cli_check((key_pressed(work, frame, glyphs, slider, middle + (half / 2), strip_y, 0u, 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 1\nroot.rotate(deg 90)\n"),
+              "Setup moves the key half way to the setup pose");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FAVORING + 2u) == (int)WORK_TAKEN) &&
+                  near(shown_read().graph_favor, 0.0f) && view_holds(key, "time 1\nroot.rotate(deg 90)\n"),
+              "the heart puts the slider at its middle and keeps the key where it is");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the drag of Setup");
+    EMBED_CALL(cli_skeleton_favor.moded, CliSkeletonEditorCfg, .at = CLI_SKELETON_FAVOR_AVERAGE_CURVE);
+    cli_check((key_pressed(work, frame, glyphs, slider, middle + half, strip_y, 0u, 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 1\nroot.rotate(deg 90)\n") && undone(work, frame, glyphs, key),
+              "Average (curve) at the right end puts the key at the average of the keys around it");
+    EMBED_CALL(cli_skeleton_favor.moded, CliSkeletonEditorCfg, .at = CLI_SKELETON_FAVOR_FAVOR);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -1038,6 +1101,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     snap_checked(work, frame, glyphs, key, plot);
     handle_mode_checked(work, frame, glyphs, key, plot);
     store_checked(work, frame, glyphs, key, plot);
+    favor_checked(work, frame, glyphs, key);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&

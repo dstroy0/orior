@@ -10,10 +10,10 @@
 // that no key holds (skeleton_editor_pose.c)
 #include "skeleton_editor_internal.h"
 
-#include "../../../../includes/reddo/reddo2d/edit.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/editor/document.h"
 #include "../../../../includes/editor/view.h"
+#include "../../../../includes/reddo/reddo2d/edit.h"
+#include "../../../../includes/text/text.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the bytes of a statement of a bone that a drag writes at most
@@ -71,9 +71,8 @@ static void drag_skeleton_posed(const Reddo2dSkeleton *skeleton, void *context)
     {
         bone = ((unsigned long long)skeleton->bones[at].line == read->line + 1ULL) ? at : bone;
     }
-    Reddo2dPose *const pose = (bone != REDDO2D_NONE)
-                                  ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner)
-                                  : NULL;
+    Reddo2dPose *const pose =
+        (bone != REDDO2D_NONE) ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner) : NULL;
     if (pose == NULL)
     {
         return;
@@ -154,9 +153,8 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
                                             .x = args->x, .y = args->y, .grip = args->grip, .values_out = &values);
     if (g_skeleton_editor.mode == CLI_SKELETON_EDITOR_ANIMATE)
     {
-        const int keyed =
-            skeleton_editor_dragged_keyed(s_skeleton_drag.bone, &values, changed,
-                                          s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+        const int keyed = skeleton_editor_dragged_keyed(s_skeleton_drag.bone, &values, changed,
+                                                        s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
         s_skeleton_drag.written = s_skeleton_drag.written || keyed;
         // the bones on show follow each move
         return 1;
@@ -169,11 +167,11 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
         return 0;
     }
     const ViewInput replaced = {.type = VIEW_REPLACE,
-                                   .text = write.put,
-                                   .length = write.length,
-                                   .from = {s_skeleton_drag.line, 0ULL},
-                                   .to = {s_skeleton_drag.line, write.units},
-                                   .drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
+                                .text = write.put,
+                                .length = write.length,
+                                .from = {s_skeleton_drag.line, 0ULL},
+                                .to = {s_skeleton_drag.line, write.units},
+                                .drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     const int taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &replaced,
@@ -190,4 +188,5 @@ void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args)
     g_skeleton_editor.plot_hold = 0;
     skeleton_editor_keys_released();
     skeleton_editor_curve_released();
+    skeleton_editor_favor_released();
 }
