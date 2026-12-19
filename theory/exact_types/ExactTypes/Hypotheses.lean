@@ -12,14 +12,15 @@ import ExactTypes.Divide
 import ExactTypes.Gcd
 import ExactTypes.Decimal
 import ExactTypes.Hash
+import ExactTypes.Line
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
-`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean` and
-`Hash.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold
-at the same time. Thus no theorem holds only because no value meets its hypotheses.
+`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean`,
+`Hash.lean` and `Line.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of
+a theorem hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -913,5 +914,56 @@ theorem agree_walk_witness :
     have : i = 2 := by omega
     subst this
     decide⟩
+
+/-! ## The least-squares line -/
+
+/-- `orior_exact_multiply` at a width of 2 limbs, with the ladder at the threshold 4 and no transform. -/
+def lineMul : Exact → Exact → Exact → Status × Exact :=
+  multiplyBy 2 true (rungs false 0 (fun _ _ => none) (ladder 4 2 true))
+
+/-- `lineMul` meets the contract of the multiply where the pool meets its work block. -/
+theorem lineMul_meets : Line.MulMeets 2 lineMul := fun x y r hx hy =>
+  (multiply_meets 2 (by decide) true 0 4 2 (by decide) true (fun _ _ => none) (fun _ _ _ _ h => nomatch h) x y r hx
+    hy).2 rfl
+
+/-- The sums of the points 1 at the place 1 and 1 at the place 2, each with the total 7. -/
+def lineSums : Line.Sums :=
+  (Line.sumsAdd 2 lineMul (Line.sumsAdd 2 lineMul (Line.sumsZero 2) 1#64 1#64 (fromI64 2 7#64)).2 1#64 2#64
+    (fromI64 2 7#64)).2
+
+/-- The line that the fit starts from. -/
+def lineStart : Line.Fit := ⟨zero 2, zero 2, zero 2⟩
+
+/-- `lineWord_spec`, `sumsAdd_spec`, `lineFit_spec`, `sumsAdd_holds` and `fit_levels` take a width of 2 limbs or
+more, a `Sound` multiply and `valid` sums. `addProduct_spec` and `sumsAdd_spec` take a `valid` total, and
+`sumsAdd_holds` an add that gives `ORIOR_EXACT_OK` on sums that hold a list of points. `mulMeets_sound` takes a
+multiply that meets its contract. `lineMul`, the zero sums and the total 7 meet them. The two points then fit with
+`ORIOR_EXACT_OK`. -/
+theorem line_witness :
+    2 ≤ 2 ∧ Line.MulMeets 2 lineMul ∧ Line.MulSound 2 lineMul ∧ (Line.sumsZero 2).valid 2 ∧
+      Line.Holds (Line.sumsZero 2) [] ∧ (fromI64 2 7#64).valid 2 ∧
+      (Line.sumsAdd 2 lineMul (Line.sumsZero 2) 1#64 1#64 (fromI64 2 7#64)).1 = .ok ∧
+      (Line.lineFit 2 lineMul lineSums 1#64 1#64 lineStart).1 = .ok :=
+  ⟨by decide, lineMul_meets, Line.mulMeets_sound 2 lineMul lineMul_meets, (Line.zero_holds 2).1,
+    (Line.zero_holds 2).2, (fromI64_spec 2 7#64 width_witness).1,
+    by decide, by decide⟩
+
+/-- Sums whose products pass 2 limbs: `2 ^ 62` in N, B and C, and 0 in A and T. -/
+def lineBig : Line.Sums :=
+  ⟨fromI64 2 0x4000000000000000#64, zero 2, fromI64 2 0x4000000000000000#64, zero 2,
+    fromI64 2 0x4000000000000000#64⟩
+
+/-- `early_fail` takes scales that are not 0 and sums whose early fits fail, and `late_fail` sums with `D` above 0
+whose late fits fail. `sound_fail`, `sound_ok` and `sign_nonpos` take a `Sound` outcome or a `valid` integer, which
+`line_witness` gives. The scales 1 and `lineBig` meet them. -/
+theorem line_fail_witness :
+    ¬((1#64 : BitVec 64) = 0#64 ∨ (1#64 : BitVec 64) = 0#64) ∧ ¬Line.EarlyFits 2 lineBig ∧
+      0 < lineBig.samples.int * lineBig.alongSquare.int - lineBig.along.int * lineBig.along.int ∧
+      ¬Line.LateFits 2 lineBig 1 1 := by
+  refine ⟨by decide, ?_, by decide, ?_⟩
+  · unfold Line.EarlyFits Hash.Fits
+    decide
+  · unfold Line.LateFits Hash.Fits
+    decide
 
 end ExactTypes.Hypotheses
