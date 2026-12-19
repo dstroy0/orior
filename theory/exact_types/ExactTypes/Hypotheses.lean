@@ -4,13 +4,14 @@ import ExactTypes.Integer
 import ExactTypes.Shift
 import ExactTypes.Product
 import ExactTypes.Karatsuba
+import ExactTypes.Multiply
 
 /-!
 # exact_types, the tests of the hypotheses
 
-Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean` and `Karatsuba.lean` holds under
-its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no
-theorem holds only because no value meets its hypotheses.
+Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean` and
+`Multiply.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem
+hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -18,7 +19,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 
 namespace ExactTypes.Hypotheses
 
-open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba
+open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba ExactTypes.Multiply
 
 /-! ## The population count -/
 
@@ -188,5 +189,32 @@ theorem threshold_witness : 4 ≤ 32 := by decide
 
 /-- `value_inj` takes two magnitudes of one count and one value. A magnitude meets it with itself. -/
 theorem inj_witness : [1#32, 2#32].length = [1#32, 2#32].length ∧ value [1#32, 2#32] = value [1#32, 2#32] := by decide
+
+/-! ## The product of two integers -/
+
+/-- `rungs_gives`, `multiply_meets` and `multiply_transform_sound` take a transform that meets `Gives`. A transform that
+never meets its workspace meets it, and so does long multiplication in the place of the transform. Long
+multiplication also always gives the product, as `rungs_some` and `multiply_transform_sound` take. -/
+theorem transform_witness :
+    Gives (fun _ _ => none) ∧ Gives (fun left right => some (longProduct left right)) ∧
+      ∀ left right : List (BitVec 32),
+        ((fun left right => some (longProduct left right)) left right : Option (List (BitVec 32))).isSome := by
+  refine ⟨?_, ?_, fun _ _ => rfl⟩
+  · intro _ _ _ _ h
+    cases h
+  · intro left right _ hs h
+    cases h
+    exact longProduct_value left right (by omega)
+
+/-- `used_bounds` takes a magnitude above 0 of `width` limbs. 5 at a width of 2 limbs meets it. -/
+theorem used_bounds_witness : [5#32, 0#32].length = 2 ∧ 0 < value [5#32, 0#32] := by decide
+
+/-- `sign_product`, `fits_of_lt` and `not_fits` take a sign of -1 or 1, and a magnitude below or at least `p`. -/
+theorem sign_witness_product : ((1 : Int) = -1 ∨ (1 : Int) = 1) ∧ 3 < 4 ∧ 4 ≤ 5 := by decide
+
+/-- `multiply_spec`, `multiply_meets` and `multiply_transform_sound` take a width with one limb more below `2 ^ 64`,
+and two `valid` integers. 5 and -3 at a width of 2 limbs meet them. -/
+theorem multiply_witness : 2 + 1 < 2 ^ 64 ∧ (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
+  ⟨by decide, (fromI64_spec 2 _ width_witness).1, (fromI64_spec 2 _ width_witness).1⟩
 
 end ExactTypes.Hypotheses
