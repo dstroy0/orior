@@ -4051,3 +4051,48 @@ The zarr check on the organoid zarr, -M 50327272: the shard takes 79,156,801 byt
 against 34,855. The store comes back byte for byte.
 
 Status: measured. The priced parse costs the zarr 103 s of encode for 573,061 bytes.
+
+## The cells of the sieve on a large source (host)
+
+`arto -N` does not sieve the EM movie at -M 24 GiB. The pool refuses a cell of 3,585,189,974 bytes on the temporary
+tier, while the program holds 22,514,602,208 bytes. A build of host arto in build/cell_trace writes a line for each cell of 1 MiB or
+more. The line holds the bytes, the tier, the bytes that the program then holds, and the calls that asked. The tree's
+pool stays as it is.
+
+The cells of one run, with N samples. The depth piece holds 19,660,800 samples, and the SAR scene 256,032,001. The EM
+movie holds 1,791,313,920, and its column comes from the formulas of the code:
+
+| cell | taken by | tier | life | depth piece | SAR scene | EM movie |
+|---|---|---|---|---|---|---|
+| the lanes of the source | engine_source_read | temporary | the run | 39,321,601 | 512,064,002 | 3,582,627,840 |
+| the copy of the lanes | arto_sieve_cells | temporary | the run | 39,321,600 | 512,064,002 | 3,582,627,840 |
+| `coded` | arto_sieve_cells | temporary | the run | 9,839,280 | 512,064,002 | 895,741,616 |
+| the remainders | arto_sieve_cells | temporary | the run | 39,321,600 | 512,064,002 | 3,582,627,840 |
+| the points of the clips | arto_sieve_cells | temporary | the run | 19,660,816 | 256,032,016 | 1,791,313,936 |
+| the points of the impulses | arto_sieve_cells | temporary | the run | 19,660,816 | 256,032,016 | 1,791,313,936 |
+| the sums of a page | noise_page_read | temporary | one read | 2,457,600 | 2,048,256,008 | 188,559,360 |
+| the coefficients | entry_lattice_encoded | temporary | one price | 78,643,200 | 1,024,128,004 | 7,165,255,680 |
+| the work of the encode | compression_work_taken | temporary | one price | 8,940,656 | 87,208,340 | |
+| the room of the encode | compression_context_encode | temporary | one price | 39,613,116 | 515,127,068 | 3,585,189,974 |
+| the stream of the words | compression_context_room | persistent | one price | 13,105,632 | 182,232,252 | |
+| the values of the flat form | entry_flat_coded | temporary | one price | 78,643,200 | 1,024,128,004 | 7,165,255,680 |
+| the room of the flat form | compression_context_encode | temporary | one price | 39,366,756 | 513,098,704 | |
+| the stream of the flat form | compression_context_room | persistent | one price | 18,561,136 | 124,141,652 | |
+| the bound of the byte form | entry_iapx_formed | temporary | one price | 44,238,196 | 576,090,122 | |
+| the works of the byte form | compression_blocks_taken | temporary | one price | 15,308,544 | 15,315,776 | |
+| the most that the run holds | | | | 333,273,592 | 5,121,376,552 | |
+
+Each cell under 1 MiB is out of the table: the ranks, the tables of the sites, and the terms of the depths and the
+scalars. The two cells of points each hold room for one sample in 16. The SAR scene holds one frame, and so its page is
+the whole scene. There `coded` takes the count of a page, and a page read takes 8 bytes for each sample.
+
+The sieve's own cells hold 8.57 bytes for each sample of the depth piece, for the whole run. Each price of a term or a
+rest codes the whole field into a crystal, and the run then keeps its length alone. On the depth piece the run holds the
+most in the flat form of a price, while it still holds the stream of the words. That is 16.95 bytes for each sample.
+On the SAR scene the run holds the most in the read of the mean image, at 20.0 bytes for each sample.
+
+On the EM movie the sieve's own cells take 15,226,253,008 bytes. The coefficients of the first price of the rest add
+7,165,255,680. The terms, the ranks and the tables of the sites add 49,292,856. The encode's work and the tower's
+scratch hold the last 73,800,664 of the 22,514,602,208. The room of the encode then does not fit.
+
+Status: measured. The choice of a fix is open.
