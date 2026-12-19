@@ -5,4 +5,5 @@ import ExactTypes.Shift
 import ExactTypes.Product
 import ExactTypes.Karatsuba
 import ExactTypes.Multiply
+import ExactTypes.Fermat
 import ExactTypes.Hypotheses

@@ -5,13 +5,14 @@ import ExactTypes.Shift
 import ExactTypes.Product
 import ExactTypes.Karatsuba
 import ExactTypes.Multiply
+import ExactTypes.Fermat
 
 /-!
 # exact_types, the tests of the hypotheses
 
-Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean` and
-`Multiply.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem
-hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
+Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
+`Multiply.lean` and `Fermat.lean` holds under its hypotheses. This file gives witnesses: values where all the
+hypotheses of a theorem hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -20,6 +21,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 namespace ExactTypes.Hypotheses
 
 open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba ExactTypes.Multiply
+  ExactTypes.Fermat
 
 /-! ## The population count -/
 
@@ -216,5 +218,44 @@ theorem sign_witness_product : ((1 : Int) = -1 ∨ (1 : Int) = 1) ∧ 3 < 4 ∧ 
 and two `valid` integers. 5 and -3 at a width of 2 limbs meet them. -/
 theorem multiply_witness : 2 + 1 < 2 ^ 64 ∧ (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
   ⟨by decide, (fromI64_spec 2 _ width_witness).1, (fromI64_spec 2 _ width_witness).1⟩
+
+/-! ## The Fermat ring -/
+
+/-- `same_symm`, `same_trans`, `same_add`, `same_sub` and `same_mul` take integers that are the same in the ring.
+`2 ^ 32 + 2` and 1 are the same in the ring of 1 limb, by `same_of_eq` with a multiple of 1. -/
+theorem same_witness : Same 1 (2 ^ 32 + 2) 1 := same_of_eq 1 _ _ 1 (by decide)
+
+/-- `ringAdd_spec`, `ringSubtract_spec`, `ringNegate_spec`, `scratch_value` and `ringShift_spec` take elements of the
+ring. 5 and `2 ^ 32` are elements of the ring of 1 limb, and 5 is below `32 * 1`. -/
+theorem ring_witness : 1 ≤ 1 ∧ InRing 1 [5#32, 0#32] ∧ InRing 1 [0#32, 1#32] ∧ 5 < 32 * 1 :=
+  ⟨Nat.le_refl 1, ⟨rfl, by decide⟩, ⟨rfl, by decide⟩, by decide⟩
+
+/-- `value_top`, `mend_value` and `scratch_digit` take `limbs + 1` limbs and a part below 32. `value_take_mod` and
+`value_drop_div` take a cut at or below the count of limbs. `orAt_getD` takes an index below the count of limbs. -/
+theorem top_witness : [5#32, 0#32].length = 1 + 1 ∧ 5 < 32 ∧ 1 ≤ [5#32, 0#32].length ∧ 0 < [5#32, 0#32].length := by
+  decide
+
+/-- `borrowRun_wide` takes a borrow in up to `2 ^ 32`. `2 ^ 32` is one. -/
+theorem borrow_witness : (BitVec.ofNat 64 (2 ^ 32)).toNat ≤ 2 ^ 32 := by decide
+
+/-- `settle_spec` takes `limbs + 1` limbs with an integer below `3 * 2 ^ n`. `5 + 2 * 2 ^ 32` at 1 limb is one, with
+a top limb of 2. -/
+theorem ring_settle_witness : 1 ≤ 1 ∧ [5#32, 2#32].length = 1 + 1 ∧ value [5#32, 2#32] < 3 * 2 ^ (32 * 1) := by decide
+
+/-- `mod_mul_low` takes a low part below `n`. 3 and 4 meet it. -/
+theorem low_witness : 3 < 4 := by decide
+
+/-- `shiftScratch_getD` takes a scratch of zeros with room for the loop. 4 zeros meet 2 steps at a whole shift of 0. -/
+theorem scratch_witness :
+    (∀ i, (List.replicate 4 0#32).getD i 0 = 0#32) ∧ 2 + 0 + 1 ≤ (List.replicate 4 0#32).length := by
+  refine ⟨fun i => ?_, by decide⟩
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+  split <;> rfl
+
+/-- `fold_spec` takes a scratch of `2 * limbs + 2` limbs with an integer below `2 ^ n * 2 ^ n`. `1 + 2 * 2 ^ 32` at 1
+limb is one. -/
+theorem fold_witness :
+    [1#32, 2#32, 0#32, 0#32].length = 2 * 1 + 2 ∧
+      value [1#32, 2#32, 0#32, 0#32] < 2 ^ (32 * 1) * 2 ^ (32 * 1) := by decide
 
 end ExactTypes.Hypotheses
