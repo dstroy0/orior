@@ -896,4 +896,34 @@ theorem exp2_witness :
   refine ⟨b, f, ?_⟩
   norm_num
 
+/-- The bits of 1 meet the hypotheses of `expm1_bound`. The bits of 0 as the power, the bits of 1 as the sum, `S = 1`
+and `k = 2` meet those of `expm1_step` and `expm1_steps`. -/
+theorem expm1_witness :
+    binary64.finite one = true ∧ (-708 : ℝ) ≤ (binary64.value one : ℝ) ∧ (binary64.value one : ℝ) ≤ 708 ∧
+      binary64.finite zero = true ∧ |(binary64.value zero : ℝ)| ≤ 1 / 2 ∧ 2 ≤ (2 : ℕ) ∧ (2 : ℕ) ≤ 100 ∧
+      one < 2 ^ 64 ∧ |(1 : ℝ)| ≤ 3 / 2 ∧ |(binary64.value one : ℝ) - 1| ≤ 3 / 2 ^ 53 := by
+  obtain ⟨f, -, v, b⟩ := one_facts
+  obtain ⟨zf, zv, -⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv, v]
+  refine ⟨f, ?_, ?_, zf, ?_, by decide, by decide, b, ?_⟩ <;> norm_num
+
+/-- `P = 0`, `k = 2`, `S = s = a = 1`, `d = m = 0` and `η = 0` meet the hypotheses of `expm1_step_real`. They meet
+those of `expm1Real_near`, `expm1_size` and `expm1_inner` with `r = 0`. `P = 1`, `x = exp 1` and `r = exp 1 - 1`
+meet those of `expm1_far`. -/
+theorem expm1_real_witness :
+    |(0 : ℝ)| ≤ 1 / 2 ∧ (2 : ℝ) ≤ 2 ∧ |(1 : ℝ)| ≤ 3 / 2 ∧ |(1 : ℝ) - 1| ≤ 3 / 2 ^ 53 ∧ (0 : ℝ) ≤ 0 ∧
+      (0 : ℝ) ≤ 1 / 2 ^ 60 ∧ |(0 : ℝ) - 0 / 2| ≤ |(0 : ℝ) / 2| * (1 / 2 ^ 53) + 0 ∧
+      |(0 : ℝ) - 0 * 1| ≤ |(0 : ℝ) * 1| * (1 / 2 ^ 53) + 0 ∧ |(1 : ℝ) - (1 + 0)| ≤ |(1 : ℝ) + 0| * (1 / 2 ^ 53) + 0 ∧
+      |(0 : ℝ) * 1 - (Real.exp 0 - 1)| ≤ |(0 : ℝ)| * (1 / 2 ^ 60) ∧
+      ((1 : ℝ) < -1 / 2 ∨ 1 / 2 < (1 : ℝ)) ∧ |Real.exp 1 - Real.exp 1| ≤ 1 / 2 ^ 49 * Real.exp 1 ∧
+      |(Real.exp 1 - 1) - (Real.exp 1 - 1)| ≤ |Real.exp 1 - 1| * (1 / 2 ^ 53) + 0 := by
+  have e : 0 < Real.exp 1 := Real.exp_pos 1
+  refine ⟨by norm_num, by norm_num, by norm_num, by norm_num, le_refl _, by norm_num, by norm_num, by norm_num,
+    by norm_num, by simp, by norm_num, ?_, ?_⟩
+  · rw [sub_self, abs_zero]
+    positivity
+  · rw [sub_self, abs_zero, add_zero]
+    positivity
+
 end Arith.Hypotheses
