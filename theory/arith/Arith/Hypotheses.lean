@@ -850,4 +850,16 @@ theorem log_family_witness :
     exact g
   · norm_num
 
+/-- The bits of 1 meet the hypotheses of `log2_bound`, and 1 is at least 1. `l = c = 1`, `P = 0` and every other
+value 0 meet those of `log2_combine`. -/
+theorem log2_witness :
+    one < 2 ^ 64 ∧ binary64.finite one = true ∧ 0 < binary64.value one ∧ (1 : ℝ) ≤ (binary64.value one : ℝ) ∧
+      (0 : ℝ) < 1 ∧ |(1 : ℝ) * 1 - 1| ≤ 1 / 2 ^ 55 ∧ (0 : ℝ) ≤ 0 ∧ (0 : ℝ) < 1 ∧
+      |(0 : ℝ) - 0 * 1| ≤ 1 / 2 ^ 48 * (0 * 1) ∧ |(0 : ℝ) - 0 * 1| ≤ |(0 : ℝ) * 1| * (1 / 2 ^ 53) ∧
+      (0 : ℝ) ≤ 1 / 2 ^ 60 ∧ |(0 : ℝ) - (((0 : ℤ) : ℝ) + 0)| ≤ |((0 : ℤ) : ℝ) + 0| * (1 / 2 ^ 53) + 0 := by
+  obtain ⟨f, -, v, b⟩ := one_facts
+  rw [v]
+  refine ⟨b, f, by decide, ?_⟩
+  norm_num
+
 end Arith.Hypotheses

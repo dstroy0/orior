@@ -4,7 +4,8 @@ import Arith.LogBound
 # arith, the functions over the logarithm
 
 `arith_log10` scales the logarithm by `log10E`. `arith_log1p` takes the logarithm of `1 + V` where `V` is at least
-`1 / 4` in size. Below that, it sums the odd series at the ratio `V / (2 + V)`. The theorems here bound both against
+`1 / 4` in size. Below that, it sums the odd series at the ratio `V / (2 + V)`. `arith_log2` splits `V` into a power of
+two and a fraction, and scales the logarithm of the fraction by `log2E`. The theorems here bound all three against
 the real logarithm.
 
 - `log_size`. The real logarithm of a finite value above 0 is at most 800 in size.
@@ -20,6 +21,12 @@ the real logarithm.
   A subnormal ratio rounds to a step of `2 ^ -1074`. The bound carries a term in `2 ^ -1075` for it.
 - `log1p_bound`. `arith_log1p` of a value `V` from above -1 to `2 ^ 1022` lies within `2 ^ -47` of `log (1 + V)`,
   times its size, plus `2 ^ -1069`.
+- `log2E_near`. `log2E` times `log 2` lies within `2 ^ -55` of 1.
+- `log2_combine`. The error budget of `arith_log2`. The whole part of the result is exact. The share below it
+  carries the error of `arith_log`.
+- `log2_bound`. `arith_log2` of a value `V` above 0 lies within `2 ^ -47` of `log V / log 2`, times its size plus 1.
+  From `1 / 2` to 1, the result adds -1 to a value near 1, and the bound cannot be relative there. Outside that
+  range, the bound is `2 ^ -47` times the size, plus `2 ^ -1075`.
 -/
 
 namespace Arith.LogFamily
@@ -645,5 +652,284 @@ theorem log1p_bound (v : Nat) (hv : v < 2 ^ 64) (fv : binary64.finite v = true)
       rw [e, Real.log_div (by linarith [rabs'.1]) (by linarith [rabs'.2])]
     rw [hlog, e69]
     exact log1p_combine r _ (LogBound.logPoly (r ^ 2)) _ _ _ _ _ η0 ρr P1 P2 tail ve te Be
+
+/-- `log2E` times `log 2` lies within `2 ^ -55` of 1. -/
+theorem log2E_near : |(6497320848556798 / 2 ^ 52 : ℝ) * Real.log 2 - 1| ≤ 1 / 2 ^ 55 := by
+  have h := ExpBound.log_two_near
+  rw [show (2 : ℝ) ^ (-84 : ℤ) = 1 / 2 ^ 84 by norm_num] at h
+  have c : |(6497320848556798 / 2 ^ 52 : ℝ) * ((ExpBound.ln2HighValue + ExpBound.ln2LowValue : Rat) : ℝ) - 1| ≤
+      15 / 10 ^ 18 := by
+    unfold ExpBound.ln2HighValue ExpBound.ln2LowValue
+    push_cast
+    rw [pow2_real, pow2_real, abs_le]
+    constructor <;> norm_num
+  generalize Real.log 2 = l2 at h ⊢
+  generalize ((ExpBound.ln2HighValue + ExpBound.ln2LowValue : Rat) : ℝ) = c2 at h c
+  rw [abs_le] at h c ⊢
+  constructor <;> nlinarith [h.1, h.2, c.1, c.2]
+
+/-- The error budget of `arith_log2`. `w` is the share of `log2 V` below its whole part `P`, from 0 to below 1. `y`
+holds `w * log 2` within `2 ^ -48` of its size. `z` holds `y * c` and `res` holds `P + z`, each within one rounding.
+`res` lies within `2 ^ -47` of `P + w`, times the size of `P + w` plus 1. Where `P` is not -1 or `w` is 0, `w` is at
+most the size of `P + w`, and the bound is relative. -/
+theorem log2_combine (l c w y z res η : ℝ) (P : ℤ) (hl : 0 < l) (hc : 0 < c) (near : |c * l - 1| ≤ 1 / 2 ^ 55)
+    (w0 : 0 ≤ w) (w1 : w < 1) (hy : |y - w * l| ≤ 1 / 2 ^ 48 * (w * l)) (hz : |z - y * c| ≤ |y * c| * (1 / 2 ^ 53))
+    (η1 : η ≤ 1 / 2 ^ 60) (hs : |res - ((P : ℝ) + z)| ≤ |(P : ℝ) + z| * (1 / 2 ^ 53) + η) :
+    |res - ((P : ℝ) + w)| ≤ 1 / 2 ^ 47 * (|(P : ℝ) + w| + 1) ∧
+      (0 ≤ P ∨ P ≤ -2 ∨ w = 0 → |res - ((P : ℝ) + w)| ≤ 1 / 2 ^ 47 * |(P : ℝ) + w| + η) := by
+  have k1 := (abs_le.mp near).2
+  have k0 := (abs_le.mp near).1
+  have wk : w * (c * l) ≤ w * (1 + 1 / 2 ^ 55) := mul_le_mul_of_nonneg_left (by linarith) w0
+  have a1 : |y * c - w * (c * l)| ≤ 1 / 2 ^ 48 * (w * (c * l)) := by
+    rw [show y * c - w * (c * l) = c * (y - w * l) by ring, abs_mul, abs_of_pos hc]
+    have := mul_le_mul_of_nonneg_left hy hc.le
+    linarith [show c * (1 / 2 ^ 48 * (w * l)) = 1 / 2 ^ 48 * (w * (c * l)) by ring]
+  have a2 : |w * (c * l) - w| ≤ w * (1 / 2 ^ 55) := by
+    rw [show w * (c * l) - w = w * (c * l - 1) by ring, abs_mul, abs_of_nonneg w0]
+    exact mul_le_mul_of_nonneg_left near w0
+  have a3 : |y * c| ≤ w * (c * l) + 1 / 2 ^ 48 * (w * (c * l)) := by
+    have := abs_sub_abs_le_abs_sub (y * c) (w * (c * l))
+    have : 0 ≤ w * (c * l) := mul_nonneg w0 (by positivity)
+    rw [abs_of_nonneg this] at *
+    linarith
+  have zw : |z - w| ≤ 105 / 100 / 2 ^ 48 * w := by
+    have e : z - w = (z - y * c) + (y * c - w * (c * l)) + (w * (c * l) - w) := by ring
+    rw [e]
+    have := abs_add_three (z - y * c) (y * c - w * (c * l)) (w * (c * l) - w)
+    have := mul_le_mul_of_nonneg_right a3 (show (0 : ℝ) ≤ 1 / 2 ^ 53 by positivity)
+    nlinarith
+  have sum : |(P : ℝ) + z| ≤ |(P : ℝ) + w| + 105 / 100 / 2 ^ 48 * w := by
+    have := abs_add_le ((P : ℝ) + w) (z - w)
+    rw [show (P : ℝ) + w + (z - w) = (P : ℝ) + z by ring] at this
+    linarith
+  have total : |res - ((P : ℝ) + w)| ≤ |(P : ℝ) + w| * (1 / 2 ^ 53) + 106 / 100 / 2 ^ 48 * w + η := by
+    have e : res - ((P : ℝ) + w) = (res - ((P : ℝ) + z)) + (z - w) := by ring
+    rw [e]
+    have := abs_add_le (res - ((P : ℝ) + z)) (z - w)
+    have := mul_le_mul_of_nonneg_right sum (show (0 : ℝ) ≤ 1 / 2 ^ 53 by positivity)
+    have w1' : 105 / 100 / 2 ^ 48 * w * (1 / 2 ^ 53) ≤ 1 / 100 / 2 ^ 48 * w := by
+      have : (0 : ℝ) ≤ w := w0
+      nlinarith
+    linarith
+  have L0 := abs_nonneg ((P : ℝ) + w)
+  constructor
+  · linarith
+  · intro h
+    have wL : w ≤ |(P : ℝ) + w| := by
+      rcases h with h | h | h
+      · have : (0 : ℝ) ≤ P := by exact_mod_cast h
+        rw [abs_of_nonneg (by linarith)]
+        linarith
+      · have : (P : ℝ) ≤ -2 := by exact_mod_cast h
+        rw [abs_of_neg (by linarith)]
+        linarith
+      · rw [h]
+        exact abs_nonneg _
+    linarith
+
+/-- `arith_log2` of finite bits of a value `V` above 0 is finite and below `2 ^ 64`. It lies within `2 ^ -47` of
+`log V / log 2`, times its size plus 1. Where `V` is at most `1 / 2` or at least 1, the bound is `2 ^ -47` times the
+size, plus `2 ^ -1075`. -/
+theorem log2_bound (v : Nat) (hv : v < 2 ^ 64) (fv : binary64.finite v = true) (pos : 0 < binary64.value v) :
+    binary64.finite (Functions.log2 v) = true ∧ Functions.log2 v < 2 ^ 64 ∧
+      |(binary64.value (Functions.log2 v) : ℝ) - Real.log (binary64.value v : ℝ) / Real.log 2| ≤
+        1 / 2 ^ 47 * (|Real.log (binary64.value v : ℝ) / Real.log 2| + 1) ∧
+      ((binary64.value v : ℝ) ≤ 1 / 2 ∨ 1 ≤ (binary64.value v : ℝ) →
+        |(binary64.value (Functions.log2 v) : ℝ) - Real.log (binary64.value v : ℝ) / Real.log 2| ≤
+          1 / 2 ^ 47 * |Real.log (binary64.value v : ℝ) / Real.log 2| + (2 : ℝ) ^ (-1075 : ℤ)) := by
+  obtain ⟨zf, zv, -⟩ := Round.zero_facts false
+  have zbits : Functions.zero = binary64.zero false := rfl
+  have notLe : Functions.le v Functions.zero = false := by
+    unfold Functions.le Format.le
+    rw [zbits, Floor.lt_finite v _ fv zf, Round.eq_finite v _ fv zf, zv]
+    simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not]
+    exact ⟨Rat.not_lt.mpr (Rat.le_of_lt pos), fun h => absurd h (Rat.ne_of_gt pos)⟩
+  have size := log_size v hv fv pos
+  obtain ⟨n, n1, n2, mf, mb, mv, back⟩ := Scale.frexp_value v hv fv (Rat.ne_of_gt pos)
+  have sv : binary64.sign v = false := by
+    cases h : binary64.sign v
+    · rfl
+    · exfalso
+      have : binary64.value v ≤ 0 := by
+        rw [back, mv, h]
+        simp only [signOf, ↓reduceIte]
+        have : (0 : Rat) ≤ (n : Rat) * pow2 (-53) * pow2 (Functions.frexp v).2 :=
+          Rat.mul_nonneg (Rat.mul_nonneg (by exact_mod_cast Nat.zero_le n) (Rat.le_of_lt (pow2_pos _)))
+            (Rat.le_of_lt (pow2_pos _))
+        rw [show (-1 : Rat) * (n : Rat) * pow2 (-53) * pow2 (Functions.frexp v).2 =
+          -((n : Rat) * pow2 (-53) * pow2 (Functions.frexp v).2) by ring]
+        linarith
+      exact absurd pos (Rat.not_lt.mpr this)
+  rw [sv] at mv
+  unfold Functions.log2
+  rw [notLe]
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  rcases hq : Functions.frexp v with ⟨m, power⟩
+  rw [hq] at mf mb mv back
+  dsimp only
+  obtain ⟨twf, twv, -⟩ := CbrtBound.two_facts
+  -- the double of the fraction is exact
+  have L53 : n.log2 < 53 := (Nat.log2_lt (by omega)).mpr n2
+  obtain ⟨Mf, Mv, Mb⟩ := RoundEven.mul_value m Functions.two mf twf false n (-52) n2 (by decide) (by omega)
+    (by
+      rw [mv, twv, show (-52 : Int) = -53 + 1 by decide, pow2_add]
+      simp only [signOf, Bool.false_eq_true, ↓reduceIte]
+      norm_num [pow2]
+      ring)
+  have mdef : Functions.mul m Functions.two = binary64.mul m Functions.two := rfl
+  rw [← mdef] at Mf Mv Mb
+  have MR : (binary64.value (Functions.mul m Functions.two) : ℝ) = (n : ℝ) / 2 ^ 52 := by
+    rw [Mv, mv, twv]
+    simp only [signOf, Bool.false_eq_true, ↓reduceIte]
+    push_cast
+    rw [pow2_real, show (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 by norm_num]
+    ring
+  have nlo : (2 : ℝ) ^ 52 ≤ n := by exact_mod_cast n1
+  have nhi : (n : ℝ) + 1 ≤ 2 ^ 53 := by exact_mod_cast n2
+  have M1 : (1 : ℝ) ≤ (n : ℝ) / 2 ^ 52 := by
+    rw [le_div_iff₀ (by positivity)]
+    linarith
+  have M2 : (n : ℝ) / 2 ^ 52 < 2 := by
+    rw [div_lt_iff₀ (by positivity)]
+    linarith
+  have Mpos : 0 < binary64.value (Functions.mul m Functions.two) := by
+    have : (0 : ℝ) < (binary64.value (Functions.mul m Functions.two) : ℝ) := by rw [MR]; linarith
+    exact_mod_cast this
+  -- the logarithm of the double
+  obtain ⟨lf, -, le, lz⟩ := LogBound.log_bound _ Mb Mf Mpos
+  rw [MR] at le
+  have l2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have near2 := LogBound.lnTwo_near
+  have e2 : ((LogBound.lnTwoValue : Rat) : ℝ) = 6243314768165359 / 2 ^ 53 := by
+    unfold LogBound.lnTwoValue
+    push_cast
+    rw [pow2_real]
+    norm_num
+  rw [e2, abs_le] at near2
+  have l2lo : (69 / 100 : ℝ) < Real.log 2 := by linarith [near2.1]
+  have l2hi : Real.log 2 < 7 / 10 := by linarith [near2.2]
+  have lam0 : 0 ≤ Real.log ((n : ℝ) / 2 ^ 52) := Real.log_nonneg M1
+  have lam1 : Real.log ((n : ℝ) / 2 ^ 52) < Real.log 2 := Real.log_lt_log (by linarith) M2
+  rw [abs_of_nonneg lam0, show (2 : ℝ) ^ (-48 : ℤ) = 1 / 2 ^ 48 by norm_num] at le
+  have yabs : |(binary64.value (Functions.log (Functions.mul m Functions.two)) : ℝ)| ≤ 1 := by
+    have := abs_sub_abs_le_abs_sub (binary64.value (Functions.log (Functions.mul m Functions.two)) : ℝ)
+      (Real.log ((n : ℝ) / 2 ^ 52))
+    rw [abs_of_nonneg lam0] at this
+    have : 1 / 2 ^ 48 * Real.log ((n : ℝ) / 2 ^ 52) ≤ 1 / 2 ^ 48 := by
+      have : Real.log ((n : ℝ) / 2 ^ 52) ≤ 1 := by linarith
+      linarith
+    linarith
+  -- the product by `log2E`
+  obtain ⟨cf, -, cv⟩ := ExpBound.log2E_facts
+  have CR : (binary64.value Functions.log2E : ℝ) = 6497320848556798 / 2 ^ 52 := by
+    rw [cv]
+    unfold ExpBound.log2EValue
+    push_cast
+    rw [pow2_real]
+    norm_num
+  have g1023 : (1024 : ℝ) ≤ 2 ^ (1023 : ℤ) := ExpBound.k_le
+  obtain ⟨zf', -, ze⟩ := Absolute.mul_rel0 _ _ lf cf
+    (by
+      rw [CR]
+      rcases lz with h | h
+      · left
+        rw [h, zero_mul]
+      · right
+        rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 2 ^ 52)]
+        have := mul_le_mul_of_nonneg_right h (show (0 : ℝ) ≤ 6497320848556798 / 2 ^ 52 by norm_num)
+        refine le_trans ?_ this
+        refine le_trans (zpow_le_zpow_right₀ (by norm_num) (show (-1022 : ℤ) ≤ -113 by norm_num)) ?_
+        norm_num)
+    (by
+      rw [CR, abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 2 ^ 52)]
+      have := mul_le_mul_of_nonneg_right yabs (show (0 : ℝ) ≤ 6497320848556798 / 2 ^ 52 by norm_num)
+      refine le_trans this (le_trans ?_ g1023)
+      norm_num)
+  rw [CR, show (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 by norm_num] at ze
+  -- the whole part
+  have VR : (binary64.value v : ℝ) = (n : ℝ) / 2 ^ 52 * (2 : ℝ) ^ (power - 1) := by
+    rw [back, mv]
+    simp only [signOf, Bool.false_eq_true, ↓reduceIte]
+    push_cast
+    rw [pow2_real, pow2_real, zpow_sub₀ (by norm_num), zpow_one, show (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 by norm_num]
+    field_simp
+  generalize power - 1 = P at VR ⊢
+  have hlog : Real.log (binary64.value v : ℝ) = Real.log ((n : ℝ) / 2 ^ 52) + (P : ℝ) * Real.log 2 := by
+    rw [VR, Real.log_mul (by positivity) (zpow_ne_zero _ (by norm_num)), Real.log_zpow]
+  have Pu : (P : ℝ) ≤ 1200 := by
+    by_contra h
+    push Not at h
+    have := mul_lt_mul_of_pos_right h l2
+    have := (abs_le.mp size).2
+    linarith
+  have Pl : (-1200 : ℝ) ≤ P := by
+    by_contra h
+    push Not at h
+    have := mul_lt_mul_of_pos_right h l2
+    have := (abs_le.mp size).1
+    linarith
+  have PuZ : P ≤ 1200 := by exact_mod_cast Pu
+  have PlZ : -1200 ≤ P := by exact_mod_cast Pl
+  obtain ⟨of', -, ov'⟩ := LogBound.int_exact P 0 (by omega) (by decide) (by decide)
+  rw [pow2_zero, Rat.mul_one] at of' ov'
+  have oi : Functions.ofInt P = binary64.round (P : Rat) := rfl
+  rw [oi]
+  have ER : (binary64.value (binary64.round (P : Rat)) : ℝ) = (P : ℝ) := by
+    rw [ov', Rat.cast_intCast]
+  have zabs : |(binary64.value (Functions.mul (Functions.log (Functions.mul m Functions.two)) Functions.log2E) : ℝ)|
+      ≤ 2 := by
+    have := abs_sub_abs_le_abs_sub
+      (binary64.value (Functions.mul (Functions.log (Functions.mul m Functions.two)) Functions.log2E) : ℝ)
+      ((binary64.value (Functions.log (Functions.mul m Functions.two)) : ℝ) * (6497320848556798 / 2 ^ 52))
+    rw [abs_mul, abs_of_pos (by norm_num : (0 : ℝ) < 6497320848556798 / 2 ^ 52)] at this ze
+    have := mul_le_mul_of_nonneg_right yabs (show (0 : ℝ) ≤ 6497320848556798 / 2 ^ 52 by norm_num)
+    have := mul_le_mul_of_nonneg_right this (show (0 : ℝ) ≤ 1 / 2 ^ 53 by norm_num)
+    linarith
+  -- the sum
+  obtain ⟨sf, sb, se⟩ := Absolute.add_abs _ _ of' zf'
+    (by
+      rw [ER]
+      have s1 := abs_add_le (P : ℝ)
+        (binary64.value (Functions.mul (Functions.log (Functions.mul m Functions.two)) Functions.log2E) : ℝ)
+      have s2 : |(P : ℝ)| ≤ 1200 := abs_le.mpr ⟨Pl, Pu⟩
+      exact le_trans s1 (le_trans (add_le_add s2 zabs) (le_trans (by norm_num) (show (2048 : ℝ) ≤ 2 ^ (1023 : ℤ) from
+        le_trans (by norm_num : (2048 : ℝ) ≤ 2 ^ (11 : ℤ)) (zpow_le_zpow_right₀ (by norm_num) (by norm_num))))))
+  rw [ER, show (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 by norm_num] at se
+  refine ⟨sf, sb, ?_⟩
+  have hw : Real.log (binary64.value v : ℝ) / Real.log 2 = (P : ℝ) + Real.log ((n : ℝ) / 2 ^ 52) / Real.log 2 := by
+    rw [hlog]
+    field_simp
+    ring
+  have hy : |(binary64.value (Functions.log (Functions.mul m Functions.two)) : ℝ) -
+      Real.log ((n : ℝ) / 2 ^ 52) / Real.log 2 * Real.log 2| ≤
+        1 / 2 ^ 48 * (Real.log ((n : ℝ) / 2 ^ 52) / Real.log 2 * Real.log 2) := by
+    rw [div_mul_cancel₀ _ l2.ne']
+    exact le
+  obtain ⟨A, B⟩ := log2_combine (Real.log 2) (6497320848556798 / 2 ^ 52) _ _ _ _ _ P l2 (by norm_num) log2E_near
+    (div_nonneg lam0 l2.le) ((div_lt_one l2).mpr lam1) hy ze ExpBound.tiny_le se
+  rw [hw]
+  refine ⟨A, fun h => B ?_⟩
+  have pw : ∀ k : ℤ, k ≤ -1 → (n : ℝ) / 2 ^ 52 * (2 : ℝ) ^ k < 1 := by
+    intro k hk
+    have : (2 : ℝ) ^ k ≤ 2 ^ (-1 : ℤ) := zpow_le_zpow_right₀ (by norm_num) hk
+    calc (n : ℝ) / 2 ^ 52 * (2 : ℝ) ^ k < 2 * 2 ^ (-1 : ℤ) := mul_lt_mul M2 this (by positivity) (by norm_num)
+      _ = 1 := by norm_num
+  rcases h with h | h
+  · rcases le_or_gt 0 P with p | p
+    · exact Or.inl p
+    · rcases eq_or_lt_of_le (show P ≤ -1 by omega) with e | e
+      · right
+        right
+        rw [VR, e] at h
+        norm_num at h
+        have : (n : ℝ) / 2 ^ 52 = 1 := by linarith
+        rw [this, Real.log_one, zero_div]
+      · exact Or.inr (Or.inl (by omega))
+  · left
+    by_contra p
+    push Not at p
+    have := pw P (by omega)
+    rw [← VR] at this
+    linarith
 
 end Arith.LogFamily
