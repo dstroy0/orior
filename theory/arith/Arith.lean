@@ -22,4 +22,5 @@ import Arith.Real
 import Arith.RootBound
 import Arith.HypotBound
 import Arith.CbrtBound
+import Arith.Absolute
 import Arith.Hypotheses

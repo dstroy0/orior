@@ -3,15 +3,15 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.CbrtBound
+import Arith.Absolute
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
-`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean` and `CbrtBound.lean`
-holds under its hypotheses.
+`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`
+and `Absolute.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -694,5 +694,29 @@ theorem cbrt_witness :
     zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num), one_le_zpow₀ (by norm_num) (by norm_num),
     by rw [mul_one, sub_self, abs_zero]; positivity, by rw [sub_self, abs_zero]; positivity, by norm_num, by norm_num,
     by norm_num⟩
+
+/-- `abs_round`, `big_ok`, `mul_abs`, `add_abs`, `sub_abs`, `div_abs` and `lit_value` hold at the value 1 and the bits
+of 1. The decimal 1 lies from `2 ^ 0` to below `2 ^ 1`, at `2 ^ 52` steps of `2 ^ -52`. -/
+theorem absolute_witness :
+    Near.magnitude (1 : Rat) ≤ Near.greatest ∧ |((1 : Rat) : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧
+      binary64.finite one = true ∧ one < 2 ^ 64 ∧ binary64.value one ≠ 0 ∧
+      |(binary64.value one : ℝ) * (binary64.value one : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧
+      |(binary64.value one : ℝ) + (binary64.value one : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧
+      |(binary64.value one : ℝ) - (binary64.value one : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧
+      |(binary64.value one : ℝ) / (binary64.value one : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧
+      pow2 0 ≤ (1 : Rat) ∧ (1 : Rat) < pow2 (0 + 1) ∧ (-1022 : Int) ≤ 0 ∧ (0 : Int) ≤ 1022 ∧
+      ((2 ^ 52 : Nat) : Rat) - 1 / 2 < 1 * pow2 (52 - 0) ∧ 1 * pow2 (52 - 0) < ((2 ^ 52 : Nat) : Rat) + 1 / 2 := by
+  obtain ⟨f, -, v, b⟩ := one_facts
+  have vR : (binary64.value one : ℝ) = 1 := by rw [v]; norm_num
+  have g1 : (1 : ℝ) ≤ 2 ^ (1023 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
+  have g2 : (2 : ℝ) ≤ 2 ^ (1023 : ℤ) := by
+    calc (2 : ℝ) = 2 ^ (1 : ℤ) := by norm_num
+      _ ≤ 2 ^ (1023 : ℤ) := zpow_le_zpow_right₀ (by norm_num) (by norm_num)
+  rw [vR]
+  refine ⟨Rat.le_trans (by unfold Near.magnitude; norm_num [pow2]; exact one_le_pow₀ (by norm_num)) Near.pow1023_le,
+    by norm_num; exact g1, f, b,
+    by rw [v]; norm_num, by norm_num; exact g1, by norm_num; exact g2, by norm_num,
+    by norm_num; exact g1, by norm_num [pow2], by norm_num [pow2], by decide, by decide, by norm_num [pow2],
+    by norm_num [pow2]⟩
 
 end Arith.Hypotheses
