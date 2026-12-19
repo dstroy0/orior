@@ -103,9 +103,14 @@ theorem efficacy_witnessed :
       (∃ R k, stripRead stepRemainders.read stepRemainders.strip sitesApart = some (R, k) ∧
         total R < total sitesApart) ∧
       (∃ R k, stripRead valueRanks.read valueRanks.strip twoValues = some (R, k) ∧ total R < total twoValues) ∧
-      (∃ R k, stripRead siteRanks.read siteRanks.strip oneEach = some (R, k) ∧ total R < total oneEach) :=
+      (∃ R k, stripRead siteRanks.read siteRanks.strip oneEach = some (R, k) ∧ total R < total oneEach) ∧
+      (∃ R k, stripRead meanImage.read meanImage.strip twoFrames = some (R, k) ∧ total R < total twoFrames) ∧
+      (∃ R k, stripRead rowBands.read rowBands.strip bands = some (R, k) ∧ total R < total bands) ∧
+      (∃ R k, stripRead columnBands.read columnBands.strip bands = some (R, k) ∧ total R < total bands) ∧
+      (∃ R k, stripRead frameLevels.read frameLevels.strip twoFrames = some (R, k) ∧ total R < total twoFrames) :=
   ⟨commonStepEfficacy.witness_falls, remaindersEfficacy.witness_falls, valueRanksEfficacy.witness_falls,
-    siteRanksEfficacy.witness_falls⟩
+    siteRanksEfficacy.witness_falls, meanImageEfficacy.witness_falls, rowBandsEfficacy.witness_falls,
+    columnBandsEfficacy.witness_falls, frameLevelsEfficacy.witness_falls⟩
 
 /-! ## The witnesses of arto's sieve -/
 

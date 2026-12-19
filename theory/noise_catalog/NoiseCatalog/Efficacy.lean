@@ -1,7 +1,7 @@
 import NoiseCatalog.Arto
 
 /-!
-# The efficacy of the scale formulas
+# The efficacy of the scale and term formulas
 
 A formula's efficacy names a measure and a hypothesis, and proves that the strip never raises the measure where the
 hypothesis holds. A witness shows the measure falls strictly. The measure here is the sum of the rest's samples, the
@@ -11,6 +11,9 @@ magnitude that a coder of the rest meets. It measures the rest alone, since the 
 - `commonStepEfficacy` and `remaindersEfficacy`: each quotient `(s - least) / step` lies at or below its sample.
 - `valueRanksEfficacy` and `siteRanksEfficacy`: each rank lies at or below its value, since the table rises strictly
   from 0. A table that rises strictly holds at its place `r` a value of at least `r`.
+- `meanImageEfficacy`, `rowBandsEfficacy`, `columnBandsEfficacy` and `frameLevelsEfficacy`: where the read does not
+  wrap, each rest is its sample less a value no larger than the sample (`term_lowers`). The hypothesis `NoWrap` asks
+  that each value of the term less the least rest lies at or above 0.
 -/
 
 namespace NoiseCatalog.Formulas
@@ -215,5 +218,119 @@ def siteRanksEfficacy : Efficacy siteRanks where
   witness_valid := by decide
   witness_applies := by decide
   witness_falls := ⟨⟨1, 2, 2, [0, 0, 0, 0]⟩, (2, [[7], [3], [9], [8]]), rfl, by decide⟩
+
+/-! ## The terms -/
+
+/-- The read of a term does not wrap. The field holds a sample, and each value of the term less the least rest lies at
+or above 0. `arto_sieve_term_read` raises each value by the least, and so the rest's least is then 0. -/
+def NoWrap (shape : TermShape) (L : Lattice) : Prop :=
+  empty L = false ∧
+    ∀ i, i < L.size → 0 ≤ ((shapeRead L shape).getD (termIndex L shape i) 0 : Int) +
+      lowest L ⟨shape, shapeRead L shape⟩
+
+instance (shape : TermShape) (L : Lattice) : Decidable (NoWrap shape L) := by
+  unfold NoWrap
+  infer_instance
+
+theorem foldl_min_int_le (l : List Int) (a : Int) : ∀ x ∈ l, l.foldl min a ≤ x := by
+  induction l generalizing a with
+  | nil => intro x hx; cases hx
+  | cons y ys ih =>
+    intro x hx
+    simp only [List.foldl_cons]
+    rcases List.mem_cons.mp hx with rfl | hx
+    · have hinit : ∀ (m : List Int) (b : Int), m.foldl min b ≤ b := by
+        intro m
+        induction m with
+        | nil => intro b; exact Int.le_refl b
+        | cons z zs ihm => intro b; exact Int.le_trans (ihm (min b z)) (Int.min_le_left b z)
+      exact Int.le_trans (hinit ys (min a x)) (Int.min_le_right a x)
+    · exact ih (min a y) x hx
+
+/-- The least rest lies at or below each sample less its term. -/
+theorem lowest_le (L : Lattice) (t : LaneTerm) (i : Nat) (hi : i < L.size) :
+    lowest L t ≤ (sampleAt L i : Int) - (t.at L i : Int) :=
+  foldl_min_int_le _ _ _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
+
+/-- Where the read does not wrap, each rest is its sample less a value no larger than the sample. The total of the
+rest thus never rises. -/
+theorem term_lowers (shape : TermShape) (L : Lattice) (hv : L.Valid) (ha : NoWrap shape L) (R : Lattice)
+    (k : LaneTerm) (h : stripRead (termRead shape) termStrip L = some (R, k)) : total R ≤ total L := by
+  obtain ⟨hne, hw⟩ := ha
+  unfold stripRead termRead at h
+  rw [hne] at h
+  simp only [Bool.false_eq_true, ↓reduceIte, Option.bind_some] at h
+  unfold termStrip at h
+  split at h
+  · cases h
+    apply mapIdx_total_le
+    intro i hi
+    have hsz : i < L.size := by rw [← hv.1]; exact hi
+    have hs : L.samples[i] < laneWords := hv.2 _ (List.getElem_mem hi)
+    have hsa : sampleAt L i = L.samples[i] := by
+      unfold sampleAt
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+    have hlow := lowest_le L ⟨shape, shapeRead L shape⟩ i hsz
+    have hwi := hw i hsz
+    simp only [LaneTerm.at] at hlow ⊢
+    rw [hsa] at hlow
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+    rw [List.getD_eq_getElem?_getD] at hlow hwi
+    cases hvi : (shapeRead L shape)[termIndex L shape i]? with
+    | none =>
+      simp only [Option.map_none, Option.getD_none]
+      unfold laneSub laneWords at *
+      omega
+    | some v =>
+      rw [hvi] at hlow hwi
+      simp only [Option.map_some, Option.getD_some] at hlow hwi ⊢
+      unfold laneSub laneAdd laneOf laneWords at *
+      omega
+  · cases h
+
+/-- The efficacy of a term formula, with a field where the hypothesis holds and the total falls. -/
+def termEfficacy (name : String) (places : List Nat) (shapes : List Shape) (shape : TermShape) (w : Lattice)
+    (hw : w.Valid) (ht : takes (termRead shape) termStrip w = true) (x : Lattice) (hx : x.Valid)
+    (hxa : NoWrap shape x)
+    (hfall : ∃ R k, stripRead (termRead shape) termStrip x = some (R, k) ∧ total R < total x) :
+    Efficacy (termFormula name places shapes shape w hw ht) where
+  measureName := "the sum of the rest's samples"
+  measure := total
+  Applies := NoWrap shape
+  applies_strips := fun L _ ha => by
+    show ∃ R k, stripRead (termRead shape) termStrip L = some (R, k)
+    have hne := ha.1
+    have hr : termRead shape L = some ⟨shape, (shapeRead L shape).map (fun v => laneAdd v (laneOf (lowest L
+        ⟨shape, shapeRead L shape⟩)))⟩ := by
+      unfold termRead
+      rw [hne]
+      rfl
+    obtain ⟨R, k, hs⟩ := termRead_strips shape L _ hr
+    exact ⟨R, k, by unfold stripRead; rw [hr, Option.bind_some]; exact hs⟩
+  lowers := fun L R k hv ha h => term_lowers shape L hv ha R k h
+  witness := x
+  witness_valid := hx
+  witness_applies := hxa
+  witness_falls := hfall
+
+/-- The mean image never raises the total where its read does not wrap. On `twoFrames` the total falls from 64 to 4. -/
+def meanImageEfficacy : Efficacy meanImage :=
+  termEfficacy _ _ _ .page _ _ _ twoFrames (by decide) (by decide)
+    ⟨⟨2, 1, 2, [0, 0, 2, 2]⟩, ⟨.page, [10, 20]⟩, rfl, by decide⟩
+
+/-- The row bands: on `bands` the total falls from 28 to 4. -/
+def rowBandsEfficacy : Efficacy rowBands :=
+  termEfficacy _ _ _ (.depth .row) _ _ _ bands (by decide) (by decide)
+    ⟨⟨1, 2, 2, [0, 2, 0, 2]⟩, ⟨.depth .row, [3, 9]⟩, rfl, by decide⟩
+
+/-- The column bands: on `bands` the total falls from 28 to 12. -/
+def columnBandsEfficacy : Efficacy columnBands :=
+  termEfficacy _ _ _ (.depth .column) _ _ _ bands (by decide) (by decide)
+    ⟨⟨1, 2, 2, [0, 0, 6, 6]⟩, ⟨.depth .column, [3, 5]⟩, rfl, by decide⟩
+
+/-- The level of each frame: on `twoFrames` the total falls from 64 to 20. -/
+def frameLevelsEfficacy : Efficacy frameLevels :=
+  termEfficacy _ _ _ .scalar _ _ _ twoFrames (by decide) (by decide)
+    ⟨⟨2, 1, 2, [0, 10, 0, 10]⟩, ⟨.scalar, [10, 12]⟩, rfl, by decide⟩
 
 end NoiseCatalog.Formulas
