@@ -26,8 +26,8 @@ int window_word_number(const GuiWindowCtx *args)
 {
     unsigned long long end = 0ULL;
     // a pixel of the client and a count of notches are far inside what an int represents
-    return (int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->name, .at = 0ULL,
-                           .size = POOL_BYTES, .end = &end);
+    return (int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->name, .at = 0ULL, .size = POOL_BYTES,
+                           .end = &end);
 }
 
 // the button the word `name` names: the middle, the right, or the left for any other word and for none
@@ -168,12 +168,13 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
         {
             return 0;
         }
-        *args->rect_out = EMBED_CALL(window_side_menu.button, SideMenuCfg, .frame = frame, .at = at);
+        *args->rect_out = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &window->chrome.side_menu,
+                                     .frame = frame, .at = at);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = type, .key = "bar"))
     {
-        for (unsigned int which = 0u; which < TOP_MENU_TOOL_NONE; which += 1u)
+        for (unsigned int which = 0u; which < g_top_menu_tools_count; which += 1u)
         {
             if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = g_top_menu_tools[which].name))
             {
@@ -249,7 +250,8 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     const GuiPaneTable *const tables[3] = {EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                                            EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
                                            EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window)};
-    const int indexes[3] = {window->side_menu.displayed, window->side_menu.foot, window->side_menu.right};
+    const int indexes[3] = {window->chrome.side_menu.displayed, window->chrome.side_menu.foot,
+                            window->chrome.side_menu.right};
     for (unsigned int part = 0u; part < 3u; part += 1u)
     {
         const GuiPaneTable *const table = tables[part];
@@ -274,9 +276,9 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
         {
             continue;
         }
-        const Rect rect = EMBED_CALL(
-            gui_pane.action_rect, GuiPaneCfg, .table = table, .pane_read = &window->panes[at], .frame = frame,
-            .glyphs = (Glyphs *)&window->glyphs, .which = which, .root = command_line_root());
+        const Rect rect = EMBED_CALL(gui_pane.action_rect, GuiPaneCfg, .table = table, .pane_read = &window->panes[at],
+                                     .frame = frame, .glyphs = (Glyphs *)&window->glyphs, .which = which,
+                                     .root = command_line_root());
         if (rect.width != 0)
         {
             *args->rect_out = rect;
@@ -324,9 +326,9 @@ void window_glide_step(const GuiWindowCtx *args)
             glide->y += (down * covered) / left;
         }
         // Round the place to the client's pixel.
-        (void)EMBED_CALL(
-            window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-            .input = &(Input){.type = INPUT_MOVED, .x = (int)(glide->x + 0.5f), .y = (int)(glide->y + 0.5f)});
+        (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
+                         .input =
+                             &(Input){.type = INPUT_MOVED, .x = (int)(glide->x + 0.5f), .y = (int)(glide->y + 0.5f)});
     }
 }
 
@@ -506,8 +508,8 @@ int window_pointer_drive(const GuiWindowCtx *args)
     }
     return EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
                       .input = &(Input){.type = INPUT_MOVED,
-                                           .x = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[0]),
-                                           .y = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[1])});
+                                        .x = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[0]),
+                                        .y = EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[1])});
 }
 
 // What the pixel at x, y is on, written into `hit`: its hit, and its place among the rows. In the editor, it is its row
@@ -562,7 +564,7 @@ void window_hit_read(const GuiWindowCtx *args)
     }
     // a tool of the bar's, before the controls
     input->index = EMBED_CALL(window_top_menu.tools_hit, TopMenuCfg, .frame = &window->frame, .x = x, .y = y);
-    if (input->index < TOP_MENU_TOOLS)
+    if (input->index < g_top_menu_tools_count)
     {
         input->hit = CLI_HIT_BAR_TOOL;
         return;
@@ -575,20 +577,20 @@ void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     input->index = 0u;
-    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .wordmark_read = &window->wordmark,
+    if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .wordmark_read = &window->chrome.wordmark,
                    .frame = &window->frame, .x = x, .y = y, .now_ms = clock_milliseconds()))
     {
         input->hit = CLI_HIT_WORDMARK;
         return;
     }
     // the rest of the name's pane takes a press to no view
-    if (window->wordmark.exists &&
+    if (window->chrome.wordmark.exists &&
         EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = window->frame.work, .x = x, .y = y))
     {
         return;
     }
-    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .frame = &window->frame, .x = x, .y = y,
-                   .at_pointer = &input->index))
+    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &window->chrome.side_menu,
+                   .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index))
     {
         input->hit = CLI_HIT_TOOL;
         return;
@@ -706,9 +708,9 @@ void window_hit_read(const GuiWindowCtx *args)
         return;
     }
     // the view over the editor takes every pixel of the editor and the map while it is there
-    const unsigned int work = EMBED_CALL(
-        window_work.hit, WorkCfg, .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
-        .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
+    const unsigned int work = EMBED_CALL(window_work.hit, WorkCfg,
+                                         .work_read = EMBED_CALL(window_work_here, GuiWindowCtx, .window_read = window),
+                                         .frame = &window->frame, .glyphs = (Glyphs *)&window->glyphs, .x = x, .y = y);
     if (work != WORK_OUTSIDE)
     {
         input->hit = CLI_HIT_WORK;
@@ -726,8 +728,8 @@ void window_hit_read(const GuiWindowCtx *args)
     }
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                  .glyphs = (Glyphs *)&window->glyphs, .size = size);
+    const float cell =
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = (Glyphs *)&window->glyphs, .size = size);
     // the sticky rows are over the editor's top, and a press on them is theirs before the rows under them
     if (EMBED_CALL(gui_editor_position_cell_scale.sticky_at, GuiEditorPositionCellScaleCfg,
                    .editor_read = &window->editor, .place = window->frame.editor, .cell = cell,
@@ -937,15 +939,15 @@ static int window_pointer_surface_called(const GuiWindowPointerCfg *args)
         return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = pointer->x,
                           .y = pointer->y, .shape = pointer->shape, .shown = 0);
     }
-    const int placed = (input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) ||
-                       (input->type == INPUT_UP) || (input->type == INPUT_WHEEL);
+    const int placed = (input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) || (input->type == INPUT_UP) ||
+                       (input->type == INPUT_WHEEL);
     if (!placed)
     {
         return 0;
     }
     const unsigned int border = EMBED_CALL(window_pointer_border_shape, GuiWindowCtx, .at = args->hit);
-    return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = input->x,
-                      .y = input->y, .shape = (border != POINTER_SHAPES) ? border : POINTER_ARROW, .shown = 1);
+    return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = input->x, .y = input->y,
+                      .shape = (border != POINTER_SHAPES) ? border : POINTER_ARROW, .shown = 1);
 }
 
 int gui_window_pointer_surface(const GuiWindowPointerCfg *args)

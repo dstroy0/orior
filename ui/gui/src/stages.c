@@ -70,8 +70,7 @@ EMBED_INLINE void stages_one_layout(const StagesCtx *args)
     GuiMenubar *menubar = args->menubar;
     Glyphs *glyphs = args->glyphs;
     AutohideNumbers numbers;
-    EMBED_CALL(autohide_state.numbers, AutohideStateCfg, .claim = claim, .time_ms = args->moment,
-               .numbers = &numbers);
+    EMBED_CALL(autohide_state.numbers, AutohideStateCfg, .claim = claim, .time_ms = args->moment, .numbers = &numbers);
     args->positioned->side_displayed = EMBED_CALL(window_sides.is, SidesCfg, .sides_read = args->sides_read,
                                                   .side_menu_read = args->side_menu_read, .time_ms = args->moment);
     args->positioned->side_away =
@@ -79,10 +78,14 @@ EMBED_INLINE void stages_one_layout(const StagesCtx *args)
     args->positioned->terminal_away =
         EMBED_CALL(window_docks.away, DocksCfg, .docks_read = args->docks_read, .time_ms = args->moment);
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = args->positioned, .numbers = &numbers);
-    (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = base, .frame = args->positioned,
-                     .palette = palette, .controls_steady = args->positioned->controls_pane_share >= FIXED_ONE);
-    EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = menubar, .glyphs = glyphs,
-               .frame = args->positioned);
+    (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = base, .frame = args->positioned, .palette = palette,
+                     .controls_steady = args->positioned->controls_pane_share >= FIXED_ONE);
+    // a window with no menu bar has no titles to lay out
+    if (menubar != NULL)
+    {
+        EMBED_CALL(gui_menubar_bar.titles_layout, GuiMenubarBarCfg, .menubar = menubar, .glyphs = glyphs,
+                   .frame = args->positioned);
+    }
 }
 
 int gui_stages_init(const GuiStagesAutohideCfg *args)
@@ -116,7 +119,7 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
                                         .end_ms = end_ms));
         words += (2ULL * (unsigned long long)args->base->bands) + 2ULL;
         runs += args->base->run_first[args->base->bands];
-        titles += args->menubar->titles;
+        titles += (args->menubar != NULL) ? args->menubar->titles : 0u;
     }
     const unsigned long long stage_bytes = (unsigned long long)count * sizeof(GuiStage);
     const unsigned long long word_bytes = words * sizeof(unsigned int);
@@ -159,16 +162,21 @@ int gui_stages_init(const GuiStagesAutohideCfg *args)
                                 .bytes = ((unsigned long long)bands + 1ULL) * sizeof(unsigned int)});
         memor.cpy(&(MemoriaCfg){
             .dst = run, .src = args->base->run, .bytes = (unsigned long long)band_runs * sizeof(BaseRun)});
-        memor.cpy(&(MemoriaCfg){.dst = title,
-                                .src = args->menubar->title,
-                                .bytes = (unsigned long long)args->menubar->titles * sizeof(GuiTitle)});
         one->map = (BaseMap){bands, word_text, word_text + bands + 1u, run};
         one->title = title;
-        one->titles = args->menubar->titles;
-        one->folded_from = args->menubar->folded_from;
+        one->titles = 0u;
+        one->folded_from = 0u;
+        if (args->menubar != NULL)
+        {
+            memor.cpy(&(MemoriaCfg){.dst = title,
+                                    .src = args->menubar->title,
+                                    .bytes = (unsigned long long)args->menubar->titles * sizeof(GuiTitle)});
+            one->titles = args->menubar->titles;
+            one->folded_from = args->menubar->folded_from;
+        }
         word_text += (2u * bands) + 2u;
         run += band_runs;
-        title += args->menubar->titles;
+        title += one->titles;
     }
     args->stages->stage = stage;
     args->stages->count = count;

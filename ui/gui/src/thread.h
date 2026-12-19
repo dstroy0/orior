@@ -9,13 +9,13 @@
 // neither side waits for the other (thread.c).
 #ifndef CLI_VIEW_H
 #define CLI_VIEW_H
-#include "../../../includes/window_thread/window_thread_calls.h"
-#include "../../../includes/raster/raster.h"
 #include "../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../includes/pool/pool.h"
+#include "../../../includes/raster/raster.h"
+#include "../../../includes/window/input_event.h"
+#include "../../../includes/window_thread/window_thread_calls.h"
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"
-#include "../../../includes/window/input_event.h"
 #include "memoria_anularis/memoria_anularis.h"
 
 // what a pixel of the main window is on, as the window sets it out. A key sent on the name's pane names the wordmark,
@@ -206,8 +206,6 @@ int cli_view_order(const CliViewThreadCfg *args);
 // where a pixel of `surface` is, as the view last set it out, from the system's thread alone. It is one of the places
 // above
 unsigned int cli_view_hit(const CliViewThreadCfg *args);
-// where a pixel is on `hits`, on any thread
-unsigned int cli_view_hit_of(const CliViewThreadCfg *args);
 // the window's place for each tree. The window saves it in the file `places` in orior's home as it closes, one record
 // for each tree (place.c).
 //

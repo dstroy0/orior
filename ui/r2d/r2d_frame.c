@@ -1,22 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d_frame.c: the frames of r2d, on the thread of the window. An input goes to the skeleton view as the floated view
-// of tab routes it (ui/gui/src/window_floated_view.c). A key that the view passes can undo or redo, and tab does the
-// undo. Each frame applies the whole text that waits and bakes the sheet again where the text changed. Then it steps
-// the editor and draws the view over its ground. The pacer wakes the window at each refresh while an animation plays,
-// as the pacer of the game compositor does (includes/reddo/reddo2d/game_compositor/game_frame.c)
+// r2d_frame.c: the frames of r2d, on the thread of the window. The chrome takes an input first (r2d_chrome.c). An
+// input that the chrome does not take goes to the skeleton view as the floated view of tab routes it
+// (ui/gui/src/window_floated_view.c). A key that the view passes can undo or redo, and tab does the undo.
+//
+// Each frame applies the whole text that waits and bakes the sheet again where the text changed. Then it steps the
+// editor and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's parts over
+// them, in the order of tab (ui/gui/src/window_step.c). Last it tells the pacer the next wake
 #include "r2d.h"
 
-// the pause of the pacer where the system has no refresh to wait for
-#define R2D_PAUSE_MS 16ULL
 // the time and the distance of a double press, those of the main window of tab
 #define R2D_DOUBLE_CLICK_MS 500ULL
 #define R2D_CLICK_ADJACENT 4
-
-// the pacer: 0 while no animation plays, 1 while one plays, 2 as r2d ends
-#define R2D_PACER_STILL 0u
-#define R2D_PACER_PLAYING 1u
-#define R2D_PACER_ENDED 2u
 
 // The whole text of the view baked into its sheet, inside the call that reads the text. The bake reads the whole
 // path, and the editor reads the sheet at that path. The bake writes its diagnostics, and r2d does not show them
@@ -45,35 +40,42 @@ static void r2d_baked(R2d *r2d)
                      .context = r2d);
 }
 
+// The frame drawn: the base, the view where the large name is not there, and the chrome's parts and the eye over them.
+// Then the raster shown with the borders of the window
+static void r2d_drawn(R2d *r2d)
+{
+    r2d->owed = 0;
+    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+    EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
+    if (!r2d->chrome.wordmark.exists)
+    {
+        EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
+                   .glyphs = &r2d->glyphs, .icons = &r2d->icons, .palette = r2d->palette);
+    }
+    EMBED_CALL(r2d_chrome_parts, R2dCfg, .r2d = r2d);
+    EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->system, .raster = r2d->raster,
+               .border_active = r2d->palette->signal, .border_inactive = r2d->palette->line);
+}
+
 void r2d_framed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    if ((r2d->raster.width == 0u) || (r2d->work.open == NULL))
+    if (r2d->work.open == NULL)
     {
         return;
     }
     EMBED_CALL(r2d_text_taken, R2dCfg, .r2d = r2d);
     r2d_baked(r2d);
     EMBED_CALL(cli_skeleton_editor.shown, CliSkeletonEditorCfg, .key = r2d->view_key, .root = NULL, .path = r2d->path);
-    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = r2d->view_key,
-                     .now_ms = clock_milliseconds());
-    // the sides of a raster are far inside an int
-    const Rect client = {0, 0, (int)r2d->raster.width, (int)r2d->raster.height};
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &r2d->raster, .rect = client,
-               .color = r2d->palette->editor_background);
-    EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = &r2d->raster,
-               .glyphs = &r2d->glyphs, .icons = &r2d->icons, .palette = r2d->palette);
-    EMBED_CALL(system_raster.present, SystemRasterCfg, .system = r2d->system, .raster = &r2d->raster);
-    const unsigned int playing =
-        (EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = NULL) != 0ULL) ? R2D_PACER_PLAYING
-                                                                                                 : R2D_PACER_STILL;
-    const embed_atomic_word_value was =
-        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->playing);
-    if ((was != R2D_PACER_ENDED) && (was != playing))
+    r2d->owed = EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = r2d->view_key,
+                           .now_ms = clock_milliseconds()) ||
+                r2d->owed;
+    EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
+    if (r2d->owed && (r2d->frame.width != 0u) && (r2d->raster != NULL) && (r2d->raster->pixels != NULL))
     {
-        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->playing, .value = playing);
-        embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->playing});
+        r2d_drawn(r2d);
     }
+    EMBED_CALL(r2d_pace_told, R2dCfg, .r2d = r2d);
 }
 
 // The window closed where the link ended or the view closed. The answer is 1 where it closes
@@ -156,23 +158,38 @@ static void r2d_key_passed(R2d *r2d, const char *name)
     }
 }
 
-// an input of the window: to the skeleton view, then the frame drawn again
+// An input of the window: to the chrome, then to the skeleton view where the chrome does not take it. Then the frame
+// drawn again. A move goes to the chrome and to the view that holds the pointer
 static void r2d_input(const EachInputCfg *args)
 {
+    // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
     const Input *const input = args->input;
+    r2d->owed = 1;
     if (input->type == INPUT_DOWN)
     {
-        r2d_pressed(r2d, input);
+        if ((r2d->held != R2D_HELD_NONE) || !EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = input))
+        {
+            r2d_pressed(r2d, input);
+        }
     }
     else if (input->type == INPUT_UP)
     {
+        EMBED_CALL(r2d_chrome_released, R2dCfg, .r2d = r2d, .input = input);
         r2d_released(r2d, input);
     }
-    else if ((input->type == INPUT_MOVED) && (r2d->held != R2D_HELD_NONE))
+    else if (input->type == INPUT_MOVED)
     {
-        (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                         .x = input->x, .y = input->y, .mods = input->mods);
+        EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = input);
+        if (r2d->held != R2D_HELD_NONE)
+        {
+            (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
+                             .glyphs = &r2d->glyphs, .x = input->x, .y = input->y, .mods = input->mods);
+        }
+    }
+    else if (input->type == INPUT_LEFT)
+    {
+        EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = NULL);
     }
     else if (input->type == INPUT_WHEEL)
     {
@@ -213,23 +230,14 @@ static void r2d_woken(void *context)
     }
 }
 
-// The client sized: the raster takes the size within the monitor. The frame is the whole client at the scale that the
-// system draws at. The frame copies the floated frame of tab (ui/gui/src/window_floated.c)
+// The client sized: the rasters, the chrome and the frame take the size, in the order of tab (ui/gui/src/window.c). A
+// size that they do not take keeps the size that the window has. Then the frame drawn
 static void r2d_sized(const EachWidthHeightScaleCfg *args)
 {
+    // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
-    const int fits = (args->width <= r2d->monitor_width) && (args->height <= r2d->monitor_height);
-    r2d->raster.width = fits ? args->width : 0u;
-    r2d->raster.height = fits ? args->height : 0u;
-    WindowFrame *const frame = &r2d->frame;
-    memor.set(&(MemoriaCfg){.dst = frame, .val = 0, .bytes = sizeof(*frame)});
-    frame->width = r2d->raster.width;
-    frame->height = r2d->raster.height;
-    frame->scale = (args->scale > 0) ? args->scale : SCALE_ONE;
-    // the sides of a client are far inside an int
-    const Rect client = {0, 0, (int)r2d->raster.width, (int)r2d->raster.height};
-    frame->inside = client;
-    frame->editor = client;
+    (void)EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = r2d, .width = args->width, .height = args->height,
+                     .scale = args->scale);
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
 }
 
@@ -240,11 +248,36 @@ static void r2d_closing(void *context)
     EMBED_CALL(system_table.close, SystemCfg, .system = r2d->system);
 }
 
-// the whole client takes the input of the view, and none of it moves or sizes the window
+// The place of the pointer on the window: the sizes, the controls, the caption and the client, as the chrome lays them.
+// The system asks on the thread of the window
 static unsigned int r2d_hit(const EachInputCfg *args)
 {
-    (void)args;
-    return HIT_CLIENT;
+    // Explicit cast reads the context as the state that the open gave
+    return EMBED_CALL(r2d_chrome_hit, R2dCfg, .r2d = (R2d *)args->context, .input = args->input);
+}
+
+// the window gone off the screen or back on it: the lattice's clock stands still while it is off
+static void r2d_displayed(const CallbackCfgEachDisplayedCfg *args)
+{
+    // Explicit cast reads the context as the state that the open gave
+    R2d *const r2d = (R2d *)args->context;
+    EMBED_CALL(gui_chrome.shown, GuiChromeCfg, .chrome = &r2d->chrome, .on = args->displayed,
+               .time_ms = clock_milliseconds());
+    r2d->owed = 1;
+    EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
+}
+
+// a change of the system's wish for less motion: the claim, the eye and the lattice take it
+static void r2d_motion(void *context)
+{
+    // Explicit cast reads the context as the state that the open gave
+    R2d *const r2d = (R2d *)context;
+    r2d->chrome.motion_system =
+        EMBED_CALL(window_system_position.motion_reduce, SystemPositionCfg, .system_read = r2d->system);
+    EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
+               .menubar = NULL, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
+    r2d->owed = 1;
+    EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
 }
 
 const SystemEvents g_r2d_events = {
@@ -253,29 +286,6 @@ const SystemEvents g_r2d_events = {
     .woken = r2d_woken,
     .closing = r2d_closing,
     .hit = r2d_hit,
+    .displayed = r2d_displayed,
+    .motion = r2d_motion,
 };
-
-void r2d_paced(void *context)
-{
-    R2d *const r2d = (R2d *)context;
-    for (;;)
-    {
-        const embed_atomic_word_value playing =
-            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->playing);
-        if (playing == R2D_PACER_ENDED)
-        {
-            return;
-        }
-        if (playing == R2D_PACER_STILL)
-        {
-            (void)embed_word_wait(
-                &(EmbedWordWaitCfg){.word = &r2d->playing, .old_value = playing, .nanoseconds = EMBED_WAIT_INFINITE});
-            continue;
-        }
-        if (system_refresh_wait() == 0)
-        {
-            platform_paused(R2D_PAUSE_MS);
-        }
-        EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
-    }
-}

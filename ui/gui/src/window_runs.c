@@ -3,10 +3,10 @@
 // window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks, the print and
 // the PDF of a TeX file. Also the line history, the workspace's folders, the clone of a repository, the trust and the
 // jobs.
+#include "../../../includes/command_line/command_line_base_calls.h"
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/preview/latex_pdf.h"
 #include "window_internal.h"
-#include "../../../includes/command_line/command_line_base_calls.h"
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
 // without one. It goes into its setting and takes effect at once. A tool view opens the side_menu tool it names. It
@@ -51,8 +51,8 @@ int window_switch_next(const GuiWindowCtx *args)
 void window_hints_want(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window;
-    servers_panels_hints_want(&(ServersPanelsCfg){
-        .hints = (window->type_hints ? HINTS_TYPES : 0u) | (window->parameter_hints ? HINTS_PARAMETERS : 0u)});
+    servers_panels_hints_want(&(ServersPanelsCfg){.hints = (window->type_hints ? HINTS_TYPES : 0u) |
+                                                           (window->parameter_hints ? HINTS_PARAMETERS : 0u)});
 }
 
 // whether `name` is one of the View menu's commands the window runs here
@@ -106,13 +106,13 @@ EMBED_INLINE unsigned int window_solo_named(const GuiWindowCtx *args)
         return EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
     }
     // the tools displayed are among the tools
-    if ((window->side_menu.displayed >= 0) && !window->side_menu.collapsed)
+    if ((window->chrome.side_menu.displayed >= 0) && !window->chrome.side_menu.collapsed)
     {
-        return (unsigned int)window->side_menu.displayed;
+        return (unsigned int)window->chrome.side_menu.displayed;
     }
-    if (window->side_menu.foot >= 0)
+    if (window->chrome.side_menu.foot >= 0)
     {
-        return (unsigned int)window->side_menu.foot;
+        return (unsigned int)window->chrome.side_menu.foot;
     }
     return window->terminal.panel.open ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "terminal")
                                        : g_tools_count;
@@ -121,11 +121,10 @@ EMBED_INLINE unsigned int window_solo_named(const GuiWindowCtx *args)
 // The editor given its room back, and the side free to collapse at rest again
 EMBED_INLINE void window_solo_ended(const GuiWindowCtx *args)
 {
-    args->window->sides.held = 0;
-    EMBED_CALL(frame_displayed.solo, FrameDisplayedCfg, .frame = &args->window->frame,
-               .displayed = FRAME_SOLO_OFF);
+    args->window->chrome.sides.held = 0;
+    EMBED_CALL(frame_displayed.solo, FrameDisplayedCfg, .frame = &args->window->frame, .displayed = FRAME_SOLO_OFF);
     // a slide under way takes stages made from the frame as it is now
-    args->window->stages_stale = 1;
+    args->window->chrome.stages_stale = 1;
     EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
     args->window->pending = 1;
 }
@@ -149,8 +148,8 @@ static int window_solo_run(const GuiWindowCtx *args)
     }
     const unsigned int named =
         EMBED_CALL(window_solo_named, GuiWindowCtx, .window_read = window, .words = args->words, .count = args->count);
-    const int terminal = (named < g_tools_count) &&
-                         EMBED_CALL(window_is, GuiWindowCtx, .name = g_tools[named].name, .key = "terminal");
+    const int terminal =
+        (named < g_tools_count) && EMBED_CALL(window_is, GuiWindowCtx, .name = g_tools[named].name, .key = "terminal");
     if ((named == g_tools_count) || g_tools[named].menu ||
         ((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[named].name) == NULL) && !terminal))
     {
@@ -158,14 +157,15 @@ static int window_solo_run(const GuiWindowCtx *args)
         return 1;
     }
     // the part that the tool's pane is in, as the tool docks; the terminal is in the panel at the foot
-    const unsigned int dock = EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = named);
+    const unsigned int dock =
+        EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = named);
     const int left = dock == TOOL_DOCK_LEFT;
     int region = left ? FRAME_SOLO_SIDE : FRAME_SOLO_FOOT;
     region = (dock == TOOL_DOCK_RIGHT) ? FRAME_SOLO_RIGHT : region;
     // the tools' count is far inside what an int represents
     const int floated = window->floated_tool == (int)named;
     const int shown =
-        !floated && (left ? ((window->side_menu.displayed == (int)named) && !window->side_menu.collapsed)
+        !floated && (left ? ((window->chrome.side_menu.displayed == (int)named) && !window->chrome.side_menu.collapsed)
                           : EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named));
     const int again = !alone && (window->frame.solo == region) && shown;
     if (window->frame.solo != FRAME_SOLO_OFF)
@@ -191,13 +191,13 @@ static int window_solo_run(const GuiWindowCtx *args)
         EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_tools_count);
     }
     if (!EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named) ||
-        (left && window->side_menu.collapsed))
+        (left && window->chrome.side_menu.collapsed))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = named);
     }
-    window->sides.held = region == FRAME_SOLO_SIDE;
+    window->chrome.sides.held = region == FRAME_SOLO_SIDE;
     EMBED_CALL(frame_displayed.solo, FrameDisplayedCfg, .frame = &window->frame, .displayed = region);
-    window->stages_stale = 1;
+    window->chrome.stages_stale = 1;
     EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     window->pending = 1;
     return 1;
@@ -222,12 +222,12 @@ static int window_budget_run(const GuiWindowCtx *args)
         (size != 0ULL) && (end == size) && (mib >= POOL_BUDGET_LEAST_MIB) && (mib <= POOL_BUDGET_MOST_MIB);
     if (!inside)
     {
-        command_line_message_put(&(MessageCfg){
-            .id = "view.memory-budget-bounds",
-            .out = &said,
-            .number_names = (const char *const[]){"u", "u2"},
-            .numbers = (const unsigned long long[]){POOL_BUDGET_LEAST_MIB, POOL_BUDGET_MOST_MIB},
-            .number_count = 2u});
+        command_line_message_put(
+            &(MessageCfg){.id = "view.memory-budget-bounds",
+                          .out = &said,
+                          .number_names = (const char *const[]){"u", "u2"},
+                          .numbers = (const unsigned long long[]){POOL_BUDGET_LEAST_MIB, POOL_BUDGET_MOST_MIB},
+                          .number_count = 2u});
         (void)mmgr_line_finish(&said);
         notice_post(&(NoticesCfg){.text = text, .failed = 1});
         return 1;
@@ -238,10 +238,10 @@ static int window_budget_run(const GuiWindowCtx *args)
     (void)mmgr_line_finish(&number);
     EMBED_CALL(window_setting_save, GuiWindowCtx, .key = POOL_BUDGET_KEY, .value = value);
     command_line_message_put(&(MessageCfg){.id = "view.memory-budget-set",
-                                     .out = &said,
-                                     .number_names = (const char *const[]){"u"},
-                                     .numbers = (const unsigned long long[]){mib},
-                                     .number_count = 1u});
+                                           .out = &said,
+                                           .number_names = (const char *const[]){"u"},
+                                           .numbers = (const unsigned long long[]){mib},
+                                           .number_count = 1u});
     mmgr_line_put(&said, command_line_message("debug-pane-commands.next-start"));
     (void)mmgr_line_finish(&said);
     notice_post(&(NoticesCfg){.text = text});
@@ -281,19 +281,20 @@ static int window_slow_plugins_run(void)
     }
     if (count > named)
     {
-        command_line_message_put(&(MessageCfg){.id = "view.slow-plugins-more",
-                                         .out = &said,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(count - named)},
-                                         .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "view.slow-plugins-more",
+                          .out = &said,
+                          .number_names = (const char *const[]){"count"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(count - named)},
+                          .number_count = 1u});
     }
     if (untimed != 0ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "view.slow-plugins-untimed",
-                                         .out = &said,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){untimed},
-                                         .number_count = 1u});
+                                               .out = &said,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){untimed},
+                                               .number_count = 1u});
     }
     g_platform_guard->buf_release(timed, g_view_owner);
     (void)mmgr_line_finish(&said);
@@ -358,7 +359,7 @@ int window_view_run(const GuiWindowCtx *args)
         // the reader's toolbar row shows and hides with the bar's tools
         EMBED_CALL(window_reader_bar_follow, GuiWindowCtx, .window = window);
         // a slide under way takes stages made from the frame as it is now
-        window->stages_stale = 1;
+        window->chrome.stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
         window->pending = 1;
         return 1;
@@ -366,14 +367,14 @@ int window_view_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
     {
         // the system's title bar takes the controls, and the view's thread orders the decorations of the system
-        window->system_title = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                          .on = window->system_title);
+        window->chrome.system_title = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                                 .count = args->count, .on = window->chrome.system_title);
         EMBED_CALL(frame_displayed.controls, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = !window->system_title);
+                   .displayed = !window->chrome.system_title);
         // a slide under way takes stages made from the frame as it is now
-        window->stages_stale = 1;
+        window->chrome.stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SYSTEM_TITLE_KEY,
-                   .value = window->system_title ? "true" : "false");
+                   .value = window->chrome.system_title ? "true" : "false");
         window->pending = 1;
         return 1;
     }
@@ -385,7 +386,7 @@ int window_view_run(const GuiWindowCtx *args)
         EMBED_CALL(frame_displayed.tabs_down, FrameDisplayedCfg, .frame = &window->frame, .displayed = on);
         window->tabs_displayed_seen = -2;
         // a slide under way takes stages made from the frame as it is now
-        window->stages_stale = 1;
+        window->chrome.stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SIDE_TABS_KEY, .value = on ? "true" : "false");
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
         window->pending = 1;
@@ -394,10 +395,10 @@ int window_view_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_STRIP_EDGE_KEY))
     {
         // the strip goes away at once, and a rest at the left edge brings it back
-        window->strip_edge = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
-                                        .on = window->strip_edge);
+        window->chrome.strip_edge = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                               .count = args->count, .on = window->chrome.strip_edge);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STRIP_EDGE_KEY,
-                   .value = window->strip_edge ? "true" : "false");
+                   .value = window->chrome.strip_edge ? "true" : "false");
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
     }
@@ -494,10 +495,10 @@ int window_view_run(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "auto-collapse"))
     {
-        window->autohide_wanted = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
-                                             .count = args->count, .on = window->autohide_wanted);
+        window->chrome.autohide_wanted = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                                    .count = args->count, .on = window->chrome.autohide_wanted);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PANES_AUTO_KEY,
-                   .value = window->autohide_wanted ? "true" : "false");
+                   .value = window->chrome.autohide_wanted ? "true" : "false");
         // the claim follows the switch at once: let go where it is off, made where the editor has the keys
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
@@ -537,15 +538,15 @@ int window_view_run(const GuiWindowCtx *args)
         }
         const int jobs = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "jobs");
         unsigned int named = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
-        if ((args->count == 0u) && (window->side_menu.displayed >= 0))
+        if ((args->count == 0u) && (window->chrome.side_menu.displayed >= 0))
         {
             // the tool displayed is among the tools
-            named = (unsigned int)window->side_menu.displayed;
+            named = (unsigned int)window->chrome.side_menu.displayed;
         }
-        else if ((args->count == 0u) && (window->side_menu.foot >= 0))
+        else if ((args->count == 0u) && (window->chrome.side_menu.foot >= 0))
         {
             // the tool in the panel is among the tools
-            named = (unsigned int)window->side_menu.foot;
+            named = (unsigned int)window->chrome.side_menu.foot;
         }
         else if ((args->count == 0u) && (window->floated_tool >= 0))
         {
@@ -570,9 +571,8 @@ int window_view_run(const GuiWindowCtx *args)
     const int open = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "pane-open");
     if (open || EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "pane-show"))
     {
-        const unsigned int named = (args->count != 0u)
-                                       ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0])
-                                       : g_tools_count;
+        const unsigned int named =
+            (args->count != 0u) ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0]) : g_tools_count;
         if (args->count == 0u)
         {
             return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
@@ -656,10 +656,10 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
         if (!written)
         {
             command_line_message_put(&(MessageCfg){.id = "window-runs.cannot-write",
-                                             .out = &err_msg,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){args->name},
-                                             .count = 1u});
+                                                   .out = &err_msg,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){args->name},
+                                                   .count = 1u});
             (void)mmgr_line_finish(&err_msg);
         }
         return written;
@@ -674,10 +674,10 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
     if ((text == NULL) && (err_msg.at == 0ULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         command_line_message_put(&(MessageCfg){.id = "requests-ready.cannot-read",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = &err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
     }
     (void)mmgr_line_finish(&err_msg);
     g_platform_guard->buf_release(text, g_view_owner);
@@ -779,8 +779,8 @@ typedef struct
 // the member `name` of the object `node` of `json` as a whole number, 0 where it is no number
 EMBED_INLINE unsigned long long window_json_whole(const WindowRunsJsonCtx *args)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->node, .name = args->name);
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->node, .name = args->name);
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = member,
                     .type = CFG_JSON_NUMBER))
     {
@@ -825,8 +825,8 @@ int window_debug_begin(const GuiWindowCtx *args)
     char started[ERR_MSG_MAX_LEN];
     VerbaLinea out = {started, sizeof(started), 0ULL};
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     // The cell takes the breakpoints, the options and the start whole, and each start is shorter than the length's
     // cap. Thus the request always fits
     const unsigned int root = (length != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
@@ -841,8 +841,8 @@ int window_debug_begin(const GuiWindowCtx *args)
                                        .object = root, .name = "start"),
                    .options = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                          .object = root, .name = "options"),
-                   .sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = command_line_root()),
-                   .out = &out, .err_msg = &err_msg);
+                   .sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = command_line_root()), .out = &out,
+                   .err_msg = &err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     g_platform_guard->buf_release(text, g_view_owner);
     if (!begun)
@@ -861,8 +861,7 @@ int window_debug_begin(const GuiWindowCtx *args)
     }
     if (!args->on)
     {
-        EMBED_CALL(debug_pane_bar.started, DebugPaneBarCfg, .root = command_line_root(),
-                   .start = args->value);
+        EMBED_CALL(debug_pane_bar.started, DebugPaneBarCfg, .root = command_line_root(), .start = args->value);
     }
     EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = DEBUG_VIEW_FRAMES);
     return 1;
@@ -875,7 +874,7 @@ void window_debug_shown(const GuiWindowCtx *args)
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "debug");
     // the tools are fewer than an int counts
     // the side menu always has its debug tool
-    if ((tool < g_tools_count) && (window->side_menu.foot != (int)tool)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+    if ((tool < g_tools_count) && (window->chrome.side_menu.foot != (int)tool)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -908,8 +907,7 @@ int window_debug_started(const GuiWindowCtx *args)
         return 0;
     }
     char language[NAME_MAX_LEN];
-    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                    .id_out = language))
+    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = language))
     {
         notice_post(&(NoticesCfg){.text = command_line_message("debug.no-plugin"), .failed = 1});
         return 0;
@@ -919,8 +917,8 @@ int window_debug_started(const GuiWindowCtx *args)
     if ((record || args->on) && !cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "python", .cap = 8ULL}))
     {
         notice_post(&(NoticesCfg){.text = record ? command_line_message("window-notice.record-debug-python")
-                                                        : command_line_message("window-notice.debug-c-python"),
-                                         .failed = 1});
+                                                 : command_line_message("window-notice.debug-c-python"),
+                                  .failed = 1});
         return 0;
     }
     char start[(2ULL * PATH_MAX_LEN) + (2ULL * NAME_MAX_LEN) + 64ULL];
@@ -959,8 +957,8 @@ void window_debug_mixed_follow(const GuiWindowCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     debug_sessions(&(DebugOutErrMsgIdStepCfg){.out = &out, .err_msg = &err_msg});
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root = mmgr_line_ok(&out)
                                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = listed, .size = out.at, .nodes_more = 0u,
@@ -969,12 +967,12 @@ void window_debug_mixed_follow(const GuiWindowCtx *args)
     int found = 0;
     unsigned long long process = 0ULL;
     for (unsigned int at = 0u;
-         (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                .json_read = &json, .array = root, .index = at) != JSON_NONE);
+         (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = root, .index = at) != JSON_NONE);
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = &json, .array = root, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = root, .index = at);
         if (EMBED_CALL(window_json_whole, WindowRunsJsonCtx, .json = &json, .node = one, .name = "id") ==
             s_window_debug_mixed)
         {
@@ -1026,8 +1024,8 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     debug_processes(&(DebugOutErrMsgIdStepCfg){.out = &out, .err_msg = &err_msg});
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root = mmgr_line_ok(&out)
                                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = listed, .size = out.at, .nodes_more = 0u,
@@ -1045,12 +1043,12 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
         menus_own_begin();
     }
     for (unsigned int at = 0u;
-         (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                .json_read = &json, .array = root, .index = at) != JSON_NONE);
+         (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = root, .index = at) != JSON_NONE);
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = &json, .array = root, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = root, .index = at);
         const unsigned long long pid =
             EMBED_CALL(window_json_whole, WindowRunsJsonCtx, .json = &json, .node = one, .name = "pid");
         unsigned long long name_length = 0ULL;
@@ -1092,10 +1090,10 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
             return 0;
         }
         menus_own_open(&(MenusCfg){.rows = NULL,
-                                          .count = menus_own_count(),
-                                          .place = MENU_PLACE_POINT,
-                                          .x = window->frame.editor.x,
-                                          .y = window->frame.editor.y});
+                                   .count = menus_own_count(),
+                                   .place = MENU_PLACE_POINT,
+                                   .x = window->frame.editor.x,
+                                   .y = window->frame.editor.y});
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return 1;
     }
@@ -1153,8 +1151,7 @@ EMBED_INLINE int window_attach_address(const GuiWindowCtx *args)
     if (args->count > 1u)
     {
         mmgr_line_put(&object, ",\"remote\":");
-        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &object,
-                   .text = args->words[1],
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &object, .text = args->words[1],
                    .length = cellul.len(&(CatenaFinitaCfg){.src = args->words[1], .cap = PATH_MAX_LEN}));
     }
     mmgr_line_ch(&object, '}');
@@ -1224,12 +1221,10 @@ int window_debug_run(const GuiWindowCtx *args)
         // the step gives the reason to the console
         DebugBarItem item;
         const int enabled =
-            EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = DEBUG_STEP_RESTART, .item = &item) &&
-            item.enabled;
+            EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = DEBUG_STEP_RESTART, .item = &item) && item.enabled;
         if (!enabled)
         {
-            ran = EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = command_line_root(),
-                             .name = name);
+            ran = EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = command_line_root(), .name = name);
             EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = DEBUG_VIEW_CONSOLE);
         }
         else
@@ -1239,16 +1234,14 @@ int window_debug_run(const GuiWindowCtx *args)
             mmgr_line_put(&kept, EMBED_CALL(debug_pane_bar.start, DebugPaneBarCfg, .root = NULL));
             (void)mmgr_line_finish(&kept);
             // Stop acts only on a session that the pane follows
-            (void)EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .root = command_line_root(),
-                             .at = DEBUG_STEP_STOP);
+            (void)EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .root = command_line_root(), .at = DEBUG_STEP_STOP);
             ran = EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = window, .value = start, .row_out = NULL);
         }
     }
     else if (EMBED_CALL(debug_pane_bar.named, DebugPaneBarCfg, .name = name) < DEBUG_STEPS)
     {
         // a step of the Debug pane's bar, or the reason that it cannot act now in the pane's console
-        ran =
-            EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = command_line_root(), .name = name);
+        ran = EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = command_line_root(), .name = name);
         if (!ran)
         {
             EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = DEBUG_VIEW_CONSOLE);
@@ -1272,8 +1265,8 @@ int window_debug_run(const GuiWindowCtx *args)
             EMBED_CALL(window_path_whole, GuiWindowCtx, .name = path, .value_out = whole);
         }
         // a line of a file is far inside an unsigned int
-        ran = EMBED_CALL(debug_pane_commands.command, DebugPaneCommandCfg, .root = command_line_root(),
-                         .name = name, .words = args->words, .count = args->count, .path = placed ? whole : NULL,
+        ran = EMBED_CALL(debug_pane_commands.command, DebugPaneCommandCfg, .root = command_line_root(), .name = name,
+                         .words = args->words, .count = args->count, .path = placed ? whole : NULL,
                          .line = (unsigned int)row);
         EMBED_CALL(window_debug_shown, GuiWindowCtx, .window = window, .at = DEBUG_VIEW_CONSOLE);
     }
@@ -1325,8 +1318,8 @@ int window_marks_run(const GuiWindowCtx *args)
         return 1;
     }
     // Marked File 1 to 9: the digit after `mark-` is the place, counted from 1
-    if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "mark-", .cap = LABEL_MAX_LEN}) &&
-        (name[5] >= '1') && (name[5] <= '9') && (name[6] == '\0'))
+    if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "mark-", .cap = LABEL_MAX_LEN}) && (name[5] >= '1') &&
+        (name[5] <= '9') && (name[6] == '\0'))
     {
         // the digit's place is 0 to 8, far inside what an unsigned int counts
         if (EMBED_CALL(cli_marks.at, CliMarksCfg, .at = (unsigned int)(name[5] - '1'), .path_out = path))
@@ -1357,10 +1350,10 @@ int window_marks_run(const GuiWindowCtx *args)
         menus_own_row(&(MenusCfg){.item = &(CommandLineItem){label, "file-open", "", path, "", "", 0, 0, 0, 0, 0u}});
     }
     menus_own_open(&(MenusCfg){.rows = NULL,
-                                      .count = menus_own_count(),
-                                      .place = MENU_PLACE_POINT,
-                                      .x = window->frame.editor.x,
-                                      .y = window->frame.editor.y});
+                               .count = menus_own_count(),
+                               .place = MENU_PLACE_POINT,
+                               .x = window->frame.editor.x,
+                               .y = window->frame.editor.y});
     EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
     return 1;
 }
@@ -1412,10 +1405,10 @@ int window_bookmarks_run(const GuiWindowCtx *args)
         menus_own_row(&(MenusCfg){.item = &(CommandLineItem){place, "file-open", "", place, "", "", 0, 0, 0, 0, 0u}});
     }
     menus_own_open(&(MenusCfg){.rows = NULL,
-                                      .count = menus_own_count(),
-                                      .place = MENU_PLACE_POINT,
-                                      .x = window->frame.editor.x,
-                                      .y = window->frame.editor.y});
+                               .count = menus_own_count(),
+                               .place = MENU_PLACE_POINT,
+                               .x = window->frame.editor.x,
+                               .y = window->frame.editor.y});
     EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
     return 1;
 }
@@ -1499,10 +1492,10 @@ int window_export_run(const GuiWindowCtx *args)
     if (mmgr_line_finish(&pdf) == 0ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-files.cannot-write",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = &err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
     }
     else
     {
@@ -1514,8 +1507,8 @@ int window_export_run(const GuiWindowCtx *args)
         folder[folder_length] = '\0';
         // the rules of LaTeX come from the language plugin of the text's file
         char plugin[NAME_MAX_LEN];
-        const int named = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                                     .id_out = plugin);
+        const int named =
+            EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = plugin);
         written = EMBED_CALL(cli_latex_pdf.exported, CliLatexPdfCfg, .key = key, .path = whole, .folder = folder,
                              .plugin = named ? plugin : NULL, .title = path, .err_msg = &err_msg);
     }
@@ -1558,8 +1551,7 @@ int window_line_history_set(const GuiWindowCtx *args)
     }
     if (g_window_line_history == NULL)
     {
-        g_window_line_history =
-            g_platform_guard->persistent_buf_alloc(sizeof(*g_window_line_history), g_view_owner);
+        g_window_line_history = g_platform_guard->persistent_buf_alloc(sizeof(*g_window_line_history), g_view_owner);
         if (g_window_line_history == NULL)
         {
             return 0;
@@ -1697,10 +1689,10 @@ void window_joined_notice(const GuiWindowCtx *args)
     char said[ERR_MSG_MAX_LEN + 256u];
     VerbaLinea line = {said, sizeof(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = args->key,
-                                     .out = &line,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){args->name},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){args->name},
+                                           .count = 1u});
     (void)mmgr_line_finish(&line);
     notice_post(&(NoticesCfg){.text = said, .failed = args->on});
 }
@@ -1724,14 +1716,13 @@ int window_workspace_folder(const GuiWindowCtx *args)
                    .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_view_owner);
     const unsigned int folders = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = top, .name = "folders");
-    const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                         .json_read = &json, .array = folders, .index = args->at);
+    const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                         .array = folders, .index = args->at);
     unsigned long long length = 0ULL;
-    const char *const path =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = item, .name = "path"),
-                   .length_pointer = &length);
+    const char *const path = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &json, .object = item, .name = "path"),
+                                        .length_pointer = &length);
     char given[PATH_MAX_LEN];
     VerbaLinea given_line = {given, sizeof(given), 0ULL};
     if (path != NULL)
@@ -1857,8 +1848,8 @@ int window_remote_window_open(const GuiWindowCtx *args)
     const char *const words[2] = {program, NULL};
     const PlatformSetting settings[1] = {{"ORIOR_REMOTE", args->words[0]}};
     PlatformProgram spawned;
-    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .words = words, .settings = settings,
-                    .count = 1u, .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
+    if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .words = words, .settings = settings, .count = 1u,
+                    .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-could-not-open", .name = why);
@@ -2188,8 +2179,8 @@ void window_trust_answered(const GuiWindowCtx *args)
         return;
     }
     notice_post(&(NoticesCfg){.text = (answer.button == 0u) ? command_line_message("window-notice.trusted")
-                                                                   : command_line_message("window-notice.not-trusted"),
-                                     .failed = 0});
+                                                            : command_line_message("window-notice.not-trusted"),
+                              .failed = 0});
     window->pending = 1;
 }
 
@@ -2237,8 +2228,8 @@ void window_rights_answered(const GuiWindowCtx *args)
     window->rights_asked = 0;
     window->dialog_answer = (DialogChange){DIALOG_NOTHING, DIALOG_BUTTONS_MAX};
     const unsigned int given = (answer.type != DIALOG_ANSWERED) ? CLI_SCRIPTS_UNASKED
-                               : (answer.button == 0u)              ? CLI_SCRIPTS_ALLOWED
-                                                                    : CLI_SCRIPTS_REFUSED;
+                               : (answer.button == 0u)          ? CLI_SCRIPTS_ALLOWED
+                                                                : CLI_SCRIPTS_REFUSED;
     EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = given);
     EMBED_CALL(window_preference_rights_read, GuiWindowCtx, .window = window);
     window->pending = 1;
@@ -2300,8 +2291,7 @@ int window_jobs_run(const GuiWindowCtx *args)
     {
         // the lines go in a cell of the temporary tier for this call alone
         PlatformText text;
-        platform_text_begun(&text, GUI_WINDOW_CLIPBOARD_BYTES, platform_place_g_view_owner,
-                            PLATFORM_TIER_TEMPORARY);
+        platform_text_begun(&text, GUI_WINDOW_CLIPBOARD_BYTES, platform_place_g_view_owner, PLATFORM_TIER_TEMPORARY);
         const unsigned int rows = EMBED_CALL(job_runs_row.rows, JobRunsRowCfg, .row_at = 0u);
         for (unsigned int row = 0u; (text.cell != NULL) && (row < rows); row += 1u)
         {
@@ -2348,10 +2338,8 @@ int window_jobs_run(const GuiWindowCtx *args)
     char path[PATH_MAX_LEN];
     path[0] = '\0';
     // the job already chosen keeps its form, the values typed in it among them
-    const int chosen_already =
-        cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(job_runs_run.chosen, JobRunsRunCfg, .root = NULL),
-                                     .other = first,
-                                     .cap = PATH_MAX_LEN});
+    const int chosen_already = cellul.eq(&(CatenaFinitaCfg){
+        .src = EMBED_CALL(job_runs_run.chosen, JobRunsRunCfg, .root = NULL), .other = first, .cap = PATH_MAX_LEN});
     if (!EMBED_CALL(job_runs_row.choose, JobRunsRowCfg, .id = first, .path_out = path,
                     .chosen_stays = copy_path || chosen_already))
     {

@@ -54,8 +54,8 @@ EMBED_INLINE int window_change_mark_pressed(const GuiWindowCtx *args)
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
-    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                  .glyphs = (Glyphs *)&window->glyphs, .size = size);
+    const float cell =
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = (Glyphs *)&window->glyphs, .size = size);
     const int text_x =
         window->frame.editor.x + EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg,
                                             .editor_read = &window->editor, .cell = cell, .scale = window->frame.scale);
@@ -148,11 +148,8 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         if (EMBED_CALL(cli_crumbs.menu, CliCrumbsCfg, .at = hit->index, .root = command_line_root()))
         {
             const Rect crumb = EMBED_CALL(gui_crumbs.place, GuiCrumbsCfg, .index = hit->index);
-            menus_own_open(&(MenusCfg){.rows = NULL,
-                                              .count = menus_own_count(),
-                                              .place = MENU_PLACE_POINT,
-                                              .x = crumb.x,
-                                              .y = crumb.y});
+            menus_own_open(&(MenusCfg){
+                .rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = crumb.x, .y = crumb.y});
             EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         }
         return;
@@ -165,7 +162,7 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     if ((terminal_hit != 0u) || window->terminal.panel.keys)
     {
         const TerminalTabsPressCfg pressed = {terminal_hit,   hit->index, hit->row, hit->column,
-                                                 window->clicks, args->on,   0};
+                                              window->clicks, args->on,   0};
         terminal_tabs_press(&pressed);
         EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
     }
@@ -178,25 +175,23 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_WORDMARK: {
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(report_err_msg.open_page, ReportErrMsgCfg, .url = GUI_WINDOW_REPOSITORY,
-                         .err_msg = &err_msg);
+        (void)EMBED_CALL(report_err_msg.open_page, ReportErrMsgCfg, .url = GUI_WINDOW_REPOSITORY, .err_msg = &err_msg);
         break;
     }
     case CLI_HIT_TOOL:
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = hit->index);
         break;
     case CLI_HIT_BAR_TOOL:
-        EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &window->top_menu_buttons, .tool = hit->index,
+        EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &window->chrome.top_menu_buttons, .tool = hit->index,
                    .time_ms = clock_milliseconds());
-        window->buttons_moving = 1;
+        window->chrome.buttons_moving = 1;
         EMBED_CALL(window_bar_tool_pressed, GuiWindowCtx, .window = window, .at = hit->index);
         break;
     case CLI_HIT_READER_TOOL: {
         // the reader's button runs its item as a menu's row does, where the reader can choose it now
         CommandLineItem item;
         const char *icon = NULL;
-        if (EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = hit->index, .item = &item,
-                       .icon_out = &icon) &&
+        if (EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = hit->index, .item = &item, .icon_out = &icon) &&
             !item.line && !window_item_disabled(&item))
         {
             EMBED_CALL(window_menu_chosen, GuiWindowCtx, .window = window, .item = &item, .on = 1);
@@ -307,10 +302,10 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
             char said[PATH_MAX_LEN + 32u];
             VerbaLinea line_said = {said, sizeof(said), 0ULL};
             command_line_message_put(&(MessageCfg){.id = "merge-view.resolved",
-                                             .out = &line_said,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){went},
-                                             .count = 1u});
+                                                   .out = &line_said,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){went},
+                                                   .count = 1u});
             notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line_said) != 0ULL) ? said : went});
         }
         window->pending = 1;
@@ -367,13 +362,13 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         }
         // Alt down with the press adds a cursor there, where the press comes with its input
         const ViewInput pointed = {.type = VIEW_POINTER,
-                                      .pointer = VIEW_POINTER_DOWN,
-                                      .row = hit->row,
-                                      .column = hit->column,
-                                      .clicks = window->clicks,
-                                      .shift = args->on,
-                                      .gutter = hit->hit == CLI_HIT_GUTTER,
-                                      .alt = (args->input != NULL) && ((args->input->mods & MOD_ALT) != 0u)};
+                                   .pointer = VIEW_POINTER_DOWN,
+                                   .row = hit->row,
+                                   .column = hit->column,
+                                   .clicks = window->clicks,
+                                   .shift = args->on,
+                                   .gutter = hit->hit == CLI_HIT_GUTTER,
+                                   .alt = (args->input != NULL) && ((args->input->mods & MOD_ALT) != 0u)};
         EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &pointed, .edited = 0);
         break;
     }
@@ -386,7 +381,7 @@ static void window_wheel(const InputHandlerCfg *args)
 {
     WindowWindow *window = args->window;
     // while the name's pane is no view takes the wheel
-    if (window->wordmark.exists)
+    if (window->chrome.wordmark.exists)
     {
         return;
     }
@@ -581,9 +576,9 @@ EMBED_INLINE void window_middle_press(const GuiWindowCtx *args)
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = args->window, .x = args->x, .y = args->y, .hit = &pressed);
     // the minimap is the text's too: a middle press on the part of it that shows starts the autoscroll
     const Rect map = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window->frame.map_whole,
-                                   .other = args->window->frame.map);
-    const int on_map = (pressed.hit == CLI_HIT_NONE) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                                                                   .rect = map, .x = args->x, .y = args->y);
+                                .other = args->window->frame.map);
+    const int on_map = (pressed.hit == CLI_HIT_NONE) &&
+                       EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = map, .x = args->x, .y = args->y);
     if ((pressed.hit == CLI_HIT_EDITOR) || (pressed.hit == CLI_HIT_GUTTER) || on_map)
     {
         args->window->autoscroll = 1;
@@ -655,11 +650,10 @@ EMBED_INLINE void window_preview_drag(const GuiWindowCtx *args)
     window->frame.preview_share = share;
     // the share is between 1 and 999, which an unsigned int holds
     EMBED_CALL(cli_preview.share_set, CliPreviewCfg, .share = (unsigned int)share, .save = 0);
-    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame,
-               .displayed = frame->preview_mode);
-    if (window->stage != NULL)
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame, .displayed = frame->preview_mode);
+    if (window->chrome.stage != NULL)
     {
-        window->stages_stale = 1;
+        window->chrome.stages_stale = 1;
         EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
     }
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
@@ -780,7 +774,7 @@ EMBED_INLINE int window_editor_bar_press(const GuiWindowCtx *args)
     if (hit == SCROLLBAR_THUMB)
     {
         const Rect thumb = EMBED_CALL(window_scrollbar.thumb, ScrollbarCfg, .bar_read = bar, .total = total,
-                                         .displayed = displayed, .first = first);
+                                      .displayed = displayed, .first = first);
         window->editor_bar_dragged = args->on ? 2u : 1u;
         window->editor_bar_grab = args->on ? (args->x - thumb.x) : (args->y - thumb.y);
         window->pending = 1;
@@ -849,8 +843,8 @@ void window_tabs_bar_numbers(const GuiWindowCtx *args)
 void window_tabs_bar_layout(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    const int bar = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH,
-                               .scale = window->frame.scale);
+    const int bar =
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SCROLLBAR_WIDTH, .scale = window->frame.scale);
     const Rect row = window->frame.tabs_row;
     const Rect tabs = window->frame.tabs;
     EMBED_CALL(window_scrollbar.layout, ScrollbarCfg, .bar = &window->tabs_bar,
@@ -894,7 +888,7 @@ void window_tabs_follow(const GuiWindowCtx *args)
         {
             // the tab displayed is a place among the tabs, 0 or more
             const Rect tab = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = &window->glyphs,
-                                           .frame = &window->frame, .at = (unsigned int)displayed);
+                                        .frame = &window->frame, .at = (unsigned int)displayed);
             const Rect row = window->frame.tabs;
             // the column moves along its height as the row moves along its width
             const int down = window->frame.tabs_down;
@@ -938,7 +932,7 @@ EMBED_INLINE int window_tabs_bar_press(const GuiWindowCtx *args)
     if (hit == SCROLLBAR_THUMB)
     {
         const Rect thumb = EMBED_CALL(window_scrollbar.thumb, ScrollbarCfg, .bar_read = &window->tabs_bar,
-                                         .total = whole, .displayed = width, .first = left);
+                                      .total = whole, .displayed = width, .first = left);
         window->editor_bar_dragged = 3u;
         window->editor_bar_grab = window->frame.tabs_down ? (args->y - thumb.y) : (args->x - thumb.x);
         window->pending = 1;
@@ -952,7 +946,7 @@ EMBED_INLINE int window_tabs_bar_press(const GuiWindowCtx *args)
     const long long moved = (hit == SCROLLBAR_UP)      ? from - step
                             : (hit == SCROLLBAR_DOWN)  ? from + step
                             : (hit == SCROLLBAR_ABOVE) ? from - page
-                                                           : from + page;
+                                                       : from + page;
     EMBED_CALL(window_tabs_slide, GuiWindowCtx, .window = window, .pixels = moved);
     return 1;
 }
@@ -1064,16 +1058,11 @@ static void window_press(const InputHandlerCfg *args)
     // The press then goes to the bar's title under it, and not to the editor under the band. The bar displayed is lower
     // than the band, and the window reads the press at the middle of the titles' row
     Input aimed;
-    if (window->claim.autohidden && !window->claim.left_alone && (window->claim.displayed != AUTOHIDE_TOP) &&
-        (EMBED_CALL(autohide_width.zone, AutohideWidthCfg, .width = window->frame.width,
-                    .height = window->frame.height, .scale = window->frame.scale,
-                    .controls_width = window->frame.controls.width, .x = input->x, .y = input->y,
-                    .work_top = window->frame.inside.y) == AUTOHIDE_TOP))
+    if (EMBED_CALL(gui_chrome.top_band, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame,
+                   .palette = window->palette, .menubar = &window->menubar, .glyphs = &window->glyphs, .x = input->x,
+                   .y = input->y, .time_ms = clock_milliseconds()))
     {
-        EMBED_CALL(autohide_pointer.show_now, AutohidePointerCfg, .claim = &window->claim, .x = input->x,
-                   .y = input->y, .zone = AUTOHIDE_TOP, .now_ms = clock_milliseconds());
-        window->autohide_moving = 1;
-        EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
+        window->pending = 1;
         if (window->menubar.titles > 0u)
         {
             const Rect row = window->menubar.title[0].rect;
@@ -1083,20 +1072,9 @@ static void window_press(const InputHandlerCfg *args)
         }
     }
     const unsigned int hit = EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = window, .input = input);
-    window->pressed =
-        ((hit == HIT_MINIMIZE) || (hit == HIT_MAXIMIZE) || (hit == HIT_CLOSE)) ? hit : HIT_CLIENT;
-    if (window->pressed != HIT_CLIENT)
-    {
-        // the control's bead flattens with the press the system acts on at the release
-        const unsigned int control =
-            EMBED_CALL(window_controls.hit, ControlsCfg, .frame = &window->frame, .x = input->x, .y = input->y);
-        if (control < WINDOW_CONTROLS)
-        {
-            EMBED_CALL(buttons_move.press, ButtonsMoveCfg, .buttons = &window->controls_buttons, .tool = control,
-                       .time_ms = clock_milliseconds());
-            window->buttons_moving = 1;
-        }
-    }
+    // the control's bead flattens with the press the system acts on at the release
+    (void)EMBED_CALL(gui_chrome.press, GuiChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
+                     .hit = hit, .x = input->x, .y = input->y, .time_ms = clock_milliseconds());
     if (hit != HIT_CLIENT)
     {
         return;
@@ -1152,12 +1130,11 @@ static void window_press(const InputHandlerCfg *args)
     if (pressed.hit == CLI_HIT_TOOL)
     {
         // the tools are fewer than an int counts
-        EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &window->side_menu,
-                   .frame = &window->frame, .at = (int)pressed.index, .time_ms = now_ms);
-        window->buttons_moving = 1;
+        EMBED_CALL(gui_chrome.tool_press, GuiChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
+                   .at = (int)pressed.index, .time_ms = now_ms);
     }
     // a press on the icon a preview shows ends the preview with its pane located and does nothing else
-    if (EMBED_CALL(window_sides.press, SidesCfg, .sides = &window->sides, .side_menu = &window->side_menu,
+    if (EMBED_CALL(window_sides.press, SidesCfg, .sides = &window->chrome.sides, .side_menu = &window->chrome.side_menu,
                    .frame = &window->frame, .x = input->x, .y = input->y))
     {
         return;
@@ -1186,10 +1163,11 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
         // a side_menu tool's tip is at its right, off the side_menu, where it covers no tool
         label = command_line_message(g_tools[hit->index].label);
         keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_tools[hit->index].command);
-        anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg, .frame = frame, .at = hit->index);
+        anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &window->chrome.side_menu,
+                            .frame = frame, .at = hit->index);
         beside = 1;
     }
-    else if ((hit->hit == CLI_HIT_BAR_TOOL) && (hit->index < TOP_MENU_TOOLS))
+    else if ((hit->hit == CLI_HIT_BAR_TOOL) && (hit->index < g_top_menu_tools_count))
     {
         label = command_line_message(g_top_menu_tools[hit->index].label);
         keys = EMBED_CALL(window_command_keys, GuiWindowCtx, .name = g_top_menu_tools[hit->index].name);
@@ -1200,8 +1178,7 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
         // the reader's button's label and keys, whose texts last while the reader's menus do
         CommandLineItem item;
         const char *icon = NULL;
-        if (EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = hit->index, .item = &item,
-                       .icon_out = &icon))
+        if (EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = hit->index, .item = &item, .icon_out = &icon))
         {
             label = item.label;
             keys = item.keys;
@@ -1216,16 +1193,16 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     else if (hit->hit == CLI_HIT_WORDMARK)
     {
         label = "orior";
-        anchor = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = frame,
-                            .now_ms = clock_milliseconds());
+        anchor =
+            EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = frame, .now_ms = clock_milliseconds());
     }
     else if ((hit->hit == CLI_HIT_TERMINAL_NEW) || (hit->hit == CLI_HIT_TERMINAL_SPLIT))
     {
         // the label and keys of the catalog row of the button's command
         CommandLineItem item;
-        if (menus_named(&(MenusCfg){.name = (hit->hit == CLI_HIT_TERMINAL_NEW) ? TERMINAL_NEW_COMMAND
-                                                                                      : TERMINAL_SPLIT_COMMAND,
-                                           .item = &item}))
+        if (menus_named(
+                &(MenusCfg){.name = (hit->hit == CLI_HIT_TERMINAL_NEW) ? TERMINAL_NEW_COMMAND : TERMINAL_SPLIT_COMMAND,
+                            .item = &item}))
         {
             label = command_line_message(item.label);
             keys = item.keys;
@@ -1324,7 +1301,7 @@ static void window_move(const InputHandlerCfg *args)
         {
             window->moved = moved;
             const TerminalTabsPressCfg pointed = {TERMINAL_HIT_PANE, moved.index, moved.row, moved.column,
-                                                     window->clicks,        0,           0};
+                                                  window->clicks,    0,           0};
             if (terminal_tabs_pointer(&pointed))
             {
                 EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
@@ -1332,41 +1309,22 @@ static void window_move(const InputHandlerCfg *args)
         }
         return;
     }
-    if (window->claim.autohidden)
+    // The claim, the strip's marks and the side pane's waits follow the pointer. The side pane's preview that the
+    // pointer left goes back
+    const unsigned int chrome = EMBED_CALL(
+        gui_chrome.move, GuiChromeCfg, .chrome = &window->chrome, .frame = &window->frame, .palette = window->palette,
+        .menubar = &window->menubar, .glyphs = &window->glyphs, .menu_open = menus_levels() > 0u, .x = args->input->x,
+        .y = args->input->y, .time_ms = clock_milliseconds());
+    window->pending = ((chrome & GUI_CHROME_OWED) != 0u) || window->pending;
+    if ((chrome & GUI_CHROME_SIDES) != 0u)
     {
-        const WindowFrame *const frame = &window->frame;
-        const unsigned long long now_ms = clock_milliseconds();
-        EMBED_CALL(autohide_pointer.move, AutohidePointerCfg, .claim = &window->claim, .x = args->input->x,
-                   .y = args->input->y,
-                   .zone = EMBED_CALL(autohide_width.zone, AutohideWidthCfg, .width = frame->width,
-                                      .height = frame->height, .scale = frame->scale,
-                                      .controls_width = frame->controls.width, .x = args->input->x, .y = args->input->y,
-                                      .work_top = frame->inside.y),
-                   .over_parts = EMBED_CALL(window_over_parts, GuiWindowCtx, .window_read = window, .x = args->input->x,
-                                            .y = args->input->y),
-                   .menu_open = menus_levels() > 0u, .now_ms = clock_milliseconds());
-        if (EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &window->claim, .time_ms = now_ms))
-        {
-            window->autohide_moving = 1;
-            EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
-        }
+        EMBED_CALL(window_sides_positioned, GuiWindowCtx, .window = window);
     }
-    // the marks the pointer leaves on what it is over are the window's own
+    // the marks the pointer leaves on the menu bar's titles are the window's own
     window->pending =
         EMBED_CALL(gui_menubar_glyphs_frame_x.move, GuiMenubarGlyphsFrameXCfg, .menubar = &window->menubar,
                    .glyphs = &window->glyphs, .frame = &window->frame, .x = args->input->x, .y = args->input->y) ||
         window->pending;
-    window->pending = EMBED_CALL(side_menu_frame_x.move, SideMenuFrameXCfg, .side_menu = &window->side_menu,
-                                 .frame = &window->frame, .x = args->input->x, .y = args->input->y,
-                                 .time_ms = clock_milliseconds()) ||
-                      window->pending;
-    // the side pane's waits begun and ended by where the pointer is, and a preview it left taken back
-    if (EMBED_CALL(window_sides.move, SidesCfg, .sides = &window->sides, .side_menu = &window->side_menu,
-                   .still = window->motion_still, .frame = &window->frame, .x = args->input->x, .y = args->input->y,
-                   .time_ms = clock_milliseconds()))
-    {
-        EMBED_CALL(window_sides_positioned, GuiWindowCtx, .window = window);
-    }
     const GuiPaneTable *const table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
     const int pane_moved =
         (table != NULL) &&
@@ -1442,9 +1400,9 @@ static void window_move(const InputHandlerCfg *args)
     }
     // the bar's tool the pointer is on lights
     const unsigned int top_menu_tool = (moved.hit == CLI_HIT_BAR_TOOL) ? moved.index : TOP_MENU_TOOL_NONE;
-    if (top_menu_tool != window->top_menu_tool_pointed)
+    if (top_menu_tool != window->chrome.top_menu_tool_pointed)
     {
-        window->top_menu_tool_pointed = top_menu_tool;
+        window->chrome.top_menu_tool_pointed = top_menu_tool;
         window->pending = 1;
     }
     // and so does the reader's toolbar's button. Its index is a button among the items, which an int counts
@@ -1469,16 +1427,16 @@ static void window_move(const InputHandlerCfg *args)
     if (window->dragging)
     {
         const ViewInput pointed = {.type = VIEW_POINTER,
-                                      .pointer = VIEW_POINTER_MOVED,
-                                      .row = moved.row,
-                                      .column = moved.column,
-                                      .clicks = window->clicks,
-                                      .gutter = moved.hit == CLI_HIT_GUTTER};
+                                   .pointer = VIEW_POINTER_MOVED,
+                                   .row = moved.row,
+                                   .column = moved.column,
+                                   .clicks = window->clicks,
+                                   .gutter = moved.hit == CLI_HIT_GUTTER};
         EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &pointed, .edited = 0);
         return;
     }
     const ServersPanelsPointerCfg pointer = {moved.hit == CLI_HIT_EDITOR, moved.row, moved.column,
-                                                moved.hit == CLI_HIT_HOVER_BOX};
+                                             moved.hit == CLI_HIT_HOVER_BOX};
     servers_panels_pointer(&pointer);
     EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
 }
@@ -1492,11 +1450,8 @@ static void window_leave(const InputHandlerCfg *args)
         return;
     }
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
-    EMBED_CALL(autohide_still_table.leave, AutohideStillCfg, .claim = &window->claim,
-               .now_ms = clock_milliseconds());
-    EMBED_CALL(window_sides.leave, SidesCfg, .sides = &window->sides, .time_ms = clock_milliseconds());
-    EMBED_CALL(side_menu_frame_x.leave, SideMenuFrameXCfg, .side_menu = &window->side_menu,
-               .frame = &window->frame);
+    EMBED_CALL(gui_chrome.leave, GuiChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
+               .time_ms = clock_milliseconds());
     window->pending = 1;
 }
 
@@ -1532,16 +1487,9 @@ static void window_release(const InputHandlerCfg *args)
         window->editor_bar_dragged = 0u;
         window->pending = 1;
     }
-    // a bead let go springs back where a press flattened it, on the side_menu or on the bar
-    EMBED_CALL(side_menu_frame_x.release, SideMenuFrameXCfg, .side_menu = &window->side_menu,
-               .frame = &window->frame, .time_ms = clock_milliseconds());
-    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &window->top_menu_buttons,
-               .time_ms = clock_milliseconds());
-    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &window->controls_buttons,
-               .time_ms = clock_milliseconds());
-    EMBED_CALL(buttons_move.release, ButtonsMoveCfg, .buttons = &window->tab_buttons,
-               .time_ms = clock_milliseconds());
-    window->buttons_moving = 1;
+    // a bead let go springs back where a press flattened it, on the side_menu, on the bar or on the tabs
+    EMBED_CALL(gui_chrome.release, GuiChromeCfg, .chrome = &window->chrome, .frame_read = &window->frame,
+               .buttons_more = &window->tab_buttons, .time_ms = clock_milliseconds());
     window->terminal_gripped = 0;
     if (window->work_dragged && !window->work_right)
     {
@@ -1587,11 +1535,11 @@ static void window_release(const InputHandlerCfg *args)
         EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->input->x, .y = args->input->y,
                    .hit = &released);
         const ViewInput pointed = {.type = VIEW_POINTER,
-                                      .pointer = VIEW_POINTER_UP,
-                                      .row = released.row,
-                                      .column = released.column,
-                                      .clicks = window->clicks,
-                                      .gutter = released.hit == CLI_HIT_GUTTER};
+                                   .pointer = VIEW_POINTER_UP,
+                                   .row = released.row,
+                                   .column = released.column,
+                                   .clicks = window->clicks,
+                                   .gutter = released.hit == CLI_HIT_GUTTER};
         EMBED_CALL(window_view_input, GuiWindowCtx, .window = window, .view_input = &pointed, .edited = 0);
     }
 }
@@ -1664,13 +1612,13 @@ void window_key(const InputHandlerCfg *args)
     EMBED_CALL(window_tip_cleared, GuiWindowCtx, .window = window);
     notices_key(&(NoticesCfg){.name = args->input->name, .editing = window->editing});
     // the input of the fonts takes its keys while it composes, before any part of the window
-    if (!window->wordmark.exists &&
+    if (!window->chrome.wordmark.exists &&
         EMBED_CALL(window_input_keyed, GuiWindowCtx, .window = window, .name = args->input->name))
     {
         return;
     }
     EMBED_CALL(window_key_take, GuiWindowCtx, .window = window, .name = args->input->name,
-               .on = window->wordmark.exists);
+               .on = window->chrome.wordmark.exists);
 }
 
 // The keys gone to another window: the menus open close, and the caret stands still until the keys come back.
@@ -1812,11 +1760,8 @@ static void window_menu(const InputHandlerCfg *args)
     int built = 0;
     if ((asked.hit >= CLI_HIT_TERMINAL) && (asked.hit <= CLI_HIT_TERMINAL_PANEL))
     {
-        menus_own_open(&(MenusCfg){.rows = terminal_tabs_menu(),
-                                          .count = TERMINAL_MENU_ROWS,
-                                          .place = MENU_PLACE_POINT,
-                                          .x = x,
-                                          .y = y});
+        menus_own_open(&(MenusCfg){
+            .rows = terminal_tabs_menu(), .count = TERMINAL_MENU_ROWS, .place = MENU_PLACE_POINT, .x = x, .y = y});
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
@@ -1875,8 +1820,8 @@ static void window_menu(const InputHandlerCfg *args)
     }
     if (built)
     {
-        menus_own_open(&(MenusCfg){
-            .rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = x, .y = y});
+        menus_own_open(
+            &(MenusCfg){.rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = x, .y = y});
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
     }
 }
@@ -1886,7 +1831,7 @@ void window_text(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     notices_input();
     // while the name's pane is no view takes the text. The text of the key that ended a chord goes nowhere
-    if (window->wordmark.exists || window->chord_ended)
+    if (window->chrome.wordmark.exists || window->chord_ended)
     {
         window->chord_ended = 0;
         return;
@@ -1971,24 +1916,24 @@ static void window_relative(const InputHandlerCfg *args)
 
 // what answers each table of input, in the main window and in Preferences' window
 static const InputHandlers s_window_handlers = {{[INPUT_RELATIVE] = window_relative,
-                                                    [INPUT_MOVED] = window_move,
-                                                    [INPUT_DOWN] = window_press,
-                                                    [INPUT_UP] = window_release,
-                                                    [INPUT_LEFT] = window_leave,
-                                                    [INPUT_WHEEL] = window_wheel,
-                                                    [INPUT_KEY] = window_key,
-                                                    [INPUT_TEXT] = window_text,
-                                                    [INPUT_MENU] = window_menu,
-                                                    [INPUT_BLUR] = window_blur,
-                                                    [INPUT_FOCUS] = window_focus}};
+                                                 [INPUT_MOVED] = window_move,
+                                                 [INPUT_DOWN] = window_press,
+                                                 [INPUT_UP] = window_release,
+                                                 [INPUT_LEFT] = window_leave,
+                                                 [INPUT_WHEEL] = window_wheel,
+                                                 [INPUT_KEY] = window_key,
+                                                 [INPUT_TEXT] = window_text,
+                                                 [INPUT_MENU] = window_menu,
+                                                 [INPUT_BLUR] = window_blur,
+                                                 [INPUT_FOCUS] = window_focus}};
 static const InputHandlers s_preferences_handlers = {{[INPUT_MOVED] = window_preferences_move,
-                                                         [INPUT_DOWN] = window_preferences_press,
-                                                         [INPUT_UP] = window_preferences_release,
-                                                         [INPUT_LEFT] = window_preferences_leave,
-                                                         [INPUT_WHEEL] = window_preferences_wheel,
-                                                         [INPUT_KEY] = window_preferences_key,
-                                                         [INPUT_TEXT] = window_preferences_text,
-                                                         [INPUT_FOCUS] = window_preferences_focus}};
+                                                      [INPUT_DOWN] = window_preferences_press,
+                                                      [INPUT_UP] = window_preferences_release,
+                                                      [INPUT_LEFT] = window_preferences_leave,
+                                                      [INPUT_WHEEL] = window_preferences_wheel,
+                                                      [INPUT_KEY] = window_preferences_key,
+                                                      [INPUT_TEXT] = window_preferences_text,
+                                                      [INPUT_FOCUS] = window_preferences_focus}};
 
 static void window_input_called(const GuiWindowInputTypeCfg *args)
 {
@@ -2012,12 +1957,11 @@ static void window_input_called(const GuiWindowInputTypeCfg *args)
     {
         return;
     }
-    EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_window_handlers, .window = window,
-               .input = input);
+    EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_window_handlers, .window = window, .input = input);
     // The pointer the input names follows each input with a place, in the shape the window is in after the input. A
     // leave takes it off the window, but the window's own pointer stays while a test drives it
-    const int placed = (input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) ||
-                       (input->type == INPUT_UP) || (input->type == INPUT_WHEEL);
+    const int placed = (input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) || (input->type == INPUT_UP) ||
+                       (input->type == INPUT_WHEEL);
     if (input->hand != 0u)
     {
         if (placed || (input->type == INPUT_LEFT))

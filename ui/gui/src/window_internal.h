@@ -85,6 +85,7 @@
 #include "search.h"
 #include "structure.h"
 #include "window.h"
+#include "window_ground.h"
 
 // orior's repository, which a press on the name opens. Then the keys in orior's folder for the settings, the
 // session's wordmark and the side_menu's group. Then the seconds two starts of one session's boot times can read
@@ -235,7 +236,6 @@ typedef struct
 // The state that more than one file reads. The file that defines each one describes it
 extern WindowWindow *g_window;
 extern embed_atomic_u32 g_window_colored;
-extern void (*g_window_woken)(void);
 extern Work g_window_work;
 extern int g_window_column_mode;
 extern CliLineHistory *g_window_line_history;
@@ -299,7 +299,6 @@ int window_autoscroll_past(const GuiWindowCtx *args);
 void window_view_resize(const GuiWindowCtx *args);
 void window_autohide_layout(const GuiWindowCtx *args);
 void window_autohide(const GuiWindowCtx *args);
-int window_over_parts(const GuiWindowCtx *args);
 int window_side_show(const GuiWindowCtx *args);
 void window_terminal(const GuiWindowCtx *args);
 void window_side(const GuiWindowCtx *args);
@@ -422,16 +421,9 @@ void window_plugin_opened(const GuiWindowCtx *args);
 void window_plugin_colors_answered(const GuiWindowCtx *args);
 void window_plugin_chrome(const GuiWindowCtx *args);
 void window_plugin_panels(const GuiWindowCtx *args);
-// The ground `ground` ticked on the window's thread with the palette of `window_read`. A ground whose clock reached its
-// next draw sends a paint to the grounds' thread. A ground with no next raster draws on the window's thread. The result
-// is 1 where the ground shows a new drawing (window_ground.c)
-int window_ground_tick(const GuiWindowCtx *args);
 // The paints of the grounds of `window` that ended, shown in the step of each pass, each with a frame owed. The end of
 // a paint wakes the window, and the pass that it wakes runs no tick (window_ground.c)
 void window_ground_step(const GuiWindowCtx *args);
-// The paint of `ground` ended, or taken back before it began. The window's thread waits for a paint that runs. The
-// window then lays the ground out, gives it back or lets it go (window_ground.c)
-void window_ground_settled(const GuiWindowCtx *args);
 int window_jobs_is(const GuiWindowCtx *args);
 int window_jobs_run(const GuiWindowCtx *args);
 int window_sql_run(const GuiWindowCtx *args);

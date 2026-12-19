@@ -7,7 +7,8 @@
 //
 // The preview takes the right half of the editor beside the text, or its whole rectangle alone. The split takes one
 // half of the editor, and the editor keeps the other half. The definitions take a column at the right of the inside.
-// The bar's tools hidden have no width and take no press
+// The bar's tools hidden have no width and take no press. The bar lays out the count of tools it has, and a bar with
+// none has no width
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../includes/window/scrollbar.h"
@@ -38,15 +39,15 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     WindowFrame frame = {0};
+    // the check's bar holds the most tools a bar holds
+    frame.top_menu_tools_count = TOP_MENU_TOOLS;
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     cli_check(same(frame.top_menu, 0, 0, 1440, TOP_MENU_HEIGHT), "the bar runs across the top, its height");
     cli_check(same(frame.status, 0, 920 - STATUS_HEIGHT, 1440, STATUS_HEIGHT),
               "the status bar runs across the foot, twenty-two tall");
-    cli_check(same(frame.side_menu, 0, TOP_MENU_HEIGHT, SIDE_MENU_WIDTH,
-                   920 - TOP_MENU_HEIGHT - STATUS_HEIGHT),
+    cli_check(same(frame.side_menu, 0, TOP_MENU_HEIGHT, SIDE_MENU_WIDTH, 920 - TOP_MENU_HEIGHT - STATUS_HEIGHT),
               "the side_menu runs down the left between them, thirty-six wide");
-    cli_check(same(frame.gap, 1440 - FRAME_GAP, TOP_MENU_HEIGHT, FRAME_GAP,
-                   920 - TOP_MENU_HEIGHT - STATUS_HEIGHT),
+    cli_check(same(frame.gap, 1440 - FRAME_GAP, TOP_MENU_HEIGHT, FRAME_GAP, 920 - TOP_MENU_HEIGHT - STATUS_HEIGHT),
               "the frame's gap runs down the right, eight wide");
     cli_check(same(frame.work, SIDE_MENU_WIDTH, TOP_MENU_HEIGHT, 1440 - SIDE_MENU_WIDTH - FRAME_GAP,
                    920 - TOP_MENU_HEIGHT - STATUS_HEIGHT),
@@ -78,23 +79,22 @@ int program_main(int word_count, char **words)
                    (4 * 30) + (3 * 2), 30),
               "the bar's four tools are before the controls, a gap off them, centred on the bar's row");
     cli_check(frame.radius == 7u, "the work's corners are rounded by seven");
-    cli_check(same(frame.inside, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2,
-                   1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3, 920 - TOP_MENU_HEIGHT - STATUS_HEIGHT - 3),
+    cli_check(same(frame.inside, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2, 1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3,
+                   920 - TOP_MENU_HEIGHT - STATUS_HEIGHT - 3),
               "the work's inside is the work less its padding");
     cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.side) &&
                   (frame.side.x == SIDE_MENU_WIDTH + 1),
               "no side is in the work until one is displayed");
 
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    cli_check(same(frame.side, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2, 304,
-                   920 - TOP_MENU_HEIGHT - STATUS_HEIGHT - 3),
-              "the side displayed is at the inside's left, three hundred and four wide");
+    cli_check(
+        same(frame.side, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2, 304, 920 - TOP_MENU_HEIGHT - STATUS_HEIGHT - 3),
+        "the side displayed is at the inside's left, three hundred and four wide");
     cli_check(same(frame.tabs, SIDE_MENU_WIDTH + 1 + 304, TOP_MENU_HEIGHT + 2 + TABS_GAP,
                    1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3 - 304, 31),
               "the tabs row moves past the side");
     cli_check((frame.editor.x == SIDE_MENU_WIDTH + 1 + 304) &&
-                  (frame.editor.width ==
-                   1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3 - 304 - 84 - 10 - SCROLLBAR_STANDOFF) &&
+                  (frame.editor.width == 1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3 - 304 - 84 - 10 - SCROLLBAR_STANDOFF) &&
                   (frame.editor.y == TOP_MENU_HEIGHT + 2 + TABS_GAP + 31),
               "the editor moves past the side");
     cli_check((frame.map.x == 1440 - FRAME_GAP - 2 - 84) && (frame.map.width == 84),
@@ -102,8 +102,7 @@ int program_main(int word_count, char **words)
     cli_check(same(frame.side_pane, frame.side.x, frame.side.y, 304, frame.side.height) &&
                   (frame.side_share == FIXED_ONE),
               "the pane located is drawn on the side, whole");
-    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1,
-               .away = FIXED_ONE / 2);
+    EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1, .away = FIXED_ONE / 2);
     cli_check(same(frame.side_pane, frame.side.x - 152, frame.side.y - ((frame.side.height + 1) / 2), 304,
                    frame.side.height) &&
                   (frame.side_share == FIXED_ONE / 2) && (frame.side.width == 304) &&
@@ -118,8 +117,8 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.definitions),
               "no definitions column is in the work until it is displayed");
     EMBED_CALL(frame_displayed.definitions, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
-    cli_check(same(frame.definitions, 1440 - FRAME_GAP - 2 - DEFINITIONS_WIDTH, TOP_MENU_HEIGHT + 2,
-                   DEFINITIONS_WIDTH, 920 - TOP_MENU_HEIGHT - STATUS_HEIGHT - 3),
+    cli_check(same(frame.definitions, 1440 - FRAME_GAP - 2 - DEFINITIONS_WIDTH, TOP_MENU_HEIGHT + 2, DEFINITIONS_WIDTH,
+                   920 - TOP_MENU_HEIGHT - STATUS_HEIGHT - 3),
               "the definitions displayed are a column at the inside's right, the inside's height");
     cli_check(same(frame.tabs, SIDE_MENU_WIDTH + 1, TOP_MENU_HEIGHT + 2 + TABS_GAP,
                    1440 - SIDE_MENU_WIDTH - FRAME_GAP - 3 - DEFINITIONS_WIDTH, 31) &&
@@ -139,26 +138,40 @@ int program_main(int word_count, char **words)
     EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
     cli_check(same(frame.top_menu_tools, tools.x, tools.y, tools.width, tools.height) &&
                   (EMBED_CALL(window_top_menu.tools_hit, TopMenuCfg, .frame = &frame, .x = tools.x + 4,
-                              .y = tools.y + 4) == TOP_MENU_TOOL_PREFERENCES),
+                              .y = tools.y + 4) == 0u),
               "the bar's tools shown again are where they were");
+    frame.top_menu_tools_count = 2u;
+    EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    const int tool = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_TOOL, .scale = 100);
+    const int tool_gap =
+        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TOP_MENU_TOOL_GAP, .scale = 100);
+    cli_check((frame.top_menu_tools.width == (2 * tool) + tool_gap) &&
+                  (frame.top_menu_tools.x + frame.top_menu_tools.width == tools.x + tools.width),
+              "a bar of two tools lays out two buttons, at the same right end");
+    frame.top_menu_tools_count = 0u;
+    EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    cli_check((frame.top_menu_tools.width == 0) &&
+                  (EMBED_CALL(window_top_menu.tools_hit, TopMenuCfg, .frame = &frame, .x = tools.x + 4,
+                              .y = tools.y + 4) == TOP_MENU_TOOL_NONE),
+              "a bar with no tools has no width, and a press there lands on no tool");
+    frame.top_menu_tools_count = TOP_MENU_TOOLS;
+    EMBED_CALL(frame_displayed.toolbar, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
 
     // The preview: none while off, the right half of the editor's area beside the text, the whole area alone. The area
     // is the editor's text, its two scrollbars and the scrollbar's standoff together
     const Rect whole = {frame.editor.x, frame.editor.y,
-                           frame.editor.width + frame.editor_bar.width + SCROLLBAR_STANDOFF,
-                           frame.editor.height + frame.editor_bar_across.height};
+                        frame.editor.width + frame.editor_bar.width + SCROLLBAR_STANDOFF,
+                        frame.editor.height + frame.editor_bar_across.height};
     cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.preview),
               "no preview is while it is off");
-    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
-               .displayed = FRAME_PREVIEW_BESIDE);
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame, .displayed = FRAME_PREVIEW_BESIDE);
     cli_check(
         same(frame.editor, whole.x, whole.y, whole.width - (whole.width / 2) - 10 - SCROLLBAR_STANDOFF,
              whole.height - 10) &&
             same(frame.preview, whole.x + whole.width - (whole.width / 2), whole.y, whole.width / 2, whole.height),
         "beside the text the preview takes the area's right half and the editor retains the left with its scrollbars");
-    cli_check(
-        same(frame.map, 1440 - FRAME_GAP - 2 - 84, TOP_MENU_HEIGHT + 2 + TABS_GAP + 31, 84, whole.height),
-        "the map's column stays at the right");
+    cli_check(same(frame.map, 1440 - FRAME_GAP - 2 - 84, TOP_MENU_HEIGHT + 2 + TABS_GAP + 31, 84, whole.height),
+              "the map's column stays at the right");
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
     cli_check(
         (frame.preview.x + frame.preview.width == whole.x + whole.width) &&
@@ -166,8 +179,7 @@ int program_main(int word_count, char **words)
             (frame.preview.x == frame.editor.x + frame.editor.width + frame.editor_bar.width + SCROLLBAR_STANDOFF),
         "a side displayed positions the preview again beside the narrower editor and its scrollbar");
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 0);
-    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame,
-               .displayed = FRAME_PREVIEW_ALONE);
+    EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &frame, .displayed = FRAME_PREVIEW_ALONE);
     cli_check(same(frame.preview, whole.x, whole.y, whole.width, whole.height) && (frame.editor.width == 0) &&
                   (frame.editor.height == whole.height) &&
                   EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.editor_bar),
@@ -179,21 +191,19 @@ int program_main(int word_count, char **words)
     const int across = (whole.width - SPLIT_GAP) / 2;
     const int down = (whole.height - SPLIT_GAP) / 2;
     EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &frame, .displayed = FRAME_SPLIT_RIGHT);
-    cli_check(same(frame.editor, whole.x, whole.y, across - 10 - SCROLLBAR_STANDOFF, whole.height - 10) &&
-                  same(frame.split, whole.x + across + SPLIT_GAP, whole.y, whole.width - across - SPLIT_GAP,
-                       whole.height),
-              "split right, the editor keeps the left half with its scrollbars and the split takes the right half "
-              "past a gap");
-    EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &frame, .displayed = FRAME_SPLIT_RIGHT,
-               .second = 1);
+    cli_check(
+        same(frame.editor, whole.x, whole.y, across - 10 - SCROLLBAR_STANDOFF, whole.height - 10) &&
+            same(frame.split, whole.x + across + SPLIT_GAP, whole.y, whole.width - across - SPLIT_GAP, whole.height),
+        "split right, the editor keeps the left half with its scrollbars and the split takes the right half "
+        "past a gap");
+    EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &frame, .displayed = FRAME_SPLIT_RIGHT, .second = 1);
     cli_check(same(frame.split, whole.x, whole.y, across, whole.height) &&
                   same(frame.editor, whole.x + across + SPLIT_GAP, whole.y,
                        whole.width - across - SPLIT_GAP - 10 - SCROLLBAR_STANDOFF, whole.height - 10),
               "with the keys in the second half, the editor takes the right half and the split the left");
     EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &frame, .displayed = FRAME_SPLIT_DOWN);
     cli_check(same(frame.editor, whole.x, whole.y, whole.width - 10 - SCROLLBAR_STANDOFF, down - 10) &&
-                  same(frame.split, whole.x, whole.y + down + SPLIT_GAP, whole.width,
-                       whole.height - down - SPLIT_GAP),
+                  same(frame.split, whole.x, whole.y + down + SPLIT_GAP, whole.width, whole.height - down - SPLIT_GAP),
               "split down, the editor keeps the upper half and the split takes the lower half past a gap");
     EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &frame, .displayed = FRAME_SPLIT_OFF);
     cli_check(same(frame.editor, whole.x, whole.y, whole.width - 10 - SCROLLBAR_STANDOFF, whole.height - 10) &&
@@ -227,8 +237,7 @@ int program_main(int word_count, char **words)
                  frame.terminal_views.height) &&
             (frame.terminal_share == FIXED_ONE) && (frame.terminal.height == 240),
         "the terminal's panel open is drawn at its place, whole");
-    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = 240,
-               .away = FIXED_ONE / 2);
+    EMBED_CALL(frame_displayed.terminal, FrameDisplayedCfg, .frame = &frame, .height = 240, .away = FIXED_ONE / 2);
     cli_check(same(frame.terminal_drawn, frame.terminal.x, frame.terminal.y + 7, frame.terminal.width,
                    frame.terminal.height) &&
                   (frame.terminal_views_drawn.y == frame.terminal_views.y + 7) &&
@@ -240,8 +249,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame.terminal_drawn),
               "the panel closed is drawn nowhere");
 
-    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 2880u, .height = 1840u,
-               .scale = 200);
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 2880u, .height = 1840u, .scale = 200);
     cli_check(same(frame.top_menu, 0, 0, 2880, 2 * TOP_MENU_HEIGHT), "at twice the scale the bar is twice as tall");
     cli_check(same(frame.status, 0, 1840 - (2 * STATUS_HEIGHT), 2880, 2 * STATUS_HEIGHT),
               "at twice the scale the status bar is twice as tall");
@@ -258,8 +266,7 @@ int program_main(int word_count, char **words)
               "at 125 percent a size rounds down to the nearest pixel");
     cli_check(EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 41, .scale = 150) == 62,
               "at 150 percent a size rounds a half up");
-    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 2160u, .height = 1380u,
-               .scale = 150);
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 2160u, .height = 1380u, .scale = 150);
     cli_check((frame.scale == 150) && (frame.top_menu.height == (TOP_MENU_HEIGHT * 3) / 2),
               "a frame at 150 percent positions its bar at 150 percent");
 
@@ -278,18 +285,17 @@ int program_main(int word_count, char **words)
     AutohideNumbers numbers = frame.claim;
     cli_check(EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = &frame, .holes = NULL) == 0u,
               "no claim makes no holes in the work");
-    cli_check(same(frame.top_menu_band, 0, 0, 1440, TOP_MENU_HEIGHT) &&
-                  same(frame.side_menu_band, 0, TOP_MENU_HEIGHT, SIDE_MENU_WIDTH,
-                       920 - TOP_MENU_HEIGHT - STATUS_HEIGHT) &&
-                  same(frame.status_band, 0, 920 - STATUS_HEIGHT, 1440, STATUS_HEIGHT),
-              "outside the claim each slat is its part whole");
+    cli_check(
+        same(frame.top_menu_band, 0, 0, 1440, TOP_MENU_HEIGHT) &&
+            same(frame.side_menu_band, 0, TOP_MENU_HEIGHT, SIDE_MENU_WIDTH, 920 - TOP_MENU_HEIGHT - STATUS_HEIGHT) &&
+            same(frame.status_band, 0, 920 - STATUS_HEIGHT, 1440, STATUS_HEIGHT),
+        "outside the claim each slat is its part whole");
     cli_check((frame.bar_edges.top == 0) && (frame.bar_edges.bottom == TOP_MENU_HEIGHT * FIXED_ONE) &&
                   (frame.bar_edges.left == 0) && (frame.bar_edges.right == 1440 * FIXED_ONE) &&
                   (frame.status_edges.top == (920 - STATUS_HEIGHT) * FIXED_ONE) &&
                   (frame.side_menu_edges.right == SIDE_MENU_WIDTH * FIXED_ONE),
               "at rest each pane's edges are its rectangle's in the frame's words");
-    cli_check(same(frame.tabs_row, frame.tabs.x, frame.tabs.y, frame.tabs.width, 31) &&
-                  (frame.tabs_share == FIXED_ONE),
+    cli_check(same(frame.tabs_row, frame.tabs.x, frame.tabs.y, frame.tabs.width, 31) && (frame.tabs_share == FIXED_ONE),
               "outside the claim the tabs row is whole where it is displayed, at its full opacity");
     numbers.claim = FIXED_ONE;
     claimed(&frame, &numbers);
@@ -344,10 +350,9 @@ int program_main(int word_count, char **words)
                   (frame.top_menu_band.x + frame.top_menu_band.width == 700 + ((1440 - FRAME_GAP - 700) / 2)) &&
                   (frame.top_menu_band.y == FRAME_GAP),
               "the bar's slat is grown half way from the point pulled, from the work's edge to the bar's end");
-    cli_check(
-        same(frame.controls_pane, frame.controls.x - 8, FRAME_GAP, frame.controls.width + 8, TOP_MENU_HEIGHT) &&
-            (frame.controls_pane_share == 0),
-        "the controls are in the bar, their own pane unseen");
+    cli_check(same(frame.controls_pane, frame.controls.x - 8, FRAME_GAP, frame.controls.width + 8, TOP_MENU_HEIGHT) &&
+                  (frame.controls_pane_share == 0),
+              "the controls are in the bar, their own pane unseen");
     Rect holes[4];
     cli_check((EMBED_CALL(frame_holes_table.holes, FrameHolesCfg, .frame_read = &frame, .holes = holes) == 1u) &&
                   (holes[0].y == FRAME_GAP) && (holes[0].x == frame.top_menu_band.x - FRAME_GAP) &&
@@ -379,8 +384,7 @@ int program_main(int word_count, char **words)
     numbers.reveal_left = FIXED_ONE;
     numbers.inset_left = FIXED_ONE;
     claimed(&frame, &numbers);
-    cli_check((frame.side_menu.x == FRAME_GAP) &&
-                  (frame.side_menu.y == FRAME_GAP + TOP_MENU_HEIGHT + FRAME_GAP) &&
+    cli_check((frame.side_menu.x == FRAME_GAP) && (frame.side_menu.y == FRAME_GAP + TOP_MENU_HEIGHT + FRAME_GAP) &&
                   (frame.side_menu.y + frame.side_menu.height == 920 - FRAME_GAP),
               "the side_menu revealed is the gap in, under the wordmark's corner, to the work's foot");
     cli_check(frame.work.x == FRAME_GAP + SIDE_MENU_WIDTH + FRAME_GAP,
@@ -394,8 +398,7 @@ int program_main(int word_count, char **words)
     numbers.inset_left = 0;
     numbers.reveal_bottom = FIXED_ONE;
     claimed(&frame, &numbers);
-    cli_check(same(frame.status, FRAME_GAP, 920 - STATUS_HEIGHT - FRAME_GAP, 1440 - (2 * FRAME_GAP),
-                   STATUS_HEIGHT) &&
+    cli_check(same(frame.status, FRAME_GAP, 920 - STATUS_HEIGHT - FRAME_GAP, 1440 - (2 * FRAME_GAP), STATUS_HEIGHT) &&
                   (frame.work.y + frame.work.height == 920 - FRAME_GAP),
               "the status bar revealed is the gap up and in, the work staying until its capacity is taken");
     numbers.inset_bottom = FIXED_ONE;

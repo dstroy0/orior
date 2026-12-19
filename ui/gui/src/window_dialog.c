@@ -104,10 +104,10 @@ void gui_window_dialog_resize(const GuiWindowWidthCfg *args)
         const unsigned int max_height = (height > window->display_height) ? height : window->display_height;
         if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->dialog_raster, .width = max_width,
                         .height = max_height, .part = BLOCK_DIALOG) ||
-            !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->dialog_ground_raster,
-                        .width = max_width, .height = max_height, .part = BLOCK_DIALOG_GROUND) ||
-            !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->dialog_ground_next,
-                        .width = max_width, .height = max_height, .part = BLOCK_DIALOG_GROUND, .segment = 1u))
+            !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->dialog_ground_raster, .width = max_width,
+                        .height = max_height, .part = BLOCK_DIALOG_GROUND) ||
+            !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &window->dialog_ground_next, .width = max_width,
+                        .height = max_height, .part = BLOCK_DIALOG_GROUND, .segment = 1u))
         {
             return;
         }
@@ -123,7 +123,7 @@ void gui_window_dialog_resize(const GuiWindowWidthCfg *args)
     window->dialog_ground_raster.height = height;
     window->dialog_ground_next.width = width;
     window->dialog_ground_next.height = height;
-    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &window->dialog_ground);
+    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &window->dialog_ground);
     (void)EMBED_CALL(window_background_raster.layout, BackgroundRasterCfg, .now_ms = clock_milliseconds(),
                      .background_fill = &window->dialog_ground, .raster = &window->dialog_ground_raster,
                      .raster_next = &window->dialog_ground_next, .width = width, .height = height,
@@ -158,7 +158,7 @@ unsigned int gui_window_dialog_hit(const GuiWindowInputCfg *args)
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_dialog_hits_table.hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return cli_view_hit_of(&(CliViewThreadCfg){.hits = &hits, .x = args->input->x, .y = args->input->y});
+    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
 void gui_window_dialog_draw(const GuiWindowCfg *args)
@@ -174,9 +174,8 @@ void gui_window_dialog_draw(const GuiWindowCfg *args)
     const int positioned = window->dialog_ground.positioned && (ground->pixels != NULL) &&
                            (ground->width == window->dialog_raster.width) &&
                            (ground->height == window->dialog_raster.height);
-    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &window->dialog,
-               .raster = &window->dialog_raster, .glyphs = &window->glyphs, .palette = window->palette,
-               .ground = positioned ? ground : NULL);
+    EMBED_CALL(dialog_drawing.draw, DialogDrawCfg, .dialog_read = &window->dialog, .raster = &window->dialog_raster,
+               .glyphs = &window->glyphs, .palette = window->palette, .ground = positioned ? ground : NULL);
 }
 
 void gui_window_dialog_close(const GuiWindowCfg *args)
@@ -226,8 +225,7 @@ static void window_dialog_release(const InputHandlerCfg *args)
 static void window_dialog_leave(const InputHandlerCfg *args)
 {
     DialogChange change;
-    EMBED_CALL(dialog_point.move, DialogPointCfg, .dialog = &args->window->dialog, .x = -1, .y = -1,
-               .change = &change);
+    EMBED_CALL(dialog_point.move, DialogPointCfg, .dialog = &args->window->dialog, .x = -1, .y = -1, .change = &change);
     EMBED_CALL(window_dialog_changed, WindowDialogCtx, .window = args->window, .change = &change);
 }
 
@@ -253,12 +251,12 @@ static void window_dialog_blur(const InputHandlerCfg *args)
 }
 
 static const InputHandlers s_dialog_handlers = {{[INPUT_MOVED] = window_dialog_move,
-                                                    [INPUT_DOWN] = window_dialog_press,
-                                                    [INPUT_UP] = window_dialog_release,
-                                                    [INPUT_LEFT] = window_dialog_leave,
-                                                    [INPUT_KEY] = window_dialog_key,
-                                                    [INPUT_FOCUS] = window_dialog_focus,
-                                                    [INPUT_BLUR] = window_dialog_blur}};
+                                                 [INPUT_DOWN] = window_dialog_press,
+                                                 [INPUT_UP] = window_dialog_release,
+                                                 [INPUT_LEFT] = window_dialog_leave,
+                                                 [INPUT_KEY] = window_dialog_key,
+                                                 [INPUT_FOCUS] = window_dialog_focus,
+                                                 [INPUT_BLUR] = window_dialog_blur}};
 
 void gui_window_dialog_input(const GuiWindowInputTypeCfg *args)
 {

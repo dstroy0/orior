@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// menubar_test.c: the menu bar's check: a menu asked for at a point is there, turned in from the window's edges; a
-// menu too long for the window is no taller than the window less 3.5rem and scrolls: the wheel over it moves its
-// rows a hundred pixels a notch, no further than its last, a row marked anew is scrolled into view, and a menu opened
-// anew is at its first row
+// menubar_test.c: the menu bar's check. A menu asked for at a point is there, turned in from the window's edges. A
+// menu too long for the window is no taller than the window less 3.5rem, and it scrolls. The wheel over it moves its
+// rows a hundred pixels a notch, no further than its last. The menu scrolls a row marked anew into view, and a menu
+// opened anew is at its first row
+#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/top_menu.h"
-#include "../../../../../includes/command_line/commands.h"
 #include "../../../../../ui/gui/src/menubar.h"
 #include "../cli/cli_check.h"
 
-// the row `at` of the part's own rows: its label, command and args in `text`, with room for
-// LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN, and the three pointers into it. 1, or 0 past the rows
+// The row `at` of the part's own rows: its label, command and args in `text`, and the three pointers into it. The text
+// has room for LABEL_MAX_LEN, LABEL_MAX_LEN and PATH_MAX_LEN. 1, or 0 past the rows
 static int own_row(unsigned int at, CommandLineItem *item, char *text)
 {
     if (!menus_own_read(&(MenusCfg){.at = at, .item = item}))
@@ -71,9 +71,11 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     WindowFrame frame = {0};
+    // the check's bar holds the most tools a bar holds
+    frame.top_menu_tools_count = TOP_MENU_TOOLS;
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
-    // the bar's tools: the first tool stands in the tools row, the pointer on its middle is on it, and off the tools is
-    // on none
+    // The bar's tools: the first tool stands in the tools row, and the pointer on its middle is on it. Off the tools
+    // the pointer is on none
     const Rect first_tool =
         EMBED_CALL(window_top_menu.tool_rect, TopMenuCfg, .frame = &frame, .tools = &frame.top_menu_tools, .which = 0u);
     cli_check((first_tool.width > 0) && EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
@@ -132,8 +134,8 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &menubar, .glyphs = &glyphs, .frame = &frame);
     cli_check(row_at(&menubar, 310, first_y) == 0u, "a menu opened anew is at its first row");
 
-    // a menu at a point drawn: its line is rounded at every corner, so each corner pixel is short of the line's color
-    // at the edge's middle, at the top and the foot alike
+    // A menu at a point drawn: its line has a round turn at every corner. Thus each corner pixel is short of the line's
+    // color at the edge's middle, at the top and the foot alike
     static PaletteOwn own;
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &own, .scheme = SCHEME_DARK);
     Raster raster;
@@ -192,7 +194,7 @@ int program_main(int word_count, char **words)
     cli_check((menubar.titles == 1u) && (menubar.title[0].rect.x == 100) && (menubar.folded_from == 1u),
               "titles a stage positioned are taken as they are");
 
-    // a part's own rows built as its menu is asked for: a row with its words, a line and the catalog's item
+    // a part's own rows built as a press asks for its menu: a row with its words, a line and the catalog's item
     char read_text[ERR_MSG_MAX_LEN];
     VerbaLinea read_err_msg = {read_text, sizeof(read_text), 0ULL};
     cli_check(EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &read_err_msg), "the catalog is read");

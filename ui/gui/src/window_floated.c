@@ -109,10 +109,11 @@ EMBED_INLINE GuiPane *window_floated_pane(const GuiWindowCtx *args)
 EMBED_INLINE int window_floated_in(const GuiWindowCtx *args)
 {
     const WindowWindow *const window = args->window_read;
-    if (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = args->at) == TOOL_DOCK_LEFT)
+    if (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = args->at) ==
+        TOOL_DOCK_LEFT)
     {
         // the tools are fewer than an int counts
-        return (window->side_menu.displayed == (int)args->at) && !window->side_menu.collapsed;
+        return (window->chrome.side_menu.displayed == (int)args->at) && !window->chrome.side_menu.collapsed;
     }
     return EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = args->at);
 }
@@ -229,7 +230,7 @@ unsigned int gui_window_floated_hit(const GuiWindowInputCfg *args)
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_floated.hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return cli_view_hit_of(&(CliViewThreadCfg){.hits = &hits, .x = args->input->x, .y = args->input->y});
+    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
 // the terminal's title row, its name in the face of a pane's head, and its tabs and screens under it
@@ -246,11 +247,11 @@ EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
     const unsigned int size = (unsigned int)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window,
                                                        .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE);
     (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster,
-        .glyphs = &window->glyphs, .face = FACE_HEAD, .size = size,
+        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = &window->floated_raster, .glyphs = &window->glyphs,
+        .face = FACE_HEAD, .size = size,
         .x_f32 = (float)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = 15),
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = &window->glyphs,
-                        .face = FACE_HEAD, .size = size, .top = 0, .pixel_height = head),
+        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = &window->glyphs, .face = FACE_HEAD,
+                        .size = size, .top = 0, .pixel_height = head),
         .text = title, .length = cellul.len(&(CatenaFinitaCfg){.src = title, .cap = 64ULL}),
         .color = window->palette->text_2, .clip = frame->inside);
     EMBED_CALL(gui_terminal.draw, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = frame,
@@ -272,8 +273,8 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
     }
     const WindowFrame *const frame = &window->floated_frame;
     const Palette *const palette = window->palette;
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &window->floated_raster,
-               .rect = frame->inside, .color = palette->surface);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = &window->floated_raster, .rect = frame->inside,
+               .color = palette->surface);
     if (part)
     {
         EMBED_CALL(window_floated_part_draw, GuiWindowCtx, .window = window);
@@ -300,14 +301,14 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
     const int left = close.x + ((close.width - side) / 2);
     const int top = close.y + ((close.height - side) / 2);
     const Color color = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = close,
-                                      .x = window->floated_pointer.x, .y = window->floated_pointer.y) &&
-                                   window->floated_pointer.shown
-                               ? palette->hover
-                               : palette->text_2;
+                                   .x = window->floated_pointer.x, .y = window->floated_pointer.y) &&
+                                window->floated_pointer.shown
+                            ? palette->hover
+                            : palette->text_2;
     EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = &window->floated_raster, .x0 = left, .y0 = top,
                .x1 = left + side, .y1 = top + side, .color = color);
-    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = &window->floated_raster, .x0 = left + side,
-               .y0 = top, .x1 = left, .y1 = top + side, .color = color);
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = &window->floated_raster, .x0 = left + side, .y0 = top,
+               .x1 = left, .y1 = top + side, .color = color);
 }
 
 static void window_floated_close_called(const GuiWindowCfg *args)
@@ -467,8 +468,7 @@ static void window_floated_key(const InputHandlerCfg *args)
     WindowWindow *const window = args->window;
     const char *terminal_command = NULL;
     const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
-    if (terminal &&
-        terminal_tabs_key(&(TerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
+    if (terminal && terminal_tabs_key(&(TerminalTabsCfg){.name = args->input->name, .command_out = &terminal_command}))
     {
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
         return;
@@ -529,14 +529,14 @@ static void window_floated_blur(const InputHandlerCfg *args)
 }
 
 static const InputHandlers s_floated_handlers = {{[INPUT_MOVED] = window_floated_move,
-                                                     [INPUT_DOWN] = window_floated_press,
-                                                     [INPUT_UP] = window_floated_release,
-                                                     [INPUT_WHEEL] = window_floated_wheel,
-                                                     [INPUT_KEY] = window_floated_key,
-                                                     [INPUT_TEXT] = window_floated_text,
-                                                     [INPUT_LEFT] = window_floated_leave,
-                                                     [INPUT_FOCUS] = window_floated_focus,
-                                                     [INPUT_BLUR] = window_floated_blur}};
+                                                  [INPUT_DOWN] = window_floated_press,
+                                                  [INPUT_UP] = window_floated_release,
+                                                  [INPUT_WHEEL] = window_floated_wheel,
+                                                  [INPUT_KEY] = window_floated_key,
+                                                  [INPUT_TEXT] = window_floated_text,
+                                                  [INPUT_LEFT] = window_floated_leave,
+                                                  [INPUT_FOCUS] = window_floated_focus,
+                                                  [INPUT_BLUR] = window_floated_blur}};
 
 // The input of the floated tool, or of the floated view or preview. A press on the close mark is the floated window's
 // own, whatever floats in it

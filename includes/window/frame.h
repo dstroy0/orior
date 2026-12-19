@@ -61,7 +61,7 @@ typedef struct FramePixelsCfg FramePixelsCfg;
 #define HOLE_SNAP 2
 
 // the tools of the bar, left of the controls, in the pixels of the page. They are the side of a button, the gap between
-// buttons and how many buttons there are. Last is the gap between them and the controls, the 0.7rem of the bar
+// buttons and the most buttons there are. Last is the gap between them and the controls, the 0.7rem of the bar
 #define TOP_MENU_TOOL 30
 #define TOP_MENU_TOOL_GAP 2
 #define TOP_MENU_TOOLS 4
@@ -114,14 +114,13 @@ typedef struct FramePixelsCfg FramePixelsCfg;
 #define FRAME_PARTS 16
 // `color_` at `share_` of its alpha, a number of FIXED_ONE from 0 to it, rounded. That is the color of a part that
 // fades. At a whole share it is the color itself, with no arithmetic
-#define FRAME_FADED(color_, share_)                                                                                \
-    (((share_) >= FIXED_ONE)                                                                                       \
-         ? (Color)(color_)                                                                                          \
-         : (((color_) & 0x00ffffffu) |                                                                                 \
-            ((Color)((((unsigned long long)ALPHA_OF(color_) * (unsigned long long)(share_)) +                   \
-                         (unsigned long long)(FIXED_ONE / 2)) /                                                    \
-                        (unsigned long long)FIXED_ONE)                                                             \
-             << 24u)))
+#define FRAME_FADED(color_, share_)                                                                                    \
+    (((share_) >= FIXED_ONE) ? (Color)(color_)                                                                         \
+                             : (((color_) & 0x00ffffffu) |                                                             \
+                                ((Color)((((unsigned long long)ALPHA_OF(color_) * (unsigned long long)(share_)) +      \
+                                          (unsigned long long)(FIXED_ONE / 2)) /                                       \
+                                         (unsigned long long)FIXED_ONE)                                                \
+                                 << 24u)))
 
 // The numbers of the claim, each 0 to FIXED_ONE, as the claim of the page runs them:
 //   - the claim, FIXED_ONE while the work takes the inset of the parts of the edges.
@@ -209,6 +208,8 @@ typedef struct
 //   - whether the side at the right shows, with its rectangle left of the definitions' column. It has no width while
 //     it does not show.
 //   - whether the frame hides the bar's tools. Hidden tools have no width, and the tree's name ends at the controls.
+//   - how many tools the program gives the bar, set before the first layout. The layout puts in at most
+//     TOP_MENU_TOOLS of them. With none, the tools have no width, as hidden tools have.
 //   - whether the reader's toolbar shows, a row under the bar's titles, with its rectangle. The bar then slides as
 //     the titles' row and the toolbar's row together. The row has no height while it does not show.
 //   - whether the frame hides the controls, as the system's title bar holds its own. A hidden control has no width
@@ -216,6 +217,7 @@ typedef struct
 //   - the side_menu's tools whose icons the frame hides, one bit for each tool at its place. A hidden tool's button has
 //     no width, and the buttons after it close up.
 //   - the part that takes the whole inside, one of GUI_FRAME_SOLO_*.
+//   - whether the work holds one view alone. It then has no tabs row and no map, and the editor takes their room.
 //   - the two scrollbars of the editor, one down its right side and one along its foot. Each takes the width of a
 //     scrollbar from the own rectangle of the editor. There are none where the editor has no room for them.
 //   - `tabs_left`. The tabs are in one side_menu, and the tabs row is a window on that side_menu. `tabs_left` is the
@@ -241,11 +243,13 @@ typedef struct
     int right_displayed;
     Rect right;
     int toolbar_hidden;
+    unsigned int top_menu_tools_count;
     int reader_bar_shown;
     Rect reader_bar;
     int controls_hidden;
     unsigned int strip_hidden;
     int solo;
+    int single_view;
     AutohideNumbers claim;
     Rect top_menu;
     Rect controls;
@@ -411,8 +415,8 @@ typedef struct
     void (*tabs_down)(const FrameDisplayedCfg *args);
     void (*solo)(const FrameDisplayedCfg *args);
 } FrameDisplayedNs;
-EMBED_TABLE_LAYOUT(FrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls,
-                   reader_bar, tabs_down, solo);
+EMBED_TABLE_LAYOUT(FrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, controls, reader_bar,
+                   tabs_down, solo);
 EMBED_TABLE_STORAGE FrameDisplayedNs frame_displayed EMBED_UNUSED = {
     .side = frame_side,
     .terminal = frame_terminal,

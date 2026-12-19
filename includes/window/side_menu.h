@@ -9,11 +9,11 @@
 // release springs it back (side_menu.c)
 #ifndef WINDOW_STRIP_H
 #define WINDOW_STRIP_H
+#include "button.h"
+#include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "icons.h"
 #include "palette.h"
-#include "button.h"
-#include "embed_dispatch_layout.h"
 
 typedef struct SideMenuFrameRasterCfg SideMenuFrameRasterCfg;
 typedef struct SideMenuFrameCfg SideMenuFrameCfg;
@@ -60,10 +60,6 @@ typedef struct
     int side;
 } Tool;
 
-// the tools, the top group then the foot group, and how many (side_menu.c)
-extern const Tool g_tools[];
-extern const unsigned int g_tools_count;
-
 // Where a tool's pane docks: the side at the left of the work, the panel at its foot, or the side at its right. A tool
 // whose window is the side pane docks at the left until a call moves it, and every other tool at the foot. The last
 // value gives a tool that dock back
@@ -82,6 +78,11 @@ extern const unsigned int g_tools_count;
 //   - whether the panel of the terminal is open. That shows the Terminal tool, at `terminal_at` among the tools, as
 //     the tool whose window shows.
 //   - the beads of the tools.
+//   - the tools, the top group then the foot group, and how many. The program that holds the side_menu gives them
+//     after side_menu_init, and they last as long as the side_menu. The side_menu uses SIDE_MENU_TOOLS_MAX of them at
+//     most.
+//   - the dock that a call set for each tool, by its place among the tools. It is one more than its TOOL_DOCK_*, and 0
+//     where no call set one. Then the tool docks where its window is.
 typedef struct
 {
     int pointed;
@@ -95,18 +96,22 @@ typedef struct
     int terminal_open;
     unsigned int terminal_at;
     Buttons buttons;
+    const Tool *tools;
+    unsigned int tools_count;
+    unsigned char docks[SIDE_MENU_TOOLS_MAX];
 } SideMenu;
 
-// a side_menu that points at no tool and shows no tool, its beads at rest
+// a side_menu that points at no tool and shows no tool, its beads at rest. It has no tools and no dock set
 void side_menu_init(const SideMenuInitCfg *args);
-// the rectangle of the tool `at`'s button in the frame's side_menu
+// the rectangle of the button of the tool `at` of `side_menu_read` in the frame's side_menu. A side_menu with no tools
+// has an empty button
 Rect side_menu_button(const SideMenuCfg *args);
-// the dock of the tool `at`, one of GUI_TOOL_DOCK_*
+// the dock of the tool `at` of `side_menu_read`, one of TOOL_DOCK_*. A tool past the tools docks at the foot
 unsigned int side_menu_dock(const SideMenuCfg *args);
-// the tool `at` docked at `dock`, one of GUI_TOOL_DOCK_*. A tool past the tools or a dock past TOOL_DOCK_OWN
-// changes nothing
+// the tool `at` of `side_menu` docked at `dock`, one of TOOL_DOCK_*. A tool past the tools or a dock past
+// TOOL_DOCK_OWN changes nothing
 void side_menu_dock_set(const SideMenuCfg *args);
-// the tool whose button holds the pixel at x, y: 1 with its place into `at`, else 0
+// the tool of `side_menu_read` whose button holds the pixel at x, y: 1 with its place into `at`, else 0
 int side_menu_hit(const SideMenuFrameCfg *args);
 // the pointer moved to x, y: the tool it is on marked: 1 where that changed
 int side_menu_move(const SideMenuFrameXCfg *args);
@@ -135,6 +140,7 @@ struct SideMenuFrameRasterCfg
 
 struct SideMenuFrameCfg
 {
+    const SideMenu *side_menu_read;
     const WindowFrame *frame;
     int x;
     int y;
@@ -153,6 +159,8 @@ struct SideMenuFrameXCfg
 
 struct SideMenuCfg
 {
+    SideMenu *side_menu;
+    const SideMenu *side_menu_read;
     unsigned int at;
     const WindowFrame *frame;
     const Rect *strip;

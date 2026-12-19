@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// sides_test.c: the side pane's check: a press shows a tool's pane and a press on it displayed collapses it; the pane
-// collapses a rest after the pointer leaves it and not while the pointer is on the side_menu or a menu is open; the
-// pointer resting on the edge brings it back, a tremble off the edge within the grace still resting there and a leave
-// past it ending the rest; and a rest on another side tool's icon shows its pane as a preview, which the pointer
-// leaving the side_menu and the pane takes back and a press on the icon ends with its pane located; and the slide, a
-// pane coming in from all its way gone and one collapsed going over its slide on the ease, its width located until the
-// slide ends
+// sides_test.c: the side pane's check. A press shows a tool's pane, and a press on it while it shows collapses it.
+// The pane collapses a rest after the pointer leaves it. It does not collapse while the pointer is on the side_menu
+// or while a menu is open. A rest of the pointer on the edge brings it back. A tremble off the edge within the grace
+// keeps the rest, and a move past the grace ends it.
+//
+// A rest on the icon of another side tool shows its pane as a preview. The pointer that leaves the side_menu and the
+// pane takes the preview back, and a press on the icon makes the pane stay. A pane comes in from all its way gone on
+// its slide, and a pane that collapses goes over its slide on the ease. Its width stays known until the slide ends
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/sides.h"
+#include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 
 // the place among the tools of the side tool `name`
@@ -37,6 +39,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &frame, .displayed = 1);
     SideMenu side_menu;
     EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu);
+    // the check's side_menus hold the window's tools, as the window gives them as it begins
+    side_menu.tools = g_tools;
+    side_menu.tools_count = g_tools_count;
     Sides sides;
     EMBED_CALL(window_sides.init, SidesCfg, .sides = &sides);
     const unsigned int explorer = tool_at("explorer");
@@ -119,7 +124,8 @@ int program_main(int word_count, char **words)
                   !side_menu.collapsed,
               "a menu open leaves the pane located");
 
-    const Rect button = EMBED_CALL(window_side_menu.button, SideMenuCfg, .frame = &frame, .at = search);
+    const Rect button =
+        EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &side_menu, .frame = &frame, .at = search);
     side_menu.pointed = (int)search;
     (void)EMBED_CALL(window_sides.move, SidesCfg, .sides = &sides, .side_menu = &side_menu, .frame = &frame,
                      .x = button.x + 2, .y = button.y + 2, .time_ms = 6000ULL);
@@ -170,10 +176,12 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(window_sides.next_deadline_ms, SidesCfg, .sides_read = &sides) == 0ULL,
               "with the pane collapsed by a press and the pointer at rest, no wait is");
 
-    // the slide: a pane where none showed comes in from all its way gone, and one collapsed goes over the slide, its
-    // width located until the slide ends; with motion still it is where it goes at once
+    // The slide: a pane where none showed comes in from all its way gone. A pane that collapses goes over the slide,
+    // and its width stays known until the slide ends. With motion still, the pane is where it goes at once
     SideMenu sliding;
     EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &sliding);
+    sliding.tools = g_tools;
+    sliding.tools_count = g_tools_count;
     Sides slid;
     EMBED_CALL(window_sides.init, SidesCfg, .sides = &slid);
     EMBED_CALL(window_sides.toggle, SidesCfg, .sides = &slid, .side_menu = &sliding, .at = explorer,

@@ -38,6 +38,7 @@ static JobRing s_ground_jobs = JOB_RING_INIT(s_ground_jobs);
 static Wake s_ground_asked = WAKE_INIT;
 static Wake s_ground_painted = WAKE_INIT;
 static Thread s_ground_worker;
+void (*g_window_woken)(void);
 
 // One call of the paints as a job: the paint that goes in or comes out, the result, and 1 where the call starts the
 // worker
@@ -169,14 +170,14 @@ static void window_ground_work(void *context)
     }
 }
 
-int window_ground_tick(const GuiWindowCtx *args)
+int gui_ground_tick(const GuiGroundCfg *args)
 {
     Background *const ground = args->ground;
     const unsigned long long now_ms = clock_milliseconds();
     if (ground->next.pixels == NULL)
     {
         return EMBED_CALL(window_background_raster.tick, BackgroundRasterCfg, .now_ms = now_ms,
-                          .background_fill = ground, .palette = args->window_read->palette);
+                          .background_fill = ground, .palette = args->palette);
     }
     if (!EMBED_CALL(background_clock.due, BackgroundClockCfg, .background_fill = ground, .now_ms = now_ms))
     {
@@ -185,7 +186,7 @@ int window_ground_tick(const GuiWindowCtx *args)
     WindowGroundJob job = {{ground, 0ULL, 0u, 0ULL, WINDOW_GROUND_NONE}, 0u, 0};
     job.paint.elapsed_ms =
         EMBED_CALL(background_clock.elapsed_ms, BackgroundClockCfg, .background_fill = ground, .now_ms = now_ms);
-    job.paint.deep = args->window_read->palette->deep;
+    job.paint.deep = args->palette->deep;
     job_ring_run(&s_ground_jobs, window_ground_asked_job, &job);
     if (job.result == 0u)
     {
@@ -201,9 +202,9 @@ int window_ground_tick(const GuiWindowCtx *args)
             job_ring_run(&s_ground_jobs, window_ground_unstarted_job, NULL);
             job_ring_run(&s_ground_jobs, window_ground_settled_job, &job);
             EMBED_CALL(background_paint_table.shown, BackgroundPaintCfg, .background_fill = ground,
-                       .next_draw_ms = EMBED_CALL(background_paint_table.paint, BackgroundPaintCfg,
-                                                  .background_fill = ground, .elapsed_ms = job.paint.elapsed_ms,
-                                                  .deep = job.paint.deep));
+                       .next_draw_ms =
+                           EMBED_CALL(background_paint_table.paint, BackgroundPaintCfg, .background_fill = ground,
+                                      .elapsed_ms = job.paint.elapsed_ms, .deep = job.paint.deep));
             return 1;
         }
     }
@@ -211,9 +212,9 @@ int window_ground_tick(const GuiWindowCtx *args)
     return 0;
 }
 
-// The paint of `ground` shown where it ended. The result is 1 where it showed
-static int window_ground_shown(Background *ground)
+int gui_ground_shown(const GuiGroundCfg *args)
 {
+    Background *const ground = args->ground;
     if (!ground->painting)
     {
         return 0;
@@ -232,12 +233,15 @@ static int window_ground_shown(Background *ground)
 void window_ground_step(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
-    window->pending = window_ground_shown(&window->background_fill) || window->pending;
-    window->preferences_pending = window_ground_shown(&window->preferences_ground) || window->preferences_pending;
-    window->dialog_pending = window_ground_shown(&window->dialog_ground) || window->dialog_pending;
+    window->pending =
+        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->chrome.background_fill) || window->pending;
+    window->preferences_pending = EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->preferences_ground) ||
+                                  window->preferences_pending;
+    window->dialog_pending =
+        EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &window->dialog_ground) || window->dialog_pending;
 }
 
-void window_ground_settled(const GuiWindowCtx *args)
+void gui_ground_settled(const GuiGroundCfg *args)
 {
     Background *const ground = args->ground;
     if (!ground->painting)

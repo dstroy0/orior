@@ -1,0 +1,390 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// r2d_chrome.c: the chrome of r2d, on the thread of the window. R2d holds one GuiChrome, as tab does, and makes the
+// calls of tab in the order of tab (ui/gui/src/window.c, window_step.c, window_input.c and thread.c). The frame holds
+// one view alone, with no tools in the bar and no menu bar.
+//
+// The strip holds the tools of r2d. Setup and Animate set the mode of the editor, and the tool of the mode is lit.
+// Dopesheet and Graph set the view at the foot, and the tool of that view is lit. Play starts and stops the play, and
+// its tool is lit while the animation plays. The status bar shows the active animation and its frame
+#include "../../includes/window/lights.h"
+#include "r2d.h"
+
+// The word of the pacer for a wake at each refresh: the chrome moves or an animation plays. A word past it is a wait
+// of its value less R2D_PACER_DELAYED milliseconds. The longest wait is R2D_PACER_LONGEST_MS, and the window then
+// reads its deadlines again
+#define R2D_PACER_REFRESH 1u
+#define R2D_PACER_DELAYED 2u
+#define R2D_PACER_LONGEST_MS 1000ULL
+// the pause of the pacer where the system has no refresh to wait for
+#define R2D_PAUSE_MS 16ULL
+
+// The items of the status bar, from the right: the frame on show, then the active animation
+#define R2D_ITEM_FRAME 0u
+#define R2D_ITEM_ANIMATION 1u
+#define R2D_ITEMS 2u
+
+// The tools of the strip at their places. Each opens no menu and has no side pane. No command shows one
+static const Tool s_r2d_tools[R2D_TOOLS] = {
+    {"r2d.setup", "structure", "r2d.setup", "", TOOL_TOP, 0, 0},
+    {"r2d.animate", "sim", "r2d.animate", "", TOOL_TOP, 0, 0},
+    {"r2d.dopesheet", "pipeline", "r2d.dopesheet", "", TOOL_TOP, 0, 0},
+    {"r2d.graph", "profile", "r2d.graph", "", TOOL_TOP, 0, 0},
+    {"r2d.play", "play", "r2d.play", "", TOOL_TOP, 0, 0},
+};
+
+static const GuiStatusItem s_r2d_items[R2D_ITEMS] = {
+    {"r2d.frame", GUI_STATUS_ITEM_HOST},
+    {"r2d.animation", GUI_STATUS_ITEM_HOST},
+};
+
+// The end of a paint of the lattice wakes the window, until r2d ends. The grounds' thread calls it
+static void r2d_ground_painted(void)
+{
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &g_r2d.paced) != R2D_PACER_ENDED)
+    {
+        EMBED_CALL(system_table.wake, SystemCfg, .system = g_r2d.system);
+    }
+}
+
+// The text of the item `item`: the active animation's name, or its frame on show and its count of frames. An item is
+// empty in setup mode and where no animation is active
+static void r2d_item_text(const GuiStatusbarCfg *args)
+{
+    const CliSkeletonEditorShown *const shown = &g_r2d.shown;
+    VerbaLinea line = {args->text, args->size, 0ULL};
+    if ((shown->mode == CLI_SKELETON_EDITOR_ANIMATE) && (shown->span != NULL))
+    {
+        if (args->item == R2D_ITEM_ANIMATION)
+        {
+            mmgr_line_put(&line, shown->span->name);
+        }
+        else
+        {
+            mmgr_line_decimal(&line, shown->at, 1u);
+            mmgr_line_ch(&line, '/');
+            mmgr_line_decimal(&line, shown->span->frames, 1u);
+        }
+    }
+    (void)mmgr_line_finish(&line);
+}
+
+int r2d_chrome_begun(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    // the lights placed over the largest monitor, once: a size of the window moves no light
+    EMBED_CALL(lights_table.display, LightsCfg, .width = r2d->monitor_width, .height = r2d->monitor_height);
+    r2d->raster = &r2d->framebuffer.raster[0];
+    if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &r2d->chrome, .tools = s_r2d_tools,
+                    .tools_count = R2D_TOOLS, .time_ms = clock_milliseconds()))
+    {
+        return 0;
+    }
+    // each tool docks where its window is, as the settings of tab start
+    for (unsigned int at = 0u; at < R2D_TOOLS; at += 1u)
+    {
+        EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &r2d->chrome.side_menu, .at = at,
+                   .dock = TOOL_DOCK_OWN);
+    }
+    // the claim takes the edges while the reader works in the view, and the strip comes back as the other parts do
+    r2d->chrome.autohide_wanted = 1;
+    r2d->chrome.strip_edge = 0;
+    EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &r2d->chrome.wordmark);
+    r2d->frame.single_view = 1;
+    r2d->frame.top_menu_tools_count = 0u;
+    g_window_woken = r2d_ground_painted;
+    return 1;
+}
+
+void r2d_chrome_ended(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    // no paint wakes the window as the chrome lets its rasters go
+    g_window_woken = NULL;
+    EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &r2d->chrome, .time_ms = clock_milliseconds());
+    EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg, .framebuffer = &r2d->framebuffer);
+    r2d->raster = NULL;
+}
+
+int r2d_chrome_sized(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const int scale = (args->scale > 0) ? args->scale : SCALE_ONE;
+    // Every take of the size comes first, and nothing of the window changes before them. A size past the capacity of
+    // the rasters, or a take that the block refuses, keeps the size that the window has
+    if ((r2d->framebuffer.pages == NULL) &&
+        !EMBED_CALL(block_framebuffer.init, BlockFramebufferCfg, .framebuffer = &r2d->framebuffer, .width = args->width,
+                    .height = args->height))
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(frame_buffer_framebuffer.fits, FramebufferCfg, .framebuffer_read = &r2d->framebuffer,
+                    .width = args->width, .height = args->height))
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(gui_chrome.taken, GuiChromeCfg, .chrome = &r2d->chrome, .width = args->width,
+                    .height = args->height))
+    {
+        return 0;
+    }
+    (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .framebuffer = &r2d->framebuffer, .width = args->width,
+                     .height = args->height);
+    (void)EMBED_CALL(gui_chrome.resized, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
+                     .ground = &r2d->framebuffer.raster[FRAMEBUFFER_BACKGROUND],
+                     .ground_next = &r2d->framebuffer.raster[FRAMEBUFFER_BACKGROUND_NEXT], .palette = r2d->palette,
+                     .menubar = NULL, .glyphs = &r2d->glyphs, .width = args->width, .height = args->height,
+                     .scale = scale, .time_ms = clock_milliseconds());
+    // the view always has the keys, and the claim takes the edges from the first size on
+    (void)EMBED_CALL(gui_chrome.claim, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
+                     .palette = r2d->palette, .menubar = NULL, .glyphs = &r2d->glyphs, .on = 1,
+                     .time_ms = clock_milliseconds());
+    r2d->owed = 1;
+    return 1;
+}
+
+unsigned int r2d_chrome_hit(const R2dCfg *args)
+{
+    const R2d *const r2d = args->r2d;
+    Rect client[R2D_HIT_CLIENTS];
+    ViewHits hits = {.client = client};
+    EMBED_CALL(gui_chrome.hits, GuiChromeCfg, .chrome_read = &r2d->chrome, .frame_read = &r2d->frame, .hits = &hits,
+               .time_ms = clock_milliseconds());
+    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
+}
+
+// The tool `at` of the strip used: a mode set, a view put at the foot, or the play started or stopped. The editor
+// works on the view that it shows
+static void r2d_tool_used(unsigned int at)
+{
+    if ((at == R2D_TOOL_SETUP) || (at == R2D_TOOL_ANIMATE))
+    {
+        EMBED_CALL(cli_skeleton_editor.moded, CliSkeletonEditorCfg,
+                   .mode = (at == R2D_TOOL_SETUP) ? CLI_SKELETON_EDITOR_SETUP : CLI_SKELETON_EDITOR_ANIMATE);
+    }
+    else if ((at == R2D_TOOL_DOPESHEET) || (at == R2D_TOOL_GRAPH))
+    {
+        EMBED_CALL(cli_skeleton_graph.tabbed, CliSkeletonEditorCfg,
+                   .at = (at == R2D_TOOL_DOPESHEET) ? CLI_SKELETON_EDITOR_DOPESHEET : CLI_SKELETON_EDITOR_GRAPH);
+    }
+    else if (at == R2D_TOOL_PLAY)
+    {
+        (void)EMBED_CALL(cli_skeleton_editor.played, CliSkeletonEditorCfg, .control = CLI_SKELETON_EDITOR_PLAY,
+                         .now_ms = clock_milliseconds());
+    }
+}
+
+int r2d_chrome_pressed(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const Input *const input = args->input;
+    // a press in the top band while the claim keeps the bar away shows the bar at once
+    if (EMBED_CALL(gui_chrome.top_band, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
+                   .palette = r2d->palette, .menubar = NULL, .glyphs = &r2d->glyphs, .x = input->x, .y = input->y,
+                   .time_ms = clock_milliseconds()))
+    {
+        r2d->owed = 1;
+        return 1;
+    }
+    const unsigned int hit = r2d_chrome_hit(args);
+    // the control's bead flattens with the press, and the system acts on it at the release
+    (void)EMBED_CALL(gui_chrome.press, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame, .hit = hit,
+                     .x = input->x, .y = input->y, .time_ms = clock_milliseconds());
+    if (hit != HIT_CLIENT)
+    {
+        r2d->owed = 1;
+        return 1;
+    }
+    unsigned int at = 0u;
+    if ((input->button != BUTTON_LEFT) ||
+        !EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
+                    .frame = &r2d->frame, .x = input->x, .y = input->y, .at_pointer = &at))
+    {
+        return 0;
+    }
+    // the tools are fewer than an int counts
+    EMBED_CALL(gui_chrome.tool_press, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame, .at = (int)at,
+               .time_ms = clock_milliseconds());
+    r2d_tool_used(at);
+    r2d->owed = 1;
+    return 1;
+}
+
+void r2d_chrome_released(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const Input *const input = args->input;
+    const unsigned int pressed = r2d->chrome.pressed;
+    if (input->button != BUTTON_RIGHT)
+    {
+        r2d->chrome.pressed = HIT_CLIENT;
+    }
+    // a bead that a press flattened springs back
+    EMBED_CALL(gui_chrome.release, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
+               .buttons_more = NULL, .time_ms = clock_milliseconds());
+    r2d->owed = 1;
+    // a control pressed and let go over itself acts, as the view of tab acts (ui/gui/src/thread.c)
+    if ((input->button == BUTTON_RIGHT) || (pressed == HIT_CLIENT) || (r2d_chrome_hit(args) != pressed))
+    {
+        return;
+    }
+    const unsigned int act =
+        (pressed == HIT_MINIMIZE) ? ACT_MINIMIZE : ((pressed == HIT_MAXIMIZE) ? ACT_MAXIMIZE : ACT_CLOSE);
+    EMBED_CALL(system_table.act, SystemCfg, .system = r2d->system, .act = act);
+}
+
+void r2d_chrome_moved(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    if (args->input == NULL)
+    {
+        EMBED_CALL(gui_chrome.leave, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
+                   .time_ms = clock_milliseconds());
+        r2d->owed = 1;
+        return;
+    }
+    const unsigned int bits =
+        EMBED_CALL(gui_chrome.move, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
+                   .menubar = NULL, .glyphs = &r2d->glyphs, .menu_open = 0, .x = args->input->x, .y = args->input->y,
+                   .time_ms = clock_milliseconds());
+    r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
+}
+
+void r2d_chrome_ticked(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    if (r2d->frame.width == 0u)
+    {
+        return;
+    }
+    // the paint of the lattice that ended, shown
+    r2d->owed = EMBED_CALL(gui_ground.shown, GuiGroundCfg, .ground = &r2d->chrome.background_fill) || r2d->owed;
+    const unsigned int bits =
+        EMBED_CALL(gui_chrome.tick, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
+                   .icons = &r2d->icons, .palette = r2d->palette, .menubar = NULL, .buttons_more_read = NULL,
+                   .menu_open = 0, .time_ms = clock_milliseconds());
+    r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
+}
+
+void r2d_chrome_ground(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const unsigned long long now_ms = clock_milliseconds();
+    (void)EMBED_CALL(gui_chrome.ground, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
+                     .palette = r2d->palette, .raster = r2d->raster, .time_ms = now_ms);
+    EMBED_CALL(gui_chrome.panes, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
+               .palette = r2d->palette, .raster = r2d->raster, .time_ms = now_ms);
+}
+
+void r2d_chrome_parts(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const CliSkeletonEditorShown *const shown = &r2d->shown;
+    SideMenu *const strip = &r2d->chrome.side_menu;
+    // the tool of the mode, the tool of the view at the foot in animate mode, and the play while it plays
+    strip->displayed = (shown->mode == CLI_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
+    strip->collapsed = 0;
+    strip->foot = (shown->mode != CLI_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
+                  : (shown->tab == CLI_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
+                                                               : (int)R2D_TOOL_DOPESHEET;
+    strip->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
+    const GuiStatus status = {.path = r2d->relative,
+                              .indent_tabs = -1,
+                              .items = s_r2d_items,
+                              .items_count = R2D_ITEMS,
+                              .item_text = r2d_item_text};
+    const unsigned long long now_ms = clock_milliseconds();
+    EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
+               .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
+               .title = r2d->title, .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE, .focused = 1, .status = &status,
+               .time_ms = now_ms);
+    EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
+               .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
+               .time_ms = now_ms);
+}
+
+embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
+{
+    const R2d *const r2d = args->r2d;
+    const unsigned long long playing = EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = NULL);
+    if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL))
+    {
+        return R2D_PACER_REFRESH;
+    }
+    const unsigned long long now_ms = clock_milliseconds();
+    unsigned long long deadlines[GUI_CHROME_WAKES];
+    EMBED_CALL(gui_chrome.deadlines, GuiChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
+               .deadlines_out = deadlines, .time_ms = now_ms);
+    unsigned long long next_ms = 0ULL;
+    for (unsigned int at = 0u; at < GUI_CHROME_WAKES; at += 1u)
+    {
+        if ((deadlines[at] != 0ULL) && ((next_ms == 0ULL) || (deadlines[at] < next_ms)))
+        {
+            next_ms = deadlines[at];
+        }
+    }
+    if (next_ms == 0ULL)
+    {
+        return R2D_PACER_STILL;
+    }
+    // a deadline that passed waits the least, 1 millisecond
+    const unsigned long long wait_ms = (next_ms > now_ms) ? (next_ms - now_ms) : 1ULL;
+    return (embed_atomic_word_value)(((wait_ms < R2D_PACER_LONGEST_MS) ? wait_ms : R2D_PACER_LONGEST_MS) +
+                                     R2D_PACER_DELAYED);
+}
+
+void r2d_paced(void *context)
+{
+    // Explicit cast reads the context as the state that the start gave
+    R2d *const r2d = (R2d *)context;
+    for (;;)
+    {
+        const embed_atomic_word_value paced =
+            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->paced);
+        if (paced == R2D_PACER_ENDED)
+        {
+            return;
+        }
+        if (paced == R2D_PACER_STILL)
+        {
+            (void)embed_word_wait(
+                &(EmbedWordWaitCfg){.word = &r2d->paced, .old_value = paced, .nanoseconds = EMBED_WAIT_INFINITE});
+            continue;
+        }
+        if (paced == R2D_PACER_REFRESH)
+        {
+            if (system_refresh_wait() == 0)
+            {
+                platform_paused(R2D_PAUSE_MS);
+            }
+            EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
+            continue;
+        }
+        // A wait for the deadline, which a new word ends first. Where the word is the same at the end, the deadline
+        // came: the word goes still and the window wakes. The wait is no longer than R2D_PACER_LONGEST_MS, far inside
+        // the nanoseconds of a word
+        (void)embed_word_wait(
+            &(EmbedWordWaitCfg){.word = &r2d->paced,
+                                .old_value = paced,
+                                .nanoseconds = (embed_word)(paced - R2D_PACER_DELAYED) * (embed_word)1000000u});
+        embed_atomic_word_value expected = paced;
+        if (EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &r2d->paced,
+                       .expected = &expected, .value = R2D_PACER_STILL))
+        {
+            EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
+        }
+    }
+}
+
+void r2d_pace_told(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const embed_atomic_word_value next = r2d_chrome_paced(args);
+    const embed_atomic_word_value was =
+        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->paced);
+    if ((was != R2D_PACER_ENDED) && (was != next))
+    {
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = next);
+        embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->paced});
+    }
+}

@@ -76,8 +76,8 @@ EMBED_INLINE int sides_has_pane(const SidesCtx *args)
 {
     const int at = args->side_menu_read->displayed;
     // the tool displayed is among the tools
-    return (at >= 0) &&
-           (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = (unsigned int)at) == TOOL_DOCK_LEFT);
+    return (at >= 0) && (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = args->side_menu_read,
+                                    .at = (unsigned int)at) == TOOL_DOCK_LEFT);
 }
 
 // the edge that a collapsed pane comes back from: the left of the view, SIDES_EDGE pixels wide. It goes from the
@@ -88,10 +88,9 @@ EMBED_INLINE Rect sides_edge(const SidesCtx *args)
     const int foot = EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->terminal)
                          ? frame->inside.y + frame->inside.height
                          : frame->terminal.y;
-    return (Rect){
-        frame->inside.x, frame->inside.y,
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDES_EDGE, .scale = frame->scale),
-        foot - frame->inside.y};
+    return (Rect){frame->inside.x, frame->inside.y,
+                  EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = SIDES_EDGE, .scale = frame->scale),
+                  foot - frame->inside.y};
 }
 
 void sides_toggle(const SidesCfg *args)
@@ -162,8 +161,8 @@ int sides_move(const SidesCfg *args)
     // the icon of a side tool the pointer is on: its rest begun as the pointer comes onto it and ended as it leaves.
     // The tool pointed is among the tools
     const int icon = (over_strip && (side_menu->pointed >= 0) &&
-                      (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = (unsigned int)side_menu->pointed) ==
-                       TOOL_DOCK_LEFT))
+                      (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = side_menu,
+                                  .at = (unsigned int)side_menu->pointed) == TOOL_DOCK_LEFT))
                          ? side_menu->pointed
                          : SIDE_MENU_NONE;
     if (icon != sides->icon)

@@ -109,12 +109,11 @@ int window_ease(const AutohideShareCfg *args)
 {
     if (!s_ease_created)
     {
-        EMBED_CALL(autohide_table.ease_table_init, AutohideTableCfg, .table = s_ease, .x1 = 0.25, .y1 = 0.1,
-                   .x2 = 0.25, .y2 = 1.0);
+        EMBED_CALL(autohide_table.ease_table_init, AutohideTableCfg, .table = s_ease, .x1 = 0.25, .y1 = 0.1, .x2 = 0.25,
+                   .y2 = 1.0);
         s_ease_created = 1;
     }
-    return EMBED_CALL(autohide_share.ease_table_read, AutohideShareCfg, .table_read = s_ease,
-                      .share = args->share);
+    return EMBED_CALL(autohide_share.ease_table_read, AutohideShareCfg, .table_read = s_ease, .share = args->share);
 }
 
 static int s_ease_out[EASE_STEPS + 1u];
@@ -128,8 +127,7 @@ int window_ease_out(const AutohideShareCfg *args)
                    .x2 = 0.58, .y2 = 1.0);
         s_ease_out_created = 1;
     }
-    return EMBED_CALL(autohide_share.ease_table_read, AutohideShareCfg, .table_read = s_ease_out,
-                      .share = args->share);
+    return EMBED_CALL(autohide_share.ease_table_read, AutohideShareCfg, .table_read = s_ease_out, .share = args->share);
 }
 
 // how long a slide lasts: as the slide's cfg has it, the claim's own where it has none
@@ -280,8 +278,7 @@ int window_slide_at(const AutohideSlideCfg *args)
     }
     if (curve == CURVE_BEAD)
     {
-        return claim_bead_at(args->slide, ((args->time_ms - start) * (unsigned long long)FIXED_ONE) / lasts_ms,
-                             NULL);
+        return claim_bead_at(args->slide, ((args->time_ms - start) * (unsigned long long)FIXED_ONE) / lasts_ms, NULL);
     }
     // the way along the slide, a share of its length, below FIXED_ONE. The slide's span by the curve's number is
     // within a long long and comes back to a number of FIXED_ONE
@@ -289,8 +286,7 @@ int window_slide_at(const AutohideSlideCfg *args)
     const int eased = (args->curve == CURVE_EASE_OUT)
                           ? EMBED_CALL(autohide_share.ease_out, AutohideShareCfg, .share = share)
                           : EMBED_CALL(autohide_share.ease, AutohideShareCfg, .share = share);
-    return args->slide->from +
-           (int)(((long long)(args->slide->to - args->slide->from) * (long long)eased) / FIXED_ONE);
+    return args->slide->from + (int)(((long long)(args->slide->to - args->slide->from) * (long long)eased) / FIXED_ONE);
 }
 
 void window_slide_to(const AutohideTargetCfg *args)
@@ -342,8 +338,7 @@ unsigned long long window_slide_end_ms(const AutohideSlideCfg *args)
 int slide_lag_at(const AutohideSlideCfg *args)
 {
     // the lag reaches before the clock's first moment: the slide's start then
-    const unsigned long long behind =
-        (args->time_ms > AUTOHIDE_LAG_MS) ? args->time_ms - AUTOHIDE_LAG_MS : 0ULL;
+    const unsigned long long behind = (args->time_ms > AUTOHIDE_LAG_MS) ? args->time_ms - AUTOHIDE_LAG_MS : 0ULL;
     return EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = args->slide, .time_ms = behind,
                       .lasts_ms = args->lasts_ms, .curve = args->curve);
 }
@@ -404,8 +399,7 @@ EMBED_INLINE void autohide_targets(const ClaimCtx *args)
     EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->reveal_top,
                .to = (displayed == AUTOHIDE_TOP) ? FIXED_ONE : 0, .delay_ms = 0ULL, .time_ms = args->time_ms);
     EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->reveal_bottom,
-               .to = (displayed == AUTOHIDE_BOTTOM) ? FIXED_ONE : 0, .delay_ms = 0ULL,
-               .time_ms = args->time_ms);
+               .to = (displayed == AUTOHIDE_BOTTOM) ? FIXED_ONE : 0, .delay_ms = 0ULL, .time_ms = args->time_ms);
     EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->reveal_left,
                .to = (displayed == AUTOHIDE_LEFT) ? FIXED_ONE : 0, .delay_ms = 0ULL, .time_ms = args->time_ms);
     EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->reveal_right,
@@ -422,10 +416,9 @@ EMBED_INLINE void autohide_targets(const ClaimCtx *args)
     EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->inset_left,
                .to = (displayed == AUTOHIDE_LEFT) ? FIXED_ONE : 0, .delay_ms = 0ULL, .time_ms = args->time_ms);
     EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->inset_bottom,
-               .to = (displayed == AUTOHIDE_BOTTOM) ? FIXED_ONE : 0, .delay_ms = 0ULL,
-               .time_ms = args->time_ms);
-    EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->controls_alpha,
-               .to = FIXED_ONE, .delay_ms = 0ULL, .time_ms = args->time_ms);
+               .to = (displayed == AUTOHIDE_BOTTOM) ? FIXED_ONE : 0, .delay_ms = 0ULL, .time_ms = args->time_ms);
+    EMBED_CALL(autohide_send, ClaimCtx, .claim = args->claim, .slide = &args->claim->controls_alpha, .to = FIXED_ONE,
+               .delay_ms = 0ULL, .time_ms = args->time_ms);
 }
 
 // `zone`'s part displayed, its slat pulled from where the pointer is, or none
@@ -499,8 +492,8 @@ void autohide_set(const AutohideOnCfg *args)
 
 unsigned int autohide_zone(const AutohideWidthCfg *args)
 {
-    const int band = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
-                                .pixels = FRAME_GAP * AUTOHIDE_ADJACENT, .scale = args->scale);
+    const int band = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = FRAME_GAP * AUTOHIDE_ADJACENT,
+                                .scale = args->scale);
     // the window's sides are far inside what an int represents
     const int pixel_width = (int)args->width;
     const int pixel_height = (int)args->height;
@@ -526,9 +519,12 @@ unsigned int autohide_zone(const AutohideWidthCfg *args)
     }
     // the band under the inside top of the work is the band of the tabs row. It is a tabs row deep, and below the band
     // of the head. A rest in it brings the row, a claim of its own. The band moves down with the work as the bar comes
-    // out
-    const int tabs =
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TABS_HEIGHT, .scale = args->scale);
+    // out. A work of one view has no tabs row, and thus no band for it
+    if (args->single_view)
+    {
+        return AUTOHIDE_NONE;
+    }
+    const int tabs = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = TABS_HEIGHT, .scale = args->scale);
     const int tabs_top = (args->work_top > band) ? args->work_top : band;
     if ((args->y >= tabs_top) && (args->y < tabs_top + tabs))
     {
@@ -587,8 +583,12 @@ void autohide_move(const AutohidePointerCfg *args)
         return;
     }
     // the claim of the strip alone reads only the left edge's band
-    const unsigned int zone =
+    const unsigned int band_zone =
         (args->claim->left_alone && (args->zone != AUTOHIDE_LEFT)) ? AUTOHIDE_NONE : args->zone;
+    // A pointer over the shown part works in that part. The zone of the pointer is then the zone of the part, and the
+    // band of another part under it brings no part
+    const unsigned int zone =
+        (over_parts && (args->claim->displayed != AUTOHIDE_NONE)) ? args->claim->displayed : band_zone;
     args->claim->pointer_x = args->x;
     args->claim->pointer_y = args->y;
     // An open menu holds the claim. The pointer works in the menu, and thus the displayed part stays and no part comes.
@@ -660,10 +660,9 @@ void autohide_show_now(const AutohidePointerCfg *args)
     claim->waiting = AUTOHIDE_NONE;
     EMBED_CALL(autohide_show, ClaimCtx, .claim = claim, .zone = args->zone, .time_ms = args->now_ms);
     // every slide is at its target now, as with less motion asked for
-    Slide *const slides[12] = {&claim->claim,         &claim->claim_left,   &claim->reveal_top,
-                                  &claim->reveal_bottom, &claim->reveal_left,  &claim->reveal_right,
-                                  &claim->reveal_tabs,   &claim->reveal_down,  &claim->inset_top,
-                                  &claim->inset_left,    &claim->inset_bottom, &claim->controls_alpha};
+    Slide *const slides[12] = {&claim->claim,       &claim->claim_left,   &claim->reveal_top,   &claim->reveal_bottom,
+                               &claim->reveal_left, &claim->reveal_right, &claim->reveal_tabs,  &claim->reveal_down,
+                               &claim->inset_top,   &claim->inset_left,   &claim->inset_bottom, &claim->controls_alpha};
     for (unsigned int at = 0u; at < 12u; at += 1u)
     {
         slides[at]->from = slides[at]->to;
@@ -730,8 +729,7 @@ int autohide_step(const AutohideStateCfg *args)
         if ((args->claim->displayed == AUTOHIDE_NONE) && (args->claim->zone_now == AUTOHIDE_CONTROLS))
         {
             args->claim->show_deadline_ms = 0ULL;
-            EMBED_CALL(autohide_reveal, ClaimCtx, .claim = args->claim, .zone = AUTOHIDE_CONTROLS,
-                       .time_ms = now_ms);
+            EMBED_CALL(autohide_reveal, ClaimCtx, .claim = args->claim, .zone = AUTOHIDE_CONTROLS, .time_ms = now_ms);
         }
         changed = 1;
     }
@@ -760,8 +758,8 @@ void autohide_still(const AutohideStillCfg *args)
 // the later of `end_ms` and the moment `slide` ends, where it runs at `time_ms`
 EMBED_INLINE unsigned long long autohide_later(const ClaimCtx *args)
 {
-    const unsigned long long slide_end_ms = EMBED_CALL(autohide_slide.slide_end_ms, AutohideSlideCfg,
-                                                       .slide = args->slide_read, .time_ms = args->time_ms);
+    const unsigned long long slide_end_ms =
+        EMBED_CALL(autohide_slide.slide_end_ms, AutohideSlideCfg, .slide = args->slide_read, .time_ms = args->time_ms);
     return (slide_end_ms > args->end_ms) ? slide_end_ms : args->end_ms;
 }
 
@@ -812,12 +810,12 @@ int window_autohide_moving(const AutohideCfg *args)
                       .time_ms = args->time_ms) ||
            EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->reveal_top,
                       .time_ms = args->time_ms) ||
-           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg,
-                      .slide = &args->autohide_read->reveal_bottom, .time_ms = args->time_ms) ||
+           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->reveal_bottom,
+                      .time_ms = args->time_ms) ||
            EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->reveal_left,
                       .time_ms = args->time_ms) ||
-           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg,
-                      .slide = &args->autohide_read->reveal_right, .time_ms = args->time_ms) ||
+           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->reveal_right,
+                      .time_ms = args->time_ms) ||
            EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->reveal_tabs,
                       .time_ms = args->time_ms) ||
            EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->reveal_down,
@@ -826,10 +824,10 @@ int window_autohide_moving(const AutohideCfg *args)
                       .time_ms = args->time_ms) ||
            EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->inset_left,
                       .time_ms = args->time_ms) ||
-           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg,
-                      .slide = &args->autohide_read->inset_bottom, .time_ms = args->time_ms) ||
-           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg,
-                      .slide = &args->autohide_read->controls_alpha, .time_ms = args->time_ms);
+           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->inset_bottom,
+                      .time_ms = args->time_ms) ||
+           EMBED_CALL(autohide_slide.slide_running, AutohideSlideCfg, .slide = &args->autohide_read->controls_alpha,
+                      .time_ms = args->time_ms);
 }
 
 unsigned long long autohide_next_deadline_ms(const AutohideCfg *args)
@@ -877,26 +875,26 @@ void autohide_numbers(const AutohideStateCfg *args)
     Autohide *claim = args->claim;
     args->numbers->claim =
         EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->claim, .time_ms = args->time_ms);
-    args->numbers->claim_left = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                           .slide = &claim->claim_left, .time_ms = args->time_ms);
-    args->numbers->reveal_top = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                           .slide = &claim->reveal_top, .time_ms = args->time_ms);
-    args->numbers->reveal_bottom = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                              .slide = &claim->reveal_bottom, .time_ms = args->time_ms);
-    args->numbers->reveal_left = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                            .slide = &claim->reveal_left, .time_ms = args->time_ms);
-    args->numbers->reveal_right = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                             .slide = &claim->reveal_right, .time_ms = args->time_ms);
-    args->numbers->reveal_tabs = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                            .slide = &claim->reveal_tabs, .time_ms = args->time_ms);
-    args->numbers->reveal_down = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                            .slide = &claim->reveal_down, .time_ms = args->time_ms);
-    args->numbers->inset_top = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->inset_top,
-                                          .time_ms = args->time_ms);
-    args->numbers->inset_left = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                           .slide = &claim->inset_left, .time_ms = args->time_ms);
-    args->numbers->inset_bottom = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
-                                             .slide = &claim->inset_bottom, .time_ms = args->time_ms);
+    args->numbers->claim_left =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->claim_left, .time_ms = args->time_ms);
+    args->numbers->reveal_top =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->reveal_top, .time_ms = args->time_ms);
+    args->numbers->reveal_bottom =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->reveal_bottom, .time_ms = args->time_ms);
+    args->numbers->reveal_left =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->reveal_left, .time_ms = args->time_ms);
+    args->numbers->reveal_right =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->reveal_right, .time_ms = args->time_ms);
+    args->numbers->reveal_tabs =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->reveal_tabs, .time_ms = args->time_ms);
+    args->numbers->reveal_down =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->reveal_down, .time_ms = args->time_ms);
+    args->numbers->inset_top =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->inset_top, .time_ms = args->time_ms);
+    args->numbers->inset_left =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->inset_left, .time_ms = args->time_ms);
+    args->numbers->inset_bottom =
+        EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg, .slide = &claim->inset_bottom, .time_ms = args->time_ms);
     args->numbers->controls_alpha = EMBED_CALL(autohide_slide.slide_at, AutohideSlideCfg,
                                                .slide = &claim->controls_alpha, .time_ms = args->time_ms);
     // each reveal read again the lag behind; less motion asked for, no lag
@@ -909,14 +907,14 @@ void autohide_numbers(const AutohideStateCfg *args)
     }
     else
     {
-        args->numbers->lag_top = EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg, .slide = &claim->reveal_top,
-                                            .time_ms = args->time_ms);
-        args->numbers->lag_bottom = EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg,
-                                               .slide = &claim->reveal_bottom, .time_ms = args->time_ms);
-        args->numbers->lag_left = EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg,
-                                             .slide = &claim->reveal_left, .time_ms = args->time_ms);
-        args->numbers->lag_down = EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg,
-                                             .slide = &claim->reveal_down, .time_ms = args->time_ms);
+        args->numbers->lag_top =
+            EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg, .slide = &claim->reveal_top, .time_ms = args->time_ms);
+        args->numbers->lag_bottom = EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg, .slide = &claim->reveal_bottom,
+                                               .time_ms = args->time_ms);
+        args->numbers->lag_left =
+            EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg, .slide = &claim->reveal_left, .time_ms = args->time_ms);
+        args->numbers->lag_down =
+            EMBED_CALL(autohide_slide.lag_at, AutohideSlideCfg, .slide = &claim->reveal_down, .time_ms = args->time_ms);
     }
     claim->grown_top =
         EMBED_CALL(autohide_grow, ClaimCtx, .autohide_i32 = args->numbers->claim, .reveal = args->numbers->reveal_top,

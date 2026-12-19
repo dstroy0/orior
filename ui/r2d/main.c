@@ -3,9 +3,10 @@
 // main.c: the entry of r2d. Its one word is the path of a .skeleton from the top of the tree. Its settings name the
 // top of the tree and the link to tab. It opens a view of the file and the skeleton editor on that view.
 //
-// It takes the block, the glyphs and the raster at the size of the largest monitor. Then it opens the window at three
-// quarters of that monitor, joins the link, and runs the window until it closes. As the window closes, it lets the link
-// go and gives each part back. The shape copies the game compositor (includes/reddo/reddo2d/game_compositor/main.c)
+// It takes the block and the glyphs at the size of the largest monitor, and begins the chrome. Then it opens the window
+// at three quarters of that monitor, joins the link, and runs the window until it closes. As the window closes, it lets
+// the link go and gives each part back. The shape copies the game compositor
+// (includes/reddo/reddo2d/game_compositor/main.c)
 #include "../gui/src/faces.h"
 #include "../gui/src/pages.h"
 #include "r2d.h"
@@ -93,8 +94,8 @@ static int r2d_view_opened(R2d *r2d)
     return 1;
 }
 
-// The parts of the window taken at the size of the largest monitor: the block, the glyphs, the icons, the colors and
-// the raster. 1, or 0 with the reason said
+// The parts of the window taken at the size of the largest monitor: the block, the glyphs, the icons and the colors.
+// Then the chrome begun. The rasters come at the first size. 1, or 0 with the reason said
 static int r2d_parts_taken(R2d *r2d)
 {
     EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &r2d->monitor_width, .height = &r2d->monitor_height);
@@ -112,10 +113,9 @@ static int r2d_parts_taken(R2d *r2d)
     }
     EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
     r2d->palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
-    if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &r2d->raster, .width = r2d->monitor_width,
-                    .height = r2d->monitor_height))
+    if (!EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d))
     {
-        return r2d_refused(r2d, "the raster of the monitor is not there") == 0;
+        return r2d_refused(r2d, "the lattice has no place") == 0;
     }
     return 1;
 }
@@ -134,14 +134,19 @@ static int r2d_window_opened(R2d *r2d)
                                                .at = size, .size = size, .set = "/\\");
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    r2d->system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place,
-                             .title = r2d->path + name, .events = &g_r2d_events, .context = r2d, .err_msg = &why);
+    r2d->title = r2d->path + name;
+    r2d->system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = r2d->title,
+                             .events = &g_r2d_events, .context = r2d, .err_msg = &why);
     if (r2d->system == NULL)
     {
         (void)mmgr_line_finish(&why);
         return r2d_refused(r2d, reason) == 0;
     }
-    EMBED_CALL(system_table.act, SystemCfg, .system = r2d->system, .act = ACT_DECORATED);
+    // the system's wish for less motion, as the window opens
+    r2d->chrome.motion_system =
+        EMBED_CALL(window_system_position.motion_reduce, SystemPositionCfg, .system_read = r2d->system);
+    EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
+               .menubar = NULL, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
     EMBED_CALL(window_work.init, WorkCfg, .work = &r2d->work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &r2d->work, .table = &gui_skeletonview_table, .frame = &r2d->frame);
     return 1;
@@ -152,8 +157,8 @@ static void r2d_run(R2d *r2d)
 {
     const int paced = platform_worker_started(&r2d->pacer, r2d_paced, r2d);
     EMBED_CALL(system_table.run, SystemCfg, .system = r2d->system);
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->playing, .value = 2u);
-    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->playing});
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
+    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->paced});
     if (paced)
     {
         platform_worker_joined(&r2d->pacer);
@@ -163,6 +168,9 @@ static void r2d_run(R2d *r2d)
 // Each part given back that the start took, in the opposite order
 static void r2d_given(R2d *r2d)
 {
+    // no paint of the lattice wakes the window from here on
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
+    EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     if (r2d->system != NULL)
     {
         if (r2d->work.open != NULL)
@@ -177,7 +185,6 @@ static void r2d_given(R2d *r2d)
         // the place of the view is not negative, as tested
         view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
     }
-    r2d->raster.pixels = NULL;
     EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &r2d->glyphs);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
 }

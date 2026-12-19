@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// stages_test.c: the stages' check: every stage of the claim's slide positioned in one cell, the first at the slide's
-// start and the last at its rest, a moment read to its stage, each stage's map the base's bands, and the claim's slats
-// put back to a stage
+// stages_test.c: the stages' check. Every stage of the claim's slide has its place in one cell. The first stage is at
+// the slide's start, and the last is at its rest. A moment reads to its stage, and the map of each stage is the base's
+// bands. The claim's slats go back to a stage
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../includes/window/palette.h"
 #include "../../../../../ui/gui/src/stages.h"
+#include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 
 int program_main(int word_count, char **words)
@@ -36,6 +37,9 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &s_menubar);
     SideMenu side_menu;
     EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu);
+    // the check's side_menu holds the window's tools, as the window gives them as it begins
+    side_menu.tools = g_tools;
+    side_menu.tools_count = g_tools_count;
     Sides sides;
     EMBED_CALL(window_sides.init, SidesCfg, .sides = &sides);
     Docks docks;

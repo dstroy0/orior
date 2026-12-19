@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_step.c: the keys, the start and the step of the window, and the frame that it draws.
+#include "../../../includes/command_line/command_line_base_calls.h"
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "notebook.h"
 #include "window_internal.h"
-#include "../../../includes/command_line/command_line_base_calls.h"
 
 // The catalog's item of the keys `name` runs its command, where these keys are not the ones a command passed on, as
 // `keyed` says. A person pressed the keys, and a command that needs its words asks for them. 1 where the window ran
@@ -154,10 +154,10 @@ void window_key_take(const GuiWindowCtx *args)
     if (menu_key && terminal_tabs_checked(&(TerminalTabsCfg){.name = "terminal-keys"}))
     {
         menus_own_open(&(MenusCfg){.rows = terminal_tabs_menu(),
-                                          .count = TERMINAL_MENU_ROWS,
-                                          .place = MENU_PLACE_TERMINAL_KEYS,
-                                          .x = 0,
-                                          .y = 0});
+                                   .count = TERMINAL_MENU_ROWS,
+                                   .place = MENU_PLACE_TERMINAL_KEYS,
+                                   .x = 0,
+                                   .y = 0});
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
@@ -167,10 +167,10 @@ void window_key_take(const GuiWindowCtx *args)
             EMBED_CALL(gui_editor_position.caret_rect, GuiEditorPositionCfg, .editor_read = &window->editor,
                        .glyphs = &window->glyphs, .place = window->frame.editor, .scale = window->frame.scale);
         menus_own_open(&(MenusCfg){.rows = NULL,
-                                          .count = menus_own_count(),
-                                          .place = MENU_PLACE_POINT,
-                                          .x = caret.x,
-                                          .y = caret.y + caret.height});
+                                   .count = menus_own_count(),
+                                   .place = MENU_PLACE_POINT,
+                                   .x = caret.x,
+                                   .y = caret.y + caret.height});
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return;
     }
@@ -335,11 +335,11 @@ EMBED_INLINE void window_wordmark_read(const GuiWindowCtx *args)
     }
     if (same)
     {
-        EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &args->window->wordmark);
+        EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &args->window->chrome.wordmark);
     }
     else
     {
-        EMBED_CALL(wordmark_frame.are, WordmarkFrameCfg, .wordmark = &args->window->wordmark,
+        EMBED_CALL(wordmark_frame.are, WordmarkFrameCfg, .wordmark = &args->window->chrome.wordmark,
                    .now_ms = clock_milliseconds());
     }
     char text[GUI_WINDOW_LOGON_MAX_LEN + 32u];
@@ -361,11 +361,12 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
         .entries = args->entries, .key = GUI_WINDOW_GROUP_KEY, .out = group_text, .capacity = sizeof(group_text)});
     for (unsigned int at = 0u; (group != NULL) && (at < g_tools_count); at += 1u)
     {
-        if ((EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = at) == TOOL_DOCK_LEFT) &&
+        if ((EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &args->window->chrome.side_menu,
+                        .at = at) == TOOL_DOCK_LEFT) &&
             cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = group, .cap = 32ULL}))
         {
             // the tools are fewer than an int counts
-            args->window->side_menu.displayed = (int)at;
+            args->window->chrome.side_menu.displayed = (int)at;
         }
     }
     EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = args->window, .event = GUI_PANE_DISPLAYED);
@@ -386,8 +387,8 @@ static void window_start_called(const GuiWindowCfg *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &err_msg);
-    menus_answers(&(MenusOpenCfg){
-        .disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
+    menus_answers(
+        &(MenusOpenCfg){.disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
     EMBED_CALL(window_reader_menus_read, GuiWindowCtx, .window = window);
     servers_problems_begin(args->woken);
     EMBED_CALL(cli_scripts_window.begin, CliScriptsWindowCfg, .woken = args->woken);
@@ -452,10 +453,10 @@ static void window_start_called(const GuiWindowCfg *args)
     // the strip's switch, read with the settings, makes its claim
     EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
     // the pane in sight collapses a rest after the window begins, where the pointer never comes to it
-    EMBED_CALL(window_sides.settle, SidesCfg, .sides = &window->sides, .time_ms = clock_milliseconds());
-    if (window->wordmark.exists && !window->wordmark.tree_read)
+    EMBED_CALL(window_sides.settle, SidesCfg, .sides = &window->chrome.sides, .time_ms = clock_milliseconds());
+    if (window->chrome.wordmark.exists && !window->chrome.wordmark.tree_read)
     {
-        EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg, .wordmark = &window->wordmark);
+        EMBED_CALL(wordmark_still_table.tree_read, WordmarkStillCfg, .wordmark = &window->chrome.wordmark);
     }
     window->pending = 1;
 }
@@ -522,7 +523,7 @@ static void window_step_called(const GuiWindowCfg *args)
     }
     if (servers_problems_step())
     {
-        window->side_menu.problems_marked = servers_problems_counts().errors != 0u;
+        window->chrome.side_menu.problems_marked = servers_problems_counts().errors != 0u;
         window->pending = 1;
     }
     if (servers_panels_step())
@@ -563,8 +564,8 @@ static void window_step_called(const GuiWindowCfg *args)
                    .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                            .table_read = &gui_runs_table)))
     {
-        EMBED_CALL(cli_runs_pane.marks, CliRunsPaneCfg, .live_out = &window->side_menu.runs_live,
-                   .panicked_out = &window->side_menu.runs_panicked);
+        EMBED_CALL(cli_runs_pane.marks, CliRunsPaneCfg, .live_out = &window->chrome.side_menu.runs_live,
+                   .panicked_out = &window->chrome.side_menu.runs_panicked);
         window->pending = 1;
     }
     // the explorer's folders listed again as the watch reports entries that came and went
@@ -671,11 +672,10 @@ static void window_step_called(const GuiWindowCfg *args)
     // a session of Debug File with Its C followed until it reports its process, then its native code attached
     EMBED_CALL(window_debug_mixed_follow, GuiWindowCtx, .window = window);
     // the Comms pane listed again as the comms layer moves while in sight, and a send's answer taken in
-    window->pending =
-        EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
-                   .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
-                                           .table_read = &gui_comms_table)) ||
-        window->pending;
+    window->pending = EMBED_CALL(comms_pane.step, CommsPaneCfg, .root = command_line_root(), .now_ms = now_ms,
+                                 .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
+                                                         .table_read = &gui_comms_table)) ||
+                      window->pending;
     // the split laid out again where the views of its halves moved
     EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
     // the definitions read again where the word under the cursor moved
@@ -700,11 +700,10 @@ static void window_step_called(const GuiWindowCfg *args)
         if ((preview_mode != window->frame.preview_mode) || (preview_share != window->frame.preview_share))
         {
             window->frame.preview_share = preview_share;
-            EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame,
-                       .displayed = preview_mode);
-            if (window->stage != NULL)
+            EMBED_CALL(frame_displayed.preview, FrameDisplayedCfg, .frame = &window->frame, .displayed = preview_mode);
+            if (window->chrome.stage != NULL)
             {
-                window->stages_stale = 1;
+                window->chrome.stages_stale = 1;
                 EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
             }
             EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
@@ -726,10 +725,9 @@ static void window_step_called(const GuiWindowCfg *args)
     // draws it. Nothing here sets a deadline, and an idle window draws no frame for it
     ProcessMemory measured;
     const unsigned long long was = window->memory_bytes;
-    window->memory_bytes =
-        EMBED_CALL(pid_internal.process_memory, PidCtx, .pid = process_own(), .memory = &measured)
-            ? measured.working
-            : 0ULL;
+    window->memory_bytes = EMBED_CALL(pid_internal.process_memory, PidCtx, .pid = process_own(), .memory = &measured)
+                               ? measured.working
+                               : 0ULL;
     // a readout that changes draws the status bar alone, as a change of the frame, and not a whole frame
     if ((window->memory_bytes / MEMORY_TENTH) != (was / MEMORY_TENTH))
     {
@@ -766,8 +764,8 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         window->memory_due_ms = now_ms + MEMORY_MS;
     }
-    EMBED_CALL(busy_running.work, BusyRunningCfg, .busy = &window->busy,
-               .running = servers_problems_checking(), .now_ms = clock_milliseconds());
+    EMBED_CALL(busy_running.work, BusyRunningCfg, .busy = &window->busy, .running = servers_problems_checking(),
+               .now_ms = clock_milliseconds());
 }
 
 void gui_window_step(const GuiWindowCfg *args)
@@ -785,8 +783,8 @@ EMBED_INLINE void window_panels_draw(const GuiWindowCtx *args)
     const WindowFrame *const frame = &args->window->frame;
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = frame->scale);
-    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                  .glyphs = &args->window->glyphs, .size = size);
+    const float cell =
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs, .size = size);
     Rect anchor;
     const HoverPanel *const hover = args->window->hover.panel;
     args->window->hover.rect = (Rect){0, 0, 0, 0};
@@ -866,8 +864,7 @@ GuiStatus window_status_read(const GuiWindowCtx *args)
     // reads
     static char s_status_path[PATH_MAX_LEN];
     char key[NAME_MAX_LEN];
-    const int named = (at >= 0) &&
-                      view_path_at(&(ViewAtCfg){.at = (unsigned int)at, .path_out = s_status_path}) &&
+    const int named = (at >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)at, .path_out = s_status_path}) &&
                       editor_view_key(&(ViewAtCfg){.at = (unsigned int)at, .key_out = key});
     // the notice on show: its first line copied into the window thread's own buffer, which the status reads
     static char s_status_notice[PATH_MAX_LEN];
@@ -890,7 +887,10 @@ GuiStatus window_status_read(const GuiWindowCtx *args)
                        notices_focused(),
                        notices_waiting(),
                        &g_window_status_layout,
-                       args->window_read->plugin_badge};
+                       args->window_read->plugin_badge,
+                       g_gui_status_items,
+                       g_gui_status_items_count,
+                       NULL};
 }
 
 // The view drawn: the tabs row, the editor with the map beside it, and the side where one is on display. Each goes on
@@ -944,8 +944,8 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                                                                 .pixels = GUI_CODE_SIZE, .scale = frame->scale);
         EMBED_CALL(gui_problems_path_raster.underlined, GuiProblemsPathRasterCfg, .editor = &args->window->editor,
                    .raster = raster, .palette = palette, .place = frame->editor,
-                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                      .glyphs = &args->window->glyphs, .size = code_size),
+                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs,
+                                      .size = code_size),
                    .scale = frame->scale);
         EMBED_CALL(gui_minimap_position.draw, GuiMinimapPositionCfg, .map = &args->window->minimap, .raster = raster,
                    .palette = palette, .editor = &args->window->editor, .place = frame->map_whole, .clip = frame->map,
@@ -990,7 +990,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .pointed = args->window->editor_bar_dragged == 3u);
     }
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = frame->side) &&
-        (args->window->side_menu.displayed >= 0))
+        (args->window->chrome.side_menu.displayed >= 0))
     {
         // the tool displayed is among the tools; its pane drawn where it is as it slides, the side its rectangle moved
         // by its way gone
@@ -1026,7 +1026,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
                    .pane_read = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = args->window), .frame = frame,
                    .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette,
-                   .title = command_line_message(g_tools[args->window->side_menu.right].label),
+                   .title = command_line_message(g_tools[args->window->chrome.side_menu.right].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
@@ -1040,13 +1040,13 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
     if (foot != NULL)
     {
         // the footer tool is among the tools
-        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
-                   .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
-                   .frame = &arriving, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-                   .palette = palette, .title = command_line_message(g_tools[args->window->side_menu.foot].label),
-                   .tree = (args->window->title != NULL) ? args->window->title : "",
-                   .cursor_line =
-                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+        EMBED_CALL(
+            gui_pane.draw, GuiPaneCfg, .table = foot,
+            .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
+            .frame = &arriving, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
+            .palette = palette, .title = command_line_message(g_tools[args->window->chrome.side_menu.foot].label),
+            .tree = (args->window->title != NULL) ? args->window->title : "",
+            .cursor_line = (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
     else
     {
@@ -1060,59 +1060,18 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_change_peek.draw, GuiChangePeekCfg, .raster = raster, .glyphs = &args->window->glyphs,
                    .icons = &args->window->icons, .palette = palette, .editor_read = &args->window->editor,
                    .place = frame->editor, .bounds = frame->inside,
-                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                      .glyphs = &args->window->glyphs, .size = peek_size),
+                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs,
+                                      .size = peek_size),
                    .scale = frame->scale);
         // the reference peek over the editor, under the line it opened on
         EMBED_CALL(gui_reference_peek.draw, GuiReferencePeekCfg, .raster = raster, .glyphs = &args->window->glyphs,
                    .icons = &args->window->icons, .palette = palette, .editor_read = &args->window->editor,
                    .place = frame->editor, .bounds = frame->inside,
-                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                      .glyphs = &args->window->glyphs, .size = peek_size),
+                   .cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs,
+                                      .size = peek_size),
                    .scale = frame->scale, .key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u));
     }
     window_panels_draw(args);
-}
-
-// The base the frame just laid on the window's raster, kept whole. The kept raster comes again at the window's size
-// where the size moved. Where no raster is there to take, no base stays, and the frames of changes lay their own base
-EMBED_INLINE void window_base_retain(const GuiWindowCtx *args)
-{
-    WindowWindow *const window = args->window;
-    const Raster *const raster = window->raster;
-    Raster *const retained = &window->base_retained;
-    window->base_retained_whole = 0;
-    if ((retained->pixels == NULL) || (retained->width != raster->width) || (retained->height != raster->height))
-    {
-        retained->pixels = NULL;
-        if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = retained, .width = raster->width,
-                        .height = raster->height, .part = BLOCK_BASE_RETAINED))
-        {
-            retained->pixels = NULL;
-            return;
-        }
-    }
-    memor.cpy(&(MemoriaCfg){.dst = retained->pixels,
-                            .src = raster->pixels,
-                            .bytes = (embed_word)raster->width * raster->height * sizeof(Color)});
-    window->base_retained_whole = 1;
-}
-
-// The part `caret` of the kept base copied onto the window's raster, row by row. The part lies on both rasters, both of
-// the same size, and its sides are not negative
-EMBED_INLINE void window_base_copy(const GuiWindowCtx *args)
-{
-    const WindowWindow *const window = args->window;
-    const Raster *const retained = &window->base_retained;
-    Raster *const raster = window->raster;
-    const Rect part = args->caret;
-    for (int y = part.y; y < part.y + part.height; y += 1)
-    {
-        const embed_word at = ((embed_word)y * raster->width) + (embed_word)part.x;
-        memor.cpy(&(MemoriaCfg){.dst = raster->pixels + at,
-                                .src = retained->pixels + at,
-                                .bytes = (embed_word)part.width * sizeof(Color)});
-    }
 }
 
 static void window_draw_called(const GuiWindowCfg *args)
@@ -1136,150 +1095,46 @@ static void window_draw_called(const GuiWindowCfg *args)
     {
         return;
     }
-    // The base: the lattice as it is where its raster is the window's size, else the deep color. One pass through the
-    // map lays the glass sheet about the work over it. The work's parts' grounds and the panes that slid in go over it
-    // in the same pass. The controls' pane is the base's once it is there. While the name's pane is there, the view
-    // does not draw and the lattice shows through the work
-    const Raster *background_fill = &args->window->background_fill.raster;
-    if ((background_fill->pixels == NULL) || (background_fill->width != raster->width) ||
-        (background_fill->height != raster->height))
-    {
-        background_fill = NULL;
-    }
-    const int view_displayed = !args->window->wordmark.exists;
-    // a stage of the claim's movement brings its map and its holes; only a frame at rest positions them
-    const GuiStage *const stage = view_displayed ? args->window->stage : NULL;
-    const Raster *const retained = &args->window->base_retained;
-    const int retained_fits = args->window->base_retained_whole && (retained->pixels != NULL) &&
-                              (retained->width == raster->width) && (retained->height == raster->height);
-    if (clipped && retained_fits)
-    {
-        // a frame of changes alone copies its part of the base the last whole frame positioned
-        EMBED_CALL(window_base_copy, GuiWindowCtx, .window = args->window, .caret = clip);
-    }
-    else if (stage != NULL)
-    {
-        EMBED_CALL(base_frame.paint, BaseFrameCfg, .base = &args->window->base, .palette = palette);
-        EMBED_CALL(base_raster.map_draw, BaseRasterCfg, .base_read = &args->window->base, .map = &stage->map,
-                   .raster = raster, .background_fill = background_fill, .color = palette->deep);
-    }
-    else
-    {
-        const WindowFrame *based = frame;
-        WindowFrame bare;
-        if (!view_displayed)
-        {
-            bare = *frame;
-            bare.side = (Rect){0, 0, 0, 0};
-            bare.tabs = (Rect){0, 0, 0, 0};
-            bare.editor = (Rect){0, 0, 0, 0};
-            bare.map = (Rect){0, 0, 0, 0};
-            based = &bare;
-        }
-        (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &args->window->base, .frame = based,
-                         .palette = palette, .controls_steady = frame->controls_pane_share >= FIXED_ONE);
-        EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &args->window->base, .raster = raster,
-                   .background_fill = background_fill, .color = palette->deep);
-    }
+    // The base: the lattice, the glass sheet about the work, the grounds of the work's parts and the panes that slid
+    // in. While the large name is there, the view does not draw and the lattice shows through the work
+    const int view_displayed = !args->window->chrome.wordmark.exists;
+    const unsigned long long now_ms = clock_milliseconds();
+    const int based_anew = EMBED_CALL(gui_chrome.ground, GuiChromeCfg, .chrome = &args->window->chrome,
+                                      .frame_read = frame, .palette = palette, .raster = raster, .time_ms = now_ms);
     // the theme's image over the editor's ground, where the base drew anew and the view shows
-    if (view_displayed && !(clipped && retained_fits))
+    if (view_displayed && based_anew)
     {
         EMBED_CALL(window_theme_image_draw, GuiWindowCtx, .window = args->window);
     }
-    if (!clipped)
-    {
-        // the base a whole frame positioned retained for the frames of changes alone after it
-        EMBED_CALL(window_base_retain, GuiWindowCtx, .window = args->window);
-    }
-    // the table the panes lie on: the lattice with the sheet's tint and grain; each pane's corners rounded on it
-    const Under table = EMBED_CALL(glass_glass.table, GlassCfg, .background_fill = background_fill,
-                                      .color = palette->deep, .glass = palette->glass, .grain = palette->grain);
-    const Color pane = EMBED_CALL(glass_glass.pane_tint, GlassCfg, .glass = palette->glass);
-    // each pane as it draws, stretched by its bead's lag, gets round corners
-    EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = raster,
-               .background_fill = table, .rect = frame->top_menu_pane, .radius = frame->pane_radius, .inner = pane,
-               .corners_only = 1);
-    EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = raster,
-               .background_fill = table, .rect = frame->side_menu_pane, .radius = frame->pane_radius, .inner = pane,
-               .corners_only = 1);
-    EMBED_CALL(raster_rect_radius_background.pane, RasterRectRadiusBackgroundCfg, .raster = raster,
-               .background_fill = table, .rect = frame->status_pane, .radius = frame->pane_radius, .inner = pane,
-               .corners_only = 1);
+    // the base of a whole frame kept, and the corners of the panes rounded on the glass table
+    EMBED_CALL(gui_chrome.panes, GuiChromeCfg, .chrome = &args->window->chrome, .frame_read = frame, .palette = palette,
+               .raster = raster, .time_ms = now_ms);
     // The work's inside: the tabs row, the editor with the map beside it, and the side where one is on display. Each
     // goes on the ground where the base put it
     if (view_displayed)
     {
         EMBED_CALL(window_view_draw, GuiWindowCtx, .window = args->window);
     }
-    // The work's outline is a layer over the work's inside. First the holes that the parts make take the base again,
-    // and a pane that comes down is over the rows under it. Then the outline goes over the rows and the holes, in the
-    // lines the page draws. The signal goes along its head, with a thin line of it down its left. The link goes darker
-    // down its right and along its foot, bent round its corners and round the holes. While
+    // The work's outline, the strip, the bar with its title and tools, the controls and the status bar. While
     // Preferences' window holds the focus, the signal is on its sheet's outline and the work's head and left take the
     // right's line
-    const Color right_line = palette->work_line;
-    const int work_focused = !(args->window->preferences.displayed && args->window->preferences.focused);
-    const RasterOutline lines = {
-        work_focused ? palette->signal : right_line,
-        right_line,
-        right_line,
-        work_focused ? palette->work_left : right_line,
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_TOP, .scale = frame->scale),
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_RIGHT, .scale = frame->scale),
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_BOTTOM, .scale = frame->scale),
-        EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = WORK_PAD_LEFT, .scale = frame->scale)};
-    const Under clear = {background_fill, 0u, NULL, 0u, palette->deep};
-    Rect holes_positioned[4];
-    const unsigned int count = (stage != NULL) ? stage->hole_count
-                                               : EMBED_CALL(frame_holes_table.holes, FrameHolesCfg,
-                                                            .frame_read = frame, .holes = holes_positioned);
-    const Rect *const holes = (stage != NULL) ? stage->holes : holes_positioned;
-    const int base_fits = args->window->base_retained_whole && (retained->pixels != NULL) &&
-                          (retained->width == raster->width) && (retained->height == raster->height);
-    // a raster's sides are far inside what an int represents
-    const Rect whole = clipped ? clip : (Rect){0, 0, (int)raster->width, (int)raster->height};
-    for (unsigned int hole = 0u; base_fits && view_displayed && (hole < count); hole += 1u)
-    {
-        const Rect part =
-            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = holes[hole],
-                       .other = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = whole,
-                                           .other = (Rect){0, 0, (int)raster->width, (int)raster->height}));
-        if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = part))
-        {
-            EMBED_CALL(window_base_copy, GuiWindowCtx, .window = args->window, .caret = part);
-        }
-    }
-    EMBED_CALL(raster_radius_work.outline, RasterRadiusWorkCfg, .raster = raster, .work = frame->work,
-               .inside = frame->inside, .radius = frame->radius, .lines = &lines, .holes = holes, .count = count,
-               .table = table, .clear = clear);
-    // the parts about the work, each on its pane: the side_menu, the bar with the menu bar's titles and the controls,
-    // and the status bar
-    EMBED_CALL(side_menu_frame_raster.draw, SideMenuFrameRasterCfg, .raster = raster,
-               .icons = &args->window->icons, .palette = palette, .frame = frame,
-               .side_menu_read = &args->window->side_menu, .buttons = &args->window->side_menu.buttons,
-               .time_ms = clock_milliseconds());
-    EMBED_CALL(top_menu_raster.draw, TopMenuRasterCfg, .raster = raster, .glyphs = &args->window->glyphs,
-               .icons = &args->window->icons, .palette = palette, .frame = frame,
-               .title = (args->window->title != NULL) ? args->window->title : "",
-               .buttons = &args->window->top_menu_buttons, .time_ms = clock_milliseconds(),
-               .pointed = args->window->top_menu_tool_pointed,
-               .unread = (notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}));
-    EMBED_CALL(controls_raster.draw, ControlsRasterCfg, .raster = raster, .palette = palette, .frame = frame,
-               .buttons = &args->window->controls_buttons, .time_ms = clock_milliseconds());
+    const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
+    EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &args->window->chrome, .frame_read = frame, .palette = palette,
+               .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
+               .title = args->window->title, .top_tools = g_top_menu_tools,
+               .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
+                             ? TOP_MENU_TOOL_NOTIFICATIONS
+                             : TOP_MENU_TOOL_NONE,
+               .focused = !(args->window->preferences.displayed && args->window->preferences.focused),
+               .status = &status, .time_ms = now_ms);
     EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .glyphs = &args->window->glyphs,
                .icons = &args->window->icons, .palette = palette, .pointed = args->window->reader_bar_pointed);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
                .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .frame = frame);
-    const GuiStatus status = EMBED_CALL(window_status_read, GuiWindowCtx, .window_read = args->window);
-    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = raster, .glyphs = &args->window->glyphs,
-               .icons = &args->window->icons, .palette = palette, .frame = frame, .status = &status);
     // the large name as it is or goes, the funnel over the whole window, and the eye over the bar and the side_menu
-    EMBED_CALL(wordmark_frame.draw, WordmarkFrameCfg, .wordmark = &args->window->wordmark, .raster = raster,
-               .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette, .frame = frame,
-               .now_ms = clock_milliseconds());
-    EMBED_CALL(wordmark_frame.logo_draw, WordmarkFrameCfg, .wordmark_read = &args->window->wordmark,
-               .raster = raster, .icons = &args->window->icons, .palette = palette, .frame = frame,
-               .now_ms = clock_milliseconds());
+    EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &args->window->chrome, .frame_read = frame,
+               .palette = palette, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
+               .time_ms = now_ms);
     // the menus open go over every part, and the tip over them
     EMBED_CALL(gui_menubar_glyphs_frame.menus_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &args->window->menubar,
                .raster = raster, .glyphs = &args->window->glyphs, .palette = palette, .frame = frame);
@@ -1318,8 +1173,8 @@ static void window_draw_called(const GuiWindowCfg *args)
                                 .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                                    .one = args->window->busy.under_rect, .other = clip)))
     {
-        EMBED_CALL(busy_frame.draw, BusyFrameCfg, .now_ms = clock_milliseconds(),
-                   .busy = &args->window->busy, .raster = raster, .palette = palette, .frame = frame);
+        EMBED_CALL(busy_frame.draw, BusyFrameCfg, .now_ms = clock_milliseconds(), .busy = &args->window->busy,
+                   .raster = raster, .palette = palette, .frame = frame);
     }
 }
 
@@ -1343,7 +1198,7 @@ static Rect window_damage_draw_called(const GuiWindowCfg *args)
     }
     // a raster's sides are far inside what an int represents
     const Rect cut = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = damage,
-                                   .other = (Rect){0, 0, (int)displayed->width, (int)displayed->height});
+                                .other = (Rect){0, 0, (int)displayed->width, (int)displayed->height});
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = cut))
     {
         return cut;
@@ -1370,13 +1225,7 @@ static void window_hits_called(const GuiWindowHitsCfg *args)
     const WindowWindow *const window = args->window;
     const WindowFrame *const frame = &window->frame;
     ViewHits *const hits = args->hits;
-    hits->width = frame->width;
-    hits->height = frame->height;
-    hits->border = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = BORDER, .scale = frame->scale);
-    hits->minimize = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = frame, .which = CONTROL_MINIMIZE);
-    hits->maximize = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = frame, .which = CONTROL_MAXIMIZE);
-    hits->close = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = frame, .which = CONTROL_CLOSE);
-    // the menu bar's titles and its open menus are the client's, not the caption's, and the eye in the bar is too
+    // the menu bar's titles and its open menus are the client's, not the caption's
     unsigned int clients = 0u;
     for (unsigned int at = 0u; at < window->menubar.titles; at += 1u)
     {
@@ -1389,30 +1238,13 @@ static void window_hits_called(const GuiWindowHitsCfg *args)
         hits->client[clients] = window->menubar.menu_rect[level];
         clients += 1u;
     }
-    if (window->wordmark.home)
-    {
-        hits->client[clients] = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = frame,
-                                           .now_ms = clock_milliseconds());
-        clients += 1u;
-    }
-    // the bar's tools are the client's, each a button, not the caption's
-    for (unsigned int at = 0u; at < TOP_MENU_TOOLS; at += 1u)
-    {
-        hits->client[clients] = EMBED_CALL(window_top_menu.tool_rect, TopMenuCfg, .frame = frame, .which = at);
-        clients += 1u;
-    }
-    // the reader's toolbar row is the client's, its buttons and the room between them
-    hits->client[clients] = frame->reader_bar;
-    clients += 1u;
     hits->clients = clients;
-    hits->caption = frame->top_menu;
-    // The system's title bar moves the window, and the system's frame sizes it. The window's own row and edges are
-    // then the client's, and a tiling manager's edges show no cursor of a resize
-    if (window->system_title)
-    {
-        hits->border = 0;
-        hits->caption = (Rect){0, 0, 0, 0};
-    }
+    // the window's sizes, the controls, the eye, the bar's tools and the caption
+    EMBED_CALL(gui_chrome.hits, GuiChromeCfg, .chrome_read = &window->chrome, .frame_read = frame, .hits = hits,
+               .time_ms = clock_milliseconds());
+    // the reader's toolbar row is the client's, its buttons and the room between them
+    hits->client[hits->clients] = frame->reader_bar;
+    hits->clients += 1u;
 }
 
 void gui_window_hits(const GuiWindowHitsCfg *args)
@@ -1427,7 +1259,7 @@ static unsigned int window_hit_called(const GuiWindowInputCfg *args)
     Rect client[WINDOW_HIT_CLIENTS];
     ViewHits hits = {.client = client};
     EMBED_CALL(gui_window_table.hits, GuiWindowHitsCfg, .window = args->window_read, .hits = &hits);
-    return cli_view_hit_of(&(CliViewThreadCfg){.hits = &hits, .x = args->input->x, .y = args->input->y});
+    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
 unsigned int gui_window_hit(const GuiWindowInputCfg *args)

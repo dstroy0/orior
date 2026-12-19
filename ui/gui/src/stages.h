@@ -54,7 +54,7 @@ typedef struct
 //
 // The stages fill the stages part of the block exactly. 1, or 0 with none where the part could not hold them. The
 // claim's slats' shares come out as they are at the last stage, and `base` and `menubar` as the last stage set them
-// out. The first stage puts the menu bar back as the window takes it
+// out. The first stage puts the menu bar back as the window takes it. A `menubar` of NULL gives each stage no titles
 int gui_stages_init(const GuiStagesAutohideCfg *args);
 // the stage at `time_ms`, the last from when the slides end, NULL where the call made none
 const GuiStage *gui_stages_at(const GuiStagesReadCfg *args);

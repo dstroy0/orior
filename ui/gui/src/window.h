@@ -6,19 +6,17 @@
 // the module it is for (window.c and the window_*.c files)
 #ifndef GUI_WINDOW_H
 #define GUI_WINDOW_H
-#include "../../../includes/window/base.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/busy.h"
-#include "../../../includes/window/claim.h"
 #include "../../../includes/window/dialog.h"
-#include "../../../includes/window/docks.h"
 #include "../../../includes/window/ground.h"
 #include "../../../includes/window/pointer.h"
 #include "../../../includes/window/side_menu.h"
 #include "../../../includes/window/tip.h"
+#include "../../../includes/window/top_menu.h"
 #include "../../../includes/window/window_calls.h"
-#include "../../../includes/window/wordmark.h"
 #include "../../cli/src/scripts/scripts.h"
+#include "chrome.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 #include "hover.h"
@@ -47,8 +45,6 @@
 #define GUI_FLOATED_PREVIEW 2u
 // the hold of the floated view by a press of the right button
 #define GUI_FLOATED_HELD_RIGHT 2u
-#include "../../../includes/window/sides.h"
-#include "stages.h"
 #include "thread.h"
 
 typedef struct GuiWindowWokenCfg GuiWindowWokenCfg;
@@ -122,8 +118,8 @@ typedef struct
 } GuiWindowHit;
 
 // The window. It holds its frame, and its two framebuffers: the raster the frame draws into, and the one on display.
-// They flip as a frame goes up, and the one on display is NULL before any. Then the base every frame starts from and
-// the ground under it, the glyphs, the icons and the palette.
+// They flip as a frame goes up, and the one on display is NULL before any. Then the chrome round the work (chrome.h),
+// the glyphs, the icons and the palette.
 //
 // Then the parts and the side pane's waits, and the editor and the terminal's panes. Each reads its view's frame for
 // one call of the window, and the window gives the frame back as that call returns. Then the editor's token table and
@@ -137,9 +133,8 @@ typedef struct
 // Preferences' window and the dialog's. Then Preferences, what its rows are at, and the palette of the window's own
 // they change. Then the scale the system gave, and the zoom lays the frame out at a share of it.
 //
-// Then the claim, and whether its slides ran at the last tick. Then the controls' tab's shadow, the wordmark, and less
-// motion as the system and the settings ask it. Then the tree's name, the last part of its folder. Then whether the
-// editor takes the keys, and whether the window must close. Then what orior takes in RAM, and the time of its next
+// Then the tabs' beads. Then the tree's name, the last part of its folder. Then whether the editor takes the keys, and
+// whether the window must close. Then what orior takes in RAM, and the time of its next
 // read.
 //
 // Then the view on display at the last frame take, -1 for none. Then the editor's rows and columns, the bar's titles on
@@ -148,28 +143,22 @@ typedef struct
 //
 // Then what the pointer last moved onto, and whether the pointer drags the terminal's top edge or drags in the editor.
 // Then the terminal's pane it drags in, one past it, 0 for none. Then the presses counted, with when and where the
-// last was. Then whether the window owes a frame. Last, the control pressed for the system to act on, HIT_CLIENT
-// where none
+// last was. Then whether the window owes a frame
 typedef struct WindowWindow
 {
     WindowFrame frame;
     Framebuffer framebuffer;
     Raster *raster;
     Raster *displayed;
-    Base base;
-    Background background_fill;
+    GuiChrome chrome;
     Glyphs glyphs;
     Icons icons;
     const Palette *palette;
     GuiEditor editor;
     GuiMinimap minimap;
     GuiMenubar menubar;
-    SideMenu side_menu;
-    unsigned int top_menu_tool_pointed;
     // the button of the reader's toolbar that the pointer is on, -1 for none
     int reader_bar_pointed;
-    Sides sides;
-    Docks docks;
     GuiPane panes[GUI_PANE_TOOLS];
     GuiPane definitions_pane;
     // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
@@ -275,10 +264,6 @@ typedef struct WindowWindow
     // the union of the parts of the frame that changed since it was last displayed, empty for none; a frame owed whole,
     // `pending`, draws it all
     Rect damage;
-    // The base the last whole frame positioned, the window's size, and whether it holds that base. A frame of changes
-    // alone copies its part of the base from here, since the lattice and the grounds change only with a whole frame
-    Raster base_retained;
-    int base_retained_whole;
     Dialog dialog;
     Raster dialog_raster;
     unsigned long long dialog_capacity;
@@ -331,36 +316,13 @@ typedef struct WindowWindow
     Raster theme_image;
     char theme_image_path[GUI_THEME_IMAGE];
     int system_scale;
-    Autohide claim;
-    int autohide_moving;
-    int buttons_moving;
-    GuiStages stages;
-    const GuiStage *stage;
-    int stages_stale;
-    Buttons top_menu_buttons;
-    Buttons controls_buttons;
     Buttons tab_buttons;
-    Wordmark wordmark;
-    int motion_system;
-    int motion_saved;
-    int motion_still;
-    int off_screen;
-    int lattice_frozen;
     const char *title;
     int editing;
     // whether another window of the system has the keys: the caret stands still and sets no deadline while it does
     int blurred;
-    // Whether the scroll eases toward where it goes over frames, and whether the editor claims the window's edges
-    // during an edit. Each is the View menu's switch and its setting
+    // whether the scroll eases toward where it goes over frames. It is the View menu's switch and its setting
     int scroll_smooth;
-    int autohide_wanted;
-    // whether the side_menu stays away until the pointer rests at the window's left edge. It is the View menu's
-    // switch and its setting
-    int strip_edge;
-    // Whether the system draws the window's title bar, its controls and its border, View's System Title Bar and its
-    // setting. The view's thread orders it of the system. The window's own menu row then stays, without its controls,
-    // its drag and the edges that size the window
-    int system_title;
     // The scheme that the View menu chose, SCHEME_DARK or SCHEME_LIGHT. Then whether the window follows the
     // system's scheme in place of it, and whether the system's scheme is light
     unsigned int scheme_chosen;
@@ -463,7 +425,6 @@ typedef struct WindowWindow
     // the frames' line, the walk's line a step and a frame take's line. They are off until the interface's
     // `telemetry on`
     int telemetry;
-    unsigned int pressed;
 } WindowWindow;
 
 // The double-click window and the pixels a press may move and still count. The caret's blink shows the caret for the
@@ -535,6 +496,22 @@ unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args);
 // wait. It is GUI_WINDOW_WAKES where none did
 #define GUI_WINDOW_WAKES 27u
 extern const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES];
+// The window's tools, the top group then the foot group, and how many. The window gives them to its side_menu as it
+// begins
+extern const Tool g_tools[];
+extern const unsigned int g_tools_count;
+// The bar's tools, left to right, and how many. Then the place of each among them. The window gives the count to its
+// frame and the list to the bar's draw
+#define TOP_MENU_TOOL_PREFERENCES 0u
+#define TOP_MENU_TOOL_NOTIFICATIONS 1u
+#define TOP_MENU_TOOL_TOOLCHAINS 2u
+#define TOP_MENU_TOOL_DEFINITIONS 3u
+extern const TopMenuTool g_top_menu_tools[];
+extern const unsigned int g_top_menu_tools_count;
+// The status bar's items, each by its number, and how many. The window gives them to the status that the bar draws, and
+// status-show and status-move name them
+extern const GuiStatusItem g_gui_status_items[];
+extern const unsigned int g_gui_status_items_count;
 unsigned int gui_window_timeout_source(void);
 // The frame laid out for the claim's movement at `time_ms`. While a slide runs, it takes the stage of that moment, and
 // the stages come anew where a slide started since they came. At rest it is the frame the slides rest at

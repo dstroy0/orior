@@ -15,7 +15,7 @@ EMBED_INLINE void window_profile_shown(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "profile");
     // the tools are fewer than an int counts
-    if ((tool < g_tools_count) && (window->side_menu.foot != (int)tool))
+    if ((tool < g_tools_count) && (window->chrome.side_menu.foot != (int)tool))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -35,8 +35,7 @@ EMBED_INLINE int window_profile_started(const GuiWindowCtx *args)
         return 0;
     }
     char language[NAME_MAX_LEN];
-    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                    .id_out = language) ||
+    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = language) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "python", .cap = 8ULL}))
     {
         notice_post(&(NoticesCfg){.text = command_line_message("profile.python-only"), .failed = 1});
@@ -44,8 +43,8 @@ EMBED_INLINE int window_profile_started(const GuiWindowCtx *args)
     }
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int started = EMBED_CALL(cli_profile_pane.start, CliProfilePaneCfg, .root = command_line_root(),
-                                   .path = path, .remote = args->key, .err_msg = &err_msg);
+    const int started = EMBED_CALL(cli_profile_pane.start, CliProfilePaneCfg, .root = command_line_root(), .path = path,
+                                   .remote = args->key, .err_msg = &err_msg);
     if (!started)
     {
         (void)mmgr_line_finish(&err_msg);

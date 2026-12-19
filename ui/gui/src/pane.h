@@ -13,12 +13,12 @@
 // off the top, with one state a tool
 #ifndef GUI_WINDOW_PANE_H
 #define GUI_WINDOW_PANE_H
+#include "../../../includes/editor/document.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/palette.h"
 #include "../../../includes/window/side_menu.h"
-#include "../../../includes/editor/document.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPaneCfg GuiPaneCfg;
@@ -133,6 +133,9 @@ struct GuiPaneTable
     int right;
 };
 
+// the side_menu `side_menu_read` gives each pane its part, as its tool docks. It lasts as long as the panes. With none,
+// a foot table's pane is in the panel and every other pane is in the side
+void gui_pane_side_menu_set(const GuiPaneCfg *args);
 // a pane that points at no row and no action, scrolled to its top
 void gui_pane_init(const GuiPaneCfg *args);
 // the table of the tool `tool`, NULL where the tool has no pane
@@ -222,6 +225,7 @@ struct GuiPaneCfg
     const char *text;
     unsigned long long length;
     const char *name;
+    const SideMenu *side_menu_read;
 };
 
 // the `x` pixels of the page at the pane's frame's scale
@@ -343,9 +347,11 @@ typedef struct
     int (*key)(const GuiPaneCfg *args);
     int (*menu)(const GuiPaneCfg *args);
     Rect (*region)(const GuiPaneCfg *args);
+    void (*side_menu_set)(const GuiPaneCfg *args);
 } GuiPaneNs;
 EMBED_TABLE_LAYOUT(GuiPaneNs, init, table_of, rows_top, row_height, row_rect, hit, head_hit, row_text, action_named,
-                   action_rect, move, wheel, draw, guides, arrow_draw, press, action, read, text, key, menu, region);
+                   action_rect, move, wheel, draw, guides, arrow_draw, press, action, read, text, key, menu, region,
+                   side_menu_set);
 EMBED_TABLE_STORAGE GuiPaneNs gui_pane EMBED_UNUSED = {
     .init = gui_pane_init,
     .table_of = gui_pane_table_of,
@@ -369,6 +375,7 @@ EMBED_TABLE_STORAGE GuiPaneNs gui_pane EMBED_UNUSED = {
     .key = gui_pane_key,
     .menu = gui_pane_menu,
     .region = gui_pane_region,
+    .side_menu_set = gui_pane_side_menu_set,
 };
 
 #endif

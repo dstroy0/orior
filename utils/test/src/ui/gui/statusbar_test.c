@@ -7,13 +7,25 @@
 //
 // The notice comes after the crumbs with Silence beside it, a failure's in the fail color. A notice that is too long
 // stops within half the window. Do Not Disturb shows in the signal on the right. A press on each item finds the item
-// that the bar draws there
+// that the bar draws there. An item of the host's kind shows the text that the program writes for it. A bar with no
+// items shows none at its right
 #include "../../../../../includes/window/base.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/crumbs.h"
 #include "../../../../../ui/gui/src/statusbar.h"
 #include "../../../../../ui/gui/src/thread.h"
+#include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
+
+// the number of the item that the host's text was last asked for
+static unsigned int s_host_item_asked = GUI_STATUS_ITEMS;
+
+// the host's text for an item of the host's kind, as a program writes it
+static void host_text(const GuiStatusbarCfg *args)
+{
+    s_host_item_asked = args->item;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->text, .src = "Frame 12", .cap = args->size});
+}
 
 // whether any pixel of `rect` is not `background_fill`
 static int painted(const Raster *raster, Rect rect, Color background_fill)
@@ -98,6 +110,9 @@ int program_main(int word_count, char **words)
     cli_check(same(text, "150 MB"), "a reading past a hundred is written whole");
     GuiStatus status;
     memor.set(&(MemoriaCfg){.dst = &status, .val = 0, .bytes = sizeof(status)});
+    // the check's bar holds tab's items
+    status.items = g_gui_status_items;
+    status.items_count = g_gui_status_items_count;
     status.path = "ui/gui/src/interface.c";
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
     status.has_cursor = 1;
@@ -146,8 +161,8 @@ int program_main(int word_count, char **words)
               "a raster for the bar, one for the base alone and the base are made");
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base,
-               .background_fill = NULL, .color = palette->background_fill);
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = NULL,
+               .color = palette->background_fill);
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     status.memory = 157286400ULL;
@@ -177,8 +192,8 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_frame.claim, FrameCfg, .frame = &autohidden, .numbers = &numbers);
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &autohidden, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base,
-               .background_fill = NULL, .color = palette->background_fill);
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = NULL,
+               .color = palette->background_fill);
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
     EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
@@ -187,8 +202,8 @@ int program_main(int word_count, char **words)
               "the crumbs are at the bar's left while the claim holds");
     (void)EMBED_CALL(base_frame.layout, BaseFrameCfg, .base = &base, .frame = &frame, .palette = palette,
                      .controls_steady = 0);
-    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base,
-               .background_fill = NULL, .color = palette->background_fill);
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &bare_base, .background_fill = NULL,
+               .color = palette->background_fill);
 
     EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
                .color = palette->background_fill);
@@ -271,6 +286,30 @@ int program_main(int word_count, char **words)
                          .frame = &frame, .x = places.focus.x + 4, .y = middle_y) == CLI_HIT_STATUS_FOCUS,
               "a press on Do Not Disturb is Do Not Disturb's");
     cli_check(places.notice.width == 0, "with no notice none is");
+    // an item of the host's kind at the right end, its text the program's
+    static const GuiStatusItem s_host_items[] = {{"frame", GUI_STATUS_ITEM_HOST}};
+    status.focus = 0;
+    status.items = s_host_items;
+    status.items_count = 1u;
+    status.item_text = host_text;
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+               .color = palette->background_fill);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
+               .palette = palette, .frame = &frame, .status = &status);
+    cli_check(s_host_item_asked == 0u, "the program is asked for the text of its item by the item's number");
+    cli_check(painted(&raster, (Rect){900 - 16 - 30, frame.status.y + 6, 30, 16}, tint),
+              "the host's text is drawn at the bar's right padding");
+    cli_check(bare(&raster, (Rect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
+              "and the items of tab are away");
+    // a bar with no items draws none at its right
+    status.items = NULL;
+    status.items_count = 0u;
+    EMBED_CALL(base_raster.draw, BaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+               .color = palette->background_fill);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
+               .palette = palette, .frame = &frame, .status = &status);
+    cli_check(bare(&raster, (Rect){900 - 16 - 200, frame.status.y + 6, 200, 16}, &bare_base),
+              "a bar with no items is bare at its right");
     raster.pixels = NULL;
     raster.width = 0u;
     raster.height = 0u;

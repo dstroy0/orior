@@ -211,7 +211,7 @@ struct AutohidePointerCfg
 };
 
 // the window's sides, the scale, the controls' width, the pixel asked about, and the work's inside top, under which
-// the tabs row's band begins
+// the tabs row's band begins. A work of one view has no tabs row, and `single_view` 1 then gives no band to the row
 struct AutohideWidthCfg
 {
     unsigned int width;
@@ -221,6 +221,7 @@ struct AutohideWidthCfg
     int x;
     int y;
     int work_top;
+    int single_view;
 };
 
 struct AutohideTableCfg

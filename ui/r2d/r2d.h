@@ -3,13 +3,17 @@
 // r2d.h: r2d, the skeleton editor of reddo2d in a window of its own. Tab starts it on the file of a tab. The window
 // holds the viewport, the tree, the Dopesheet and the Graph, and no control of the IDE.
 //
+// The window has the chrome of tab: the lattice, the glass and the outline of the work. It also has the bar with its
+// title, the controls and the eye, and the claim. The strip down the left holds the tools of r2d, and the status bar
+// shows the state of the editor.
+//
 // R2d opens a view of the file and runs the skeleton editor on that view. Each edit of the editor goes to tab over the
 // link, and tab keeps the text and its undo. The whole text that tab sends takes the place of the text of the view.
 // Where the text of the view changes, r2d bakes its sheet again, and the editor reads that sheet.
 //
-// Three threads run. The window thread takes the inputs, applies each whole text, steps the editor, and draws. The
-// reader thread takes the messages of tab. The pacer wakes the window at each refresh while an animation plays
-// (main.c, r2d_frame.c, r2d_link.c)
+// Four threads run. The window thread takes the inputs, applies each whole text, steps the editor, and draws. The
+// reader thread takes the messages of tab. The grounds' thread paints the lattice. The pacer wakes the window at the
+// next deadline of the chrome and the editor (main.c, r2d_frame.c, r2d_chrome.c, r2d_link.c)
 #ifndef R2D_H
 #define R2D_H
 #include "../../includes/comms/comms.h"
@@ -30,11 +34,29 @@
 #include "../../includes/window/work.h"
 #include "../cli/src/servers/sheets.h"
 #include "../cli/src/skeleton/skeleton_editor.h"
+#include "../gui/src/chrome.h"
 #include "../gui/src/skeletonview.h"
+#include "../gui/src/window_ground.h"
 #include "r2d_link.h"
 
 // the bytes of the cell that holds each message of tab: the head, and a text as large as the sheet bakes
 #define R2D_RECEIVED_BYTES ((unsigned long long)R2D_HEAD_BYTES + CLI_SHEETS_TEXT)
+
+// The word of the pacer: 0 while nothing is due, and else the milliseconds until the next deadline plus 1. The
+// greatest value ends the pacer as r2d ends
+#define R2D_PACER_STILL 0u
+#define R2D_PACER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
+
+// The tools of the strip at their places: the two modes, the two views at the foot of animate mode, and the play
+#define R2D_TOOL_SETUP 0u
+#define R2D_TOOL_ANIMATE 1u
+#define R2D_TOOL_DOPESHEET 2u
+#define R2D_TOOL_GRAPH 3u
+#define R2D_TOOL_PLAY 4u
+#define R2D_TOOLS 5u
+
+// the rectangles of the hit test that the caption gives way to: the eye in the bar
+#define R2D_HIT_CLIENTS 1u
 
 // what holds the view: nothing, a press of the left button, or a press of the right button
 #define R2D_HELD_NONE 0u
@@ -45,16 +67,17 @@
 // the address of tab, the key of the part of r2d, the number of the link and its two channels. Then the view of the
 // file, its key and its place among the views.
 //
-// Then the window: the largest monitor, the system window, its raster and frame, the glyphs, the icons and the colors.
-// Then the host of the skeleton view and what holds it. Then the count of presses in a row, with the time and place of
-// the last press. Then the serial of the text last baked, and the count of the bakes.
+// Then the window: the largest monitor, the system window and its title, its rasters and the raster that it draws
+// into, and its frame. Then the glyphs, the icons and the colors. Then the chrome, and whether the window owes a frame.
+// Then the host
+// of the skeleton view and what holds it, and what the editor showed at the last frame. Then the count of presses in a
+// row, with the time and place of the last press. Then the serial of the text last baked, and the count of the bakes.
 //
 // Last, the threads. The client of the link, and the cell of the messages of tab with the line over it. The sequence of
 // the last edit sent.
 //
 // Then four words. The word that is 1 while a whole text waits for the window thread. The word that is 1 where the
-// link ended, by the quit of tab or by its loss. The word that stops the reader and the pacer. The word of the pacer:
-// 1 while an animation plays, 0 while none plays, and 2 as r2d ends
+// link ended, by the quit of tab or by its loss. The word that stops the reader. The word of the pacer, R2D_PACER_*
 typedef struct
 {
     char root[PATH_MAX_LEN];
@@ -70,13 +93,18 @@ typedef struct
     unsigned int monitor_width;
     unsigned int monitor_height;
     System *system;
-    Raster raster;
+    const char *title;
+    Framebuffer framebuffer;
+    Raster *raster;
     WindowFrame frame;
     Glyphs glyphs;
     Icons icons;
     const Palette *palette;
+    GuiChrome chrome;
+    int owed;
     Work work;
     unsigned int held;
+    CliSkeletonEditorShown shown;
     unsigned int clicks;
     int clicked_x;
     int clicked_y;
@@ -91,7 +119,7 @@ typedef struct
     embed_atomic_word waiting;
     embed_atomic_word ended;
     embed_atomic_word stopped;
-    embed_atomic_word playing;
+    embed_atomic_word paced;
     PlatformWorker reader;
     PlatformWorker pacer;
 } R2d;
@@ -102,20 +130,56 @@ extern R2d g_r2d;
 // the events of the window of r2d (r2d_frame.c)
 extern const SystemEvents g_r2d_events;
 
+// The r2d of a call, a mark of the link and a text. Then an input of the window, and the size and scale of the client
 typedef struct
 {
     R2d *r2d;
     unsigned int mark;
     const char *text;
+    const Input *input;
+    unsigned int width;
+    unsigned int height;
+    int scale;
 } R2dCfg;
 
 // the text `text` written to the standard error (main.c)
 void r2d_said(const R2dCfg *args);
-// The frame of the window: the sheet baked again where the text changed, the editor stepped, the view drawn, and the
-// raster shown. The pacer wakes where an animation begins to play (r2d_frame.c)
+// The frame of the window: the sheet baked again where the text changed, the editor stepped, and the chrome ticked.
+// Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the next
+// deadline (r2d_frame.c)
 void r2d_framed(const R2dCfg *args);
-// the pacer, which wakes the window at each refresh while an animation plays, until r2d ends (r2d_frame.c)
+// the pacer, which wakes the window at each deadline that the window gives it, until r2d ends (r2d_chrome.c)
 void r2d_paced(void *context);
+// the word of the pacer for the next wake: each refresh, a wait to the next deadline, or still (r2d_chrome.c)
+embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args);
+// the pacer told the word of the next wake, where the word changed and r2d does not end (r2d_chrome.c)
+void r2d_pace_told(const R2dCfg *args);
+// The chrome begun with the tools of r2d, its eye home in the bar and the claim's switch on. The frame holds one view,
+// with no tools in the bar. The paint of the lattice wakes the window. 1, or 0 where the lattice has no place
+// (r2d_chrome.c)
+int r2d_chrome_begun(const R2dCfg *args);
+// the chrome let go and the rasters given back (r2d_chrome.c)
+void r2d_chrome_ended(const R2dCfg *args);
+// The rasters, the chrome and the frame at the client's `width` by `height` and `scale`. The first size makes the
+// claim. 1, or 0 where the rasters have no room for the size, which then stays as it was (r2d_chrome.c)
+int r2d_chrome_sized(const R2dCfg *args);
+// The press `input` where the chrome takes it: the top band, a control, the caption, a border and the strip's tools.
+// A tool of the strip sets the mode, the view at the foot or the play. 1 where the chrome took the press (r2d_chrome.c)
+int r2d_chrome_pressed(const R2dCfg *args);
+// The release `input`: the beads spring back, and a control pressed and let go over itself acts (r2d_chrome.c)
+void r2d_chrome_released(const R2dCfg *args);
+// a move of the pointer to the place of `input`, or the pointer gone from the window where `input` is NULL. The
+// window then owes a frame where the chrome moved (r2d_chrome.c)
+void r2d_chrome_moved(const R2dCfg *args);
+// The chrome's tick. The window owes a frame where the chrome moved or the lattice painted (r2d_chrome.c)
+void r2d_chrome_ticked(const R2dCfg *args);
+// the base of the frame under the view, then the corners of the panes (r2d_chrome.c)
+void r2d_chrome_ground(const R2dCfg *args);
+// The parts over the view: the outline, and the strip with the tools of the editor's state lit. Then the bar, the
+// controls, the status bar, and the eye (r2d_chrome.c)
+void r2d_chrome_parts(const R2dCfg *args);
+// where the place of `input` is on the window, one of HIT_* (r2d_chrome.c)
+unsigned int r2d_chrome_hit(const R2dCfg *args);
 // The link joined: the cell of the messages taken, the part of r2d joined to tab, and its text channel listened on.
 // Then the watch of the replaces begun, the reader started, and the opened mark sent. 1, or 0 with the reason said
 // (r2d_link.c)

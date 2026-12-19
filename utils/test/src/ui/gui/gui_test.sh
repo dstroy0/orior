@@ -205,14 +205,25 @@ if [ "$SHARED_FAILED" -ne 0 ]; then
 fi
 
 # Each check compiled and linked against the shared objects, the links at once to $LINKS. A check that does not build
-# leaves its log and a mark
+# leaves its log and a mark. A check `<program>_test.c` can be of a program of its own in ui/<program>, as r2d_test.c
+# is of ui/r2d. That check compiles the sources of the program with it, without its main.c. The check then holds the
+# state that main.c defines
 link_one() {
-    local test="$1" name="$2" optimized="$3" source relative
+    local test="$1" name="$2" optimized="$3" source relative program
     local objects=()
     for source in "${SHARED[@]}"; do
         relative="${source#"$TOP"/}"
         objects+=("$OBJECTS/${optimized#-}/${relative//\//_}.o")
     done
+    program="$TOP/ui/${name%_test}"
+    if [ -f "$program/build.sh" ] && [ -f "$program/main.c" ]; then
+        for source in "$program"/*.c; do
+            case "$source" in
+                */main.c) ;;
+                *) objects+=("$source") ;;
+            esac
+        done
+    fi
     "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "${objects[@]}" \
         "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
 }

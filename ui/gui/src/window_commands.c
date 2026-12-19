@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_commands.c: the commands that the window runs. It finds the part of the window that a command is for,
 // and writes where each command got to.
+#include "../../../includes/command_line/command_line_base_calls.h"
 #include "../../../includes/messages/messages.h"
 #include "window_internal.h"
-#include "../../../includes/command_line/command_line_base_calls.h"
 
 // The commands the parts' menus run with their rows' `words`, `count` of them. A path opens, or a folder of the tree
 // opens or closes. A path, a commit's id or its message goes on the clipboard. The explorer lists again or its folders
@@ -53,8 +53,7 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
         char text[GUI_WINDOW_MESSAGE_MAX];
         VerbaLinea out = {text, sizeof(text), 0ULL};
         if ((args->count != 0u) &&
-            EMBED_CALL(cli_git_log.message, CliGitLogCfg, .name = first, .out = &out,
-                       .root = command_line_root()) &&
+            EMBED_CALL(cli_git_log.message, CliGitLogCfg, .name = first, .out = &out, .root = command_line_root()) &&
             mmgr_line_finish(&out))
         {
             EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = text);
@@ -163,8 +162,8 @@ EMBED_INLINE int window_comms_run(const GuiWindowCtx *args)
     VerbaLinea clipboard = {clipboard_text, sizeof(clipboard_text), 0ULL};
     VerbaLinea open_out = {open_text, sizeof(open_text), 0ULL};
     int displayed = 0;
-    if (!EMBED_CALL(comms_command.run, CommsCommandCfg, .name = args->name, .words = args->words,
-                    .count = args->count, .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed))
+    if (!EMBED_CALL(comms_command.run, CommsCommandCfg, .name = args->name, .words = args->words, .count = args->count,
+                    .clipboard = &clipboard, .open_out = &open_out, .displayed_out = &displayed))
     {
         return 0;
     }
@@ -172,7 +171,7 @@ EMBED_INLINE int window_comms_run(const GuiWindowCtx *args)
     {
         // the tools are fewer than an int counts
         if (cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "comms", .cap = 16ULL}) &&
-            (window->side_menu.foot != (int)at))
+            (window->chrome.side_menu.foot != (int)at))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
         }
@@ -280,23 +279,23 @@ EMBED_INLINE int window_rename_applied(const GuiWindowCtx *args)
     VerbaLinea places_line = {places, sizeof(places), 0ULL};
     VerbaLinea renamed_line = {renamed, sizeof(renamed), 0ULL};
     command_line_message_put(&(MessageCfg){.id = (written == 1) ? "window-commands.place" : "window-commands.places",
-                                     .out = &places_line,
-                                     .number_names = (const char *const[]){"count"},
-                                     // an int that is positive counts the places written
-                                     .numbers = (const unsigned long long[]){(unsigned long long)written},
-                                     .number_count = 1u});
+                                           .out = &places_line,
+                                           .number_names = (const char *const[]){"count"},
+                                           // an int that is positive counts the places written
+                                           .numbers = (const unsigned long long[]){(unsigned long long)written},
+                                           .number_count = 1u});
     command_line_message_put(&(MessageCfg){.id = (files == 1u) ? "window-commands.file" : "window-commands.files",
-                                     .out = &renamed_line,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){files},
-                                     .number_count = 1u});
+                                           .out = &renamed_line,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){files},
+                                           .number_count = 1u});
     (void)mmgr_line_finish(&places_line);
     (void)mmgr_line_finish(&renamed_line);
     command_line_message_put(&(MessageCfg){.id = "window-commands.renamed",
-                                     .out = &line,
-                                     .names = (const char *const[]){"places", "files", "name"},
-                                     .values = (const char *const[]){places, renamed, args->name},
-                                     .count = 3u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"places", "files", "name"},
+                                           .values = (const char *const[]){places, renamed, args->name},
+                                           .count = 3u});
     (void)mmgr_line_finish(&line);
     notice_post(&(NoticesCfg){.text = said, .failed = 0});
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
@@ -423,7 +422,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
         // the References pane displayed where it is not, its rows read anew
         const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "references");
         // the tools are fewer than an int counts
-        if ((tool < g_tools_count) && (window->side_menu.displayed != (int)tool))
+        if ((tool < g_tools_count) && (window->chrome.side_menu.displayed != (int)tool))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
         }
@@ -546,8 +545,7 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
             view_beside_show(&(ViewAtCfg){.at = (unsigned int)beside});
         }
         EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame,
-                   .displayed = down ? FRAME_SPLIT_DOWN : FRAME_SPLIT_RIGHT,
-                   .second = window->frame.split_second);
+                   .displayed = down ? FRAME_SPLIT_DOWN : FRAME_SPLIT_RIGHT, .second = window->frame.split_second);
         EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
         EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
         EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
@@ -641,17 +639,16 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
             given += 1u;
         }
     }
-    const unsigned int stopped = ((count == 0u) || (cell != NULL))
-                                     ? servers_stop_idle(&(ServersPathsCfg){.paths = paths, .count = given})
-                                     : 0u;
+    const unsigned int stopped =
+        ((count == 0u) || (cell != NULL)) ? servers_stop_idle(&(ServersPathsCfg){.paths = paths, .count = given}) : 0u;
     g_platform_guard->buf_release(cell, g_view_owner);
     char said[ERR_MSG_MAX_LEN];
     VerbaLinea line = {said, sizeof(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "window-commands.language-servers-stopped",
-                                     .out = &line,
-                                     .number_names = (const char *const[]){"stopped"},
-                                     .numbers = (const unsigned long long[]){(unsigned long long)(stopped)},
-                                     .number_count = 1u});
+                                           .out = &line,
+                                           .number_names = (const char *const[]){"stopped"},
+                                           .numbers = (const unsigned long long[]){(unsigned long long)(stopped)},
+                                           .number_count = 1u});
     (void)mmgr_line_finish(&line);
     notice_post(&(NoticesCfg){.text = said, .failed = 0});
 }
@@ -686,8 +683,8 @@ static int window_place_read(const char *text, unsigned long long size, unsigned
         return 0;
     }
     unsigned long long col_end = line_end + 1ULL;
-    const unsigned long long col = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
-                                              .at = line_end + 1ULL, .size = size, .end = &col_end);
+    const unsigned long long col = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = line_end + 1ULL,
+                                              .size = size, .end = &col_end);
     if ((col_end == line_end + 1ULL) || (line == 0ULL) || (col == 0ULL))
     {
         return 0;
@@ -759,11 +756,9 @@ int window_command_run(const GuiWindowCtx *args)
         EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window = window);
         // Preferences opened lists its rows anew from the settings as they are, which the CLI writes to as it goes
         char folder[PATH_MAX_LEN];
-        if (window->preferences.displayed &&
-            EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
+        if (window->preferences.displayed && EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
         {
-            StateEntries fresh =
-                state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
+            StateEntries fresh = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
             EMBED_CALL(window_preference_rows_read, GuiWindowCtx, .window = window, .entries = &fresh);
             state_entries_release(&(StateEntriesCfg){.entries = &fresh});
         }
@@ -911,7 +906,7 @@ int window_command_run(const GuiWindowCtx *args)
         const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "commit");
         ran = (tool < g_tools_count);
         // the tools are fewer than an int counts
-        if (ran && (window->side_menu.displayed != (int)tool))
+        if (ran && (window->chrome.side_menu.displayed != (int)tool))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
         }
@@ -924,9 +919,8 @@ int window_command_run(const GuiWindowCtx *args)
     {
         // A tool's icon on the side_menu. The word after the tool's name shows it with `on` and hides it with `off`.
         // Without that word, the icon changes from one to the other. Each tool's icon is a setting of its own
-        const unsigned int tool = (args->count != 0u)
-                                      ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0])
-                                      : g_tools_count;
+        const unsigned int tool =
+            (args->count != 0u) ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0]) : g_tools_count;
         if (args->count == 0u)
         {
             ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
@@ -946,7 +940,7 @@ int window_command_run(const GuiWindowCtx *args)
             (void)mmgr_line_finish(&line);
             EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = shown ? "true" : "false");
             // a slide under way takes stages made from the frame as it is now
-            window->stages_stale = 1;
+            window->chrome.stages_stale = 1;
             window->pending = 1;
             ran = 1;
         }
@@ -960,12 +954,10 @@ int window_command_run(const GuiWindowCtx *args)
     {
         // A tool's pane docked at the left, the right or the bottom, by the word after the tool's name. A pane on
         // display leaves its old part and shows in the new one. Each tool's dock is a setting of its own
-        const unsigned int tool = (args->count != 0u)
-                                      ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0])
-                                      : g_tools_count;
-        const unsigned int dock = (args->count > 1u)
-                                      ? EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->words[1])
-                                      : TOOL_DOCK_OWN;
+        const unsigned int tool =
+            (args->count != 0u) ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0]) : g_tools_count;
+        const unsigned int dock =
+            (args->count > 1u) ? EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->words[1]) : TOOL_DOCK_OWN;
         const int paned = (tool < g_tools_count) && !g_tools[tool].menu &&
                           (EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_tools[tool].name) != NULL);
         if ((args->count != 0u) && !paned)
@@ -979,20 +971,22 @@ int window_command_run(const GuiWindowCtx *args)
         }
         else
         {
-            const unsigned int before = EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = tool);
+            const unsigned int before =
+                EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu, .at = tool);
             const int shown = EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = tool);
             if ((before != dock) && shown)
             {
                 EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
             }
             // a pane collapsed at the left is no longer the side's tool; the tools are fewer than an int counts
-            if ((before != dock) && (window->side_menu.displayed == (int)tool))
+            if ((before != dock) && (window->chrome.side_menu.displayed == (int)tool))
             {
-                window->side_menu.displayed = SIDE_MENU_NONE;
-                window->side_menu.collapsed = 0;
+                window->chrome.side_menu.displayed = SIDE_MENU_NONE;
+                window->chrome.side_menu.collapsed = 0;
                 EMBED_CALL(window_side, GuiWindowCtx, .window = window);
             }
-            EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .at = tool, .dock = dock);
+            EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &window->chrome.side_menu, .at = tool,
+                       .dock = dock);
             char key[NAME_MAX_LEN];
             VerbaLinea line = {key, sizeof(key), 0ULL};
             mmgr_line_put(&line, GUI_WINDOW_TOOL_DOCK_KEY);
@@ -1005,7 +999,7 @@ int window_command_run(const GuiWindowCtx *args)
                 EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
             }
             // a slide under way takes stages made from the frame as it is now
-            window->stages_stale = 1;
+            window->chrome.stages_stale = 1;
             window->pending = 1;
             ran = 1;
         }
@@ -1027,8 +1021,7 @@ int window_command_run(const GuiWindowCtx *args)
             char path[PATH_MAX_LEN];
             const int displayed = editor_view_displayed();
             // the view displayed is among the views where it is not negative
-            ran =
-                (displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
+            ran = (displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
             if (ran)
             {
                 gui_structure_pin(&(GuiPaneCfg){.path = path});
@@ -1039,10 +1032,11 @@ int window_command_run(const GuiWindowCtx *args)
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "side-bar"))
     {
         // the side pane collapsed where it shows, else shown with the side tool it had, the explorer where it had none
-        const int displayed = window->side_menu.displayed;
+        const int displayed = window->chrome.side_menu.displayed;
         unsigned int at = 0u;
         if ((displayed >= 0) && ((unsigned int)displayed < g_tools_count) &&
-            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .at = (unsigned int)displayed) == TOOL_DOCK_LEFT))
+            (EMBED_CALL(window_side_menu.dock, SideMenuCfg, .side_menu_read = &window->chrome.side_menu,
+                        .at = (unsigned int)displayed) == TOOL_DOCK_LEFT))
         {
             // the tool displayed is among the tools where it is not negative
             at = (unsigned int)displayed;
@@ -1155,9 +1149,9 @@ int window_command_run(const GuiWindowCtx *args)
         const char *const first_word = (args->count != 0u) ? args->words[0] : "";
         const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "on");
         const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "off");
-        window->motion_saved = on || (!off && !(window->motion_saved || window->motion_system));
+        window->chrome.motion_saved = on || (!off && !(window->chrome.motion_saved || window->chrome.motion_system));
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_REDUCE_KEY,
-                   .value = window->motion_saved ? "true" : "false");
+                   .value = window->chrome.motion_saved ? "true" : "false");
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_AUTHORS_KEY))
@@ -1273,7 +1267,7 @@ int window_command_run(const GuiWindowCtx *args)
         }
         const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "search");
         // the tools are fewer than an int counts
-        if ((tool < g_tools_count) && (window->side_menu.displayed != (int)tool))
+        if ((tool < g_tools_count) && (window->chrome.side_menu.displayed != (int)tool))
         {
             EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
         }
@@ -1417,8 +1411,7 @@ int window_command_run(const GuiWindowCtx *args)
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         ran = EMBED_CALL(reader_menus.file, ReaderMenusCfg, .path_out = path, .err_msg = &err_msg) &&
-              EMBED_CALL(path_err_msg_name_internal.home_reveal, PathErrMsgNameCtx, .path = path,
-                         .err_msg = &err_msg);
+              EMBED_CALL(path_err_msg_name_internal.home_reveal, PathErrMsgNameCtx, .path = path, .err_msg = &err_msg);
         if (!ran && (mmgr_line_finish(&err_msg) != 0ULL))
         {
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
@@ -1464,8 +1457,8 @@ int window_command_run(const GuiWindowCtx *args)
         // the update runs on a bounded job of this process, and its notice tells how it ended
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        if (!EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg,
-                        .root = command_line_root(), .err_msg = &err_msg))
+        if (!EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = command_line_root(),
+                        .err_msg = &err_msg))
         {
             (void)mmgr_line_finish(&err_msg);
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
@@ -1788,7 +1781,7 @@ int window_command_named(const char *command, const char *const *words, unsigned
 // no part for, as it refuses any
 void window_bar_tool_pressed(const GuiWindowCtx *args)
 {
-    if (args->at >= TOP_MENU_TOOLS)
+    if (args->at >= g_top_menu_tools_count)
     {
         return;
     }
@@ -1805,8 +1798,7 @@ void window_bar_tool_pressed(const GuiWindowCtx *args)
 const char *window_command_keys(const GuiWindowCtx *args)
 {
     CommandLineItem item;
-    return ((args->name[0] != '\0') && menus_named(&(MenusCfg){.name = args->name, .item = &item})) ? item.keys
-                                                                                                           : "";
+    return ((args->name[0] != '\0') && menus_named(&(MenusCfg){.name = args->name, .item = &item})) ? item.keys : "";
 }
 
 // a menu's choice: the menus laid out again and, `on` where the reader chose an item, the `item`'s command run with

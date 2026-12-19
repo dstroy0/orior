@@ -18,7 +18,7 @@ EMBED_INLINE void window_containers_shown(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "containers");
     // the tools are fewer than an int counts
-    if ((tool < g_tools_count) && (window->side_menu.foot != (int)tool))
+    if ((tool < g_tools_count) && (window->chrome.side_menu.foot != (int)tool))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -37,8 +37,7 @@ EMBED_INLINE int window_containers_terminal(const GuiWindowCtx *args)
             &(NoticesCfg){.text = command_line_message("window-containers.window-cannot-make-command"), .failed = 1});
         return 0;
     }
-    if (!terminal_tabs_run(
-            &(TerminalTabsCfg){.name = line.word[0], .words = line.word + 1, .count = line.count - 1u}))
+    if (!terminal_tabs_run(&(TerminalTabsCfg){.name = line.word[0], .words = line.word + 1, .count = line.count - 1u}))
     {
         notice_post(&(NoticesCfg){.text = command_line_message("terminal.no-room"), .failed = 1});
         return 0;

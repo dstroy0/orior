@@ -8,18 +8,16 @@
 // the wake's generation, and sleeps on that generation. Thus a write after the test ends the sleep.
 #include "thread.h"
 
+#include "../../../includes/command_line/command_line.h"
+#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/command_line/rings.h"
 #include "../../../includes/job_ring/job_ring.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/system.h"
-#include "../../../includes/command_line/command_line_base.h"
-#include "../../../includes/command_line/command_line.h"
-#include "../../../includes/command_line/rings.h"
 #include "window.h"
 
-EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= VIEW_EVENT_SEGMENT,
-                    "a CliViewEvent fits one segment of the event ring");
-EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= VIEW_ORDER_SEGMENT,
-                    "a CliViewOrder fits one segment of the order ring");
+EMBED_STATIC_ASSERT(sizeof(CliViewEvent) <= VIEW_EVENT_SEGMENT, "a CliViewEvent fits one segment of the event ring");
+EMBED_STATIC_ASSERT(sizeof(CliViewOrder) <= VIEW_ORDER_SEGMENT, "a CliViewOrder fits one segment of the order ring");
 
 // A surface's maps on their way over. The view's thread pushes a map on the ticket ring each frame, and the system's
 // thread pops them off in order. Its entries are a run of the view's part of the rings block. Then the stamp of the
@@ -267,73 +265,6 @@ static void view_frame_telemetry_log(const ViewThreadCtx *args)
     frame_telemetry->line_at_us = args->now_us;
 }
 
-unsigned int cli_view_hit_of(const CliViewThreadCfg *args)
-{
-    if (args->hits->width == 0u)
-    {
-        return HIT_CLIENT;
-    }
-    // a client's sides are far inside what an int represents
-    const int left = args->x < args->hits->border;
-    const int right = args->x >= (int)args->hits->width - args->hits->border;
-    const int top = args->y < args->hits->border;
-    const int bottom = args->y >= (int)args->hits->height - args->hits->border;
-    if (top)
-    {
-        if (left)
-        {
-            return HIT_TOP_LEFT;
-        }
-        if (right)
-        {
-            return HIT_TOP_RIGHT;
-        }
-        return HIT_TOP;
-    }
-    if (bottom)
-    {
-        if (left)
-        {
-            return HIT_BOTTOM_LEFT;
-        }
-        if (right)
-        {
-            return HIT_BOTTOM_RIGHT;
-        }
-        return HIT_BOTTOM;
-    }
-    if (left || right)
-    {
-        return left ? HIT_LEFT : HIT_RIGHT;
-    }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->minimize, .x = args->x,
-                   .y = args->y))
-    {
-        return HIT_MINIMIZE;
-    }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->maximize, .x = args->x,
-                   .y = args->y))
-    {
-        return HIT_MAXIMIZE;
-    }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->close, .x = args->x, .y = args->y))
-    {
-        return HIT_CLOSE;
-    }
-    for (unsigned int at = 0u; at < args->hits->clients; at += 1u)
-    {
-        if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->client[at], .x = args->x,
-                       .y = args->y))
-        {
-            return HIT_CLIENT;
-        }
-    }
-    return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->hits->caption, .x = args->x,
-                      .y = args->y)
-               ? HIT_CAPTION
-               : HIT_CLIENT;
-}
-
 // On the system's thread: every pushed map popped in the order of its ticket. The call copies each whole into the kept
 // map, with its rectangles after it, before its entry goes back to the view's thread. Then it reads the point against
 // the kept map
@@ -361,7 +292,7 @@ unsigned int cli_view_hit(const CliViewThreadCfg *args)
                          &transfer->ring, stamp, &seen);
         transfer->taken += 1u;
     }
-    return cli_view_hit_of(&(CliViewThreadCfg){.hits = transfer->retained, .x = args->x, .y = args->y});
+    return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = transfer->retained, .x = args->x, .y = args->y);
 }
 
 // On the view's thread: the buffer of the next map of `surface`, with its ticket's entry granted. NULL where every
@@ -397,9 +328,9 @@ void cli_view_event(const CliViewThreadCfg *args)
 {
     // a key by its whole name, and a key pressed or let go by its bare name, each carry the bytes of the name
     const unsigned int input_type = args->event->input.type;
-    const int keyed = (args->event->type == CLI_VIEW_EVENT_INPUT) &&
-                      ((input_type == INPUT_KEY) || (input_type == INPUT_KEY_PRESSED) ||
-                       (input_type == INPUT_KEY_RELEASED));
+    const int keyed =
+        (args->event->type == CLI_VIEW_EVENT_INPUT) &&
+        ((input_type == INPUT_KEY) || (input_type == INPUT_KEY_PRESSED) || (input_type == INPUT_KEY_RELEASED));
     const int typed = (args->event->type == CLI_VIEW_EVENT_INPUT) && (args->event->input.type == INPUT_TEXT);
     const char *bytes;
     if (keyed)
@@ -444,9 +375,8 @@ void cli_view_event(const CliViewThreadCfg *args)
         // A mouse can send a move for each report, more than a thousand in a second. A move wakes the view's thread
         // only where no move waits already, and the pass that takes it waits for the refresh. Then one pass takes all
         // the moves of a refresh. Each other event wakes the view's thread for a pass at once
-        const int moved =
-            (args->event->type == CLI_VIEW_EVENT_INPUT) &&
-            ((args->event->input.type == INPUT_MOVED) || (args->event->input.type == INPUT_RELATIVE));
+        const int moved = (args->event->type == CLI_VIEW_EVENT_INPUT) &&
+                          ((args->event->input.type == INPUT_MOVED) || (args->event->input.type == INPUT_RELATIVE));
         if (!moved)
         {
             (void)EMBED_ATOMIC_ADD_32(&s_view.prompt_wakes, 1u);
@@ -540,12 +470,12 @@ static void view_icons_order(void)
 static void view_input(const ViewThreadCtx *args)
 {
     WindowWindow *const window = &s_view.window;
-    const unsigned int pressed = window->pressed;
+    const unsigned int pressed = window->chrome.pressed;
     // the release of the right button holds no window control
     const int released = (args->input->type == INPUT_UP) && (args->input->button != BUTTON_RIGHT);
     if (released)
     {
-        window->pressed = HIT_CLIENT;
+        window->chrome.pressed = HIT_CLIENT;
     }
     EMBED_CALL(gui_window_input_type.input, GuiWindowInputTypeCfg, .window = window, .input = args->input);
     if (released && (pressed != HIT_CLIENT) &&
@@ -1134,7 +1064,7 @@ static void view_pointer_follow(void)
     if (picture_sent)
     {
         order.raster.pixels = (Color *)EMBED_CALL(pointer_raster.picture, PointerRasterCfg, .pointer = record,
-                                                     .palette = window->palette, .scale = scale);
+                                                  .palette = window->palette, .scale = scale);
     }
     else if (placed)
     {
@@ -1171,9 +1101,9 @@ static void view_hands_follow(void)
         ViewHandSent *const sent = &s_view.hand_sent[at];
         const Color fill = window->palette->mark[at - 1u];
         const int shown = hand->used && hand->shown && !window->lock_wanted;
-        const Rect part = shown ? EMBED_CALL(pointer_hand.rect, PointerHandCfg, .shape = hand->shape,
-                                                .scale = scale, .x = hand->x, .y = hand->y)
-                                   : (Rect){0, 0, 0, 0};
+        const Rect part = shown ? EMBED_CALL(pointer_hand.rect, PointerHandCfg, .shape = hand->shape, .scale = scale,
+                                             .x = hand->x, .y = hand->y)
+                                : (Rect){0, 0, 0, 0};
         const int pictured =
             !shown || (sent->baked && (sent->shape == hand->shape) && (sent->scale == scale) && (sent->fill == fill));
         const int placed = (sent->shown == shown) && (!shown || ((sent->part.x == part.x) && (sent->part.y == part.y)));
@@ -1218,8 +1148,7 @@ static void view_raw_follow(void)
     const WindowWindow *const window = &s_view.window;
     if (window->raw_wanted != s_view.raw_ordered)
     {
-        const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = window->raw_wanted ? ACT_RAW_ON : ACT_RAW_OFF};
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT, .act = window->raw_wanted ? ACT_RAW_ON : ACT_RAW_OFF};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.raw_ordered = window->raw_wanted;
@@ -1241,13 +1170,13 @@ static void view_raw_follow(void)
 static void view_title_follow(void)
 {
     const WindowWindow *const window = &s_view.window;
-    if (window->system_title != s_view.title_ordered)
+    if (window->chrome.system_title != s_view.title_ordered)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_ACT,
-                                    .act = window->system_title ? ACT_DECORATED : ACT_UNDECORATED};
+                                    .act = window->chrome.system_title ? ACT_DECORATED : ACT_UNDECORATED};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
-            s_view.title_ordered = window->system_title;
+            s_view.title_ordered = window->chrome.system_title;
         }
     }
 }
@@ -1361,7 +1290,7 @@ static void view_run(void *context)
         // can return at once. The refresh paces the frames, and the present does not. A system with no refresh to
         // wait for sleeps one refresh. Windows waits on the refresh, because a timed wait there sleeps to the step of
         // the system timer
-        if (window->autohide_moving || window->scroll_moving || window->buttons_moving)
+        if (window->chrome.autohide_moving || window->scroll_moving || window->chrome.buttons_moving)
         {
             s_view.tick_at_ms = clock_milliseconds();
             s_frame_telemetry.moving_passes += 1ULL;
@@ -1437,10 +1366,10 @@ static int view_cell_init(void)
     // the map rings' entries after the rectangles, each surface's run of them zeros as the view begins
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(rects + ((embed_word)VIEW_SURFACES * maps_each * WINDOW_HIT_CLIENTS));
-    memor.set(&(MemoriaCfg){.dst = slots,
-                            .val = 0,
-                            .bytes = (unsigned long long)VIEW_SURFACES * VIEW_HITS_SLOTS *
-                                     sizeof(EmbedTicketRingSlot)});
+    memor.set(
+        &(MemoriaCfg){.dst = slots,
+                      .val = 0,
+                      .bytes = (unsigned long long)VIEW_SURFACES * VIEW_HITS_SLOTS * sizeof(EmbedTicketRingSlot)});
     for (unsigned int surface = 0u; surface < VIEW_SURFACES; surface += 1u)
     {
         CliViewHitsTransfer *const transfer = &s_view.hits[surface];

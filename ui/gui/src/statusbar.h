@@ -4,10 +4,11 @@
 // folders then the file. After them goes the shown notice, its first line cut short with an ellipsis past half the
 // window's width, a failure's in the fail color. Silence goes beside it, quieter.
 //
-// At its right go its items in the order of its layout, each shown or hidden. As it starts, they are the badges of the
-// script plugins while one sets a badge, and what orior holds in RAM. Then Do Not Disturb while it holds the notices,
-// with how many wait. Then the editor's line while a file shows: the cursor as line and column, and the selection.
-// Last, the line ends, the encoding, the indentation and the lock (statusbar.c)
+// At its right go the items that the program gives it, in the order of its layout, each shown or hidden. Each item is
+// of a kind that the bar draws itself, or of the host's kind, whose text the program writes. In tab, from the left,
+// they are the badges of the script plugins while one sets a badge, and what orior holds in RAM. Then Do Not Disturb
+// while it holds the notices, with how many wait. Then the editor's line while a file shows: the cursor as line and
+// column, and the selection. Last, the line ends, the encoding, the indentation and the lock (statusbar.c)
 #ifndef GUI_WINDOW_STATUSBAR_H
 #define GUI_WINDOW_STATUSBAR_H
 #include "../../../includes/window/frame.h"
@@ -38,14 +39,32 @@ typedef struct GuiStatusbarXCfg GuiStatusbarXCfg;
 #define GUI_STATUS_BADGE_SHARE 30
 #define GUI_STATUS_TEXT 64u
 
-// The items at the bar's right, each by its number. They are the lock, the indentation, the encoding and the line ends.
-// Then the selection, the cursor, Do Not Disturb, the memory reading and the plugins' badges. Their names, as
-// status-show and status-move name them
+// The most items at the bar's right
 #define GUI_STATUS_ITEMS 9u
-extern const char *const g_gui_status_items[GUI_STATUS_ITEMS];
 
-// Where the items go: each place from the right holds an item's number, and a bit by the item's number hides it. The
-// bar as it starts has them in the order of their numbers, none hidden
+// The kinds of item that the bar draws itself. They are the lock, the indentation, the encoding and the line ends. Then
+// the selection, the cursor, Do Not Disturb, the memory reading and the plugins' badges. An item of the host's kind
+// shows the text that the status's item_text writes for it
+#define GUI_STATUS_ITEM_LOCK 0u
+#define GUI_STATUS_ITEM_INDENTATION 1u
+#define GUI_STATUS_ITEM_ENCODING 2u
+#define GUI_STATUS_ITEM_LINE_ENDS 3u
+#define GUI_STATUS_ITEM_SELECTION 4u
+#define GUI_STATUS_ITEM_CURSOR 5u
+#define GUI_STATUS_ITEM_FOCUS 6u
+#define GUI_STATUS_ITEM_MEMORY 7u
+#define GUI_STATUS_ITEM_PLUGINS 8u
+#define GUI_STATUS_ITEM_HOST 9u
+
+// An item at the bar's right: its name, as the program's commands name it, and its kind
+typedef struct
+{
+    const char *name;
+    unsigned int kind;
+} GuiStatusItem;
+
+// Where the items go: each place from the right holds the number of one of the program's items. A bit by the item's
+// number hides it. The bar as it starts has them in the order of their numbers, none hidden
 typedef struct
 {
     unsigned char order[GUI_STATUS_ITEMS];
@@ -61,8 +80,12 @@ typedef struct
 // nothing set it. Then the bytes that orior holds in RAM, 0 where no reading came.
 //
 // Then the notice's first line, empty for none, and whether it is a failure's. Then whether Do Not Disturb holds the
-// notices, and how many wait on it. Then where the items go, NULL for the bar as it starts. Last, the plugins'
-// badges, empty or NULL for none
+// notices, and how many wait on it. Then where the items go, NULL for the bar as it starts. Then the plugins' badges,
+// empty or NULL for none.
+//
+// Last, the program's items and how many, NULL or 0 for none. The bar shows at most GUI_STATUS_ITEMS of them. Then the
+// call that writes the text of an item of the host's kind, NULL where no item is of that kind. An empty text takes no
+// room
 typedef struct
 {
     const char *path;
@@ -81,6 +104,9 @@ typedef struct
     unsigned int focus_waiting;
     const GuiStatusLayout *layout;
     const char *badge;
+    const GuiStatusItem *items;
+    unsigned int items_count;
+    void (*item_text)(const GuiStatusbarCfg *args);
 } GuiStatus;
 
 // Where the bar's pressable items are: the notice, its Silence and Do Not Disturb, each an empty rectangle where it
@@ -126,11 +152,14 @@ struct GuiStatusbarXCfg
     int y;
 };
 
+// the text of `size` bytes that a call writes, and the status it writes from. For item_text, also the item's number
+// among the program's items
 struct GuiStatusbarCfg
 {
     char *text;
     unsigned long long size;
     const GuiStatus *status;
+    unsigned int item;
 };
 
 struct GuiStatusbarBytesCfg

@@ -8,6 +8,7 @@
 // its place, and bakes the frame that it draws of every tool
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/side_menu.h"
+#include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 
 // the place among the tools of the tool `name`
@@ -35,13 +36,22 @@ int program_main(int word_count, char **words)
     EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     SideMenu side_menu;
     EMBED_CALL(side_menu_table.init, SideMenuInitCfg, .side_menu = &side_menu);
+    cli_check(
+        (side_menu.tools == NULL) && (side_menu.tools_count == 0u) &&
+            (EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &side_menu, .frame = &frame, .at = 0u)
+                 .width == 0),
+        "a side_menu starts with no tools, and its first button is empty");
+    // the check's side_menu holds the window's tools, as the window gives them as it begins
+    side_menu.tools = g_tools;
+    side_menu.tools_count = g_tools_count;
     cli_check((side_menu.pointed == SIDE_MENU_NONE) && (side_menu.buttons.pressed == BEAD_TOOLS_MAX) &&
                   (EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 0ULL) ==
                    0ULL),
               "a side_menu starts with no tool pointed and its beads at rest");
     const unsigned int explorer = tool_at("explorer");
     const unsigned int search = tool_at("search");
-    const Rect explorer_button = EMBED_CALL(window_side_menu.button, SideMenuCfg, .frame = &frame, .at = explorer);
+    const Rect explorer_button =
+        EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &side_menu, .frame = &frame, .at = explorer);
     const int editor_x = frame.editor.x + (frame.editor.width / 2);
     const int editor_y = frame.editor.y + (frame.editor.height / 2);
 
@@ -63,15 +73,14 @@ int program_main(int word_count, char **words)
     cli_check((side_menu.buttons.pressed == explorer) && (side_menu.buttons.press[explorer].to == 2 * FIXED_ONE) &&
                   (side_menu.buttons.press[search].to == FIXED_ONE),
               "a press on a tool flattens that tool's bead alone");
-    EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame,
-               .at = (int)search, .time_ms = 1050ULL);
+    EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame, .at = (int)search,
+               .time_ms = 1050ULL);
     cli_check((side_menu.buttons.pressed == search) && (side_menu.buttons.press[explorer].to == FIXED_ONE) &&
                   (side_menu.buttons.press[search].to == 2 * FIXED_ONE),
               "a press on another tool lets the first go");
     EMBED_CALL(side_menu_frame_x.release, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame,
                .time_ms = 1100ULL);
-    cli_check((side_menu.buttons.pressed == BEAD_TOOLS_MAX) &&
-                  (side_menu.buttons.press[search].to == FIXED_ONE) &&
+    cli_check((side_menu.buttons.pressed == BEAD_TOOLS_MAX) && (side_menu.buttons.press[search].to == FIXED_ONE) &&
                   (side_menu.buttons.press[search].curve == CURVE_BEAD),
               "the release springs the pressed bead back");
     cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 1100ULL) ==
@@ -105,8 +114,8 @@ int program_main(int word_count, char **words)
         unbaked += (side_menu.buttons.atlas.baked[tool] == 0u) ? 1u : 0u;
     }
     cli_check(unbaked == 0u, "and bakes the frame that it draws of every tool");
-    EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame,
-               .at = (int)search, .time_ms = 4000ULL);
+    EMBED_CALL(side_menu_frame_x.press, SideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame, .at = (int)search,
+               .time_ms = 4000ULL);
     cli_check(EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 4000ULL) ==
                   4000ULL + BUTTONS_PRESS_MS,
               "a press on a drawn side_menu runs its bead to the press's end");
