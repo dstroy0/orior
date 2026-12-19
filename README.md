@@ -62,6 +62,40 @@ train a model.
 - **Jobs.** The scheduler, tessera, runs the GPU kernels that the engine generates. Each kernel
   answers one question, and runs in the vendor container.
 
+## reddo2d and r2d
+
+reddo2d ([`includes/reddo/reddo2d/`](includes/reddo/reddo2d)) is a sprite engine for 2D games. Two
+text files hold a game: one for its art and one for its logic. The two touch only through the names
+of the regions of an atlas.
+
+- **The skeleton.** A `.skeleton` file holds the art of one character or one scene: its bones, its
+  slots, its skins, its constraints and its animations. Its words are the words of the Spine JSON
+  format. [The skeleton](includes/reddo/reddo2d/skeleton_format.md) gives each statement.
+- **The game.** A `.game` file holds the logic of one game: its objects, their variables and their
+  events. Its words are the words of GameMaker, and its maps are the maps of Tiled.
+  [The game](includes/reddo/reddo2d/game_format.md) gives each statement.
+- **Physics** ([`includes/reddo/physics/`](includes/reddo/physics)). One fixed step moves the pose of
+  a skeleton and the world of a game. The world moves in 16.16 fixed point. Thus the same inputs give
+  the same places on each run. A ragdoll is points that joints link, and a joint can have limits.
+- **The game compositor** ([`includes/reddo/reddo2d/game_compositor/`](includes/reddo/reddo2d/game_compositor)),
+  the program `reddo2d`, plays a `.game` in a window of its own. It records the inputs of a play,
+  and it plays a record again.
+
+r2d ([`ui/r2d/`](ui/r2d)) is the skeleton editor in a window of its own. tabvla starts it on the file
+of a tab. Each edit in r2d goes to tabvla, and tabvla keeps the text and its undo. It has the
+chrome of tabvla: the lattice, the glass, the bar, the controls and the claim. The strip down the
+left holds its tools: Setup, Animate, Dopesheet, Graph and Play. The status bar shows the state of
+the editor.
+
+```sh
+ui/cli/build.sh library                          # the library that each program links
+ui/cli/build.sh window-library                   # the objects of the window, for r2d
+ui/r2d/build.sh                                  # r2d, into build/cli/<target>/
+includes/reddo/reddo2d/game_compositor/build.sh  # reddo2d, into build/cli/<target>/
+imp tab tab-open-as examples/reddo2d/raze.skeleton skeleton  # the skeleton in r2d, with tab open
+build/cli/<target>/reddo2d examples/reddo2d/demo.game          # the demo game
+```
+
 ## Build
 
 The engine needs CMake, Ninja and a C11 compiler. impero and tabvla need Clang, and `llvm-rc` on
