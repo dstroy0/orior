@@ -4,6 +4,9 @@
 // selects it, puts the cursor of the text on its statement, and begins a drag of it. With Ctrl, the press puts the
 // bone into the selection or out of it, and begins no drag.
 //
+// A vertex of the selected path, `boundingbox` or clip takes a press before a bone. A vertex of another outline takes
+// a press that finds no bone. Either selects the vertex and puts the cursor on the statement of its attachment.
+//
 // With the Pose tool, a press in empty space ends the selection and begins a box, as Spine does. The box follows the
 // pointer, and at the release each bone whose origin lies in it becomes selected. With Ctrl, the box adds to the
 // selection
@@ -21,10 +24,25 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
     }
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = work, .laid = args->laid);
     const int adds = (work->mods & MOD_CONTROL) != 0u;
+    const unsigned long long own = EMBED_CALL(cli_skeleton_vertices.pressed, CliSkeletonEditorCfg, .key = shown->key,
+                                              .x = place.x, .y = place.y, .grip = place.grip, .adds = adds, .at = 0u);
+    if (own != 0ULL)
+    {
+        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = own);
+        return WORK_CURSOR;
+    }
     const unsigned long long line =
         EMBED_CALL(cli_skeleton_editor.press, CliSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
     if (line == 0ULL)
     {
+        const unsigned long long shape =
+            EMBED_CALL(cli_skeleton_vertices.pressed, CliSkeletonEditorCfg, .key = shown->key, .x = place.x,
+                       .y = place.y, .grip = place.grip, .adds = adds, .at = 1u);
+        if (shape != 0ULL)
+        {
+            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shape);
+            return WORK_CURSOR;
+        }
         if (shown->tool != CLI_SKELETON_TOOL_POSE)
         {
             return WORK_TAKEN;
@@ -33,6 +51,10 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         return adds ? WORK_TAKEN : EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
     }
     EMBED_CALL(cli_skeleton_bones.picked, CliSkeletonEditorCfg, .line = line, .adds = adds);
+    if (!adds)
+    {
+        EMBED_CALL(cli_skeleton_vertices.shaped, CliSkeletonEditorCfg, .key = shown->key, .line = line);
+    }
     EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
     if (!adds)
     {

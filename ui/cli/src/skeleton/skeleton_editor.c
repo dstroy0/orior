@@ -261,7 +261,12 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .bone_box = {editor->bone_box[0], editor->bone_box[1], editor->bone_box[2], editor->bone_box[3]},
         .outlines = editor->outlines,
         .outline_count = editor->outline_count,
-        .outline_places = editor->outline_places};
+        .outline_places = editor->outline_places,
+        .shape_slot = (editor->shape != 0u) ? (editor->shape - 1u) : REDDO2D_NONE,
+        .shape_type = editor->shape_type,
+        .shape_closed = editor->shape_closed,
+        .shape_constant = editor->shape_constant,
+        .vertex_picks = editor->vertex_picks};
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }

@@ -2663,6 +2663,68 @@ static void pose_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 
+// The vertices of the rope, as Spine edits them. A press on a corner of the `boundingbox` selects it and the corner,
+// and a drag moves the corner alone. A drag of a knot of the path moves its two handles with it. With Alt, a drag of
+// a handle moves that handle alone. Ctrl adds a handle to the selection, and the selected vertices draw in the color
+// of a selection. Closed under the tree turns the key of the path, and Escape ends the selection
+static void vertices_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                             const Palette *palette)
+{
+    file_written("skel/rope.skeleton", s_rope);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rope.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/rope.skeleton", s_rope, 1ULL);
+    (void)editor_stepped(key, "skel/rope.skeleton");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
+    Position cursor = {0ULL, 0ULL};
+    cli_check((arm_pressed(work, frame, glyphs, 7.0f, -7.0f, 0u) == WORK_CURSOR) &&
+                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 17ULL) && (shown_read().shape_slot == 2u) && (shown_read().vertex_picks[0] == 2ULL),
+              "a press on a corner of the `boundingbox` selects it and the corner");
+    cli_check((arm_moved(work, frame, glyphs, 8.0f, -8.0f) == WORK_EDITED) &&
+                  view_holds(key, "boundingbox color 00ff00ff\nvertices -7 -7 8 -8 7 -5 -7 -5\nend\n"),
+              "a drag of the corner moves it alone");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "vertices -7 -7 7 -7 7 -5 -7 -5\n"), "one undo takes back the move of the corner");
+    cli_check((arm_pressed(work, frame, glyphs, 6.0f, 3.0f, 0u) == WORK_CURSOR) &&
+                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 13ULL) && (shown_read().shape_slot == 1u) &&
+                  (shown_read().shape_type == REDDO2D_ATTACHMENT_PATH) && (shown_read().vertex_picks[0] == 16ULL),
+              "a press on a knot of the path selects the path and the knot");
+    cli_check((arm_moved(work, frame, glyphs, 6.0f, 5.0f) == WORK_EDITED) &&
+                  view_holds(key, "vertices -8 3 -6 3 -4 3\nvertices 4 5 6 5 8 5\nend\n"),
+              "a drag of the knot moves its handles with it");
+    arm_undone(work, frame, glyphs, key);
+    cli_check((arm_pressed(work, frame, glyphs, 8.0f, 3.0f, 0u) == WORK_CURSOR) &&
+                  (shown_read().vertex_picks[0] == 32ULL),
+              "a press on a handle selects it alone");
+    const Rect box = arm_box(frame);
+    cli_check((moved_to(work, frame, glyphs, arm_pixel(box, 8.0f), arm_row(box, 5.0f), MOD_ALT) == WORK_EDITED) &&
+                  view_holds(key, "vertices 4 3 6 3 8 5\n"),
+              "with Alt, a drag of a handle moves it alone");
+    arm_undone(work, frame, glyphs, key);
+    cli_check((arm_pressed(work, frame, glyphs, 6.0f, 3.0f, MOD_CONTROL) == WORK_CURSOR) &&
+                  (shown_read().vertex_picks[0] == 48ULL),
+              "a Ctrl press on the knot adds it to the selection");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((pixel_at(raster, arm_pixel(box, 6.0f), arm_row(box, 3.0f)) == palette->signal) &&
+                  (pixel_at(raster, arm_pixel(box, -6.0f), arm_row(box, 3.0f)) == 0xffff7f00u),
+              "the selected vertices draw in the color of a selection, and the others in the orange of a path");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "attachment root.line.line path closed true\n"),
+              "Closed under the tree closes the path");
+    cli_check(shown_read().shape_closed == 1u, "Closed is lit while the path closes");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "attachment root.line.line path closed true constantSpeed false\n"),
+              "Constant Speed under the tree turns the constant speed of the path off");
+    cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_CURSOR) &&
+                  (shown_read().shape_slot == REDDO2D_NONE) && (shown_read().vertex_picks[0] == 0ULL),
+              "Escape ends the selection of the path");
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
 // next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
 // on the row of the animation makes it active again
@@ -2801,6 +2863,7 @@ int program_main(int word_count, char **words)
         "a key that edits a text does nothing, and another key passes on");
     animate_checked(&raster, &work, &frame, &glyphs, palette, key);
     pose_checked(&raster, &work, &frame, &glyphs, palette);
+    vertices_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

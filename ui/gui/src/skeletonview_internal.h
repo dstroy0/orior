@@ -121,6 +121,8 @@ typedef struct
     Rect menu;
     Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];
     Rect preview_parts[GUI_SKELETONVIEW_PREVIEW_PARTS];
+    Rect properties_bar;
+    Rect properties[GUI_SKELETONVIEW_PROPERTY_WORDS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -404,8 +406,16 @@ void skeletonview_boxes_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args);
 // 1 where a box of the bones follows the pointer of `work` (skeletonview_bones.c)
 int skeletonview_bones_swept(const SkeletonviewCtx *args);
-// the outlines of the frame on show drawn over it, each in the color of its attachment (skeletonview_outlines.c)
+// The outlines of the frame on show drawn over it, each in the color of its attachment. The vertices of the selected
+// outline draw over it (skeletonview_outlines.c)
 void skeletonview_outlines_draw(const SkeletonviewCtx *args);
+// The properties of the selected path laid at the foot of the tree, which gives up their room. Another selection lays
+// none
+void skeletonview_properties_laid(const SkeletonviewCtx *args);
+// the properties of the selected path drawn, each lit while it is on
+void skeletonview_properties_draw(const SkeletonviewCtx *args);
+// A press on a property of the selected path turns it. WORK_PASSED for a press on another part
+unsigned int skeletonview_properties_press(const SkeletonviewCtx *args);
 // the box of the bones drawn over the viewport, while a drag holds it (skeletonview_bones.c)
 void skeletonview_bones_box_draw(const SkeletonviewCtx *args);
 // The parts of the floating Preview laid out in `laid_out`, each empty where the Preview is not open. It starts at the

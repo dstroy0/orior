@@ -76,6 +76,7 @@ void cli_skeleton_bones_cleared(const CliSkeletonEditorCfg *args)
 {
     (void)args;
     picks_emptied();
+    skeleton_editor_shape_cleared();
 }
 
 void cli_skeleton_bones_boxed(const CliSkeletonEditorCfg *args)

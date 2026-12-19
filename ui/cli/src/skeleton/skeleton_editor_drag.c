@@ -160,6 +160,10 @@ static void drag_line_written(const EachTextLengthCfg *args)
 
 int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
 {
+    if (skeleton_editor_vertices_held())
+    {
+        return skeleton_editor_vertices_dragged(args->key, args->x, args->y, args->keep);
+    }
     // a move that stays at the press writes nothing until the drag writes once
     const int still = !s_skeleton_drag.written && (args->x == s_skeleton_drag.x) && (args->y == s_skeleton_drag.y);
     if (!s_skeleton_drag.held || still)
@@ -221,6 +225,7 @@ void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args)
     s_skeleton_drag.chained = 0;
     s_skeleton_drag.written = 0;
     skeleton_editor_picks_released();
+    skeleton_editor_vertices_released();
     g_skeleton_editor.plot_hold = 0;
     g_skeleton_editor.sheet_hold = 0;
     g_skeleton_editor.preferences_held = 0;

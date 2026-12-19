@@ -6,7 +6,11 @@
 //
 // A path draws each of its cubic curves. A knot has three vertices: the handle before it, the knot, and the handle
 // after it. A curve goes from a knot through its handle after, and the handle before the next knot, to that knot. A
-// closed path adds the curve from the last knot to the first
+// closed path adds the curve from the last knot to the first.
+//
+// The selected outline draws a mark on each vertex, and a path draws a line from each knot to its handles. A knot has
+// a larger mark than a handle, and a selected vertex draws in the color of a selection. Closed and Constant Speed of
+// Spine stand at the foot of the tree while a path is the selection
 #include "skeletonview_internal.h"
 
 // the straight lines of each curve of a path, enough for a smooth curve at the zoom of the viewport
@@ -82,6 +86,49 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
     }
 }
 
+// the properties of a path under the tree, as Spine names them, in the order of CLI_SKELETON_SHAPE_*
+static const char *const s_property_words[GUI_SKELETONVIEW_PROPERTY_WORDS] = {"Closed", "Constant Speed"};
+
+// The mark of the vertex `vertex` of `places`, a square `half` pixels to each side of it, in the color `color`
+static void outlines_mark(const SkeletonviewCtx *args, const float *places, unsigned int vertex, int half, Color color)
+{
+    const SkeletonviewLaid *const laid = args->laid;
+    const int x = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = places[2u * vertex],
+                             .start = laid->box.x);
+    const int y = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = places[(2u * vertex) + 1u],
+                             .start = laid->box.y);
+    const Rect mark = {x - half, y - half, (2 * half) + 1, (2 * half) + 1};
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = mark, .other = laid->viewport),
+               .color = color);
+}
+
+// The vertices of the selected outline `outline`, with its places in `places`. A path draws the line from each knot
+// to its two handles first
+static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutline *outline, const float *places)
+{
+    const CliSkeletonEditorShown *const shown = args->shown;
+    const Color color = outlines_color(outline->color);
+    const Color picked = args->work->palette->signal;
+    const float *const own = places + (2u * outline->first);
+    const int path = outline->type == REDDO2D_ATTACHMENT_PATH;
+    for (unsigned int knot = 1u; path && ((knot + 1u) < outline->count); knot += 3u)
+    {
+        const float x = own[2u * knot];
+        const float y = own[(2u * knot) + 1u];
+        outlines_line(args, x, y, own[2u * (knot - 1u)], own[(2u * (knot - 1u)) + 1u], color);
+        outlines_line(args, x, y, own[2u * (knot + 1u)], own[(2u * (knot + 1u)) + 1u], color);
+    }
+    const int knot_half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
+    const int handle_half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 2);
+    for (unsigned int vertex = 0u; (vertex < outline->count) && (vertex < REDDO2D_EDIT_VERTICES); vertex += 1u)
+    {
+        const int lit = ((shown->vertex_picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
+        const int knot = !path || ((vertex % 3u) == 1u);
+        outlines_mark(args, own, vertex, knot ? knot_half : handle_half, lit ? picked : color);
+    }
+}
+
 void skeletonview_outlines_draw(const SkeletonviewCtx *args)
 {
     const CliSkeletonEditorShown *const shown = args->shown;
@@ -89,4 +136,68 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     {
         outlines_one(args, &shown->outlines[at], shown->outline_places);
     }
+    for (unsigned int at = 0u; (shown->vertex_picks != NULL) && (at < shown->outline_count); at += 1u)
+    {
+        const Reddo2dBakeOutline *const outline = &shown->outlines[at];
+        if ((outline->slot == shown->shape_slot) && (outline->attachment != REDDO2D_NONE))
+        {
+            outlines_vertices(args, outline, shown->outline_places);
+        }
+    }
+}
+
+void skeletonview_properties_laid(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    SkeletonviewLaid *const laid = args->laid_out;
+    const int path = (args->shown->shape_slot != REDDO2D_NONE) && (args->shown->shape_type == REDDO2D_ATTACHMENT_PATH);
+    const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
+    const int room = (path && (laid->tree.height > (2 * bar))) ? bar : 0;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GAP);
+    laid->tree.height -= room;
+    laid->properties_bar = (Rect){laid->tree.x, laid->tree.y + laid->tree.height, laid->tree.width, room};
+    int x = laid->tree.x + pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
+    {
+        const int width = (room != 0) ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                                   .text = s_property_words[at])
+                                      : 0;
+        laid->properties[at] = (Rect){x, laid->properties_bar.y + gap, width, (room != 0) ? (room - (2 * gap)) : 0};
+        x += width + gap;
+    }
+}
+
+void skeletonview_properties_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const SkeletonviewLaid *const laid = args->laid;
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid->properties_bar))
+    {
+        return;
+    }
+    const Rect bar = laid->properties_bar;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = bar, .color = work->palette->surface);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){bar.x, bar.y, bar.width, 1},
+               .color = work->palette->line);
+    const unsigned int on[GUI_SKELETONVIEW_PROPERTY_WORDS] = {args->shown->shape_closed, args->shown->shape_constant};
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
+    {
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->properties[at],
+                   .text = s_property_words[at], .lit = (unsigned long long)on[at]);
+    }
+}
+
+unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
+{
+    const unsigned int index = args->work->index;
+    if ((index < GUI_SKELETONVIEW_PROPERTIES) ||
+        (index >= (GUI_SKELETONVIEW_PROPERTIES + GUI_SKELETONVIEW_PROPERTY_WORDS)))
+    {
+        return WORK_PASSED;
+    }
+    return EMBED_CALL(cli_skeleton_vertices.keyed, CliSkeletonEditorCfg, .key = args->shown->key,
+                      .at = index - GUI_SKELETONVIEW_PROPERTIES)
+               ? WORK_EDITED
+               : WORK_TAKEN;
 }

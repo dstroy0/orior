@@ -5,6 +5,8 @@
 // the units of the pose, one unit to a pixel of the frame
 #include "skeletonview_internal.h"
 
+#include "../../../includes/window/input_event.h"
+
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
 
@@ -90,6 +92,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_preferences_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_preview_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
 void skeletonview_read(const SkeletonviewCtx *args)
@@ -156,7 +159,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[21] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[22] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {&laid.posing, 1u, GUI_SKELETONVIEW_POSING},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
@@ -176,7 +179,8 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.clipping, GUI_SKELETONVIEW_CLIP_WORDS, GUI_SKELETONVIEW_CLIPPING},
                    {&laid.current, 1u, GUI_SKELETONVIEW_CURRENT},
                    {laid.fields, CLI_SKELETON_FIELDS, GUI_SKELETONVIEW_FIELD},
-                   {laid.looping, GUI_SKELETONVIEW_LOOP_WORDS, GUI_SKELETONVIEW_LOOPING}};
+                   {laid.looping, GUI_SKELETONVIEW_LOOP_WORDS, GUI_SKELETONVIEW_LOOPING},
+                   {laid.properties, GUI_SKELETONVIEW_PROPERTY_WORDS, GUI_SKELETONVIEW_PROPERTIES}};
     // the count of the parts is the count of the table, a few dozen
     for (unsigned int part = 0u; part < (unsigned int)(sizeof(parts) / sizeof(parts[0])); part += 1u)
     {
@@ -293,6 +297,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return strip;
     }
+    const unsigned int property =
+        EMBED_CALL(skeletonview_properties_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (property != WORK_PASSED)
+    {
+        return property;
+    }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
             ? EMBED_CALL(skeletonview_graph_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
@@ -309,6 +319,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
             return WORK_TAKEN;
         }
         (void)EMBED_CALL(cli_skeleton_editor.animated, CliSkeletonEditorCfg, .at = row);
+        EMBED_CALL(cli_skeleton_vertices.shaped, CliSkeletonEditorCfg, .key = shown.key, .line = shown.tree[row].line);
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = shown.tree[row].line);
         return WORK_CURSOR;
     }
@@ -379,8 +390,11 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
         return sheet;
     }
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
+    // Alt of Spine moves a handle alone, and Shift keeps its angle
+    const unsigned int keep = (((args->mods & MOD_ALT) != 0u) ? REDDO2D_EDIT_ALONE : 0u) |
+                              (((args->mods & MOD_SHIFT) != 0u) ? REDDO2D_EDIT_ANGLE : 0u);
     return EMBED_CALL(cli_skeleton_editor.dragged, CliSkeletonEditorCfg, .key = shown.key, .x = place.x, .y = place.y,
-                      .grip = place.grip)
+                      .grip = place.grip, .keep = keep)
                ? WORK_EDITED
                : WORK_TAKEN;
 }

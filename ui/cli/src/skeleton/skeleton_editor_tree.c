@@ -70,6 +70,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                    .cap = REDDO2D_CHAIN_BYTES);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
+    skeleton_editor_shape_followed(skeleton);
 }
 
 static void tree_text_read(const EachTextLengthCfg *args)

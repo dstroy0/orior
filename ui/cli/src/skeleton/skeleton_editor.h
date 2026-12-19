@@ -39,6 +39,7 @@
 #ifndef CLI_SKELETON_EDITOR_H
 #define CLI_SKELETON_EDITOR_H
 #include "../../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../includes/reddo/reddo2d/state.h"
 #include "../../../../includes/reddo/reddo2d/tree.h"
 #include "../preview/preview.h"
@@ -341,8 +342,12 @@ typedef struct
 // The kept boxes of the Dopesheet follow, 4 numbers for each, and their count. A kept box holds the frame of its first
 // key, its first row, the frame of its last key, and the row after its last.
 //
-// The selection of the bones, its box and whether a drag holds the box come next. The outlines of the frame on show end
-// the record: their records, their count and their vertices, x and y of each (bake.h)
+// The selection of the bones, its box and whether a drag holds the box come next. The outlines of the frame on show
+// follow: their records, their count and their vertices, x and y of each (bake.h).
+//
+// The selected path, `boundingbox` or clip ends the record. Its `slot` comes first, REDDO2D_NONE for none, then the
+// type of its attachment. Then come whether a path closes, whether its speed is constant, and the bits of its selected
+// vertices
 typedef struct
 {
     const char *key;
@@ -421,6 +426,11 @@ typedef struct
     const Reddo2dBakeOutline *outlines;
     unsigned int outline_count;
     const float *outline_places;
+    unsigned int shape_slot;
+    unsigned int shape_type;
+    unsigned int shape_closed;
+    unsigned int shape_constant;
+    const unsigned long long *vertex_picks;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -572,6 +582,7 @@ struct CliSkeletonEditorCfg
     const char *name;
     const char *text;
     unsigned long long length;
+    unsigned int keep;
 };
 
 typedef struct
@@ -991,6 +1002,36 @@ EMBED_TABLE_STORAGE CliSkeletonBonesNs cli_skeleton_bones EMBED_UNUSED = {
     .cleared = cli_skeleton_bones_cleared,
     .boxed = cli_skeleton_bones_boxed,
     .swept = cli_skeleton_bones_swept,
+};
+
+// the keys of a path that Closed and Constant Speed of Spine turn
+#define CLI_SKELETON_SHAPE_CLOSED 0u
+#define CLI_SKELETON_SHAPE_CONSTANT 1u
+#define CLI_SKELETON_SHAPE_KEYS 2u
+
+// A press at `x`, `y` in the units of the pose on a vertex of an outline, inside `grip` of it. Where `at` is 0, only
+// the vertices of the selection count, and else those of each outline. The press selects the attachment and the
+// vertex, and with `adds` the vertex goes into the selection or out of it. In setup mode, a press without `adds`
+// begins a drag of the selected vertices. The answer is the line of the statement of the attachment from 1, or 0 for
+// no vertex (skeleton_editor_vertices.c)
+unsigned long long cli_skeleton_vertices_pressed(const CliSkeletonEditorCfg *args);
+// The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox` or a clip that its `slot` shows
+// becomes the selection, and a row of another kind ends the selection
+void cli_skeleton_vertices_shaped(const CliSkeletonEditorCfg *args);
+// The key `at` of CLI_SKELETON_SHAPE_* of the selected path turned in its statement. 1 where the text changed
+int cli_skeleton_vertices_keyed(const CliSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned long long (*pressed)(const CliSkeletonEditorCfg *args);
+    void (*shaped)(const CliSkeletonEditorCfg *args);
+    int (*keyed)(const CliSkeletonEditorCfg *args);
+} CliSkeletonVerticesNs;
+EMBED_TABLE_LAYOUT(CliSkeletonVerticesNs, pressed, shaped, keyed);
+EMBED_TABLE_STORAGE CliSkeletonVerticesNs cli_skeleton_vertices EMBED_UNUSED = {
+    .pressed = cli_skeleton_vertices_pressed,
+    .shaped = cli_skeleton_vertices_shaped,
+    .keyed = cli_skeleton_vertices_keyed,
 };
 
 // The floating Preview opened or closed. A close ends its pose bake, and the tracks keep their animations

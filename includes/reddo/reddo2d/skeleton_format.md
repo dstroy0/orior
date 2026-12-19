@@ -389,6 +389,20 @@ keeps its turn.
 With the Pose tool, a press in empty space ends the selection, and a drag there draws a box. At the release, the
 selection takes each bone whose origin lies in the box. With Ctrl, the box adds to the selection.
 
+A press on a vertex of a path, a `boundingbox` or a clip selects its attachment and the vertex. A press on the row of
+the attachment in the tree selects the attachment too. A vertex of the selected attachment takes a press before a
+bone, and a vertex of another attachment takes a press that finds no bone. The vertices of the selected attachment
+show as marks, and a path shows the line from each knot to its two handles. With Ctrl, a press puts a vertex into the
+selection or out of it. Space and Escape end the selection.
+
+In setup mode, a drag moves the selected vertices, and the block of the attachment takes its new lines of `vertices`
+(`edit.h`). A drag of a knot moves its handles with it. A drag of a handle turns the handle on the other side of the
+knot by the same angle. With Alt, the handle moves alone, and with Shift, it keeps its angle. A weighted vertex moves
+the place of the vertex on each of its bones. The writes of one drag undo as one step.
+
+While a path is the selection, Closed and Constant Speed of Spine stand at the foot of the tree. Each is lit while it
+is on, and a press turns its key in the statement of the path.
+
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups
 Skins, Constraints, Events and Animations follow, each with its records under it.

@@ -190,6 +190,11 @@ typedef struct
     int bone_boxing;
     int box_adds;
     float bone_box[4];
+    unsigned int shape;
+    unsigned int shape_type;
+    unsigned int shape_closed;
+    unsigned int shape_constant;
+    unsigned long long vertex_picks[REDDO2D_EDIT_VERTEX_WORDS];
 } SkeletonEditor;
 
 // the page of a frame that names the frame of the pose bake, past every page of a sheet
@@ -232,6 +237,18 @@ typedef struct
 int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor_tree.c)
 void skeleton_editor_tree_read(void);
+// The selected path, `boundingbox` or clip ended, with its vertices (skeleton_editor_vertices.c)
+void skeleton_editor_shape_cleared(void);
+// The selection followed in `skeleton`: the attachment that its `slot` shows. A `slot` that shows no path,
+// `boundingbox` or clip ends the selection
+void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton);
+// 1 while a press holds a drag of vertices
+int skeleton_editor_vertices_held(void);
+// The drag of vertices moved to `x`, `y` in the units of the pose, with the keys `keep` of edit.h. The block of the
+// attachment takes the new vertices. 1 where the text changed
+int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned int keep);
+// the drag of vertices ended
+void skeleton_editor_vertices_released(void);
 // The frame on show and its bones read from the store. In animate mode it is the frame of the active animation, and
 // else the frame of the setup pose. None where the sheet has no such frame (skeleton_editor.c)
 void skeleton_editor_frame_read(void);
