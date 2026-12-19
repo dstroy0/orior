@@ -15,8 +15,6 @@
 //
 // A drag of an edge of the box of the selected keys scales them in time from the other edge.
 //
-// A curve button gives each selected key its curve, as one step of undo.
-//
 // The cursor of the text names the record of the Graph. Thus each write puts the cursor back on the key that it was on,
 // or at its place against the body
 #include "skeleton_editor_internal.h"
@@ -332,52 +330,6 @@ void skeleton_editor_curve_cursor_kept(void)
                      .err_msg = &err_msg);
 }
 
-// The box moved to the frame `frame` and the value `value`. The selection is the selection at the start of the box,
-// and each key of a curve on show that the box holds
-static void curve_box_swept(float frame, float value)
-{
-    SkeletonEditor *const editor = &g_skeleton_editor;
-    editor->plot_box[2] = frame;
-    editor->plot_box[3] = value;
-    const float left = (editor->plot_box[0] < frame) ? editor->plot_box[0] : frame;
-    const float right = (editor->plot_box[0] < frame) ? frame : editor->plot_box[0];
-    const float foot = (editor->plot_box[1] < value) ? editor->plot_box[1] : value;
-    const float top = (editor->plot_box[1] < value) ? value : editor->plot_box[1];
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->selection, .src = editor->base,
-               .bytes = (size_t)editor->bases * sizeof(unsigned int));
-    editor->selections = editor->bases;
-    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
-    {
-        const CliSkeletonGraphRow *const curve = &editor->graph[row];
-        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
-        for (unsigned int at = 0u; shown && (at < curve->keys); at += 1u)
-        {
-            const CliSkeletonGraphKey *const key = &editor->graph_keys[curve->first_key + at];
-            const int inside = (left <= key->frame) && (key->frame <= right) && (foot <= key->value) &&
-                               (key->value <= top) && (editor->selections < CLI_SKELETON_EDITOR_SHEET_KEYS);
-            // a key inside adds its line, and the sort keeps each line once
-            editor->selection[editor->selections] = key->line;
-            editor->selections += (unsigned int)inside;
-        }
-    }
-    skeleton_editor_selection_sorted();
-}
-
-void cli_skeleton_graph_boxed(const CliSkeletonEditorCfg *args)
-{
-    SkeletonEditor *const editor = &g_skeleton_editor;
-    editor->selections = (args->adds != 0) ? editor->selections : 0u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->base, .src = editor->selection,
-               .bytes = (size_t)editor->selections * sizeof(unsigned int));
-    editor->bases = editor->selections;
-    editor->plot_boxing = 1;
-    editor->plot_box[0] = args->x;
-    editor->plot_box[1] = args->y;
-    editor->plot_box[2] = args->x;
-    editor->plot_box[3] = args->y;
-    skeleton_editor_selection_sorted();
-}
-
 // The take with each curve of the drag at its value of the press plus `rise`. Each key goes back to its bytes of the
 // press first, and the take to its length of the press. 1, or 0 where a new value has no room
 static int curve_values_put(SkeletonKeysTake *take, float rise)
@@ -478,7 +430,7 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
     CurveDrag *const drag = &s_curve_drag;
     if (g_skeleton_editor.plot_boxing)
     {
-        curve_box_swept(args->x, args->y);
+        skeleton_editor_plot_swept(args->x, args->y);
         return 0;
     }
     if (!drag->held)
@@ -515,45 +467,6 @@ int cli_skeleton_graph_moved(const CliSkeletonEditorCfg *args)
     drag->rise = written ? rise : drag->rise;
     drag->written = drag->written || written;
     return written;
-}
-
-int cli_skeleton_graph_curved(const CliSkeletonEditorCfg *args)
-{
-    s_curve_drag.held = 0;
-    if (!skeleton_editor_keys_taken())
-    {
-        return 0;
-    }
-    SkeletonKeysTake *const take = skeleton_editor_keys_take();
-    unsigned int curved = 0u;
-    for (unsigned int at = 0u; at < take->count; at += 1u)
-    {
-        // a selected key with a curve adds 1, and each other key 0
-        curved += (take->entries[at].selected != 0u) &&
-                  (unsigned int)EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = take->entries,
-                                           .entries_count = take->count, .entry = at, .curve = args->curve);
-    }
-    return (curved != 0u) && skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
-}
-
-int cli_skeleton_graph_shaped(const CliSkeletonEditorCfg *args)
-{
-    s_curve_drag.held = 0;
-    if (!skeleton_editor_keys_taken())
-    {
-        return 0;
-    }
-    SkeletonKeysTake *const take = skeleton_editor_keys_take();
-    unsigned int shaped = 0u;
-    for (unsigned int at = 0u; at < take->count; at += 1u)
-    {
-        // a selected key with a curve adds 1, and each other key 0
-        shaped += (take->entries[at].selected != 0u) && (take->entries[at].curves != 0u);
-    }
-    return (shaped != 0u) &&
-           EMBED_CALL(reddo2d_dopesheet.shaped, Reddo2dDopesheetCfg, .entries = take->entries,
-                      .entries_count = take->count, .preset = args->preset, .owner = g_skeleton_owner) &&
-           skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, VIEW_DRAG_NONE);
 }
 
 int skeleton_editor_curve_held(void)

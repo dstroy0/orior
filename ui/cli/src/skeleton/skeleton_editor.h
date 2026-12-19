@@ -130,7 +130,8 @@ typedef struct
 //
 // A curve then holds its timeline, its place among the curves of its key, and the count of those curves. The place of
 // its first point and the count of its points follow. Then come the place of its first key and the count of its keys.
-// Last come the name that it shows, and the whole name of its record, empty for the overview
+// Then come the name that it shows, and the whole name of its record, empty for the overview. The same curve in the
+// store of the Graph comes last: the place of its first point, and the count of its points, 0 for none
 typedef struct
 {
     unsigned int kind;
@@ -145,6 +146,8 @@ typedef struct
     unsigned int keys;
     char name[REDDO2D_CHAIN_BYTES];
     char record[REDDO2D_CHAIN_BYTES];
+    unsigned int stored_first;
+    unsigned int stored_points;
 } CliSkeletonGraphRow;
 
 // a point of a curve of the Graph: its frame and its value
@@ -208,7 +211,8 @@ typedef struct
 // The axes and the snapping of a drag of keys come last. `graph_axes` has a bit for each axis that a drag moves,
 // CLI_SKELETON_GRAPH_LEFT_RIGHT and CLI_SKELETON_GRAPH_UP_DOWN. Then comes whether Snapping is on. Last come whether
 // the drag snapped, and the value that it snapped to, for the white line of Spine. The handle mode of Spine ends the
-// record, 0 for Value and 1 for Shape (dopesheet.h)
+// record, 0 for Value and 1 for Shape (dopesheet.h). Last come the points of the curves in the store of the Graph,
+// and whether Store holds them
 typedef struct
 {
     const char *key;
@@ -251,6 +255,8 @@ typedef struct
     int plot_snapped;
     float plot_snap;
     unsigned int graph_shape;
+    const CliSkeletonGraphPoint *graph_stored;
+    int graph_storing;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -469,6 +475,13 @@ void cli_skeleton_graph_snapping_turned(const CliSkeletonEditorCfg *args);
 // The handle mode of Spine set to `at`, 0 for Value and 1 for Shape. A move and a scale of keys keep the handles of
 // each key by it. Another number changes nothing
 void cli_skeleton_graph_handle_moded(const CliSkeletonEditorCfg *args);
+// Store of Spine: the body of the active animation and each of its curves kept. The Graph draws the kept curves
+// behind the curves on show. Where the store holds, Store lets it go. 1, or 0 where no animation is active
+int cli_skeleton_graph_stored(const CliSkeletonEditorCfg *args);
+// Swap of Spine: the body in the store put in place of the body of the active animation, as one step of undo. The
+// store keeps the body that it replaced. 1 where the text changed, and 0 where the store holds no body of the active
+// animation
+int cli_skeleton_graph_swapped(const CliSkeletonEditorCfg *args);
 // The plot zoomed by `rows` turns of the wheel round the frame `x` and the value `y`, both axes by the same amount. A
 // turn down zooms out
 void cli_skeleton_graph_zoomed(const CliSkeletonEditorCfg *args);
@@ -524,6 +537,8 @@ typedef struct
     void (*axis_turned)(const CliSkeletonEditorCfg *args);
     void (*snapping_turned)(const CliSkeletonEditorCfg *args);
     void (*handle_moded)(const CliSkeletonEditorCfg *args);
+    int (*stored)(const CliSkeletonEditorCfg *args);
+    int (*swapped)(const CliSkeletonEditorCfg *args);
     void (*zoomed)(const CliSkeletonEditorCfg *args);
     void (*scrolled)(const CliSkeletonEditorCfg *args);
     void (*held)(const CliSkeletonEditorCfg *args);
@@ -539,8 +554,8 @@ typedef struct
     int (*shaped)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
 EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, axis_turned, snapping_turned, handle_moded,
-                   zoomed, scrolled, held, panned, stretched, keyed, grabbed, boxed, moved, handled, edged, curved,
-                   shaped);
+                   stored, swapped, zoomed, scrolled, held, panned, stretched, keyed, grabbed, boxed, moved, handled,
+                   edged, curved, shaped);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
@@ -549,6 +564,8 @@ EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .axis_turned = cli_skeleton_graph_axis_turned,
     .snapping_turned = cli_skeleton_graph_snapping_turned,
     .handle_moded = cli_skeleton_graph_handle_moded,
+    .stored = cli_skeleton_graph_stored,
+    .swapped = cli_skeleton_graph_swapped,
     .zoomed = cli_skeleton_graph_zoomed,
     .scrolled = cli_skeleton_graph_scrolled,
     .held = cli_skeleton_graph_held,

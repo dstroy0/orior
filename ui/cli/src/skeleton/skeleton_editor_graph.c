@@ -149,8 +149,8 @@ void skeleton_editor_graph_selected(void)
 }
 
 // The curve `value` of the row of a timeline `sheet` put as a row of the Graph, with its keys and its points at the
-// frames of `skeleton`. The curves go first into `keys` and `points`, cells of the room of the editor. A full table
-// keeps the rows, the keys and the points that fit
+// frames of `skeleton`. The curves go first into `keys` and `points`, cells of the room of the editor. The row goes
+// into the tables of `out`. A full table keeps the rows, the keys and the points that fit
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
@@ -160,14 +160,15 @@ typedef struct
     const char *record;
     Reddo2dGraphKey *keys;
     Reddo2dGraphPoint *points;
+    const SkeletonGraphOut *out;
 } GraphCurve;
 
 static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigned int curves)
 {
-    SkeletonEditor *const editor = &g_skeleton_editor;
+    const SkeletonGraphOut *const out = curve->out;
     const Reddo2dDopesheetRow *const sheet = curve->sheet;
-    const unsigned int room = CLI_SKELETON_GRAPH_KEYS - editor->graph_key_count;
-    if ((editor->graph_rows >= CLI_SKELETON_GRAPH_ROWS) || (sheet->keys > room))
+    const unsigned int room = CLI_SKELETON_GRAPH_KEYS - *out->key_count;
+    if ((*out->rows_count >= CLI_SKELETON_GRAPH_ROWS) || (sheet->keys > room))
     {
         return;
     }
@@ -176,20 +177,10 @@ static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigne
     (void)EMBED_CALL(reddo2d_graph.traced, Reddo2dGraphCfg, .skeleton_read = curve->skeleton,
                      .keys_read = &curve->sheet_keys[sheet->first], .count = sheet->keys, .value = value,
                      .keys_out = curve->keys, .points_out = curve->points,
-                     .points_room = CLI_SKELETON_GRAPH_POINTS - editor->graph_point_count, .points_count_out = &points);
-    CliSkeletonGraphRow *const row = &editor->graph[editor->graph_rows];
-    *row = (CliSkeletonGraphRow){REDDO2D_DOPESHEET_TIMELINE,
-                                 0u,
-                                 first->line,
-                                 sheet->timeline,
-                                 value,
-                                 curves,
-                                 editor->graph_point_count,
-                                 points,
-                                 editor->graph_key_count,
-                                 sheet->keys,
-                                 "",
-                                 ""};
+                     .points_room = CLI_SKELETON_GRAPH_POINTS - *out->point_count, .points_count_out = &points);
+    CliSkeletonGraphRow *const row = &out->rows[*out->rows_count];
+    *row = (CliSkeletonGraphRow){REDDO2D_DOPESHEET_TIMELINE, 0u,     first->line,     sheet->timeline, value, curves,
+                                 *out->point_count,          points, *out->key_count, sheet->keys,     "",    ""};
     VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
     (void)mmgr_line_put(&name, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = sheet->timeline));
     const char *const part = EMBED_CALL(reddo2d_graph.name, Reddo2dGraphCfg, .skeleton_read = curve->skeleton,
@@ -204,13 +195,13 @@ static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigne
     const float fps = (float)curve->skeleton->fps;
     for (unsigned int at = 0u; at < points; at += 1u)
     {
-        editor->graph_points[editor->graph_point_count + at] =
+        out->points[*out->point_count + at] =
             (CliSkeletonGraphPoint){(float)curve->points[at].time * fps, curve->points[at].value};
     }
     for (unsigned int at = 0u; at < sheet->keys; at += 1u)
     {
         const Reddo2dGraphKey *const key = &curve->keys[at];
-        editor->graph_keys[editor->graph_key_count + at] =
+        out->keys[*out->key_count + at] =
             (CliSkeletonGraphKey){(float)key->time * fps,
                                   key->value,
                                   key->line,
@@ -221,20 +212,20 @@ static void graph_curve_put(const GraphCurve *curve, unsigned int value, unsigne
                                   key->automatic,
                                   key->separate};
     }
-    editor->graph_point_count += points;
-    editor->graph_key_count += sheet->keys;
-    editor->graph_rows += 1u;
+    *out->point_count += points;
+    *out->key_count += sheet->keys;
+    *out->rows_count += 1u;
 }
 
 // A row of the overview or of a record put as a row of the Graph, where the room holds it
-static void graph_row_put(const Reddo2dSkeleton *skeleton, unsigned int animation, const Reddo2dDopesheetRow *sheet)
+static void graph_row_put(const Reddo2dSkeleton *skeleton, unsigned int animation, const Reddo2dDopesheetRow *sheet,
+                          const SkeletonGraphOut *out)
 {
-    SkeletonEditor *const editor = &g_skeleton_editor;
-    if (editor->graph_rows >= CLI_SKELETON_GRAPH_ROWS)
+    if (*out->rows_count >= CLI_SKELETON_GRAPH_ROWS)
     {
         return;
     }
-    CliSkeletonGraphRow *const row = &editor->graph[editor->graph_rows];
+    CliSkeletonGraphRow *const row = &out->rows[*out->rows_count];
     *row = (CliSkeletonGraphRow){sheet->kind, 0u, sheet->line, REDDO2D_NONE, 0u, 0u, 0u, 0u, 0u, 0u, "", ""};
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
                .src = EMBED_CALL(reddo2d_dopesheet.name, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
@@ -244,7 +235,7 @@ static void graph_row_put(const Reddo2dSkeleton *skeleton, unsigned int animatio
                .src =
                    EMBED_CALL(reddo2d_dopesheet.record, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .row = sheet),
                .cap = REDDO2D_CHAIN_BYTES);
-    editor->graph_rows += 1u;
+    *out->rows_count += 1u;
 }
 
 // Each row of the Dopesheet of an expanded record put into the Graph: the overview, each expanded record, and each
@@ -259,7 +250,7 @@ static unsigned int graph_rows_put(const GraphCurve *curve, const Reddo2dDopeshe
         expanded = (sheet->kind == REDDO2D_DOPESHEET_RECORD) ? (sheet->expanded != 0u) : expanded;
         if ((sheet->kind == REDDO2D_DOPESHEET_OVERVIEW) || ((sheet->kind == REDDO2D_DOPESHEET_RECORD) && expanded))
         {
-            graph_row_put(curve->skeleton, curve->animation, sheet);
+            graph_row_put(curve->skeleton, curve->animation, sheet, curve->out);
             // a row of a record adds 1, and the overview adds 0
             records += (unsigned int)(sheet->kind == REDDO2D_DOPESHEET_RECORD);
             continue;
@@ -278,7 +269,8 @@ static unsigned int graph_rows_put(const GraphCurve *curve, const Reddo2dDopeshe
             curve->sheet_keys,
             EMBED_CALL(reddo2d_dopesheet.record, Reddo2dDopesheetCfg, .skeleton_read = curve->skeleton, .row = sheet),
             curve->keys,
-            curve->points};
+            curve->points,
+            curve->out};
         for (unsigned int value = 0u; value < curves; value += 1u)
         {
             graph_curve_put(&put, value, curves);
@@ -287,10 +279,10 @@ static unsigned int graph_rows_put(const GraphCurve *curve, const Reddo2dDopeshe
     return records;
 }
 
-// The rows of the Dopesheet with the records of `places` expanded, put into the Graph through temporary cells at the
-// bounds of the editor. The answer is the count of the records, and 0 where a cell is not there
+// The rows of the Dopesheet with the records of `places` expanded, put into the tables of `out`. Temporary cells at
+// the bounds of the editor hold them first. The answer is the count of the records, and 0 where a cell is not there
 static unsigned int graph_curves_made(const Reddo2dSkeleton *skeleton, unsigned int animation,
-                                      const unsigned int *places, unsigned int expansions)
+                                      const unsigned int *places, unsigned int expansions, const SkeletonGraphOut *out)
 {
     Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
         (size_t)CLI_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
@@ -310,7 +302,7 @@ static unsigned int graph_curves_made(const Reddo2dSkeleton *skeleton, unsigned 
                          .rows_room = CLI_SKELETON_EDITOR_SHEET_ROWS, .keys_out = sheet_keys,
                          .keys_room = CLI_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
                          .keys_count_out = &keys_count, .owner = g_skeleton_owner);
-        const GraphCurve curve = {skeleton, animation, NULL, sheet_keys, "", keys, points};
+        const GraphCurve curve = {skeleton, animation, NULL, sheet_keys, "", keys, points, out};
         records = graph_rows_put(&curve, rows, rows_count);
     }
     void *const cells[4] = {points, keys, sheet_keys, rows};
@@ -346,7 +338,11 @@ void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
         places[at] = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, at);
     }
     places[0] = (target != REDDO2D_NONE) ? target : places[0];
-    const unsigned int records = graph_curves_made(skeleton, animation, places, (target != REDDO2D_NONE) ? 1u : bones);
+    const SkeletonGraphOut out = {editor->graph,        &editor->graph_rows,
+                                  editor->graph_keys,   &editor->graph_key_count,
+                                  editor->graph_points, &editor->graph_point_count};
+    const unsigned int records =
+        graph_curves_made(skeleton, animation, places, (target != REDDO2D_NONE) ? 1u : bones, &out);
     const Reddo2dDopesheetRow lit = {REDDO2D_DOPESHEET_RECORD, target, REDDO2D_NONE, 0u, 0u, 0u, 0u};
     const char *const record = (target != REDDO2D_NONE) ? EMBED_CALL(reddo2d_dopesheet.record, Reddo2dDopesheetCfg,
                                                                      .skeleton_read = skeleton, .row = &lit)
@@ -363,12 +359,37 @@ void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     }
     skeleton_editor_graph_dots_read();
     skeleton_editor_graph_selected();
+    skeleton_editor_store_matched();
     editor->graph_first = (editor->graph_first < editor->graph_rows) ? editor->graph_first : 0u;
     // the plot stays under the pointer while a drag of keys holds it
     if (!skeleton_editor_curve_held() && (editor->graph_auto || changed || (editor->plot[2] <= 0.0f)))
     {
         skeleton_editor_graph_fitted(0);
     }
+}
+
+void skeleton_editor_graph_traced(const Reddo2dSkeleton *skeleton, unsigned int animation, const SkeletonGraphOut *out)
+{
+    *out->rows_count = 0u;
+    *out->key_count = 0u;
+    *out->point_count = 0u;
+    // the places of the bones, the slots and the constraints, in the order of their kind and index, and so sorted
+    static unsigned int s_places[REDDO2D_BONES + REDDO2D_SLOTS + REDDO2D_CONSTRAINTS];
+    const unsigned int kinds[3] = {REDDO2D_SKELETON_BONE, REDDO2D_SKELETON_SLOT, REDDO2D_SKELETON_CONSTRAINT};
+    const unsigned int counts[3] = {(skeleton->count.bones < REDDO2D_BONES) ? skeleton->count.bones : REDDO2D_BONES,
+                                    (skeleton->count.slots < REDDO2D_SLOTS) ? skeleton->count.slots : REDDO2D_SLOTS,
+                                    (skeleton->count.constraints < REDDO2D_CONSTRAINTS) ? skeleton->count.constraints
+                                                                                        : REDDO2D_CONSTRAINTS};
+    unsigned int places = 0u;
+    for (unsigned int kind = 0u; kind < 3u; kind += 1u)
+    {
+        for (unsigned int at = 0u; at < counts[kind]; at += 1u)
+        {
+            s_places[places] = REDDO2D_SKELETON_PLACE(kinds[kind], at);
+            places += 1u;
+        }
+    }
+    (void)graph_curves_made(skeleton, animation, s_places, places, out);
 }
 
 static void graph_used(const Reddo2dSkeleton *skeleton, void *context)

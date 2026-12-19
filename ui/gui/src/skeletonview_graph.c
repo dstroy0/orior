@@ -301,6 +301,15 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
     const CliSkeletonEditorShown *const shown = args->shown;
     const CliSkeletonGraphRow *const row = &shown->graph[args->at];
     const Color color = EMBED_CALL(graph_color, SkeletonviewCtx, .work = work, .at = row->value, .length = row->curves);
+    // the curve in the store stands dim behind the curve on show
+    const SkeletonviewCtx dim = {.work = work, .shown = shown, .laid = args->laid, .color = palette->text_3};
+    for (unsigned int at = 1u; shown->graph_storing && (at < row->stored_points); at += 1u)
+    {
+        const CliSkeletonGraphPoint *const point = &shown->graph_stored[row->stored_first + at];
+        const float from[2] = {point[-1].frame, point[-1].value};
+        const float to[2] = {point->frame, point->value};
+        graph_line_draw(&dim, from, to);
+    }
     const SkeletonviewCtx drawn = {.work = work, .shown = shown, .laid = args->laid, .color = color};
     for (unsigned int at = 1u; at < row->points; at += 1u)
     {

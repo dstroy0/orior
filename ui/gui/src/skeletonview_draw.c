@@ -259,6 +259,13 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->handling[at],
                    .text = gui_skeletonview_handle_words[at], .lit = (unsigned long long)(at == shown->graph_shape));
     }
+    for (unsigned int at = 0u; plotted && (at < GUI_SKELETONVIEW_STORE_WORDS); at += 1u)
+    {
+        // Store is lit, 1 or 0, while the store holds, and Swap is a press that never lights
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->storing[at],
+                   .text = gui_skeletonview_store_words[at],
+                   .lit = (unsigned long long)((at == 0u) && shown->graph_storing));
+    }
     if (shown->span->frames == 0u)
     {
         return;

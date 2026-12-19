@@ -21,13 +21,6 @@ const char *const gui_skeletonview_icons[GUI_SKELETONVIEW_CONTROLS] = {"first", 
 // the words of the tabs of the foot, and the words of the Graph, as Spine names them
 const char *const gui_skeletonview_tabs[GUI_SKELETONVIEW_TABS] = {"Dopesheet", "Graph"};
 const char *const gui_skeletonview_plot_words[GUI_SKELETONVIEW_PLOT_WORDS] = {"Frame", "Auto"};
-// the curve buttons of the Graph, as Spine names its curves, in the order of REDDO2D_CURVE_*
-const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WORDS] = {"Linear", "Stepped", "Bezier"};
-// the preset buttons of the Graph, as Spine names them, in the order of REDDO2D_DOPESHEET_AUTOMATIC and on
-const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS] = {"Value", "Shape"};
-const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS] = {"Left/right", "Up/down", "Snapping"};
-const char *const gui_skeletonview_preset_words[GUI_SKELETONVIEW_PRESET_WORDS] = {"Automatic", "Separate", "Flat",
-                                                                                  "Bounce",    "Ease out", "Ease in"};
 
 // The box of the frame in the viewport, at the largest whole zoom that fits and GUI_SKELETONVIEW_ZOOM at most. A frame
 // larger than the viewport shrinks to fit it
@@ -55,21 +48,6 @@ EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
     const int width = (int)((float)head->width * laid->units);
     const int height = (int)((float)head->height * laid->units);
     laid->box = (Rect){room.x + ((room.width - width) / 2), room.y + ((room.height - height) / 2), width, height};
-}
-
-// the width of the word `text` with its padding at each side
-EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
-    const float wide =
-        (work->glyphs != NULL)
-            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
-                         .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = args->text,
-                         .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text))
-            : 0.0f;
-    // a word's width is a few dozen pixels, far inside an int
-    return (int)arith_ceil_f32(wide) + (2 * pad);
 }
 
 // The words of the toolbar and of the mode switch laid out in a row. In animate mode a square key button follows each
@@ -139,47 +117,6 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
         x -= width;
         laid->plotting[at - 1u] = (Rect){x, laid->sheet.y + gap, width, graph ? side : 0};
     }
-    // the curve buttons stand in the strip at the foot of the Graph, from its left
-    const int footed = laid->foot.height >= bar;
-    x = laid->foot.x + pad;
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CURVE_WORDS; at += 1u)
-    {
-        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                              .text = gui_skeletonview_curve_words[at])
-                                 : 0;
-        laid->curving[at] = (Rect){x, laid->foot.y + gap, width, footed ? high : 0};
-        x += width;
-    }
-    // the preset buttons follow the curve buttons, after a gap
-    x += 2 * pad;
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_PRESET_WORDS; at += 1u)
-    {
-        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                              .text = gui_skeletonview_preset_words[at])
-                                 : 0;
-        laid->shaping[at] = (Rect){x, laid->foot.y + gap, width, footed ? high : 0};
-        x += width;
-    }
-    // the axes buttons and Snapping follow the preset buttons, after a gap
-    x += 2 * pad;
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_SNAP_WORDS; at += 1u)
-    {
-        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                              .text = gui_skeletonview_snap_words[at])
-                                 : 0;
-        laid->snapping[at] = (Rect){x, laid->foot.y + gap, width, footed ? high : 0};
-        x += width;
-    }
-    // the handle modes follow Snapping, after a gap
-    x += 2 * pad;
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_HANDLE_WORDS; at += 1u)
-    {
-        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                              .text = gui_skeletonview_handle_words[at])
-                                 : 0;
-        laid->handling[at] = (Rect){x, laid->foot.y + gap, width, footed ? high : 0};
-        x += width;
-    }
 }
 
 // The view laid out from the rectangle of the work, the zoom and what the model shows. The tree takes the right, the
@@ -208,6 +145,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     laid->viewport = (Rect){rect.x, rect.y, left, rect.height - sheet - bar};
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_strip_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
@@ -237,7 +175,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[11] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[12] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -247,8 +185,9 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.curving, GUI_SKELETONVIEW_CURVE_WORDS, GUI_SKELETONVIEW_CURVING},
                    {laid.shaping, GUI_SKELETONVIEW_PRESET_WORDS, GUI_SKELETONVIEW_SHAPING},
                    {laid.snapping, GUI_SKELETONVIEW_SNAP_WORDS, GUI_SKELETONVIEW_SNAPPING},
-                   {laid.handling, GUI_SKELETONVIEW_HANDLE_WORDS, GUI_SKELETONVIEW_HANDLING}};
-    for (unsigned int part = 0u; part < 11u; part += 1u)
+                   {laid.handling, GUI_SKELETONVIEW_HANDLE_WORDS, GUI_SKELETONVIEW_HANDLING},
+                   {laid.storing, GUI_SKELETONVIEW_STORE_WORDS, GUI_SKELETONVIEW_STORING}};
+    for (unsigned int part = 0u; part < 12u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -357,39 +296,10 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         EMBED_CALL(cli_skeleton_graph.automatic, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
-    if ((args->index >= GUI_SKELETONVIEW_CURVING) &&
-        (args->index < GUI_SKELETONVIEW_CURVING + GUI_SKELETONVIEW_CURVE_WORDS))
+    const unsigned int strip = EMBED_CALL(skeletonview_strip_press, SkeletonviewCtx, .work = args);
+    if (strip != WORK_PASSED)
     {
-        return EMBED_CALL(cli_skeleton_graph.curved, CliSkeletonEditorCfg,
-                          .curve = args->index - GUI_SKELETONVIEW_CURVING)
-                   ? WORK_EDITED
-                   : WORK_TAKEN;
-    }
-    if ((args->index >= GUI_SKELETONVIEW_SHAPING) &&
-        (args->index < GUI_SKELETONVIEW_SHAPING + GUI_SKELETONVIEW_PRESET_WORDS))
-    {
-        return EMBED_CALL(cli_skeleton_graph.shaped, CliSkeletonEditorCfg,
-                          .preset = args->index - GUI_SKELETONVIEW_SHAPING)
-                   ? WORK_EDITED
-                   : WORK_TAKEN;
-    }
-    if ((args->index >= GUI_SKELETONVIEW_SNAPPING) &&
-        (args->index < GUI_SKELETONVIEW_SNAPPING + GUI_SKELETONVIEW_SNAP_WORDS - 1u))
-    {
-        EMBED_CALL(cli_skeleton_graph.axis_turned, CliSkeletonEditorCfg, .at = args->index - GUI_SKELETONVIEW_SNAPPING);
-        return WORK_TAKEN;
-    }
-    if ((args->index >= GUI_SKELETONVIEW_HANDLING) &&
-        (args->index < GUI_SKELETONVIEW_HANDLING + GUI_SKELETONVIEW_HANDLE_WORDS))
-    {
-        EMBED_CALL(cli_skeleton_graph.handle_moded, CliSkeletonEditorCfg,
-                   .at = args->index - GUI_SKELETONVIEW_HANDLING);
-        return WORK_TAKEN;
-    }
-    if (args->index == GUI_SKELETONVIEW_SNAPPING + GUI_SKELETONVIEW_SNAP_WORDS - 1u)
-    {
-        EMBED_CALL(cli_skeleton_graph.snapping_turned, CliSkeletonEditorCfg, .key = NULL);
-        return WORK_TAKEN;
+        return strip;
     }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)

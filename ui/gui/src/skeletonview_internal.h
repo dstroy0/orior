@@ -45,6 +45,7 @@ extern const char *const gui_skeletonview_curve_words[GUI_SKELETONVIEW_CURVE_WOR
 extern const char *const gui_skeletonview_preset_words[GUI_SKELETONVIEW_PRESET_WORDS];
 extern const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS];
 extern const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS];
+extern const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -89,6 +90,7 @@ typedef struct
     Rect shaping[GUI_SKELETONVIEW_PRESET_WORDS];
     Rect snapping[GUI_SKELETONVIEW_SNAP_WORDS];
     Rect handling[GUI_SKELETONVIEW_HANDLE_WORDS];
+    Rect storing[GUI_SKELETONVIEW_STORE_WORDS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -157,6 +159,21 @@ EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
         .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect));
 }
 
+// the width of the word `text` with its padding at each side
+EMBED_INLINE int skeletonview_word_width(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    const float wide =
+        (work->glyphs != NULL)
+            ? EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = FACE_HEAD,
+                         .size = EMBED_CALL(skeletonview_size, SkeletonviewCtx, .work = work), .text = args->text,
+                         .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = args->text))
+            : 0.0f;
+    // a word's width is a few dozen pixels, far inside an int
+    return (int)arith_ceil_f32(wide) + (2 * pad);
+}
+
 // the most pixels from the plot of the Graph that a place goes before it stops, far inside an int
 #define SKELETONVIEW_PLOT_FAR 100000.0f
 
@@ -199,6 +216,13 @@ EMBED_INLINE SkeletonviewPlotPlace skeletonview_plot_place(const SkeletonviewCtx
     return (SkeletonviewPlotPlace){box[0] + (((float)(args->x - plot.x) / across) * box[2]),
                                    box[1] + (((float)(plot.y + plot.height - args->y) / down) * box[3])};
 }
+
+// The buttons of the strip at the foot of the Graph laid out in `laid_out`, from the left of the strip. Each is empty
+// where the strip is not on show (skeletonview_buttons.c)
+void skeletonview_strip_laid(const SkeletonviewCtx *args);
+// The press of `work` on a button of the strip of the Graph given to the editor. A press on another part gives
+// WORK_PASSED (skeletonview_buttons.c)
+unsigned int skeletonview_strip_press(const SkeletonviewCtx *args);
 
 // what the model shows into `shown_out`, and the view laid out from it (skeletonview.c)
 void skeletonview_read(const SkeletonviewCtx *args);

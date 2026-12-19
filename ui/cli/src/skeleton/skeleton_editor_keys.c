@@ -250,18 +250,23 @@ static void keys_text_taken(const EachTextLengthCfg *args)
         .text = args->text, .length = args->length, .use = keys_body_taken, .context = (void *)args});
 }
 
-int skeleton_editor_keys_taken(void)
+int skeleton_editor_keys_whole_taken(void)
 {
-    SkeletonEditor *const editor = &g_skeleton_editor;
     s_keys_take.count = 0u;
     s_keys_take.fps = 0.0;
-    if ((editor->selections == 0u) || (editor->span.frames == 0u))
+    if (g_skeleton_editor.span.frames == 0u)
     {
         return 0;
     }
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = keys_text_taken,
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = g_skeleton_editor.key, .each = keys_text_taken,
                      .context = NULL);
-    return (s_keys_take.count != 0u) && (s_keys_take.fps > 0.0);
+    return s_keys_take.fps > 0.0;
+}
+
+int skeleton_editor_keys_taken(void)
+{
+    s_keys_take.count = 0u;
+    return (g_skeleton_editor.selections != 0u) && skeleton_editor_keys_whole_taken() && (s_keys_take.count != 0u);
 }
 
 // The keys of the take written by `write`: the selected keys `shift` seconds on, or scaled by `factor` from the time

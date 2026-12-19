@@ -237,3 +237,47 @@ int cli_skeleton_graph_stretched(const CliSkeletonEditorCfg *args)
     }
     return editor->plot_hold;
 }
+
+void skeleton_editor_plot_swept(float frame, float value)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    editor->plot_box[2] = frame;
+    editor->plot_box[3] = value;
+    const float left = (editor->plot_box[0] < frame) ? editor->plot_box[0] : frame;
+    const float right = (editor->plot_box[0] < frame) ? frame : editor->plot_box[0];
+    const float foot = (editor->plot_box[1] < value) ? editor->plot_box[1] : value;
+    const float top = (editor->plot_box[1] < value) ? value : editor->plot_box[1];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->selection, .src = editor->base,
+               .bytes = (size_t)editor->bases * sizeof(unsigned int));
+    editor->selections = editor->bases;
+    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
+    {
+        const CliSkeletonGraphRow *const curve = &editor->graph[row];
+        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
+        for (unsigned int at = 0u; shown && (at < curve->keys); at += 1u)
+        {
+            const CliSkeletonGraphKey *const key = &editor->graph_keys[curve->first_key + at];
+            const int inside = (left <= key->frame) && (key->frame <= right) && (foot <= key->value) &&
+                               (key->value <= top) && (editor->selections < CLI_SKELETON_EDITOR_SHEET_KEYS);
+            // a key inside adds its line, and the sort keeps each line once
+            editor->selection[editor->selections] = key->line;
+            editor->selections += (unsigned int)inside;
+        }
+    }
+    skeleton_editor_selection_sorted();
+}
+
+void cli_skeleton_graph_boxed(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    editor->selections = (args->adds != 0) ? editor->selections : 0u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->base, .src = editor->selection,
+               .bytes = (size_t)editor->selections * sizeof(unsigned int));
+    editor->bases = editor->selections;
+    editor->plot_boxing = 1;
+    editor->plot_box[0] = args->x;
+    editor->plot_box[1] = args->y;
+    editor->plot_box[2] = args->x;
+    editor->plot_box[3] = args->y;
+    skeleton_editor_selection_sorted();
+}

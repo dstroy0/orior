@@ -435,6 +435,10 @@ handles of its bezier. Value is the mode at the open. With Value, each handle ke
 across with the step. With Shape, each handle keeps its seconds from its key, inside the new step, and the key takes a
 bezier of its own.
 
+Store of the Graph keeps the body of the active animation and each of its curves. The Graph draws each kept curve
+dim behind the same curve on show, and a second Store lets the store go. Swap puts the kept body in place of the body
+in the text, as one step of undo. The store then keeps the body that Swap replaced.
+
 The two handles of a key stay in one line, as Spine links them. A drag of one handle turns the other handle of the same
 key with it, and the other handle keeps its place in its step. A key that is `separate` leaves its other handle where
 it is. Alt at the press on a handle makes its key `separate` first.

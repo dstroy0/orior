@@ -213,7 +213,9 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .graph_snapping = !editor->graph_snap_off,
         .plot_snapped = editor->plot_snapped,
         .plot_snap = editor->plot_snap,
-        .graph_shape = editor->graph_shape};
+        .graph_shape = editor->graph_shape,
+        .graph_stored = skeleton_editor_store_points(),
+        .graph_storing = skeleton_editor_store_held()};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

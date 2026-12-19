@@ -202,12 +202,39 @@ typedef struct
     int copies;
 } SkeletonKeysTake;
 
+// The tables that a trace of the Graph fills: its rows, its keys and its points, each with its count
+typedef struct
+{
+    CliSkeletonGraphRow *rows;
+    unsigned int *rows_count;
+    CliSkeletonGraphKey *keys;
+    unsigned int *key_count;
+    CliSkeletonGraphPoint *points;
+    unsigned int *point_count;
+} SkeletonGraphOut;
+
+// Each curve of each bone, slot and constraint of the animation `animation` of `skeleton` traced into `out`, as the
+// Graph traces its curves. A full table keeps what fits (skeleton_editor_graph.c)
+void skeleton_editor_graph_traced(const Reddo2dSkeleton *skeleton, unsigned int animation, const SkeletonGraphOut *out);
+// Each row of a curve of the Graph given the points of the same curve in the store: their place and their count.
+// A store of another animation gives none (skeleton_editor_buttons.c)
+void skeleton_editor_store_matched(void);
+// the points of the curves in the store, and whether the store holds (skeleton_editor_buttons.c)
+const CliSkeletonGraphPoint *skeleton_editor_store_points(void);
+int skeleton_editor_store_held(void);
+// The box of the plot moved to the frame `frame` and the value `value`. The selection is the selection at the start
+// of the box, and each key of a curve on show that the box holds (skeleton_editor_plot.c)
+void skeleton_editor_plot_swept(float frame, float value);
+
 // the one take of the key edits (skeleton_editor_keys.c)
 SkeletonKeysTake *skeleton_editor_keys_take(void);
 // The take of the body of the active animation from the text of the view on show. Each key with a line of the
 // selection stands selected in the take. 1, or 0 where the selection is empty or the text does not read
 // (skeleton_editor_keys.c)
 int skeleton_editor_keys_taken(void);
+// The take of the whole body of the active animation, with each key as the selection holds it. 1, or 0 where no
+// animation is active or the text does not read (skeleton_editor_keys.c)
+int skeleton_editor_keys_whole_taken(void);
 // The keys of the take written by `write` with the selected keys `shift` seconds on, over the body in the text. `drag`
 // is the step of undo of the replace. 1 where the text changed. Then the selection holds the new lines of the selected
 // keys, and the Dopesheet and the Graph read again (skeleton_editor_keys.c)

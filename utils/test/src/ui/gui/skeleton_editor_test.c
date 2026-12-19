@@ -900,6 +900,50 @@ static void handle_mode_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// Store and Swap, each found under its place in the strip. Store keeps the curve of rotate. A drag of the first key
+// follows. Swap puts the kept body back and keeps the body of the drag, and a second Swap gives it back.
+//
+// Three undos take back the two swaps and the drag. A second Store lets the store go. The last key is the selection
+// at the end
+static void store_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, Rect plot)
+{
+    const int strip_y = plot.y + plot.height + (GUI_SKELETONVIEW_BAR / 2);
+    unsigned int found = 0u;
+    for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
+    {
+        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = x, .y = strip_y);
+        const unsigned int button = index - GUI_SKELETONVIEW_STORING;
+        // each button found sets its bit
+        found |= (button < GUI_SKELETONVIEW_STORE_WORDS) ? (1u << button) : 0u;
+    }
+    cli_check((found == 3u) && !shown_read().graph_storing, "the strip holds Store and Swap, and the store is empty");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_STORING) == (int)WORK_TAKEN) &&
+                  shown_read().graph_storing && (shown_read().graph[2].stored_points == shown_read().graph[2].points),
+              "Store keeps each point of the curve of rotate");
+    const unsigned int first = shown_read().graph[2].first_key;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    cli_check(snap_dragged(work, frame, glyphs, plot, 90.0f, 0u) && view_holds(key, "time 0.5\nroot.rotate(deg "),
+              "a drag of the first key changes the body after Store");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_STORING + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\n") &&
+                  (shown_read().graph[2].stored_points != 0u),
+              "Swap puts the kept body back, and the store keeps the body of the drag");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_STORING + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg "),
+              "a second Swap gives the body of the drag back");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    view_input(key, &undo);
+    cli_check(undone(work, frame, glyphs, key), "three undos take back the two swaps and the drag");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_STORING) == (int)WORK_TAKEN) &&
+                  !shown_read().graph_storing && (shown_read().graph[2].stored_points == 0u),
+              "a second Store lets the store go");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = shown_read().graph[2].first_key + 1u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -993,6 +1037,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     box_scale_checked(work, frame, glyphs, key, plot);
     snap_checked(work, frame, glyphs, key, plot);
     handle_mode_checked(work, frame, glyphs, key, plot);
+    store_checked(work, frame, glyphs, key, plot);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
