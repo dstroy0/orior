@@ -4139,4 +4139,21 @@ The range check, kcr_range_check, passes its 10 checks. Two of them count each w
 no bytes, and each count equals the bytes stored. The byte check, kcr_bytes_check, counts each block of the edge
 inputs and of the depth piece over no bytes. Each count equals its code.
 
-Status: measured. The EM movie's whole sieve has not run yet.
+The whole sieve of the EM movie, -M 24 GiB with `-a tyx`, exits 0 in 6,345,000 ms. It holds 18,084,454,592 bytes at
+most. It ends at 275,384,423 bytes, kcr's own, with 0 terms kept, and the restore gives 1,791,313,920 of 1,791,313,920
+samples back. Each reader costs alone:
+
+| reader | in all, alone | against kcr |
+|---|---|---|
+| the level of each frame | 275,384,575 | +152 |
+| the ranks of the values | 275,384,735 | +312 |
+| the ranks at each site of the mosaic | 275,384,831 | +408 |
+| the impulses | 275,414,536 | +30,113 |
+| the column bands | 283,259,100 | +7,874,677 |
+| the row bands | 343,084,503 | +67,700,080 |
+| the mean image | 409,199,291 | +133,814,868 |
+
+The clipped samples count 1,175,202,982 points against a room of 111,957,121, and so they offer nothing and take no
+cell. The common step and the remainders find no term. The skip passes over each reader of the order with no read.
+
+Status: measured. The sieve reaches the EM movie at -M 24 GiB.
