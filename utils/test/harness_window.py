@@ -7,8 +7,10 @@ through harness_win32.py, and on an X11 display through harness_x11.py, which ha
   is the system's first: \\\\.\\DISPLAY1 on Windows, the X server's first monitor elsewhere.
 - `harness.py window ended`: every window of the release program ended.
 - `harness.py window watch [--seconds 25]`: started alone with its output kept, ended after.
-- `harness.py window shot [--id N] [--width 480] [--height 320]`: its top-left pictured to
-  build/harness/window_shot.png.
+- `harness.py window shot [--id N] [--width 480] [--height 320] [--to NAME] [--crop X Y W H] [--half]`: its top-left
+  pictured to build/harness/window_shot.png, or to NAME.png. A width or a height of 0 takes the whole window.
+- `harness.py window rest|press|read|probe|r2d`: a window driven and read live, as a person and a debugger do
+  (harness_window_live.py).
 - `harness.py window zoom [--x --y --width --height --scale]`: a part drawn larger to build/harness/window_zoom.png.
 - `harness.py window record [--for 3000] [--start]`: recorded as a video at the display's rate, lossless, into
   build/harness/recordings. With --start, started and recorded from before its first frame.
@@ -881,6 +883,45 @@ def window_of(process_id, title=""):
     return process_id, handle, win.window_rect(handle)
 
 
+def rows_halved(rows):
+    """The RGB rows at half their width and half their height. Each pixel is the mean of the four that it replaces."""
+    halved = []
+    for top in range(0, len(rows) - 1, 2):
+        upper, lower = rows[top], rows[top + 1]
+        pixels = len(upper) // 6
+        row = bytearray(pixels * 3)
+        for channel in range(3):
+            row[channel::3] = bytes((a + b + c + d + 2) >> 2 for a, b, c, d in
+                                    zip(upper[channel::6][:pixels], upper[3 + channel::6][:pixels],
+                                        lower[channel::6][:pixels], lower[3 + channel::6][:pixels]))
+        halved.append(bytes(row))
+    return halved
+
+
+def shot_path(name):
+    """The path under build/harness of the picture `name`, with .png added where the name has none."""
+    return os.path.join(HARNESS_BUILD, name if name.endswith(".png") else name + ".png")
+
+
+def shot_written(handle, rect, width, height, path, crop=None, half=False):
+    """The window's own pixels from its top-left, width by height, written to `path`. A width or a height of 0 takes
+    the whole window. `crop` is x, y, width and height of the part that the picture keeps. With `half`, the picture
+    is at half its size. A window over it on the screen hides none of the pixels. The result is the size written."""
+    win = screen()
+
+    width = width or rect[2] - rect[0]
+    height = height or rect[3] - rect[1]
+    rows = win.screen_pixels(rect[0], rect[1], width, height, handle)
+    if crop:
+        left, top, part_width, part_height = crop
+        rows = [row[left * 3 : (left + part_width) * 3] for row in rows[top : top + part_height]]
+    if half:
+        rows = rows_halved(rows)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    win.png_written(path, rows)
+    return len(rows[0]) // 3 if rows else 0, len(rows)
+
+
 def cmd_shot(a):
     win = screen()
 
@@ -897,10 +938,9 @@ def cmd_shot(a):
         rect = win.window_rect(handle)
         a.width = rect[2] - rect[0]
         a.height = rect[3] - rect[1]
-    path = os.path.join(HARNESS_BUILD, "window_shot.png")
-    # The window's own pixels. A window over it on the screen hides none of them
-    win.png_written(path, win.screen_pixels(rect[0], rect[1], a.width, a.height, handle))
-    print("window %d at %d,%d to %d,%d, shot %d x %d: %s" % (process_id, *rect, a.width, a.height, path))
+    path = shot_path(a.to)
+    width, height = shot_written(handle, rect, a.width, a.height, path, a.crop, a.half)
+    print("window %d at %d,%d to %d,%d, shot %d x %d: %s" % (process_id, *rect, width, height, path))
     return 0
 
 
@@ -1807,9 +1847,12 @@ def register(sub):
 
     p = window.add_parser("shot", help="the window's top-left pictured to build/harness/window_shot.png")
     p.add_argument("--id", type=int, default=0, help="the process; window.pid's where none")
-    p.add_argument("--width", type=int, default=480)
-    p.add_argument("--height", type=int, default=320)
+    p.add_argument("--width", type=int, default=480, help="the pixels across, 0 for the whole window")
+    p.add_argument("--height", type=int, default=320, help="the pixels down, 0 for the whole window")
     p.add_argument("--title", default="", help="another window of the process pictured whole, by its title, as Preferences")
+    p.add_argument("--to", default="window_shot", help="the picture's name under build/harness")
+    p.add_argument("--crop", type=int, nargs=4, metavar=("X", "Y", "WIDTH", "HEIGHT"), help="the part of the shot that the picture keeps")
+    p.add_argument("--half", action="store_true", help="the picture at half its size, each pixel the mean of four")
     p.set_defaults(fn=cmd_shot)
 
     p = window.add_parser("zoom", help="a part of the window drawn larger to build/harness/window_zoom.png")
@@ -1881,7 +1924,9 @@ def register(sub):
     p.set_defaults(fn=cmd_in_job)
 
     import harness_record
+    import harness_window_live
     import harness_window_test
 
     harness_window_test.register(window)
     harness_record.register(window)
+    harness_window_live.register(window)

@@ -27,6 +27,9 @@ the C sources by the compiler and the tools of the linker.
 
     Run `harness.py source format` to run clang-format over the C of ui and includes/platform. It lists the files
     that change.
+
+    Run `harness.py source format-only [folder]...` to sort each changed C file. A file is format where clang-format
+    of its committed text gives its text in the tree, else edited. The list goes to build/harness/out/format_only.tsv.
     Run `harness.py source repeats [folder] [lines]` to list the runs of C lines that two or more places hold. It
     drops blank and comment lines, and the longest run comes first.
 
@@ -398,6 +401,31 @@ def cmd_source_format(a):
         out.write("".join(findroot.rel(path) + "\n" for path in changed))
     print(len(files))
     print(len(changed))
+    return 0
+
+
+def cmd_source_format_only(a):
+    """Each C file that the tree changes under the folders, and its kind. A file of the kind format holds the text that
+    clang-format gives of its committed text. A file of the kind edited holds other text. A new file has no committed
+    text."""
+    listed = subprocess.run(["git", "diff", "--name-only", "--", *a.folders], cwd=ROOT, capture_output=True, text=True,
+                            check=True).stdout.split()
+    rows = []
+    for name in (name for name in listed if name.endswith((".c", ".h"))):
+        committed = subprocess.run(["git", "show", "HEAD:" + name], cwd=ROOT, capture_output=True)
+        if committed.returncode:
+            rows.append(("new", name))
+            continue
+        formatted = subprocess.run(["clang-format", "--assume-filename=" + name], cwd=ROOT, input=committed.stdout,
+                                   capture_output=True, check=True).stdout
+        with open(os.path.join(ROOT, *name.split("/")), "rb") as current:
+            rows.append(("format" if current.read() == formatted else "edited", name))
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "format_only.tsv"), "w", encoding="utf-8", newline="\n") as out:
+        out.write("".join("%s\t%s\n" % row for row in rows))
+    for kind in ("edited", "new", "format"):
+        print("%s: %d" % (kind, sum(1 for row in rows if row[0] == kind)))
+    print(os.path.join(OUT, "format_only.tsv"))
     return 0
 
 
@@ -979,6 +1007,9 @@ def register(sub):
     p.set_defaults(fn=cmd_source_static_symbols)
     p = source.add_parser("format", help="clang-format over ui/gui/src, ui/cli/src, ui/query/src and includes/platform, the files changed listed")
     p.set_defaults(fn=cmd_source_format)
+    p = source.add_parser("format-only", help="each changed C file as format, edited or new against clang-format of its committed text, to build/harness/out/format_only.tsv")
+    p.add_argument("folders", nargs="*", default=["."], help="the folders or files read, from the top of the tree")
+    p.set_defaults(fn=cmd_source_format_only)
     p = source.add_parser("repeats", help="the runs of C lines located in two or more places under the folder, the longest first")
     p.add_argument("folder", nargs="?", default="includes/window", help="the folder read, from the top of the tree")
     p.add_argument("lines", nargs="?", type=int, default=6, help="the fewest folded lines a run has")
