@@ -70,8 +70,8 @@ extern "C"
     // one binary decision at even odds, which no model learns
     unsigned int kcr_range_even(KcrRange *range, unsigned int bit);
 
-    // The coder of a run of bytes (kcr_bytes.c): the matches of deflate's matcher, coded in adaptive contexts by the
-    // range coder. The answer is the bytes of the code of the `count` bytes at `in` into `out`, which holds
+    // The coder of a run of bytes (kcr_bytes.c): the tokens of a priced parse, coded in adaptive contexts by the range
+    // coder. The answer is the bytes of the code of the `count` bytes at `in` into `out`, which holds
     // `capacity`. It is ~0 where the pool refuses a cell. A code past `capacity` writes no byte past it, and the answer
     // then passes `capacity`
     unsigned long long kcr_bytes_encode(const unsigned char *in, unsigned long long count, unsigned char *out,
@@ -80,8 +80,8 @@ extern "C"
     // the most bytes that the code of `count` bytes takes
     unsigned long long kcr_bytes_bound(unsigned long long count);
 
-    // The bytes of the work of a coder of `count` bytes: its model, its matcher's heads and chain, and one part of
-    // its tokens. A decode reads the model alone, the first part of the work
+    // The bytes of the work of a coder of `count` bytes. The work holds its model, its matcher's heads and tree, and
+    // the nodes and tokens of one part of its parse. A decode reads the model alone, the first part of the work
     unsigned long long kcr_bytes_work_bytes(unsigned long long count);
 
     // The encode and the decode over the caller's `work`, a cell of kcr_bytes_work_bytes(count) bytes. Each takes no

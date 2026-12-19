@@ -3910,6 +3910,16 @@ a reader then repeats its first price. A reader whose sum alone lies at or above
 pass now passes over it with no read, and the noise sieve still counts the offer. `sieve_skip` in NoiseCatalog/Arto.lean proves that the sieve with the skip ends where the sieve
 without it ends, for every price.
 
+The device session ran depth and SAR again on its host arto, with the gate and with the skip in turn:
+
+| source | ms, gate | ms, skip | end bytes, both | terms kept | peak set, gate | peak set, skip |
+|---|---|---|---|---|---|---|
+| tum_depth_64 | 109,766 | 107,520 | 4,904,246 | 0 | 295,972,864 | 296,677,376 |
+| sar_16001 | 938,420 | 908,042 | 124,141,807 | 0 | 4,740,132,864 | 4,740,194,304 |
+
+The commit peaks match within 65,536 bytes. Each restore gives every sample back. With the skip, the sieve with no gate
+takes the time of the gate on both sources.
+
 The gate dropped, with the skip, on all 71 sets. Each run exits 0, and each restore gives every sample back.
 
 | set | end, gate | end, no gate | change | the term the gate lost |
@@ -3950,5 +3960,94 @@ Range.lean on the Pi. The device session made the range coder's proof compile (m
 catalog now builds on the Pi in 6.41 s, with a peak of 607,488 kB under a cap of 1,500 MB. The two earlier crashes of
 the Pi came from the file before that fix. `decode_encode` rests on propext, Classical.choice and Quot.sound.
 
-Status: measured; the goal ships. The device session holds a run of depth and SAR with the skip, for its time. The reports lie in
+Status: measured; the goal ships. The reports lie in
 ~/compress_bench/sensors/run_gate, run_gate_noskip and goal_check, and in ~/compress_bench/noise_catalog/run_gate31.
+
+## The priced parse of kcr's byte form (host)
+
+The byte form of kcr now prices its parse, as the normal mode of LZMA does. A binary tree finds the matches at each
+place, to a depth of 48 nodes. The parse prices each token in its model, in sixteenths of a bit. It keeps the cheapest
+path over a part of 4,096 places. A match of 256 bytes or more ends the part, and the parse takes it whole. Four
+distances repeat, and a repeat costs fewer bits than a new distance.
+
+A match reaches 64 KiB back, and its length runs to 65,535 bytes. The format changes with the decoder. Each work holds a
+tree of twice the reach, 1 MiB of links. The eight works of the byte form thus stay within -M 50327272. At a reach of
+2 MiB each work holds a tree of 16 MiB, and the six files fail at that budget.
+
+kcr_bytes_check codes a file in the blocks of 2 MiB of the byte form, on one thread. It decodes each block and compares
+it with the source. On the depth piece, two runs of each coder on the 5960X:
+
+| coder | bytes | encode | decode |
+|---|---|---|---|
+| the lazy parse, reach 32 KiB | 4,904,032 | 11,505 ms, 13,601 ms | 687 ms, 791 ms |
+| the priced parse, reach 64 KiB | 4,102,775 | 29,567 ms, 25,876 ms | 781 ms, 686 ms |
+
+The priced parse codes 801,257 bytes less, and its encode takes about twice the time. The decode keeps its time.
+
+The depth piece through the priced parse, with one setting changed in each row. `KCR_BYTES_NICE` is the length that
+ends a part, and `KCR_BYTES_DEPTH` the depth of a find:
+
+| reach | `KCR_BYTES_NICE` | `KCR_BYTES_DEPTH` | repeats | bytes |
+|---|---|---|---|---|
+| 2 MiB | 256 | 48 | 4 | 4,036,453 |
+| 2 MiB | 64 | 48 | 4 | 4,081,047 |
+| 2 MiB | 64 | 48 | 1 | 4,157,401 |
+| 512 KiB | 256 | 48 | 4 | 4,089,350 |
+| 256 KiB | 256 | 48 | 4 | 4,098,055 |
+| 128 KiB | 256 | 48 | 4 | 4,100,764 |
+| 64 KiB | 256 | 48 | 4 | 4,102,775 |
+| 64 KiB | 128 | 48 | 4 | 4,110,864 |
+| 64 KiB | 64 | 48 | 4 | 4,124,072 |
+| 64 KiB | 256 | 24 | 4 | 4,117,781 |
+| 64 KiB | 256 | 16 | 4 | 4,147,582 |
+
+The reach past 64 KiB buys 66,322 bytes at most, and the budget holds 64 KiB. The repeats buy 76,354 bytes.
+
+On the edge inputs each block comes back byte for byte. The inputs are one, two, three and four bytes, zeros, random
+bytes, pairs, words and a mix. A text of 1,724,829 bytes of words codes to 110,930 bytes against 118,881. Its encode
+takes 1.27 s against 0.37 s. 1 MiB of random bytes codes to 1,074,810 bytes against 1,075,187. engine_codec_test
+passes its 7 checks. Host arto over the six files gives the bytes and the roots of device arto below.
+
+Status: measured; the priced parse ships at a reach of 64 KiB.
+
+## The priced parse of kcr's byte form (device)
+
+Device arto with the priced parse, -M 50327272. `arto -d` gives each file back byte for byte, and `-t` passes on each:
+
+| file | bytes, lazy parse | bytes, priced parse | change | root |
+|---|---|---|---|---|
+| SDSS cube | 3,879,266 | 3,877,764 | -1,502 | 9ec7a7fb044238fe |
+| Keck LRIS | 4,764,993 | 4,764,788 | -205 | 268a435a6214c32d |
+| HST ACS | 16,005,738 | 14,735,680 | -1,270,058 | eb06825a0bbdec01 |
+| JWST NIRCam | 44,026,069 | 44,024,925 | -1,144 | f89345f63df8674a |
+| Sentinel-2 B05 | 24,051,961 | 24,051,742 | -219 | 9ac18d485eb54fc1 |
+| Sentinel-2 B8A | 23,968,787 | 23,968,599 | -188 | 4db01517d1920f59 |
+
+No crystal shrinks under xz at `-9e -T1` or under zstd at `-19 --long=27`:
+
+| crystal | kcr | xz | zstd |
+|---|---|---|---|
+| SDSS cube | 3,877,764 | 3,878,020 | 3,877,867 |
+| Keck LRIS | 4,764,788 | 4,765,088 | 4,764,912 |
+| HST ACS | 14,735,680 | 14,736,476 | 14,736,032 |
+| JWST NIRCam | 44,024,925 | 44,027,168 | 44,025,946 |
+| Sentinel-2 B05 | 24,051,742 | 24,052,996 | 24,052,307 |
+| Sentinel-2 B8A | 23,968,599 | 23,969,848 | 23,969,161 |
+
+The depth piece, -M 268435456, with `-p`. The TIFF runs with `-a tyx`:
+
+| source | -P | bytes | kept | encode | -t | -d |
+|---|---|---|---|---|---|---|
+| depth piece, .stack | size | 4,102,998 | bytes | 17,156 ms | 495 ms | no bridge |
+| depth piece, .stack | decode | 13,105,792 | words | 5,758 ms | 3,064 ms | no bridge |
+| depth piece, TIFF | size | 4,103,579 | bytes | 19,369 ms | 489 ms | 750 ms |
+| depth piece, TIFF | decode | 13,106,373 | words | 6,542 ms | 3,073 ms | 3,233 ms |
+
+The TIFF comes back byte for byte under both goals. Under `-P size` the depth piece ends 801,256 bytes lower, and the
+bytes phase takes 4,299 ms. xz still codes the depth piece to 3,700,452 bytes, 402,546 under arto.
+
+The zarr check on the organoid zarr, -M 50327272: the shard takes 79,156,801 bytes against 79,729,862, root
+1e5e4a471f68cb62. The encode takes 275,361 ms against 171,945. `-t` takes 27,867 ms against 33,802, and `-d` 27,444 ms
+against 34,855. The store comes back byte for byte.
+
+Status: measured. The priced parse costs the zarr 103 s of encode for 573,061 bytes.
