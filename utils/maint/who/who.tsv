@@ -3909,3 +3909,4 @@ number	source
 0x0f47	includes/reddo/reddo2d/game_light.c
 0x0f48	includes/reddo/reddo2d/scene_internal.h
 0x0f49	includes/reddo/reddo2d/scene_light.c
+0x0f4a	includes/reddo/reddo2d/scene_outline.c

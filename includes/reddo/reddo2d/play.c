@@ -83,8 +83,7 @@ static unsigned int play_game_read(Reddo2dPlay *play, const char *given, unsigne
 {
     char *read = NULL;
     unsigned int length = given_length;
-    unsigned int answer =
-        (given != NULL) ? REDDO2D_READ : play_file_read(play->game_path, owner, &read, &length);
+    unsigned int answer = (given != NULL) ? REDDO2D_READ : play_file_read(play->game_path, owner, &read, &length);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, play->game_path, 0u, answer);
@@ -208,8 +207,8 @@ static unsigned int play_live_kept(Reddo2dPlay *play, unsigned int file, const C
     return REDDO2D_READ;
 }
 
-unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live,
-                              Raster *pages, const CellOwner *owner)
+unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live, Raster *pages,
+                              const CellOwner *owner)
 {
     char folder[REDDO2D_MAP_PATH_BYTES];
     (void)play_beside(folder, path, ".");
@@ -389,6 +388,13 @@ unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args)
                  ? play_refused(play, play->game_path, scene_line, answer)
                  : answer;
     answer = (answer == REDDO2D_READ) ? play_images_read(play, args->owner) : answer;
+    const unsigned int outlined =
+        (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_scene.outlined, Reddo2dSceneCfg, .scene = &play->scene,
+                                              .game_read = &play->game, .owner = args->owner, .images = play->images)
+                                 : answer;
+    answer = ((answer == REDDO2D_READ) && (outlined != REDDO2D_READ))
+                 ? play_refused(play, play->game_path, 0u, outlined)
+                 : answer;
     answer =
         ((answer == REDDO2D_READ) && (args->scale != 0u))
             ? EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = play, .scale = args->scale, .owner = args->owner)

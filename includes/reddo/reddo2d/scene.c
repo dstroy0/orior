@@ -4,8 +4,8 @@
 // first. The sprites then sort by name once. Each use of an image is a record with its path. The records sort by path
 // once, and each run of one path is one image of the compositor
 #include "scene.h"
-#include "map.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "map.h"
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"
 #include "verba_scribo/verba_linea.h"
@@ -459,6 +459,29 @@ static unsigned int scene_sprite_found(const Reddo2dScene *scene, const char *na
     return REDDO2D_NONE;
 }
 
+// The sprite of the mask of each sprite shadow caster of `game`, else of its sprite. An object of another caster has
+// REDDO2D_NONE, and each object has no outline yet. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line
+// of the object in `line_out`
+static unsigned int scene_casters_found(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
+{
+    const Reddo2dGame *const game = args->game_read;
+    for (unsigned int object = 0u; object < game->count.objects; object += 1u)
+    {
+        const Reddo2dObject *const named = &game->objects[object];
+        const int sprite = named->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE);
+        const unsigned int mask = sprite ? scene_sprite_found(scene, named->mask) : REDDO2D_NONE;
+        scene->caster_sprite[object] =
+            ((mask == REDDO2D_NONE) && sprite) ? scene_sprite_found(scene, named->sprite) : mask;
+        scene->outline_count[object] = 0u;
+        if (sprite && (scene->caster_sprite[object] == REDDO2D_NONE))
+        {
+            *args->line_out = named->line;
+            return REDDO2D_NAME_UNKNOWN;
+        }
+    }
+    return REDDO2D_READ;
+}
+
 // The sprite of each sprite light of `game`, and the bit of the flag `shadow` of each map, 0 where no tile has it. The
 // answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line of the light in `line_out`
 static unsigned int scene_lights_found(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
@@ -476,7 +499,8 @@ static unsigned int scene_lights_found(Reddo2dScene *scene, const Reddo2dSceneCf
     }
     for (unsigned int file = 0u; file < game->count.maps; file += 1u)
     {
-        const unsigned int bit = EMBED_CALL(reddo2d_map.flag, Reddo2dMapCfg, .map_read = args->maps[file], .name = "shadow");
+        const unsigned int bit =
+            EMBED_CALL(reddo2d_map.flag, Reddo2dMapCfg, .map_read = args->maps[file], .name = "shadow");
         scene->shadow_bit[file] = (bit != REDDO2D_NONE) ? (1u << bit) : 0u;
     }
     return REDDO2D_READ;
@@ -492,6 +516,7 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args)
     unsigned int answer = scene_images_made(scene, args);
     answer = (answer == REDDO2D_READ) ? scene_sprites_made(scene, args) : answer;
     answer = (answer == REDDO2D_READ) ? scene_lights_found(scene, args) : answer;
+    answer = (answer == REDDO2D_READ) ? scene_casters_found(scene, args) : answer;
     if (answer != REDDO2D_READ)
     {
         scene->sprites_count = 0u;

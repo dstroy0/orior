@@ -220,7 +220,7 @@ value of its parent, and of the default where it has no parent.
 | `slack` | the radians that a joint of the ragdoll bends past the range of the frames of its skeleton, from 0 to pi | 0.26 |
 | `light` | a light that follows the instance (Lights) | none |
 | `light_x`, `light_y` | the place of the light from the place of the instance, in pixels | 0 |
-| `shadow_caster` | the shape that blocks the light: `none`, `box` for the mask, or `sprite` for the outline of the frame | `none` |
+| `shadow_caster` | the shape that blocks the light: `none`, `box` for the mask, or `sprite` for the outline of the first frame of the mask | `none` |
 | `self_shadows` | a truth: the shadow of the instance falls on its own sprite | `false` |
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
@@ -364,6 +364,15 @@ before the step and after it, as it puts the instance.
 A negative `image_xscale` or `image_yscale` mirrors the light of the instance: its place from the instance, its
 direction and the points of a freeform light. The sprite of a sprite light goes to the other side of the place, and
 its colors do not mirror. A `box` caster is the mask of the instance, mirrored as the collisions mirror it.
+
+A `sprite` caster is the outline of the first frame of the mask sprite of the object, else of its sprite. Unity's
+Shadow Caster 2D takes the shape of the sprite in the same way. The outline goes round the pixels whose alpha is above
+0. It starts at the first such pixel in the order of the rows. It keeps each pixel that touches the shape at a side
+or at a corner. An outline of more than 32 corners keeps 32 at most.
+
+Each corner that the outline keeps is the corner farthest from the lines between the corners before it. It stops where
+no corner is more than a pixel from those lines. The outline mirrors with the instance. A `sprite` caster whose object
+has no mask and no sprite stops the game at the line of the object.
 
 Each image of the game can have a normal map and a mask beside it. A page, a tileset or an image layer `<name>.png`
 or `<name>.svg` has its normal map in `<name>_n.png` and its mask in `<name>_m.png`. Each is a PNG at the size of the

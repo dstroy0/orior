@@ -5,8 +5,9 @@
 // image scale turns the lamp over on its way: its place from the instance, its direction, its points and its box.
 //
 // The lamps sort once by their light order, the least first. Then the casters come, inside the box that the lamps with
-// shadows reach. A caster box gives the four edges of the box of its mask. A tile with the flag `shadow` gives each
-// side of its square that no other such tile covers. All places go to the pixels of the window
+// shadows reach. A caster box gives the four edges of the box of its mask. A caster sprite gives the edges of the
+// outline of its mask (scene_outline.c). A tile with the flag `shadow` gives each side of its square that no other such
+// tile covers. All places go to the pixels of the window
 #include "../../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene_internal.h"
@@ -276,38 +277,92 @@ static int light_meets(const LightGather *gather, float left, float top, float r
            (top <= gather->reach[3]);
 }
 
-// The four edges of each box caster in the world that meets the reach of the lamps. Each edge has the outside of the
-// box at the right of its way. They go down the left side, across the bottom, up the right side and back on the top
-static void light_casters(LightGather *gather)
+// The four edges of the box caster at the row `row` of the world, where it meets the reach of the lamps. Each edge has
+// the outside of the box at the right of its way. They go down the left side, across the bottom, up the right side and
+// back on the top
+static void light_box(LightGather *gather, unsigned int row, embed_u32 self)
 {
     const SceneView *const view = gather->view;
     const Reddo2dWorld *const world = view->world;
+    PhysicsBox box = {0, 0, 0, 0, 0u};
+    EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = row,
+               .x = scene_between(world->xprevious[row], world->x[row], view->alpha),
+               .y = scene_between(world->yprevious[row], world->y[row], view->alpha), .box_out = &box);
+    const float left = light_window(gather, box.left, view->view_x);
+    const float top = light_window(gather, box.top, view->view_y);
+    const float right = light_window(gather, box.right, view->view_x);
+    const float bottom = light_window(gather, box.bottom, view->view_y);
+    if ((box.right > box.left) && (box.bottom > box.top) && light_meets(gather, left, top, right, bottom))
+    {
+        const float sides[4][4] = {{left, top, left, bottom},
+                                   {left, bottom, right, bottom},
+                                   {right, bottom, right, top},
+                                   {right, top, left, top}};
+        for (unsigned int side = 0u; side < 4u; side += 1u)
+        {
+            light_edge(gather, sides[side], self);
+        }
+    }
+}
+
+// The edges of the outline of the sprite caster at the row `row` of the world, where it meets the reach of the lamps.
+// A negative image scale turns the points over about the instance. Where one side alone turns, each edge goes the
+// other way. Thus the outside stays at the right of each edge
+static void light_outline(LightGather *gather, unsigned int row, embed_u32 self)
+{
+    const SceneView *const view = gather->view;
+    const Reddo2dWorld *const world = view->world;
+    const embed_i32(*const outline)[2] = view->scene->outline[world->object[row]];
+    const unsigned int count = view->scene->outline_count[world->object[row]];
+    const float across = (world->image_xscale[row] < 0) ? -gather->scale : gather->scale;
+    const float down = (world->image_yscale[row] < 0) ? -gather->scale : gather->scale;
+    const float x =
+        light_window(gather, scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x);
+    const float y =
+        light_window(gather, scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y);
+    float points[REDDO2D_OUTLINE_POINTS][2];
+    float box[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // a point of an outline lies inside its frame, far inside the 24 bits of a float
+        points[at][0] = x + (across * (float)outline[at][0]);
+        points[at][1] = y + (down * (float)outline[at][1]);
+        box[0] = ((at == 0u) || (points[at][0] < box[0])) ? points[at][0] : box[0];
+        box[1] = ((at == 0u) || (points[at][1] < box[1])) ? points[at][1] : box[1];
+        box[2] = ((at == 0u) || (points[at][0] > box[2])) ? points[at][0] : box[2];
+        box[3] = ((at == 0u) || (points[at][1] > box[3])) ? points[at][1] : box[3];
+    }
+    if ((count < 3u) || !light_meets(gather, box[0], box[1], box[2], box[3]))
+    {
+        return;
+    }
+    const int back = (across < 0.0f) != (down < 0.0f);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int next = (at + 1u) % count;
+        const unsigned int from = back ? next : at;
+        const unsigned int to = back ? at : next;
+        const float ends[4] = {points[from][0], points[from][1], points[to][0], points[to][1]};
+        light_edge(gather, ends, self);
+    }
+}
+
+// The edges of each caster in the world: the box of a box caster, and the outline of a sprite caster
+static void light_casters(LightGather *gather)
+{
+    const Reddo2dWorld *const world = gather->view->world;
     for (unsigned int row = 0u; row < world->count; row += 1u)
     {
         const embed_i32 *const value = world->game->objects[world->object[row]].value;
-        if (!light_alive(world, row) || (light_code(value[REDDO2D_OBJECT_SHADOW_CASTER]) != REDDO2D_CASTER_BOX))
+        const embed_u32 caster = light_code(value[REDDO2D_OBJECT_SHADOW_CASTER]);
+        const embed_u32 self = (value[REDDO2D_OBJECT_SELF_SHADOWS] != 0) ? 1u : 0u;
+        if (light_alive(world, row) && (caster == REDDO2D_CASTER_BOX))
         {
-            continue;
+            light_box(gather, row, self);
         }
-        PhysicsBox box = {0, 0, 0, 0, 0u};
-        EMBED_CALL(reddo2d_world.boxed, Reddo2dWorldCfg, .world_read = world, .row = row,
-                   .x = scene_between(world->xprevious[row], world->x[row], view->alpha),
-                   .y = scene_between(world->yprevious[row], world->y[row], view->alpha), .box_out = &box);
-        const float left = light_window(gather, box.left, view->view_x);
-        const float top = light_window(gather, box.top, view->view_y);
-        const float right = light_window(gather, box.right, view->view_x);
-        const float bottom = light_window(gather, box.bottom, view->view_y);
-        if ((box.right > box.left) && (box.bottom > box.top) && light_meets(gather, left, top, right, bottom))
+        if (light_alive(world, row) && (caster == REDDO2D_CASTER_SPRITE))
         {
-            const embed_u32 self = (value[REDDO2D_OBJECT_SELF_SHADOWS] != 0) ? 1u : 0u;
-            const float sides[4][4] = {{left, top, left, bottom},
-                                       {left, bottom, right, bottom},
-                                       {right, bottom, right, top},
-                                       {right, top, left, top}};
-            for (unsigned int side = 0u; side < 4u; side += 1u)
-            {
-                light_edge(gather, sides[side], self);
-            }
+            light_outline(gather, row, self);
         }
     }
 }

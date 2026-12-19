@@ -6,8 +6,10 @@
 // flips, and a draw between two steps puts an instance and a layer between their two places.
 //
 // The lights of a game come to the compositor as lamps in their order. The edges of the casters and the normal maps of
-// the lit regions come with them. Last, the make refuses a turned region and a tile turned across its diagonal. It
-// also refuses a sprite name past its bound, a tileset with no image, and a sprite light with no sprite
+// the lit regions come with them. A sprite caster gives the outline of its sprite, mirrored with its instance.
+//
+// Last, the make refuses a turned region and a tile turned across its diagonal. It also refuses a sprite name past its
+// bound and a tileset with no image. Then it refuses a sprite light with no sprite, and a sprite caster with no sprite
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -328,9 +330,8 @@ static void lights_checked(void)
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 8u, 16u, 32u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
-                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
-                             .surface = 0u, .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK,
-                             .retained = 0u),
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
               "the compositor of the lights begins");
     images_given();
     (void)EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor,
@@ -351,9 +352,10 @@ static void lights_checked(void)
     cli_check(near(lamp[0].left, 5.0f) && near(lamp[0].top, 5.0f) && near(lamp[0].wide, 4.0f) &&
                   (lamp[0].source_x == 8u) && (lamp[0].image == 0u),
               "a sprite light covers the first frame of its sprite at the place of the instance");
-    cli_check((surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) &&
-                  edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) && edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),
-              "a box caster gives the four sides of its mask, and the ground gives each side that no shadow tile covers");
+    cli_check(
+        (surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) && edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) &&
+            edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),
+        "a box caster gives the four sides of its mask, and the ground gives each side that no shadow tile covers");
     const CompositorLayer *const layer = &s_compositor.surface[0].layer[REDDO2D_LAYER_INSTANCES];
     cli_check((layer->shown_count == 2u) && (layer->shown[0].normals == (s_scene.bases + 1u)) &&
                   (layer->shown[0].mask == 0u),
@@ -364,11 +366,130 @@ static void lights_checked(void)
     cli_check(near(lamp[2].x, 10.0f) && near(lamp[2].facing_x, -1.0f),
               "a negative scale mirrors the place and the direction of the light of an instance");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
-    cli_check((game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nlight halo sprite sprite a.none\n") ==
-               REDDO2D_READ) &&
-                  (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
-                  (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
-              "a sprite light whose sprite the atlas does not hold does not draw, at the line of the light");
+    cli_check(
+        (game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nlight halo sprite sprite a.none\n") ==
+         REDDO2D_READ) &&
+            (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
+            (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
+        "a sprite light whose sprite the atlas does not hold does not draw, at the line of the light");
+}
+
+// A game whose hero and ball cast the outlines of their sprites, under the spot of the hero
+static const char s_outline_text[] = "game outline\n"
+                                     "view 32 24\n"
+                                     "atlas a a.atlas\n"
+                                     "map one maps/one.tmx\n"
+                                     "light torch spot outer_radius 10 direction 0\n"
+                                     "object hero sprite_index a.hero light torch light_x 2 light_y -1 "
+                                     "shadow_caster sprite\n"
+                                     "object ball sprite_index a.disc shadow_caster sprite\n";
+
+// the hero, an L of 7 pixels with its pivot at 1, 4, and the disc of radius 30 about its pivot at 32, 32
+static const char s_outline_atlas_text[] = "a.png\n"
+                                           "size: 72, 64\n"
+                                           "disc\n"
+                                           "  bounds: 8, 0, 64, 64\n"
+                                           "  pivot: 32, 32\n"
+                                           "hero\n"
+                                           "  bounds: 0, 0, 4, 4\n"
+                                           "  pivot: 1, 4\n";
+
+static Color s_shape[72u * 64u];
+static Raster s_shapes[REDDO2D_SCENE_IMAGES];
+
+// the page of the outlines: the L of the hero down its first column and along its last row, and the disc
+static void shapes_painted(void)
+{
+    for (unsigned int y = 0u; y < 64u; y += 1u)
+    {
+        for (unsigned int x = 0u; x < 72u; x += 1u)
+        {
+            const int across = (2 * (int)x) + 1 - 80;
+            const int down = (2 * (int)y) + 1 - 64;
+            const int hero = (x < 4u) && (y < 4u) && ((x == 0u) || (y == 3u));
+            const int disc = (x >= 8u) && (((across * across) + (down * down)) <= 3600);
+            s_shape[(y * 72u) + x] = (hero || disc) ? CHECK_WHITE : 0u;
+        }
+    }
+    s_shapes[0] = (Raster){72u, 64u, s_shape, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+}
+
+// whether the point `at` of the outline of the object `object` is `x`, `y`
+static int outline_is(unsigned int object, unsigned int at, embed_i32 x, embed_i32 y)
+{
+    return (s_scene.outline[object][at][0] == x) && (s_scene.outline[object][at][1] == y);
+}
+
+// Whether each point of the outline of the ball lies 28 to 32 pixels from its pivot. The shape must also have the area
+// of its disc, with the outside at the right of each edge
+static int disc_outlined(unsigned int object)
+{
+    const unsigned int count = s_scene.outline_count[object];
+    int about = (count >= 8u) && (count <= REDDO2D_OUTLINE_POINTS);
+    embed_i32 twice = 0;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const embed_i32 *const point = s_scene.outline[object][at];
+        const embed_i32 *const next = s_scene.outline[object][(at + 1u) % count];
+        const embed_i32 square = (point[0] * point[0]) + (point[1] * point[1]);
+        about = about && (square >= (28 * 28)) && (square <= (32 * 32));
+        twice += (point[0] * next[1]) - (next[0] * point[1]);
+    }
+    return about && (twice <= -5200) && (twice >= -5800);
+}
+
+static void outlines_checked(void)
+{
+    unsigned int line = 0u;
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check((game_of(s_outline_text) == REDDO2D_READ) && (atlas_of(s_outline_atlas_text) == REDDO2D_READ) &&
+                  (map_of(s_lit_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_READ),
+              "the scene of a game with sprite casters is made");
+    const unsigned int hero =
+        REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "hero"));
+    const unsigned int ball =
+        REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "ball"));
+    cli_check((s_scene.caster_sprite[hero] == 1u) && (s_scene.caster_sprite[ball] == 0u),
+              "a sprite caster has the place of the sprite of its mask, else of its sprite");
+    shapes_painted();
+    cli_check(EMBED_CALL(reddo2d_scene.outlined, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
+                         .owner = g_view_owner, .images = s_shapes) == REDDO2D_READ,
+              "the outlines of the sprite casters are traced");
+    cli_check((s_scene.outline_count[hero] == 6u) && outline_is(hero, 0u, -1, 0) && outline_is(hero, 1u, 3, 0) &&
+                  outline_is(hero, 2u, 3, -1) && outline_is(hero, 3u, 0, -1) && outline_is(hero, 4u, 0, -4) &&
+                  outline_is(hero, 5u, -1, -4),
+              "an outline of few corners keeps each, from the origin of the sprite, with the shape at their left");
+    cli_check(disc_outlined(ball),
+              "an outline of many corners keeps 32 at most, each near the edge of the shape, and keeps its area");
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 8u, 16u, 32u};
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                         .block = s_block, .bytes = sizeof(s_block)) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
+              "the compositor of the outlines begins");
+    images_given();
+    (void)EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 0u,
+                     .pixels = s_shape, .width = 72u, .height = 64u);
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
+                         .sprites = s_scene.sprites, .sprites_count = s_scene.sprites_count, .maps = s_maps,
+                         .line_out = &line) == REDDO2D_READ,
+              "the world of the outlines begins");
+    cli_check(drawn(REDDO2D_FIXED(1)) == 0u, "the draw gives each edge of the outlines");
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    cli_check((surface->edges == 16u) && edge_is(0u, 11.0f, 12.0f, 15.0f, 12.0f) &&
+                  edge_is(5u, 11.0f, 8.0f, 11.0f, 12.0f),
+              "a sprite caster gives an edge for each side of its outline, at the place of the instance");
+    s_world.image_xscale[row_of("hero")] = REDDO2D_FIXED(-1);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check(edge_is(0u, 9.0f, 12.0f, 13.0f, 12.0f) && edge_is(5u, 13.0f, 12.0f, 13.0f, 8.0f),
+              "a negative scale mirrors the outline, and its edges go the other way to keep the outside at the right");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check(
+        (game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nobject ghost shadow_caster sprite\n") ==
+         REDDO2D_READ) &&
+            (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
+            (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
+        "a sprite caster with no mask and no sprite does not draw, at the line of its object");
 }
 
 static void refusals_checked(void)
@@ -411,6 +532,7 @@ int program_main(int word_count, char **words)
     made_checked();
     drawn_checked();
     lights_checked();
+    outlines_checked();
     refusals_checked();
     return cli_on_check();
 }

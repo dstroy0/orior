@@ -35,6 +35,8 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 #define REDDO2D_LAMPS 64u
 #define REDDO2D_LAMP_POINTS (REDDO2D_LAMPS * REDDO2D_LIGHT_POINTS)
 #define REDDO2D_EDGES 4096u
+// the points of the outline of a sprite shadow caster at most
+#define REDDO2D_OUTLINE_POINTS 32u
 _Static_assert(REDDO2D_LIGHT_POINTS <= COMPOSITOR_LAMP_POINTS, "a freeform light fits a lamp of the compositor");
 _Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light are the layers of the compositor");
 
@@ -103,6 +105,10 @@ typedef struct
 // mask is the image `n + 2 * bases`. It holds the sprite of each sprite light, and the bit of the flag `shadow` in each
 // map, 0 where no tile has it.
 //
+// For each object whose shadow caster is `sprite`, it holds the sprite of its mask, else REDDO2D_NONE. Then it holds
+// the points of the outline of the first frame of that sprite, in pixels from the origin of the sprite. Then their
+// count.
+//
 // The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
 // the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
 // the order of the draw of the instances, with the room that its sort takes.
@@ -139,6 +145,9 @@ typedef struct
     unsigned int bases;
     unsigned int light_sprite[REDDO2D_LIGHTS];
     embed_u32 shadow_bit[REDDO2D_MAPS];
+    unsigned int caster_sprite[REDDO2D_OBJECTS];
+    embed_i32 outline[REDDO2D_OBJECTS][REDDO2D_OUTLINE_POINTS][2];
+    unsigned int outline_count[REDDO2D_OBJECTS];
     Reddo2dSceneFrame drawn_frames[REDDO2D_REGIONS];
     unsigned int drawn_scale;
     embed_u64 order[REDDO2D_INSTANCES];
@@ -179,8 +188,15 @@ typedef struct
 // - REDDO2D_RANGE for a turned region, or a map whose tiles turn across the diagonal or as a hexagon turns.
 // - REDDO2D_UNKNOWN for a tileset of single images, with no image of its own.
 // - REDDO2D_NO_CELL where the pool has no cell for a sort.
-// - REDDO2D_NAME_UNKNOWN, at the line of the `light` statement, for a sprite light whose sprite the atlases do not hold.
+// - REDDO2D_NAME_UNKNOWN, at the line of the `light` statement, for a sprite light whose sprite the atlases do not
+// hold.
+//   Also at the line of the `object` statement, for a sprite shadow caster with no mask and no sprite that they hold.
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
+// The outline of each sprite shadow caster of `game_read` put into `scene`, from the alpha of `images`. These are the
+// pixels of each image of the scene at the scale 1. The trace of a frame takes one cell from `owner`, which the call
+// gives back. A frame with no pixel above an alpha of 0 has no outline. The answer is REDDO2D_READ, or REDDO2D_NO_CELL
+// where the pool has no cell for a trace (scene_outline.c)
+unsigned int reddo2d_scene_outlined(const Reddo2dSceneCfg *args);
 // The glyphs of the texts of `game_read` baked from the font `program`, each once. They bake at `size` times `scale`,
 // the whole scale of the window, 1 where it is 0, and FONT_PROGRAM_PIXELS_MAX at most. They go into the atlas of
 // `compositor`, and the run of each word goes into `scene`. The figures bake where a text draws a variable. The frame
@@ -237,6 +253,7 @@ struct Reddo2dSceneCfg
     const Reddo2dAtlasRegion *region;
     unsigned int image;
     Reddo2dSceneFrame *frame_out;
+    const Raster *images;
 };
 
 typedef struct
@@ -247,8 +264,9 @@ typedef struct
     unsigned int (*laid)(const Reddo2dSceneCfg *args);
     unsigned int (*shown)(const Reddo2dSceneCfg *args);
     void (*framed)(const Reddo2dSceneCfg *args);
+    unsigned int (*outlined)(const Reddo2dSceneCfg *args);
 } Reddo2dSceneNs;
-EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn, laid, shown, framed);
+EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn, laid, shown, framed, outlined);
 EMBED_TABLE_STORAGE Reddo2dSceneNs reddo2d_scene EMBED_UNUSED = {
     .made = reddo2d_scene_made,
     .texts = reddo2d_scene_texts,
@@ -256,6 +274,7 @@ EMBED_TABLE_STORAGE Reddo2dSceneNs reddo2d_scene EMBED_UNUSED = {
     .laid = reddo2d_scene_laid,
     .shown = reddo2d_scene_shown,
     .framed = reddo2d_scene_framed,
+    .outlined = reddo2d_scene_outlined,
 };
 
 #endif
