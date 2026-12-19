@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="48" viewBox="0 0 128 48">
+ <defs>
+  <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+   <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+   <stop offset="0.35" stop-color="#ffffff" stop-opacity="0.7"/>
+   <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+  </radialGradient>
+ </defs>
+ <g id="crate">
+  <rect x="0" y="0" width="16" height="16" fill="#5a3c22"/>
+  <rect x="1" y="1" width="14" height="14" fill="#8a6038"/>
+  <rect x="1" y="7" width="14" height="2" fill="#5a3c22"/>
+  <rect x="7" y="1" width="2" height="14" fill="#6e4a2a"/>
+ </g>
+ <g id="statue">
+  <rect x="17" y="26" width="18" height="6" fill="#77716a"/>
+  <rect x="21" y="22" width="10" height="4" fill="#8a847c"/>
+  <ellipse cx="26" cy="20" rx="8" ry="4" fill="#9a948a"/>
+  <rect x="24" y="14" width="4" height="5" fill="#8a847c"/>
+  <circle cx="26" cy="10" r="5" fill="#a8a298"/>
+ </g>
+ <g id="brazier">
+  <polygon points="43,24 45,24 49,15 47,15" fill="#2a2628"/>
+  <polygon points="57,24 55,24 51,15 53,15" fill="#2a2628"/>
+  <path d="M41 11 L59 11 L55 17 L45 17 Z" fill="#3a3436"/>
+  <path d="M44 11 Q46 4 49 7 Q50 1 52 6 Q55 3 56 11 Z" fill="#ff9a30"/>
+  <path d="M47 11 Q49 6 50 8 Q52 5 53 11 Z" fill="#ffe080"/>
+ </g>
+ <g id="lamp">
+  <rect x="71" y="0" width="2" height="3" fill="#2e2a2c"/>
+  <path d="M66 9 L70 3 L74 3 L78 9 Z" fill="#2e2a2c"/>
+  <ellipse cx="72" cy="9" rx="3" ry="1" fill="#fff2c0"/>
+ </g>
+ <circle cx="104" cy="24" r="24" fill="url(#glow)"/>
+</svg>

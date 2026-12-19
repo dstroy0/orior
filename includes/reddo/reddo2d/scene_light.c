@@ -257,8 +257,9 @@ static void light_ordered(const LightGather *gather)
 }
 
 // The edge from x0, y0 to x1, y1 of the window put at the end of the edges, with `self` 1 where it shadows its own
-// shape. An edge past REDDO2D_EDGES counts as refused
-static void light_edge(LightGather *gather, const float ends[4], embed_u32 self)
+// shape. Its shape is the `count` edges from the edge `first`, and a count of 0 names none. An edge past
+// REDDO2D_EDGES counts as refused
+static void light_edge(LightGather *gather, const float ends[4], embed_u32 self, embed_u32 first, embed_u32 count)
 {
     if (gather->edges == REDDO2D_EDGES)
     {
@@ -266,8 +267,17 @@ static void light_edge(LightGather *gather, const float ends[4], embed_u32 self)
         return;
     }
     gather->view->scene->edges[gather->edges] =
-        (CompositorEdge){ends[0], ends[1], ends[2], ends[3], LIGHT_LAYERS, self};
+        (CompositorEdge){ends[0], ends[1], ends[2], ends[3], LIGHT_LAYERS, self, first, count};
     gather->edges += 1u;
+}
+
+// Whether the `count` edges of one shape go after the edges put. A shape that passes REDDO2D_EDGES goes whole into
+// the count of the refused, and none of its edges go
+static int light_room(LightGather *gather, unsigned int count)
+{
+    const int room = (REDDO2D_EDGES - gather->edges) >= count;
+    gather->refused += room ? 0u : count;
+    return room;
 }
 
 // whether the box from `left`, `top` to `right`, `bottom` of the window meets the box that the lamps with shadows reach
@@ -292,15 +302,17 @@ static void light_box(LightGather *gather, unsigned int row, embed_u32 self)
     const float top = light_window(gather, box.top, view->view_y);
     const float right = light_window(gather, box.right, view->view_x);
     const float bottom = light_window(gather, box.bottom, view->view_y);
-    if ((box.right > box.left) && (box.bottom > box.top) && light_meets(gather, left, top, right, bottom))
+    if ((box.right > box.left) && (box.bottom > box.top) && light_meets(gather, left, top, right, bottom) &&
+        light_room(gather, 4u))
     {
         const float sides[4][4] = {{left, top, left, bottom},
                                    {left, bottom, right, bottom},
                                    {right, bottom, right, top},
                                    {right, top, left, top}};
+        const embed_u32 first = gather->edges;
         for (unsigned int side = 0u; side < 4u; side += 1u)
         {
-            light_edge(gather, sides[side], self);
+            light_edge(gather, sides[side], self, first, 4u);
         }
     }
 }
@@ -332,18 +344,19 @@ static void light_outline(LightGather *gather, unsigned int row, embed_u32 self)
         box[2] = ((at == 0u) || (points[at][0] > box[2])) ? points[at][0] : box[2];
         box[3] = ((at == 0u) || (points[at][1] > box[3])) ? points[at][1] : box[3];
     }
-    if ((count < 3u) || !light_meets(gather, box[0], box[1], box[2], box[3]))
+    if ((count < 3u) || !light_meets(gather, box[0], box[1], box[2], box[3]) || !light_room(gather, count))
     {
         return;
     }
     const int back = (across < 0.0f) != (down < 0.0f);
+    const embed_u32 first = gather->edges;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int next = (at + 1u) % count;
         const unsigned int from = back ? next : at;
         const unsigned int to = back ? at : next;
         const float ends[4] = {points[from][0], points[from][1], points[to][0], points[to][1]};
-        light_edge(gather, ends, self);
+        light_edge(gather, ends, self, first, count);
     }
 }
 
@@ -428,7 +441,7 @@ static void light_tiles(LightGather *gather)
             {
                 if (!covered[at])
                 {
-                    light_edge(gather, sides[at], 0u);
+                    light_edge(gather, sides[at], 0u, 0u, 0u);
                 }
             }
         }

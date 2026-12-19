@@ -232,7 +232,11 @@ typedef struct
 
 // An edge of a shadow caster, from x0, y0 to x1, y1 in the pixels of the surface. The outside of the caster is at the
 // right of the way from the first end to the second, as the screen shows it. It casts onto the layers of `layers`.
-// Where `self` is 0, only the edges that face away from a lamp cast, and so the caster's own shape stays lit
+// Where `self` is 0, only the edges that face away from a lamp cast, and the caster's own shape stays lit.
+//
+// The shape of the edge is the closed outline of the `count` edges from the edge `first` of the edges given. A count
+// of 0 names no shape. Where `self` is 0, the edge casts nothing inside its shape. Thus a caster that bends does not
+// shadow its own parts, as Unity keeps a caster's sprite lit without self shadows
 typedef struct
 {
     float x0;
@@ -241,6 +245,8 @@ typedef struct
     float y1;
     embed_u32 layers;
     embed_u32 self;
+    embed_u32 first;
+    embed_u32 count;
 } CompositorEdge;
 
 // A pixel of a normal map, as the tools of sprite art write it. Red is the way across, green is the way up the image,

@@ -5,7 +5,10 @@
 // The red and the blue lanes go in one word and the green lane in another, each rounded as the compositor rounds.
 //
 // The drawn images are at the scale of the window. An SVG paints once at that scale. A PNG at a larger scale takes
-// each pixel as a square of that side, through the scale of the raster
+// each pixel as a square of that side, through the scale of the raster.
+//
+// The outline of a sprite caster comes from its page at the scale 1. Thus an SVG page of a sprite caster also paints
+// once at the scale 1, as the play reads its images. At the scale 1 that paint is also the drawn page
 #include "../../formats/png/png.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -41,10 +44,11 @@ static unsigned int image_side(float length)
     return whole + (((float)whole < length) ? 1u : 0u);
 }
 
-// The cell of the drawn image `image` of `play` taken at `width` by `height`, clear. The answer is REDDO2D_READ,
-// REDDO2D_RANGE for an image of no pixels or past PLAY_DRAWN_PIXELS, or REDDO2D_NO_CELL
-static unsigned int image_drawn_taken(Reddo2dPlay *play, unsigned int image, unsigned long long width,
-                                      unsigned long long height, const CellOwner *owner)
+// The cell of the image `image` of `play` taken at `width` by `height`, clear. With `read` the cell is the read image
+// of the play, else its drawn image. The answer is REDDO2D_READ, REDDO2D_RANGE for an image of no pixels or past
+// PLAY_DRAWN_PIXELS, or REDDO2D_NO_CELL
+static unsigned int image_taken(Reddo2dPlay *play, unsigned int image, int read, unsigned long long width,
+                                unsigned long long height, const CellOwner *owner)
 {
     const unsigned long long pixels = width * height;
     if ((pixels == 0ULL) || (pixels > PLAY_DRAWN_PIXELS))
@@ -58,15 +62,18 @@ static unsigned int image_drawn_taken(Reddo2dPlay *play, unsigned int image, uns
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)pixels * sizeof(Color));
     // each side is inside PLAY_DRAWN_PIXELS, far inside an unsigned int
-    play->drawn[image] = (Raster){(unsigned int)width, (unsigned int)height, cell, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    play->drawn_taken[image] = 1u;
+    const Raster taken = {(unsigned int)width, (unsigned int)height, cell, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    play->images[image] = read ? taken : play->images[image];
+    play->taken[image] = read ? 1u : play->taken[image];
+    play->drawn[image] = read ? play->drawn[image] : taken;
+    play->drawn_taken[image] = read ? play->drawn_taken[image] : 1u;
     return REDDO2D_READ;
 }
 
-// The SVG of `length` bytes at `bytes` painted once at the whole scale `scale` into the drawn image `image` of `play`,
-// in a cell of the persistent tier. The pixels leave the paint multiplied by their alpha. The answer is REDDO2D_READ,
-// or a refusal at `path` put into the play
-static unsigned int image_painted(Reddo2dPlay *play, unsigned int image, const char *path, const char *bytes,
+// The SVG of `length` bytes at `bytes` painted once at the whole scale `scale` into the image `image` of `play`, in a
+// cell of the persistent tier. With `read` the paint goes into the read image, else into the drawn image. The pixels
+// leave the paint multiplied by their alpha. The answer is REDDO2D_READ, or a refusal at `path` put into the play
+static unsigned int image_painted(Reddo2dPlay *play, unsigned int image, int read, const char *path, const char *bytes,
                                   unsigned int length, unsigned int scale, const CellOwner *owner)
 {
     Reddo2dSvgFile file;
@@ -79,15 +86,16 @@ static unsigned int image_painted(Reddo2dPlay *play, unsigned int image, const c
     }
     // the scale of a window is a small whole number
     const float times = (float)scale;
-    answer = image_drawn_taken(play, image, image_side(file.document.width * times),
-                               image_side(file.document.height * times), owner);
+    answer = image_taken(play, image, read, image_side(file.document.width * times),
+                         image_side(file.document.height * times), owner);
     if (answer == REDDO2D_READ)
     {
         unsigned int shape = 0u;
-        answer = EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &file.document,
-                            .raster = &play->drawn[image], .transform = {.scale_x = times, .scale_y = times},
-                            .first_shape = 0u, .shapes = file.document.shapes_drawn, .owner = owner,
-                            .shape_out = &shape, .premultiplied = 1u);
+        answer =
+            EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = &file.document,
+                       .raster = read ? &play->images[image] : &play->drawn[image],
+                       .transform = {.scale_x = times, .scale_y = times}, .first_shape = 0u,
+                       .shapes = file.document.shapes_drawn, .owner = owner, .shape_out = &shape, .premultiplied = 1u);
         line = (answer == REDDO2D_READ) ? 0u
                                         : EMBED_CALL(reddo2d_xml.line, Reddo2dXmlCfg, .xml_read = &file.xml,
                                                      .at = file.xml.nodes[file.document.shapes[shape].node].at);
@@ -113,10 +121,11 @@ static unsigned int image_path(Reddo2dPlay *play, unsigned int image, char *path
                : play_refused(play, play->game_path, 0u, REDDO2D_TEXT_LONG);
 }
 
-// The SVG image `image` of the scene of `play` read from its file and painted at the whole scale `scale` into its
-// drawn image. The answer is REDDO2D_READ, or a refusal put into the play
-static unsigned int image_svg_drawn(Reddo2dPlay *play, unsigned int image, const char *path, unsigned int scale,
-                                    const CellOwner *owner)
+// The SVG image `image` of the scene of `play` read from its file and painted at the whole scale `scale`. With `read`
+// the paint goes into its read image, else into its drawn image. The answer is REDDO2D_READ, or a refusal put into the
+// play
+static unsigned int image_svg_painted(Reddo2dPlay *play, unsigned int image, int read, const char *path,
+                                      unsigned int scale, const CellOwner *owner)
 {
     char *bytes = NULL;
     unsigned int length = 0u;
@@ -125,9 +134,22 @@ static unsigned int image_svg_drawn(Reddo2dPlay *play, unsigned int image, const
     {
         return play_refused(play, path, 0u, answer);
     }
-    answer = image_painted(play, image, path, bytes, length, scale, owner);
+    answer = image_painted(play, image, read, path, bytes, length, scale, owner);
     g_platform_guard->buf_release(bytes, owner);
     return answer;
+}
+
+// whether the first frame of the sprite of a sprite caster of `play` is on the image `image`
+static int image_outlined(const Reddo2dPlay *play, unsigned int image)
+{
+    const Reddo2dScene *const scene = &play->scene;
+    int outlined = 0;
+    for (unsigned int object = 0u; !outlined && (object < play->game.count.objects); object += 1u)
+    {
+        const unsigned int sprite = scene->caster_sprite[object];
+        outlined = (sprite != REDDO2D_NONE) && (scene->frames[scene->first[sprite]].image == image);
+    }
+    return outlined;
 }
 
 // whether the image `image` of the scene of `play` is the normal map or the mask of another image
@@ -145,9 +167,9 @@ static int image_baked(const Reddo2dPlay *play, unsigned int image)
 }
 
 // The PNG image `image` of the scene of `play` read from its file into a cell of the play, at its own size. An SVG
-// image reads nothing here. A normal map or a mask reads only where its file is on the disk and the play did not bake
-// its image. Its colors are values, and the read does not multiply them by the alpha. The answer is REDDO2D_READ, or a
-// refusal put into the play
+// image paints here at the scale 1 only where a sprite caster traces it. A normal map or a mask reads only where its
+// file is on the disk and the play did not bake its image. Its colors are values, and the read does not multiply them
+// by the alpha. The answer is REDDO2D_READ, or a refusal put into the play
 static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const CellOwner *owner)
 {
     const Reddo2dSceneImage *const named = &play->scene.images[image];
@@ -157,7 +179,9 @@ static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const Cell
     unsigned int answer = image_path(play, image, path);
     if ((answer != REDDO2D_READ) || image_is_svg(path))
     {
-        return answer;
+        return ((answer == REDDO2D_READ) && image_outlined(play, image))
+                   ? image_svg_painted(play, image, 1, path, 1u, owner)
+                   : answer;
     }
     unsigned long long size = 0ULL;
     if (companion && (image_baked(play, named->part) || !platform_file_size(path, &size)))
@@ -210,14 +234,13 @@ unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner)
 static unsigned int image_enlarged(Reddo2dPlay *play, unsigned int image, unsigned int scale, const CellOwner *owner)
 {
     const Raster *const read = &play->images[image];
-    const unsigned int answer = image_drawn_taken(play, image, (unsigned long long)read->width * scale,
-                                                  (unsigned long long)read->height * scale, owner);
+    const unsigned int answer = image_taken(play, image, 0, (unsigned long long)read->width * scale,
+                                            (unsigned long long)read->height * scale, owner);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, play->game_path, 0u, answer);
     }
-    (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &play->drawn[image], .source = read,
-                     .clear = 0u);
+    (void)EMBED_CALL(raster_scale.scaled, RasterScaledCfg, .target = &play->drawn[image], .source = read, .clear = 0u);
     return REDDO2D_READ;
 }
 
@@ -245,10 +268,12 @@ unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const Cell
         const int absent = image_companion(play, image) && (play->images[image].pixels == NULL);
         char path[REDDO2D_MAP_PATH_BYTES];
         answer = baked ? REDDO2D_READ : image_path(play, image, path);
-        const int svg = (answer == REDDO2D_READ) && !baked && image_is_svg(path);
+        // an SVG that the read painted at the scale 1 is its own drawn image at that scale
+        const int painted = (scale == 1u) && (play->images[image].pixels != NULL);
+        const int svg = (answer == REDDO2D_READ) && !baked && !painted && image_is_svg(path);
         play->drawn[image] = (scale == 1u) ? play->images[image] : (Raster){0};
         answer = (answer != REDDO2D_READ)             ? answer
-                 : svg                                ? image_svg_drawn(play, image, path, scale, owner)
+                 : svg                                ? image_svg_painted(play, image, 0, path, scale, owner)
                  : (baked || absent || (scale == 1u)) ? REDDO2D_READ
                                                       : image_enlarged(play, image, scale, owner);
     }

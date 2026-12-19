@@ -111,7 +111,7 @@ static unsigned int atlas_of(const char *text)
     s_atlas.regions = s_regions;
     s_atlas.regions_room = CHECK_REGIONS;
     return EMBED_CALL(reddo2d_atlas.read, Reddo2dAtlasCfg, .text = text, .length = length_of(text), .atlas = &s_atlas,
-                      .owner = g_view_owner, .line_out = &line);
+                      .line_out = &line, .owner = g_view_owner);
 }
 
 // the map text `text` read into the map of the check and finished: the answer
@@ -317,6 +317,13 @@ static int edge_is(unsigned int edge, float x0, float y0, float x1, float y1)
     return near(at->x0, x0) && near(at->y0, y0) && near(at->x1, x1) && near(at->y1, y1);
 }
 
+// whether the edge `edge` of the surface names the shape of the `count` edges from the edge `first`
+static int edge_shaped(unsigned int edge, embed_u32 first, embed_u32 count)
+{
+    const CompositorEdge *const at = &s_compositor.surface[0].edge[edge];
+    return (at->first == first) && (at->count == count);
+}
+
 static void lights_checked(void)
 {
     unsigned int line = 0u;
@@ -356,6 +363,8 @@ static void lights_checked(void)
         (surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) && edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) &&
             edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),
         "a box caster gives the four sides of its mask, and the ground gives each side that no shadow tile covers");
+    cli_check(edge_shaped(0u, 0u, 4u) && edge_shaped(3u, 0u, 4u) && edge_shaped(4u, 0u, 0u),
+              "the sides of a box caster name the box as their shape, and the side of a tile names no shape");
     const CompositorLayer *const layer = &s_compositor.surface[0].layer[REDDO2D_LAYER_INSTANCES];
     cli_check((layer->shown_count == 2u) && (layer->shown[0].normals == (s_scene.bases + 1u)) &&
                   (layer->shown[0].mask == 0u),
@@ -479,6 +488,8 @@ static void outlines_checked(void)
     cli_check((surface->edges == 16u) && edge_is(0u, 11.0f, 12.0f, 15.0f, 12.0f) &&
                   edge_is(5u, 11.0f, 8.0f, 11.0f, 12.0f),
               "a sprite caster gives an edge for each side of its outline, at the place of the instance");
+    cli_check(edge_shaped(0u, 0u, 6u) && edge_shaped(5u, 0u, 6u) && edge_shaped(6u, 0u, 0u) && edge_shaped(15u, 0u, 0u),
+              "the edges of an outline name that outline as their shape, and the sides of the ground name none");
     s_world.image_xscale[row_of("hero")] = REDDO2D_FIXED(-1);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check(edge_is(0u, 9.0f, 12.0f, 13.0f, 12.0f) && edge_is(5u, 13.0f, 12.0f, 13.0f, 8.0f),

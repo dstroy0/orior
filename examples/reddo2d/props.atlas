@@ -1,0 +1,17 @@
+props.svg
+size: 128, 48
+crate
+  bounds: 0, 0, 16, 16
+  pivot: 8, 16
+statue
+  bounds: 16, 0, 20, 32
+  pivot: 10, 32
+brazier
+  bounds: 40, 0, 20, 24
+  pivot: 10, 24
+lamp
+  bounds: 64, 0, 16, 10
+  pivot: 8, 0
+glow
+  bounds: 80, 0, 48, 48
+  pivot: 24, 24

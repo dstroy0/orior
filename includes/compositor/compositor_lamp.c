@@ -160,7 +160,15 @@ static int lamp_same(const CompositorLamp *one, const CompositorLamp *other)
 static int lamp_edge_same(const CompositorEdge *one, const CompositorEdge *other)
 {
     return (one->x0 == other->x0) && (one->y0 == other->y0) && (one->x1 == other->x1) && (one->y1 == other->y1) &&
-           (one->layers == other->layers) && (one->self == other->self);
+           (one->layers == other->layers) && (one->self == other->self) && (one->first == other->first) &&
+           (one->count == other->count);
+}
+
+// 1 where the edge at `at` of the `count` edges given names a shape among them that holds it, or names no shape
+static int lamp_edge_whole(const CompositorEdge *edge, embed_u32 at, embed_u32 count)
+{
+    const embed_u64 end = (embed_u64)edge->first + edge->count;
+    return (edge->count == 0u) || ((at >= edge->first) && (at < end) && (end <= count));
 }
 
 // 1 where the lamp `lamp` is whole: each field in its table, its points in the points given, its cookie in its image
@@ -364,6 +372,15 @@ int compositor_casters(const CompositorCastersCfg *args)
     {
         return 0;
     }
+    int whole = 1;
+    for (embed_u32 at = 0u; (at < args->count) && whole; at += 1u)
+    {
+        whole = lamp_edge_whole(&args->edges[at], at, args->count);
+    }
+    if (!whole)
+    {
+        return 0;
+    }
     CompositorSurface *const surface = &compositor->surface[args->surface];
     int changed = (args->count != surface->edges);
     for (embed_u32 at = 0u; (at < args->count) && !changed; at += 1u)
@@ -435,11 +452,17 @@ static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge,
                                (float)terms->right + 1.0f};
     const float corner_y[4] = {(float)terms->top, (float)terms->top, (float)terms->bottom + 1.0f,
                                (float)terms->bottom + 1.0f};
-    // the box lies on the side of the light of the edge's line: it is not behind the edge
+    // The box lies on the side of the light of the edge's line: it is not behind the edge. A fin of a soft shadow also
+    // reaches a box past an end of the edge on the way from the light
+    const int soft = terms->soft > 0.0f;
     int behind = 0;
     for (embed_u32 at = 0u; at < 4u; at += 1u)
     {
         behind |= (lamp_cross(edge_x, edge_y, corner_x[at] - edge->x0, corner_y[at] - edge->y0) * light_side) < 0.0f;
+        behind |= soft && ((((corner_x[at] - edge->x0) * (edge->x0 - light_x)) +
+                            ((corner_y[at] - edge->y0) * (edge->y0 - light_y))) > 0.0f);
+        behind |= soft && ((((corner_x[at] - edge->x1) * (edge->x1 - light_x)) +
+                            ((corner_y[at] - edge->y1) * (edge->y1 - light_y))) > 0.0f);
     }
     if (!behind)
     {
@@ -470,21 +493,61 @@ static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge,
     return inside_first && inside_second;
 }
 
-// The edge of a shadow across a side of the wedge, 0 outside to 1 inside. `sine` is the sine from the side to the
-// pixel, positive inward, and `cosine` its cosine. Past a quarter turn, the sign of the sine alone tells the side
-static float lamp_side(float sine, float cosine, float soft)
+// 1 where the pixel lies inside a side of the wedge, else 0. `sine` is the sine from the side to the pixel, positive
+// inward, and `cosine` its cosine. Past a quarter turn, the sign of the sine alone tells the side.
+//
+// The side holds the way along it where `closed` is 1, and else lets it go. The first side of an edge holds that way,
+// and the second side lets it go. Two edges that meet at a corner find the same sine there, with opposite signs. Thus
+// the way through the corner is in exactly one of the two shadows
+static int lamp_side(float sine, float cosine, int closed)
 {
     const float toward = (cosine >= 0.0f) ? sine : ((sine >= 0.0f) ? 1.0f : -1.0f);
-    if (soft <= 0.0f)
-    {
-        return (toward > 0.0f) ? 1.0f : 0.0f;
-    }
-    return lamp_saturate((toward + soft) / (2.0f * soft));
+    return (toward > 0.0f) || (closed && (toward == 0.0f));
 }
 
-// The shadow at the place `x`, `y` from the edges that reach the tile, 0 to 1. Each edge gives the product of its two
-// sides, where the place lies behind the edge from the light. The shadows of the edges add, to 1 at most. Thus the
-// shared side of two edges of one caster gives no line of light. The falloff curve of the shadow then shapes the sum
+// The fin of the soft shadow at the corner `corner_x`, `corner_y`, as Unity draws it. `unit_x`, `unit_y` is the way
+// from the light through the corner. The fin starts at the corner and covers each way from it that turns less than the
+// angle of the softness. It is 1 along the way from the light and falls to 0 at that angle. A place before the
+// corner is out of the fin
+static float lamp_fin(const LampTerms *terms, float corner_x, float corner_y, float unit_x, float unit_y, float x,
+                      float y)
+{
+    const float gap_x = x - corner_x;
+    const float gap_y = y - corner_y;
+    const float along = (gap_x * unit_x) + (gap_y * unit_y);
+    if ((terms->soft <= 0.0f) || (along <= 0.0f))
+    {
+        return 0.0f;
+    }
+    const float gap = arith_root_f32((gap_x * gap_x) + (gap_y * gap_y));
+    const float across = lamp_cross(unit_x, unit_y, gap_x, gap_y) / gap;
+    return lamp_saturate(1.0f - (((across < 0.0f) ? -across : across) / terms->soft));
+}
+
+// 1 where the place `x`, `y` lies inside the shape of the edge `edge`, by the rule of an odd count of crossings
+static int lamp_within(const CompositorSurface *surface, const CompositorEdge *edge, float x, float y)
+{
+    int inside = 0;
+    for (embed_u32 at = edge->first; at < (edge->first + edge->count); at += 1u)
+    {
+        const CompositorEdge *const side = &surface->edge[at];
+        if (((side->y0 > y) != (side->y1 > y)) &&
+            (x < ((((side->x1 - side->x0) * (y - side->y0)) / (side->y1 - side->y0)) + side->x0)))
+        {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+// The shadow at the place `x`, `y` from the edges that reach the tile, 0 to 1. Each edge gives a hard shadow, the
+// product of its two sides, where the place lies behind the edge from the light. Each end of the edge gives a fin of
+// the soft shadow, and the edge gives the most of the three. The shadows of the edges add, to 1 at most. The hard
+// shadows of the edges of one caster meet with no line of light, and the fins fall outside them. The falloff curve of
+// the shadow then shapes the sum.
+//
+// An edge without self shadows casts nothing inside its own shape. The edges of a shape come in a run, and so
+// lamp_within tests the place once for each shape that would shadow it
 static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, float y)
 {
     const CompositorLamp *const lamp = terms->lamp;
@@ -499,16 +562,16 @@ static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, 
     const float unit_x = way_x / length;
     const float unit_y = way_y / length;
     float shadow = 0.0f;
+    // the shape tested last, its first edge plus 1 or 0 for none, and whether the place lies inside it
+    embed_u64 tested = 0ULL;
+    int within = 0;
     for (embed_u32 at = 0u; (at < terms->edges) && (shadow < 1.0f); at += 1u)
     {
         const CompositorEdge *const edge = &tile->surface->edge[reaching[at]];
         const float edge_x = edge->x1 - edge->x0;
         const float edge_y = edge->y1 - edge->y0;
         const float light_side = lamp_cross(edge_x, edge_y, lamp->x - edge->x0, lamp->y - edge->y0);
-        if ((lamp_cross(edge_x, edge_y, x - edge->x0, y - edge->y0) * light_side) >= 0.0f)
-        {
-            continue;
-        }
+        const int behind = (lamp_cross(edge_x, edge_y, x - edge->x0, y - edge->y0) * light_side) < 0.0f;
         const float first_x = edge->x0 - lamp->x;
         const float first_y = edge->y0 - lamp->y;
         const float second_x = edge->x1 - lamp->x;
@@ -524,11 +587,22 @@ static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, 
         const float first_unit_y = first_y / first_length;
         const float second_unit_x = second_x / second_length;
         const float second_unit_y = second_y / second_length;
-        const float first_side = lamp_side(lamp_cross(first_unit_x, first_unit_y, unit_x, unit_y) * orient,
-                                           (first_unit_x * unit_x) + (first_unit_y * unit_y), terms->soft);
-        const float second_side = lamp_side(lamp_cross(second_unit_x, second_unit_y, unit_x, unit_y) * -orient,
-                                            (second_unit_x * unit_x) + (second_unit_y * unit_y), terms->soft);
-        shadow += first_side * second_side;
+        const int hard = behind &&
+                         lamp_side(lamp_cross(first_unit_x, first_unit_y, unit_x, unit_y) * orient,
+                                   (first_unit_x * unit_x) + (first_unit_y * unit_y), 1) &&
+                         lamp_side(lamp_cross(second_unit_x, second_unit_y, unit_x, unit_y) * -orient,
+                                   (second_unit_x * unit_x) + (second_unit_y * unit_y), 0);
+        const float first_fin = lamp_fin(terms, edge->x0, edge->y0, first_unit_x, first_unit_y, x, y);
+        const float second_fin = lamp_fin(terms, edge->x1, edge->y1, second_unit_x, second_unit_y, x, y);
+        const float fin = (first_fin > second_fin) ? first_fin : second_fin;
+        const float cast = hard ? 1.0f : fin;
+        const int owned = !edge->self && (edge->count != 0u) && (cast > 0.0f);
+        if (owned && (tested != ((embed_u64)edge->first + 1ULL)))
+        {
+            tested = (embed_u64)edge->first + 1ULL;
+            within = lamp_within(tile->surface, edge, x, y);
+        }
+        shadow += (owned && within) ? 0.0f : cast;
     }
     return lamp_curve((shadow > 1.0f) ? 1.0f : shadow, terms->shadow_power);
 }

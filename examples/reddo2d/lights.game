@@ -1,0 +1,44 @@
+; Lights, the example of the 2D lights of reddo2d. A dark room has a dim global light. Raze carries a spot that
+; follows him and turns as he turns. A freeform light falls from the window, and the embers of the brazier are a
+; sprite light. A volumetric spot hangs from the ceiling.
+;
+; The stone tiles, the crates and the statue are the shadow casters. A crate casts the box of its mask, and the
+; statue casts the outline of its sprite. A and D walk, and Escape ends the game.
+game lights
+view 320 180
+speed 60
+atlas raze raze.skeleton
+atlas props props.atlas
+map room lights.tmx
+light ambient global color 5a6488 intensity 0.4
+light lantern spot color ffd8a0 intensity 1.5 inner_radius 16 outer_radius 150 inner_angle 40 outer_angle 70 direction 0 shadow_strength 0.85 shadow_softness 0.4
+light moonbeam freeform color a8c4ff intensity 0.9 falloff 20 falloff_strength 0.6
+light_point moonbeam -16 0
+light_point moonbeam 16 0
+light_point moonbeam -32 112
+light_point moonbeam -64 112
+light embers sprite sprite props.glow color ffa050 intensity 1.3 blend_style 1 shadows false
+light shaft spot color fff0c8 intensity 1.2 inner_radius 8 outer_radius 140 inner_angle 30 outer_angle 50 direction 270 volume 0.35 volume_shadow 0.8
+object hero sprite_index raze.raze.idle light lantern light_x 6 light_y -36 depth -2
+object window visible false light moonbeam
+object brazier sprite_index props.brazier light embers light_y -14 depth -1
+object lamp sprite_index props.lamp light shaft light_y 10
+object crate sprite_index props.crate shadow_caster box
+object statue sprite_index props.statue shadow_caster sprite
+instance hero 112 160
+instance window 288 48
+instance brazier 40 160
+instance lamp 200 16
+instance statue 150 160
+instance crate 240 160
+instance crate 256 160
+instance crate 248 144
+key.A.pressed hero.image_xscale.set(-1)
+key.A.pressed hero.sprite_index.set(raze.raze.walk)
+key.A.down hero.x.add(px -1.5)
+key.A.released hero.sprite_index.set(raze.raze.idle)
+key.D.pressed hero.image_xscale.set(1)
+key.D.pressed hero.sprite_index.set(raze.raze.walk)
+key.D.down hero.x.add(px 1.5)
+key.D.released hero.sprite_index.set(raze.raze.idle)
+key.Escape.pressed game.end

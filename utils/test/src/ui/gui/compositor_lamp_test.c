@@ -269,16 +269,95 @@ static void casters_checked(void)
               "a shadow strength of a half lets half the light through");
     lamp.shadow_strength = 1.0f;
     lamp.shadow_softness = 0.25f;
-    // the edge of the shadow is the way from the lamp through the corner at 24, 24, at 48, 10 across the box
+    // The edge of the hard shadow is the way from the lamp through the corner at 24, 24. It crosses the column 48 at
+    // 10.6, and the fin lies above it
     cli_check(EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
                          .edges = box, .count = 4u) &&
                   lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(48u, 32u) == 0xff000000u) &&
-                  (red_at(48u, 10u) > 0u) && (red_at(48u, 10u) < red_at(48u, 2u)),
+                  (red_at(48u, 9u) > 0u) && (red_at(48u, 9u) < red_at(48u, 2u)),
               "a soft shadow keeps its core and fades at its edge");
     cli_check(EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
                          .edges = NULL, .count = 0u) &&
                   (composed() == 1u) && (red_at(48u, 32u) > 0u),
               "with no caster the light falls behind the box again");
+}
+
+// the caster edges of the surface set to the `count` edges at `edges`: the answer of the call
+static int casters_set(const CompositorEdge *edges, embed_u32 count)
+{
+    return EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                      .edges = edges, .count = count);
+}
+
+// A caster that bends: a U, open at the top, from 24 to 32 across and 24 to 40 down. Its outside is at the right of
+// each edge's way. The lamp at the left shines through the left arm onto the right arm. Each edge names its shape, and
+// so the whole shape stays lit, as Unity keeps a caster's sprite lit without self shadows. Then the right side of a box
+// goes in two edges. They meet on the way from the lamp to the center of a pixel behind the box
+static void outlines_checked(void)
+{
+    filled(TEST_GRAY);
+    CompositorLamp lamp = spot_lamp(8.5f, 32.5f, 80.0f);
+    lamp.falloff_strength = 0.0f;
+    lamp.shadow_strength = 1.0f;
+    const float cup_ends[8][4] = {{24.0f, 24.0f, 24.0f, 40.0f}, {24.0f, 40.0f, 32.0f, 40.0f},
+                                  {32.0f, 40.0f, 32.0f, 24.0f}, {32.0f, 24.0f, 30.0f, 24.0f},
+                                  {30.0f, 24.0f, 30.0f, 36.0f}, {30.0f, 36.0f, 26.0f, 36.0f},
+                                  {26.0f, 36.0f, 26.0f, 24.0f}, {26.0f, 24.0f, 24.0f, 24.0f}};
+    CompositorEdge cup[8];
+    for (embed_u32 at = 0u; at < 8u; at += 1u)
+    {
+        cup[at] =
+            (CompositorEdge){cup_ends[at][0], cup_ends[at][1], cup_ends[at][2], cup_ends[at][3], TEST_ALL, 0u, 0u, 8u};
+    }
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && casters_set(cup, 8u) && (composed() == 1u) &&
+                  (at_raster(48u, 32u) == 0xff000000u) && (red_at(31u, 32u) > 0u),
+              "a caster that bends shadows what is behind it and keeps its whole shape lit");
+    cup[7].first = 4u;
+    cli_check(!casters_set(cup, 8u), "an edge whose shape runs past the edges given is refused");
+    const CompositorEdge split[5] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
+                                     {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
+                                     {32.0f, 40.0f, 32.0f, 32.5f, TEST_ALL, 0u, 0u, 5u},
+                                     {32.0f, 32.5f, 32.0f, 24.0f, TEST_ALL, 0u, 0u, 5u},
+                                     {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u, 0u, 5u}};
+    cli_check(casters_set(split, 5u) && (composed() == 1u) && (at_raster(48u, 32u) == 0xff000000u),
+              "a hard shadow has no line of light where two edges of a shape meet");
+    cli_check(casters_set(NULL, 0u), "the casters go");
+}
+
+// The soft shadow of Unity: each edge gives a hard shadow, and a corner gives a fin outside it. The fin starts at the
+// corner and fades over the angle of the softness. First the box of the casters check, with the lamp at its left. The
+// pixel at 23, 23 is nearer the lamp than the corner at 24, 24. The pixel at 48, 11 is just inside the hard shadow.
+//
+// Then a box with its top right corner cut, under a lamp above it at the left. The cut and the right side both face
+// away from the lamp and meet at 32, 30. The pixel at 31, 28 is past the cut on a way through the box, near that corner
+static void penumbras_checked(void)
+{
+    filled(TEST_GRAY);
+    CompositorLamp lamp = spot_lamp(8.5f, 32.5f, 80.0f);
+    lamp.falloff_strength = 0.0f;
+    lamp.shadow_strength = 1.0f;
+    lamp.shadow_softness = 0.25f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && casters_set(NULL, 0u) && (composed() == 1u),
+              "the lamp of the soft shadows lights the surface");
+    const embed_u32 open = red_at(23u, 23u);
+    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u, 0u, 4u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u, 0u, 4u},
+                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 0u, 0u, 4u},
+                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u, 0u, 4u}};
+    cli_check(casters_set(box, 4u) && (composed() == 1u) && (red_at(23u, 23u) == open) &&
+                  (at_raster(48u, 11u) == 0xff000000u),
+              "a soft shadow starts at the corner of its caster and keeps its core to the edge of the hard shadow");
+    lamp.x = 8.5f;
+    lamp.y = 20.5f;
+    const CompositorEdge cut[5] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
+                                   {32.0f, 40.0f, 32.0f, 30.0f, TEST_ALL, 0u, 0u, 5u},
+                                   {32.0f, 30.0f, 28.0f, 24.0f, TEST_ALL, 0u, 0u, 5u},
+                                   {28.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u, 0u, 5u}};
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && casters_set(cut, 5u) && (composed() == 1u) &&
+                  (at_raster(31u, 28u) == 0xff000000u),
+              "a soft shadow lets no light through where two edges that face away from the lamp meet");
+    cli_check(casters_set(NULL, 0u), "the casters of the soft shadows go");
 }
 
 static void normals_checked(void)
@@ -323,6 +402,8 @@ int program_main(int word_count, char **words)
     masks_checked();
     shapes_checked();
     casters_checked();
+    outlines_checked();
+    penumbras_checked();
     normals_checked();
     volumes_checked();
     return cli_on_check();

@@ -5,9 +5,9 @@
 // bakes the skeleton, and reads each image once with its colors multiplied by their alpha. Then the compositor takes
 // each image, and the drawn set comes again at the scale 2 and at the scale 1.
 //
-// A tileset with an SVG image paints it once at each scale. Last, a file that is not there and a line that does not
-// read each stop the play at the path and the line. A sound reads from its WAV file, and a sound that does not read
-// stops the play at its path
+// A tileset with an SVG image paints it once at each scale. A sprite caster on an SVG page traces that page painted at
+// the scale 1. Last, a file that is not there and a line that does not read each stop the play at the path and the
+// line. A sound reads from its WAV file, and a sound that does not read stops the play at its path
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/play.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
@@ -232,6 +232,47 @@ static void painted_checked(void)
     cli_check((play_of() == REDDO2D_RANGE) && refused_at("tiles.svg"), "an SVG image with no size stops the play");
 }
 
+// whether each corner of the outline of the object `object` is a corner of the square of side 4 at the origin
+static int square_outlined(unsigned int object)
+{
+    int square = s_play.scene.outline_count[object] == 4u;
+    for (unsigned int point = 0u; square && (point < 4u); point += 1u)
+    {
+        const embed_i32 *const corner = s_play.scene.outline[object][point];
+        square = ((corner[0] == 0) || (corner[0] == 4)) && ((corner[1] == 0) || (corner[1] == 4));
+    }
+    return square;
+}
+
+// A sprite caster whose page is an SVG traces the page painted at the scale 1. At the scale 1 the drawn page is that
+// paint, and at the scale 2 the page paints again
+static void svg_outlined_checked(void)
+{
+    text_written("game.game", "game play\nview 32 24\natlas s s.atlas\n"
+                              "object hero sprite_index s.hero shadow_caster sprite\n");
+    text_written("s.atlas", "s.svg\nsize: 8, 4\nhero\n  bounds: 0, 0, 4, 4\n");
+    text_written("s.svg", "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"4\">\n"
+                          " <rect x=\"0\" y=\"0\" width=\"4\" height=\"4\" fill=\"#808080\"/>\n"
+                          "</svg>\n");
+    const unsigned int answer = play_of();
+    const unsigned int hero =
+        REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_play.game, .name = "hero"));
+    const unsigned int page = image_of("s.svg");
+    cli_check((answer == REDDO2D_READ) && (page != REDDO2D_NONE) && (s_play.images[page].width == 8u) &&
+                  (s_play.images[page].pixels[0] == CHECK_GRAY) && (s_play.images[page].pixels[4] == 0u),
+              "the SVG page of a sprite caster paints once at the scale 1");
+    cli_check((answer == REDDO2D_READ) && square_outlined(hero),
+              "a sprite caster on an SVG page traces the outline of its frame");
+    cli_check((answer == REDDO2D_READ) && (s_play.drawn[page].pixels == s_play.images[page].pixels),
+              "at the scale 1 the drawn SVG page is the paint at the scale 1");
+    const unsigned int scaled =
+        EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &s_play, .scale = 2u, .owner = g_view_owner);
+    cli_check((scaled == REDDO2D_READ) && (s_play.drawn[page].width == 16u) &&
+                  (s_play.drawn[page].pixels != s_play.images[page].pixels) && square_outlined(hero),
+              "at the scale 2 the SVG page paints again, and the outline stays");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+}
+
 static void refusals_checked(void)
 {
     text_written("game.game", "game play\nview 32 24\natlas a gone.atlas\n");
@@ -286,6 +327,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     made_checked();
     painted_checked();
+    svg_outlined_checked();
     refusals_checked();
     sounds_checked();
     return cli_on_check();

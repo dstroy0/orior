@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="192" viewBox="0 0 320 192">
+ <defs>
+  <pattern id="bricks" x="0" y="0" width="32" height="16" patternUnits="userSpaceOnUse">
+   <rect x="0" y="0" width="32" height="16" fill="#8a8090"/>
+   <rect x="0" y="7" width="32" height="1" fill="#5a5260"/>
+   <rect x="0" y="15" width="32" height="1" fill="#5a5260"/>
+   <rect x="15" y="0" width="1" height="7" fill="#5a5260"/>
+   <rect x="7" y="8" width="1" height="7" fill="#5a5260"/>
+   <rect x="23" y="8" width="1" height="7" fill="#5a5260"/>
+  </pattern>
+ </defs>
+ <rect x="0" y="0" width="320" height="192" fill="url(#bricks)"/>
+ <rect x="270" y="14" width="36" height="36" fill="#4a4250"/>
+ <rect x="272" y="16" width="32" height="32" fill="#1c2a4a"/>
+ <circle cx="296" cy="24" r="4" fill="#e8ecf4"/>
+ <rect x="287" y="16" width="2" height="32" fill="#4a4250"/>
+ <rect x="272" y="31" width="32" height="2" fill="#4a4250"/>
+</svg>

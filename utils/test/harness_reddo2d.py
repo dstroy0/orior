@@ -4,8 +4,12 @@
 
     `harness.py reddo2d check [name...]`  each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named.
     `harness.py reddo2d demo`             the demo game played from its replay, its digests compared.
+    `harness.py reddo2d lights [--at S]`  the lights example played from its replay on the harness's display, and its
+                                          window pictured after S seconds to build/harness/lights.png. `--game` plays
+                                          another game named lights from the same replay.
     `harness.py reddo2d full`             the window's checks, the checks of reddo2d, the window, the game compositor
                                           and the demo, with one summary.
+
     `harness.py source cross FILE...`     each file compiled for Linux on x86_64 and aarch64 and for macOS on arm64.
     `harness.py source prose`             the comment check of utils/maint/prose, its findings in the changed files.
     `harness.py source names`             the lines that the change adds, searched for the names that the tree bans.
@@ -56,6 +60,11 @@ DEMO_REPLAY = ("replay stick_fighter", "10 key D pressed", "60 key D released", 
                "330 key Left pressed", "360 key Left released", "362 key K pressed", "363 key K released",
                "420 key S pressed", "425 key G pressed", "426 key G released", "460 key S released",
                "520 key E pressed", "521 key E released", "600 key J pressed", "601 key J released")
+LIGHTS_GAME = os.path.join(ROOT, "examples", "reddo2d", "lights.game")
+LIGHTS_FOLDER = os.path.join(ROOT, "build", "lights_try")
+# The walk of the lights example: Raze walks left, then turns right to the statue. The last line ends the game
+LIGHTS_REPLAY = ("replay lights", "20 key A pressed", "40 key A released", "50 key D pressed", "51 key D released",
+                 "1800 key Escape pressed")
 
 
 def checks_ran(script, names, label):
@@ -73,14 +82,24 @@ def cmd_check(a):
     return checks_ran(REDDO2D_CHECKS, a.names, "reddo2d check")
 
 
+def game_program(label):
+    """The path of the game compositor of the host, or None where it is not there.
+
+    The call prints the miss under `label`"""
+    target, suffix, _ = harness_unity.host_target()
+    program = os.path.join(ROOT, "build", "cli", target, harness_unity.program_name(ROOT, "game_compositor") + suffix)
+    if os.path.isfile(program):
+        return program
+    print("%s: %s is not there. Run `harness.py reddo2d full` or the game compositor's build.sh" %
+          (label, os.path.relpath(program, ROOT)), flush=True)
+    return None
+
+
 def cmd_demo(a):
     """The demo game played in its window from its replay. The game compositor compares the digest of each tick with
     the record, and the run passes where each digest is the same"""
-    target, suffix, _ = harness_unity.host_target()
-    program = os.path.join(ROOT, "build", "cli", target, harness_unity.program_name(ROOT, "game_compositor") + suffix)
-    if not os.path.isfile(program):
-        print("demo: %s is not there. Run `harness.py reddo2d full` or the game compositor's build.sh" %
-              os.path.relpath(program, ROOT), flush=True)
+    program = game_program("demo")
+    if not program:
         return 1
     os.makedirs(DEMO_FOLDER, exist_ok=True)
     replay = os.path.join(DEMO_FOLDER, "demo.replay")
@@ -91,6 +110,45 @@ def cmd_demo(a):
     same = any(DEMO_SAME in line for line in seen)
     print("demo: exit %d, %s" % (code, "the digests are the same" if same else "a digest differs"), flush=True)
     return code or (0 if same else 1)
+
+
+def cmd_lights(a):
+    """The lights example played in its window from its replay. The window goes onto the harness's display, and after
+    `at` seconds its pixels go to build/harness/NAME.png. Then the harness ends the game. The output of the game goes
+    to build/lights_try/lights.log, and the harness prints that log where the window does not show"""
+    import time
+
+    import harness_window
+
+    program = game_program("lights")
+    if not program:
+        return 1
+    os.makedirs(LIGHTS_FOLDER, exist_ok=True)
+    replay = os.path.join(LIGHTS_FOLDER, "lights.replay")
+    with open(replay, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(LIGHTS_REPLAY) + "\n")
+    log = os.path.join(LIGHTS_FOLDER, "lights.log")
+    with open(log, "wb") as output:
+        process = subprocess.Popen([program, a.game, "--replay", replay], cwd=ROOT, stdin=subprocess.DEVNULL,
+                                   stdout=output, stderr=output)
+    try:
+        if not harness_window.window_placed(process.pid, None, titled=False):
+            with open(log, encoding="utf-8", errors="replace") as written:
+                print(written.read(), end="", flush=True)
+            return 1
+        time.sleep(a.at)
+        found = harness_window.window_of(process.pid)
+        if not found:
+            return 1
+        _, handle, rect = found
+        path = harness_window.shot_path(a.to)
+        width, height = harness_window.shot_written(handle, rect, 0, 0, path)
+        print("lights: shot %d x %d: %s" % (width, height, path), flush=True)
+        return 0
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=10)
 
 
 def cmd_full(a):
@@ -208,6 +266,12 @@ def register(sub):
     p.set_defaults(fn=cmd_check)
     p = reddo2d.add_parser("demo", help="the demo game played from its replay, each digest compared with the record")
     p.set_defaults(fn=cmd_demo)
+    p = reddo2d.add_parser("lights", help="the lights example played from its replay on the harness's display, and "
+                           "its window pictured")
+    p.add_argument("--at", type=float, default=4.0, help="the seconds from the place of the window to the picture")
+    p.add_argument("--to", default="lights", help="the name of the picture under build/harness")
+    p.add_argument("--game", default=LIGHTS_GAME, help="a game named lights in place of the example, for its replay")
+    p.set_defaults(fn=cmd_lights)
     p = reddo2d.add_parser("full", help="the window's checks, the checks of reddo2d, the window and the game "
                            "compositor built, and the demo, with one summary")
     p.set_defaults(fn=cmd_full)
