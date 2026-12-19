@@ -110,6 +110,8 @@ typedef struct
     Rect current;
     Rect fields[CLI_SKELETON_FIELDS];
     Rect looping[GUI_SKELETONVIEW_LOOP_WORDS];
+    Rect pane_parts[GUI_SKELETONVIEW_PREFERENCE_PARTS];
+    Rect pane_section;
     Rect menu;
     Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];
 } SkeletonviewLaid;
@@ -168,6 +170,23 @@ EMBED_INLINE void skeletonview_fill(const SkeletonviewCtx *args)
                .color = args->color);
 }
 
+// `rect` filled with the surface color inside a line of the line color, as a menu or a pane stands over the view
+EMBED_INLINE void skeletonview_panel_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    const Rect edge = args->rect;
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = edge, .color = palette->surface);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){edge.x, edge.y, edge.width, 1},
+               .color = palette->line);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (Rect){edge.x, edge.y + edge.height - 1, edge.width, 1}, .color = palette->line);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){edge.x, edge.y, 1, edge.height},
+               .color = palette->line);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (Rect){edge.x + edge.width - 1, edge.y, 1, edge.height}, .color = palette->line);
+}
+
 // `length` bytes of `text` drawn from `x` in the interface face, its baseline centered in `rect`
 EMBED_INLINE void skeletonview_text(const SkeletonviewCtx *args)
 {
@@ -212,11 +231,16 @@ EMBED_INLINE void skeletonview_word_draw(const SkeletonviewCtx *args)
                .color = (args->lit != 0ULL) ? palette->text : palette->text_2);
 }
 
-// The icon `text` drawn in the middle of the control `rect`, on the hover's ground where it is `lit`
+// The icon `text` drawn in the middle of the control `rect`, on the hover's ground where it is `lit`. An empty `rect`
+// draws nothing
 EMBED_INLINE void skeletonview_control_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const Palette *const palette = work->palette;
+    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->rect))
+    {
+        return;
+    }
     if (args->lit != 0ULL)
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->rect, .color = palette->hover);
@@ -358,6 +382,18 @@ int skeletonview_filter_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_filter_press(const SkeletonviewCtx *args);
 // the filter button drawn, and the menu of the filters over the rest where it is open (skeletonview_filter.c)
 void skeletonview_filter_draw(const SkeletonviewCtx *args);
+// The floating Preferences laid out where they are open, inside the edges of the view. They start at the top right of
+// the viewport (skeletonview_preferences.c)
+void skeletonview_preferences_laid(const SkeletonviewCtx *args);
+// 1 where `work` is on the open Preferences, with their part put (skeletonview_preferences.c)
+int skeletonview_preferences_hit(const SkeletonviewCtx *args);
+// The press of `work` on a part of the Preferences: a drag of the title begun, the pane closed, or a setting turned.
+// WORK_PASSED for another part (skeletonview_preferences.c)
+unsigned int skeletonview_preferences_press(const SkeletonviewCtx *args);
+// 1 where a drag of the title of the Preferences moved them to the pointer of `work` (skeletonview_preferences.c)
+int skeletonview_preferences_dragged(const SkeletonviewCtx *args);
+// the Preferences drawn over each other part of the view, where they are open (skeletonview_preferences.c)
+void skeletonview_preferences_draw(const SkeletonviewCtx *args);
 // The place of the pointer of `work` on the Favor slider of `laid`, -1 at its left end and 1 at its right end. A
 // place past an end goes past -1 or 1 (skeletonview_buttons.c)
 float skeletonview_favor_place(const SkeletonviewCtx *args);

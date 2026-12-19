@@ -426,4 +426,5 @@ void skeletonview_drawn(const WorkCfg *args)
     {
         EMBED_CALL(skeletonview_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     }
+    EMBED_CALL(skeletonview_preferences_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }

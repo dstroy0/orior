@@ -25,13 +25,17 @@ void skeletonview_sheet_laid(const SkeletonviewCtx *args)
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
     const int wide =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_NAMES_WIDTH);
+    // Toolbar and Rows of the Dopesheet hide its bar and its foot, and its names. The Graph keeps each
+    const int sheet_tab = args->shown->tab == CLI_SKELETON_EDITOR_DOPESHEET;
+    const int toolbar = !sheet_tab || args->shown->sheet_settings[CLI_SKELETON_SETTING_TOOLBAR];
+    const int named = !sheet_tab || args->shown->sheet_settings[CLI_SKELETON_SETTING_ROWS];
     // the names take half of a narrow Dopesheet at most
-    const int names = (sheet.width > (2 * wide)) ? wide : (sheet.width / 2);
-    const int head = (sheet.height < bar) ? sheet.height : bar;
+    const int names = named ? ((sheet.width > (2 * wide)) ? wide : (sheet.width / 2)) : 0;
+    const int head = toolbar ? ((sheet.height < bar) ? sheet.height : bar) : 0;
     const int ruler = (sheet.height - head < laid->row) ? (sheet.height - head) : laid->row;
     // the Graph and the Dopesheet each keep a strip at the foot for their buttons
     const int room = sheet.height - head - ruler;
-    const int foot = (room < bar) ? room : bar;
+    const int foot = toolbar ? ((room < bar) ? room : bar) : 0;
     const int rows = room - foot;
     laid->head = (Rect){sheet.x, sheet.y, sheet.width, head};
     laid->ruler = (Rect){sheet.x + names, sheet.y + head, sheet.width - names, ruler};

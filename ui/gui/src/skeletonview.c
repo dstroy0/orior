@@ -90,7 +90,8 @@ EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
         laid->modes[at] = (Rect){x, laid->viewport.y + gap, width, high};
         x += width;
     }
-    const int side = (laid->sheet.height != 0) ? high : 0;
+    // the controls of the playback stand in the bar of the Dopesheet, which Toolbar hides
+    const int side = ((laid->sheet.height != 0) && (laid->head.height != 0)) ? high : 0;
     x = laid->sheet.x + pad;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CONTROLS; at += 1u)
     {
@@ -147,6 +148,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_strip_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_filter_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_preferences_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
@@ -162,8 +164,9 @@ static int skeletonview_hit(const WorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    // the open menu of the filters stands over each other part
-    if (EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
+    // the Preferences stand over each other part, and the open menu of the filters over the rest
+    if (EMBED_CALL(skeletonview_preferences_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return 1;
     }
@@ -259,6 +262,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if ((args->index < GUI_SKELETONVIEW_FIELD) || (args->index >= GUI_SKELETONVIEW_FIELD + CLI_SKELETON_FIELDS))
     {
         EMBED_CALL(cli_skeleton_field.closed, CliSkeletonEditorCfg, .key = NULL);
+    }
+    const unsigned int preferred =
+        EMBED_CALL(skeletonview_preferences_press, SkeletonviewCtx, .work = args, .laid = &laid);
+    if (preferred != WORK_PASSED)
+    {
+        return preferred;
     }
     const unsigned int filtered = EMBED_CALL(skeletonview_filter_press, SkeletonviewCtx, .work = args);
     if (filtered != WORK_PASSED)
@@ -384,7 +393,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    if (EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
+    if (EMBED_CALL(skeletonview_preferences_dragged, SkeletonviewCtx, .work = args, .shown = &shown) ||
+        EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return WORK_TAKEN;

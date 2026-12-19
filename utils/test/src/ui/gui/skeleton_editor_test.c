@@ -1581,6 +1581,121 @@ static void offset_range_checked(Work *work, const WindowFrame *frame, Glyphs *g
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING + 1u);
 }
 
+// The view settings of the Dopesheet. Toolbar and Rows start on, and Sync starts off. With Toolbar off, the place of
+// Play and of Copy holds no control, and the rows rise to the top. With Rows off, the ruler starts at the left edge.
+// Each turns back on
+static void sheet_settings_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    const Rect rect = frame->editor;
+    const int sheet_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT;
+    const int bar_y = sheet_y + GUI_SKELETONVIEW_GAP + 1;
+    const int foot_y = rect.y + rect.height - GUI_SKELETONVIEW_BAR + GUI_SKELETONVIEW_GAP + 1;
+    const int names_x = rect.x + 4;
+    const int ruler_y = sheet_y + GUI_SKELETONVIEW_BAR + (GUI_SKELETONVIEW_ROW / 2);
+    const CliSkeletonEditorShown first = shown_read();
+    unsigned int play = 0u;
+    unsigned int copy = 0u;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        // the controls and the clipboard buttons found at their rows
+        play |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                            .y = bar_y) == GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY)
+                    ? 1u
+                    : 0u;
+        copy |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                            .y = foot_y) == GUI_SKELETONVIEW_CLIPPING)
+                    ? 1u
+                    : 0u;
+    }
+    EMBED_CALL(cli_skeleton_sheet.setting_turned, CliSkeletonEditorCfg, .at = CLI_SKELETON_SETTING_TOOLBAR);
+    unsigned int play_after = 0u;
+    unsigned int copy_after = 0u;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        // a control or a clipboard button found after Toolbar turned off
+        play_after |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                                  .y = bar_y) == GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY)
+                          ? 1u
+                          : 0u;
+        copy_after |= (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                                  .y = foot_y) == GUI_SKELETONVIEW_CLIPPING)
+                          ? 1u
+                          : 0u;
+    }
+    cli_check(first.sheet_settings[CLI_SKELETON_SETTING_TOOLBAR] && first.sheet_settings[CLI_SKELETON_SETTING_ROWS] &&
+                  !first.sheet_settings[CLI_SKELETON_SETTING_SYNC] && (play == 1u) && (copy == 1u) &&
+                  !shown_read().sheet_settings[CLI_SKELETON_SETTING_TOOLBAR] && (play_after == 0u) &&
+                  (copy_after == 0u),
+              "Toolbar starts on, and off it hides the bar of the Dopesheet and the strip at its foot");
+    EMBED_CALL(cli_skeleton_sheet.setting_turned, CliSkeletonEditorCfg, .at = CLI_SKELETON_SETTING_TOOLBAR);
+    const unsigned int named = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                                          .x = names_x, .y = ruler_y);
+    EMBED_CALL(cli_skeleton_sheet.setting_turned, CliSkeletonEditorCfg, .at = CLI_SKELETON_SETTING_ROWS);
+    const unsigned int unnamed = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                            .glyphs = glyphs, .x = names_x, .y = ruler_y);
+    EMBED_CALL(cli_skeleton_sheet.setting_turned, CliSkeletonEditorCfg, .at = CLI_SKELETON_SETTING_ROWS);
+    cli_check((named != GUI_SKELETONVIEW_RULER) && (unnamed == GUI_SKELETONVIEW_RULER) &&
+                  shown_read().sheet_settings[CLI_SKELETON_SETTING_TOOLBAR] &&
+                  shown_read().sheet_settings[CLI_SKELETON_SETTING_ROWS],
+              "Rows off hides the names, and the ruler starts at the left edge. Each setting turns back on");
+}
+
+// The first place of the part `index` of the view, in steps of 2 pixels from the top left. 1 where a place holds it
+static int part_found(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index, int *x_out, int *y_out)
+{
+    const Rect rect = frame->editor;
+    int found = 0;
+    for (int y = rect.y; !found && (y < rect.y + rect.height); y += 2)
+    {
+        for (int x = rect.x; !found && (x < rect.x + rect.width); x += 2)
+        {
+            found = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                               .y = y) == index;
+            *x_out = found ? x : *x_out;
+            *y_out = found ? y : *y_out;
+        }
+    }
+    return found;
+}
+
+// The floating Preferences. They open over the view, and a press on Toolbar turns it off and on. A drag of the title
+// moves the pane with the pointer, and the close mark closes it
+static void preferences_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    int title_x = 0;
+    int title_y = 0;
+    int toolbar_x = 0;
+    int toolbar_y = 0;
+    EMBED_CALL(cli_skeleton_preferences.turned, CliSkeletonEditorCfg, .key = NULL);
+    const int opened = shown_read().preferences_open &&
+                       part_found(work, frame, glyphs, GUI_SKELETONVIEW_PREFERENCES + 1u, &title_x, &title_y) &&
+                       part_found(work, frame, glyphs, GUI_SKELETONVIEW_PREFERENCES + 3u, &toolbar_x, &toolbar_y);
+    cli_check(
+        opened &&
+            (EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                        .index = GUI_SKELETONVIEW_PREFERENCES + 3u, .x = toolbar_x, .y = toolbar_y) == WORK_TAKEN) &&
+            !shown_read().sheet_settings[CLI_SKELETON_SETTING_TOOLBAR],
+        "the Preferences open over the view, and a press on Toolbar turns it off");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PREFERENCES + 3u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_PREFERENCES + 1u, .x = title_x, .y = title_y);
+    (void)moved_to(work, frame, glyphs, title_x - 200, title_y + 40, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const unsigned int moved = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                                          .x = title_x - 200, .y = title_y + 40);
+    cli_check(shown_read().sheet_settings[CLI_SKELETON_SETTING_TOOLBAR] && shown_read().preferences_placed &&
+                  !shown_read().preferences_held && (moved == GUI_SKELETONVIEW_PREFERENCES + 1u),
+              "a second press turns Toolbar on, and a drag of the title moves the pane with the pointer");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PREFERENCES + 2u) == (int)WORK_TAKEN) &&
+                  !shown_read().preferences_open &&
+                  (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                              .x = title_x - 200, .y = title_y + 40) != GUI_SKELETONVIEW_PREFERENCES + 1u),
+              "the close mark closes the Preferences");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
 // `text` typed into the view, one byte
 static int field_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
 {
@@ -1796,6 +1911,8 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     clip_buttons_checked(work, frame, glyphs, key);
     sheet_view_checked(work, frame, glyphs, key);
     sheet_fields_checked(work, frame, glyphs, key);
+    sheet_settings_checked(work, frame, glyphs);
+    preferences_checked(work, frame, glyphs);
 }
 
 // A loop made by a key of 0 at the frame 4. Ctrl and Alt in a drag of the key at 0 move it a frame inside the loop. A

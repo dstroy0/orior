@@ -261,7 +261,7 @@ void side_menu_draw(const SideMenuFrameRasterCfg *args)
         // the tools are fewer than an int counts
         const int displayed = ((args->side_menu_read->displayed == (int)at) && !args->side_menu_read->collapsed) ||
                               (args->side_menu_read->foot == (int)at) || (args->side_menu_read->right == (int)at) ||
-                              (args->side_menu_read->terminal_open && (at == args->side_menu_read->terminal_at));
+                              (args->side_menu_read->window_open && (at == args->side_menu_read->window_at));
         const int pointed = args->side_menu_read->pointed == (int)at;
         // each tool's icon on the glass, then its bead of water over the icon
         const RasterMask *const mask_bits = EMBED_CALL(window_icons.icon, IconsCfg, .icons = icons,

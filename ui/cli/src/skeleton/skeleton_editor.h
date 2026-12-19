@@ -112,6 +112,14 @@ typedef struct
 #define CLI_SKELETON_EDITOR_GRAPH 1u
 #define CLI_SKELETON_EDITOR_FOOT 2u
 
+// The view settings of the Dopesheet, as Spine names them: Toolbar, Rows and Sync. Then their count, and their first
+// state with a bit for each that is on. Toolbar and Rows start on, and Sync starts off
+#define CLI_SKELETON_SETTING_TOOLBAR 0u
+#define CLI_SKELETON_SETTING_ROWS 1u
+#define CLI_SKELETON_SETTING_SYNC 2u
+#define CLI_SKELETON_SETTINGS 3u
+#define CLI_SKELETON_SETTINGS_FIRST 0x3u
+
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count, and the bytes of the text of a field with its end
 #define CLI_SKELETON_FIELD_FRAME 0u
@@ -274,11 +282,16 @@ typedef struct
 // filters are on and whether their menu is open. Then come whether Shift, Offset and Adjust of the Dopesheet are on.
 //
 // Then come the column at the left edge of the Dopesheet, the count of columns across it, and whether Current is on.
-// Column c holds the frame c.
+// Column c holds the frame c. The view settings of the Dopesheet follow, 1 for each that is on, in the order of
+// CLI_SKELETON_SETTING_*.
 //
 // Last come the fields of the bar of the Dopesheet. First comes whether a field is open, and which,
 // CLI_SKELETON_FIELD_*. Then come its digits, their count, and whether its text is whole as the selection. Last come
-// the ends of the loop range, REDDO2D_NONE for an end that the range does not hold
+// the ends of the loop range, REDDO2D_NONE for an end that the range does not hold.
+//
+// The floating Preferences come last. First comes whether they are open, then whether a drag placed them. Then come
+// their place from the top left of the view in pixels, and whether a drag of their title holds them. Last comes the
+// place of the press in the pane
 typedef struct
 {
     const char *key;
@@ -336,12 +349,18 @@ typedef struct
     float sheet_from;
     float sheet_across;
     int sheet_current;
+    int sheet_settings[CLI_SKELETON_SETTINGS];
     int field_open;
     unsigned int field;
     const char *field_text;
     unsigned int field_length;
     int field_selected;
     unsigned int loop_ends[2];
+    int preferences_open;
+    int preferences_placed;
+    float preferences_place[2];
+    int preferences_held;
+    float preferences_grip[2];
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -420,6 +439,9 @@ int cli_skeleton_sheet_panned(const CliSkeletonEditorCfg *args);
 // Current of Spine turned on or off. While it is on, the columns of the Dopesheet follow the frame on show in a
 // playback
 void cli_skeleton_sheet_current_turned(const CliSkeletonEditorCfg *args);
+// The view setting `at` of the Dopesheet turned on or off, CLI_SKELETON_SETTING_*. With Toolbar off, the Dopesheet
+// shows no bar and no strip at its foot. With Rows off, it shows no names, and its keys take the whole width
+void cli_skeleton_sheet_setting_turned(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
 // the tool `tool` and the axes `axes` picked
@@ -538,9 +560,11 @@ typedef struct
     void (*pan_held)(const CliSkeletonEditorCfg *args);
     int (*panned)(const CliSkeletonEditorCfg *args);
     void (*current_turned)(const CliSkeletonEditorCfg *args);
+    void (*setting_turned)(const CliSkeletonEditorCfg *args);
 } CliSkeletonSheetNs;
 EMBED_TABLE_LAYOUT(CliSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
-                   shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, current_turned);
+                   shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, current_turned,
+                   setting_turned);
 EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .framed = cli_skeleton_sheet_framed,
     .expanded = cli_skeleton_sheet_expanded,
@@ -558,6 +582,7 @@ EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .pan_held = cli_skeleton_sheet_pan_held,
     .panned = cli_skeleton_sheet_panned,
     .current_turned = cli_skeleton_sheet_current_turned,
+    .setting_turned = cli_skeleton_sheet_setting_turned,
 };
 
 // Auto Key turned on where it is off, and off where it is on
@@ -844,6 +869,26 @@ EMBED_TABLE_STORAGE CliSkeletonFieldNs cli_skeleton_field EMBED_UNUSED = {
     .key = cli_skeleton_field_key,
     .closed = cli_skeleton_field_closed,
     .loop_set = cli_skeleton_loop_set,
+};
+
+// The floating Preferences opened or closed (skeleton_editor_preferences.c)
+void cli_skeleton_preferences_turned(const CliSkeletonEditorCfg *args);
+// A drag of the title of the Preferences begun, with the press at `x`, `y` in the pane. A closed pane begins no drag
+void cli_skeleton_preferences_held(const CliSkeletonEditorCfg *args);
+// The Preferences placed at `x`, `y` from the top left of the view, while a drag holds them. 1, or 0 with no drag
+int cli_skeleton_preferences_placed(const CliSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const CliSkeletonEditorCfg *args);
+    void (*held)(const CliSkeletonEditorCfg *args);
+    int (*placed)(const CliSkeletonEditorCfg *args);
+} CliSkeletonPreferencesNs;
+EMBED_TABLE_LAYOUT(CliSkeletonPreferencesNs, turned, held, placed);
+EMBED_TABLE_STORAGE CliSkeletonPreferencesNs cli_skeleton_preferences EMBED_UNUSED = {
+    .turned = cli_skeleton_preferences_turned,
+    .held = cli_skeleton_preferences_held,
+    .placed = cli_skeleton_preferences_placed,
 };
 
 // the clipboard of the keys

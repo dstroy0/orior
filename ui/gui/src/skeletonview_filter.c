@@ -143,16 +143,7 @@ void skeletonview_filter_draw(const SkeletonviewCtx *args)
     {
         return;
     }
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->menu, .color = palette->surface);
-    const Rect edge = laid->menu;
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){edge.x, edge.y, edge.width, 1},
-               .color = palette->line);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){edge.x, edge.y + edge.height - 1, edge.width, 1}, .color = palette->line);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){edge.x, edge.y, 1, edge.height},
-               .color = palette->line);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){edge.x + edge.width - 1, edge.y, 1, edge.height}, .color = palette->line);
+    EMBED_CALL(skeletonview_panel_draw, SkeletonviewCtx, .work = work, .rect = laid->menu);
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_FILTER_WORDS; at += 1u)
     {
         const unsigned int bits = EMBED_CALL(cli_skeleton_filter.bits, CliSkeletonEditorCfg, .at = at);

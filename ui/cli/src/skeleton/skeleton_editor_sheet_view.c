@@ -108,3 +108,16 @@ void cli_skeleton_sheet_current_turned(const CliSkeletonEditorCfg *args)
     SkeletonEditor *const editor = &g_skeleton_editor;
     editor->sheet_current = !editor->sheet_current;
 }
+
+void cli_skeleton_sheet_setting_turned(const CliSkeletonEditorCfg *args)
+{
+    if (args->at < CLI_SKELETON_SETTINGS)
+    {
+        g_skeleton_editor.sheet_turned ^= 1u << args->at;
+    }
+}
+
+int skeleton_editor_setting_on(unsigned int at)
+{
+    return (((g_skeleton_editor.sheet_turned ^ CLI_SKELETON_SETTINGS_FIRST) >> at) & 1u) != 0u;
+}

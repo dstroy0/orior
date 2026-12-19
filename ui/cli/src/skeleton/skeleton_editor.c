@@ -231,12 +231,20 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .sheet_offset = g_skeleton_editor.sheet_offset,
         .sheet_adjust = g_skeleton_editor.sheet_adjust,
         .sheet_current = g_skeleton_editor.sheet_current,
+        .sheet_settings = {skeleton_editor_setting_on(CLI_SKELETON_SETTING_TOOLBAR),
+                           skeleton_editor_setting_on(CLI_SKELETON_SETTING_ROWS),
+                           skeleton_editor_setting_on(CLI_SKELETON_SETTING_SYNC)},
         .field_open = g_skeleton_editor.field_open,
         .field = g_skeleton_editor.field,
         .field_text = g_skeleton_editor.field_text,
         .field_length = g_skeleton_editor.field_length,
         .field_selected = g_skeleton_editor.field_selected,
-        .loop_ends = {g_skeleton_editor.loop_ends[0], g_skeleton_editor.loop_ends[1]}};
+        .loop_ends = {g_skeleton_editor.loop_ends[0], g_skeleton_editor.loop_ends[1]},
+        .preferences_open = g_skeleton_editor.preferences_open,
+        .preferences_placed = g_skeleton_editor.preferences_placed,
+        .preferences_place = {g_skeleton_editor.preferences_place[0], g_skeleton_editor.preferences_place[1]},
+        .preferences_held = g_skeleton_editor.preferences_held,
+        .preferences_grip = {g_skeleton_editor.preferences_grip[0], g_skeleton_editor.preferences_grip[1]}};
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 

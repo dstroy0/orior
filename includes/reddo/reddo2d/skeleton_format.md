@@ -553,6 +553,14 @@ selected keys of the timeline of its tool on that bone. Each of those keys takes
 of a key. Keys of 0, 50 and 85 with a turn of 15 become 15, 65 and 100. One undo takes back the drag. Where no
 selected key is on that timeline, the drag is a change that no key holds, as with Adjust off.
 
+The view settings of the Dopesheet are Toolbar and Rows, and each starts on. With Toolbar off, the Dopesheet shows no
+bar and no strip at its foot, and its rows take that room. With Rows off, it shows no names, and its keys take the
+whole width.
+
+The gear at the foot of the strip of r2d opens and closes the floating Preferences, and the gear is lit while they are
+open. They float over the editor, at the top right of the viewport at first. A press on a view setting turns it on or
+off, and a setting is lit while it is on. A drag of the title moves the pane, and the close mark closes it.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first

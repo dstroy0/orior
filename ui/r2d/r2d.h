@@ -47,13 +47,15 @@
 #define R2D_PACER_STILL 0u
 #define R2D_PACER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
 
-// The tools of the strip at their places: the two modes, the two views at the foot of animate mode, and the play
+// The tools of the strip at their places. First come the two modes and the two views at the foot of animate mode.
+// Then come the play and the floating Preferences
 #define R2D_TOOL_SETUP 0u
 #define R2D_TOOL_ANIMATE 1u
 #define R2D_TOOL_DOPESHEET 2u
 #define R2D_TOOL_GRAPH 3u
 #define R2D_TOOL_PLAY 4u
-#define R2D_TOOLS 5u
+#define R2D_TOOL_PREFERENCES 5u
+#define R2D_TOOLS 6u
 
 // the rectangles of the hit test that the caption gives way to: the eye in the bar
 #define R2D_HIT_CLIENTS 1u

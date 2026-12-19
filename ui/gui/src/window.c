@@ -1345,13 +1345,13 @@ void window_terminal(const GuiWindowCtx *args)
     }
     // a panel's height in the page's pixels is far inside what an int represents
     const int height = ((panel->open && !floated) || foot) ? (int)panel->height : 0;
-    args->window->chrome.side_menu.terminal_open = panel->open;
+    args->window->chrome.side_menu.window_open = panel->open;
     for (unsigned int at = 0u; at < g_tools_count; at += 1u)
     {
-        args->window->chrome.side_menu.terminal_at =
+        args->window->chrome.side_menu.window_at =
             cellul.eq(&(CatenaFinitaCfg){.src = g_tools[at].name, .other = "terminal", .cap = 16ULL})
                 ? at
-                : args->window->chrome.side_menu.terminal_at;
+                : args->window->chrome.side_menu.window_at;
     }
     if (height != args->window->frame.terminal_height)
     {

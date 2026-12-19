@@ -75,8 +75,8 @@ typedef struct
 //   - whether the pane of the side tool collapsed, its width back to the editor. The tool is unlit while it is so.
 //   - whether the Problems tool has its mark, as it does while errors exist.
 //   - how many query runs are live, and how many of those panicked. These mark the Runs tool.
-//   - whether the panel of the terminal is open. That shows the Terminal tool, at `terminal_at` among the tools, as
-//     the tool whose window shows.
+//   - whether a window of a tool is open apart from the side, as the panel of the terminal is. That shows the tool at
+//     `window_at` among the tools as the tool whose window shows.
 //   - the beads of the tools.
 //   - the tools, the top group then the foot group, and how many. The program that holds the side_menu gives them
 //     after side_menu_init, and they last as long as the side_menu. The side_menu uses SIDE_MENU_TOOLS_MAX of them at
@@ -93,8 +93,8 @@ typedef struct
     int problems_marked;
     unsigned int runs_live;
     unsigned int runs_panicked;
-    int terminal_open;
-    unsigned int terminal_at;
+    int window_open;
+    unsigned int window_at;
     Buttons buttons;
     const Tool *tools;
     unsigned int tools_count;
