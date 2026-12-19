@@ -3,15 +3,15 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.Absolute
+import Arith.ExpBound
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
-`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`
-and `Absolute.lean` holds under its hypotheses.
+`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
+`Absolute.lean` and `ExpBound.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -718,5 +718,18 @@ theorem absolute_witness :
     by rw [v]; norm_num, by norm_num; exact g1, by norm_num; exact g2, by norm_num,
     by norm_num; exact g1, by norm_num [pow2], by norm_num [pow2], by decide, by decide, by norm_num [pow2],
     by norm_num [pow2]⟩
+
+/-- `recip_facts` and `recip_small` hold at the whole 2. `horner_step` and `exp_series` hold at the bits of 0 as `x`
+and the bits of 1 as the sum and the coefficient, with `T = C = 1`. -/
+theorem exp_witness :
+    (2 : Rat) = ((2 : Nat) : Rat) ∧ 2 ≤ 2 ∧ 2 < 2 ^ 53 ∧
+      binary64.finite zero = true ∧ binary64.finite one = true ∧ |(binary64.value zero : ℝ)| ≤ 7 / 20 ∧
+      |(1 : ℝ)| ≤ 2 ∧ |(binary64.value one : ℝ) - 1| ≤ 6 / 2 ^ 53 ∧ |(1 : ℝ)| ≤ 1 ∧
+      |(binary64.value one : ℝ) - 1| ≤ 1 / 2 ^ 53 := by
+  obtain ⟨f, -, v, -⟩ := one_facts
+  obtain ⟨zf, zv, -⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [v, zbits, zv]
+  exact ⟨by norm_num, by decide, by decide, zf, f, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num⟩
 
 end Arith.Hypotheses
