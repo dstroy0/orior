@@ -5954,3 +5954,75 @@ the mean image & 409,199,291 & +133,814,868 \\
 The clipped samples count 1,175,202,982 points against a room of 111,957,121, and so they offer nothing and take no cell. The common step and the remainders find no term. The skip passes over each reader of the order with no read.
 
 Status: measured. The sieve reaches the EM movie at -M 24 GiB.
+
+\section{\texorpdfstring{The counts of the EM movie: a zero map and the values (host)}{The counts of the EM movie: a zero map and the values (host)}}
+
+The question is what a reader of sparse counts can earn on the EM movie. The clipped samples of the sieve are an electron counter's zeros, and the order has no reader for them. Scripts in \texttt{build/\allowbreak{}em\_\allowbreak{}counts} split the movie, and kcr, arto, and the order stay as they are.
+
+The census, in exact integers, over 76 frames of 4,092 rows and 5,760 columns:
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4365\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5635\linewidth-2\tabcolsep\relax}}
+\toprule
+value & samples \\
+\midrule
+\endhead
+0 & 1,175,202,784 \\
+1 & 496,207,066 \\
+2 & 103,909,502 \\
+3 & 14,380,568 \\
+4 & 1,479,653 \\
+5 & 120,228 \\
+6 & 8,003 \\
+7 & 447 \\
+8 & 22 \\
+9 & 3 \\
+26 to 118 & 4,064 \\
+\bottomrule
+\end{longtable}
+}
+
+The nonzero samples count 616,111,136. Each frame holds from 15,453,323 to 15,477,593 zeros. The longest run of zeros along x is 47, and along t it is 49. In raster order no run of zeros passes 47, across the ends of rows too.
+
+The forms: the zero map at 1 bit a sample, packed along x. The values are the nonzero samples in raster order, and the values less 1 are the same values minus 1. The runs are the run of zeros before each nonzero sample, a span rule as the points take it. Host arto codes each part with kcr, as a raw stack at rows of 5,760. The last row of the values and of the runs takes 1,504 samples of pad.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1565\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2096\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2065\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2156\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2119\linewidth-2\tabcolsep\relax}}
+\toprule
+part & kcr (arto) & xz -9e & zstd -19 --long=27 & order-0 bound \\
+\midrule
+\endhead
+the zero map & 216,768,614 & 211,034,792 & 209,471,083 & 207,913,922 \\
+the runs & 209,150,310 & 227,433,888 & 212,743,579 & 207,909,997 \\
+the values & 65,062,974 & 72,117,928 & 73,157,870 & 64,294,337 \\
+the values less 1 & 65,026,186 & 72,118,568 & 73,149,259 & 64,294,337 \\
+\bottomrule
+\end{longtable}
+}
+
+The xz and zstd runs read the runs as LEB128, one byte each, with the trailing run of 2 at the end. The runs take the same bytes with kcr as one u8 plane or as three u16 planes. The two high u16 planes take 255 bytes each.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3916\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2930\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3154\linewidth-2\tabcolsep\relax}}
+\toprule
+form & bytes & against kcr's 275,384,423 \\
+\midrule
+\endhead
+the runs and the values less 1, kcr & 274,176,496 & -1,207,927 \\
+the zero map with zstd and the values less 1 with kcr & 274,497,269 & -887,154 \\
+the zero map and the values less 1, kcr & 281,794,800 & +6,410,377 \\
+the order-0 bound of the samples & 272,208,259 & -3,176,164 \\
+\bottomrule
+\end{longtable}
+}
+
+The least form is the runs with the values less 1, both with kcr. It takes 1,207,927 bytes less than kcr's crystal of the whole movie, 0.44 percent. The values less 1 save 36,788 bytes over the values with kcr. The general coders are yardsticks alone, and no form takes one.
+
+The zero map and the runs have one order-0 bound to 3,925 bytes. The zeros thus fall with no clusters, and the runs lose no bits to the map. The crystal of the whole movie is 3,176,164 bytes over the order-0 bound of the samples. The split takes back 1,207,927 of them. A form under 272,208,259 bytes needs context across the samples.
+
+The idr0054A entry (R6) does not hold on EM. On the 27 u1 channels of idr0054A the least form takes 47.8 percent of arto's crystals. On the EM movie the least form takes 99.56 percent of kcr's crystal.
+
+Status: measured. The split wins by 1,207,927 bytes, and the choice of a form goes to the user.
