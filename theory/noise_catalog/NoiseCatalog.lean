@@ -14,3 +14,4 @@ import NoiseCatalog.Arto
 import NoiseCatalog.Efficacy
 import NoiseCatalog.Hypotheses
 import NoiseCatalog.Tower
+import NoiseCatalog.Range

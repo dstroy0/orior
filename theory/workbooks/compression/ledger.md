@@ -3625,7 +3625,7 @@ that reads the sieve's state. It ends at a valid rest whose restore gives the so
 | Formulas/Scales.lean | the common step, the step with remainders, the ranks, the ranks at each site |
 | Formulas/Points.lean | the clips and the impulses; the 48-bit gaps of the points restore |
 | Tower.lean | the 5/3 step's inverse for each line of 2 values or more; the floor plan |
-| Range.lean | kcr's range coder gives back every decision (unverified) |
+| Range.lean | kcr's range coder gives back every decision |
 
 Each theorem rests on propext, Quot.sound and Classical.choice at most, and no file holds `sorry`. The C checks hold
 the models to the code:
@@ -3640,10 +3640,12 @@ Two findings came out of the proofs. A line of one value makes the tower's step 
 caller skips an extent below 2, and `forward_reads_past_one` shows that the skip guards it. The floor plan's
 `(extent + 1ULL) / 2ULL` wraps at 2^64 - 1. No buffer of that extent exists, and `step.count` wraps first.
 
-Two compiles of Range.lean crashed the Pi, the first beside an arto sweep. The file went to the device host on the
-branch range-lean-wip.
+Range.lean checks in 5 s on the device host, and `lake build` takes it in 5.5 s. `decode_encode` rests on propext,
+Quot.sound and Classical.choice. Two rules keep its check small. An `omega` sees no bound where a term times 2^32 stands
+on both sides, and a lemma such as `shift_run_bound` cancels those terms first. A proof never asks the kernel to
+unfold `closeLow` with its fuel of 32, or to compare two values of `Enc` by `rfl`.
 
-Status: the kernel checks the catalog and the tower, and both are on main. The range coder's proof waits on its compile.
+Status: the kernel checks the catalog, the tower and the range coder, and all three are on main.
 
 ## Four sensor sources against xz and zstd (device)
 
