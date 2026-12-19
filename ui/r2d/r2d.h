@@ -182,8 +182,8 @@ int r2d_chrome_pressed(const R2dCfg *args);
 // The release `input`: the beads spring back, and a control pressed and let go over itself acts (r2d_chrome.c)
 void r2d_chrome_released(const R2dCfg *args);
 // A move of the pointer to the place of `input`, or the pointer gone from the window where `input` is NULL. The tip
-// follows the tool of the strip that the pointer is on, as the tip of tab does (ui/gui/src/window_input.c). The window
-// then owes a frame where the chrome moved or a tip went (r2d_chrome.c)
+// follows the tool, the control or the eye that the pointer is on, as the tip of tab does (ui/gui/src/window_input.c).
+// The window then owes a frame where the chrome moved or a tip went (r2d_chrome.c)
 void r2d_chrome_moved(const R2dCfg *args);
 // the tip gone, as a press or a key takes it. The window owes a frame where a tip showed (r2d_chrome.c)
 void r2d_chrome_tip_cleared(const R2dCfg *args);

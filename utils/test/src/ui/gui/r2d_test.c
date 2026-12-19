@@ -8,9 +8,10 @@
 // makes the claim, and the claim takes the edges. The sides and the corners are borders, and the middle is the client.
 //
 // A rest in the corner brings the controls, and each control is its own hit. A press on Close holds Close, and a
-// release off it lets the press go. A rest at the left edge brings the strip. Each tool of the strip sets the mode, the
-// view at the foot or the play, and the strip lights the tools of that state. Preview and Preferences each open and
-// close their window, and the strip lights the tool of each open window.
+// release off it lets the press go. A rest on a control shows its name over it, and a rest on the eye shows the name
+// of the program. A rest at the left edge brings the strip. Each tool of the strip sets the mode, the view at the foot
+// or the play, and the strip lights the tools of that state. Preview and Preferences each open and close their window,
+// and the strip lights the tool of each open window.
 //
 // A rest at the foot brings the status bar. In animate mode the bar shows the animation and its frame at its right.
 // Each part goes again as the pointer goes off it
@@ -221,6 +222,40 @@ static void r2d_hits_checked(R2d *r2d)
     cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "off the controls, the claim takes the corner back");
 }
 
+// 1 where the tip shows the label `label` over the rectangle `anchor`, after a rest on that rectangle
+static int r2d_tip_shows(R2d *r2d, const char *label, Rect anchor)
+{
+    const Input middle = r2d_middle(anchor);
+    EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(middle.x, middle.y));
+    r2d_waited(r2d, TIP_REST_MS + 1ULL);
+    return r2d->tip.displayed && (r2d->tip.label != NULL) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->tip.label, .other = label, .cap = LABEL_MAX_LEN) &&
+           (r2d->tip.anchor.x == anchor.x) && (r2d->tip.anchor.y == anchor.y) &&
+           (r2d->tip.anchor.width == anchor.width) && (r2d->tip.anchor.height == anchor.height);
+}
+
+// The tips of the controls and of the eye. Each control shows its name over it, as the controls of tab do. The eye in
+// the bar shows the name of the program over it, as the eye of tab does
+static void r2d_tips_checked(R2d *r2d)
+{
+    static const char *const s_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
+    r2d_rested(r2d, (int)R2D_TEST_WIDTH - 10, 8);
+    for (unsigned int which = 0u; which < WINDOW_CONTROLS; which += 1u)
+    {
+        const Rect control = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = which);
+        cli_check(r2d_tip_shows(r2d, command_line_message(s_labels[which]), control),
+                  "a rest on a control shows its name over it");
+    }
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, 8);
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_TOP, "a rest at the top brings the bar");
+    const Rect eye =
+        EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = clock_milliseconds());
+    cli_check(r2d_tip_shows(r2d, "orior", eye), "a rest on the eye shows the name of the program over it");
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
+    cli_check(!r2d->tip.displayed && (r2d->chrome.claim.displayed == AUTOHIDE_NONE),
+              "off the bar, the tip goes and the claim takes the top back");
+}
+
 // the strip brought at the left edge, and each of its tools pressed
 static void r2d_strip_checked(R2d *r2d)
 {
@@ -337,6 +372,7 @@ int program_main(int word_count, char **words)
     r2d_waited(r2d, AUTOHIDE_ANIMATION_MS + 1ULL);
     cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "with the claim at rest, no part shows");
     r2d_hits_checked(r2d);
+    r2d_tips_checked(r2d);
     r2d_strip_checked(r2d);
     r2d_status_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);

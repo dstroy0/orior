@@ -11,8 +11,9 @@
 // Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the strip, opens and closes
 // the floating Preferences. The tool of each floating window is lit while the window is open.
 //
-// A rest on a tool shows the label of its command in a tip at the right of the tool. The status bar shows the active
-// animation and its frame
+// A rest on a tool shows the label of its command in a tip at the right of the tool. A rest on a control or on the eye
+// shows its name in a tip over it. The status bar shows the active animation and its frame
+#include "../../includes/window/controls.h"
 #include "../../includes/window/lights.h"
 #include "r2d.h"
 
@@ -311,14 +312,19 @@ void r2d_chrome_tip_cleared(const R2dCfg *args)
         r2d->owed;
 }
 
-// The tip for the pointer at x, y. A tool of the strip shows the label and the keys of its command at the right of its
-// button. A tool of tab does the same (ui/gui/src/window_input.c). No tip shows elsewhere
+// The tip for the pointer at x, y, as the tips of tab are (ui/gui/src/window_input.c). A tool of the strip shows the
+// label and the keys of its command at the right of its button. A control shows its name over it, and the eye in the
+// bar shows the name of the program over it. No tip shows elsewhere
 static void r2d_tip_pointed(R2d *r2d, int x, int y)
 {
+    static const char *const s_control_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
     const char *label = NULL;
     const char *keys = NULL;
     Rect anchor = {x, y, 1, 1};
+    int beside = 0;
     unsigned int at = 0u;
+    const unsigned int control = EMBED_CALL(window_controls.hit, ControlsCfg, .frame = &r2d->frame, .x = x, .y = y);
+    const unsigned long long now_ms = clock_milliseconds();
     if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
                    .frame = &r2d->frame, .x = x, .y = y, .at_pointer = &at) &&
         (at < R2D_TOOLS))
@@ -328,9 +334,21 @@ static void r2d_tip_pointed(R2d *r2d, int x, int y)
         keys = menus_named(&(MenusCfg){.name = s_r2d_tools[at].command, .item = &item}) ? item.keys : "";
         anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &r2d->chrome.side_menu,
                             .frame = &r2d->frame, .at = at);
+        beside = 1;
+    }
+    else if (control < WINDOW_CONTROLS)
+    {
+        label = command_line_message(s_control_labels[control]);
+        anchor = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = control);
+    }
+    else if (EMBED_CALL(wordmark_frame.holds, WordmarkFrameCfg, .wordmark_read = &r2d->chrome.wordmark,
+                        .frame = &r2d->frame, .x = x, .y = y, .now_ms = now_ms))
+    {
+        label = "orior";
+        anchor = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = now_ms);
     }
     r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &r2d->tip, .label = label, .keys = keys,
-                           .anchor = anchor, .beside = 1, .time_ms = clock_milliseconds()) ||
+                           .anchor = anchor, .beside = beside, .time_ms = now_ms) ||
                 r2d->owed;
 }
 
