@@ -3,13 +3,13 @@
 // dap.c: a debug adapter connected to. The call reads what it writes on a thread of its own, and passes each response
 // to the request that waits on it. It receives each event, and refuses each request of the adapter's own. Also requests
 // sent and waited on, and the adapter ended
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/debug/dap_internal.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "../../../../includes/debug/dap_internal.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 Dap g_daps[DAPS_MAX];
 
@@ -206,12 +206,11 @@ EMBED_INLINE int dap_response(const DapCtx *args)
     char error[1024];
     unsigned long long inner = 0ULL;
     unsigned long long inner_size = 0ULL;
-    const int formatted =
-        has_body &&
-        EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->message + body, .size_value = body_size,
-                   .name = "error", .start = &inner, .length_pointer = &inner_size) &&
-        EMBED_CALL(dap_member_string, DapCtx, .object = args->message + body + inner, .length = inner_size,
-                   .name = "format", .out = error, .capacity = sizeof(error));
+    const int formatted = has_body &&
+                          EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->message + body, .size_value = body_size,
+                                     .name = "error", .start = &inner, .length_pointer = &inner_size) &&
+                          EMBED_CALL(dap_member_string, DapCtx, .object = args->message + body + inner,
+                                     .length = inner_size, .name = "format", .out = error, .capacity = sizeof(error));
     if (!formatted && !EMBED_CALL(dap_member_string, DapCtx, .object = args->message, .length = size, .name = "message",
                                   .out = error, .capacity = sizeof(error)))
     {
@@ -235,9 +234,8 @@ EMBED_INLINE void dap_reject(const DapCtx *args)
                                    .name = "seq", .start = &at, .length_pointer = &length);
     unsigned long long command = 0ULL;
     unsigned long long command_size = 0ULL;
-    const int has_command =
-        EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->message_read, .size_value = size,
-                   .name = "command", .start = &command, .length_pointer = &command_size);
+    const int has_command = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->message_read, .size_value = size,
+                                       .name = "command", .start = &command, .length_pointer = &command_size);
     const LspPart sent[7] = {
         LSP_RAW("{\"seq\":"),
         {number, number_line.at, 0},
@@ -293,8 +291,8 @@ static void dap_read(void *context)
     char refusal[ERR_MSG_MAX_LEN];
     VerbaLinea refusal_line = {refusal, sizeof(refusal), 0ULL};
     // each message read into a cell of its length, given back here unless it went with an answer
-    while ((message = EMBED_CALL(lsp_reader_size.message_alloc, LspReaderSizeCfg, .reader = &dap->reader,
-                                 .size = &size, .owner = g_debug_owner, .err_msg = &refusal_line)) != NULL)
+    while ((message = EMBED_CALL(lsp_reader_size.message_alloc, LspReaderSizeCfg, .reader = &dap->reader, .size = &size,
+                                 .owner = g_debug_owner, .err_msg = &refusal_line)) != NULL)
     {
         int transferred = 0;
         char type[32];
@@ -353,8 +351,8 @@ EMBED_INLINE void dap_complaint_store(const DapCtx *args)
 {
     unsigned long long start = 0ULL;
     unsigned long long end = args->used;
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[start]}) != NULL))
+    while ((start < end) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[start]}) != NULL))
     {
         start += 1ULL;
     }
@@ -561,13 +559,13 @@ int dap_wait(const DapErrMsgCommandSeqCfg *args)
     {
         command_line_message_put(
             &(MessageCfg){.id = "dap.did-not-answer-s",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"command"},
-                             .values = (const char *const[]){args->command},
-                             .count = 1u,
-                             .number_names = (const char *const[]){"ull"},
-                             .numbers = (const unsigned long long[]){(unsigned long long)(args->wait / 1000ULL)},
-                             .number_count = 1u});
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"command"},
+                          .values = (const char *const[]){args->command},
+                          .count = 1u,
+                          .number_names = (const char *const[]){"ull"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(args->wait / 1000ULL)},
+                          .number_count = 1u});
     }
     return answered && !failed;
 }
@@ -580,9 +578,8 @@ int dap_request(const DapErrMsgCfg *args)
     return EMBED_CALL(dap_err_msg_command.send, DapErrMsgCommandCfg, .dap = args->dap, .command = args->command,
                       .arguments = args->arguments, .length = args->length, .seq_pointer = &seq,
                       .err_msg = args->err_msg) &&
-           EMBED_CALL(dap_err_msg_command_seq.wait, DapErrMsgCommandSeqCfg, .dap = args->dap,
-                      .command = args->command, .seq = seq, .wait = args->wait, .answer = answer,
-                      .err_msg = args->err_msg);
+           EMBED_CALL(dap_err_msg_command_seq.wait, DapErrMsgCommandSeqCfg, .dap = args->dap, .command = args->command,
+                      .seq = seq, .wait = args->wait, .answer = answer, .err_msg = args->err_msg);
 }
 
 // One call of dap_complaint_read_job: the arguments, which the job reads
@@ -605,8 +602,8 @@ static void dap_complaint_read_job(void *context)
         end -= 1ULL;
     }
     unsigned long long start = end;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->dap->complaint,
-                       .at = start, .set = "\n");
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->dap->complaint, .at = start,
+                       .set = "\n");
     mmgr_line_put_n(args->out, args->dap->complaint + start, end - start);
 }
 

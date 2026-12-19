@@ -26,9 +26,9 @@
 
 #include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/editor/document.h"
-#include "../editor/files.h"
 #include "../../../../includes/editor/view.h"
 #include "../../../../includes/text/typed.h"
+#include "../editor/files.h"
 #include "embed_atomic.h"
 
 // why the call commits nothing, and the bytes that git's own words of a commit, a pull or a push may take. Also the max
@@ -178,11 +178,10 @@ EMBED_INLINE void cell_zeroed(const ChangesCtx *args)
 EMBED_INLINE void left_put(const ChangesCtx *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN - 1ULL});
-    (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = s_changes.left,
-                            .offset = (unsigned long long)args->at * PATH_MAX_LEN,
-                            .src = args->path,
-                            .bytes = length});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_changes.left,
+                                                                  .offset = (unsigned long long)args->at * PATH_MAX_LEN,
+                                                                  .src = args->path,
+                                                                  .bytes = length});
     const char end = '\0';
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = s_changes.left,
@@ -197,11 +196,10 @@ EMBED_INLINE int left_has(const ChangesCtx *args)
     char one[PATH_MAX_LEN];
     for (unsigned int at = 0u; (s_changes.left != NULL) && (at < s_changes.lefts); at += 1u)
     {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = s_changes.left,
-                                .offset = (unsigned long long)at * PATH_MAX_LEN,
-                                .dst = one,
-                                .bytes = PATH_MAX_LEN});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_changes.left,
+                                                                     .offset = (unsigned long long)at * PATH_MAX_LEN,
+                                                                     .dst = one,
+                                                                     .bytes = PATH_MAX_LEN});
         if (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->path, .cap = PATH_MAX_LEN}))
         {
             return 1;
@@ -342,9 +340,9 @@ EMBED_INLINE int head_stored(const ChangesCtx *args)
                                    .file = args->path, .out = &out) &&
                         mmgr_line_ok(&out);
     *args->count = (ChangesCount){0u, 0u};
-    const int found = EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg,
-                                 .key = args->key_text, .head_given = 1, .head = scratch,
-                                 .head_size = tracked ? out.at : 0ULL, .each = changes_counted, .context = args->count);
+    const int found = EMBED_CALL(document_out_key_head_input.changes, DocumentOutKeyHeadInputCfg, .key = args->key_text,
+                                 .head_given = 1, .head = scratch, .head_size = tracked ? out.at : 0ULL,
+                                 .each = changes_counted, .context = args->count);
     g_platform_guard->buf_release(scratch, g_git_owner);
     return found;
 }
@@ -788,8 +786,8 @@ EMBED_INLINE unsigned long long part_line_written(const ChangesCtx *args)
             (count != 0ULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*units), g_git_owner) : NULL;
         if (units != NULL)
         {
-            (void)EMBED_CALL(units_read, DocumentLineUnitsCfg, .key = args->key_text, .line = args->at,
-                             .count = &count, .dst = units, .capacity = count);
+            (void)EMBED_CALL(units_read, DocumentLineUnitsCfg, .key = args->key_text, .line = args->at, .count = &count,
+                             .dst = units, .capacity = count);
         }
         EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = line, .units = units,
                    .count = (units != NULL) ? count : 0ULL);
@@ -826,9 +824,8 @@ EMBED_INLINE unsigned long long part_text_written(const ChangesCtx *args)
         }
         unsigned long long count = 0ULL;
         // the older text's lines before the change, or after the last change to its end
-        while ((!last && (at < one[2])) ||
-               (last && (EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg, .key = key, .line = at,
-                                    .count = &count) != 0ULL)))
+        while ((!last && (at < one[2])) || (last && (EMBED_CALL(document_line.head_line_units, DocumentLineUnitsCfg,
+                                                                .key = key, .line = at, .count = &count) != 0ULL)))
         {
             units += EMBED_CALL(part_line_written, ChangesCtx, .key_text = key, .on = 1, .at = at, .key = lines,
                                 .state = (char)crlf, .written = args->written);
@@ -1161,9 +1158,8 @@ static int cli_changes_row_run(const CliGitChangesCfg *args)
     }
     else
     {
-        (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key,
-                         .line = one[0] + (line - outs), .count = &count, .dst = row->units,
-                         .capacity = CLI_CHANGED_ROW_UNITS);
+        (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = key, .line = one[0] + (line - outs),
+                         .count = &count, .dst = row->units, .capacity = CLI_CHANGED_ROW_UNITS);
     }
     row->count = (count < CLI_CHANGED_ROW_UNITS) ? count : CLI_CHANGED_ROW_UNITS;
     unsigned char out_byte_12 = 0u;

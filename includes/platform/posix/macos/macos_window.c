@@ -12,10 +12,10 @@
 #include "../../../callback_cfg/callback_cfg.h"
 #include "../../../messages/messages.h"
 #include "../../../window/system.h"
+#include "../../../window_thread/window_thread_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "macos_pad.h"
 #include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../window_thread/window_thread_calls.h"
 
 #include "../../../system_calls/system_calls.h"
 
@@ -391,15 +391,13 @@ EMBED_INLINE Input system_at(const SystemMacCtx *args)
 // or a turn of the wheel ends a tap of the shift key
 EMBED_INLINE void system_input(const SystemMacCtx *args)
 {
-    if ((args->input->type == INPUT_KEY) || (args->input->type == INPUT_DOWN) ||
-        (args->input->type == INPUT_WHEEL))
+    if ((args->input->type == INPUT_KEY) || (args->input->type == INPUT_DOWN) || (args->input->type == INPUT_WHEEL))
     {
         args->system->shift_alone = 0;
     }
     if (!args->system->blocked)
     {
-        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
-                   .input = args->input);
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context, .input = args->input);
     }
 }
 
@@ -423,9 +421,8 @@ EMBED_INLINE void system_border_set(const SystemMacCtx *args)
         system_send_double(layer, "setBorderWidth:", 0.0);
         return;
     }
-    const CGColorRef border =
-        CGColorCreateGenericRGB((double)RED_OF(color) / 255.0, (double)GREEN_OF(color) / 255.0,
-                                (double)BLUE_OF(color) / 255.0, 1.0);
+    const CGColorRef border = CGColorCreateGenericRGB((double)RED_OF(color) / 255.0, (double)GREEN_OF(color) / 255.0,
+                                                      (double)BLUE_OF(color) / 255.0, 1.0);
     system_send_pointer(layer, "setBorderColor:", border);
     CGColorRelease(border);
     // one pixel of the screen, in points
@@ -476,9 +473,8 @@ static void system_view_draw(id self, SEL command, CGRect dirty)
     }
     // Explicit cast takes the context's pointer as the Core Graphics context that it is
     const CGContextRef context = (CGContextRef)system_pointer(graphics, "CGContext");
-    CGContextSetRGBFillColor(context, (double)RED_OF(SYSTEM_GROUND) / 255.0,
-                             (double)GREEN_OF(SYSTEM_GROUND) / 255.0, (double)BLUE_OF(SYSTEM_GROUND) / 255.0,
-                             1.0);
+    CGContextSetRGBFillColor(context, (double)RED_OF(SYSTEM_GROUND) / 255.0, (double)GREEN_OF(SYSTEM_GROUND) / 255.0,
+                             (double)BLUE_OF(SYSTEM_GROUND) / 255.0, 1.0);
     CGContextFillRect(context, dirty);
     const Raster *const raster = &system->displayed;
     if ((raster->pixels == NULL) || (raster->width == 0u) || (raster->height == 0u))
@@ -672,11 +668,10 @@ static void system_view_key(id self, SEL command, id event)
         mmgr_line_put(&line, own);
         (void)mmgr_line_finish(&line);
         // the system marks a key that comes again while the reader holds it down
-        EMBED_CALL(
-            system_input, SystemMacCtx,
-            .input =
-                &(Input){.type = INPUT_KEY, .name = whole, .repeat = system_bool(event, "isARepeat") ? 1u : 0u},
-            .system = system);
+        EMBED_CALL(system_input, SystemMacCtx,
+                   .input =
+                       &(Input){.type = INPUT_KEY, .name = whole, .repeat = system_bool(event, "isARepeat") ? 1u : 0u},
+                   .system = system);
     }
     const id typed = system_send(event, "characters");
     if ((mods & MOD_CONTROL) || (typed == NULL) || (system_unsigned(typed, "length") == 0UL))
@@ -740,8 +735,8 @@ static void system_modifier_moved(System *system, id event)
     }
     const unsigned int mods = EMBED_CALL(system_mods, SystemMacCtx, .event = event);
     const Input *const input = ((system_unsigned(event, "modifierFlags") & flag) != 0UL)
-                                      ? KEY_PRESSED_INPUT(name, mods, 0u)
-                                      : KEY_RELEASED_INPUT(name, mods);
+                                   ? KEY_PRESSED_INPUT(name, mods, 0u)
+                                   : KEY_RELEASED_INPUT(name, mods);
     EMBED_CALL(system_input, SystemMacCtx, .input = input, .system = system);
 }
 
@@ -788,8 +783,8 @@ EMBED_INLINE void system_moved(const SystemMacCtx *args)
         const int down = (int)system_double(args->event, "deltaY");
         if ((across != 0) || (down != 0))
         {
-            EMBED_CALL(system_input, SystemMacCtx,
-                       .input = &(Input){.type = INPUT_RELATIVE, .x = across, .y = down}, .system = system);
+            EMBED_CALL(system_input, SystemMacCtx, .input = &(Input){.type = INPUT_RELATIVE, .x = across, .y = down},
+                       .system = system);
         }
     }
     if (system->locked)
@@ -857,8 +852,8 @@ static void system_view_left_down(id self, SEL command, id event)
         return;
     }
     Input down = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
-    const unsigned int hit = EMBED_CALL(system->events->hit, EachInputCfg, .context = system->context,
-                                        .input = MOVED_INPUT(down.x, down.y));
+    const unsigned int hit =
+        EMBED_CALL(system->events->hit, EachInputCfg, .context = system->context, .input = MOVED_INPUT(down.x, down.y));
     if (hit == HIT_CAPTION)
     {
         (void)system_send_id(system->window, "performWindowDragWithEvent:", event);
@@ -1009,8 +1004,8 @@ static void system_view_wheel(id self, SEL command, id event)
         return;
     }
     const Input at = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
-    EMBED_CALL(system_input, SystemMacCtx,
-               .input = WHEEL_INPUT(at.x, at.y, notches * SYSTEM_WHEEL_ROWS, down, across), .system = system);
+    EMBED_CALL(system_input, SystemMacCtx, .input = WHEEL_INPUT(at.x, at.y, notches * SYSTEM_WHEEL_ROWS, down, across),
+               .system = system);
 }
 
 // the pointer gone from the client
@@ -1297,9 +1292,9 @@ unsigned int platform_system_areas(const SystemAreasCfg *args)
             ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at);
         const CGRect area = system_rect(screen, "visibleFrame");
         // a screen's place and sides in pixels are far inside what an int counts
-        args->areas[put] = (WindowArea){
-            (int)(area.origin.x * scale), (int)((main_height - area.origin.y - area.size.height) * scale),
-            (unsigned int)(area.size.width * scale), (unsigned int)(area.size.height * scale)};
+        args->areas[put] =
+            (WindowArea){(int)(area.origin.x * scale), (int)((main_height - area.origin.y - area.size.height) * scale),
+                         (unsigned int)(area.size.width * scale), (unsigned int)(area.size.height * scale)};
         put += 1u;
     }
     system_pool_close(pool);

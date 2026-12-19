@@ -5,11 +5,11 @@
 // The job sets this line as the sink of its own thread's writes to the terminal, and so both go into it. Each flush
 // of the line prints what it holds on the command's printed tab
 #include "command_job.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/terminal/terminal_tabs.h"
 #include "at_terminal.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/command_line/commands.h"
 #include "embed_atomic.h"
 
 // The one command that runs: its thread, the tree's top folder, and the command. Then the texts of its words and the
@@ -40,8 +40,7 @@ static int command_job_served(const char *name)
     int served = 0;
     for (unsigned int at = 0u; (at < 3u) && !served; at += 1u)
     {
-        served =
-            cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_command_job_served[at], .cap = LABEL_MAX_LEN});
+        served = cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_command_job_served[at], .cap = LABEL_MAX_LEN});
     }
     return served;
 }
@@ -116,19 +115,19 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     if (EMBED_ATOMIC_LOAD(&s_command_job.running) != 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "command-job.command-runs-already",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"command"},
-                                         .values = (const char *const[]){s_command_job.command},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"command"},
+                                               .values = (const char *const[]){s_command_job.command},
+                                               .count = 1u});
         return 0;
     }
     if (command_job_served(args->name))
     {
         command_line_message_put(&(MessageCfg){.id = "command-job.command-serves-another-process",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         return 0;
     }
     cli_command_job_waited();
@@ -149,10 +148,10 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         (bytes > CLI_COMMAND_JOB_BYTES))
     {
         command_line_message_put(&(MessageCfg){.id = "command-job.command-no-room-words",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = s_command_job.command, .src = args->name, .bytes = name_length + 1ULL});

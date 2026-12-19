@@ -292,8 +292,7 @@ static void windows_pad_reports(const RAWHID *hid, unsigned int available, unsig
                                     hid->dwSizeHid) == HIDP_STATUS_SUCCESS))
             {
                 // the value holds `bits` bits, and element_put takes the sign of a value below 0 from its top bit
-                EMBED_CALL(gamepads.element_put, GamepadsCfg, .element = element, .raw = raw,
-                           .value = (int)value);
+                EMBED_CALL(gamepads.element_put, GamepadsCfg, .element = element, .raw = raw, .value = (int)value);
             }
         }
     }
@@ -421,8 +420,7 @@ void windows_pads_off(const WindowsPadsCfg *args)
     {
         if (s_pads.pads.slots[pad].joined == 1u)
         {
-            EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads,
-                       .handle = s_pads.pads.slots[pad].handle);
+            EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = s_pads.pads.slots[pad].handle);
         }
     }
     s_pads.on = 0;

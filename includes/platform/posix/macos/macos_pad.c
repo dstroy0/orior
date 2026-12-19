@@ -99,17 +99,16 @@ static void macos_pad_value(void *context, IOReturn result, void *sender, IOHIDV
 {
     (void)context;
     (void)result;
-    const unsigned int pad =
-        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)sender);
+    const unsigned int pad = EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)sender);
     if ((s_pads.on == 0) || (pad == GAMEPADS))
     {
         return;
     }
     const IOHIDElementRef element = IOHIDValueGetElement(value);
     const MacosPadDevice *const device = &s_pads.devices[pad];
-    const GamepadElement *const found = EMBED_CALL(
-        gamepads.element_found, GamepadsCfg, .elements_read = device->elements, .count = device->count,
-        .page = IOHIDElementGetUsagePage(element), .usage = IOHIDElementGetUsage(element));
+    const GamepadElement *const found =
+        EMBED_CALL(gamepads.element_found, GamepadsCfg, .elements_read = device->elements, .count = device->count,
+                   .page = IOHIDElementGetUsagePage(element), .usage = IOHIDElementGetUsage(element));
     if ((found == NULL) || (found->kind == GAMEPAD_NONE))
     {
         return;
@@ -127,8 +126,8 @@ static void macos_pad_matched(void *context, IOReturn result, void *sender, IOHI
     (void)context;
     (void)result;
     (void)sender;
-    if ((s_pads.on == 0) || (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads,
-                                        .handle = (uintptr_t)device) != GAMEPADS))
+    if ((s_pads.on == 0) ||
+        (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device) != GAMEPADS))
     {
         return;
     }
@@ -173,8 +172,7 @@ static void macos_pad_removed(void *context, IOReturn result, void *sender, IOHI
     (void)context;
     (void)result;
     (void)sender;
-    const unsigned int pad =
-        EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
+    const unsigned int pad = EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = (uintptr_t)device);
     if (pad == GAMEPADS)
     {
         return;
@@ -280,8 +278,7 @@ void macos_pads_off(const MacosPadsCfg *args)
         if (s_pads.pads.slots[pad].joined == 1u)
         {
             macos_pad_released(&s_pads.devices[pad]);
-            EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads,
-                       .handle = s_pads.pads.slots[pad].handle);
+            EMBED_CALL(gamepads.left, GamepadsCfg, .pads = &s_pads.pads, .handle = s_pads.pads.slots[pad].handle);
         }
     }
     IOHIDManagerUnscheduleFromRunLoop(s_pads.manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);

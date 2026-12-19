@@ -13,10 +13,10 @@
 // folders that the tree's scripts put on `sys.path` as they run, for the call to find their imports. Pyright requests
 // the analysis within `python`, and other servers for `python.analysis` alone. A setting that the analysis leaves out
 // counts as off, and the call gives the ones on by default
-#include "../code/python_paths.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../code/python_paths.h"
 
 // the max folders that the analysis gets
 #define CLI_SERVERS_EXTRA_PATHS 256u
@@ -43,8 +43,7 @@ EMBED_INLINE int recv_empty_array(const ServersRecvCtx *args)
         return 0;
     }
     at += 1ULL;
-    at +=
-        EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = text + at, .size = args->length - at);
+    at += EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = text + at, .size = args->length - at);
     return (at < args->length) && (text[at] == ']');
 }
 
@@ -59,8 +58,8 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
     unsigned long long all_at = 0ULL;
     unsigned long long all_length = 0ULL;
     char uri[PATH_MAX_LEN];
-    if (!EMBED_CALL(lsp_body.member, LspBodyCfg, .body = params, .size_value = size, .name = "uri",
-                    .start = &uri_at, .length_pointer = &uri_length) ||
+    if (!EMBED_CALL(lsp_body.member, LspBodyCfg, .body = params, .size_value = size, .name = "uri", .start = &uri_at,
+                    .length_pointer = &uri_length) ||
         !EMBED_CALL(lsp_body.member, LspBodyCfg, .body = params, .size_value = size, .name = "diagnostics",
                     .start = &all_at, .length_pointer = &all_length) ||
         !EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = params + uri_at, .length = uri_length,
@@ -81,11 +80,10 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
     const int sliced =
         EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri, .length = uri_size, .path_out = path) &&
         EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path);
-    char *const mapped = sliced
-                             ? EMBED_CALL(servers_path_size_internal.slice_diagnostics, ServersPathSizeCtx,
-                                          .path = path, .params_text = params, .params_size = size, .all = all,
-                                          .size = all_length, .mapped_size = &all_length, .owner = g_servers_owner)
-                             : NULL;
+    char *const mapped = sliced ? EMBED_CALL(servers_path_size_internal.slice_diagnostics, ServersPathSizeCtx,
+                                             .path = path, .params_text = params, .params_size = size, .all = all,
+                                             .size = all_length, .mapped_size = &all_length, .owner = g_servers_owner)
+                                : NULL;
     if (sliced && (mapped == NULL))
     {
         return;
@@ -95,8 +93,7 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
     EMBED_CALL(lsp_length.key_get, LspLengthCfg, .uri = uri, .length = uri_size, .key = key);
     if ((EMBED_CALL(recv_empty_array, ServersRecvCtx, .text = all, .length = all_length) &&
          EMBED_CALL(servers_key_checker_internal.letting_go, ServersKeyCheckerCtx, .key = key)) ||
-        EMBED_CALL(servers_size_key_internal.gather, ServersSizeKeyCtx, .key = key, .all = all,
-                   .size = all_length))
+        EMBED_CALL(servers_size_key_internal.gather, ServersSizeKeyCtx, .key = key, .all = all, .size = all_length))
     {
         g_platform_guard->buf_release(mapped, g_servers_owner);
         return;
@@ -122,10 +119,9 @@ EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
                                          .read_state = read_state_read, .text = args->params, .size = size);
     PlatformText edits;
     platform_text_begun(&edits, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
-    EMBED_CALL(servers_json_tree_out_internal.workspace_edit_get, ServersJsonTreeOutCtx,
-               .json = &read_state_read->json,
-               .edit = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                  .json_read = &read_state_read->json, .object = root, .name = "edit"),
+    EMBED_CALL(servers_json_tree_out_internal.workspace_edit_get, ServersJsonTreeOutCtx, .json = &read_state_read->json,
+               .edit = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &read_state_read->json,
+                                  .object = root, .name = "edit"),
                .tree = args->sink->tree, .out = &edits.line);
     if (mmgr_line_ok(&edits.line) && (args->sink->emit != NULL))
     {
@@ -196,9 +192,8 @@ EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
                                         .read_state = read_state_read, .text = args->params, .size = size),
                    .name = "items");
     TreeEnvironment environment_read;
-    const int python =
-        EMBED_CALL(toolchains_table.environment, ToolchainsCfg, .environment_out = &environment_read) &&
-        environment_read.has_python;
+    const int python = EMBED_CALL(toolchains_table.environment, ToolchainsCfg, .environment_out = &environment_read) &&
+                       environment_read.has_python;
     mmgr_line_ch(args->answer, '[');
     int first = 1;
     for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
@@ -225,13 +220,11 @@ EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
                 mmgr_line_put(args->answer, ",\"defaultInterpreterPath\":");
                 EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->answer,
                            .text_bytes = (const unsigned char *)environment_read.python,
-                           .length =
-                               cellul.len(&(CatenaFinitaCfg){.src = environment_read.python, .cap = POOL_BYTES}));
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = environment_read.python, .cap = POOL_BYTES}));
                 mmgr_line_put(args->answer, ",\"pythonPath\":");
                 EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->answer,
                            .text_bytes = (const unsigned char *)environment_read.python,
-                           .length =
-                               cellul.len(&(CatenaFinitaCfg){.src = environment_read.python, .cap = POOL_BYTES}));
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = environment_read.python, .cap = POOL_BYTES}));
             }
             mmgr_line_ch(args->answer, '}');
         }
@@ -280,13 +273,12 @@ void servers_recv(const LspRecvCfg *args)
         EMBED_CALL(recv_edit, ServersRecvCtx, .sink = sink, .params = params, .size = size);
         mmgr_line_put(answer, "{\"applied\":true}");
     }
-    else if (cellul.eq(
-                 &(CatenaFinitaCfg){.src = args->method, .other = "workspace/configuration", .cap = POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->method, .other = "workspace/configuration", .cap = POOL_BYTES}))
     {
         EMBED_CALL(recv_configuration, ServersRecvCtx, .params = params, .size = size, .answer = answer);
     }
-    else if ((cellul.eq(&(CatenaFinitaCfg){
-                 .src = args->method, .other = "workspace/inlayHint/refresh", .cap = POOL_BYTES})) &&
+    else if ((cellul.eq(
+                 &(CatenaFinitaCfg){.src = args->method, .other = "workspace/inlayHint/refresh", .cap = POOL_BYTES})) &&
              (sink->emit != NULL))
     {
         EMBED_CALL(sink->emit, EachEventJsonSizeCfg, .context = sink->context, .event = "lsp-hints", .json = "null",
@@ -298,8 +290,8 @@ void servers_recv(const LspRecvCfg *args)
         servers_forget_tokens();
         if (sink->emit != NULL)
         {
-            EMBED_CALL(sink->emit, EachEventJsonSizeCfg, .context = sink->context, .event = "lsp-parse",
-                       .json = "null", .size = 4ULL);
+            EMBED_CALL(sink->emit, EachEventJsonSizeCfg, .context = sink->context, .event = "lsp-parse", .json = "null",
+                       .size = 4ULL);
         }
     }
 }

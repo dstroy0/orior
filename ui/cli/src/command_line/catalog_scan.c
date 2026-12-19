@@ -188,9 +188,9 @@ EMBED_INLINE const char *cli_about_end(const CatalogScanCtx *args)
 static void cli_about_write(const CatalogScanCtx *args)
 {
     const char *text = args->text;
-    const char *const dot = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
+    const char *const dot =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
     const char *const extension = (dot != NULL) ? (dot + 1) : "";
     CatalogTextLine line;
     const char *at = text;
@@ -210,9 +210,8 @@ static void cli_about_write(const CatalogScanCtx *args)
     const int hash = (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "sh", .cap = POOL_BYTES})) ||
                      (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "py", .cap = POOL_BYTES})) ||
                      (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "ps1", .cap = POOL_BYTES}));
-    const int semicolon =
-        (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "skeleton", .cap = POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "game", .cap = POOL_BYTES}));
+    const int semicolon = (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "skeleton", .cap = POOL_BYTES})) ||
+                          (cellul.eq(&(CatenaFinitaCfg){.src = extension, .other = "game", .cap = POOL_BYTES}));
     const char *const mark = hash ? "#" : (semicolon ? ";" : "//");
     int count = 0;
     int going = 1;
@@ -318,8 +317,8 @@ unsigned int cli_catalog_case_names(const CliCatalogTextVariableCtx *args)
     mmgr_line_put(&line, args->variable);
     mmgr_line_put(&line, "\" in");
     mmgr_line_finish(&line);
-    const char *const found = cellul.find(
-        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = opener, .other_cap = POOL_BYTES});
+    const char *const found =
+        cellul.find(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = opener, .other_cap = POOL_BYTES});
     if (found == NULL)
     {
         return 0u;
@@ -380,9 +379,8 @@ EMBED_INLINE unsigned long long cli_driver_join(const CatalogScanCtx *args)
     {
         const unsigned long long close = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                     .text = args->from, .at = at, .size = size, .set = "\"");
-        const unsigned long long stop =
-            EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = args->from, .at = at,
-                       .size = close, .first = '\\', .second = 'n');
+        const unsigned long long stop = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = args->from,
+                                                   .at = at, .size = close, .first = '\\', .second = 'n');
         if (args->joined != NULL)
         {
             memor.cpy(

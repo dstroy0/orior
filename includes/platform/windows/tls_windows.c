@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tls_windows.c: TLS through Schannel: the handshake's tokens carried over the socket, and each record sealed and
 // opened by the system
-#include "../../tls/tls.h"
 #include "../../messages/messages.h"
-#include "memoria_operor/memoria_operor.h"
 #include "../../system_calls/system_calls.h"
+#include "../../tls/tls.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -141,10 +141,9 @@ EMBED_INLINE int handshake(const TlsWindowsCtx *args)
         first = 0;
         if (output[0].pvBuffer != NULL)
         {
-            const int sent =
-                (output[0].cbBuffer == 0UL) ||
-                EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->tls->socket,
-                           .bytes = output[0].pvBuffer, .size = output[0].cbBuffer);
+            const int sent = (output[0].cbBuffer == 0UL) ||
+                             EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->tls->socket,
+                                        .bytes = output[0].pvBuffer, .size = output[0].cbBuffer);
             FreeContextBuffer(output[0].pvBuffer);
             if (!sent)
             {

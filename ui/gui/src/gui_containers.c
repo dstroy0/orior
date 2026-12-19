@@ -5,8 +5,8 @@
 // Profile pane's (gui_profile.c)
 #include "containers.h"
 
-#include "../../cli/src/deploy/containers_pane.h"
 #include "../../../includes/messages/messages.h"
+#include "../../cli/src/deploy/containers_pane.h"
 
 typedef struct
 {
@@ -22,7 +22,7 @@ EMBED_INLINE Rect containers_head_rect(const ContainersCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
 }
 
 EMBED_INLINE Rect containers_read_rect(const ContainersCtx *args)

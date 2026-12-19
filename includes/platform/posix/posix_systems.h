@@ -20,8 +20,7 @@ extern const char g_keychain_program[];
 
 // The secret of `args` stored under the keychain's name `named` and the account of `args`, the program run into
 // `run_result`: 1 where it started, or 0 with why in `err_buf`
-int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result,
-                               VerbaLinea *err_buf);
+int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result, VerbaLinea *err_buf);
 
 // the words of the command that reads the secret of `named` and `account` to its output, and of the command that
 // takes it out. Each goes into `words`, KEYCHAIN_WORDS of them at max
@@ -55,9 +54,9 @@ extern const SystemFolder g_posix_config_folders[2];
 // The facts of a POSIX system, the same on each but for the system's own. They are its name, the program that opens a
 // file or a link, and 1 where zsh is the reader's shell. Then come the three folders of its fonts, Go's name of it,
 // .NET's name of it and the processor, and 1 where it is Linux
-#define POSIX_SYSTEM_FACTS(name_, opener_, zsh_default_, font_folders_, go_system_, dotnet_runtime_, on_linux_)    \
+#define POSIX_SYSTEM_FACTS(name_, opener_, zsh_default_, font_folders_, go_system_, dotnet_runtime_, on_linux_)        \
     {.program_end = "",                                                                                                \
-     .program_ends = g_posix_program_ends,                                                                         \
+     .program_ends = g_posix_program_ends,                                                                             \
      .program_end_count = 1u,                                                                                          \
      .list_separator = ':',                                                                                            \
      .list_quoted = 0,                                                                                                 \
@@ -67,7 +66,7 @@ extern const SystemFolder g_posix_config_folders[2];
      .host_variable = "HOSTNAME",                                                                                      \
      .home_variable = "HOME",                                                                                          \
      .system_name = (name_),                                                                                           \
-     .rust_processor = POSIX_RUST_PROCESSOR,                                                                       \
+     .rust_processor = POSIX_RUST_PROCESSOR,                                                                           \
      .env_bin = "bin",                                                                                                 \
      .opener = (opener_),                                                                                              \
      .opener_word = NULL,                                                                                              \
@@ -76,14 +75,14 @@ extern const SystemFolder g_posix_config_folders[2];
      .fonts_nested = 1,                                                                                                \
      .path_in_profiles = 1,                                                                                            \
      .zsh_default = (zsh_default_),                                                                                    \
-     .config_folders = g_posix_config_folders,                                                                     \
+     .config_folders = g_posix_config_folders,                                                                         \
      .config_folder_count = 2u,                                                                                        \
      .file_opener = (opener_),                                                                                         \
      .python_name = "python3",                                                                                         \
      .signals = 1,                                                                                                     \
      .lldb_watch_by_script = 0,                                                                                        \
      .go_system = (go_system_),                                                                                        \
-     .go_processor = POSIX_GO_PROCESSOR,                                                                           \
+     .go_processor = POSIX_GO_PROCESSOR,                                                                               \
      .dotnet_runtime = (dotnet_runtime_),                                                                              \
      .on_linux = (on_linux_)}
 
@@ -129,8 +128,8 @@ void *transfer_region_sealed(int fd, void *view, unsigned long long capacity, Ve
 // The region `fd` from another process, `length` bytes of it in a view of `capacity`, made safe to read as far as the
 // system can. The view, with the descriptor that the region keeps in `section`, or NULL with why given. A NULL leaves
 // `fd` for the caller to close
-const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity,
-                                      VerbaLinea *err_msg, int *section);
+const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity, VerbaLinea *err_msg,
+                                  int *section);
 
 #endif
 

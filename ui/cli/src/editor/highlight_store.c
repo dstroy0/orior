@@ -7,8 +7,8 @@
 // turnstiles, and colors lines with the copy after the pass. A store swaps a new table in, drains the passes, and only
 // then gives back what the old table led to. Thus as many colorings run at once as threads ask for them. The cells are
 // the one cellblock's, counted to the grammars' own mark, which their report gives.
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/messages/messages.h"
 #include "highlight_internal.h"
 
@@ -307,8 +307,7 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
 {
     const unsigned long long bytes = (unsigned long long)CLI_GRAMMARS_MAX * sizeof(CliGrammarEntry);
     // Explicit cast reads the temporary cell as the entries of the table that the store makes
-    CliGrammarEntry *const entries =
-        (CliGrammarEntry *)g_platform_guard->temporary_buf_alloc(bytes, g_grammars_owner);
+    CliGrammarEntry *const entries = (CliGrammarEntry *)g_platform_guard->temporary_buf_alloc(bytes, g_grammars_owner);
     if (entries == NULL)
     {
         return 0;
@@ -678,10 +677,10 @@ static int cli_color(const HighlightStoreCtx *args)
     if (!has_entry)
     {
         command_line_message_put(&(MessageCfg){.id = "highlight-store.no-grammar-stored-under",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     if (region == NULL)

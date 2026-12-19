@@ -8,8 +8,8 @@
 // The rows on the screen are the places of the nodes under open nodes, in order. The call sets them out again in a
 // movable cell as a node opens or closes. It reads every record and text out of its cell by copy where it uses it. The
 // press on a row, the menus and the pane's commands are here too.
-#include "db_pane_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "db_pane_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "db_internal.h"
@@ -364,28 +364,27 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
                                 .count = path_count, .out = &out, .failure = &failure) &&
                      mmgr_line_ok(&out);
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = read
-                                  ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                               .json = &json, .text = answer, .size = out.at, .nodes_more = 0u,
-                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
-                                  : JSON_NONE;
+    const unsigned int root = read ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                                .json = &json, .text = answer, .size = out.at, .nodes_more = 0u,
+                                                .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
+                                   : JSON_NONE;
     const unsigned int count = (root != JSON_NONE) ? json.node[root].count : 1u;
     // the bytes the level's texts take: each node's label, type, detail and path names with their ends, or the
     // failure's first line
     unsigned long long bytes = 0ULL;
     for (unsigned int at = 0u; (root != JSON_NONE) && (at < count); at += 1u)
     {
-        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = &json, .array = root, .index = at);
+        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                             .array = root, .index = at);
         bytes += EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label") +
                  EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "type") +
                  EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail") + 3ULL;
-        const unsigned int path_names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                   .json_read = &json, .object = item, .name = "path");
+        const unsigned int path_names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                   .object = item, .name = "path");
         for (unsigned int name = 0u; (path_names != JSON_NONE) && (name < json.node[path_names].count); name += 1u)
         {
             unsigned long long length = 0ULL;
@@ -432,8 +431,8 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
                                                                           .bytes = sizeof(CliDbPaneNode)});
             continue;
         }
-        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = &json, .array = root, .index = at);
+        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                             .array = root, .index = at);
         node.label_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "label");
         node.label = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "label");
         node.type_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "type");
@@ -441,16 +440,15 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
         node.detail_length = EMBED_CALL(member_length, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail");
         node.detail = EMBED_CALL(member_put, DbPaneTreeCtx, .json = &json, .node = item, .name = "detail");
         node.leaf = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                  .json_read = &json, .object = item, .name = "leaf"),
+                               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                  .object = item, .name = "leaf"),
                                .type = CFG_JSON_TRUE)
                         ? 1u
                         : 0u;
-        const unsigned int path_names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                   .json_read = &json, .object = item, .name = "path");
+        const unsigned int path_names = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                   .object = item, .name = "path");
         for (unsigned int name = 0u;
-             (path_names != JSON_NONE) && (name < json.node[path_names].count) && (name < CLI_DB_PANE_PATH);
-             name += 1u)
+             (path_names != JSON_NONE) && (name < json.node[path_names].count) && (name < CLI_DB_PANE_PATH); name += 1u)
         {
             const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                 .json_read = &json, .array = path_names, .index = name);

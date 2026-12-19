@@ -4,9 +4,9 @@
 // Also a command sent to the window open on a tree, with its answer waited for on a channel of the command's own
 #include "../../../../includes/machine/reach.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/command_line/rings.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/pool/pool.h"
 
 #include "../../../../includes/comms/comms.h"
 #include "../../../../includes/comms/interface.h"
@@ -75,8 +75,8 @@ static void reach_entry_add(const ReachCtx *args)
     if (args->read->count == args->read->capacity)
     {
         const unsigned int capacity = (args->read->capacity != 0u) ? args->read->capacity * 2u : 4u;
-        const CarcerMovableEntry *const grown = g_platform_guard->movable_buf_alloc(
-            (unsigned long long)capacity * sizeof(CliReachEntry), g_machine_owner);
+        const CarcerMovableEntry *const grown =
+            g_platform_guard->movable_buf_alloc((unsigned long long)capacity * sizeof(CliReachEntry), g_machine_owner);
         if (grown == NULL)
         {
             return;
@@ -135,10 +135,10 @@ int reach_store_in(const ReachCfg *args)
     if (!EMBED_CALL(words_err_msg_internal.private_folder_init, WordsErrMsgCtx, .folder = folder))
     {
         command_line_message_put(&(MessageCfg){.id = "reach.cannot-make-folder-private",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){folder},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = args->process, .path = path);
@@ -158,10 +158,10 @@ int reach_store_in(const ReachCfg *args)
         !EMBED_CALL(err_msg_from_internal.move, ErrMsgFromCtx, .from_text = adjacent, .to = path))
     {
         command_line_message_put(&(MessageCfg){.id = "reach.cannot-write-file-window",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){folder},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -187,8 +187,7 @@ void reach_forget(void)
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home))
     {
         EMBED_CALL(reach_folder, ReachCtx, .home = home, .folder = folder);
-        EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = process_own(),
-                   .path = path);
+        EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = process_own(), .path = path);
         (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
     }
 }
@@ -254,12 +253,12 @@ EMBED_INLINE int reach_same(const ReachCtx *args)
     const char *other = args->other;
     embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
     embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = POOL_BYTES});
-    one_length = (embed_word)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                              .text = one + 1u, .at = one_length - 1u, .set = "/\\"));
-    other_length = (embed_word)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                                .text = other + 1u, .at = other_length - 1u, .set = "/\\"));
-    return (one_length == other_length) && EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one,
-                                                      .other_pointer = other, .size = one_length);
+    one_length = (embed_word)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = one + 1u,
+                                              .at = one_length - 1u, .set = "/\\"));
+    other_length = (embed_word)(1u + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = other + 1u,
+                                                .at = other_length - 1u, .set = "/\\"));
+    return (one_length == other_length) &&
+           EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one, .other_pointer = other, .size = one_length);
 }
 
 // the command sent to the window `client` joined, and its answer waited for on a channel of the command's own
@@ -310,8 +309,8 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
         return 0;
     }
     unsigned long long delivered = 0ULL;
-    if (!EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "command",
-                    .body = request_line.out, .size = request_line.at, .delivered = &delivered, .err_msg = err_msg))
+    if (!EMBED_CALL(ipc_err_msg.send, IpcErrMsgCfg, .client = client, .channel = "command", .body = request_line.out,
+                    .size = request_line.at, .delivered = &delivered, .err_msg = err_msg))
     {
         return 0;
     }
@@ -324,10 +323,10 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
                     .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
     {
         command_line_message_put(&(MessageCfg){.id = "reach.window-did-not-answer",
-                                         .out = err_msg,
-                                         .number_names = (const char *const[]){"delivered"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(delivered)},
-                                         .number_count = 1u});
+                                               .out = err_msg,
+                                               .number_names = (const char *const[]){"delivered"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(delivered)},
+                                               .number_count = 1u});
         return 0;
     }
     // a kept command's answer comes when a person answers in the window. Thus the wait has no short bound
@@ -385,7 +384,7 @@ int reach_request_in(const ReachMenuCfg *args)
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea refused = {why, sizeof(why), 0ULL};
         IpcClient *const client = EMBED_CALL(ipc_err_msg_address.join, IpcErrMsgAddressCfg,
-                                                .address_read = entry->address, .key = entry->key, .err_msg = &refused);
+                                             .address_read = entry->address, .key = entry->key, .err_msg = &refused);
         if (client == NULL)
         {
             char path[PATH_MAX_LEN];
@@ -623,9 +622,8 @@ int reach_open(const ReachCfg *args)
            EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "orior", .has_process = 0, .process = 0u,
                       .listen = s_listen, .listens = 1u, .send_grant = s_send, .send_grants = 1u,
                       .key_out = s_interface.key, .err_msg = args->err_msg) &&
-           EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_interface.key, .channel = "command",
-                      .queued = 0, .recv = reach_received, .context = NULL, .listener = &listener,
-                      .err_msg = args->err_msg) &&
+           EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_interface.key, .channel = "command", .queued = 0,
+                      .recv = reach_received, .context = NULL, .listener = &listener, .err_msg = args->err_msg) &&
            EMBED_CALL(comms_name.register_persistent, CommsNameCfg, .name = "command line", .listen = s_send,
                       .listens = 1u, .send_grant = s_listen, .send_grants = 1u, .key_out = line_key,
                       .err_msg = args->err_msg) &&
@@ -651,9 +649,9 @@ static void reach_answer_text(const ReachCtx *args)
     char quiet[256];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
     unsigned long long delivered = 0ULL;
-    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_interface.key,
-                     .channel = channel, .body = sent, .size = mmgr_line_ok(&body) ? body.at : 1ULL,
-                     .delivered = &delivered, .err_msg = &err_msg);
+    (void)EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_interface.key, .channel = channel,
+                     .body = sent, .size = mmgr_line_ok(&body) ? body.at : 1ULL, .delivered = &delivered,
+                     .err_msg = &err_msg);
 }
 
 // what a command came to, sent on its own channel: `1` where it ran, else `0` and why. That is, the window has no such
@@ -670,18 +668,18 @@ static void reach_answer(const ReachCtx *args)
     if (args->message_read->ran == REACH_NONE)
     {
         command_line_message_put(&(MessageCfg){.id = "reach.not-command-window-s",
-                                         .out = &line,
-                                         .names = (const char *const[]){"command"},
-                                         .values = (const char *const[]){args->message_read->command},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"command"},
+                                               .values = (const char *const[]){args->message_read->command},
+                                               .count = 1u});
     }
     else
     {
         command_line_message_put(&(MessageCfg){.id = "reach.window-refused",
-                                         .out = &line,
-                                         .names = (const char *const[]){"command"},
-                                         .values = (const char *const[]){args->message_read->command},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"command"},
+                                               .values = (const char *const[]){args->message_read->command},
+                                               .count = 1u});
     }
     (void)mmgr_line_finish(&line);
     EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = REACH_REFUSED, .text = why);
@@ -727,8 +725,8 @@ void reach_held_answer(const ReachCfg *args)
         return;
     }
     s_interface.held = 0;
-    EMBED_CALL(reach_answer_text, ReachCtx, .id = s_interface.held_id,
-               .mark = args->done ? REACH_DONE : REACH_REFUSED, .text = args->text);
+    EMBED_CALL(reach_answer_text, ReachCtx, .id = s_interface.held_id, .mark = args->done ? REACH_DONE : REACH_REFUSED,
+               .text = args->text);
 }
 
 void reach_close(void)

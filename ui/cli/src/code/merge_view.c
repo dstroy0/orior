@@ -65,8 +65,8 @@ typedef struct
 EMBED_INLINE int merge_marked(const MergeCtx *args)
 {
     return (s_merge.line_length[args->line] >= 7u) &&
-           (memor.cmp(&(MemoriaCfg){.src = s_merge.text + s_merge.line_at[args->line], .other = args->mark,
-                                    .bytes = 7ULL}) == 0);
+           (memor.cmp(&(MemoriaCfg){
+                .src = s_merge.text + s_merge.line_at[args->line], .other = args->mark, .bytes = 7ULL}) == 0);
 }
 
 // the lines of the result of the part `part_read`: none while its conflict is open
@@ -168,8 +168,7 @@ static int merge_lines_read(void)
     s_merge.ended = (s_merge.size != 0ULL) && (s_merge.text[s_merge.size - 1ULL] == '\n');
     // a last line with no end is a line too
     count += s_merge.ended ? 0u : 1u;
-    s_merge.line_at = g_platform_guard->persistent_buf_alloc(2ULL * (count + 1ULL) * sizeof(unsigned int),
-                                                             g_git_owner);
+    s_merge.line_at = g_platform_guard->persistent_buf_alloc(2ULL * (count + 1ULL) * sizeof(unsigned int), g_git_owner);
     if (s_merge.line_at == NULL)
     {
         return 0;
@@ -234,8 +233,8 @@ static int merge_parts_read(void)
         int closed = 0;
         for (; !closed && (end < s_merge.lines); end += 1u)
         {
-            const int equals = (s_merge.line_length[end] == 7u) &&
-                               EMBED_CALL(merge_marked, MergeCtx, .line = end, .mark = "=======");
+            const int equals =
+                (s_merge.line_length[end] == 7u) && EMBED_CALL(merge_marked, MergeCtx, .line = end, .mark = "=======");
             if ((side == 0u) && EMBED_CALL(merge_marked, MergeCtx, .line = end, .mark = "|||||||"))
             {
                 conflict.count = end - conflict.first;
@@ -344,10 +343,10 @@ int cli_merge_open(const CliMergeCfg *args)
     {
         g_platform_guard->buf_release(bytes, g_git_owner);
         command_line_message_put(&(MessageCfg){.id = "home.cannot-open",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){named},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){named},
+                                               .count = 1u});
         return 0;
     }
     // the file's bytes are its text
@@ -363,10 +362,10 @@ int cli_merge_open(const CliMergeCfg *args)
     {
         cli_merge_close(args);
         command_line_message_put(&(MessageCfg){.id = "merge-view.no-conflict",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){named},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){named},
+                                               .count = 1u});
         return 0;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_merge.root, .src = args->root, .cap = sizeof(s_merge.root)});
@@ -684,10 +683,10 @@ int cli_merge_resolve(const CliMergeCfg *args)
     if (open != 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "merge-view.conflicts-open",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){open},
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){open},
+                                               .number_count = 1u});
         return 0;
     }
     // the result is no longer than the file's lines, the written texts, and a line end of two bytes for each line
@@ -701,20 +700,19 @@ int cli_merge_resolve(const CliMergeCfg *args)
         merge_result_put(&out);
     }
     const unsigned long long size = (result != NULL) ? mmgr_line_finish(&out) : 0ULL;
-    const int written =
-        (result != NULL) &&
-        EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = s_merge.root, .relative = s_merge.path,
-                   .joined = full, .err_msg = args->err_msg) &&
-        EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full, .bytes = result,
-                   .size = size);
+    const int written = (result != NULL) &&
+                        EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = s_merge.root, .relative = s_merge.path,
+                                   .joined = full, .err_msg = args->err_msg) &&
+                        EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = full,
+                                   .bytes = result, .size = size);
     g_platform_guard->buf_release(result, g_git_owner);
     if (!written)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){s_merge.path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){s_merge.path},
+                                               .count = 1u});
         return 0;
     }
     return EMBED_CALL(cli_git_root_err_msg_path.resolve, CliGitRootErrMsgPathCfg, .root = s_merge.root,

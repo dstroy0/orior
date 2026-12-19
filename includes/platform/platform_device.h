@@ -42,10 +42,12 @@ extern "C"
     PLATFORM_DEVICE_EXPORT int platform_device_pool_declared(unsigned long long bytes);
 
     // The host calls of the device. A cell comes from the take and the give of MMgr on the device. The copy engines
-    // carry the bytes of a program between the host and the device, and the host waits for the mark at the end of each
-    // carry. A grid copies the bytes on the device with memor.cpy, or fills them with memor.set, and the host waits for
-    // each grid on the done word, which the last block of the grid stores. A call that waits returns 0 where the wait
-    // passes g_device_wait_ns, an hour where the program declares none.
+    // carry the bytes of a program between the host and the device. The host waits for the mark at the end of each
+    // carry.
+    //
+    // A grid copies the bytes on the device with memor.cpy, or fills them with memor.set. The host waits for each grid
+    // on the done word, which the last block of the grid stores. A call that waits returns 0 where the wait passes
+    // g_device_wait_ns, an hour where the program declares none.
 
     // A cell of `bytes` from the pool of the device, every byte 0, counted to the owner at `place`. An ephemeral cell
     // is on the temporary tier, and any other cell is on the persistent tier. The address goes in `*cell`. 1, or 0
@@ -69,9 +71,10 @@ extern "C"
     PLATFORM_DEVICE_EXPORT void platform_device_movable_given(const void *cell, unsigned int place);
 
     // A movable cell grown to `bytes`. A new movable cell takes the first `held` bytes of the old cell, and the bytes
-    // past them are 0. The held bytes go through a temporary cell of `held` bytes on the device, which the call gives
-    // back. The old cell then goes back. The handle of the new cell, or NULL where `bytes` is 0 or the pool cannot meet
-    // the new cell or the temporary cell, and the old cell then stays [TAKES OWNERSHIP] [RETURNS OWNERSHIP]
+    // past them are 0. The first `held` bytes go through a temporary cell of `held` bytes on the device, which the call
+    // gives back. The old cell then goes back. The return is the handle of the new cell, or NULL. NULL comes where
+    // `bytes` is 0, or where the pool cannot meet a cell, and the old cell then stays [TAKES OWNERSHIP] [RETURNS
+    // OWNERSHIP]
     PLATFORM_DEVICE_EXPORT const void *platform_device_movable_grown(const void *cell, unsigned long long held,
                                                                      unsigned long long bytes, unsigned int place);
 
@@ -91,12 +94,12 @@ extern "C"
                                                                    unsigned long long offset, unsigned long long count,
                                                                    unsigned int place);
 
-    // `count` bytes of the movable cell at `offset` copied on the device into `into`, a cell of the device that a kernel
-    // indexes: 1, or 0 where the span passes the cell or the wait passes its bound
+    // `count` bytes of the movable cell at `offset` copied on the device into `into`. `into` is a cell of the device
+    // that a kernel indexes. 1, or 0 where the span passes the cell or the wait passes its bound
     PLATFORM_DEVICE_EXPORT int platform_device_movable_copied_out(void *into, const void *cell,
                                                                   unsigned long long offset, unsigned long long count);
 
-    // `count` bytes of the device at `from` copied on the device into the movable cell at `offset`: 1, or 0 where the
+    // `count` bytes of the device at `from` copied on the device into the movable cell at `offset`. 1, or 0 where the
     // span passes the cell or the wait passes its bound
     PLATFORM_DEVICE_EXPORT int platform_device_movable_copied_in(const void *cell, unsigned long long offset,
                                                                  const void *from, unsigned long long count);
@@ -356,10 +359,10 @@ extern "C"
 #define PLATFORM_DEVICE_SORT_RUNS 4096u
 #define PLATFORM_DEVICE_SORT_DIGITS 256u
 
-    // The bytes of the pool that each call below takes for its temporary cells while it runs, each cell with its
-    // header and its owner word, as platform_cell_bytes counts it. A caller adds them to the cells that it holds
-    // across the call. 0 where the call takes no cell. `word_bytes` is 4 for the scan of 32-bit words, and 8 for
-    // 64-bit words
+    // The bytes of the pool that each call below takes for its temporary cells while it runs. The count holds the
+    // header and the owner word of each cell, as platform_cell_bytes counts them. A caller adds them to the cells that
+    // it holds across the call. 0 where the call takes no cell. `word_bytes` is 4 for the scan of 32-bit words, and 8
+    // for 64-bit words
     PLATFORM_DEVICE_EXPORT unsigned long long platform_device_scanned_bytes(unsigned long long count,
                                                                             unsigned long long word_bytes);
     PLATFORM_DEVICE_EXPORT unsigned long long platform_device_selected_bytes(unsigned long long count);

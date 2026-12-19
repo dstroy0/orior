@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shells.c: a terminal's shell, a passthrough between its pseudo-terminal and its xterm (shells.h)
 #include "../../../../includes/terminal/shells.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/runner/runner.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max settings that the reader's shell starts with, and the bytes that the call reads from a shell's pipe at once.
 // Also the max reads of one drain. Thus a shell that writes without rest does not hold its owner's thread
@@ -200,9 +200,9 @@ EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
             break;
         }
         unsigned char piece[SHELLS_PIECE];
-        const unsigned long long size = EMBED_CALL(
-            capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = shell->spawned.out,
-            .piece = (char *)piece, .capacity = (waiting < sizeof(piece)) ? waiting : sizeof(piece));
+        const unsigned long long size = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
+                                                   .pipe_handle = shell->spawned.out, .piece = (char *)piece,
+                                                   .capacity = (waiting < sizeof(piece)) ? waiting : sizeof(piece));
         if (size == 0ULL)
         {
             break;
@@ -210,8 +210,7 @@ EMBED_INLINE int shells_pipe_read(const ShellsCtx *args)
         received = 1;
         if (xterm != NULL)
         {
-            EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = xterm, .bytes = piece,
-                       .size = size);
+            EMBED_CALL(terminal_xterm_bytes.write, TerminalXtermBytesCfg, .xterm = xterm, .bytes = piece, .size = size);
             EMBED_CALL(shells_send, ShellsCtx, .shell = shell, .bytes = xterm->answer, .size = xterm->answer_size);
             xterm->answer_size = 0u;
         }
@@ -274,8 +273,7 @@ int terminal_shell_drain(const TerminalShellCfg *args)
         shell->killed = 1;
     }
     long long code = 0LL;
-    if (!shell->ended &&
-        EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &shell->spawned, .code = &code))
+    if (!shell->ended && EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &shell->spawned, .code = &code))
     {
         // the process ended, and the pseudo-console sends its last output once the call lets it go. The call reads the
         // pipe on until it is quiet

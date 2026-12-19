@@ -65,8 +65,8 @@ static int json_quoting_append(void *context, const char *bytes, size_t size)
             break;
         }
     }
-    EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = quoting->out,
-               .text_bytes = at, .length = whole);
+    EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = quoting->out, .text_bytes = at,
+               .length = whole);
     for (unsigned long long tail = whole; tail < left; tail += 1ULL)
     {
         quoting->pending[quoting->count] = at[tail];

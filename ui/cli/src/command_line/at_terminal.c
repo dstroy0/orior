@@ -6,13 +6,13 @@
 // branches that the open branch does not contain, listed, and one picked. Last, the tests that the words name run,
 // and the settings sent, taken in, and the import undone
 #include "at_terminal.h"
-#include "../builds/builds.h"
-#include "../code/git.h"
-#include "../machine/settings_sync.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/machine/state.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/command_line/commands.h"
+#include "../builds/builds.h"
+#include "../code/git.h"
+#include "../machine/settings_sync.h"
 
 int cli_at_terminal_runs(const CliAtTerminalCommandCfg *args)
 {
@@ -37,10 +37,10 @@ EMBED_INLINE const char *at_terminal_by_name(const AtTerminalCtx *args)
     if ((args->count == 0u) || (args->request[0][0] == '\0'))
     {
         command_line_message_put(&(MessageCfg){.id = "at-terminal.takes",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"command", "what"},
-                                         .values = (const char *const[]){args->command, args->what},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"command", "what"},
+                                               .values = (const char *const[]){args->command, args->what},
+                                               .count = 2u});
         return NULL;
     }
     return args->request[0];
@@ -66,10 +66,9 @@ EMBED_INLINE const char *at_terminal_sync_place(const AtTerminalCtx *args)
     {
         return NULL;
     }
-    StateEntries entries =
-        state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-    const char *const value = state_entry_value(&(StateEntryCfg){
-        .entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = args->home, .capacity = PATH_MAX_LEN});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
+    const char *const value = state_entry_value(
+        &(StateEntryCfg){.entries = &entries, .key = CLI_SYNC_PLACE_KEY, .out = args->home, .capacity = PATH_MAX_LEN});
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     return ((value != NULL) && (value[0] != '\0')) ? args->home : NULL;
 }
@@ -184,10 +183,10 @@ EMBED_INLINE int at_terminal_branch_delete(const AtTerminalCtx *args)
                    .required = "not fully merged", .size = 16ULL, .at_pointer = &at))
     {
         command_line_message_put(&(MessageCfg){.id = "at-terminal.commits-no-other-branch",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     mmgr_line_put_n(err_msg, why, mmgr_line_ok(&refused) ? refused.at : 0ULL);
@@ -220,10 +219,10 @@ EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
         mmgr_line_decimal_signed(&code_line, code);
         (void)mmgr_line_finish(&code_line);
         command_line_message_put(&(MessageCfg){.id = "runs.program-exit-code",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"program", "code"},
-                                         .values = (const char *const[]){program, code_text},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"program", "code"},
+                                               .values = (const char *const[]){program, code_text},
+                                               .count = 2u});
         return 0;
     }
     mmgr_line_put(args->out, command_line_message("builds.snapshots-up-to-date"));
@@ -245,8 +244,8 @@ EMBED_INLINE int at_terminal_of_tree(const AtTerminalCtx *args)
     int of_tree = 0;
     for (unsigned int at = 0u; (at < AT_TERMINAL_OF_TREE) && !of_tree; at += 1u)
     {
-        of_tree = cellul.eq(
-            &(CatenaFinitaCfg){.src = args->command, .other = s_at_terminal_of_tree[at], .cap = POOL_BYTES});
+        of_tree =
+            cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_at_terminal_of_tree[at], .cap = POOL_BYTES});
     }
     return of_tree;
 }
@@ -358,10 +357,10 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         if (count == 0u)
         {
             command_line_message_put(&(MessageCfg){.id = "at-terminal.needs-tests-test-files",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"command"},
-                                             .values = (const char *const[]){args->command},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"command"},
+                                                   .values = (const char *const[]){args->command},
+                                                   .count = 1u});
             return 0;
         }
         return EMBED_CALL(cli_at_terminal_root.tests, CliAtTerminalRootCfg, .root = root, .supplied = args->request,
@@ -407,13 +406,12 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     }
     // a command of the catalog that the terminal does not run is the window's, and the refusal names the window
     CommandLineItem node;
-    const int windows =
-        chain_item(&(CommandsMenuCfg){.word_text = args->command, .item = &node}) && !node.terminal;
+    const int windows = chain_item(&(CommandsMenuCfg){.word_text = args->command, .item = &node}) && !node.terminal;
     command_line_message_put(&(MessageCfg){.id = windows ? "at-terminal.runs-window" : "at-terminal.no-part-imp",
-                                     .out = err_msg,
-                                     .names = (const char *const[]){"command"},
-                                     .values = (const char *const[]){args->command},
-                                     .count = 1u});
+                                           .out = err_msg,
+                                           .names = (const char *const[]){"command"},
+                                           .values = (const char *const[]){args->command},
+                                           .count = 1u});
     *none = 1;
     return 0;
 }

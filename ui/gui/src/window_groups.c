@@ -103,10 +103,10 @@ EMBED_INLINE int window_group_fits(const GuiWindowCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
-                                     .out = &err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){args->name},
-                                     .count = 1u});
+                                           .out = &err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = (const char *const[]){args->name},
+                                           .count = 1u});
     notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : args->name, .failed = 1});
     return 0;
 }
@@ -135,8 +135,7 @@ EMBED_INLINE void window_group_rename(const GuiWindowCtx *args)
     {
         if (EMBED_CALL(window_group_holds, GuiWindowCtx, .at = at, .name = args->name))
         {
-            view_group_set(
-                &(ViewAtCfg){.at = at, .group = args->value, .on = view_folded(&(ViewAtCfg){.at = at})});
+            view_group_set(&(ViewAtCfg){.at = at, .group = args->value, .on = view_folded(&(ViewAtCfg){.at = at})});
         }
     }
 }

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // purpose_comment.c: the first comment of a file's text, read with its language's comment marks, joined into its first
 // sentences
-#include "../editor/files_internal.h"
-#include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
 #include "../toolchains/format.h"
 #include "purpose_lines.h"
 
@@ -107,23 +107,20 @@ static void cli_plugin_each(const EachPluginCfg *args)
     const unsigned int root = (args->plugin->json != NULL) ? args->plugin->root : JSON_NONE;
     const unsigned int comments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                              .object = root, .name = "comments");
-    const char *const line =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = comments, .name = "line"),
-                   .length_pointer = NULL);
+    const char *const line = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &json, .object = comments, .name = "line"),
+                                        .length_pointer = NULL);
     const unsigned int block = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                           .object = comments, .name = "block");
-    const char *const open =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
-                                      .array = block, .index = 0u),
-                   .length_pointer = NULL);
-    const char *const close =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
-                                      .array = block, .index = 1u),
-                   .length_pointer = NULL);
+    const char *const open = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                           .json_read = &json, .array = block, .index = 0u),
+                                        .length_pointer = NULL);
+    const char *const close = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                            .json_read = &json, .array = block, .index = 1u),
+                                         .length_pointer = NULL);
     // A mark cut short would read text as a comment that is none. A mark past its room counts as none, as a plugin that
     // names no mark
     work_state->has_line =
@@ -149,8 +146,7 @@ EMBED_INLINE void cli_marks_get(const PurposeCommentCtx *args)
     args->work_state->has_block = 0;
     if (EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = path, .id = args->work_state->id))
     {
-        EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = cli_plugin_each,
-                   .context = args->work_state);
+        EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = cli_plugin_each, .context = args->work_state);
     }
 }
 
@@ -166,9 +162,9 @@ static void cli_sentences(const PurposeCommentCtx *args)
     for (unsigned long long at = 0ULL; at < args->size;)
     {
         unsigned int character = 0u;
-        const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                                                   .text_bytes = (const unsigned char *)text, .length = args->size,
-                                                   .at = at, .character = &character);
+        const unsigned long long step =
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = (const unsigned char *)text,
+                       .length = args->size, .at = at, .character = &character);
         if (EMBED_CALL(cli_files_character_internal.fuzzy_white, CliFilesLetterCtx, .character = character))
         {
             in_word = 0;
@@ -319,16 +315,15 @@ EMBED_INLINE void cli_block_read(const PurposeCommentCtx *args)
     }
     mmgr_line_finish(&rest);
     const char *const joined = args->work_state->joined;
-    const char *const opened = cellul.find(&(CatenaFinitaCfg){
-        .src = joined, .cap = POOL_BYTES, .other = args->work_state->open, .other_cap = POOL_BYTES});
-    const unsigned long long from =
-        ((opened != NULL) ? (unsigned long long)(opened - joined) : 0ULL) +
-        cellul.len(&(CatenaFinitaCfg){.src = args->work_state->open, .cap = POOL_BYTES});
-    const char *const closed = (from <= rest.at) ? cellul.find(&(CatenaFinitaCfg){.src = joined + from,
-                                                                                  .cap = POOL_BYTES,
-                                                                                  .other = args->work_state->close,
-                                                                                  .other_cap = POOL_BYTES})
-                                                 : NULL;
+    const char *const opened = cellul.find(
+        &(CatenaFinitaCfg){.src = joined, .cap = POOL_BYTES, .other = args->work_state->open, .other_cap = POOL_BYTES});
+    const unsigned long long from = ((opened != NULL) ? (unsigned long long)(opened - joined) : 0ULL) +
+                                    cellul.len(&(CatenaFinitaCfg){.src = args->work_state->open, .cap = POOL_BYTES});
+    const char *const closed =
+        (from <= rest.at)
+            ? cellul.find(&(CatenaFinitaCfg){
+                  .src = joined + from, .cap = POOL_BYTES, .other = args->work_state->close, .other_cap = POOL_BYTES})
+            : NULL;
     unsigned long long end = rest.at;
     if (closed != NULL)
     {

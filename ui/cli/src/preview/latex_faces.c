@@ -8,8 +8,8 @@
 // plugins_grammar.c. Each layout stamps the rows of the fonts and the folder of the plugin. A stamp that changed finds
 // the paths again and lets go of the files read
 #include "latex_faces.h"
-#include "latex_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "latex_internal.h"
 
 #include "preview.h"
 
@@ -322,8 +322,8 @@ static void faces_read(unsigned int file)
          (size <= FONT_BYTES))
             ? g_platform_guard->persistent_buf_alloc(size + FILE_SLACK, g_preview_owner)
             : NULL;
-    if ((data == NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = one->path,
-                                      .from = 0ULL, .bytes_bytes = data, .count_u64 = size, .got = &size))
+    if ((data == NULL) || !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = one->path, .from = 0ULL,
+                                      .bytes_bytes = data, .count_u64 = size, .got = &size))
     {
         g_platform_guard->buf_release(data, g_preview_owner);
         return;
@@ -339,8 +339,8 @@ static void faces_read(unsigned int file)
     one->data = data;
     one->size = size;
     one->ranges = ranges;
-    one->has = EMBED_CALL(font_data.read, FontDataCfg, .font_out = &one->font, .data = data, .size = size,
-                          .ranges = ranges);
+    one->has =
+        EMBED_CALL(font_data.read, FontDataCfg, .font_out = &one->font, .data = data, .size = size, .ranges = ranges);
     faces_characters(one);
 }
 

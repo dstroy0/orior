@@ -3,10 +3,10 @@
 // deploy_run.c: a deployment previewed, sent or rolled back. The code shows what each place has, and sends the files to
 // every place at once. A machine's release goes in beside the one that it runs. The code turns every machine to the new
 // release only once every place has it. A place that fails leaves each on the release that it had
-#include "../code/git.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../code/git.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -60,10 +60,10 @@ EMBED_INLINE void run_line_print(const DeployRunCtx *args)
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = args->message,
-                         .out = &print_line,
-                         .names = (const char *const[]){"place", "release"},
-                         .values = (const char *const[]){place, (args->release != NULL) ? args->release : ""},
-                         .count = 2u});
+                      .out = &print_line,
+                      .names = (const char *const[]){"place", "release"},
+                      .values = (const char *const[]){place, (args->release != NULL) ? args->release : ""},
+                      .count = 2u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 
@@ -101,10 +101,10 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
     if (tos == 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-run.no-destination",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){run->deployment.name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){run->deployment.name},
+                                               .count = 1u});
         return 0;
     }
     run->place = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
@@ -180,10 +180,10 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
     {
         print_buf.at = 0ULL;
         command_line_message_put(&(MessageCfg){.id = "deploy-run.left-out",
-                                         .out = &print_buf,
-                                         .names = (const char *const[]){"path", "text"},
-                                         .values = (const char *const[]){run->out[at].path, run->out[at].text},
-                                         .count = 2u});
+                                               .out = &print_buf,
+                                               .names = (const char *const[]){"path", "text"},
+                                               .values = (const char *const[]){run->out[at].path, run->out[at].text},
+                                               .count = 2u});
         EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_buf);
     }
     for (unsigned int index = 0u; index < run->positions; index += 1u)
@@ -212,10 +212,10 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
                 mmgr_line_put(&target_line, run->sent[at].path);
                 (void)mmgr_line_finish(&target_line);
                 command_line_message_put(&(MessageCfg){.id = "deploy-run.file-goes-to",
-                                                 .out = &print_buf,
-                                                 .names = (const char *const[]){"file", "target"},
-                                                 .values = (const char *const[]){run->sent[at].path, target},
-                                                 .count = 2u});
+                                                       .out = &print_buf,
+                                                       .names = (const char *const[]){"file", "target"},
+                                                       .values = (const char *const[]){run->sent[at].path, target},
+                                                       .count = 2u});
                 EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run,
                            .line = &print_buf);
             }
@@ -237,11 +237,11 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
                        .place = &run->place[index], .out = &place_line);
             (void)mmgr_line_finish(&place_line);
             command_line_message_put(&(MessageCfg){.id = "deploy-run.place-not-reached",
-                                             .out = into,
-                                             .names = (const char *const[]){"place", "why"},
-                                             .values = (const char *const[]){place, why},
-                                             .sizes = (const unsigned long long[]){MESSAGE_WHOLE, error_line.at},
-                                             .count = 2u});
+                                                   .out = into,
+                                                   .names = (const char *const[]){"place", "why"},
+                                                   .values = (const char *const[]){place, why},
+                                                   .sizes = (const unsigned long long[]){MESSAGE_WHOLE, error_line.at},
+                                                   .count = 2u});
             if (args->act != CLI_DEPLOY_PREVIEW)
             {
                 return 0;
@@ -445,10 +445,10 @@ int cli_deploy_run(const CliDeployRootCfg *args)
     if (done && (found == count))
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-run.deploy-json-no-deployment",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         done = 0;
     }
     if (done)

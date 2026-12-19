@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_tar.c: a tar read and written, its long names by GNU's and by pax's, and a gzip read and written
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "archive_internal.h"
 
@@ -53,8 +53,7 @@ EMBED_INLINE void cli_tar_text(const ArchiveTarCtx *args)
     const unsigned char *const zero = memor.chr(&(MemoriaCfg){.src = args->field, .val = 0, .bytes = length});
     // a 0 found lies in the field, whose length an unsigned int stores
     end = (zero != NULL) ? (unsigned int)(zero - args->field) : length;
-    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out, .text_bytes = args->field,
-               .length = end);
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out, .text_bytes = args->field, .length = end);
 }
 
 // whether the `length` bytes at `field` are each 0
@@ -80,16 +79,16 @@ EMBED_INLINE int cli_tar_pax_path(const ArchiveTarCtx *args)
     while (record < end)
     {
         const unsigned char *stop = record;
-        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)stop,
-                           .at = 0ULL, .size = (unsigned long long)(end - stop), .set = "\n");
+        stop += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)stop, .at = 0ULL,
+                           .size = (unsigned long long)(end - stop), .set = "\n");
         const unsigned char *space = record;
-        space += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)space,
-                            .at = 0ULL, .size = (unsigned long long)(stop - space), .set = " ");
+        space += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)space, .at = 0ULL,
+                            .size = (unsigned long long)(stop - space), .set = " ");
         if (((space + 6) <= stop) && (memor.cmp(&(MemoriaCfg){.src = space + 1, .other = "path=", .bytes = 5u}) == 0))
         {
             args->out->at = 0ULL;
-            EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->out,
-                       .text_bytes = space + 6, .length = (unsigned long long)(stop - (space + 6)));
+            EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->out, .text_bytes = space + 6,
+                       .length = (unsigned long long)(stop - (space + 6)));
             mmgr_line_finish(args->out);
             found = 1;
         }

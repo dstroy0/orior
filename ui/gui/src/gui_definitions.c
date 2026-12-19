@@ -5,9 +5,9 @@
 #include "definitions.h"
 
 #include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/messages/messages.h"
 #include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/editor/definitions.h"
-#include "../../../includes/messages/messages.h"
 
 // the Write button's command and its words, and what the field reads while the search is empty
 #define DEFINITIONS_WRITE_COMMAND "write"
@@ -65,7 +65,7 @@ EMBED_INLINE Rect definitions_write_rect(const DefinitionsCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
 }
 
 // the field's rectangle, in the row under the Write button

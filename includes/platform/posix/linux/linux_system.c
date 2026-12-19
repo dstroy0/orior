@@ -5,12 +5,12 @@
 #if defined(__linux__)
 // O_CLOEXEC is POSIX, outside strict C11
 #endif
+#include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
 #include "../../../system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "../posix_systems.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
@@ -58,10 +58,10 @@ unsigned long long booted_seconds(void)
     const char *at = cellul.find(
         &(CatenaFinitaCfg){.src = s_stat, .cap = sizeof(s_stat), .other = "\nbtime ", .other_cap = POOL_BYTES});
     unsigned long long seconds = 0ULL;
-    seconds = (at != NULL) ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 7, .at = 0ULL,
-                                        .size = cellul.len(&(CatenaFinitaCfg){.src = at + 7, .cap = POOL_BYTES}),
-                                        .end = NULL)
-                           : 0ULL;
+    seconds = (at != NULL)
+                  ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 7, .at = 0ULL,
+                               .size = cellul.len(&(CatenaFinitaCfg){.src = at + 7, .cap = POOL_BYTES}), .end = NULL)
+                  : 0ULL;
     return seconds;
 }
 
@@ -71,8 +71,8 @@ void command_line_logon_by_name(const CapacityLogonCtx *args)
     char session[64];
     unsigned long long length = EMBED_CALL(system_read, PosixSystemCtx, .path = "/proc/self/sessionid", .out = session,
                                            .capacity = sizeof(session));
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = session, .at = length,
-                        .set = "\n ");
+    length =
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = session, .at = length, .set = "\n ");
     session[length] = '\0';
     const int saved =
         (length > 0ULL) && !cellul.eq(&(CatenaFinitaCfg){.src = session, .other = "4294967295", .cap = POOL_BYTES});

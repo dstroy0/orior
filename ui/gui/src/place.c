@@ -165,8 +165,7 @@ int cli_view_place_saved(const CliViewThreadCfg *args)
         }
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_view_owner);
-    return found && (args->place->width >= POSITION_MIN_WIDTH) &&
-           (args->place->height >= POSITION_MIN_HEIGHT) &&
+    return found && (args->place->width >= POSITION_MIN_WIDTH) && (args->place->height >= POSITION_MIN_HEIGHT) &&
            EMBED_CALL(place_fit, CliPlaceCtx, .position_out = args->place, .areas = args->areas, .count = args->count);
 }
 

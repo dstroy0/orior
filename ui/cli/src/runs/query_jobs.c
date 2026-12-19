@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_jobs.c: the query's programs found through the toolchains. Every command of the query is a job of the protocol
 // group, whose one step is impero itself with the command's words. Also `imp protocol` run here
-#include "../../../../includes/system_calls/query_loops.h"
 #include "../../../../includes/command_line/catalog.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/executables/executables.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/system_calls/query_loops.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "protocol.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -26,8 +26,7 @@ EMBED_INLINE int jobs_choose(const QueryJobsCtx *args)
     char chosen[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
     const char *const names[1] = {args->program};
-    return EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = args->tool,
-                      .path = chosen) &&
+    return EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = args->tool, .path = chosen) &&
            EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = chosen, .out = folder) &&
            EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
                       .path = path);
@@ -73,9 +72,8 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     }
     if (chosen && (cellul.len(&(CatenaFinitaCfg){.src = found, .cap = POOL_BYTES}) < args->capacity))
     {
-        memor.cpy(&(MemoriaCfg){.dst = path,
-                                .src = found,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = found, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = path, .src = found, .bytes = cellul.len(&(CatenaFinitaCfg){.src = found, .cap = POOL_BYTES}) + 1u});
         return 1;
     }
     const QueryPrograms on_path = query_on_path();
@@ -97,10 +95,10 @@ static int jobs_program(const QueryEachRolePathCapacityErrMsgCfg *args)
         err_msg->at = from;
         command_line_message_put(
             &(MessageCfg){.id = "toolchains.tool-not-found",
-                             .out = err_msg,
-                             .names = (const char *const[]){"tool"},
-                             .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},
-                             .count = 1u});
+                          .out = err_msg,
+                          .names = (const char *const[]){"tool"},
+                          .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},
+                          .count = 1u});
     }
     return 0;
 }
@@ -112,8 +110,7 @@ static const char *jobs_run_path(void *context)
 {
     // the PATH every program the query starts runs with
     (void)context;
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_run_path,
-               .size = sizeof(s_run_path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = s_run_path, .size = sizeof(s_run_path));
     return s_run_path;
 }
 
@@ -152,8 +149,7 @@ EMBED_INLINE void jobs_word(const QueryJobsCtx *args)
     default:
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WHEN,
                    .a = word_text->first, .b = word_text->second, .c = NULL, .d = NULL, .separated = 0);
-        EMBED_CALL(catalog_word_table.word_text, CatalogWordCfg, .catalog = catalog,
-                   .word_text = word_text->third);
+        EMBED_CALL(catalog_word_table.word_text, CatalogWordCfg, .catalog = catalog, .word_text = word_text->third);
         break;
     }
 }
@@ -192,8 +188,8 @@ void command_line_query_jobs(const CatalogRootCfg *args)
                 args->catalog->param[args->catalog->params - 1u].fallback = CATALOG_NONE;
             }
         }
-        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog,
-                   .program = PROGRAM_ORIOR, .text = NULL, .tool_program = NULL, .system = 0);
+        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = args->catalog, .program = PROGRAM_ORIOR,
+                   .text = NULL, .tool_program = NULL, .system = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = args->catalog, .type_u32 = ARG_LIT,
                    .a = "protocol", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
         for (unsigned int at = 0u; at < command->word_count; at += 1u)

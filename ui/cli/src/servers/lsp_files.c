@@ -3,11 +3,11 @@
 // lsp_files.c: the files that a language server has open, each by its URI, with its version and its last text. That
 // text lies in a file of orior's own in the system's temporary folder, on the disk and not in memory
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "lsp_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "lsp_internal.h"
 
 // the max files that all servers have open at once, the places of the table of them, and the longest URI of one
 #define CLI_LSP_FILES 2048u
@@ -197,8 +197,8 @@ EMBED_INLINE int files_text_save(const LspFilesCtx *args)
     else
     {
         // a text in a movable cell goes to the file a window at a time, read out of the cell as it goes
-        written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "",
-                             .size = 0ULL, .fresh = 1);
+        written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "", .size = 0ULL,
+                             .fresh = 1);
         for (unsigned long long at = 0ULL; written && (at < args->length);)
         {
             char window[LSP_FILES_WINDOW];
@@ -216,10 +216,10 @@ EMBED_INLINE int files_text_save(const LspFilesCtx *args)
     if (!written)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -325,8 +325,7 @@ int lsp_open(const LspErrMsgTextCfg *args)
         LSP_RAW("{\"textDocument\":{\"uri\":\""),
         {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), 1, NULL, 0ULL},
         LSP_RAW("\",\"languageId\":\""),
-        {args->language_id, cellul.len(&(CatenaFinitaCfg){.src = args->language_id, .cap = POOL_BYTES}), 1, NULL,
-         0ULL},
+        {args->language_id, cellul.len(&(CatenaFinitaCfg){.src = args->language_id, .cap = POOL_BYTES}), 1, NULL, 0ULL},
         LSP_RAW("\",\"version\":1,\"text\":\""),
         {args->text, args->length, 1, args->cell, args->at},
         LSP_RAW("\"}}")};
@@ -336,8 +335,8 @@ int lsp_open(const LspErrMsgTextCfg *args)
     message[0] = head;
     memor.cpy(&(MemoriaCfg){.dst = message + 1, .src = parts, .bytes = sizeof(parts)});
     message[8] = tail;
-    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
-                      .parts = message, .count = 9u, .err_msg = args->err_msg);
+    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = message,
+                      .count = 9u, .err_msg = args->err_msg);
 }
 
 int lsp_change(const LspErrMsgTextCfg *args)
@@ -363,16 +362,15 @@ int lsp_change(const LspErrMsgTextCfg *args)
     VerbaLinea number_line = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&number_line, version, 1u);
     const LspPart message[7] = {
-        LSP_RAW(
-            "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\""),
+        LSP_RAW("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\""),
         {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), 1, NULL, 0ULL},
         LSP_RAW("\",\"version\":"),
         {number, number_line.at, 0, NULL, 0ULL},
         LSP_RAW("},\"contentChanges\":[{\"text\":\""),
         {args->text, args->length, 1, args->cell, args->at},
         LSP_RAW("\"}]}}")};
-    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
-                      .parts = message, .count = 7u, .err_msg = args->err_msg);
+    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = message,
+                      .count = 7u, .err_msg = args->err_msg);
 }
 
 static int cli_lsp_text_size_run(const LspSizePathCfg *args)
@@ -485,12 +483,11 @@ int lsp_close(const LspErrMsgTextCfg *args)
     LspFilesRead closed = {args->lsp, uri, CLI_LSP_FILES, 0, NULL, 0ULL};
     files_run(files_closed_job, &closed);
     const LspPart message[3] = {
-        LSP_RAW(
-            "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":{\"uri\":\""),
+        LSP_RAW("{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didClose\",\"params\":{\"textDocument\":{\"uri\":\""),
         {uri, cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), 1},
         LSP_RAW("\"}}}")};
-    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
-                      .parts = message, .count = 3u, .err_msg = args->err_msg);
+    return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = message,
+                      .count = 3u, .err_msg = args->err_msg);
 }
 
 static unsigned long long cli_lsp_version_run(const LspPathOutCfg *args)
@@ -687,8 +684,7 @@ void lsp_open_each(const LspContextCfg *args)
         const char *const this_uri = uri;
         uri += length + 1ULL;
         char path[PATH_MAX_LEN];
-        if (!EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = this_uri, .length = length,
-                        .path_out = path))
+        if (!EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = this_uri, .length = length, .path_out = path))
         {
             continue;
         }

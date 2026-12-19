@@ -5,8 +5,8 @@
 #if defined(__linux__)
 // memfd_create and its seals are Linux's own, outside strict C11
 #endif
-#include "../../../transfer/transfer.h"
 #include "../../../messages/messages.h"
+#include "../../../transfer/transfer.h"
 #include "../posix_systems.h"
 
 #if defined(__linux__)
@@ -53,8 +53,8 @@ void *transfer_region_sealed(int fd, void *view, unsigned long long capacity, Ve
     return sealed;
 }
 
-const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity,
-                                      VerbaLinea *err_msg, int *section)
+const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity, VerbaLinea *err_msg,
+                                  int *section)
 {
     (void)length;
     if ((kernel_fcntl(fd, KERNEL_F_GET_SEALS, 0L) & SEALED) != SEALED)

@@ -159,10 +159,10 @@ EMBED_INLINE unsigned int *code_page_blocks_taken(const CodePageCtx *args)
     if (blocks == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return NULL;
     }
     memor.set(&(MemoriaCfg){.dst = blocks, .val = 0, .bytes = bytes});
@@ -198,10 +198,10 @@ EMBED_INLINE unsigned int *code_page_nls(const CodePageCtx *args)
     if (!inside)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return NULL;
     }
     unsigned int *const blocks = EMBED_CALL(code_page_blocks_taken, CodePageCtx, .count = 1u + leads,
@@ -488,10 +488,10 @@ EMBED_INLINE unsigned int *code_page_charmap(const CodePageCtx *args)
     else
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
     }
     if (unpacked != NULL)
     {
@@ -567,21 +567,22 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->word, .cap = POOL_BYTES});
     if ((length == 0ULL) || (length >= CLI_CODE_PAGE_WORD_MAX) || (s_page_count == CLI_CODE_PAGES_MAX))
     {
-        command_line_message_put(&(MessageCfg){.id = "scripts-calls.member-too-many",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"member"},
-                                         .values = (const char *const[]){command_line_message("code-page.code-pages")},
-                                         .count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "scripts-calls.member-too-many",
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"member"},
+                          .values = (const char *const[]){command_line_message("code-page.code-pages")},
+                          .count = 1u});
         return 0u;
     }
     char path[PATH_MAX_LEN];
     if (!EMBED_CALL(code_page_file, CodePageCtx, .word = args->word, .path_out = path))
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return 0u;
     }
     unsigned long long size = 0ULL;
@@ -590,10 +591,10 @@ unsigned int cli_code_page_read(const CliCodePageCfg *args)
     if (bytes == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return 0u;
     }
     const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});

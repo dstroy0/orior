@@ -70,10 +70,9 @@ TesseraCounters *tessera_counters_open(void)
     {
         return NULL;
     }
-    const int ok =
-        (PdhOpenQueryA(NULL, 0u, &counters->query) == ERROR_SUCCESS) &&
-        (PdhAddEnglishCounterA(counters->query, "\\GPU Process Memory(*)\\Dedicated Usage", 0u, &counters->counter) ==
-         ERROR_SUCCESS);
+    const int ok = (PdhOpenQueryA(NULL, 0u, &counters->query) == ERROR_SUCCESS) &&
+                   (PdhAddEnglishCounterA(counters->query, "\\GPU Process Memory(*)\\Dedicated Usage", 0u,
+                                          &counters->counter) == ERROR_SUCCESS);
     if (!ok)
     {
         tessera_counters_close(counters);

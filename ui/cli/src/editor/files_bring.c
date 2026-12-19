@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_bring.c: files and folders copied into the tree as a paste copies them, with each file reported as the call
 // copies it. Also files copied into a tree on another machine through calls of the tree's side there, a part at a time
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/pool/pool.h"
 #include "../text/base64.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "files_internal.h"
 
 // What a bring over a link copies: the call of the tree's side, and who gets notice of how far it is. Also a call's

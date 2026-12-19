@@ -6,10 +6,10 @@
 // and passes to its plugin a command that it does not run itself. This file does not run a fix that runs a line in the
 // terminal.
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../editor/view_edits.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../editor/view_edits.h"
 
 typedef struct
 {
@@ -46,8 +46,8 @@ EMBED_INLINE unsigned int act_view_of(const ServersActCtx *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (view_path_at(&(ViewAtCfg){.at = at, .path_out = open}) &&
-            cellul.eq(&(CatenaFinitaCfg){
-                .src = open, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN}))
+            cellul.eq(
+                &(CatenaFinitaCfg){.src = open, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN}))
         {
             return at;
         }
@@ -58,10 +58,9 @@ EMBED_INLINE unsigned int act_view_of(const ServersActCtx *args)
 // a whole number of the member `name` of the node `edit`, 0 where it has none
 EMBED_INLINE unsigned long long act_member_number(const ServersActCtx *args)
 {
-    return EMBED_CALL(servers_json_node_otherwise_internal.integer, ServersJsonNodeOtherwiseCtx,
-                      .json = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->edit, .name = args->name),
+    return EMBED_CALL(servers_json_node_otherwise_internal.integer, ServersJsonNodeOtherwiseCtx, .json = args->json,
+                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->edit, .name = args->name),
                       .otherwise = 0ULL);
 }
 
@@ -73,11 +72,10 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
     const Json *const json = args->json;
     const ServersEditsCfg *const cfg = args->cfg;
     unsigned long long length = 0ULL;
-    const char *const named =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->file, .name = "path"),
-                   .length_pointer = &length);
+    const char *const named = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = json, .object = args->file, .name = "path"),
+                                         .length_pointer = &length);
     char path[PATH_MAX_LEN];
     VerbaLinea path_line = {path, sizeof(path), 0ULL};
     if (named != NULL)
@@ -96,37 +94,35 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
     {
         return 0;
     }
-    Edit *const edit =
-        g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(Edit), g_servers_owner);
+    Edit *const edit = g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(Edit), g_servers_owner);
     if (edit == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-act.not-enough-memory-edits",
-                                         .out = cfg->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = cfg->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return -1;
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = edits, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = edits, .index = at);
         const unsigned int from = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                              .object = one, .name = "from");
-        const unsigned int to = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = one, .name = "to");
+        const unsigned int to =
+            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = one, .name = "to");
         unsigned long long text_length = 0ULL;
-        const char *const text =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                          .object = one, .name = "text"),
-                       .length_pointer = &text_length);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                               .json_read = json, .object = one, .name = "text"),
+                                            .length_pointer = &text_length);
         edit[at] = (Edit){{EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = from, .name = "line"),
-                              EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = from, .name = "col")},
-                             {EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = to, .name = "line"),
-                              EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = to, .name = "col")},
-                             (text != NULL) ? text : "",
-                             (text != NULL) ? text_length : 0ULL};
+                           EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = from, .name = "col")},
+                          {EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = to, .name = "line"),
+                           EMBED_CALL(act_member_number, ServersActCtx, .json = json, .edit = to, .name = "col")},
+                          (text != NULL) ? text : "",
+                          (text != NULL) ? text_length : 0ULL};
     }
     unsigned int at = EMBED_CALL(act_view_of, ServersActCtx, .path = path);
     const int opened_here = at == editor_view_count();
@@ -171,8 +167,8 @@ int servers_edits_write(const ServersEditsCfg *args)
     unsigned int files = 0u;
     for (unsigned int at = 0u; (written >= 0) && (top != JSON_NONE) && (at < json.node[top].count); at += 1u)
     {
-        const unsigned int file = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = &json, .array = top, .index = at);
+        const unsigned int file = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                             .array = top, .index = at);
         const int file_written = EMBED_CALL(act_file_written, ActEditsCtx, .json = &json, .file = file, .cfg = args);
         written = (file_written < 0) ? -1 : written + file_written;
         files += 1u;
@@ -208,8 +204,7 @@ static void act_edits_add_job(void *context)
     const ActWaiting *const add = (const ActWaiting *)context;
     if (!s_edits_begun)
     {
-        platform_text_begun(&s_edits_waiting, SERVERS_ANSWER, platform_place_g_servers_owner,
-                            PLATFORM_TIER_MOVABLE);
+        platform_text_begun(&s_edits_waiting, SERVERS_ANSWER, platform_place_g_servers_owner, PLATFORM_TIER_MOVABLE);
         s_edits_begun = 1;
     }
     const unsigned long long waiting = platform_text_size(&s_edits_waiting);
@@ -266,12 +261,12 @@ int servers_edits_take(const ServersEditsCfg *args)
         return 0;
     }
     const int written = servers_edits_write(&(ServersEditsCfg){.root = args->root,
-                                                                      .text = take.copy,
-                                                                      .size = take.size,
-                                                                      .rows = args->rows,
-                                                                      .columns = args->columns,
-                                                                      .files_out = args->files_out,
-                                                                      .err_msg = args->err_msg});
+                                                               .text = take.copy,
+                                                               .size = take.size,
+                                                               .rows = args->rows,
+                                                               .columns = args->columns,
+                                                               .files_out = args->files_out,
+                                                               .err_msg = args->err_msg});
     g_platform_guard->buf_release(take.copy, g_servers_owner);
     return written;
 }

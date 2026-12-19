@@ -11,9 +11,9 @@
 // system, are this file's own
 #if defined(__linux__)
 #include "../../../callback_cfg/callback_cfg.h"
-#include "../../../window_thread/window_thread_calls.h"
 #include "../../../messages/messages.h"
 #include "../../../window/system.h"
+#include "../../../window_thread/window_thread_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -448,8 +448,7 @@ EMBED_INLINE void system_sized(const SystemX11Ctx *args)
     EMBED_CALL(system_outline_set, SystemX11Ctx, .system = system);
     EMBED_CALL(system->events->sized, EachWidthHeightScaleCfg, .context = system->context, .width = system->width,
                .height = system->height,
-               .scale = EMBED_CALL(system_scale_get, SystemX11Ctx, .display = system->display),
-               .frame_ms = FRAME_MS);
+               .scale = EMBED_CALL(system_scale_get, SystemX11Ctx, .display = system->display), .frame_ms = FRAME_MS);
 }
 
 // The whole back copied to the window in one request, and sent. The call sends nothing before the first present
@@ -598,8 +597,7 @@ EMBED_INLINE void system_hints_written(const SystemX11Ctx *args)
 {
     X11Wire *const display = args->system->display;
     const X11Id motif_hints = x11_intern_atom(display, "_MOTIF_WM_HINTS", 0);
-    const embed_u32 hints[5] = {MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? MOTIF_DECOR_ALL : 0u, 0u,
-                                0u};
+    const embed_u32 hints[5] = {MOTIF_HINTS_DECORATIONS, 0u, args->system->decorated ? MOTIF_DECOR_ALL : 0u, 0u, 0u};
     x11_change_property(display, args->system->window, motif_hints, motif_hints, 32u, hints, 5u);
 }
 
@@ -620,8 +618,7 @@ EMBED_INLINE void system_moveresize(const SystemX11Ctx *args)
 // the modifier keys down in an event's state, as system.h names them
 EMBED_INLINE unsigned int system_mods(const SystemX11Ctx *args)
 {
-    return ((args->state & X11_SHIFT_MASK) ? MOD_SHIFT : 0u) |
-           ((args->state & X11_CONTROL_MASK) ? MOD_CONTROL : 0u) |
+    return ((args->state & X11_SHIFT_MASK) ? MOD_SHIFT : 0u) | ((args->state & X11_CONTROL_MASK) ? MOD_CONTROL : 0u) |
            ((args->state & X11_MOD1_MASK) ? MOD_ALT : 0u);
 }
 
@@ -710,8 +707,8 @@ EMBED_INLINE void system_key_moved(const SystemX11Ctx *args)
     const unsigned int mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = args->event->state);
     // Explicit cast reads the flag of the repeat, 0 or 1, as the count of the input
     const Input *const input = (args->event->code == X11_KEY_PRESS)
-                                      ? KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
-                                      : KEY_RELEASED_INPUT(own, mods);
+                                   ? KEY_PRESSED_INPUT(own, mods, (unsigned int)args->repeat)
+                                   : KEY_RELEASED_INPUT(own, mods);
     EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context, .input = input);
 }
 
@@ -751,8 +748,7 @@ EMBED_INLINE void system_key_press(const SystemX11Ctx *args)
                    // a repeat is 0 or 1
                    .input = &(Input){.type = INPUT_KEY, .name = whole, .repeat = (unsigned int)repeated});
     }
-    if ((wrote > 0u) && !(mods & MOD_CONTROL) && ((unsigned char)text[0] >= 0x20u) &&
-        ((unsigned char)text[0] != 0x7fu))
+    if ((wrote > 0u) && !(mods & MOD_CONTROL) && ((unsigned char)text[0] >= 0x20u) && ((unsigned char)text[0] != 0x7fu))
     {
         // the text as Latin-1, each byte a character, written as UTF-8
         char utf8[128];
@@ -805,9 +801,9 @@ int system_motion_reduce(const SystemPositionCfg *args)
     const int requested = x11_get_property(args->system_read->display, args->system_read->settings_owner,
                                            args->system_read->settings, X11_NONE, &property);
     int enabled = 1;
-    const int read = requested && (property.format == 8u) && (property.after == 0ULL) &&
-                     EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_settings, .size = property.bytes,
-                                .enabled = &enabled);
+    const int read =
+        requested && (property.format == 8u) && (property.after == 0ULL) &&
+        EMBED_CALL(xsettings.animations, XsettingsCfg, .data = s_settings, .size = property.bytes, .enabled = &enabled);
     return read && !enabled;
 }
 
@@ -823,9 +819,9 @@ int system_scheme_light(const SystemPositionCfg *args)
     const int requested = x11_get_property(args->system_read->display, args->system_read->settings_owner,
                                            args->system_read->settings, X11_NONE, &property);
     int dark = 1;
-    const int read = requested && (property.format == 8u) && (property.after == 0ULL) &&
-                     EMBED_CALL(xsettings.theme_dark, XsettingsCfg, .data = s_settings, .size = property.bytes,
-                                .enabled = &dark);
+    const int read =
+        requested && (property.format == 8u) && (property.after == 0ULL) &&
+        EMBED_CALL(xsettings.theme_dark, XsettingsCfg, .data = s_settings, .size = property.bytes, .enabled = &dark);
     return read && !dark;
 }
 
@@ -907,18 +903,17 @@ EMBED_INLINE void system_button_press(const SystemX11Ctx *args)
     {
         EMBED_CALL(
             args->system->events->input, EachInputCfg, .context = args->system->context,
-            .input = &(Input){
-                .type = INPUT_DOWN, .x = event->x, .y = event->y, .button = BUTTON_MIDDLE, .mods = mods});
+            .input = &(Input){.type = INPUT_DOWN, .x = event->x, .y = event->y, .button = BUTTON_MIDDLE, .mods = mods});
     }
     else if (event->detail == SYSTEM_BUTTON_3)
     {
         // the press of the right button, and a browser on X11 opens a menu when the user presses it
-        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
-                   .input = &(Input){
-                       .type = INPUT_DOWN, .x = event->x, .y = event->y, .button = BUTTON_RIGHT, .mods = mods});
-        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
-                   .input = &(Input){
-                       .type = INPUT_MENU, .x = event->x, .y = event->y, .button = BUTTON_RIGHT, .mods = mods});
+        EMBED_CALL(
+            args->system->events->input, EachInputCfg, .context = args->system->context,
+            .input = &(Input){.type = INPUT_DOWN, .x = event->x, .y = event->y, .button = BUTTON_RIGHT, .mods = mods});
+        EMBED_CALL(
+            args->system->events->input, EachInputCfg, .context = args->system->context,
+            .input = &(Input){.type = INPUT_MENU, .x = event->x, .y = event->y, .button = BUTTON_RIGHT, .mods = mods});
     }
     else if ((event->detail == SYSTEM_BUTTON_4) || (event->detail == SYSTEM_BUTTON_5))
     {
@@ -956,9 +951,9 @@ EMBED_INLINE void system_motion(const SystemX11Ctx *args)
     }
     EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
                .input = &(Input){.type = INPUT_MOVED,
-                                    .x = event->x,
-                                    .y = event->y,
-                                    .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
+                                 .x = event->x,
+                                 .y = event->y,
+                                 .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
 }
 
 // one event of the display's taken
@@ -1078,10 +1073,10 @@ static void system_event(const SystemX11Ctx *args)
             const unsigned int other = (event->detail == SYSTEM_BUTTON_3) ? BUTTON_RIGHT : BUTTON_LEFT;
             EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
                        .input = &(Input){.type = INPUT_UP,
-                                            .x = event->x,
-                                            .y = event->y,
-                                            .button = (event->detail == SYSTEM_BUTTON_2) ? BUTTON_MIDDLE : other,
-                                            .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
+                                         .x = event->x,
+                                         .y = event->y,
+                                         .button = (event->detail == SYSTEM_BUTTON_2) ? BUTTON_MIDDLE : other,
+                                         .mods = EMBED_CALL(system_mods, SystemX11Ctx, .state = event->state)});
         }
         break;
     case X11_CLIENT_MESSAGE:

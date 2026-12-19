@@ -84,8 +84,8 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
     while (EMBED_CALL(cli_test_runs_text_size_internal.report_line, CliTestRunsTextSizeCtx, .text = args->block,
                       .size = body_end, .at = &at, .start = &start, .end = &end))
     {
-        while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                     .src = " \t", .cap = POOL_BYTES, .byte = args->block[start]}) != NULL))
+        while ((start < end) &&
+               (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = args->block[start]}) != NULL))
         {
             start += 1ULL;
         }

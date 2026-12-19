@@ -169,8 +169,8 @@ EMBED_INLINE unsigned int cli_round(const JsonNumberCtx *args)
         }
         if (up)
         {
-            cut_len = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                               .text = args->cut, .at = cut_len, .set = "9");
+            cut_len = (unsigned int)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->cut,
+                                               .at = cut_len, .set = "9");
             if (cut_len == 0u)
             {
                 args->cut[0] = '1';

@@ -5,13 +5,13 @@
 // passes it to every listener that has a grant of the channel's name. The tables, each part's grants and each stored
 // message live in movable cells, read by value and written back
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/comms/comms_internal.h"
+#include "../../../../includes/job_ring/job_ring.h"
 
 #include "../../../../includes/command_line/rings.h"
 
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // The parts, the listeners and the traffic. Only a job of the comms reads and writes them, but `stamp`, an atomic
@@ -96,8 +96,8 @@ static void cli_comms_end_run(void)
         const size_t stored = anularis.seg_inflight(&(AnularisCfg){.ring = &ring->ring});
         for (size_t one = 0u; one < stored; one += 1u)
         {
-            (void)g_platform_guard->movable_buf_release(
-                ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)].cell, g_comms_owner);
+            (void)g_platform_guard->movable_buf_release(ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)].cell,
+                                                        g_comms_owner);
         }
     }
     (void)g_platform_guard->movable_buf_release(g_comms.tables, g_comms_owner);
@@ -152,8 +152,7 @@ EMBED_INLINE unsigned int comms_part_get(const CommsCtx *args)
                                 .offset = COMMS_PARTS_AT + ((unsigned long long)at * sizeof(part)),
                                 .dst = &part,
                                 .bytes = sizeof(part)});
-        if (part.reserved &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = part.key, .other = args->key, .cap = POOL_BYTES})))
+        if (part.reserved && (cellul.eq(&(CatenaFinitaCfg){.src = part.key, .other = args->key, .cap = POOL_BYTES})))
         {
             return at;
         }
@@ -248,9 +247,8 @@ static int cli_comms_register_run(const CommsNameCfg *args)
         char name[NAME_MAX_LEN];
         memor.set(&(MemoriaCfg){.dst = name, .val = 0, .bytes = sizeof(name)});
         const char *const grant = (at < listens) ? listen[at] : send_grant[at - listens];
-        memor.cpy(&(MemoriaCfg){.dst = name,
-                                .src = grant,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = grant, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = name, .src = grant, .bytes = cellul.len(&(CatenaFinitaCfg){.src = grant, .cap = POOL_BYTES}) + 1u});
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = granted, .offset = (unsigned long long)at * NAME_MAX_LEN, .src = name, .bytes = sizeof(name)});
     }
@@ -374,10 +372,10 @@ static int cli_comms_register_under_run(const CommsNameCfg *args)
     if (beyond != NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "comms.cannot-grant-which-not",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name", "beyond"},
-                                         .values = (const char *const[]){granter.name, beyond},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name", "beyond"},
+                                               .values = (const char *const[]){granter.name, beyond},
+                                               .count = 2u});
         return 0;
     }
     return comms_name.comms_register(args);
@@ -658,16 +656,15 @@ static int cli_comms_listen_run(const CommsChannelCfg *args)
                     .channel = args->channel))
     {
         command_line_message_put(&(MessageCfg){.id = "comms.cannot-listen",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name", "channel"},
-                                         .values = (const char *const[]){part.name, args->channel},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name", "channel"},
+                                               .values = (const char *const[]){part.name, args->channel},
+                                               .count = 2u});
         return 0;
     }
     comms_tables_init();
     unsigned int vacant = g_comms.listeners_capacity;
-    for (unsigned int one = 0u; (one < g_comms.listeners_capacity) && (vacant == g_comms.listeners_capacity);
-         one += 1u)
+    for (unsigned int one = 0u; (one < g_comms.listeners_capacity) && (vacant == g_comms.listeners_capacity); one += 1u)
     {
         CommsListener listener_3 = {0};
         (void)g_platform_guard->movable_buf_read(
@@ -681,10 +678,9 @@ static int cli_comms_listen_run(const CommsChannelCfg *args)
     if (vacant < g_comms.listeners_capacity)
     {
         CommsListener place = {1, at, "", args->queued, args->recv, args->context};
-        memor.cpy(
-            &(MemoriaCfg){.dst = place.pattern,
-                          .src = args->channel,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->channel, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = place.pattern,
+                                .src = args->channel,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->channel, .cap = POOL_BYTES}) + 1u});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = g_comms.tables,
                                 .offset = COMMS_LISTENERS_AT + ((unsigned long long)vacant * sizeof(CommsListener)),
@@ -839,10 +835,10 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
     char said[ERR_MSG_MAX_LEN];
     VerbaLinea said_line = {said, sizeof(said), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "comms.body-bytes",
-                                     .out = &said_line,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){size},
-                                     .number_count = 1u});
+                                           .out = &said_line,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){size},
+                                           .number_count = 1u});
     char sized[ERR_MSG_MAX_LEN];
     VerbaLinea sized_line = {sized, sizeof(sized), 0ULL};
     mmgr_line_ch(&sized_line, '"');
@@ -941,10 +937,10 @@ static void comms_send_job(void *context)
                                 .bytes = sizeof(CommsPart)});
         EMBED_CALL(comms_traffic_counted, CommsCtx, .traffic_at = traffic_at, .refused = 1);
         command_line_message_put(&(MessageCfg){.id = "comms.cannot-send",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name", "channel"},
-                                         .values = (const char *const[]){sending->name, args->channel},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name", "channel"},
+                                               .values = (const char *const[]){sending->name, args->channel},
+                                               .count = 2u});
         (void)EMBED_ATOMIC_ADD_32(&g_comms.stamp, 1u);
         return;
     }

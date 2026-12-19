@@ -64,8 +64,8 @@ EMBED_INLINE unsigned int object_missing(const SchemaObjectCtx *args)
     for (unsigned int one = json->node[args->names].first; one != JSON_NONE; one = json->node[one].next)
     {
         unsigned long long size = 0ULL;
-        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = one, .length_pointer = &size);
+        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = one, .length_pointer = &size);
         if ((name == NULL) || EMBED_CALL(object_has, SchemaObjectCtx, .work = args->work,
                                          .read = args->check_read->read, .node = node, .name = name, .size = size))
         {
@@ -87,10 +87,10 @@ EMBED_INLINE void object_count_finding_append(const SchemaObjectCtx *args)
     unsigned long long to = args->to;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     command_line_message_put(&(MessageCfg){.id = args->message,
-                                     .out = &msg,
-                                     .number_names = (const char *const[]){"count", "bound"},
-                                     .numbers = (const unsigned long long[]){args->count, args->bound},
-                                     .number_count = 2u});
+                                           .out = &msg,
+                                           .number_names = (const char *const[]){"count", "bound"},
+                                           .numbers = (const unsigned long long[]){args->count, args->bound},
+                                           .number_count = 2u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = from, .to = to, .severity = CLI_BUILD_WARNING,
                      .code = "schema-properties");
@@ -155,11 +155,11 @@ EMBED_INLINE void object_dependent(const SchemaObjectCtx *args)
                 VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
                 command_line_message_put(
                     &(MessageCfg){.id = "schema-object.missing-required-by",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"name", "missing"},
-                                     .values = (const char *const[]){check->text + one->from, missing_text},
-                                     .sizes = (const unsigned long long[]){one->to - one->from, MESSAGE_WHOLE},
-                                     .count = 2u});
+                                  .out = &msg,
+                                  .names = (const char *const[]){"name", "missing"},
+                                  .values = (const char *const[]){check->text + one->from, missing_text},
+                                  .sizes = (const unsigned long long[]){one->to - one->from, MESSAGE_WHOLE},
+                                  .count = 2u});
                 (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found,
                                  .message = &msg, .lines = check->lines, .from = one->from, .to = one->to,
                                  .severity = CLI_BUILD_WARNING, .code = "schema-required");
@@ -194,12 +194,13 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
         return;
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    command_line_message_put(&(MessageCfg){.id = "schema-object.no-property-schema-gives",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"from"},
-                                     .values = (const char *const[]){check->text + one->from},
-                                     .sizes = (const unsigned long long[]){(unsigned long long)(one->to - one->from)},
-                                     .count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = "schema-object.no-property-schema-gives",
+                      .out = &msg,
+                      .names = (const char *const[]){"from"},
+                      .values = (const char *const[]){check->text + one->from},
+                      .sizes = (const unsigned long long[]){(unsigned long long)(one->to - one->from)},
+                      .count = 1u});
     const unsigned int finding = EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found,
                                             .message = &msg, .lines = check->lines, .from = one->from, .to = one->to,
                                             .severity = CLI_BUILD_WARNING, .code = "schema-property");
@@ -222,11 +223,11 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         command_line_message_put(&(MessageCfg){.id = "schema-check.change-to-value",
-                                         .out = &title,
-                                         .names = (const char *const[]){"value"},
-                                         .values = (const char *const[]){adjacent.adjacent[at]},
-                                         .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
-                                         .count = 1u});
+                                               .out = &title,
+                                               .names = (const char *const[]){"value"},
+                                               .values = (const char *const[]){adjacent.adjacent[at]},
+                                               .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
+                                               .count = 1u});
         VerbaLinea quoted = {args->work->texts.object_additional_quoted,
                              sizeof(args->work->texts.object_additional_quoted), 0ULL};
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &quoted,
@@ -289,8 +290,8 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
     }
     const unsigned int required = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                              .json = json, .map = args->map, .name = "required");
-    if ((required != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                  .json_read = json, .node = required, .type = CFG_JSON_ARRAY))
+    if ((required != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                              .node = required, .type = CFG_JSON_ARRAY))
     {
         char missing_text[CLI_SCHEMA_NAME_TEXT];
         VerbaLinea missing = {missing_text, sizeof(missing_text), 0ULL};
@@ -301,10 +302,10 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
             VerbaLinea msg =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
             command_line_message_put(&(MessageCfg){.id = "schema-object.missing-property",
-                                             .out = &msg,
-                                             .names = (const char *const[]){"missing"},
-                                             .values = (const char *const[]){missing_text},
-                                             .count = 1u});
+                                                   .out = &msg,
+                                                   .names = (const char *const[]){"missing"},
+                                                   .values = (const char *const[]){missing_text},
+                                                   .count = 1u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                              .message = &msg, .lines = args->check->lines, .from = from, .to = to,
                              .severity = CLI_BUILD_WARNING, .code = "schema-required");

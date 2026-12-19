@@ -3,10 +3,10 @@
 // requests_curl.c: the request that a curl line sends, written as a request of a file. The code reads a line copied for
 // cmd, with its lines that end in carets, as cmd reads it. Also the curl line that sends a request, for bash and the
 // shells that read quotes as it does
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../text/base64.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../text/base64.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "requests_internal.h"
@@ -409,10 +409,10 @@ EMBED_INLINE int curl_flag(const RequestsCurlCtx *args)
             (void)mmgr_line_put_n(&flag_line, args->flag.at, args->flag.size);
             (void)mmgr_line_finish(&flag_line);
             command_line_message_put(&(MessageCfg){.id = "requests-curl.option-needs-value",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"option"},
-                                             .values = (const char *const[]){flag},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"option"},
+                                                   .values = (const char *const[]){flag},
+                                                   .count = 1u});
             return 0;
         }
         value = (CurlText){args->curl->words.text + args->curl->words.word_text[*at].at,
@@ -650,8 +650,8 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
     }
     if (read)
     {
-        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-                   .text = curl->written, .length = written.at);
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = curl->written,
+                   .length = written.at);
     }
     // a request's headers may carry a secret, and the pool leaves a cell as it is
     mmgr_buf_zero(curl, sizeof(*curl));

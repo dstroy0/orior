@@ -363,8 +363,7 @@ static void ssh_offer_sent(CliRemoteSsh *ssh)
     SshWriter writer = {ssh->client_offer, sizeof(ssh->client_offer), 0ULL, 0};
     ssh_put_byte(&writer, SSH_KEXINIT);
     unsigned char cookie[16];
-    (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = sizeof(cookie),
-                     .bytes_out = cookie);
+    (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = sizeof(cookie), .bytes_out = cookie);
     ssh_put(&writer, cookie, sizeof(cookie));
     ssh_put_text(&writer, SSH_KEX "," SSH_KEX_OLD);
     ssh_put_text(&writer, SSH_HOST_KEY);
@@ -416,8 +415,7 @@ static void ssh_offer_taken(CliRemoteSsh *ssh, const unsigned char *payload, uns
         ssh_failed(ssh, "the far host offers no " SSH_KEX ", " SSH_HOST_KEY " or " SSH_CIPHER);
         return;
     }
-    (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = 32ULL,
-                     .bytes_out = ssh->exchange_secret);
+    (void)EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .size = 32ULL, .bytes_out = ssh->exchange_secret);
     x25519_public_of(ssh->exchange_public, ssh->exchange_secret);
     unsigned char message[64];
     SshWriter writer = {message, sizeof(message), 0ULL, 0};
@@ -881,20 +879,19 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
     if (!platform_file_read(path, text_text, sizeof(text_text) - 1u, &size))
     {
         command_line_message_put(&(MessageCfg){.id = "remote-ssh.cannot-read-key-remote",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return 0;
     }
     text_text[size] = '\0';
-    const char *const begin = cellul.find(
-        &(CatenaFinitaCfg){.src = text_text, .cap = size, .other = "KEY-----", .other_cap = POOL_BYTES});
+    const char *const begin =
+        cellul.find(&(CatenaFinitaCfg){.src = text_text, .cap = size, .other = "KEY-----", .other_cap = POOL_BYTES});
     const char *const end =
-        (begin != NULL)
-            ? cellul.find(&(CatenaFinitaCfg){
-                  .src = begin + 8, .cap = POOL_BYTES, .other = "-----END", .other_cap = POOL_BYTES})
-            : NULL;
+        (begin != NULL) ? cellul.find(&(CatenaFinitaCfg){
+                              .src = begin + 8, .cap = POOL_BYTES, .other = "-----END", .other_cap = POOL_BYTES})
+                        : NULL;
     unsigned long long blob_size = 0ULL;
     // the base64 lies between the two lines of the key's frame
     const int decoded =
@@ -935,10 +932,10 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
     {
         command_line_message_put(
             &(MessageCfg){.id = whole ? "remote-ssh.key-remote-mode-locked" : "remote-ssh.key-remote-mode-no",
-                             .out = err_msg,
-                             .names = (const char *const[]){"path"},
-                             .values = (const char *const[]){path},
-                             .count = 1u});
+                          .out = err_msg,
+                          .names = (const char *const[]){"path"},
+                          .values = (const char *const[]){path},
+                          .count = 1u});
         memor.set(&(MemoriaCfg){.dst = blob, .val = 0, .bytes = sizeof(blob)});
         return 0;
     }
@@ -1072,10 +1069,10 @@ static int ssh_known_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_m
     if (!matched)
     {
         command_line_message_put(&(MessageCfg){.id = "remote-ssh.known-hosts-no-ssh",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
     }
     return matched;
 }
@@ -1111,10 +1108,10 @@ int cli_remote_ssh_begun(const CliRemoteSshCfg *args)
     if (!platform_tcp_begun(ssh->host, ssh->port, &ssh->stream))
     {
         command_line_message_put(&(MessageCfg){.id = "remote-ssh.no-connection-could-begin",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"host"},
-                                         .values = (const char *const[]){ssh->host},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"host"},
+                                               .values = (const char *const[]){ssh->host},
+                                               .count = 1u});
         return 0;
     }
     ssh->streamed = 1;

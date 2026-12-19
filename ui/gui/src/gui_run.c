@@ -78,7 +78,7 @@ EMBED_INLINE Rect run_refusal_rect(const RunCtx *args)
 {
     const Rect buttons = EMBED_CALL(run_buttons_rect, RunCtx, .pane = args->pane);
     return (Rect){buttons.x, buttons.y + buttons.height, buttons.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_RUN_REFUSAL)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_RUN_REFUSAL)};
 }
 
 // the head drawn: the filter's field with the typed filter, and the caret while it takes the keys. Then Start, and
@@ -92,8 +92,8 @@ static void run_head_draw(const GuiPaneCfg *args)
     const unsigned long long length = EMBED_CALL(job_runs_field.filter, JobRunsFieldCfg, .text_out = filter);
     EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
                .text = filter, .length = length, .placeholder = RUN_PLACEHOLDER,
-               .keys = args->pane_read->keys &&
-                       EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
+               .keys =
+                   args->pane_read->keys && EMBED_CALL(job_runs_field.focused, JobRunsFieldCfg, .length_out = NULL));
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(run_start_rect, RunCtx, .pane = args), .text = RUN_START,
                .length = cellul.len(&(CatenaFinitaCfg){.src = RUN_START, .cap = 256ULL}),
@@ -145,8 +145,8 @@ static unsigned int run_head_hit(const GuiPaneCfg *args)
     {
         return GUI_RUN_START;
     }
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                   .rect = EMBED_CALL(run_stop_rect, RunCtx, .pane = args), .x = args->x, .y = args->y))
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = EMBED_CALL(run_stop_rect, RunCtx, .pane = args),
+                   .x = args->x, .y = args->y))
     {
         return GUI_RUN_STOP;
     }
@@ -191,8 +191,8 @@ static void run_action(const GuiPaneCfg *args)
 EMBED_INLINE float run_text_draw(const RunCtx *args)
 {
     return EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args->pane, .face = args->face,
-                      .size = (args->face == FACE_HEAD) ? GUI_PANE_ROW_SIZE : GUI_RUN_LINE_SIZE,
-                      .x_f32 = args->x_f32, .text = args->text, .length = args->length, .color = args->color);
+                      .size = (args->face == FACE_HEAD) ? GUI_PANE_ROW_SIZE : GUI_RUN_LINE_SIZE, .x_f32 = args->x_f32,
+                      .text = args->text, .length = args->length, .color = args->color);
 }
 
 // the color of a run's state: signal while it goes, the second mark's where it ended with 0, the error's otherwise
@@ -203,7 +203,7 @@ EMBED_INLINE Color run_state_color(const RunCtx *args)
     return ((flags & JOB_RUN_LIVE) != 0u)     ? palette->signal
            : ((flags & JOB_RUN_OK) != 0u)     ? palette->mark[1]
            : ((flags & JOB_RUN_FAILED) != 0u) ? palette->error
-                                                  : palette->text_2;
+                                              : palette->text_2;
 }
 
 // a line of the displayed run, drawn from `x_f32` in the code face. Each piece that its spans cut goes in the span's
@@ -319,10 +319,9 @@ static void run_row_draw(const GuiPaneCfg *args)
                          .length = row.second_length, .color = palette->text_3, .face = FACE_HEAD);
         return;
     case JOB_RUN_PARAM: {
-        after =
-            EMBED_CALL(run_text_draw, RunCtx, .pane = args, .x_f32 = after, .text = row.text, .length = row.text_length,
-                       .color = ((row.flags & JOB_RUN_REQUIRED) != 0u) ? palette->signal : palette->text_2,
-                       .face = FACE_HEAD);
+        after = EMBED_CALL(
+            run_text_draw, RunCtx, .pane = args, .x_f32 = after, .text = row.text, .length = row.text_length,
+            .color = ((row.flags & JOB_RUN_REQUIRED) != 0u) ? palette->signal : palette->text_2, .face = FACE_HEAD);
         after = EMBED_CALL(run_text_draw, RunCtx, .pane = args, .x_f32 = after + (float)gap, .text = row.second,
                            .length = row.second_length,
                            .color = ((row.flags & JOB_RUN_DEFAULTED) != 0u) ? palette->text_3 : palette->text,
@@ -334,7 +333,7 @@ static void run_row_draw(const GuiPaneCfg *args)
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                           .one = (Rect){(int)(after + 0.5f), args->rect.y + (args->rect.height / 4),
-                                                           caret, args->rect.height / 2},
+                                                        caret, args->rect.height / 2},
                                           .other = args->clip),
                        .color = FRAME_FADED(palette->caret, share));
         }

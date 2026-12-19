@@ -4,14 +4,14 @@
 // read whole. The call passes over each answer of 1xx but 101. It reads a chunked body, one of a length, and one to the
 // connection's end, at max CLI_REQUESTS_BODY of it, with the rest cut. Also gzip and deflate undone, and how long each
 // part took
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/tls/tls.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../../../../includes/tls/tls.h"
 #include "requests_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A connection: its socket, its TLS session where it is https, and the work state that the call reads its bytes into
 typedef struct
@@ -113,9 +113,9 @@ EMBED_INLINE int http_line(const RequestsHttpCtx *args)
     unsigned long long looked = work_state->start;
     for (;;)
     {
-        const unsigned long long ended = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg,
-                                                    .text = (const char *)work_state->read_state, .at = looked,
-                                                    .size = work_state->end, .first = '\r', .second = '\n');
+        const unsigned long long ended =
+            EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = (const char *)work_state->read_state,
+                       .at = looked, .size = work_state->end, .first = '\r', .second = '\n');
         looked =
             (ended < work_state->end) ? ended : ((work_state->end > (looked + 1u)) ? (work_state->end - 1u) : looked);
         if (looked + 1u < work_state->end)
@@ -361,8 +361,8 @@ EMBED_INLINE int http_write(const RequestsHttpCtx *args)
     {
         written = EMBED_CALL(tls_data.written, TlsDataCfg, .tls = args->connection->tls, .data = head.out,
                              .size = head.at, .err_msg = err_msg) &&
-                  EMBED_CALL(tls_data.written, TlsDataCfg, .tls = args->connection->tls,
-                             .data = work_state->hop.body, .size = work_state->hop.body_size, .err_msg = err_msg);
+                  EMBED_CALL(tls_data.written, TlsDataCfg, .tls = args->connection->tls, .data = work_state->hop.body,
+                             .size = work_state->hop.body_size, .err_msg = err_msg);
     }
     else if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->connection->socket,
                          .bytes = head.out, .size = head.at) ||
@@ -371,10 +371,10 @@ EMBED_INLINE int http_write(const RequestsHttpCtx *args)
     {
         const char *const value = args->host;
         command_line_message_put(&(MessageCfg){.id = "requests-http.not-sent",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"host"},
-                                         .values = &value,
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"host"},
+                                               .values = &value,
+                                               .count = 1u});
         written = 0;
     }
     // the headers of a request can carry a secret, and the pool leaves a cell as it is
@@ -448,10 +448,10 @@ int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args)
     VerbaLinea purpose_line = {purpose, sizeof(purpose), 0ULL};
     const char *const method = hop->method;
     command_line_message_put(&(MessageCfg){.id = "requests-http.method-request",
-                                     .out = &purpose_line,
-                                     .names = (const char *const[]){"method"},
-                                     .values = &method,
-                                     .count = 1u});
+                                           .out = &purpose_line,
+                                           .names = (const char *const[]){"method"},
+                                           .values = &method,
+                                           .count = 1u});
     (void)mmgr_line_finish(&purpose_line);
     if (!taken || !EMBED_CALL(net_address.reach, NetAddressCfg, .address = hop->url, .purpose = purpose,
                               .err_msg = args->err_msg))
@@ -472,17 +472,16 @@ int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args)
     HttpConnection connection = {{0ULL}, NULL, work_state};
     unsigned long long resolved = 0ULL;
     unsigned long long step = clock_microseconds();
-    if (!EMBED_CALL(err_msg_internal.socket_connected_time, ErrMsgCtx, .sock_out = &connection.socket,
-                    .host = host, .port = work_state->address.port, .milliseconds = CLI_REQUESTS_CONNECTING,
-                    .resolved = &resolved, .err_msg = args->err_msg))
+    if (!EMBED_CALL(err_msg_internal.socket_connected_time, ErrMsgCtx, .sock_out = &connection.socket, .host = host,
+                    .port = work_state->address.port, .milliseconds = CLI_REQUESTS_CONNECTING, .resolved = &resolved,
+                    .err_msg = args->err_msg))
     {
         return 0;
     }
     answer->times.resolve = EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = resolved);
     answer->times.connect =
         EMBED_CALL(http_millis, RequestsHttpCtx, .microseconds = clock_microseconds() - step - resolved);
-    EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &connection.socket,
-               .milliseconds = CLI_REQUESTS_ANSWERING);
+    EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &connection.socket, .milliseconds = CLI_REQUESTS_ANSWERING);
     EMBED_CALL(sock_internal.socket_write_wait, SockCtx, .sock = &connection.socket,
                .milliseconds = CLI_REQUESTS_ANSWERING);
     step = clock_microseconds();

@@ -8,18 +8,18 @@
 // The host reports to the overseer as a plugin, under the plugin's id, within its resources. A watcher thread stops
 // each host after a quiet, and the state that the plugin keeps goes into plugin_state/<id>.json first
 #include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/executables/executables.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../machine/overseer.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/lsp.h"
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../machine/overseer.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "scripts_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the most bytes of a plugin's code, the most bytes of its stored state, and how often the watcher looks, in
 // milliseconds
@@ -386,10 +386,10 @@ int cli_scripts_path(const CliScriptsPathCtx *args)
         !EMBED_CALL(words_err_msg_internal.private_folder_init, WordsErrMsgCtx, .folder = args->path_out))
     {
         command_line_message_put(&(MessageCfg){.id = "scripts.cannot-make-folder-orior",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"leaf"},
-                                         .values = (const char *const[]){args->leaf},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"leaf"},
+                                               .values = (const char *const[]){args->leaf},
+                                               .count = 1u});
         return 0;
     }
     mmgr_line_put(&folder, "/");
@@ -545,14 +545,14 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     char node[PATH_MAX_LEN];
     int ready = EMBED_CALL(cli_scripts_internal.path, CliScriptsPathCtx, .leaf = "plugin_host", .name = "host.js",
                            .path_out = host_path, .err_msg = args->err_msg) &&
-                EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "node", .name = "node",
-                           .path = node, .err_msg = args->err_msg);
+                EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "node", .name = "node", .path = node,
+                           .err_msg = args->err_msg);
     // the host runs under Node's permission model, on a release that holds the fix of every escape known for its line
     unsigned long long major = 0ULL;
     unsigned long long minor = 0ULL;
     unsigned long long patch = 0ULL;
-    ready = ready && EMBED_CALL(executables_version.read, ExecutablesVersionCfg, .program = node,
-                                .major = &major, .minor = &minor, .patch = &patch, .err_msg = args->err_msg);
+    ready = ready && EMBED_CALL(executables_version.read, ExecutablesVersionCfg, .program = node, .major = &major,
+                                .minor = &minor, .patch = &patch, .err_msg = args->err_msg);
     const ScriptsNodeRelease *fixed = NULL;
     for (unsigned int line = 0u; line < CLI_SCRIPTS_NODE_LINES; line += 1u)
     {
@@ -564,12 +564,12 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     if (ready && !newer && !patched)
     {
         command_line_message_put(&(MessageCfg){.id = "scripts.node-refused-permission-model",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"major", "minor", "patch"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(major),
-                                                                                 (unsigned long long)(minor),
-                                                                                 (unsigned long long)(patch)},
-                                         .number_count = 3u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"major", "minor", "patch"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(major),
+                                                                                       (unsigned long long)(minor),
+                                                                                       (unsigned long long)(patch)},
+                                               .number_count = 3u});
         ready = 0;
     }
     // the host's folder is its root and where it starts: host.js's path up to its last separator
@@ -585,11 +585,10 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     }
     ScriptsResources resources = {CLI_SCRIPTS_MEMORY_MIB << 20u, CLI_SCRIPTS_CPU_PERCENT,
                                   CLI_SCRIPTS_ASK_SECONDS * 1000ULL};
-    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
-                     .each = scripts_resources_read, .context = &resources);
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = scripts_resources_read,
+                     .context = &resources);
     const unsigned long long options_capacity = (CLI_SCRIPTS_CODE_MAX * 6ULL) + CLI_SCRIPTS_STATE_MAX + 512ULL;
-    char *const options_text =
-        ready ? g_platform_guard->temporary_buf_alloc(options_capacity, g_scripts_owner) : NULL;
+    char *const options_text = ready ? g_platform_guard->temporary_buf_alloc(options_capacity, g_scripts_owner) : NULL;
     VerbaLinea options = mmgr_line_over(options_text, (options_text != NULL) ? options_capacity : 0ULL);
     ready = ready && (options_text != NULL) &&
             EMBED_CALL(scripts_options, ScriptsCtx, .id = args->id, .err_msg = args->err_msg, .out = &options);
@@ -607,11 +606,10 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     const char *const words[] = {
         "--permission", allow, "--no-experimental-sqlite", "--disallow-code-generation-from-strings", heap, host_path};
     Lsp *const lsp =
-        ready ? EMBED_CALL(lsp_err_msg.start, LspErrMsgCfg, .err_msg = args->err_msg, .program = node,
-                           .request = words, .count = 6u, .settings = s_scripts_host_unset,
-                           .setting_count = CLI_SCRIPTS_HOST_UNSET, .root = host_folder, .options = options.out,
-                           .length = options.at, .recv = scripts_recv, .context = &s_hosts[args->at],
-                           .overseen = args->id, .overseen_role = CLI_OVERSEER_PLUGIN,
+        ready ? EMBED_CALL(lsp_err_msg.start, LspErrMsgCfg, .err_msg = args->err_msg, .program = node, .request = words,
+                           .count = 6u, .settings = s_scripts_host_unset, .setting_count = CLI_SCRIPTS_HOST_UNSET,
+                           .root = host_folder, .options = options.out, .length = options.at, .recv = scripts_recv,
+                           .context = &s_hosts[args->at], .overseen = args->id, .overseen_role = CLI_OVERSEER_PLUGIN,
                            .methods = s_scripts_host_methods, .method_count = CLI_SCRIPTS_HOST_METHODS)
               : NULL;
     g_platform_guard->buf_release(options_text, g_scripts_owner);
@@ -734,8 +732,8 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     mmgr_line_put(&params, "}");
     ScriptsResources resources = {CLI_SCRIPTS_MEMORY_MIB << 20u, CLI_SCRIPTS_CPU_PERCENT,
                                   CLI_SCRIPTS_ASK_SECONDS * 1000ULL};
-    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
-                     .each = scripts_resources_read, .context = &resources);
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = scripts_resources_read,
+                     .context = &resources);
     LspAnswer answer = {NULL, NULL, 0ULL};
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_ASKED);

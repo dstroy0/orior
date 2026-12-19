@@ -147,20 +147,19 @@ static void structure_row_draw(const GuiPaneCfg *args)
     const float glyph_width =
         EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_HEAD,
                    .size = mark_size, .text = mark->glyph, .length = glyph_length);
-    (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_HEAD,
-        .size = mark_size, .x_f32 = (float)x + (((float)mark_box - glyph_width) / 2.0f),
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                        .size = mark_size, .top = rect.y, .pixel_height = rect.height),
-        .text = mark->glyph, .length = glyph_length,
-        .color = FRAME_FADED(args->palette->mark[mark->color], frame->side_share), .clip = on);
-    (void)EMBED_CALL(
-        glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_HEAD,
-        .size = row_size, .x_f32 = (float)(x + mark_box + gap),
-        .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                        .size = row_size, .top = rect.y, .pixel_height = rect.height),
-        .text = read.name, .length = read.length,
-        .color = FRAME_FADED(lit ? args->palette->text : args->palette->text_2, frame->side_share), .clip = on);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                     .face = FACE_HEAD, .size = mark_size, .x_f32 = (float)x + (((float)mark_box - glyph_width) / 2.0f),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
+                                     .size = mark_size, .top = rect.y, .pixel_height = rect.height),
+                     .text = mark->glyph, .length = glyph_length,
+                     .color = FRAME_FADED(args->palette->mark[mark->color], frame->side_share), .clip = on);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
+                     .face = FACE_HEAD, .size = row_size, .x_f32 = (float)(x + mark_box + gap),
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
+                                     .size = row_size, .top = rect.y, .pixel_height = rect.height),
+                     .text = read.name, .length = read.length,
+                     .color = FRAME_FADED(lit ? args->palette->text : args->palette->text_2, frame->side_share),
+                     .clip = on);
 }
 
 // the row's declaration: the pinned file, else the file displayed, opened with the cursor on its line

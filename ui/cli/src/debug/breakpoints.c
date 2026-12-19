@@ -4,9 +4,9 @@
 // line. The table writes their JSON for a debug session, and reads it back from orior's folder at the start
 #include "breakpoints.h"
 
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "debug_internal.h"
 
 // the key of the tree's breakpoints in orior's folder, the tree's path after it
@@ -56,10 +56,10 @@ EMBED_INLINE int breakpoints_copied(const BreakpointsCtx *args)
     {
         command_line_message_put(
             &(MessageCfg){.id = "breakpoints.breakpoint-s-text-longer",
-                             .out = args->err_msg,
-                             .number_names = (const char *const[]){"ull"},
-                             .numbers = (const unsigned long long[]){(unsigned long long)(args->capacity - 1ULL)},
-                             .number_count = 1u});
+                          .out = args->err_msg,
+                          .number_names = (const char *const[]){"ull"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(args->capacity - 1ULL)},
+                          .number_count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = text, .bytes = length});
@@ -110,8 +110,7 @@ EMBED_INLINE void breakpoints_written(const BreakpointsCtx *args)
             for (unsigned int field = 0u; field < 3u; field += 1u)
             {
                 mmgr_line_put(out, s_names[field]);
-                EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
-                           .text = texts[field],
+                EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = texts[field],
                            .length = cellul.len(&(CatenaFinitaCfg){.src = texts[field], .cap = caps[field]}));
             }
             mmgr_line_ch(out, '}');
@@ -178,8 +177,8 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
     for (unsigned int file = json->node[args->node].first; file != JSON_NONE; file = json->node[file].next)
     {
         const char *const path = json->text + json->node[file].key;
-        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = file, .index = at) != JSON_NONE;
+        for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = file, .index = at) != JSON_NONE;
              at += 1u)
         {
             if (*args->count >= CLI_BREAKPOINTS_MAX)
@@ -193,8 +192,8 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
             unsigned long long line = 0ULL;
             (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                              .json = json,
-                             .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = json, .object = one, .name = "line"),
+                             .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                .object = one, .name = "line"),
                              .value_u64s = &line);
             // a line of a file is far inside what an unsigned int counts
             staged->line = (unsigned int)(line & 0xffffffffULL);
@@ -225,8 +224,8 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
 int cli_breakpoints_read(const CliBreakpointsCfg *args)
 {
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->text, .size = args->size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_debug_owner);
@@ -311,8 +310,8 @@ int cli_breakpoints_set(const CliBreakpointsCfg *args)
     CliBreakpoint staged;
     staged.line = args->line;
     const int whole =
-        EMBED_CALL(breakpoints_copied, BreakpointsCtx, .text = args->path, .capacity = PATH_MAX_LEN,
-                   .out = staged.path, .err_msg = args->err_msg) &&
+        EMBED_CALL(breakpoints_copied, BreakpointsCtx, .text = args->path, .capacity = PATH_MAX_LEN, .out = staged.path,
+                   .err_msg = args->err_msg) &&
         EMBED_CALL(breakpoints_copied, BreakpointsCtx, .text = args->condition, .capacity = CLI_BREAKPOINT_CONDITION,
                    .out = staged.condition, .err_msg = args->err_msg) &&
         EMBED_CALL(breakpoints_copied, BreakpointsCtx, .text = args->hits, .capacity = CLI_BREAKPOINT_HITS,

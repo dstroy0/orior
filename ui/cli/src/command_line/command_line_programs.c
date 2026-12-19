@@ -8,19 +8,19 @@
 // The word `sea` builds a script into Node's single executable. The word `bake` writes the sheet of a skeleton of
 // reddo2d, or of each skeleton that a game of reddo2d names
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/executables/executables.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../includes/reddo/reddo2d/game.h"
 #include "../../../../includes/reddo/reddo2d/sheet.h"
 #include "../../../../includes/sea/sea.h"
 #include "../../../../includes/tessera_service/tessera_service.h"
+#include "../../../../includes/toolchains/toolchains.h"
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
 #include "../programs/binary.h"
-#include "../../../../includes/executables/executables.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "catalog_internal.h"
-#include "../../../../includes/command_line/command_line_internal.h"
 
 // What the call reads a program's libraries with, a cell taken as it reads them. That is the report of what it loads,
 // and the PATH of orior's jobs, whose folders the call looks in
@@ -41,16 +41,14 @@ typedef struct
 static void programs_out(const EachLineSizeCfg *args)
 {
     unsigned long long size = args->size;
-    EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = args->line,
-               .size = size);
+    EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = args->line, .size = size);
 }
 
 // a line printed written to the errors
 static void programs_err(const EachLineSizeCfg *args)
 {
     unsigned long long size = args->size;
-    EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->line,
-               .size = size);
+    EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->line, .size = size);
 }
 
 typedef struct
@@ -84,10 +82,10 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
     }
     char root_text[PATH_MAX_LEN];
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-    if ((named != NULL) ? !EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named,
-                                      .root = root_text, .err_msg = &err_msg)
-                        : !EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx,
-                                      .path_out = root_text, .capacity_bytes = sizeof(root_text)))
+    if ((named != NULL) ? !EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
+                                      .err_msg = &err_msg)
+                        : !EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx, .path_out = root_text,
+                                      .capacity_bytes = sizeof(root_text)))
     {
         if (named == NULL)
         {
@@ -286,9 +284,8 @@ static int programs_game_baked(const CommandLineProgramsCtx *args, const char *p
     const unsigned long long bytes =
         (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
     // the bytes of the tables are under the bound of the game, which a size_t holds
-    void *const cell = (answer == REDDO2D_READ)
-                           ? g_platform_guard->temporary_buf_alloc((size_t)bytes, g_command_line_owner)
-                           : NULL;
+    void *const cell =
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)bytes, g_command_line_owner) : NULL;
     answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
     Reddo2dGame game;
     unsigned int line = 0u;
@@ -311,8 +308,7 @@ static int programs_game_baked(const CommandLineProgramsCtx *args, const char *p
         return programs_game_refused(args, path, line, answer);
     }
     char folder[PATH_MAX_LEN];
-    const int parent =
-        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder);
+    const int parent = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder);
     int code = 0;
     for (unsigned int at = 0u; at < game.count.atlases; at += 1u)
     {
@@ -412,8 +408,7 @@ static int cli_line_program_with(const CommandLineWordsCtx *args, CliProgramsScr
 
 int command_line_line_program(const CommandLineWordsCtx *args)
 {
-    CliProgramsScratch *const scratch =
-        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
+    CliProgramsScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
     // where the cells cannot meet the call, it ends the run as a step that could not start
     if (scratch == NULL)
     {

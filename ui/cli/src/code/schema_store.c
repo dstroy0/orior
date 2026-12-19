@@ -40,12 +40,11 @@ typedef struct
 // a URL as a key among those impero bundles, no scheme and no `#` and no `/` at its end, into `out`
 EMBED_INLINE void store_url_key(const SchemaStoreCtx *args)
 {
-    const char *const scheme = cellul.find(
-        &(CatenaFinitaCfg){.src = args->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
+    const char *const scheme =
+        cellul.find(&(CatenaFinitaCfg){.src = args->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
     const char *const rest = (scheme != NULL) ? scheme + 3 : args->url;
     unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES});
-    size =
-        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = rest, .at = size, .set = "#/");
+    size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = rest, .at = size, .set = "#/");
     mmgr_line_put_n(args->out, rest, size);
 }
 
@@ -122,8 +121,8 @@ EMBED_INLINE void store_strip(const SchemaStoreCtx *args)
         if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + at, .size = size - at,
                        .prefix = "/*"))
         {
-            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + at + 2u,
-                             .length_value = size - at - 2u, .required = "*/", .size = 2u, .at_pointer = &end)
+            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + at + 2u, .length_value = size - at - 2u,
+                             .required = "*/", .size = 2u, .at_pointer = &end)
                       ? at + 2u + end + 2u
                       : size;
             for (unsigned long long one = at; one < end; one += 1u)
@@ -144,8 +143,7 @@ EMBED_INLINE int store_missing(const SchemaStoreCtx *args)
 {
     for (unsigned int at = 0u; at < args->store_read->missings; at += 1u)
     {
-        if (cellul.eq(
-                &(CatenaFinitaCfg){.src = args->store_read->missing[at], .other = args->key, .cap = POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->store_read->missing[at], .other = args->key, .cap = POOL_BYTES}))
         {
             return 1;
         }
@@ -174,16 +172,15 @@ EMBED_INLINE const char *store_text_get(const SchemaStoreCtx *args)
     *mapped = 0;
     const char *path = args->key;
     char path_buf[PATH_MAX_LEN];
-    if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->key, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL)
+    if (cellul.find(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) !=
+        NULL)
     {
         char required[PATH_MAX_LEN];
         VerbaLinea line = {required, sizeof(required), 0ULL};
         EMBED_CALL(store_url_key, SchemaStoreCtx, .work = args->work, .url = args->key, .out = &line);
         for (unsigned int at = 0u; at < 5u; at += 1u)
         {
-            if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_schema_bundled[at][0], .cap = POOL_BYTES}) ==
-                 line.at) &&
+            if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_schema_bundled[at][0], .cap = POOL_BYTES}) == line.at) &&
                 (memor.cmp(&(MemoriaCfg){.src = g_cli_schema_bundled[at][0], .other = required, .bytes = line.at}) ==
                  0))
             {
@@ -229,14 +226,14 @@ EMBED_INLINE unsigned int store_read(const SchemaStoreCtx *args)
                                            (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_schema_owner)
                                      : NULL;
     unsigned int root = JSON_NONE;
-    if ((tokens != NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg,
-                                       .json = &args->store->json, .nodes = tokens_max, .text_u64 = size))
+    if ((tokens != NULL) && EMBED_CALL(json_tree_nodes.json_capacity, JsonTreeNodesCfg, .json = &args->store->json,
+                                       .nodes = tokens_max, .text_u64 = size))
     {
         char why[256];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        root = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
-                          .json = &args->store->json, .text = stripped, .size = size, .tokens = tokens,
-                          .tokens_max = tokens_max, .err_msg = &err_msg);
+        root =
+            EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &args->store->json,
+                       .text = stripped, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
         root = args->store->json.full ? JSON_NONE : root;
     }
     g_platform_guard->buf_release(tokens, g_schema_owner);

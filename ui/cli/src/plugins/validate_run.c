@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_run.c: one check of the copy. That is the words that run the prover on it, and the limits' settings just
 // before the file. Also the check run within the tool's patience, with its errors after its output
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "validate_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct
 {
@@ -25,8 +25,7 @@ EMBED_INLINE void validate_fill(const ValidateRunCtx *args)
     EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = text, .name = "{file}",
                .value = args->file);
     mmgr_line_finish(&line);
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-               .word_text = filled);
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = filled);
 }
 
 // What one call of cli_validate_command_for works in, a cell of the temporary tier that the call takes and gives back
@@ -46,25 +45,24 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
     cell->named.count = 0u;
     cell->named.used = 0u;
     cell->named.full = 0;
-    const int inside = (args->project != NULL) &&
-                       (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                                   .array = tool->in_project, .index = 0u) != JSON_NONE);
+    const int inside =
+        (args->project != NULL) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                               .json_read = json, .array = tool->in_project, .index = 0u) != JSON_NONE);
     const unsigned int list_entries = inside ? tool->in_project : tool->args;
     if (!inside)
     {
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->named,
                    .word_text = tool->program);
     }
-    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = list_entries, .index = index) != JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = list_entries, .index = index) != JSON_NONE;
          index += 1u)
     {
         EMBED_CALL(validate_fill, ValidateRunCtx, .work = args->work, .words = &cell->named,
-                   .text =
-                       EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                                  .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                     .json_read = json, .array = list_entries, .index = index),
-                                  .length_pointer = NULL),
+                   .text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                      .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                         .json_read = json, .array = list_entries, .index = index),
+                                      .length_pointer = NULL),
                    .file = args->file);
     }
     if (inside)
@@ -80,35 +78,31 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
     const char *const first = cell->named.word_text[0];
     if (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = tool->program, .cap = POOL_BYTES}))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = runs,
-                          .src = args->program,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->program, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = runs,
+                                .src = args->program,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->program, .cap = POOL_BYTES}) + 1u});
     }
-    else if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->program,
-                         .out = folder) ||
-             !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = &first,
-                         .count = 1u, .path = runs))
+    else if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->program, .out = folder) ||
+             !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = &first, .count = 1u,
+                         .path = runs))
     {
         command_line_message_put(&(MessageCfg){.id = "validate-run.no-beside",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name", "first", "program"},
-                                         .values = (const char *const[]){tool->name, first, args->program},
-                                         .count = 3u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name", "first", "program"},
+                                               .values = (const char *const[]){tool->name, first, args->program},
+                                               .count = 3u});
         return 0;
     }
     unsigned int at = 1u;
-    while (
-        (at < cell->named.count) &&
-        (!cellul.eq(&(CatenaFinitaCfg){.src = cell->named.word_text[at], .other = args->file, .cap = POOL_BYTES})))
+    while ((at < cell->named.count) &&
+           (!cellul.eq(&(CatenaFinitaCfg){.src = cell->named.word_text[at], .other = args->file, .cap = POOL_BYTES})))
     {
         at += 1u;
     }
     args->words->count = 0u;
     args->words->used = 0u;
     args->words->full = 0;
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = runs);
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words, .word_text = runs);
     for (unsigned int word_text = 1u; word_text < at; word_text += 1u)
     {
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
@@ -127,8 +121,8 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
         mmgr_line_finish(&value_line);
         char setting[PATH_MAX_LEN];
         VerbaLinea line = {setting, sizeof(setting), 0ULL};
-        EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line,
-                   .text = tool->barriers[keys[key]].lift, .name = "{value}", .value = value);
+        EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = tool->barriers[keys[key]].lift,
+                   .name = "{value}", .value = value);
         mmgr_line_finish(&line);
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = setting);
@@ -158,8 +152,7 @@ int cli_validate_command_for(const CliValidateProgramCtx *args)
 int cli_validate_check(const CliValidateErrMsgCtx *args)
 {
     double *seconds = args->seconds;
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = args->work->path,
-               .size = PATH_TEXT);
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = args->work->path, .size = PATH_TEXT);
     const PlatformSetting settings[1] = {{"PATH", args->work->path}};
     RunResult *const run_result = run_result_alloc();
     const unsigned long long began = clock_milliseconds();
@@ -179,14 +172,14 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
         return 0;
     }
     // an output that is not UTF-8 reads as nothing, as Rust's read_to_string leaves it
-    const unsigned long long out = EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
-                                              .bytes = run_result->out, .size = run_result->out_size)
-                                       ? run_result->out_size
-                                       : 0ULL;
-    const unsigned long long err = EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
-                                              .bytes = run_result->err, .size = run_result->err_size)
-                                       ? run_result->err_size
-                                       : 0ULL;
+    const unsigned long long out =
+        EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = run_result->out, .size = run_result->out_size)
+            ? run_result->out_size
+            : 0ULL;
+    const unsigned long long err =
+        EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = run_result->err, .size = run_result->err_size)
+            ? run_result->err_size
+            : 0ULL;
     // the output stored in a cell of its size, the one stored before given back
     g_platform_guard->buf_release(args->work->output, g_plugins_owner);
     args->work->output_size = 0ULL;

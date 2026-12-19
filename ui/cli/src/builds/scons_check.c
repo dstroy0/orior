@@ -9,10 +9,10 @@
 // CLI_SCONS_EXPORTS of them, or CLI_SCONS_EXPORTS_TEXT of their bytes. Each call takes its capacities as cells of the
 // cellblock, counted to the checks' own mark, and gives them back before it returns
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../editor/files.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "scons_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../editor/files.h"
+#include "scons_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -81,8 +81,7 @@ EMBED_INLINE unsigned char *check_read(const SconsCheckCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     unsigned char *const class_of =
-        (size <= CLI_SCONS_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_scons_work_states_owner)
-                                 : NULL;
+        (size <= CLI_SCONS_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_scons_work_states_owner) : NULL;
     if ((class_of != NULL) && !EMBED_CALL(cli_scons_text_size_class_of_internal.read, CliSconsTextSizeClassOfCtx,
                                           .text = text, .size = size, .class_of = class_of, .file_out = args->file_out))
     {
@@ -128,9 +127,9 @@ EMBED_INLINE void check_top_folder(const SconsCheckCtx *args)
             }
         }
         const char after = folder[length];
-        const int inside = EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = folder, .other_pointer = root,
-                                      .size = length) &&
-                           ((after == '\0') || (after == '/') || (after == '\\'));
+        const int inside =
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = folder, .other_pointer = root, .size = length) &&
+            ((after == '\0') || (after == '/') || (after == '\\'));
         if ((cellul.eq(&(CatenaFinitaCfg){.src = folder, .other = root, .cap = POOL_BYTES})) || !inside ||
             !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = folder, .out = above))
         {
@@ -442,8 +441,8 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
     const unsigned long long token = EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text,
                                                 .at = at, .of = check_chain_character);
     unsigned long long line_start = token;
-    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = line_start,
-                            .set = "\n");
+    line_start =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = line_start, .set = "\n");
     const unsigned char last = (at > 0u) ? args->file->class_of[at - 1u] : CLI_SCONS_CODE;
     if (last == CLI_SCONS_STRING)
     {
@@ -501,15 +500,15 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
     {
         const char *const global = g_cli_scons_globals[one];
         int upper = 1;
-        upper = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = global, .at = 0ULL,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES}),
-                           .classes = TEXT_UPPER,
-                           .set = "_") == cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES});
-        (void)EMBED_CALL(
-            edits_items.completion_append, EditsItemsCfg, .items = items, .label = global,
-            .label_size = cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES}),
-            .type = upper ? "constant" : "function", .detail = "SCons", .detail_size = 5u, .insert = global,
-            .insert_size = cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES}), .snippet = 0);
+        upper =
+            EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = global, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES}), .classes = TEXT_UPPER,
+                       .set = "_") == cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES});
+        (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = items, .label = global,
+                         .label_size = cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES}),
+                         .type = upper ? "constant" : "function", .detail = "SCons", .detail_size = 5u,
+                         .insert = global,
+                         .insert_size = cellul.len(&(CatenaFinitaCfg){.src = global, .cap = POOL_BYTES}), .snippet = 0);
     }
 }
 

@@ -22,11 +22,10 @@ EMBED_INLINE void cli_script_write(const NotebookWriteCtx *args)
     const char *path = args->path;
     const char *const comment = EMBED_CALL(cli_notebook_internal.comment, CliNotebookCtx, .path = path);
     const unsigned long long begun = args->out->at;
-    const char *const header =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->book, .name = "header"),
-                   .length_pointer = NULL);
+    const char *const header = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                             .json_read = json, .object = args->book, .name = "header"),
+                                          .length_pointer = NULL);
     mmgr_line_put(args->out, (header != NULL) ? header : "");
     const unsigned int cells = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = args->book, .name = "cells");
@@ -42,8 +41,8 @@ EMBED_INLINE void cli_script_write(const NotebookWriteCtx *args)
         {
             mmgr_line_ch(args->out, '\n');
         }
-        const unsigned int metadata = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = json, .object = cell, .name = "metadata");
+        const unsigned int metadata = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                 .object = cell, .name = "metadata");
         const char *const title =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -99,8 +98,8 @@ EMBED_INLINE unsigned int cli_lines_again(const NotebookWriteCtx *args)
     const unsigned int joined =
         EMBED_CALL(cli_notebook_json_value_internal.join, CliNotebookJsonValueCtx, .json = json, .value = value);
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = joined, .length_pointer = &length);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = joined, .length_pointer = &length);
     return (text != NULL) ? EMBED_CALL(cli_notebook_json_internal.lines_get, CliNotebookJsonCtx, .json = json,
                                        .text = text, .length = length)
                           : JSON_NONE;
@@ -131,8 +130,7 @@ EMBED_INLINE void cli_output_lines_again(const NotebookWriteCtx *args)
         const char *const name = json->text + json->node[type].key;
         if ((json->node[type].type == CFG_JSON_STRING) &&
             !EMBED_CALL(cli_notebook_text_internal.ends, CliNotebookTextCtx, .text = name,
-                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
-                        .ending = "json") &&
+                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .ending = "json") &&
             (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "text/", .cap = POOL_BYTES})))
         {
             EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = data,
@@ -155,14 +153,13 @@ void cli_notebook_write(const CliNotebookPathBookCfg *args)
                    .out = args->out);
         return;
     }
-    const unsigned int copy =
-        EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = args->json, .node = args->book);
+    const unsigned int copy = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = args->json, .node = args->book);
     EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = args->json, .object = copy,
                .name = "format");
-    const unsigned int cells = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = copy, .name = "cells");
-    for (unsigned int cell = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = cells, .type = CFG_JSON_ARRAY)
+    const unsigned int cells = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = copy, .name = "cells");
+    for (unsigned int cell = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = cells, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[cells].first
                                  : JSON_NONE;
          cell != JSON_NONE; cell = args->json->node[cell].next)
@@ -178,8 +175,8 @@ void cli_notebook_write(const CliNotebookPathBookCfg *args)
                                                            .json_read = args->json, .object = cell, .name = "source")));
         const unsigned int outputs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                 .json_read = args->json, .object = cell, .name = "outputs");
-        for (unsigned int output = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                              .json_read = args->json, .node = outputs, .type = CFG_JSON_ARRAY)
+        for (unsigned int output = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                              .node = outputs, .type = CFG_JSON_ARRAY)
                                        ? args->json->node[outputs].first
                                        : JSON_NONE;
              output != JSON_NONE; output = args->json->node[output].next)
@@ -201,18 +198,18 @@ int cli_notebook_without_outputs(const CliNotebookTextCfg *args)
     {
         return 0;
     }
-    const unsigned int cells = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = book, .name = "cells");
-    for (unsigned int cell = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = cells, .type = CFG_JSON_ARRAY)
+    const unsigned int cells = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = book, .name = "cells");
+    for (unsigned int cell = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = cells, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[cells].first
                                  : JSON_NONE;
          cell != JSON_NONE; cell = args->json->node[cell].next)
     {
         const char *const type =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = cell, .name = "cell_type"),
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = cell, .name = "cell_type"),
                        .length_pointer = NULL);
         if ((type != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "code", .cap = POOL_BYTES})))
         {

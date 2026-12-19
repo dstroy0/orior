@@ -96,8 +96,8 @@ static void server_unstarted_job(void *context)
 // the member `name` of the event's JSON: where its JSON starts and its bytes. 1, or 0 where the event has none
 EMBED_INLINE int server_member(const ScriptsServerCtx *args)
 {
-    return EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->body, .size_value = args->size,
-                      .name = args->name, .start = args->start, .length_pointer = args->length);
+    return EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->body, .size_value = args->size, .name = args->name,
+                      .start = args->start, .length_pointer = args->length);
 }
 
 // the string member `name` of the event's JSON into `out`, sized for `capacity`: 1, or 0 where it is no string or
@@ -197,8 +197,8 @@ void cli_scripts_server_emit(const EachEventJsonSizeCfg *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = json, .src = args->json, .bytes = (embed_word)args->size});
     json[args->size] = '\0';
-    ScriptsServerMessage *const message = (ScriptsServerMessage *)g_platform_guard->persistent_buf_alloc(
-        sizeof(ScriptsServerMessage), g_scripts_owner);
+    ScriptsServerMessage *const message =
+        (ScriptsServerMessage *)g_platform_guard->persistent_buf_alloc(sizeof(ScriptsServerMessage), g_scripts_owner);
     if (message == NULL)
     {
         g_platform_guard->buf_release(json, g_scripts_owner);

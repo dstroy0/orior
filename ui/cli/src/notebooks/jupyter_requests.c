@@ -3,9 +3,9 @@
 // jupyter_requests.c: what impero requests of a running kernel. That is requests sent and their replies waited for, and
 // code run. Also what it runs, interrupted, and whether it still runs. Last, the kernel stopped, with its process ended
 // where it does not stop
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../../../../includes/messages/messages.h"
 
 void jupyter_kernel_end(const JupyterAtCtx *args)
 {
@@ -13,8 +13,7 @@ void jupyter_kernel_end(const JupyterAtCtx *args)
     {
         EMBED_CALL(jupyter_system.children_end, JupyterSystemCtx, .kernel = args->kernel);
         EMBED_CALL(cols_internal.spawn_kill, ColsCtx, .spawned_read = &args->kernel->spawned);
-        args->kernel->code =
-            EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &args->kernel->spawned);
+        args->kernel->code = EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &args->kernel->spawned);
         args->kernel->ended = 1;
     }
 }
@@ -38,8 +37,7 @@ typedef struct
 // the socket of the named channel: the control socket for "control", and the shell socket for any other
 EMBED_INLINE const Socket *jupyter_socket_get(const JupyterRequestsCtx *args)
 {
-    const int control =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->channel, .other = "control", .cap = POOL_BYTES}));
+    const int control = (cellul.eq(&(CatenaFinitaCfg){.src = args->channel, .other = "control", .cap = POOL_BYTES}));
     return control ? &args->kernel->control : &args->kernel->shell;
 }
 
@@ -99,8 +97,7 @@ int jupyter_request(const JupyterErrMsgCfg *args)
 {
     VerbaLinea *reply = args->reply;
     char id[KERNEL_ID];
-    EMBED_CALL(jupyter_session_internal.kernel_id_init, JupyterSessionCtx, .session = args->kernel->session,
-               .id = id);
+    EMBED_CALL(jupyter_session_internal.kernel_id_init, JupyterSessionCtx, .session = args->kernel->session, .id = id);
     CliKernelWaiting waiting = {args->kernel, id, reply, NULL};
     kernel_run(jupyter_waiter_job, &waiting);
     KernelWaiter *const waiter = waiting.waiter;
@@ -111,9 +108,9 @@ int jupyter_request(const JupyterErrMsgCfg *args)
     }
     const Socket *const socket =
         EMBED_CALL(jupyter_socket_get, JupyterRequestsCtx, .kernel = args->kernel, .channel = args->channel);
-    const int sent = EMBED_CALL(jupyter_kernel_internal.kernel_frames_send, JupyterKernelCtx,
-                                .kernel = args->kernel, .socket = socket, .id_read = id, .msg_type = args->msg_type,
-                                .content = args->content, .length = args->length);
+    const int sent = EMBED_CALL(jupyter_kernel_internal.kernel_frames_send, JupyterKernelCtx, .kernel = args->kernel,
+                                .socket = socket, .id_read = id, .msg_type = args->msg_type, .content = args->content,
+                                .length = args->length);
     const unsigned long long until = clock_milliseconds() + args->wait;
     // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
     for (;;)
@@ -138,10 +135,10 @@ int jupyter_request(const JupyterErrMsgCfg *args)
     if (!answered)
     {
         command_line_message_put(&(MessageCfg){.id = "jupyter-requests.kernel-did-not-answer",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"msg_type"},
-                                         .values = (const char *const[]){args->msg_type},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"msg_type"},
+                                               .values = (const char *const[]){args->msg_type},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -179,12 +176,11 @@ int jupyter_interrupt(const JupyterErrMsgKernelFileCfg *args)
     {
         char answer[65536];
         VerbaLinea reply = {answer, sizeof(answer), 0ULL};
-        return EMBED_CALL(jupyter_err_msg.request, JupyterErrMsgCfg, .kernel = args->kernel,
-                          .channel = "control", .msg_type = "interrupt_request", .content = "{}", .length = 2ULL,
-                          .wait = 5000ULL, .reply = &reply, .err_msg = args->err_msg);
+        return EMBED_CALL(jupyter_err_msg.request, JupyterErrMsgCfg, .kernel = args->kernel, .channel = "control",
+                          .msg_type = "interrupt_request", .content = "{}", .length = 2ULL, .wait = 5000ULL,
+                          .reply = &reply, .err_msg = args->err_msg);
     }
-    return EMBED_CALL(jupyter_system.interrupt, JupyterSystemCtx, .kernel = args->kernel,
-                      .err_msg = args->err_msg);
+    return EMBED_CALL(jupyter_system.interrupt, JupyterSystemCtx, .kernel = args->kernel, .err_msg = args->err_msg);
 }
 
 int jupyter_alive(const JupyterErrMsgCfg *args)
@@ -205,9 +201,9 @@ int jupyter_stop(const JupyterErrMsgCfg *args)
     char id[KERNEL_ID];
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea unsent = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(jupyter_err_msg_kernel.send, JupyterErrMsgKernelCfg, .kernel = args->kernel,
-                     .channel = "control", .msg_type = "shutdown_request", .content = "{\"restart\":false}",
-                     .length = 17ULL, .id = id, .err_msg = &unsent);
+    (void)EMBED_CALL(jupyter_err_msg_kernel.send, JupyterErrMsgKernelCfg, .kernel = args->kernel, .channel = "control",
+                     .msg_type = "shutdown_request", .content = "{\"restart\":false}", .length = 17ULL, .id = id,
+                     .err_msg = &unsent);
     // the system's wait on the kernel ends at its end or after the wait. The look after it reads the kernel's code
     const int ended =
         args->kernel->ended || platform_program_ended_within(&args->kernel->spawned, args->wait * 1000ULL);

@@ -35,8 +35,8 @@ typedef struct
 EMBED_INLINE int setting_is(const DiffViewOptionCtx *args)
 {
     char read_text[64];
-    const char *const read = state_entry_value(&(StateEntryCfg){
-        .entries = args->entries, .key = args->key, .out = read_text, .capacity = sizeof(read_text)});
+    const char *const read = state_entry_value(
+        &(StateEntryCfg){.entries = args->entries, .key = args->key, .out = read_text, .capacity = sizeof(read_text)});
     return (read != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = read, .other = args->value, .cap = 16ULL});
 }
 
@@ -147,9 +147,9 @@ static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
         (void)state_value_save(&(StateValueCfg){.folder = folder,
-                                                       .key = DIFF_VIEW_SPACE_KEY,
-                                                       .value = view->space ? DIFF_VIEW_SPACE_ON : DIFF_VIEW_SPACE_OFF,
-                                                       .err_msg = &err_msg});
+                                                .key = DIFF_VIEW_SPACE_KEY,
+                                                .value = view->space ? DIFF_VIEW_SPACE_ON : DIFF_VIEW_SPACE_OFF,
+                                                .err_msg = &err_msg});
     }
     if (!view->open)
     {

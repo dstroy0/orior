@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_sync_export.c: what travels, written to one file or set out in a folder. Where the folder is a repository,
 // the call commits and pushes it
-#include "../code/git.h"
-#include "../../../../includes/messages/messages.h"
-#include "settings_sync_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/messages/messages.h"
+#include "../code/git.h"
+#include "settings_sync_internal.h"
 
 // The capacity that a send takes: what travels, and the files that the folder contains that travel. The call gives
 // their cells back as the send ends
@@ -32,13 +32,13 @@ EMBED_INLINE void cli_send(const SettingsSyncExportCtx *args)
 {
     // `how` is the catalog ID of the sentence, with the count as `{count}` and `to` as `{folder}`
     command_line_message_put(&(MessageCfg){.id = args->how,
-                                     .out = args->out,
-                                     .names = (const char *const[]){"folder"},
-                                     .values = (const char *const[]){args->to},
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){args->count},
-                                     .number_count = 1u});
+                                           .out = args->out,
+                                           .names = (const char *const[]){"folder"},
+                                           .values = (const char *const[]){args->to},
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){args->count},
+                                           .number_count = 1u});
 }
 
 // what travels written as one file at `to`: 1, or 0 with why given
@@ -53,10 +53,10 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     if (file.out == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "settings-sync-export.not-enough-memory-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"to"},
-                                         .values = (const char *const[]){args->to},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"to"},
+                                               .values = (const char *const[]){args->to},
+                                               .count = 1u});
         return 0;
     }
     mmgr_line_put(&file, "{\n  \"orior\": \"" CLI_SETTINGS_SYNC_MARK "\",\n  \"files\": {");
@@ -81,10 +81,10 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     if (!written)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"to"},
-                                         .values = (const char *const[]){args->to},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"to"},
+                                               .values = (const char *const[]){args->to},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -132,10 +132,10 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
             !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-remove",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){path},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){path},
+                                                   .count = 1u});
             return 0;
         }
     }
@@ -147,9 +147,8 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
                    .relative = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_position,
                                           CliSettingsSyncTransferredAtCtx, .synced = &s_send.packed, .at = at),
                    .joined = path);
-        const int made =
-            !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = parent) ||
-            EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent);
+        const int made = !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = parent) ||
+                         EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent);
         if (!made ||
             !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                         .bytes = EMBED_CALL(cli_settings_sync_transferred_at_internal.transferred_value,
@@ -157,10 +156,10 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
                         .size = s_send.packed.size[at]))
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){path},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){path},
+                                                   .count = 1u});
             return 0;
         }
     }
@@ -185,10 +184,10 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
                    .err_msg = &quiet))
     {
         command_line_message_put(&(MessageCfg){.id = "settings-sync-export.contains-these-settings-already",
-                                         .out = out,
-                                         .names = (const char *const[]){"to"},
-                                         .values = (const char *const[]){args->to},
-                                         .count = 1u});
+                                               .out = out,
+                                               .names = (const char *const[]){"to"},
+                                               .values = (const char *const[]){args->to},
+                                               .count = 1u});
         return 1;
     }
     char name[NAME_MAX_LEN];

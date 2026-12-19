@@ -113,8 +113,7 @@ EMBED_INLINE int ring_grown(const NotebookCellsCtx *args)
     }
     if (model->ring_used != 0ULL)
     {
-        unsigned char *const carried =
-            g_platform_guard->temporary_buf_alloc(model->ring_used, g_notebook_open_owner);
+        unsigned char *const carried = g_platform_guard->temporary_buf_alloc(model->ring_used, g_notebook_open_owner);
         if (carried == NULL)
         {
             (void)g_platform_guard->movable_buf_release(grown, g_notebook_open_owner);
@@ -312,9 +311,9 @@ unsigned int cli_notebook_model_first_row(const CliNotebookModelCtx *args)
 void cli_notebook_model_key(const CliNotebookModelCtx *args)
 {
     const CliNotebookModel *const model = args->model;
-    VerbaLinea line = {
-        args->out, cellul.len(&(CatenaFinitaCfg){.src = model->key, .cap = PATH_MAX_LEN}) + CLI_NOTEBOOK_KEY_MORE,
-        0ULL};
+    VerbaLinea line = {args->out,
+                       cellul.len(&(CatenaFinitaCfg){.src = model->key, .cap = PATH_MAX_LEN}) + CLI_NOTEBOOK_KEY_MORE,
+                       0ULL};
     mmgr_line_put(&line, model->key);
     mmgr_line_ch(&line, '#');
     CliNotebookCell cell;
@@ -348,8 +347,7 @@ EMBED_INLINE void text_colored(const NotebookCellsCtx *args)
     {
         grammar[0] = '\0';
     }
-    (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = args->text,
-                     .grammar = grammar);
+    (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = args->text, .grammar = grammar);
 }
 
 int cli_notebook_model_source_stored(const CliNotebookModelCtx *args)
@@ -790,8 +788,7 @@ static void cells_stream_scratch(CellsStreamJoined *stream, const char *located,
     const unsigned long long ended = (located != NULL) ? (before + (line_ended ? 1ULL : 0ULL)) : 0ULL;
     const unsigned long long bytes = ended + stream->size;
     const unsigned long long json_capacity = (6ULL * bytes) + CELLS_MESSAGE_TEXT;
-    char *const scratch =
-        g_platform_guard->temporary_buf_alloc(bytes + json_capacity + 1ULL, g_notebook_open_owner);
+    char *const scratch = g_platform_guard->temporary_buf_alloc(bytes + json_capacity + 1ULL, g_notebook_open_owner);
     if (scratch == NULL)
     {
         return;
@@ -947,8 +944,8 @@ EMBED_INLINE int node_output_put(const NotebookCellsCtx *args)
         mmgr_line_put_n(&text, plain_text, plain);
     }
     VerbaLinea written = {scratch + displayed + 1ULL, json_capacity, 0ULL};
-    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = node,
-               .out = &written, .indent = 0u, .sorted = 0);
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = node, .out = &written,
+               .indent = 0u, .sorted = 0);
     const int put = EMBED_CALL(output_put, NotebookCellsCtx, .model = args->model, .cell = args->cell,
                                .type = args->type, .stderr_stream = args->type == CLI_NOTEBOOK_ERROR, .text = scratch,
                                .size = text.at, .json_text = written.out, .json_size = written.at);
@@ -1042,8 +1039,7 @@ EMBED_INLINE int cells_read(const NotebookCellsCtx *args)
         return 0;
     }
     unsigned int at = 0u;
-    for (unsigned int node = json->node[cells].first; (node != JSON_NONE) && (at < count);
-         node = json->node[node].next)
+    for (unsigned int node = json->node[cells].first; (node != JSON_NONE) && (at < count); node = json->node[node].next)
     {
         CliNotebookCell cell = {0};
         const char *const type_name = EMBED_CALL(string_of, NotebookCellsCtx, .json_read = json, .node = node,
@@ -1072,8 +1068,8 @@ EMBED_INLINE int cells_read(const NotebookCellsCtx *args)
         }
         const unsigned int outputs =
             EMBED_CALL(member_of, NotebookCellsCtx, .json_read = json, .node = node, .name = "outputs");
-        for (unsigned int output = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                              .json_read = json, .node = outputs, .type = CFG_JSON_ARRAY)
+        for (unsigned int output = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                              .node = outputs, .type = CFG_JSON_ARRAY)
                                        ? json->node[outputs].first
                                        : JSON_NONE;
              output != JSON_NONE; output = json->node[output].next)
@@ -1098,8 +1094,8 @@ EMBED_INLINE int cells_read(const NotebookCellsCtx *args)
 EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
-    const unsigned long long lines = 1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->text,
-                                                       .size = args->size, .byte = '\n');
+    const unsigned long long lines =
+        1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->text, .size = args->size, .byte = '\n');
     const unsigned int tokens = EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = args->text,
                                            .size = args->size, .out = NULL) +
                                 1u;
@@ -1107,15 +1103,15 @@ EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
     // reaches
     unsigned int nodes = tokens + (CELLS_NODES_LINE * (unsigned int)lines) + CELLS_NODES_MORE;
     unsigned long long text_max = (2ULL * args->size) + CELLS_TEXT_MORE;
-    CfgJsonToken *const token = g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(CfgJsonToken),
-                                                                      g_notebook_open_owner);
+    CfgJsonToken *const token =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(CfgJsonToken), g_notebook_open_owner);
     unsigned int root = JSON_NONE;
     for (unsigned int tried = 0u; (token != NULL) && (root == JSON_NONE) && (tried < CELLS_READS); tried += 1u)
     {
         g_platform_guard->buf_release(model->json.node, g_notebook_open_owner);
         model->json = (Json){0};
-        if (!EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &model->json,
-                        .nodes_max = nodes, .text_max = text_max, .owner = g_notebook_open_owner))
+        if (!EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &model->json, .nodes_max = nodes,
+                        .text_max = text_max, .owner = g_notebook_open_owner))
         {
             break;
         }
@@ -1202,17 +1198,15 @@ EMBED_INLINE void model_released(const NotebookCellsCtx *args)
 int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
 {
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = args->key);
-    const unsigned long long key_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = PATH_MAX_LEN}) + 1ULL;
-    const unsigned long long path_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long key_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
     if (s_models == CLI_NOTEBOOK_MODELS_MAX)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.no-more-notebooks-open",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     // A model holds the ring that the receiver of its kernel pushes on. The models stay at a fixed place outside the
@@ -1225,17 +1219,17 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
     }
     if ((model != NULL) && (s_model_cell == NULL))
     {
-        s_model_cell = g_platform_guard->movable_buf_alloc(CLI_NOTEBOOK_MODEL_AT(CLI_NOTEBOOK_MODELS_MAX),
-                                                           g_notebook_open_owner);
+        s_model_cell =
+            g_platform_guard->movable_buf_alloc(CLI_NOTEBOOK_MODEL_AT(CLI_NOTEBOOK_MODELS_MAX), g_notebook_open_owner);
     }
     if ((model == NULL) || (s_model_cell == NULL) || (key_bytes > sizeof(model->key_text)) ||
         (path_bytes > sizeof(model->path_text)))
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.not-enough-memory-notebook",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     *model = (CliNotebookModel){0};
@@ -1264,10 +1258,10 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
         if (model->root != JSON_NONE)
         {
             command_line_message_put(&(MessageCfg){.id = "notebook-cells.not-enough-memory-notebook",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){args->path},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){args->path},
+                                                   .count = 1u});
         }
         EMBED_CALL(model_released, NotebookCellsCtx, .model = model);
         return 0;
@@ -1315,8 +1309,8 @@ typedef struct
 static void cells_source_written(const EachTextLengthCfg *args)
 {
     const CellsSourceWritten *const source = (const CellsSourceWritten *)args->context;
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = source->json,
-               .object = source->node, .name = "source",
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = source->json, .object = source->node,
+               .name = "source",
                .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = source->json, .text = args->text, .length = args->length));
 }
@@ -1340,15 +1334,13 @@ EMBED_INLINE unsigned int cell_written(const NotebookCellsCtx *args)
             : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
     if (cell->origin == JSON_NONE)
     {
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node,
-                   .name = "metadata",
-                   .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json,
-                                       .type = CFG_JSON_OBJECT));
+        EMBED_CALL(
+            json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node, .name = "metadata",
+            .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT));
         // Format 4.5 and later needs an id on each cell. A new cell takes eight hex digits of the system's randomness,
         // as Jupyter gives one. A system that gives none leaves the cell with no id
         unsigned char random[4];
-        if (EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random,
-                       .size = sizeof(random)))
+        if (EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
         {
             char id[(sizeof(random) * 2u) + 1u];
             VerbaLinea id_line = {id, sizeof(id), 0ULL};
@@ -1360,18 +1352,16 @@ EMBED_INLINE unsigned int cell_written(const NotebookCellsCtx *args)
             (void)mmgr_line_finish(&id_line);
             EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node,
                        .name = "id",
-                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init,
-                                           JsonTreeTextLengthTypeCfg, .json = json, .text = id,
-                                           .length = id_line.at));
+                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                           .json = json, .text = id, .length = id_line.at));
         }
     }
     const char *const type_name = (cell->type == CLI_NOTEBOOK_MARKDOWN) ? "markdown"
                                   : (cell->type == CLI_NOTEBOOK_RAW)    ? "raw"
                                                                         : "code";
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node,
-               .name = "cell_type",
-               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                   .json = json, .text = type_name,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node, .name = "cell_type",
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = json,
+                                   .text = type_name,
                                    .length = cellul.len(&(CatenaFinitaCfg){.src = type_name, .cap = 16ULL})));
     char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = args->cell,
@@ -1408,22 +1398,20 @@ EMBED_INLINE unsigned int cell_written(const NotebookCellsCtx *args)
                                              .tokens = args->token, .tokens_max = args->tokens, .err_msg = &err_msg);
         if (read != JSON_NONE)
         {
-            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = outputs,
-                       .value = read);
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = outputs, .value = read);
         }
     }
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node,
-               .name = "outputs", .value = outputs);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node, .name = "outputs",
+               .value = outputs);
     char count[16];
     VerbaLinea count_line = {count, sizeof(count), 0ULL};
     mmgr_line_decimal(&count_line, cell->count, 1u);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node,
-               .name = "execution_count",
-               .value = (cell->count != CLI_NOTEBOOK_NONE)
-                            ? EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg,
-                                         .json = json, .text = count, .length = count_line.at)
-                            : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json,
-                                         .type = CFG_JSON_NULL));
+    EMBED_CALL(
+        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = node, .name = "execution_count",
+        .value = (cell->count != CLI_NOTEBOOK_NONE)
+                     ? EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg, .json = json,
+                                  .text = count, .length = count_line.at)
+                     : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_NULL));
     return json->full ? JSON_NONE : node;
 }
 
@@ -1446,12 +1434,11 @@ EMBED_INLINE void kernelspec_written(const NotebookCellsCtx *args)
     const char *const value[3] = {model->kernel_display, model->kernel_language, model->kernel_name};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = spec,
-                   .name = field[at],
-                   .value =
-                       EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                  .json = json, .text = value[at],
-                                  .length = cellul.len(&(CatenaFinitaCfg){.src = value[at], .cap = NAME_MAX_LEN})));
+        EMBED_CALL(
+            json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = spec, .name = field[at],
+            .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = json,
+                                .text = value[at],
+                                .length = cellul.len(&(CatenaFinitaCfg){.src = value[at], .cap = NAME_MAX_LEN})));
     }
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = metadata,
                .name = "kernelspec", .value = spec);
@@ -1463,10 +1450,10 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     if (model == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.no-notebook-open-under",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     // The call copies the texts of the outputs out of their cell for the save. It sizes the tree of the save to the
@@ -1475,10 +1462,10 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     if (texts == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.not-enough-memory-notebook-2",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"full"},
-                                         .values = (const char *const[]){args->full},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"full"},
+                                               .values = (const char *const[]){args->full},
+                                               .count = 1u});
         return 0;
     }
     if (model->output_used != 0ULL)
@@ -1489,8 +1476,8 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     texts[model->output_used] = '\0';
     unsigned int nodes = 0u;
     unsigned long long text = 0ULL;
-    EMBED_CALL(json_tree_node_nodes.json_extent, JsonTreeNodeNodesCfg, .json_read = &model->json,
-               .node = model->root, .nodes_pointer = &nodes, .text_u64s = &text);
+    EMBED_CALL(json_tree_node_nodes.json_extent, JsonTreeNodeNodesCfg, .json_read = &model->json, .node = model->root,
+               .nodes_pointer = &nodes, .text_u64s = &text);
     unsigned int tokens = 1u;
     for (unsigned int at = 0u; at < model->outputs; at += 1u)
     {
@@ -1516,18 +1503,18 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     nodes += (CELLS_NODES_LINE * (model->cells + 1u)) + CELLS_NODES_MORE;
     text += model->output_used + CELLS_TEXT_MORE + (3ULL * NAME_MAX_LEN);
     Json json = {0};
-    CfgJsonToken *const token = g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(CfgJsonToken),
-                                                                      g_notebook_open_owner);
+    CfgJsonToken *const token =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(CfgJsonToken), g_notebook_open_owner);
     if ((token == NULL) || !EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &json,
                                        .nodes_max = nodes, .text_max = text, .owner = g_notebook_open_owner))
     {
         g_platform_guard->buf_release(token, g_notebook_open_owner);
         g_platform_guard->buf_release(texts, g_notebook_open_owner);
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.not-enough-memory-notebook-2",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"full"},
-                                         .values = (const char *const[]){args->full},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"full"},
+                                               .values = (const char *const[]){args->full},
+                                               .count = 1u});
         return 0;
     }
     const unsigned int root = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .node = model->root,
@@ -1540,12 +1527,11 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
                                                 .json_out = &json, .token = token, .tokens = tokens, .text = texts);
         if (written != JSON_NONE)
         {
-            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = &json, .array = cells,
-                       .value = written);
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = &json, .array = cells, .value = written);
         }
     }
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = root,
-               .name = "cells", .value = cells);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = root, .name = "cells",
+               .value = cells);
     if (model->kernel_name[0] != '\0')
     {
         EMBED_CALL(kernelspec_written, NotebookCellsCtx, .model = model, .json_out = &json, .node = root);
@@ -1578,10 +1564,10 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     if (!saved)
     {
         command_line_message_put(&(MessageCfg){.id = "view-serve.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"full"},
-                                         .values = (const char *const[]){args->full},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"full"},
+                                               .values = (const char *const[]){args->full},
+                                               .count = 1u});
         return 0;
     }
     model->dirty = 0;
@@ -1665,8 +1651,8 @@ EMBED_INLINE unsigned int message_applied(const NotebookCellsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_notebook_open_owner,
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
+                   .size = args->size, .err_msg = &err_msg, .owner = g_notebook_open_owner,
                    .nodes_more = CELLS_MESSAGE_NODES, .text_more = CELLS_MESSAGE_TEXT);
     const char *const type_name = EMBED_CALL(string_of, NotebookCellsCtx, .json_read = &json, .node = root,
                                              .name = "msg_type", .length_pointer = NULL);

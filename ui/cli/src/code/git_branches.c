@@ -116,10 +116,10 @@ int cli_git_branch_act(const CliGitRootOutCfg *args)
     if ((args->name_read[0] == '\0') || (args->name_read[0] == '-') || (args->to[0] == '-'))
     {
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-branch-name",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name_read"},
-                                         .values = (const char *const[]){args->name_read},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name_read"},
+                                               .values = (const char *const[]){args->name_read},
+                                               .count = 1u});
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "create", .cap = POOL_BYTES}))
@@ -174,10 +174,10 @@ int cli_git_branch_act(const CliGitRootOutCfg *args)
         }
     }
     command_line_message_put(&(MessageCfg){.id = "git-branches.nothing-branch-requested-do",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"act"},
-                                     .values = (const char *const[]){args->act},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"act"},
+                                           .values = (const char *const[]){args->act},
+                                           .count = 1u});
     return 0;
 }
 
@@ -242,10 +242,10 @@ int cli_git_stash_act(const CliGitRootOutMessageCfg *args)
     if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "push", .cap = POOL_BYTES})) && !named)
     {
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-stash-name",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name_read"},
-                                         .values = (const char *const[]){args->name_read},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name_read"},
+                                               .values = (const char *const[]){args->name_read},
+                                               .count = 1u});
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "push", .cap = POOL_BYTES}))
@@ -271,10 +271,10 @@ int cli_git_stash_act(const CliGitRootOutMessageCfg *args)
                           .request = arguments, .count = 3u, .out = args->out, .err_msg = args->err_msg);
     }
     command_line_message_put(&(MessageCfg){.id = "git-branches.nothing-stash-requested-do",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"act"},
-                                     .values = (const char *const[]){args->act},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"act"},
+                                           .values = (const char *const[]){args->act},
+                                           .count = 1u});
     return 0;
 }
 
@@ -283,10 +283,10 @@ int cli_git_cherry_pick(const CliGitRootFileCfg *args)
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     const char *const arguments[2] = {"cherry-pick", args->id};
@@ -319,8 +319,7 @@ int cli_git_push(const CliGitRootOutCountErrMsgCfg *args)
     static const char *const s_push_new[4] = {"push", "-u", "origin", "HEAD"};
     char address[PATH_MAX_LEN];
     EMBED_CALL(cli_remote_address, GitBranchesCtx, .root = args->root, .address = address);
-    if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = address, .purpose = "git push",
-                    .err_msg = err_msg))
+    if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = address, .purpose = "git push", .err_msg = err_msg))
     {
         return 0;
     }

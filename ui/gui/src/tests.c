@@ -3,12 +3,12 @@
 // tests.c: the Tests pane's bar, summary and rows as the tests pane lists them
 #include "tests.h"
 
-#include "../../../includes/glass/glass.h"
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/commands.h"
+#include "../../../includes/glass/glass.h"
 #include "../../../includes/messages/messages.h"
-#include "../../cli/src/tests/testing.h"
 #include "../../../includes/text/text.h"
+#include "../../cli/src/tests/testing.h"
 #include "explorer.h"
 
 // the share of a disabled action's colors
@@ -73,7 +73,7 @@ EMBED_INLINE Rect tests_action_rect(const TestsCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     const Rect bar = {pane->rect.x, pane->rect.y, pane->rect.width,
-                         EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_TESTS_BAR)};
+                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_TESTS_BAR)};
     const unsigned int size = EMBED_CALL(tests_action_size, TestsCtx, .pane = pane);
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_TESTS_ACTION_PAD);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_TESTS_ACTION_GAP);
@@ -95,8 +95,8 @@ EMBED_INLINE Rect tests_action_rect(const TestsCtx *args)
     for (unsigned int at = 0u; at < sizeof(s_actions) / sizeof(s_actions[0]); at += 1u)
     {
         const int width =
-            (int)(EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = pane->glyphs,
-                             .face = FACE_HEAD, .size = size, .text = command_line_message(s_actions[at].label),
+            (int)(EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = pane->glyphs, .face = FACE_HEAD,
+                             .size = size, .text = command_line_message(s_actions[at].label),
                              .length = cellul.len(&(CatenaFinitaCfg){.src = command_line_message(s_actions[at].label),
                                                                      .cap = LABEL_MAX_LEN})) +
                   0.5f) +
@@ -142,13 +142,12 @@ static void tests_head_draw(const GuiPaneCfg *args)
         const int enabled = EMBED_CALL(tests_action_enabled, TestsCtx, .which = which);
         const int lit = enabled && (args->pane_read->action == which);
         const int share = enabled ? FIXED_ONE : TESTS_DISABLED_SHARE;
-        const Color border = FRAME_FADED(
-            FRAME_FADED(lit ? args->palette->hover : args->palette->line, share), frame->side_share);
+        const Color border =
+            FRAME_FADED(FRAME_FADED(lit ? args->palette->hover : args->palette->line, share), frame->side_share);
         const Color text = FRAME_FADED(lit ? args->palette->text : args->palette->text_2, share);
         // each action a button of glass, its lip the line's color, the hover's while it is lit
         EMBED_CALL(glass_button.draw, GlassButtonCfg, .raster = raster,
-                   .rect =
-                       EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = button, .other = args->clip),
+                   .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = button, .other = args->clip),
                    .radius = radius, .tint = FRAME_FADED(args->palette->button, frame->side_share),
                    .grain = FRAME_FADED(args->palette->grain, frame->side_share), .lip = border, .lip_width = one);
         const unsigned long long length =
@@ -168,7 +167,7 @@ static void tests_head_draw(const GuiPaneCfg *args)
     const Rect square = {parallel.x, parallel.y + ((parallel.height - box) / 2), box, box};
     const Color box_color =
         FRAME_FADED((args->pane_read->action == CLI_TESTS_PARALLEL) ? args->palette->hover : args->palette->line,
-                        frame->side_share);
+                    frame->side_share);
     EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster,
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = square, .other = args->clip),
                .radius = (unsigned int)(one * 2), .color = box_color);
@@ -176,8 +175,7 @@ static void tests_head_draw(const GuiPaneCfg *args)
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                                   .one = (Rect){square.x + one, square.y + one, box - (2 * one), box - (2 * one)},
                                   .other = args->clip),
-               .radius = (unsigned int)one,
-               .color = on ? FRAME_FADED(args->palette->link, frame->side_share) : ground);
+               .radius = (unsigned int)one, .color = on ? FRAME_FADED(args->palette->link, frame->side_share) : ground);
     (void)EMBED_CALL(
         gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_TESTS_ACTION_SIZE,
         .x_f32 = (float)(square.x + box +
@@ -198,8 +196,7 @@ static void tests_head_draw(const GuiPaneCfg *args)
             .x_f32 = (float)(args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                        .x = GUI_PANE_PAD_LEFT + 2)),
             .text = summary, .length = summed, .color = failed ? args->palette->error : args->palette->text_2,
-            .clipped = 1,
-            .clip = (Rect){args->clip.x, args->rect.y + bar, args->clip.width, args->rect.height - bar});
+            .clipped = 1, .clip = (Rect){args->clip.x, args->rect.y + bar, args->clip.width, args->rect.height - bar});
     }
 }
 
@@ -338,9 +335,8 @@ static void tests_row_draw(const GuiPaneCfg *args)
     const Color ground = FRAME_FADED(
         (args->pane_read->pointed == (int)args->row) ? palette->line : palette->editor_background, frame->side_share);
     const int middle = rect.y + (rect.height / 2);
-    const int baseline =
-        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                   .size = row_size, .top = rect.y, .pixel_height = rect.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
+                                    .size = row_size, .top = rect.y, .pixel_height = rect.height);
     const int right = rect.x + rect.width - pad;
     switch (row.type)
     {
@@ -367,19 +363,17 @@ static void tests_row_draw(const GuiPaneCfg *args)
             char digits[16];
             VerbaLinea count = {digits, sizeof(digits), 0ULL};
             mmgr_line_decimal(&count, counts[at], 1u);
-            const float width =
-                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                           .face = FACE_CODE, .size = count_size, .text = digits, .length = count.at);
+            const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
+                                           .face = FACE_CODE, .size = count_size, .text = digits, .length = count.at);
             count_x -= width;
             (void)EMBED_CALL(
-                glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                .face = FACE_CODE, .size = count_size, .x_f32 = count_x,
-                .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
-                                .face = FACE_CODE, .size = count_size, .top = rect.y, .pixel_height = rect.height),
+                glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_CODE,
+                .size = count_size, .x_f32 = count_x,
+                .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE,
+                                .size = count_size, .top = rect.y, .pixel_height = rect.height),
                 .text = digits, .length = count.at,
-                .color =
-                    FRAME_FADED(EMBED_CALL(tests_outcome_color, TestsCtx, .pane = args, .outcome = outcomes[at]),
-                                    frame->side_share),
+                .color = FRAME_FADED(EMBED_CALL(tests_outcome_color, TestsCtx, .pane = args, .outcome = outcomes[at]),
+                                     frame->side_share),
                 .clip = on);
             count_x -= (float)between;
         }
@@ -403,14 +397,12 @@ static void tests_row_draw(const GuiPaneCfg *args)
             char digits[24];
             VerbaLinea time = {digits, sizeof(digits), 0ULL};
             EMBED_CALL(tests_time_write, TestsCtx, .which = row.milliseconds, .line = &time);
-            const float width =
-                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                           .face = FACE_HEAD, .size = where_size, .text = digits, .length = time.at);
+            const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
+                                           .face = FACE_HEAD, .size = where_size, .text = digits, .length = time.at);
             time_x -= width;
             (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
                              .face = FACE_HEAD, .size = where_size, .x_f32 = time_x, .y = baseline, .text = digits,
-                             .length = time.at, .color = FRAME_FADED(palette->text_3, frame->side_share),
-                             .clip = on);
+                             .length = time.at, .color = FRAME_FADED(palette->text_3, frame->side_share), .clip = on);
         }
         const Rect text_clip =
             EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
@@ -428,9 +420,8 @@ static void tests_row_draw(const GuiPaneCfg *args)
                          .face = FACE_CODE, .size = message_size,
                          .x_f32 = (float)(rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                               .x = GUI_TESTS_MESSAGE_PAD)),
-                         .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
-                                         .face = FACE_CODE, .size = message_size, .top = rect.y,
-                                         .pixel_height = rect.height),
+                         .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE,
+                                         .size = message_size, .top = rect.y, .pixel_height = rect.height),
                          .text = row.name, .length = row.name_length,
                          .color = FRAME_FADED(palette->error, frame->side_share), .clip = on);
         break;
@@ -445,9 +436,9 @@ static void tests_row_draw(const GuiPaneCfg *args)
         mmgr_line_decimal(&line, could, 1u);
         mmgr_line_put(&line, " lines");
         (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = FACE_HEAD_BOLD, .size = where_size + 1u, .x_f32 = (float)(rect.x + pad),
-                         .y = baseline, .text = text, .length = line.at,
-                         .color = FRAME_FADED(palette->text_2, frame->side_share), .clip = on);
+                         .face = FACE_HEAD_BOLD, .size = where_size + 1u, .x_f32 = (float)(rect.x + pad), .y = baseline,
+                         .text = text, .length = line.at, .color = FRAME_FADED(palette->text_2, frame->side_share),
+                         .clip = on);
         break;
     }
     case CLI_TESTS_ROW_COVER: {
@@ -459,9 +450,9 @@ static void tests_row_draw(const GuiPaneCfg *args)
         mmgr_line_ch(&percent, '%');
         const int percent_width = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 36);
         (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                         .face = FACE_HEAD, .size = where_size, .x_f32 = (float)(right - percent_width),
-                         .y = baseline, .text = digits, .length = percent.at,
-                         .color = FRAME_FADED(palette->text_3, frame->side_share), .clip = on);
+                         .face = FACE_HEAD, .size = where_size, .x_f32 = (float)(right - percent_width), .y = baseline,
+                         .text = digits, .length = percent.at, .color = FRAME_FADED(palette->text_3, frame->side_share),
+                         .clip = on);
         const int bar_width =
             EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_COVER_WIDTH);
         const int top_menu_height =
@@ -469,12 +460,11 @@ static void tests_row_draw(const GuiPaneCfg *args)
         const unsigned int bar_radius =
             (unsigned int)EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_COVER_RADIUS);
         const Rect bar = {right - percent_width - gap - bar_width, middle - (top_menu_height / 2), bar_width,
-                             top_menu_height};
+                          top_menu_height};
         EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster,
                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = bar, .other = on),
                    .radius = bar_radius,
-                   .color =
-                       FRAME_FADED(FRAME_FADED(palette->error, (FIXED_ONE * 55) / 100), frame->side_share));
+                   .color = FRAME_FADED(FRAME_FADED(palette->error, (FIXED_ONE * 55) / 100), frame->side_share));
         // the bar's ran share is fewer pixels than an int counts
         const int ran_width = (total != 0u) ? (int)(((unsigned long long)bar_width * row.passed) / total) : 0;
         EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster,

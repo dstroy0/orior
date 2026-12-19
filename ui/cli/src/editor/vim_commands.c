@@ -77,8 +77,7 @@ EMBED_INLINE Position commands_cursor(const CliVimCtx *args)
 {
     Position cursor = {0ULL, 0ULL};
     Position anchor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor,
-                     .anchor = &anchor);
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor, .anchor = &anchor);
     return cursor;
 }
 
@@ -107,9 +106,8 @@ void cli_vim_store(const CliVimCtx *args)
         const int joined_lines = args->lines || (state->register_lines[at] != 0u);
         const unsigned long long between = ((before != 0ULL) && joined_lines) ? 1ULL : 0ULL;
         char *const joined =
-            (was != NULL)
-                ? g_platform_guard->temporary_buf_alloc(before + between + args->length + 1ULL, g_vim_owner)
-                : NULL;
+            (was != NULL) ? g_platform_guard->temporary_buf_alloc(before + between + args->length + 1ULL, g_vim_owner)
+                          : NULL;
         if (joined != NULL)
         {
             VerbaLinea line = {joined, before + between + args->length + 1ULL, 0ULL};
@@ -204,9 +202,8 @@ void cli_vim_apply(const CliVimCtx *args)
         (void)EMBED_CALL(cli_view_vim.indent, CliViewVimCfg, .key = args->key, .from = span->start, .to = span->end,
                          .deeper = name == '>', .err_msg = args->err_msg);
         EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key,
-                   .place =
-                       (Position){span->start.line, EMBED_CALL(cli_vim_motions_internal.first_character, CliVimCtx,
-                                                                  .key = args->key, .line = span->start.line)});
+                   .place = (Position){span->start.line, EMBED_CALL(cli_vim_motions_internal.first_character, CliVimCtx,
+                                                                    .key = args->key, .line = span->start.line)});
     }
     else if (name == 'd')
     {
@@ -222,7 +219,7 @@ void cli_vim_apply(const CliVimCtx *args)
         else if (span->lines && (span->start.line > 0ULL))
         {
             from = (Position){span->start.line - 1ULL, EMBED_CALL(commands_length, CliVimCtx, .key = args->key,
-                                                                     .line = span->start.line - 1ULL)};
+                                                                  .line = span->start.line - 1ULL)};
         }
         EMBED_CALL(commands_edit, CliVimCtx, .key = args->key, .from = from, .to = to, .text = "", .length = 0ULL,
                    .err_msg = args->err_msg);
@@ -231,7 +228,7 @@ void cli_vim_apply(const CliVimCtx *args)
             (span->start.line < left) ? span->start.line : ((left > 0ULL) ? left - 1ULL : 0ULL);
         EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key,
                    .place = span->lines ? (Position){line, EMBED_CALL(cli_vim_motions_internal.first_character,
-                                                                         CliVimCtx, .key = args->key, .line = line)}
+                                                                      CliVimCtx, .key = args->key, .line = line)}
                                         : span->start);
     }
     else if (name == 'c')
@@ -310,8 +307,7 @@ void cli_vim_operate(const CliVimCtx *args)
         {
             const unsigned long long length =
                 EMBED_CALL(commands_length, CliVimCtx, .key = args->key, .line = end.line);
-            end = found.has_end ? found.end
-                                : (Position){end.line, (end.col + 1ULL < length) ? end.col + 1ULL : length};
+            end = found.has_end ? found.end : (Position){end.line, (end.col + 1ULL < length) ? end.col + 1ULL : length};
         }
         if (found.linewise)
         {
@@ -357,8 +353,8 @@ void cli_vim_case_turned(const CliVimCtx *args)
     const unsigned long long bytes =
         EMBED_CALL(cli_view_vim.span_bytes, CliViewVimCfg, .key = args->key, .from = args->from, .to = args->to);
     // the turned text takes the bytes the span takes; its units, a unit at max a byte, after it
-    char *const cell = g_platform_guard->temporary_buf_alloc((bytes + 1ULL) + (bytes * sizeof(unsigned short)) + 2ULL,
-                                                             g_vim_owner);
+    char *const cell =
+        g_platform_guard->temporary_buf_alloc((bytes + 1ULL) + (bytes * sizeof(unsigned short)) + 2ULL, g_vim_owner);
     if (cell == NULL)
     {
         return;
@@ -429,8 +425,7 @@ void cli_vim_join(const CliVimCtx *args)
         const unsigned short *const next = EMBED_CALL(cli_vim_motions_internal.line, CliVimCtx, .key = args->key,
                                                       .line = line + 1ULL, .length_out = &length);
         unsigned long long lead = 0ULL;
-        while ((next != NULL) && (lead < length) &&
-               EMBED_CALL(text_table.white, TextCfg, .character = next[lead]))
+        while ((next != NULL) && (lead < length) && EMBED_CALL(text_table.white, TextCfg, .character = next[lead]))
         {
             lead += 1ULL;
         }
@@ -537,7 +532,7 @@ EMBED_INLINE void commands_paste(const CliVimCtx *args)
         const unsigned long long line = before ? head.line : head.line + 1ULL;
         EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key,
                    .place = (Position){line, EMBED_CALL(cli_vim_motions_internal.first_character, CliVimCtx,
-                                                           .key = args->key, .line = line)});
+                                                        .key = args->key, .line = line)});
     }
     else
     {
@@ -708,8 +703,7 @@ EMBED_INLINE void commands_inserted(const CliVimCtx *args)
     const unsigned short *const units = EMBED_CALL(cli_vim_motions_internal.line, CliVimCtx, .key = args->key,
                                                    .line = head.line, .length_out = &length);
     unsigned long long first = 0ULL;
-    while ((units != NULL) && (first < length) &&
-           EMBED_CALL(text_table.white, TextCfg, .character = units[first]))
+    while ((units != NULL) && (first < length) && EMBED_CALL(text_table.white, TextCfg, .character = units[first]))
     {
         first += 1ULL;
     }

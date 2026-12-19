@@ -380,8 +380,8 @@ EMBED_INLINE int path_resolved(const PreviewCtx *args)
     const unsigned long long bound_length = cellul.len(&(CatenaFinitaCfg){.src = bound, .cap = PATH_MAX_LEN});
     // the bound's last slash, 0 where it has none. That is the place past it, less one where there is one. A path is
     // far shorter than an unsigned int counts
-    const unsigned long long past_slash = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                                     .text = bound, .at = bound_length, .set = "/");
+    const unsigned long long past_slash =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = bound, .at = bound_length, .set = "/");
     const unsigned int folder = (past_slash != 0ULL) ? (unsigned int)(past_slash - 1ULL) : 0u;
     const int rooted = (args->length != 0u) && (args->text[0] == '/');
     // the folder and the address are both read part by part, `/` between, the folder's parts first
@@ -395,8 +395,8 @@ EMBED_INLINE int path_resolved(const PreviewCtx *args)
         }
         // the address ends at its fragment mark, found a word at a time; the text is far shorter than an unsigned int
         // counts
-        end = (side == 1u) ? (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                      .text = from, .at = 0ULL, .size = end, .set = "#")
+        end = (side == 1u) ? (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = from,
+                                                      .at = 0ULL, .size = end, .set = "#")
                            : end;
         unsigned int part = 0u;
         for (unsigned int at = 0u; at <= end; at += 1u)
@@ -472,8 +472,7 @@ EMBED_INLINE unsigned int address_followed(const PreviewCtx *args)
         address[args->length] = '\0';
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        const int opened =
-            EMBED_CALL(report_err_msg.open_url, ReportErrMsgCfg, .url = address, .err_msg = &err_msg);
+        const int opened = EMBED_CALL(report_err_msg.open_url, ReportErrMsgCfg, .url = address, .err_msg = &err_msg);
         g_platform_guard->buf_release(address, g_preview_owner);
         open->target = opened ? CLI_PREVIEW_OPEN_OUT : CLI_PREVIEW_OPEN_NONE;
         return open->target;
@@ -560,8 +559,7 @@ void cli_preview_mode_set(const CliPreviewCfg *args)
     }
     s_preview.mode = (mode < 3u) ? mode : CLI_PREVIEW_OFF;
     // the folder that the save goes in and the error line, for the save alone
-    char *const folder =
-        g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_preview_owner);
+    char *const folder = g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_preview_owner);
     if (folder == NULL)
     {
         return;
@@ -589,8 +587,7 @@ void cli_preview_share_set(const CliPreviewCfg *args)
         return;
     }
     // the folder that the save goes in, the share's digits and the error line, for the save alone
-    char *const folder =
-        g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + 16ULL + ERR_MSG_MAX_LEN, g_preview_owner);
+    char *const folder = g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + 16ULL + ERR_MSG_MAX_LEN, g_preview_owner);
     if (folder == NULL)
     {
         return;
@@ -601,8 +598,8 @@ void cli_preview_share_set(const CliPreviewCfg *args)
     VerbaLinea err_msg = {folder + PATH_MAX_LEN + 16ULL, ERR_MSG_MAX_LEN, 0ULL};
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        (void)state_value_save(&(StateValueCfg){
-            .folder = folder, .key = CLI_PREVIEW_SHARE_KEY, .value = digits.out, .err_msg = &err_msg});
+        (void)state_value_save(
+            &(StateValueCfg){.folder = folder, .key = CLI_PREVIEW_SHARE_KEY, .value = digits.out, .err_msg = &err_msg});
     }
     g_platform_guard->buf_release(folder, g_preview_owner);
 }
@@ -610,8 +607,8 @@ void cli_preview_share_set(const CliPreviewCfg *args)
 int cli_preview_show(const CliPreviewCfg *args)
 {
     char path[PATH_MAX_LEN];
-    const int viewed = (args->key != NULL) &&
-                       EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path);
+    const int viewed =
+        (args->key != NULL) && EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path);
     if (!viewed)
     {
         const int was = s_preview.bound;
@@ -631,8 +628,7 @@ int cli_preview_show(const CliPreviewCfg *args)
     {
         return 0;
     }
-    const unsigned long long key_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long key_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = PATH_MAX_LEN}) + 1ULL;
     const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) + 1ULL;
     if ((key_bytes > sizeof(s_preview.key)) || (path_bytes > sizeof(s_preview.path)))
     {
@@ -797,8 +793,8 @@ int cli_preview_step(const CliPreviewCfg *args)
         const int named = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
                                      .path = s_preview.path, .id_out = plugin);
         PreviewLooked looked = {width, cursor.line, 0, found ? folder : NULL, named ? plugin : NULL};
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_preview.key,
-                         .each = preview_text_looked, .context = &looked);
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_preview.key, .each = preview_text_looked,
+                         .context = &looked);
         redrawn = looked.redrawn || redrawn;
     }
     if (skeleton)

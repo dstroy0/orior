@@ -299,14 +299,14 @@ static void window_floated_part_focus(const InputHandlerCfg *args)
 }
 
 static const InputHandlers s_part_handlers = {{[INPUT_MOVED] = window_floated_part_move,
-                                                  [INPUT_DOWN] = window_floated_part_press,
-                                                  [INPUT_UP] = window_floated_part_release,
-                                                  [INPUT_WHEEL] = window_floated_part_wheel,
-                                                  [INPUT_KEY] = window_floated_part_key,
-                                                  [INPUT_TEXT] = window_floated_part_text,
-                                                  [INPUT_LEFT] = window_floated_part_leave,
-                                                  [INPUT_FOCUS] = window_floated_part_focus,
-                                                  [INPUT_BLUR] = window_floated_part_focus}};
+                                               [INPUT_DOWN] = window_floated_part_press,
+                                               [INPUT_UP] = window_floated_part_release,
+                                               [INPUT_WHEEL] = window_floated_part_wheel,
+                                               [INPUT_KEY] = window_floated_part_key,
+                                               [INPUT_TEXT] = window_floated_part_text,
+                                               [INPUT_LEFT] = window_floated_part_leave,
+                                               [INPUT_FOCUS] = window_floated_part_focus,
+                                               [INPUT_BLUR] = window_floated_part_focus}};
 
 // The input of the floated view or preview. The game of the floated preview takes its keys, its text and its pads
 // while it has the focus

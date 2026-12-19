@@ -5,9 +5,9 @@
 // reports the program's end
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/servers/lsp.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -106,8 +106,8 @@ EMBED_INLINE void profile_output_emit(const ProfileCtx *args)
     mmgr_line_put(&out, args->error ? ",\"error\":true}" : ",\"error\":false}");
     if (mmgr_line_ok(&out))
     {
-        EMBED_CALL(args->profile->sink.emit, EachJsonSizeCfg, .context = args->profile->sink.context,
-                   .json = out.out, .size = out.at);
+        EMBED_CALL(args->profile->sink.emit, EachJsonSizeCfg, .context = args->profile->sink.context, .json = out.out,
+                   .size = out.at);
     }
     g_platform_guard->buf_release(json_buf, g_profile_owner);
 }
@@ -195,8 +195,8 @@ static int profile_lines(const ProfileCtx *args)
     for (;;)
     {
         const unsigned long long count =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = args->pipe, .piece = piece, .capacity = sizeof(piece));
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = args->pipe,
+                       .piece = piece, .capacity = sizeof(piece));
         if (count == 0ULL)
         {
             break;
@@ -320,10 +320,10 @@ static void profile_output_read(void *context)
         mmgr_line_decimal_signed(&number_line, code);
         (void)mmgr_line_finish(&number_line);
         command_line_message_put(&(MessageCfg){.id = "profile.exit-code",
-                                         .out = &out,
-                                         .names = (const char *const[]){"code"},
-                                         .values = (const char *const[]){number},
-                                         .count = 1u});
+                                               .out = &out,
+                                               .names = (const char *const[]){"code"},
+                                               .values = (const char *const[]){number},
+                                               .count = 1u});
     }
     mmgr_line_put(&out, "\"}");
     // the sink reports through the cells of its owner, and so the report takes a pass of the pool
@@ -332,8 +332,7 @@ static void profile_output_read(void *context)
     {
         return;
     }
-    EMBED_CALL(profile->sink.emit, EachJsonSizeCfg, .context = profile->sink.context, .json = out.out,
-               .size = out.at);
+    EMBED_CALL(profile->sink.emit, EachJsonSizeCfg, .context = profile->sink.context, .json = out.out, .size = out.at);
     platform_pool_pass_left(&pass);
     EMBED_CALL(profile_reader_end, ProfileCtx, .profile = profile);
 }
@@ -348,7 +347,7 @@ EMBED_INLINE CliProfile *profile_alloc(const ProfileCtx *args)
         const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
         embed_word stamp = 0u;
         const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                          (unsigned char *)s_profiles, sizeof(s_profiles[0]), &stamp);
+                                                      (unsigned char *)s_profiles, sizeof(s_profiles[0]), &stamp);
         profile = (place < CLI_PROFILES) ? &s_profiles[place] : NULL;
         if (profile != NULL)
         {
@@ -396,10 +395,10 @@ int cli_profile_start(const CliProfileCfg *args)
     if (far && (colon == NULL))
     {
         command_line_message_put(&(MessageCfg){.id = "profile.no-folder-use-user",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"remote"},
-                                         .values = (const char *const[]){args->remote},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"remote"},
+                                               .values = (const char *const[]){args->remote},
+                                               .count = 1u});
         return 0;
     }
     char python[PATH_MAX_LEN];
@@ -460,10 +459,9 @@ int cli_profile_start(const CliProfileCfg *args)
                        .word_text = texts[at]);
         }
     }
-    const int started =
-        EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &profile->spawned,
-                   .words = words->word_text, .folder = far ? NULL : args->root, .settings = settings,
-                   .count = settings_count, .detached = 1, .err_msg = args->err_msg);
+    const int started = EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &profile->spawned,
+                                   .words = words->word_text, .folder = far ? NULL : args->root, .settings = settings,
+                                   .count = settings_count, .detached = 1, .err_msg = args->err_msg);
     g_platform_guard->buf_release(path, g_profile_owner);
     g_platform_guard->buf_release(words, g_profile_owner);
     if (!started)

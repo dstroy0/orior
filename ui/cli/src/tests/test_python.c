@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_python.c: a run's Python tests. That is the Python that they run with and whether it has pytest, and the shares
 // that the code spreads the tests over. Also a process of pytest or unittest to each share, read on a thread of its own
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/pool/pool.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -26,24 +26,22 @@ static int cli_test_python_with(const CliTestRunsCfg *args, CliTestPythonCell *c
         memor.cpy(&(MemoriaCfg){.dst = args->python, .src = cell->environment.python, .bytes = PATH_MAX_LEN});
     }
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int manifest =
-        found ? JSON_NONE
-              : EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg, .json_out = &json,
-                           .nodes_more = 0u, .text_more = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int manifest = found ? JSON_NONE
+                                        : EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
+                                                     .json_out = &json, .nodes_more = 0u, .text_more = 0ULL);
     for (unsigned int index = 0u;
          !found && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
                                .array = manifest, .index = index) != JSON_NONE);
          index += 1u)
     {
-        const unsigned int tool = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = &json, .array = manifest, .index = index);
-        const char *const id =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                          .object = tool, .name = "id"),
-                       .length_pointer = NULL);
+        const unsigned int tool = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                             .array = manifest, .index = index);
+        const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                             .json_read = &json, .object = tool, .name = "id"),
+                                          .length_pointer = NULL);
         if ((id == NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = id, .other = "python", .cap = POOL_BYTES})))
         {
             continue;
@@ -61,8 +59,8 @@ static int cli_test_python_with(const CliTestRunsCfg *args, CliTestPythonCell *c
         break;
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return found;
 }
 
@@ -89,15 +87,14 @@ typedef struct
 // cli_test_has_pytest, working in `cell`
 static int cli_test_has_pytest_with(const CliTestRunsPythonCtx *args, CliTestHasPytestCell *cell)
 {
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
-               .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
     const PlatformSetting settings[1] = {{"PATH", cell->path}};
     const char *const words[4] = {args->python, "-c", "import pytest", NULL};
     RunResult *const run_result = run_result_alloc();
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int has = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->root,
-                               .settings = settings, .count = 1u, .run_result = run_result, .err_msg = &err_msg) &&
+    const int has = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->root, .settings = settings,
+                               .count = 1u, .run_result = run_result, .err_msg = &err_msg) &&
                     (run_result->code == 0LL);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return has;
@@ -161,8 +158,8 @@ typedef struct
 // the length of the file part of a test's name, before its first `::`
 EMBED_INLINE unsigned long long test_file_length(const TestPythonCtx *args)
 {
-    const char *const path = cellul.find(
-        &(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
+    const char *const path =
+        cellul.find(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     return (path != NULL) ? (unsigned long long)(path - args->id)
                           : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
 }
@@ -372,8 +369,8 @@ EMBED_INLINE void python_tail_message(const TestPythonCtx *args)
             at = bounds.next;
             unsigned long long character = start;
             while ((character < end) &&
-                   (cellul.chr(&(CatenaFinitaCfg){
-                        .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = text[character]}) != NULL))
+                   (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = text[character]}) !=
+                    NULL))
             {
                 character += 1ULL;
             }
@@ -432,8 +429,7 @@ static void python_worker(void *context)
                            .outcome_pointer = &outcome))
             {
                 EMBED_CALL(python_result_visit, TestPythonCtx, .worker = worker, .id = id,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}),
-                           .outcome = outcome);
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}), .outcome = outcome);
             }
         }
         EMBED_CALL(cli_test_runs_text_worker_internal.test_unittest_failures_emit, CliTestRunsTextWorkerCtx,
@@ -494,8 +490,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
 {
     CliTestRun *run = args->run;
     int pytest = args->pytest;
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
-               .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
     const PlatformSetting settings[2] = {{"PATH", cell->path}, {"PYTHONIOENCODING", "utf-8"}};
     for (unsigned int share = 0u; share < run->shares; share += 1u)
     {
@@ -521,14 +516,14 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
         if (pytest)
         {
             char junit[PATH_MAX_LEN + 16u];
-            memor.cpy(&(MemoriaCfg){
-                .dst = junit,
-                .src = "--junitxml=",
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = "--junitxml=", .cap = POOL_BYTES}) + 1u});
-            memor.cpy(&(MemoriaCfg){
-                .dst = junit + 11,
-                .src = worker->report,
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = worker->report, .cap = POOL_BYTES}) + 1u});
+            memor.cpy(
+                &(MemoriaCfg){.dst = junit,
+                              .src = "--junitxml=",
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "--junitxml=", .cap = POOL_BYTES}) + 1u});
+            memor.cpy(
+                &(MemoriaCfg){.dst = junit + 11,
+                              .src = worker->report,
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = worker->report, .cap = POOL_BYTES}) + 1u});
             const char *const head[4] = {"-c", g_cli_test_shim, worker->covered, run->root};
             const char *const module[2] = {"-m", "pytest"};
             for (unsigned int at = 0u; at < (args->cover ? 4u : 2u); at += 1u)

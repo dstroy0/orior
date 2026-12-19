@@ -27,8 +27,7 @@ static void cli_included_each(const EachNameIsFolderCfg *args)
     if (args->is_folder || (included->count >= 64u) || (length < (head + tail)) || (length >= NAME_MAX_LEN) ||
         (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name, .other_pointer = included->head,
                      .size = head)) ||
-        (!cellul.eq(
-            &(CatenaFinitaCfg){.src = args->name + length - tail, .other = included->tail, .cap = POOL_BYTES})))
+        (!cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - tail, .other = included->tail, .cap = POOL_BYTES})))
     {
         return;
     }
@@ -123,9 +122,9 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
             continue;
         }
         memor.cpy(&(MemoriaCfg){.dst = folder, .src = from, .bytes = included_length + 1u});
-        char *const slash = EMBED_CALL(
-            text_byte.last, TextByteCfg, .text = folder,
-            .length_value = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}), .byte = '/');
+        char *const slash =
+            EMBED_CALL(text_byte.last, TextByteCfg, .text = folder,
+                       .length_value = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}), .byte = '/');
         if ((slash == NULL) || (slash[1] == '\0'))
         {
             continue;
@@ -198,10 +197,9 @@ unsigned int cli_binary_linux_folders(const CliBinaryCfg *args)
     unsigned int at = 0u;
     while ((at < 8u) && (count < CLI_BINARY_LINUX_FOLDERS))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = folders[count],
-                          .src = s_system[at],
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_system[at], .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = folders[count],
+                                .src = s_system[at],
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_system[at], .cap = POOL_BYTES}) + 1u});
         count += 1u;
         at += 1u;
     }

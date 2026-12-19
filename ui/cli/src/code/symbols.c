@@ -7,12 +7,12 @@
 //
 // The code walks the files of each mount beside the tree as the tree's own, by their mounts' names
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the max types of declaration of one file whose texts the code reads once and shares among its declarations
 #define CLI_SYMBOLS_TYPES 16u
@@ -157,9 +157,8 @@ static void cli_leaf_declare(const DeclaredCfg *args)
                       : CLI_SYMBOLS_TYPE_NEW;
     }
     const unsigned long long type_length =
-        (type_at == CLI_SYMBOLS_TYPE_NEW)
-            ? cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}) + 1ULL
-            : 0ULL;
+        (type_at == CLI_SYMBOLS_TYPE_NEW) ? cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}) + 1ULL
+                                          : 0ULL;
     if ((read_state->read_count >= (CLI_SYMBOLS_LARGEST / 4u)) ||
         ((read_state->read_used + args->length + type_length) > CLI_SYMBOLS_LARGEST))
     {
@@ -321,8 +320,8 @@ static int cli_branch_walk(const SymbolsCtx *args)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = path, .joined = full);
     unsigned long long size = 0ULL;
     unsigned long long written = 0ULL;
-    const int stamped = EMBED_CALL(path_size_internal.file_stamp, PathSizeCtx, .path = full,
-                                   .size_pointer = &size, .changed = &written) &&
+    const int stamped = EMBED_CALL(path_size_internal.file_stamp, PathSizeCtx, .path = full, .size_pointer = &size,
+                                   .changed = &written) &&
                         (size <= CLI_SYMBOLS_LARGEST);
     const unsigned long long stamp = EMBED_CALL(cli_branch_stamp, SymbolsCtx, .size = size, .written = written);
     if (EMBED_ATOMIC_LOAD(&s_generation) != args->generation)
@@ -402,10 +401,9 @@ static void cli_walk_begun_job(void *context)
 {
     // Explicit cast reads the context as the top of the walk, sized for PATH_MAX_LEN
     char *const root = (char *)context;
-    memor.cpy(
-        &(MemoriaCfg){.dst = root,
-                      .src = g_cli_tree_root,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_cli_tree_root, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = root,
+                            .src = g_cli_tree_root,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_cli_tree_root, .cap = POOL_BYTES}) + 1u});
     unsigned int files = 0u;
     unsigned long long file_bytes = 0ULL;
     EMBED_CALL(cli_symbols_tree_count.branch_files_count, CliSymbolsTreeCountCfg, .count = &files,
@@ -573,8 +571,7 @@ void tree_forgotten(void)
 // whether the tree stored is the tree at `root`. The caller runs in a job of the tree
 EMBED_INLINE int cli_tree_rooted_at(const SymbolsCtx *args)
 {
-    return s_rooted &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = g_cli_tree_root, .other = args->root, .cap = POOL_BYTES}));
+    return s_rooted && (cellul.eq(&(CatenaFinitaCfg){.src = g_cli_tree_root, .other = args->root, .cap = POOL_BYTES}));
 }
 
 // The tree at `root` as one job reads it. That is whether the tree stored is the tree at `root`, and whether its
@@ -1069,8 +1066,7 @@ static void cli_tree_relisted_job(void *context)
             char path[PATH_MAX_LEN];
             EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = branch,
                        .path_out = path);
-            EMBED_CALL(listed->emit, EachPathTypeCfg, .context = listed->context, .path = path,
-                       .type = CHANGE_REMOVED);
+            EMBED_CALL(listed->emit, EachPathTypeCfg, .context = listed->context, .path = path, .type = CHANGE_REMOVED);
         }
         EMBED_CALL(cli_symbols_tree_file.branch_leave, CliSymbolsTreeFileCfg, .file = at);
     }
@@ -1183,8 +1179,8 @@ void symbols_tree_stamp(const SymbolsContextCfg *args)
         unsigned long long size = 0ULL;
         unsigned long long written = 0ULL;
         CliStampOne one = {next.place,
-                           EMBED_CALL(path_size_internal.file_stamp, PathSizeCtx, .path = full,
-                                      .size_pointer = &size, .changed = &written),
+                           EMBED_CALL(path_size_internal.file_stamp, PathSizeCtx, .path = full, .size_pointer = &size,
+                                      .changed = &written),
                            next.generation, 0ULL, 0};
         one.stamp = EMBED_CALL(cli_branch_stamp, SymbolsCtx, .size = size, .written = written);
         cli_tree_run(cli_stamp_one_job, &one);
@@ -1258,8 +1254,7 @@ void tree_on_walk(const SymbolsRootCfg *args)
         mount_bytes += cellul.len(&(CatenaFinitaCfg){.src = mount.name, .cap = NAME_MAX_LEN}) +
                        cellul.len(&(CatenaFinitaCfg){.src = mount.path, .cap = PATH_MAX_LEN}) + 2ULL;
     }
-    walk->mount_name =
-        (mounts.count != 0u) ? g_platform_guard->temporary_buf_alloc(mount_bytes, g_code_owner) : NULL;
+    walk->mount_name = (mounts.count != 0u) ? g_platform_guard->temporary_buf_alloc(mount_bytes, g_code_owner) : NULL;
     walk->mounts = (walk->mount_name != NULL) ? mounts.count : 0u;
     walk->mount_path = (walk->mount_name != NULL) ? (walk->mount_name + mounts.count) : NULL;
     char *mount_text = (walk->mount_name != NULL) ? (char *)(void *)(walk->mount_path + mounts.count) : NULL;

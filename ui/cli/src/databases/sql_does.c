@@ -83,10 +83,10 @@ EMBED_INLINE unsigned int cli_words_get(const SqlDoesCtx *args)
     {
         return 0u;
     }
-    args->read->words = (tokens.count != 0u)
-                            ? g_platform_guard->temporary_buf_alloc(
-                                  (unsigned long long)tokens.count * sizeof(CliSqlWord), g_db_owner)
-                            : NULL;
+    args->read->words =
+        (tokens.count != 0u)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)tokens.count * sizeof(CliSqlWord), g_db_owner)
+            : NULL;
     for (unsigned int at = 0u; (args->read->words != NULL) && (at < tokens.count); at += 1u)
     {
         const CliSqlToken token = tokens.at[at];

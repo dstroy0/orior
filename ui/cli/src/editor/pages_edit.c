@@ -3,8 +3,8 @@
 // pages_edit.c: a paged text's edits written over its pieces, and its lines written since the code read the file. Also
 // its matches, and the text saved to its file
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "files.h"
 #include "pages_internal.h"
 

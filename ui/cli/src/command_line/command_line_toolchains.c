@@ -8,14 +8,14 @@
 // run a tool from a folder, and `forget` drops that folder. The word `where` prints the path of a tool's program alone,
 // for a script to run it. The words `add` and `add-group` add a toolchain or a group of the reader's, and `remove` and
 // `remove-group` take one out again
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/runner/runner.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max bytes of a line of the listing or a tool's setup line, and of the toolchains found as JSON
 #define CLI_TOOLCHAINS_LINE (PATH_MAX_LEN * 4u)
@@ -56,8 +56,8 @@ EMBED_INLINE const char *toolchains_text(const CommandLineToolchainsCtx *args)
 {
     const char *name = args->name;
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->tool, .name = name),
+                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->tool, .name = name),
                       .length_pointer = NULL);
 }
 
@@ -157,16 +157,15 @@ static void toolchains_group(const EachGroupCfg *args)
 static int toolchains_list(void)
 {
     PlatformText found;
-    platform_text_begun(&found, CLI_TOOLCHAINS_FOUND, platform_place_g_toolchains_words_owner,
-                        PLATFORM_TIER_TEMPORARY);
-    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 1, .seen = NULL,
-               .context_read = NULL, .out = &found.line);
+    platform_text_begun(&found, CLI_TOOLCHAINS_FOUND, platform_place_g_toolchains_words_owner, PLATFORM_TIER_TEMPORARY);
+    EMBED_CALL(toolchains_versions.check, ToolchainsVersionsCfg, .versions = 1, .seen = NULL, .context_read = NULL,
+               .out = &found.line);
     const unsigned long long found_size = (mmgr_line_finish(&found.line) != 0ULL) ? platform_text_size(&found) : 0ULL;
     const char *const found_text = found.cell;
     // the tree that holds the found toolchains, for this listing alone
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[512];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
     CliToolchainsListing list_entries = {
@@ -176,11 +175,10 @@ static int toolchains_list(void)
                              : JSON_NONE,
         0ULL, &json};
     platform_text_ended(&found);
-    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                   .node = list_entries.found, .type = CFG_JSON_ARRAY))
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = list_entries.found,
+                   .type = CFG_JSON_ARRAY))
     {
-        for (unsigned int tool = json.node[list_entries.found].first; tool != JSON_NONE;
-             tool = json.node[tool].next)
+        for (unsigned int tool = json.node[list_entries.found].first; tool != JSON_NONE; tool = json.node[tool].next)
         {
             const char *const id =
                 EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = &json, .tool = tool, .name = "id");
@@ -188,12 +186,11 @@ static int toolchains_list(void)
                 (id != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}) : 0ULL;
             list_entries.pixel_width = (size > list_entries.pixel_width) ? size : list_entries.pixel_width;
         }
-        EMBED_CALL(toolchains_each.groups, ToolchainsEachCfg, .each = toolchains_group,
-                   .context = &list_entries);
+        EMBED_CALL(toolchains_each.groups, ToolchainsEachCfg, .each = toolchains_group, .context = &list_entries);
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char folder[PATH_MAX_LEN];
     int on_path = 0;
     char err_buf[1024];
@@ -209,11 +206,11 @@ static int toolchains_list(void)
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_ch(&line, '\n');
     command_line_message_put(&(MessageCfg){.id = on_path ? "command-line-toolchains.imp-on-path"
-                                                   : "command-line-toolchains.impero-not-on-path",
-                                     .out = &line,
-                                     .names = (const char *const[]){"folder"},
-                                     .values = (const char *const[]){folder},
-                                     .count = 1u});
+                                                         : "command-line-toolchains.impero-not-on-path",
+                                           .out = &line,
+                                           .names = (const char *const[]){"folder"},
+                                           .values = (const char *const[]){folder},
+                                           .count = 1u});
     EMBED_CALL(toolchains_line_out, CommandLineToolchainsCtx, .line = &line);
     return 0;
 }
@@ -240,15 +237,15 @@ EMBED_INLINE int toolchains_install(const CommandLineToolchainsCtx *args)
     VerbaLinea *err_msg = args->err_msg_out;
     char setup_line[CLI_TOOLCHAINS_LINE];
     VerbaLinea setup = {setup_line, sizeof(setup_line), 0ULL};
-    const int has_setup = EMBED_CALL(toolchains_id_err_msg.setup_line, ToolchainsIdErrMsgCfg, .id = id,
-                                     .out = &setup, .err_msg = err_msg);
+    const int has_setup = EMBED_CALL(toolchains_id_err_msg.setup_line, ToolchainsIdErrMsgCfg, .id = id, .out = &setup,
+                                     .err_msg = err_msg);
     if (!has_setup || (mmgr_line_finish(&setup) == 0u))
     {
         err_msg->at = 0ULL;
         char url_text[PATH_MAX_LEN * 4u];
         VerbaLinea url = {url_text, sizeof(url_text), 0ULL};
-        const int opened = EMBED_CALL(toolchains_id_err_msg.open_install, ToolchainsIdErrMsgCfg, .id = id,
-                                      .out = &url, .err_msg = err_msg);
+        const int opened = EMBED_CALL(toolchains_id_err_msg.open_install, ToolchainsIdErrMsgCfg, .id = id, .out = &url,
+                                      .err_msg = err_msg);
         if (opened)
         {
             mmgr_line_put(out, "opened ");
@@ -272,15 +269,13 @@ EMBED_INLINE int toolchains_install(const CommandLineToolchainsCtx *args)
     // The setup line holds at most CLI_TOOLCHAINS_LINE - 1 bytes, since its finish answered other than 0. With "$ "
     // before it, it fits the CLI_TOOLCHAINS_LINE + 2 bytes of the displayed line, and so that line is always whole
     EMBED_CALL(command_line_text_size_internal.err_line, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-               CommandLineTextSizeCtx, .text = displayed_text,
-               .size = mmgr_line_ok(&displayed) ? displayed.at : 0ULL);
+               CommandLineTextSizeCtx, .text = displayed_text, .size = mmgr_line_ok(&displayed) ? displayed.at : 0ULL);
     EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = path, .size = PATH_TEXT);
     const PlatformSetting setting = {"PATH", path};
     const char *const words[4] = {bash, "-c", setup_line, NULL};
     long long code = 0LL;
-    const int spawned =
-        EMBED_CALL(words_err_msg_settings_internal.spawn_share, WordsErrMsgSettingsCtx, .words = words,
-                   .settings = &setting, .count = 1u, .code = &code, .err_msg = err_msg);
+    const int spawned = EMBED_CALL(words_err_msg_settings_internal.spawn_share, WordsErrMsgSettingsCtx, .words = words,
+                                   .settings = &setting, .count = 1u, .code = &code, .err_msg = err_msg);
     g_platform_guard->buf_release(path, g_toolchains_words_owner);
     if (!spawned)
     {
@@ -300,9 +295,9 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
     if ((first != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add", .cap = POOL_BYTES})))
     {
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
-                          .done = EMBED_CALL(command_line_out_err_msg_internal.toolchain_add,
-                                             CommandLineOutErrMsgCtx, .words = args->words + 1,
-                                             .count = args->count - 1u, .out = &out, .err_msg = &err_msg),
+                          .done = EMBED_CALL(command_line_out_err_msg_internal.toolchain_add, CommandLineOutErrMsgCtx,
+                                             .words = args->words + 1, .count = args->count - 1u, .out = &out,
+                                             .err_msg = &err_msg),
                           .out = &out, .err_msg = &err_msg);
     }
     if ((first == NULL) ||
@@ -311,39 +306,38 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
         return toolchains_list();
     }
     char folder[PATH_MAX_LEN] = "";
-    if ((args->count == 2u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add-group", .cap = POOL_BYTES})))
+    if ((args->count == 2u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add-group", .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-toolchains.added-group",
-                                         .out = &out,
-                                         .names = (const char *const[]){"second"},
-                                         .values = (const char *const[]){second},
-                                         .count = 1u});
+                                               .out = &out,
+                                               .names = (const char *const[]){"second"},
+                                               .values = (const char *const[]){second},
+                                               .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
-                          .done = EMBED_CALL(toolchains_err_msg_name.add_group, ToolchainsErrMsgNameCfg,
-                                             .name = second, .err_msg = &err_msg),
+                          .done = EMBED_CALL(toolchains_err_msg_name.add_group, ToolchainsErrMsgNameCfg, .name = second,
+                                             .err_msg = &err_msg),
                           .out = &out, .err_msg = &err_msg);
     }
     if ((args->count == 2u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "remove", .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-toolchains.took-out",
-                                         .out = &out,
-                                         .names = (const char *const[]){"second"},
-                                         .values = (const char *const[]){second},
-                                         .count = 1u});
-        return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
-                          .done = EMBED_CALL(toolchains_id_err_msg.remove, ToolchainsIdErrMsgCfg, .id = second,
-                                             .err_msg = &err_msg),
-                          .out = &out, .err_msg = &err_msg);
+                                               .out = &out,
+                                               .names = (const char *const[]){"second"},
+                                               .values = (const char *const[]){second},
+                                               .count = 1u});
+        return EMBED_CALL(
+            toolchains_finish, CommandLineToolchainsCtx,
+            .done = EMBED_CALL(toolchains_id_err_msg.remove, ToolchainsIdErrMsgCfg, .id = second, .err_msg = &err_msg),
+            .out = &out, .err_msg = &err_msg);
     }
     if ((args->count == 2u) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "remove-group", .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-toolchains.took-out-group",
-                                         .out = &out,
-                                         .names = (const char *const[]){"second"},
-                                         .values = (const char *const[]){second},
-                                         .count = 1u});
+                                               .out = &out,
+                                               .names = (const char *const[]){"second"},
+                                               .values = (const char *const[]){second},
+                                               .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
                           .done = EMBED_CALL(toolchains_err_msg_name.remove_group, ToolchainsErrMsgNameCfg,
                                              .name = second, .err_msg = &err_msg),
@@ -354,16 +348,15 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
         return EMBED_CALL(toolchains_install, CommandLineToolchainsCtx, .id = second, .out_out = &out,
                           .err_msg_out = &err_msg);
     }
-    if ((args->count == 2u) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add-path", .cap = POOL_BYTES})))
+    if ((args->count == 2u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add-path", .cap = POOL_BYTES})))
     {
-        const int added = EMBED_CALL(toolchains_err_msg_folder.add_to_path, ToolchainsErrMsgFolderCfg,
-                                     .what = second, .folder = folder, .err_msg = &err_msg);
+        const int added = EMBED_CALL(toolchains_err_msg_folder.add_to_path, ToolchainsErrMsgFolderCfg, .what = second,
+                                     .folder = folder, .err_msg = &err_msg);
         command_line_message_put(&(MessageCfg){.id = "command-line-toolchains.your-path-every-terminal",
-                                         .out = &out,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){folder},
-                                         .count = 1u});
+                                               .out = &out,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx, .done = added, .out = &out, .err_msg = &err_msg);
     }
     if ((args->count == 3u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "use", .cap = POOL_BYTES})))
@@ -372,10 +365,10 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
         const int chosen = EMBED_CALL(toolchains_id.choose, ToolchainsIdCfg, .id = second,
                                       .folder_read = args->words[2], .program = program, .err_msg = &err_msg);
         command_line_message_put(&(MessageCfg){.id = "command-line-toolchains.impero-runs",
-                                         .out = &out,
-                                         .names = (const char *const[]){"program"},
-                                         .values = (const char *const[]){program},
-                                         .count = 1u});
+                                               .out = &out,
+                                               .names = (const char *const[]){"program"},
+                                               .values = (const char *const[]){program},
+                                               .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx, .done = chosen, .out = &out,
                           .err_msg = &err_msg);
     }
@@ -392,14 +385,14 @@ int command_line_toolchains_words(const CommandLineWordsCountCtx *args)
     if ((args->count == 2u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "forget", .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-toolchains.impero-looks-path-again",
-                                         .out = &out,
-                                         .names = (const char *const[]){"second"},
-                                         .values = (const char *const[]){second},
-                                         .count = 1u});
-        return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
-                          .done = EMBED_CALL(toolchains_id_err_msg.forget, ToolchainsIdErrMsgCfg, .id = second,
-                                             .err_msg = &err_msg),
-                          .out = &out, .err_msg = &err_msg);
+                                               .out = &out,
+                                               .names = (const char *const[]){"second"},
+                                               .values = (const char *const[]){second},
+                                               .count = 1u});
+        return EMBED_CALL(
+            toolchains_finish, CommandLineToolchainsCtx,
+            .done = EMBED_CALL(toolchains_id_err_msg.forget, ToolchainsIdErrMsgCfg, .id = second, .err_msg = &err_msg),
+            .out = &out, .err_msg = &err_msg);
     }
     EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
                .text = command_line_message("command-line-toolchains.usage"));

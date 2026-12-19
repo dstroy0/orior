@@ -7,10 +7,10 @@
 #include "themes.h"
 #include "embed_types.h"
 
-#include "../../../includes/window/palette.h"
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/json_tree/json_tree.h"
 #include "../../../includes/text/text.h"
+#include "../../../includes/window/palette.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the scheme that the call draws every theme over, as the entry names it
@@ -111,10 +111,10 @@ EMBED_INLINE void theme_text_copy(const ThemesCtx *args)
 // the string member `name` of the object `node`, NULL where none is or it is no string
 EMBED_INLINE const char *theme_member_text(const ThemesCtx *args)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->node, .name = args->name);
-    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = member, .length_pointer = NULL);
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->node, .name = args->name);
+    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json, .node = member,
+                      .length_pointer = NULL);
 }
 
 // the theme `node` read into `theme`. 1, or 0 where the object names no theme of the window's scheme. The call leaves
@@ -182,11 +182,10 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     // The image's path, none where the path passes its bound. Then its share, which stays the default where the
     // theme gives no whole number up to the max
     unsigned long long image_length = 0ULL;
-    const char *const image =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->node, .name = "image"),
-                   .length_pointer = &image_length);
+    const char *const image = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = json, .object = args->node, .name = "image"),
+                                         .length_pointer = &image_length);
     if ((image != NULL) && (image_length < GUI_THEME_IMAGE))
     {
         EMBED_CALL(theme_text_copy, ThemesCtx, .text = image, .out_text = theme->image,
@@ -200,8 +199,8 @@ EMBED_INLINE int theme_object_read(const ThemesCtx *args)
     {
         unsigned long long end = 0ULL;
         const unsigned long long value =
-            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = json->text + json->node[share].text,
-                       .at = 0ULL, .size = json->node[share].length, .end = &end);
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = json->text + json->node[share].text, .at = 0ULL,
+                       .size = json->node[share].length, .end = &end);
         if ((end == json->node[share].length) && (end != 0ULL) && (value <= GUI_THEME_IMAGE_SHARE_MAX))
         {
             // the share is at most its max, far inside what an unsigned int represents
@@ -320,8 +319,8 @@ EMBED_INLINE void theme_write(const ThemesCtx *args)
     for (unsigned int at = 0u; at < theme->colors; at += 1u)
     {
         char value[GUI_THEME_COLOR_TEXT];
-        EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = theme->color[at].color,
-                   .text = value, .size = sizeof(value), .alpha_always = 0);
+        EMBED_CALL(palette_size_color.value_text, PaletteSizeColorCfg, .color = theme->color[at].color, .text = value,
+                   .size = sizeof(value), .alpha_always = 0);
         EMBED_CALL(theme_member_write, ThemesCtx, .out = out, .pretty = pretty, .indent = inner + 1u, .node = at,
                    .name = theme->color[at].name, .text = value);
     }

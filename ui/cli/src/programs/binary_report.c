@@ -27,10 +27,10 @@ EMBED_INLINE void cli_report_line_print(const BinaryReportCtx *args)
     if (args->by != NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "binary-report.library-loaded-by",
-                                         .out = &library_line,
-                                         .names = (const char *const[]){"library", "loader"},
-                                         .values = (const char *const[]){args->name, args->by},
-                                         .count = 2u});
+                                               .out = &library_line,
+                                               .names = (const char *const[]){"library", "loader"},
+                                               .values = (const char *const[]){args->name, args->by},
+                                               .count = 2u});
     }
     else
     {
@@ -40,10 +40,10 @@ EMBED_INLINE void cli_report_line_print(const BinaryReportCtx *args)
     char line[PATH_MAX_LEN * 2u];
     VerbaLinea made = {line, sizeof(line), 0ULL};
     command_line_message_put(&(MessageCfg){.id = args->message,
-                                     .out = &made,
-                                     .names = (const char *const[]){"library", "path", "name"},
-                                     .values = (const char *const[]){library, args->at, args->name},
-                                     .count = 3u});
+                                           .out = &made,
+                                           .names = (const char *const[]){"library", "path", "name"},
+                                           .values = (const char *const[]){library, args->at, args->name},
+                                           .count = 3u});
     const unsigned long long length = mmgr_line_finish(&made);
     EMBED_CALL(args->sink.print, EachLineSizeCfg, .context = args->sink.context, .line = line, .size = length);
 }
@@ -75,10 +75,10 @@ void cli_binary_report_print(const CliBinaryReportCfg *args)
     }
     if (args->report_read->has_glibc)
     {
-        const char *const version = (cellul.starts(&(CatenaFinitaCfg){
-                                        .src = args->report_read->glibc, .other = "GLIBC_", .cap = POOL_BYTES}))
-                                        ? (args->report_read->glibc + 6)
-                                        : args->report_read->glibc;
+        const char *const version =
+            (cellul.starts(&(CatenaFinitaCfg){.src = args->report_read->glibc, .other = "GLIBC_", .cap = POOL_BYTES}))
+                ? (args->report_read->glibc + 6)
+                : args->report_read->glibc;
         EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .message = "binary-report.glibc",
                    .name = version, .by = NULL, .at = "");
     }
@@ -127,10 +127,10 @@ int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)
     if (length == PATH_MAX_LEN)
     {
         command_line_message_put(&(MessageCfg){.id = "binary.path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = folder, .src = args->path, .bytes = length + 1u});
@@ -159,10 +159,10 @@ int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)
             !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = one->at, .to = to))
         {
             command_line_message_put(&(MessageCfg){.id = "binary-report.cannot-copy",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"at"},
-                                             .values = (const char *const[]){one->at},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"at"},
+                                                   .values = (const char *const[]){one->at},
+                                                   .count = 1u});
             return 0;
         }
         EMBED_CALL(args->copied, EachNameCfg, .context = args->context, .name = one->name);

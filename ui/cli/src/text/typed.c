@@ -13,9 +13,8 @@ void typed_put(const TypedCfg *args)
 {
     Typed *const typed = args->typed;
     // a control character typed, a tab or a return, is no part of the text. The call puts the bytes before the first
-    const unsigned long long size =
-        EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
-                   .size = args->size, .classes = TEXT_CONTROLS, .set = "");
+    const unsigned long long size = EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text,
+                                               .at = 0ULL, .size = args->size, .classes = TEXT_CONTROLS, .set = "");
     const unsigned long long length = typed->length;
     if ((size == 0ULL) || (length + size + 1ULL > args->max))
     {

@@ -212,10 +212,10 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
         command_line_message_put(&(MessageCfg){.id = "gradle-references.change",
-                                         .out = &title,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = &title,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         if (path_from == 1u)
         {
             mmgr_line_put_n(&title, text + from[0], to[0] - from[0]);
@@ -247,8 +247,7 @@ void cli_gradle_references(const CliVersionCatalogLinesCtx *args)
         const unsigned int before = (at > 0u) ? EMBED_CALL(text_text_length.character_before, TextLengthCfg,
                                                            .text = text, .end_value = at, .length = &length)
                                               : ' ';
-        if (EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg, .character = before) ||
-            (before == '.'))
+        if (EMBED_CALL(cli_each_character.build_word_character, EachLetterCfg, .character = before) || (before == '.'))
         {
             at += 1u;
             continue;

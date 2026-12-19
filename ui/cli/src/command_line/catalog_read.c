@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // catalog_read.c: the catalog read from the tree. That is the build scripts, the sims, the driver's parts and the
 // runners. Also the page builders, the stage scripts and their pipelines, and the test suites
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "catalog_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the deepest folders that the call looks through for a sim's source
 #define CLI_FIND_DEPTH 8u
@@ -23,8 +23,8 @@ static int cli_is_build(const NameCfg *args)
 int cli_catalog_is_skeleton(const NameCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    return (length > 9u) && (cellul.eq(&(CatenaFinitaCfg){
-                                .src = args->name + length - 9u, .other = ".skeleton", .cap = POOL_BYTES}));
+    return (length > 9u) &&
+           (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 9u, .other = ".skeleton", .cap = POOL_BYTES}));
 }
 
 int cli_catalog_is_game(const NameCfg *args)
@@ -79,9 +79,9 @@ int cli_catalog_is_figure(const NameCfg *args)
 void cli_catalog_short(const CliCatalogOutCtx *args)
 {
     char *out = args->out;
-    const char *const last = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->file,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
+    const char *const last =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
     const char *folder = args->file;
     if (last != NULL)
     {
@@ -102,8 +102,7 @@ void cli_catalog_script_job(const CliCatalogPathCtx *args)
     const char *opens = args->opens;
     char file[PATH_MAX_LEN];
     char id[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path,
-               .relative_out = file);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path, .relative_out = file);
     VerbaLinea line = mmgr_line_over(id, sizeof(id));
     mmgr_line_put(&line, group);
     mmgr_line_ch(&line, '/');
@@ -123,8 +122,7 @@ void cli_catalog_bash_alone(const CliCatalogPathCtx *args)
     Catalog *catalog = args->catalog;
     char file[PATH_MAX_LEN];
     char title[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path,
-               .relative_out = file);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path, .relative_out = file);
     EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = file, .out = title);
     EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = args->root,
                .group = args->group, .path = args->path, .title = title, .opens = "");
@@ -154,13 +152,12 @@ static void cli_skeleton_job(const CliCatalogPathCtx *args)
     Catalog *catalog = args->catalog;
     char file[PATH_MAX_LEN];
     char title[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path,
-               .relative_out = file);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path, .relative_out = file);
     EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = file, .out = title);
     EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = args->root,
                .group = "build", .path = args->path, .title = title, .opens = "");
-    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
-               .program = PROGRAM_ORIOR, .text = NULL, .tool_program = NULL, .system = 0);
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_ORIOR,
+               .text = NULL, .tool_program = NULL, .system = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = "bake",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = file,
@@ -176,8 +173,7 @@ static void cli_game_job(const CliCatalogPathCtx *args)
     Catalog *catalog = args->catalog;
     char file[PATH_MAX_LEN];
     char title[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path,
-               .relative_out = file);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path, .relative_out = file);
     EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = file, .out = title);
     EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = args->root,
                .group = "run", .path = args->path, .title = title, .opens = "");
@@ -187,8 +183,8 @@ static void cli_game_job(const CliCatalogPathCtx *args)
                .required = 0);
     EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "speed", .type = "word",
                .required = 0);
-    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
-               .program = PROGRAM_BUILT, .text = "reddo2d", .tool_program = NULL, .system = 0);
+    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_BUILT,
+               .text = "reddo2d", .tool_program = NULL, .system = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = file,
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--record",
@@ -440,12 +436,12 @@ void cli_catalog_sims(const CliCatalogPathCtx *args)
                 .src = "src/sims/run.sh",
                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = "src/sims/run.sh", .cap = POOL_BYTES}) + 1u});
         }
-        EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = id, .group = "sim",
-                   .title = sim, .file = file, .about = (about != NULL) ? about : "", .opens = "");
+        EMBED_CALL(catalog_id_group.job, CatalogIdGroupCfg, .catalog = catalog, .id = id, .group = "sim", .title = sim,
+                   .file = file, .about = (about != NULL) ? about : "", .opens = "");
         g_platform_guard->buf_release(about, g_catalog_owner);
         EMBED_CALL(catalog_choice_table.words, CatalogChoiceCfg, .catalog = catalog);
-        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog,
-                   .program = PROGRAM_BASH, .text = "src/sims/run.sh", .tool_program = NULL, .system = 0);
+        EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_BASH,
+                   .text = "src/sims/run.sh", .tool_program = NULL, .system = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = sim,
                    .b = NULL, .c = NULL, .d = NULL, .separated = 0);
         EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_WORDS,

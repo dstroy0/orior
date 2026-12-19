@@ -270,11 +270,11 @@ int cli_files_fuzzy(const FilesQueryCfg *args)
     unsigned int *const lower = displayed + text_bytes;
     // a text's bytes are below POOL_BYTES, which an unsigned int stores
     const unsigned int required =
-        EMBED_CALL(cli_files_query_characters.want, FilesQueryLettersCfg, .query = args->query,
-                   .characters = requested, .capacity = (unsigned int)query_bytes);
+        EMBED_CALL(cli_files_query_characters.want, FilesQueryLettersCfg, .query = args->query, .characters = requested,
+                   .capacity = (unsigned int)query_bytes);
     const unsigned int characters =
-        EMBED_CALL(cli_files_text.characters, FilesTextCfg, .text = args->text, .displayed = displayed,
-                   .lower = lower, .capacity = (unsigned int)text_bytes);
+        EMBED_CALL(cli_files_text.characters, FilesTextCfg, .text = args->text, .displayed = displayed, .lower = lower,
+                   .capacity = (unsigned int)text_bytes);
     // a place at or past the text's end scores no character as past it. Thus the text's count stands for every such
     const unsigned int start = (args->from_u64 < characters) ? (unsigned int)args->from_u64 : characters;
     const int matched = EMBED_CALL(

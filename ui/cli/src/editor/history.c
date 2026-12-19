@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // history.c: a file's snapshots stored, listed and read back
 #include "history.h"
-#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -126,15 +126,14 @@ EMBED_INLINE int executables_folder_get(const HistoryCtx *args)
         args->folder_out[0] = '\0';
         return 0;
     }
-    const char *const slash = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '/');
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '/');
     const char *const name = (slash != NULL) ? (slash + 1) : args->path;
     unsigned int characters[PATH_MAX_LEN];
-    const unsigned long long count =
-        EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}), .characters = characters,
-                   .capacity_u64 = PATH_MAX_LEN);
+    const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = name,
+                                                .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}),
+                                                .characters = characters, .capacity_u64 = PATH_MAX_LEN);
     VerbaLinea line = {args->folder_out, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, args->home);
     mmgr_line_put(&line, "/history/");
@@ -150,8 +149,7 @@ EMBED_INLINE int executables_folder_get(const HistoryCtx *args)
             EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_NUMBER, .character = character) ||
             (character == '.') || (character == '_') || (character == '-'))
         {
-            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
-                       .character = character);
+            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = character);
         }
     }
     const int fits = mmgr_line_ok(&line);
@@ -253,10 +251,10 @@ EMBED_INLINE int cli_snapshot_save(const HistoryCtx *args)
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
         command_line_message_put(&(MessageCfg){.id = "history.cannot-make",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){folder},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
         return 0;
     }
     HistoryStamps stamps = {NULL, 0u, 0u};
@@ -289,10 +287,10 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
                         .bytes = args->before, .size = args->before_size))
         {
             command_line_message_put(&(MessageCfg){.id = "history.cannot-write",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"snapshot"},
-                                             .values = (const char *const[]){snapshot},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"snapshot"},
+                                                   .values = (const char *const[]){snapshot},
+                                                   .count = 1u});
             return 0;
         }
         stamp_count += EMBED_CALL(history_stamp_add, HistoryCtx, .stamps = stamps, .stamp = at) ? 1u : 0u;
@@ -318,10 +316,10 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
                     .bytes = args->text, .size = size))
     {
         command_line_message_put(&(MessageCfg){.id = "history.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"snapshot"},
-                                         .values = (const char *const[]){snapshot},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"snapshot"},
+                                               .values = (const char *const[]){snapshot},
+                                               .count = 1u});
         return 0;
     }
     // the written snapshot counts among the stamps, and the oldest past the kept count go
@@ -395,13 +393,13 @@ int cli_history_read(const CliHistoryCfg *args)
     if (size == QRY_MEMBER_UNREAD)
     {
         command_line_message_put(&(MessageCfg){.id = "history.no-snapshot",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"at"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(at)},
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"at"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(at)},
+                                               .number_count = 1u});
         return 0;
     }
     args->out->at += size;

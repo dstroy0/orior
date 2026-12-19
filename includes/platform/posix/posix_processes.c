@@ -4,9 +4,9 @@
 // list of the machine's processes, a process's memory and its program's name are the system's
 // (linux/linux_processes.c, macos/macos_processes.c)
 #include "../../callback_cfg/callback_cfg.h"
-#include "../../text/text.h"
-#include "../../system_calls/system_calls.h"
 #include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
+#include "../../text/text.h"
 
 #if !defined(_WIN32)
 int command_line_process_running(const PidCtx *args)

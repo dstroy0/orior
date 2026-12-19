@@ -14,13 +14,13 @@
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/job_ring/job_ring.h"
 
-#include "../../../../includes/machine/state.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/command_line/commands.h"
-#include "memoria_anularis/memoria_anularis.h"
 #include "../../../../includes/command_line/notices_internal.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/machine/state.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "memoria_anularis/memoria_anularis.h"
 
 // the key of orior's folder the types put away are under, a line each
 #define CLI_NOTICES_AWAY_KEY "notices-away"
@@ -91,7 +91,7 @@ EMBED_INLINE CliNoticesRing *notices_ring_taken(const CliNoticesCtx *args)
     }
     CliNoticesRing *const ring = &s_rings[args->at];
     ring->notice = (Notice *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg, .part = RINGS_NOTICES) +
-                                         ((unsigned long long)args->at * NOTICES_RING_BYTES));
+                                      ((unsigned long long)args->at * NOTICES_RING_BYTES));
     (void)anularis.init(&(AnularisCfg){.ring = &ring->ring,
                                        .buf = (embed_u8 *)(void *)ring->notice,
                                        .capacity = NOTICES_RING_BYTES,
@@ -170,8 +170,8 @@ EMBED_INLINE char *notices_away_copy(const CliNoticesCtx *args)
 EMBED_INLINE unsigned long long notices_first_line(const CliNoticesCtx *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES});
-    return EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
-                      .size = size, .set = "\n");
+    return EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL, .size = size,
+                      .set = "\n");
 }
 
 // `text`, the caller's and gone once it returns, written once as a notice in a movable cell of its own. The cell holds
@@ -198,8 +198,8 @@ EMBED_INLINE int notices_built(const CliNoticesCtx *args)
     for (unsigned long long at = 0ULL; at < first;)
     {
         const unsigned long long digit =
-            EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = at,
-                       .size = first, .classes = TEXT_DIGITS, .set = "");
+            EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = at, .size = first,
+                       .classes = TEXT_DIGITS, .set = "");
         mmgr_line_put_n(&type, args->text + at, digit - at);
         at = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->text, .at = digit,
                         .size = first, .classes = TEXT_DIGITS, .set = "");
@@ -276,8 +276,7 @@ EMBED_INLINE void notices_displayed(const CliNoticesCtx *args)
     g_platform_guard->buf_release(text, g_command_line_owner);
     s_notices.displayed = notice.cell;
     s_notices.displayed_failed = notice.failed;
-    s_notices.displayed_until_ms =
-        clock_milliseconds() + (notice.failed ? NOTICES_FAILED_MS : NOTICES_DISPLAYED_MS);
+    s_notices.displayed_until_ms = clock_milliseconds() + (notice.failed ? NOTICES_FAILED_MS : NOTICES_DISPLAYED_MS);
 }
 
 // whether the reader put away the type `type`
@@ -290,8 +289,8 @@ EMBED_INLINE int notices_away(const CliNoticesCtx *args)
     while (!found && (line != NULL) && (*line != '\0'))
     {
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = POOL_BYTES});
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = line, .at = 0ULL, .size = size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = line,
+                                                  .at = 0ULL, .size = size, .set = "\n");
         found = (end == length) && (memor.cmp(&(MemoriaCfg){.src = line, .other = args->type, .bytes = length}) == 0);
         line += (end < size) ? (end + 1ULL) : end;
     }
@@ -323,8 +322,8 @@ EMBED_INLINE void notices_away_set(const CliNoticesCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        (void)state_value_save(&(StateValueCfg){
-            .folder = folder, .key = CLI_NOTICES_AWAY_KEY, .value = args->owned, .err_msg = &err_msg});
+        (void)state_value_save(
+            &(StateValueCfg){.folder = folder, .key = CLI_NOTICES_AWAY_KEY, .value = args->owned, .err_msg = &err_msg});
     }
 }
 
@@ -460,8 +459,8 @@ static void cli_notices_key_run(const NoticesCfg *args)
                          cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Meta+", .cap = LABEL_MAX_LEN}) ||
                          cellul.starts(&(CatenaFinitaCfg){.src = key, .other = "Mod+", .cap = LABEL_MAX_LEN});
     const int function = (length >= 2ULL) && (key[0] == 'F') &&
-                         (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = key,
-                                     .at = 1ULL, .size = length, .classes = TEXT_DIGITS, .set = "") == length);
+                         (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = key, .at = 1ULL,
+                                     .size = length, .classes = TEXT_DIGITS, .set = "") == length);
     if (modified || function || !args->editing)
     {
         s_notices.commanded_ms = now;
@@ -631,8 +630,8 @@ static void cli_notices_show_again_run(const NoticesCfg *args)
     VerbaLinea line = {left, size + 1ULL, 0ULL};
     for (unsigned long long at = 0ULL; at < size;)
     {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = away, .at = at, .size = size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = away,
+                                                  .at = at, .size = size, .set = "\n");
         const int same = ((end - at) == length) &&
                          (memor.cmp(&(MemoriaCfg){.src = away + at, .other = args->type, .bytes = length}) == 0);
         if (!same)

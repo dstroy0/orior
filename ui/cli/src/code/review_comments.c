@@ -4,8 +4,8 @@
 // greatest of the tree's ids. Thus no two comments of a tree share one, across runs too. The texts of the
 // comments lie in one table, each with its end. A delete builds the table again from the comments that stay
 #include "review_comments.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 
 // the key of the tree's comments in orior's folder, the tree's folder after it
@@ -114,8 +114,7 @@ static void comments_saved(void)
         for (unsigned int part = 0u; part < 4u; part += 1u)
         {
             mmgr_line_put(&json, s_names[part]);
-            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json,
-                       .text = texts[part],
+            EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &json, .text = texts[part],
                        .length = cellul.len(&(CatenaFinitaCfg){.src = texts[part], .cap = CLI_COMMENTS_TEXT}));
         }
         mmgr_line_put(&json, ",\"line\":");
@@ -127,8 +126,7 @@ static void comments_saved(void)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (mmgr_line_finish(&json) != 0ULL)
     {
-        (void)state_value_save(
-            &(StateValueCfg){.folder = folder, .key = key, .value = json_text, .err_msg = &err_msg});
+        (void)state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = json_text, .err_msg = &err_msg});
     }
     g_platform_guard->buf_release(json_text, g_git_owner);
 }
@@ -146,8 +144,7 @@ EMBED_INLINE int comments_member(const CommentsCtx *args)
 EMBED_INLINE void comments_read(const CommentsCtx *args)
 {
     const unsigned int count =
-        EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = args->src, .size = args->length) +
-        1u;
+        EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg, .text = args->src, .size = args->length) + 1u;
     CfgJsonToken *const tokens =
         g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CfgJsonToken), g_git_owner);
     CfgJsonParse parse;
@@ -415,8 +412,7 @@ int cli_comments_anchored(const CliCommentsCfg *args)
         unsigned int count = 0u;
         for (unsigned long long at = 0ULL; count < lines;)
         {
-            const TextLine line =
-                EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
+            const TextLine line = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size);
             starts[count] = text + at;
             lengths[count] = line.cut - at;
             count += 1u;

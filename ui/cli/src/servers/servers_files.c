@@ -78,9 +78,8 @@ static int cli_servers_open_with(const ServersRootCfg *args, CliServersOpenCell 
     const int plugged = EMBED_CALL(servers_path_size_language_internal.plugins_open, ServersPathSizeLanguageCtx,
                                    .path = path, .language = args->language, .text = text, .size = args->size);
     const unsigned long long before = err_msg->at;
-    Lsp *const server =
-        EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = args->root,
-                   .language = args->language, .sink = sink, .spec = &cell->spec, .err_msg = err_msg);
+    Lsp *const server = EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = args->root,
+                                   .language = args->language, .sink = sink, .spec = &cell->spec, .err_msg = err_msg);
     if (server == NULL)
     {
         // a file a plugin's server took is the editor's to report of its changes and its closing, its language's own
@@ -93,8 +92,8 @@ static int cli_servers_open_with(const ServersRootCfg *args, CliServersOpenCell 
         return 1;
     }
     char id[NAME_MAX_LEN];
-    EMBED_CALL(servers_path_language_internal.id_get, ServersPathLanguageCtx, .spec_read = &cell->spec,
-               .path = path, .language = args->language, .id_out = id);
+    EMBED_CALL(servers_path_language_internal.id_get, ServersPathLanguageCtx, .spec_read = &cell->spec, .path = path,
+               .language = args->language, .id_out = id);
     // a file that the check has open is the editor's from here, and the code gets its clear as it closes. One that the
     // check gives in slices is the editor's to slice for its view. The code passes its diagnostics on as they come
     char uri[PATH_MAX_LEN];
@@ -116,23 +115,22 @@ static int cli_servers_open_with(const ServersRootCfg *args, CliServersOpenCell 
         done = cell->spec.slices ? EMBED_CALL(servers_path_size_root_internal.slice_send, ServersPathSizeRootCtx,
                                               .server = server, .root = args->root, .path = path, .id = NULL,
                                               .text = text, .size = args->size, .err_msg = err_msg)
-                                 : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = server,
-                                              .path = path, .text = text, .length = args->size, .err_msg = err_msg);
+                                 : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = server, .path = path,
+                                              .text = text, .length = args->size, .err_msg = err_msg);
         // a tab opened again on a file the server has open receives the diagnostics it last gave
         if (done)
         {
-            EMBED_CALL(servers_sink_key_internal.emit_file, ServersSinkKeyCtx, .key = key, .uri = uri,
-                       .sink = sink);
+            EMBED_CALL(servers_sink_key_internal.emit_file, ServersSinkKeyCtx, .key = key, .uri = uri, .sink = sink);
         }
     }
     else
     {
         done = cell->spec.slices
-                   ? EMBED_CALL(servers_path_size_root_internal.slice_send, ServersPathSizeRootCtx,
-                                .server = server, .root = args->root, .path = path, .id = id, .text = text,
-                                .size = args->size, .err_msg = err_msg)
-                   : EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = server, .path = path,
-                                .language_id = id, .text = text, .length = args->size, .err_msg = err_msg);
+                   ? EMBED_CALL(servers_path_size_root_internal.slice_send, ServersPathSizeRootCtx, .server = server,
+                                .root = args->root, .path = path, .id = id, .text = text, .size = args->size,
+                                .err_msg = err_msg)
+                   : EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = server, .path = path, .language_id = id,
+                                .text = text, .length = args->size, .err_msg = err_msg);
     }
     // the code opens a file that it gave its server as a slice again, as its language, in the server started after one
     // let go

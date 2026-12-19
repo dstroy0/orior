@@ -303,8 +303,8 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
 {
     GitLog *const log = &s_log;
     // the touched list, the repository's path and the error line for this read alone
-    CliTouchedList *const touched = g_platform_guard->temporary_buf_alloc(
-        sizeof(CliTouchedList) + PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
+    CliTouchedList *const touched =
+        g_platform_guard->temporary_buf_alloc(sizeof(CliTouchedList) + PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
     if (touched == NULL)
     {
         return;
@@ -337,15 +337,13 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
     const unsigned long long text_bytes =
         touched->text.used + ((unsigned long long)touched->count * (folder_length + 1ULL));
     const unsigned long long before_bytes = GIT_LOG_OPENED_AT(log->opens);
-    GitLogFile *const file =
-        g_platform_guard->temporary_buf_alloc(files_bytes + text_bytes + 1ULL, g_git_log_owner);
+    GitLogFile *const file = g_platform_guard->temporary_buf_alloc(files_bytes + text_bytes + 1ULL, g_git_log_owner);
     GitLogOpened *const opened =
         g_platform_guard->temporary_buf_alloc(before_bytes + sizeof(GitLogOpened), g_git_log_owner);
     const CarcerMovableEntry *const records =
         g_platform_guard->movable_buf_alloc(before_bytes + sizeof(GitLogOpened), g_git_log_owner);
     const CarcerMovableEntry *const cell =
-        (touched->count != 0u) ? g_platform_guard->movable_buf_alloc(files_bytes + text_bytes, g_git_log_owner)
-                               : NULL;
+        (touched->count != 0u) ? g_platform_guard->movable_buf_alloc(files_bytes + text_bytes, g_git_log_owner) : NULL;
     if ((file == NULL) || (opened == NULL) || (records == NULL) || ((touched->count != 0u) && (cell == NULL)))
     {
         if (cell != NULL)
@@ -474,12 +472,10 @@ EMBED_INLINE int lists_stored(const GitLogCtx *args)
     const unsigned long long repositories_bytes = GIT_LOG_REPOSITORY_AT(repositories->count);
     const unsigned long long drawn_bytes = GIT_LOG_DRAWN_AT(graph->count);
     const unsigned long long strokes_bytes = (unsigned long long)graph->strokes * 4ULL * sizeof(unsigned int);
-    log->repositories_cell = (repositories->count != 0u)
-                                 ? g_platform_guard->movable_buf_alloc(repositories_bytes, g_git_log_owner)
-                                 : NULL;
-    log->graph_cell = (graph->count != 0u)
-                          ? g_platform_guard->movable_buf_alloc(drawn_bytes + strokes_bytes, g_git_log_owner)
-                          : NULL;
+    log->repositories_cell =
+        (repositories->count != 0u) ? g_platform_guard->movable_buf_alloc(repositories_bytes, g_git_log_owner) : NULL;
+    log->graph_cell =
+        (graph->count != 0u) ? g_platform_guard->movable_buf_alloc(drawn_bytes + strokes_bytes, g_git_log_owner) : NULL;
     if (((repositories->count != 0u) && (log->repositories_cell == NULL)) ||
         ((graph->count != 0u) && (log->graph_cell == NULL)))
     {
@@ -606,12 +602,12 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     const unsigned long long counted = commits;
     const int found = log->query.length != 0ULL;
     command_line_message_put(&(MessageCfg){.id = (commits == 1u)
-                                               ? (found ? "git-log.commit-found" : "git-log.commit-displayed")
-                                               : (found ? "git-log.commits-found" : "git-log.commits-displayed"),
-                                     .out = &count,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = &counted,
-                                     .number_count = 1u});
+                                                     ? (found ? "git-log.commit-found" : "git-log.commit-displayed")
+                                                     : (found ? "git-log.commits-found" : "git-log.commits-displayed"),
+                                           .out = &count,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = &counted,
+                                           .number_count = 1u});
     log->count_length = mmgr_line_finish(&count) ? count.at : 0ULL;
     for (unsigned int at = 0u; at < commits; at += 1u)
     {
@@ -802,17 +798,16 @@ static void cli_git_log_authors_set_run(const CliGitLogCfg *args)
 {
     s_log.authors = args->on;
     // the folder that the setting goes into and the error line, for the save alone
-    char *const folder =
-        g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
+    char *const folder = g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
     if (folder != NULL)
     {
         VerbaLinea err_msg = {folder + PATH_MAX_LEN, ERR_MSG_MAX_LEN, 0ULL};
         if (EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
         {
             (void)state_value_save(&(StateValueCfg){.folder = folder,
-                                                           .key = GIT_LOG_AUTHORS_KEY,
-                                                           .value = args->on ? "true" : "false",
-                                                           .err_msg = &err_msg});
+                                                    .key = GIT_LOG_AUTHORS_KEY,
+                                                    .value = args->on ? "true" : "false",
+                                                    .err_msg = &err_msg});
         }
         g_platform_guard->buf_release(folder, g_git_log_owner);
     }
@@ -1324,8 +1319,7 @@ static int cli_git_log_message_run(const CliGitLogCfg *args)
         return 0;
     }
     // the repository's path and the error line, for the read alone
-    char *const root =
-        g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
+    char *const root = g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_git_log_owner);
     if (root == NULL)
     {
         return 0;
@@ -1406,7 +1400,7 @@ static int cli_git_log_menu_run(const CliGitLogCfg *args)
     menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.commits.commit-copy-id"),
                                                          "commit-copy-id", "", row.id, "", "", 0, 0, 0, 0, 0u}});
     menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.commits.commit-copy-message"),
-                                                        "commit-copy-message", "", row.id, "", "", 0, 0, 0, 0, 0u}});
+                                                         "commit-copy-message", "", row.id, "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
 

@@ -38,11 +38,11 @@ EMBED_INLINE int watch_number(const DebugWatchCtx *args)
         const char *const found = cellul.find(
             &(CatenaFinitaCfg){.src = text + start, .cap = size - start, .other = s_mark, .other_cap = mark});
         const unsigned long long end = (found != NULL) ? (unsigned long long)(found - text) : size;
-        const unsigned long long colon = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                    .text = text, .at = start, .size = end, .set = ":");
+        const unsigned long long colon = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                    .at = start, .size = end, .set = ":");
         // the piece before the colon, the spaces at either end left off
-        const unsigned long long first = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                                    .text = text, .at = start, .size = colon, .set = s_spaces);
+        const unsigned long long first = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
+                                                    .at = start, .size = colon, .set = s_spaces);
         const unsigned long long last = (first < colon)
                                             ? EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                                          .text = text, .at = colon, .set = s_spaces)
@@ -79,10 +79,10 @@ EMBED_INLINE int watch_by_lldb(const DebugWatchCtx *args)
     if (slash == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "debug-watch.lldb-named-bytes",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"data"},
-                                         .values = (const char *const[]){args->data},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"data"},
+                                               .values = (const char *const[]){args->data},
+                                               .count = 1u});
         return 0;
     }
     const char *address = args->data;
@@ -169,14 +169,13 @@ static void watch_listed_job(void *context)
     for (unsigned int at = 0u; at < session->data_count; at += 1u)
     {
         char placed[NAME_MAX_LEN];
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = session->data_cell,
-                                .offset = (unsigned long long)at * NAME_MAX_LEN,
-                                .dst = placed,
-                                .bytes = NAME_MAX_LEN});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = session->data_cell,
+                                                                     .offset = (unsigned long long)at * NAME_MAX_LEN,
+                                                                     .dst = placed,
+                                                                     .bytes = NAME_MAX_LEN});
         mmgr_line_put(&listing->answer->args.line, (at > 0u) ? ",{\"dataId\":" : "{\"dataId\":");
-        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg,
-                   .out = &listing->answer->args.line, .text_bytes = (const unsigned char *)placed,
+        EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &listing->answer->args.line,
+                   .text_bytes = (const unsigned char *)placed,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = placed, .cap = NAME_MAX_LEN}));
         mmgr_line_put(&listing->answer->args.line, ",\"accessType\":\"write\"}");
     }

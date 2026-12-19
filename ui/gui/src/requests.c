@@ -38,9 +38,8 @@ EMBED_INLINE Rect requests_choice_rect(const RequestsPartCtx *args)
     if (args->which < CLI_REQUESTS_CHOICE_ENV)
     {
         const int half = rect.width / 2;
-        return (args->which == CLI_REQUESTS_CHOICE_SEND)
-                   ? (Rect){rect.x, rect.y, half, row_height}
-                   : (Rect){rect.x + half, rect.y, rect.width - half, row_height};
+        return (args->which == CLI_REQUESTS_CHOICE_SEND) ? (Rect){rect.x, rect.y, half, row_height}
+                                                         : (Rect){rect.x + half, rect.y, rect.width - half, row_height};
     }
     const unsigned int choices = EMBED_CALL(cli_requests_pane.choices, CliRequestsPaneCfg, .at = 0u);
     // the environments are few, far inside an int
@@ -48,7 +47,7 @@ EMBED_INLINE Rect requests_choice_rect(const RequestsPartCtx *args)
     const int place = (int)(args->which - CLI_REQUESTS_CHOICE_ENV);
     const int part = (envs > 0) ? rect.width / envs : rect.width;
     return (Rect){rect.x + (place * part), rect.y + row_height,
-                     (place + 1 == envs) ? rect.width - (place * part) : part, row_height};
+                  (place + 1 == envs) ? rect.width - (place * part) : part, row_height};
 }
 
 // the head drawn: each choice the CLI answers, on the hover's ground where the pointer is on it or it is lit
@@ -226,9 +225,9 @@ static int requests_press(const GuiPaneCfg *args)
         return 0;
     case CLI_REQUESTS_ROW_ANSWER: {
         const Rect rect = (args->frame != NULL)
-                                 ? EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
-                                              .pane_read = args->pane_read, .row = args->row)
-                                 : (Rect){0, 0, 0, 0};
+                              ? EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
+                                           .pane_read = args->pane_read, .row = args->row)
+                              : (Rect){0, 0, 0, 0};
         const int on_box =
             (args->frame != NULL) && (args->x < rect.x + EMBED_CALL(requests_box_end, RequestsPartCtx, .pane = args));
         if (on_box)

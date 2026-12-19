@@ -542,10 +542,9 @@ int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args)
     const unsigned long long pool = (2ULL * args->size) + CLI_REQUESTS_POOL_MORE;
     args->parsed->text_capacity = (pool < CLI_REQUESTS_TEXT) ? pool : CLI_REQUESTS_TEXT;
     args->parsed->text = g_platform_guard->temporary_buf_alloc(args->parsed->text_capacity, g_requests_owner);
-    s_line_start =
-        (args->parsed->text != NULL)
-            ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_start), g_requests_owner)
-            : NULL;
+    s_line_start = (args->parsed->text != NULL)
+                       ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_start), g_requests_owner)
+                       : NULL;
     s_line_end = (s_line_start != NULL)
                      ? g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(*s_line_end), g_requests_owner)
                      : NULL;

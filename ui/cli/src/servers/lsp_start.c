@@ -3,11 +3,11 @@
 // lsp_start.c: a language server started at a tree, its readers started, and requested to initialize with what
 // impero can do
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "lsp_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // how long the server has to answer that it started, in milliseconds
 #define CLI_LSP_STARTING 30000ULL
@@ -73,8 +73,8 @@ static int lsp_input_write(const SinkBytesSizeCfg *args)
 {
     const void *bytes = args->bytes;
     unsigned long long size = args->size;
-    return EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx,
-                      .pipe_handle = ((Lsp *)args->sink)->spawned.in, .bytes = bytes, .size = size);
+    return EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = ((Lsp *)args->sink)->spawned.in,
+                      .bytes = bytes, .size = size);
 }
 
 // a server's place taken, referenced once, numbered apart from every other started, and made empty. The server, or NULL
@@ -153,11 +153,11 @@ EMBED_INLINE void lsp_initialize_params(const LspStartCtx *args)
     EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = args->root, .uri_out = uri,
                .capacity = sizeof(uri));
     embed_word end = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
-    end = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->root,
-                                 .at = end, .set = "/\\");
+    end = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->root, .at = end,
+                                 .set = "/\\");
     embed_word start = end;
-    start = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->root,
-                                   .at = start, .set = "/\\");
+    start = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->root, .at = start,
+                                   .set = "/\\");
     mmgr_line_put(out, "{\"processId\":");
     mmgr_line_decimal(out, process_own(), 1u);
     mmgr_line_put(out, ",\"rootUri\":");
@@ -206,13 +206,13 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     if (args->count > args->max)
     {
         command_line_message_put(&(MessageCfg){.id = "lsp-start.server-s-more-than",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"rows"},
-                                         .values = (const char *const[]){args->rows},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"max"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(args->max)},
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"rows"},
+                                               .values = (const char *const[]){args->rows},
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"max"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(args->max)},
+                                               .number_count = 1u});
         return 0;
     }
     const unsigned long long bytes = (unsigned long long)args->width * args->max;
@@ -224,13 +224,13 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
         {
             command_line_message_put(
                 &(MessageCfg){.id = "lsp-start.one-server-s-more",
-                                 .out = args->err_msg,
-                                 .names = (const char *const[]){"rows"},
-                                 .values = (const char *const[]){args->rows},
-                                 .count = 1u,
-                                 .number_names = (const char *const[]){"u"},
-                                 .numbers = (const unsigned long long[]){(unsigned long long)(args->width - 1u)},
-                                 .number_count = 1u});
+                              .out = args->err_msg,
+                              .names = (const char *const[]){"rows"},
+                              .values = (const char *const[]){args->rows},
+                              .count = 1u,
+                              .number_names = (const char *const[]){"u"},
+                              .numbers = (const unsigned long long[]){(unsigned long long)(args->width - 1u)},
+                              .number_count = 1u});
             return 0;
         }
         (void)cellul.copy(
@@ -245,10 +245,10 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     if (room == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "lsp-start.no-room-sort-server",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"rows"},
-                                         .values = (const char *const[]){args->rows},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"rows"},
+                                               .values = (const char *const[]){args->rows},
+                                               .count = 1u});
         return 0;
     }
     (void)memor.sort(&(MemoriaCfg){
@@ -270,8 +270,8 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
         return NULL;
     }
     if (!EMBED_CALL(lsp_table_read, LspTableCtx, .table = &lsp->method[0][0], .width = LSP_METHOD_LEN,
-                    .max = LSP_METHODS, .names = args->methods, .count = args->method_count,
-                    .order = lsp_method_order, .rows = "methods", .retained = &lsp->methods, .err_msg = args->err_msg))
+                    .max = LSP_METHODS, .names = args->methods, .count = args->method_count, .order = lsp_method_order,
+                    .rows = "methods", .retained = &lsp->methods, .err_msg = args->err_msg))
     {
         lsp->reserved = 0;
         return NULL;
@@ -306,7 +306,7 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
     (void)mmgr_line_finish(&named);
     const int boxed =
         (box != NULL) && box_made(args->root, args->program, (lsp->overseen[0] != '\0') ? lsp->overseen : name,
-                                      args->more, box, args->err_msg);
+                                  args->more, box, args->err_msg);
     const unsigned int settings_used = settings_given + (boxed ? 3u : 0u);
     if (boxed)
     {
@@ -314,10 +314,10 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
         lsp->settings[settings_given + 1u] = (PlatformSetting){"TMP", box->cache};
         lsp->settings[settings_given + 2u] = (PlatformSetting){"TEMP", box->cache};
     }
-    const int spawned = boxed && EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx,
-                                            .spawned = &lsp->spawned, .words = lsp->words.word_text,
-                                            .folder = args->root, .settings = lsp->settings, .count = settings_used,
-                                            .detached = 1, .confined = 1, .box = &box->box, .err_msg = args->err_msg);
+    const int spawned = boxed && EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &lsp->spawned,
+                                            .words = lsp->words.word_text, .folder = args->root,
+                                            .settings = lsp->settings, .count = settings_used, .detached = 1,
+                                            .confined = 1, .box = &box->box, .err_msg = args->err_msg);
     g_platform_guard->buf_release(box, g_servers_owner);
     if (!spawned)
     {
@@ -329,8 +329,7 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
     EMBED_CALL(cli_lsp_internal.readers_start, CliLspCtx, .lsp = lsp);
     // the params in a cell of the max that they hold: the tree's URI twice, and its folder's name escaped. Also what
     // orior can do, the server's options, and the members around them
-    const unsigned long long params_capacity =
-        (PATH_MAX_LEN * 12ULL) + sizeof(s_capabilities) + args->length + 256ULL;
+    const unsigned long long params_capacity = (PATH_MAX_LEN * 12ULL) + sizeof(s_capabilities) + args->length + 256ULL;
     char *const params_text = g_platform_guard->temporary_buf_alloc(params_capacity, g_servers_owner);
     VerbaLinea params = mmgr_line_over(params_text, params_capacity);
     EMBED_CALL(lsp_initialize_params, LspStartCtx, .root = args->root, .options = args->options, .length = args->length,
@@ -389,8 +388,8 @@ Lsp *lsp_start(const LspErrMsgCfg *args)
     g_platform_guard->buf_release(answer.message, g_servers_owner);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea unsent = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = lsp, .method = "initialized",
-                     .params = "{}", .length = 2ULL, .err_msg = &unsent);
+    (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = lsp, .method = "initialized", .params = "{}",
+                     .length = 2ULL, .err_msg = &unsent);
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_READY);
     return lsp;
 }

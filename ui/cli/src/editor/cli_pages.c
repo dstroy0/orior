@@ -3,9 +3,9 @@
 // cli_pages.c: a file opened paged. The code reads its index behind the page, and its lines from the disk and from the
 // lines written over it. That is for the page and for the walk of its colors
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "pages_internal.h"
 
 CliPaged *g_cli_paged = NULL;
@@ -81,10 +81,10 @@ CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args)
         }
     }
     command_line_message_put(&(MessageCfg){.id = "pages.no-paged-text-stored",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"key"},
-                                     .values = (const char *const[]){args->key},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"key"},
+                                           .values = (const char *const[]){args->key},
+                                           .count = 1u});
     return NULL;
 }
 
@@ -103,12 +103,12 @@ int cli_page_answered(const CliPagesAnswerCtx *args)
         break;
     case FILE_PAGE_SHADOW_UNREAD:
     case FILE_PAGE_SHADOW_UNWRITTEN:
-        command_line_message_put(&(MessageCfg){.id = (args->answer == FILE_PAGE_SHADOW_UNREAD) ? "pages.cannot-read-3"
-                                                                                         : "pages-edit.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"shadow"},
-                                         .values = (const char *const[]){one->paged.shadow},
-                                         .count = 1u});
+        command_line_message_put(&(MessageCfg){
+            .id = (args->answer == FILE_PAGE_SHADOW_UNREAD) ? "pages.cannot-read-3" : "pages-edit.cannot-write",
+            .out = args->err_msg,
+            .names = (const char *const[]){"shadow"},
+            .values = (const char *const[]){one->paged.shadow},
+            .count = 1u});
         break;
     case FILE_PAGE_LINE_LONGER:
     case FILE_PAGE_PAST_TEXT:
@@ -122,20 +122,20 @@ int cli_page_answered(const CliPagesAnswerCtx *args)
         break;
     case FILE_PAGE_PUT_LARGER:
         command_line_message_put(&(MessageCfg){.id = "pages-edit.lines-written-over-more",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){one->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){one->key},
+                                               .count = 1u});
         break;
     case FILE_PAGE_INDEX_OPEN:
         mmgr_line_put(args->err_msg, command_line_message("pages-edit.file-still-being-read"));
         break;
     case FILE_PAGE_UNWRITTEN:
         command_line_message_put(&(MessageCfg){.id = "archive-write.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"adjacent"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"adjacent"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         break;
     case FILE_PAGE_UNREAD:
     default:
@@ -178,16 +178,15 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &size))
     {
         command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     // the code lets go a text stored under the key already first, and stops its index and removes its shadow
     CliPaged *one = g_cli_paged;
-    while ((one != NULL) &&
-           (!cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES})))
+    while ((one != NULL) && (!cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES})))
     {
         one = one->next;
     }
@@ -222,10 +221,10 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     if (opened != FILE_PAGE_DONE)
     {
         command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     one->reserved = 1;
@@ -803,8 +802,7 @@ int cli_pages_on_view(const CliPagesViewCfg *args)
 static void cli_pages_release_run(const CliPagesCfg *args)
 {
     CliPaged *one = g_cli_paged;
-    while ((one != NULL) &&
-           (!cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES})))
+    while ((one != NULL) && (!cellul.eq(&(CatenaFinitaCfg){.src = one->key, .other = args->key, .cap = POOL_BYTES})))
     {
         one = one->next;
     }

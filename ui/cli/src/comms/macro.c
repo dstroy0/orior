@@ -5,11 +5,11 @@
 // menu, its command and its words, each ended by a 0. A send keeps a cursor, the macro, the step and the round, and
 // sends one step through the sessions at a time
 #include "macro.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "sessions.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // A macro: whether its record is in use, its name, and the steps and where each starts in the bytes. Also the bytes in
 // use, and the bytes
@@ -162,8 +162,7 @@ EMBED_INLINE int macro_menu_word(const DoorMacroOpCtx *args)
         CommandLineItem item;
         if (command_line_menu_command(&(CommandsMenuCfg){.menu = menu, .word_text = args->command, .item = &item}))
         {
-            EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu,
-                       .word_out = args->word_out);
+            EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = menu, .word_out = args->word_out);
             return 1;
         }
     }
@@ -411,10 +410,10 @@ static int cli_door_macro_forget_run(const CliDoorMacroCfg *args)
         !EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 0))
     {
         command_line_message_put(&(MessageCfg){.id = "macro.no-macro-named",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
+                                               .count = 1u});
         return 0;
     }
     if (s_macros.recording && (s_macros.recorded == at))
@@ -494,13 +493,13 @@ EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
         (void)mmgr_line_finish(&err_msg);
         command_line_message_put(
             &(MessageCfg){.id = "macro.step-not-sent",
-                             .out = &s_macros.line,
-                             .names = (const char *const[]){"why"},
-                             .values = (const char *const[]){why},
-                             .count = 1u,
-                             .number_names = (const char *const[]){"u"},
-                             .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.step + 1u)},
-                             .number_count = 1u});
+                          .out = &s_macros.line,
+                          .names = (const char *const[]){"why"},
+                          .values = (const char *const[]){why},
+                          .count = 1u,
+                          .number_names = (const char *const[]){"u"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.step + 1u)},
+                          .number_count = 1u});
         s_macros.done = 0;
         return 0;
     }
@@ -520,10 +519,10 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
         !EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 0))
     {
         command_line_message_put(&(MessageCfg){.id = "macro.no-macro-named",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){(args->name != NULL) ? args->name : ""},
+                                               .count = 1u});
         return 0;
     }
     if (macro.steps == 0u)
@@ -655,10 +654,10 @@ static int cli_door_macro_step_run(const CliDoorMacroCfg *args)
         VerbaLinea count = {head, sizeof(head), 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = (s_macros.ran == 1ULL) ? "macro.step-every-host" : "macro.steps-every-host",
-                             .out = &count,
-                             .number_names = (const char *const[]){"ran"},
-                             .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.ran)},
-                             .number_count = 1u});
+                          .out = &count,
+                          .number_names = (const char *const[]){"ran"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.ran)},
+                          .number_count = 1u});
         (void)mmgr_line_finish(&count);
         char gathered[ERR_MSG_MAX_LEN];
         VerbaLinea rest = {gathered, sizeof(gathered), 0ULL};

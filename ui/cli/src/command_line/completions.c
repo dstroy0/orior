@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // completions.c: completion items, each its texts stored in its items' capacity, made unique by what they show and
 // written as the page reads them
-#include "../../../../includes/text/edits.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/text/edits.h"
 
 void text_completions_begin(const EditsItemsCfg *args)
 {
@@ -48,8 +48,7 @@ int text_completion_append(const EditsItemsCfg *args)
                                               .bytes = args->detail, .size = args->detail_size);
     const unsigned int insert_at = EMBED_CALL(completions_text_store, CompletionsCtx, .items = args->items,
                                               .bytes = args->insert, .size = args->insert_size);
-    if ((label_at == COMPLETIONS_TEXT) || (detail_at == COMPLETIONS_TEXT) ||
-        (insert_at == COMPLETIONS_TEXT))
+    if ((label_at == COMPLETIONS_TEXT) || (detail_at == COMPLETIONS_TEXT) || (insert_at == COMPLETIONS_TEXT))
     {
         args->items->used = used;
         args->items->full = 1;

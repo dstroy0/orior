@@ -4,10 +4,10 @@
 // once its session is off the list, its adapter ended, and no request uses it. Then the requests sent to an adapter in
 // work states of their own, and the sessions listed. Last, a file's breakpoints set in each session that debugs it, and
 // sessions ended
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 CliDebugWorkState g_cli_debug = {.wake = WAKE_INIT};
 
@@ -239,7 +239,7 @@ CliDebugAnswer *cli_debug_answer_alloc(void)
         const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_answers_wake);
         embed_word stamp = 0u;
         const unsigned int place = ticket_place_taken(&s_answer_ring, &s_answer_turnstiles, &s_answer_ticket,
-                                                          (unsigned char *)s_answers, sizeof(s_answers[0]), &stamp);
+                                                      (unsigned char *)s_answers, sizeof(s_answers[0]), &stamp);
         answer = (place < CLI_DEBUG_ANSWERS) ? &s_answers[place] : NULL;
         if (answer != NULL)
         {
@@ -295,9 +295,9 @@ int cli_debug_request(const CliDebugSessionCommandCtx *args)
     {
         return 0;
     }
-    answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                              .json = &answer->json, .text = reply.text, .size = reply.size, .nodes_more = 0u,
-                              .text_more = 0ULL, .err_msg = err_msg, .owner = g_debug_owner);
+    answer->root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &answer->json,
+                              .text = reply.text, .size = reply.size, .nodes_more = 0u, .text_more = 0ULL,
+                              .err_msg = err_msg, .owner = g_debug_owner);
     g_platform_guard->buf_release(reply.message, g_debug_owner);
     return answer->root != JSON_NONE;
 }
@@ -490,17 +490,17 @@ int cli_debug_set(const CliDebugSessionCtx *args)
         return 0;
     }
     const Json *const reply = &answer->json;
-    const unsigned int positioned = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = reply, .object = answer->root, .name = "breakpoints");
+    const unsigned int positioned = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
+                                               .object = answer->root, .name = "breakpoints");
     // the numbers of the breakpoints placed, read out of the answer, then put in the session's list as one job
     CliDebugPlaced placed = {args->session, {0}, 0u};
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = reply, .array = positioned, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                          .array = positioned, .index = at) != JSON_NONE;
          at += 1u)
     {
         long long number = 0LL;
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = reply, .array = positioned, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                            .array = positioned, .index = at);
         if (!EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = reply,
                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                            .object = one, .name = "id"),
@@ -518,14 +518,14 @@ int cli_debug_set(const CliDebugSessionCtx *args)
     // each answer paired with the breakpoint requested in its turn, as many as both have
     mmgr_line_ch(args->out, '[');
     for (unsigned int at = 0u;
-         (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
-                     .array = positioned, .index = at) != JSON_NONE) &&
+         (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply, .array = positioned,
+                     .index = at) != JSON_NONE) &&
          (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
                      .array = args->breakpoints, .index = at) != JSON_NONE);
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = reply, .array = positioned, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                            .array = positioned, .index = at);
         unsigned long long line = 0ULL;
         if (EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                        .json = reply,

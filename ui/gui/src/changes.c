@@ -5,13 +5,13 @@
 // Commit, Commit and Push, and the refusal of git below them. Also the row of a changed file, the same in each pane
 #include "changes.h"
 
-#include "../../../includes/window/icons.h"
-#include "../../cli/src/code/git.h"
-#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/command_line.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/editor/document.h"
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/text/text.h"
+#include "../../../includes/window/icons.h"
+#include "../../cli/src/code/git.h"
 #include "explorer.h"
 
 #define CHANGES_PLACEHOLDER command_line_message("changes.commit-message")
@@ -54,7 +54,7 @@ EMBED_INLINE Rect changes_bar_rect(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
 }
 
 // the taken row, under the bar
@@ -78,7 +78,7 @@ EMBED_INLINE Rect changes_buttons_rect(const ChangesCtx *args)
     const Rect taken = EMBED_CALL(changes_taken_rect, ChangesCtx, .pane = pane);
     const int box = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_BOX);
     return (Rect){pane->rect.x, taken.y + taken.height + box, pane->rect.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
 }
 
 EMBED_INLINE Rect changes_commit_rect(const ChangesCtx *args)
@@ -98,7 +98,7 @@ EMBED_INLINE Rect changes_report_rect(const ChangesCtx *args)
 {
     const Rect buttons = EMBED_CALL(changes_buttons_rect, ChangesCtx, .pane = args->pane);
     return (Rect){buttons.x, buttons.y + buttons.height, buttons.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_CHANGES_REPORT)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_CHANGES_REPORT)};
 }
 
 // The square of the tool `which` of the bar. The tools that read the tree again and roll back start from the left. The
@@ -308,8 +308,8 @@ EMBED_INLINE void changes_noticed(const ChangesCtx *args)
     char refusal[CLI_CHANGES_REFUSAL_MAX];
     const unsigned long long length = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);
     // the refusal's first line, to its newline found a word at a time
-    const unsigned long long first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                .text = refusal, .at = 0ULL, .size = length, .set = "\n");
+    const unsigned long long first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = refusal,
+                                                .at = 0ULL, .size = length, .set = "\n");
     char line_text[ERR_MSG_MAX_LEN];
     VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
     mmgr_line_put_n(&line, refusal, first);
@@ -364,10 +364,10 @@ EMBED_INLINE void changes_rolled(const ChangesCtx *args)
     VerbaLinea line = {words, sizeof(words), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = (taken == 1u) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
-                         .out = &line,
-                         .number_names = (const char *const[]){"taken"},
-                         .numbers = (const unsigned long long[]){(unsigned long long)(taken)},
-                         .number_count = 1u});
+                      .out = &line,
+                      .number_names = (const char *const[]){"taken"},
+                      .numbers = (const unsigned long long[]){(unsigned long long)(taken)},
+                      .number_count = 1u});
     (void)mmgr_line_finish(&line);
     EMBED_CALL(changes_noticed, ChangesCtx, .text = (refused == 0ULL) ? words : NULL, .failed = refused != 0ULL);
 }
@@ -428,8 +428,8 @@ int gui_changes_command_run(const GuiPaneCfg *args)
     unsigned int which = CLI_CHANGES_FIELD;
     for (unsigned int at = 0u; at < CHANGES_COMMANDS; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->name, .other = s_changes_commands[at].command, .cap = NAME_MAX_LEN}))
+        if (cellul.eq(
+                &(CatenaFinitaCfg){.src = args->name, .other = s_changes_commands[at].command, .cap = NAME_MAX_LEN}))
         {
             which = s_changes_commands[at].which;
         }
@@ -515,9 +515,8 @@ float gui_changes_file_draw(const GuiChangesFileCfg *args)
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_GAP);
     const char state_text[2] = {args->state, '\0'};
-    const float state_width =
-        EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_CODE_BOLD,
-                   .size = GUI_CHANGES_STATE_SIZE, .text = state_text, .length = 1ULL);
+    const float state_width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = pane, .face = FACE_CODE_BOLD,
+                                         .size = GUI_CHANGES_STATE_SIZE, .text = state_text, .length = 1ULL);
     const float state_x = (float)(rect.x + rect.width - pad) - state_width;
     (void)EMBED_CALL(
         gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = FACE_CODE_BOLD,
@@ -680,7 +679,7 @@ static int changes_press(const GuiPaneCfg *args)
     if (args->frame != NULL)
     {
         const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
-                                        .pane_read = args->pane_read, .row = args->row);
+                                     .pane_read = args->pane_read, .row = args->row);
         const int box_end = rect.x + EMBED_CALL(changes_box_end, ChangesCtx, .pane = args, .row = &changed);
         if (args->x < box_end)
         {
@@ -700,7 +699,9 @@ static int changes_press(const GuiPaneCfg *args)
     static char s_pressed_path[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = s_pressed_path, .src = changed.path, .bytes = sizeof(s_pressed_path)});
     // a file that git holds in conflict, its state C, opens in the merge's view
-    *args->open_out = (GuiPaneOpen){s_pressed_path, {placed ? changed.from : 0ULL, 0ULL}, placed,
+    *args->open_out = (GuiPaneOpen){s_pressed_path,
+                                    {placed ? changed.from : 0ULL, 0ULL},
+                                    placed,
                                     (changed.type == CLI_CHANGES_ROW_FILE) && (changed.state == 'C')};
     return 1;
 }

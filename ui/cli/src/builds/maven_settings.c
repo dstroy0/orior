@@ -4,12 +4,12 @@
 // Also the plugin's version and its arguments. Then Maven's own, from the user's `settings.xml` and the global one in
 // Maven's home: the folders, the local repository, and whether it works offline. Also its mirrors, proxies and active
 // profiles. One reading runs at a time. The call reads a settings file larger than CLI_MAVEN_SETTINGS_TEXT as empty
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "maven.h"
 #include "maven_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max bytes of a settings file read
 #define CLI_MAVEN_SETTINGS_TEXT (1ULL << 20u)
@@ -53,19 +53,16 @@ int cli_maven_home(const CliMavenOutCtx *args)
         return 1;
     }
     char program[PATH_MAX_LEN];
-    int found =
-        EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "maven", .path = program);
+    int found = EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "maven", .path = program);
     if (!found)
     {
         static const char *const s_names[1] = {"mvn"};
-        found = EMBED_CALL(toolchains_names.on_path, ToolchainsNamesCfg, .names = s_names, .count = 1u,
-                           .program = program);
+        found =
+            EMBED_CALL(toolchains_names.on_path, ToolchainsNamesCfg, .names = s_names, .count = 1u, .program = program);
     }
     char bin[PATH_MAX_LEN];
-    return found &&
-           EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = program, .out = bin) &&
-           EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = bin,
-                      .out = args->out_capacity);
+    return found && EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = program, .out = bin) &&
+           EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = bin, .out = args->out_capacity);
 }
 
 typedef struct

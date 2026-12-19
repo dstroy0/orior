@@ -4,9 +4,9 @@
 // reads it from the settings that the plugins module keeps for the plugin under its id. It passes it out one color at
 // a time
 #include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
 
 // The plugin sought: where each color goes, and whether the plugin carries a palette
 typedef struct
@@ -23,10 +23,10 @@ EMBED_INLINE unsigned int cli_palette_object(const Plugin *plugin)
     {
         return JSON_NONE;
     }
-    const unsigned int palette = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg,
-                                            .json = plugin->json, .node = plugin->root, .key = "palette");
-    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = plugin->json,
-                      .node = palette, .type = CFG_JSON_OBJECT)
+    const unsigned int palette = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = plugin->json,
+                                            .node = plugin->root, .key = "palette");
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = plugin->json, .node = palette,
+                      .type = CFG_JSON_OBJECT)
                ? palette
                : JSON_NONE;
 }
@@ -59,8 +59,8 @@ int plugins_palette_each(const PluginsIdEachCfg *args)
 {
     // the reader's copy of the plugin, where one exists, takes the place of the one that comes with orior
     PaletteNeedle needle = {args->each, args->context, 0};
-    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
-                     .each = cli_palette_each, .context = &needle);
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = cli_palette_each,
+                     .context = &needle);
     return needle.found;
 }
 
@@ -76,8 +76,7 @@ static void cli_palettes_each(const EachPluginCfg *args)
 
 void plugins_palettes_each(const PluginsEachIdCfg *args)
 {
-    EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = cli_palettes_each,
-               .context = (void *)(embed_word)args);
+    EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = cli_palettes_each, .context = (void *)(embed_word)args);
 }
 
 // The plugin's kept tree written whole as the reader's plugin.json, through the plugins module's writer, in place of
@@ -104,7 +103,7 @@ int plugins_palette_set(const PluginsIdNameValueCfg *args)
         return 0;
     }
     int written = 0;
-    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
-                     .each = cli_palette_file_write, .context = &written);
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = cli_palette_file_write,
+                     .context = &written);
     return written;
 }

@@ -3,10 +3,10 @@
 // patterns.c: the patterns of a part read from their lines, and matched against a path. Also written as git's
 // pathspecs, and stored for each part of the window
 #include "patterns.h"
-#include "../../../../includes/regexp/regexp.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/regexp/regexp.h"
+#include "../../../../includes/text/text.h"
 
 // the patterns of each part, 1 in `s_created` where the call set them, each read and set in a job of the patterns ring
 static CliPatterns s_set[CLI_PARTS];
@@ -51,7 +51,7 @@ EMBED_INLINE unsigned int cli_fold(const PatternsCtx *args)
 {
     unsigned int character = args->character;
     return g_system_facts.case_folded ? EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = character)
-                                          : character;
+                                      : character;
 }
 
 // whether the glob names the path from its first character to its last
@@ -274,8 +274,8 @@ void cli_patterns_read_set_text(const CliPatternsTextCfg *args)
     unsigned long long from = 0ULL;
     while (from <= args->size)
     {
-        const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                 .text = args->text, .at = from, .size = args->size, .set = "\n");
+        const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
+                                                 .at = from, .size = args->size, .set = "\n");
         EMBED_CALL(cli_set_line_read, PatternsCtx, .patterns_out = args->patterns_out, .line = args->text + from,
                    .size = at - from);
         from = at + 1ULL;
@@ -377,8 +377,7 @@ EMBED_INLINE void cli_pattern_specs(const PatternsCtx *args)
         }
         words->full = words->full || !mmgr_line_ok(&line);
         mmgr_line_finish(&line);
-        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-                   .word_text = spec);
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = spec);
     }
 }
 

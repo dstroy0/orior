@@ -4,11 +4,11 @@
 // kept settings of the plugin of that id. The reader's plugin takes the place of one that comes with orior. The tree's
 // tables make the grammar whole, and the file stores it again only where the whole grammar changed. A language
 // `<id>:<name>` is the language of the plugin `<id>` for the folder `<name>`
-#include "../../../../includes/pool/pool.h"
-#include "../editor/highlight.h"
 #include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "../editor/highlight.h"
 
 // the max plugins with a stored grammar, and the bytes for a whole grammar
 #define CLI_PLUGIN_GRAMMARS_MAX 1024u
@@ -89,23 +89,23 @@ static void cli_grammar_each(const EachPluginCfg *args)
     if (root == JSON_NONE)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-grammar.plugin-s-plugin-json",
-                                         .out = needle->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){needle->id},
-                                         .count = 1u});
+                                               .out = needle->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){needle->id},
+                                               .count = 1u});
         return;
     }
-    const unsigned int grammar = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = json,
-                                            .node = root, .key = "grammar");
+    const unsigned int grammar =
+        EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = json, .node = root, .key = "grammar");
     const int has_grammar = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                        .node = grammar, .type = CFG_JSON_OBJECT);
     if (!has_grammar)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-grammar.plugin-no-grammar",
-                                         .out = needle->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){needle->id},
-                                         .count = 1u});
+                                               .out = needle->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){needle->id},
+                                               .count = 1u});
     }
     needle->made = has_grammar &&
                    EMBED_CALL(plugins_err_msg_json.grammar_resolved, PluginsErrMsgJsonCfg, .json = json,
@@ -138,18 +138,18 @@ EMBED_INLINE int cli_grammar_resolved_store(const PluginsGrammarCtx *args)
     const char *key = args->key;
     VerbaLinea *err_msg = args->err_msg;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int grammar =
         EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = args->whole->cell, .size = platform_text_size(args->whole), .nodes_more = 0u,
                    .text_more = 0ULL, .err_msg = err_msg, .owner = g_plugins_owner);
     const int stored =
         (grammar != JSON_NONE) && EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key,
-                                                 .json = &json, .def = grammar, .err_msg = err_msg);
+                                             .json = &json, .def = grammar, .err_msg = err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return stored;
 }
 
@@ -264,8 +264,7 @@ int plugins_grammar_store(const PluginsIdKeyCfg *args)
         return 0;
     }
     PlatformText whole;
-    platform_text_begun(&whole, CLI_PLUGIN_GRAMMAR_CAPACITY, platform_place_g_plugins_owner,
-                        PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&whole, CLI_PLUGIN_GRAMMAR_CAPACITY, platform_place_g_plugins_owner, PLATFORM_TIER_TEMPORARY);
     if (whole.cell == NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("plugins-grammar.not-enough-memory-grammar"));
@@ -277,8 +276,8 @@ int plugins_grammar_store(const PluginsIdKeyCfg *args)
         tree[0] = '\0';
     }
     CliGrammarNeedle needle = {plugin_id, name, tree, 0, 0, &whole, args->err_msg};
-    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = plugin_id,
-                     .each = cli_grammar_each, .context = &needle);
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = plugin_id, .each = cli_grammar_each,
+                     .context = &needle);
     const unsigned long long stamp =
         EMBED_CALL(cli_grammar_stamp, PluginsGrammarCtx, .text = whole.cell, .size = platform_text_size(&whole));
     int stored = needle.made && grammar_stamp_same(args->id, stamp);
@@ -295,10 +294,10 @@ int plugins_grammar_store(const PluginsIdKeyCfg *args)
     if (!needle.found)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-grammar.no-plugin-named",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"plugin_id"},
-                                         .values = (const char *const[]){plugin_id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"plugin_id"},
+                                               .values = (const char *const[]){plugin_id},
+                                               .count = 1u});
     }
     return stored;
 }

@@ -3,12 +3,12 @@
 // macos_sign.c: codesign signs the programs a build makes on macOS, and notarytool notarizes them. settings.json
 // specifies both under signing.macos and signing.notarize. The file also states what a signed program's signature
 // needs there
+#include "../../../executables/executables_calls.h"
 #include "../../../messages/messages.h"
+#include "../../../pool/pool.h"
+#include "../../../runner/runner_calls.h"
 #include "../../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../pool/pool.h"
-#include "../../../executables/executables_calls.h"
-#include "../../../runner/runner_calls.h"
 
 #if defined(__APPLE__)
 typedef struct

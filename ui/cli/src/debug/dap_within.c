@@ -8,12 +8,12 @@
 // goes into its cell as its head gives its length. A message that the adapter sends gets the frame that the client
 // reads.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/debug/dap_internal.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "../../../../includes/debug/dap_internal.h"
 #include "embed_types.h"
 
 // a message's place in its movable cell: its size in the first word, its bytes after it

@@ -12,10 +12,10 @@
 #include "qry.h"
 
 #include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/pool/pool.h"
-#include "../editor/files.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files.h"
 #include "embed_atomic.h"
 
 // The max folders of runs and the bytes their paths take, and the max runs listed and the max lessons. Then the bytes
@@ -214,8 +214,8 @@ EMBED_INLINE unsigned int pool_append(const QryListedCtx *args)
 // the place past the last `/` of `length` bytes of `path`, 0 where it has none: the folder is the bytes before it
 EMBED_INLINE unsigned long long runs_folder_cut(const QryListedCtx *args)
 {
-    return EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
-                      .at = args->length, .set = "/");
+    return EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path, .at = args->length,
+                      .set = "/");
 }
 
 // whether `length` bytes of `path` end in a run's ending, or in a folder's overseer.txt
@@ -262,9 +262,9 @@ EMBED_INLINE void runs_folder_append(const QryListedCtx *args)
         return;
     }
     unsigned int place = runs->folders;
-    while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
-                                       .one = runs->folder_text + runs->folder[place - 1u].path,
-                                       .other_pointer = runs->folder_text + path) > 0))
+    while ((place > 0u) &&
+           (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = runs->folder_text + runs->folder[place - 1u].path,
+                       .other_pointer = runs->folder_text + path) > 0))
     {
         runs->folder[place] = runs->folder[place - 1u];
         place -= 1u;
@@ -386,8 +386,8 @@ EMBED_INLINE unsigned int runs_lessons_read(const QryListedCtx *args)
     unsigned int count = 0u;
     for (unsigned long long at = 0ULL; (text != NULL) && (at < size) && (runs->lessons < RUNS_LESSONS);)
     {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = text, .at = at, .size = size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                  .at = at, .size = size, .set = "\n");
         const unsigned long long line_end = ((end > at) && (text[end - 1ULL] == '\r')) ? end - 1ULL : end;
         if ((line_end - at > RUNS_LESSON_LENGTH) &&
             (memor.cmp(&(MemoriaCfg){.src = text + at, .other = RUNS_LESSON, .bytes = RUNS_LESSON_LENGTH}) == 0))
@@ -535,15 +535,16 @@ EMBED_INLINE void runs_panic_notice(const QryListedCtx *args)
     noticed->panicked = run->panicked;
     char text[ERR_MSG_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    command_line_message_put(&(MessageCfg){.id = "qry-listed.panicked-blob",
-                                     .out = &line,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){runs->text + run->name},
-                                     .sizes = (const unsigned long long[]){(unsigned long long)(run->name_length)},
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"panicked"},
-                                     .numbers = (const unsigned long long[]){(unsigned long long)(run->panicked)},
-                                     .number_count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = "qry-listed.panicked-blob",
+                      .out = &line,
+                      .names = (const char *const[]){"name"},
+                      .values = (const char *const[]){runs->text + run->name},
+                      .sizes = (const unsigned long long[]){(unsigned long long)(run->name_length)},
+                      .count = 1u,
+                      .number_names = (const char *const[]){"panicked"},
+                      .numbers = (const unsigned long long[]){(unsigned long long)(run->panicked)},
+                      .number_count = 1u});
     if (mmgr_line_finish(&line) != 0ULL)
     {
         notice_post(&(NoticesCfg){.text = text, .failed = 1});
@@ -602,8 +603,8 @@ EMBED_INLINE unsigned int runs_lines(const QryListedCtx *args)
     unsigned int lines = 0u;
     for (unsigned long long at = 0ULL; at < args->size;)
     {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = args->text, .at = at, .size = args->size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
+                                                  .at = at, .size = args->size, .set = "\n");
         const unsigned long long first = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                     .text = args->text, .at = at, .size = end, .set = " \t\r");
         lines += (args->whole || (first < end)) ? 1u : 0u;
@@ -621,8 +622,8 @@ EMBED_INLINE int runs_line(const QryListedCtx *args)
     unsigned int lines = 0u;
     for (unsigned long long from = 0ULL; from < args->size;)
     {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = args->text, .at = from, .size = args->size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
+                                                  .at = from, .size = args->size, .set = "\n");
         const unsigned long long first = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                     .text = args->text, .at = from, .size = end, .set = " \t\r");
         if (args->whole || (first < end))
@@ -939,8 +940,8 @@ EMBED_INLINE int rows_detail(const QryListedCtx *args)
                                      .size = blob->text_length, .at = line, .whole = 0, .row = &row);
                     // the expert before the first colon, the account after it, and the overseer's verdict
                     const unsigned long long cut =
-                        EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = row.text,
-                                   .at = 0ULL, .size = row.text_length, .set = ":");
+                        EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = row.text, .at = 0ULL,
+                                   .size = row.text_length, .set = ":");
                     if ((cut > 0ULL) && (cut < row.text_length))
                     {
                         row.second = row.text;

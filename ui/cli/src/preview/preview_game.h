@@ -35,7 +35,8 @@ unsigned long long cli_preview_game_deadline_ms(const CliPreviewGameCfg *args);
 // The input `input` given to the game where the preview has the focus, else nothing. A key of the editor and a run of
 // text go to the game as nothing. 1 where the game took the input, else 0
 int cli_preview_game_input(const CliPreviewGameCfg *args);
-// the focus given to the preview where `focused` is 1 and a game runs, else taken back, with each key that is down let go
+// the focus given to the preview where `focused` is 1 and a game runs, else taken back, with each key that is down let
+// go
 void cli_preview_game_focus(const CliPreviewGameCfg *args);
 // 1 where the preview has the focus, else 0
 int cli_preview_game_focused(const CliPreviewGameCfg *args);

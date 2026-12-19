@@ -4,9 +4,9 @@
 #ifndef FILES_INTERNAL_H
 #define FILES_INTERNAL_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "files.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct CliFilesBytesRequestedCtx CliFilesBytesRequestedCtx;
 typedef struct CliFilesRootCtx CliFilesRootCtx;

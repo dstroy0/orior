@@ -57,8 +57,8 @@ typedef struct
 EMBED_INLINE const char *command_line_member_text(const NotebookMergeCtx *args)
 {
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->cell, .name = args->key),
+                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->cell, .name = args->key),
                       .length_pointer = NULL);
 }
 
@@ -165,11 +165,11 @@ int cli_notebook_for_diff(const CliNotebookTextCfg *args)
         return 0;
     }
     const unsigned long long begun = args->out->at;
-    const unsigned int cells = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = book, .name = "cells");
+    const unsigned int cells = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = book, .name = "cells");
     unsigned int index = 0u;
-    for (unsigned int cell = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = cells, .type = CFG_JSON_ARRAY)
+    for (unsigned int cell = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = cells, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[cells].first
                                  : JSON_NONE;
          cell != JSON_NONE; cell = args->json->node[cell].next)
@@ -266,16 +266,14 @@ EMBED_INLINE int cli_same_cell(const NotebookMergeCtx *args)
     const Json *json = args->json;
     unsigned int one = args->one;
     unsigned int other = args->other;
-    const char *const left =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = one, .name = "id"),
-                   .length_pointer = NULL);
-    const char *const right =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = other, .name = "id"),
-                   .length_pointer = NULL);
+    const char *const left = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = one, .name = "id"),
+                                        .length_pointer = NULL);
+    const char *const right = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = json, .object = other, .name = "id"),
+                                         .length_pointer = NULL);
     if ((left != NULL) && (right != NULL))
     {
         return cellul.eq(&(CatenaFinitaCfg){.src = left, .other = right, .cap = POOL_BYTES});
@@ -407,11 +405,9 @@ EMBED_INLINE void cli_entry(const NotebookMergeCtx *args)
     Json *json = args->json_out;
     const unsigned int entry =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry,
-               .name = args->key,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry, .name = args->key,
                .value = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = args->cell));
-    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = args->entries,
-               .value = entry);
+    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = args->entries, .value = entry);
 }
 
 // whether a side's cell changed from its base cell: its source or its type
@@ -498,28 +494,23 @@ EMBED_INLINE void cli_conflict(const NotebookMergeCtx *args)
     Json *json = args->json_out;
     const unsigned int conflict =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = conflict,
-               .name = "base",
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = conflict, .name = "base",
                .value = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = args->base));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = conflict, .name = "ours",
+               .value =
+                   (args->ours_index != JSON_NONE)
+                       ? EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = args->ours_index)
+                       : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_NULL));
     EMBED_CALL(
-        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = conflict, .name = "ours",
-        .value =
-            (args->ours_index != JSON_NONE)
-                ? EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = args->ours_index)
-                : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_NULL));
-    EMBED_CALL(
-        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = conflict,
-        .name = "theirs",
-        .value =
-            (args->theirs_index != JSON_NONE)
-                ? EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = args->theirs_index)
-                : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_NULL));
+        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = conflict, .name = "theirs",
+        .value = (args->theirs_index != JSON_NONE)
+                     ? EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = args->theirs_index)
+                     : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_NULL));
     const unsigned int entry =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry,
-               .name = "conflict", .value = conflict);
-    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = args->entries,
-               .value = entry);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry, .name = "conflict",
+               .value = conflict);
+    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = args->entries, .value = entry);
 }
 
 // the entry for one base cell, as each side stores it
@@ -609,21 +600,18 @@ unsigned int cli_notebook_merge(const CliNotebookCfg *args)
     {
         const unsigned int ours_index =
             (work_state.ours_at[index] != JSON_NONE) ? work_state.ours[work_state.ours_at[index]] : JSON_NONE;
-        const unsigned int theirs_index = (work_state.theirs_at[index] != JSON_NONE)
-                                              ? work_state.theirs[work_state.theirs_at[index]]
-                                              : JSON_NONE;
+        const unsigned int theirs_index =
+            (work_state.theirs_at[index] != JSON_NONE) ? work_state.theirs[work_state.theirs_at[index]] : JSON_NONE;
         EMBED_CALL(cli_base_entry, NotebookMergeCtx, .json_out = args->json, .entries = entries,
                    .base = work_state.base[index], .ours_index = ours_index, .theirs_index = theirs_index);
         EMBED_CALL(cli_added_append, NotebookMergeCtx, .json_out = args->json, .work_state = &work_state,
                    .entries = entries, .after = index, .bases = bases, .ours = our_count, .theirs = their_count);
     }
     g_platform_guard->buf_release(cell, g_notebook_owner);
-    const unsigned int book =
-        EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = args->json, .node = args->ours);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = book,
-               .name = "cells",
-               .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json,
-                                   .type = CFG_JSON_ARRAY));
+    const unsigned int book = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = args->json, .node = args->ours);
+    EMBED_CALL(
+        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = book, .name = "cells",
+        .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_ARRAY));
     const unsigned int merged =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT);
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->json, .object = merged,

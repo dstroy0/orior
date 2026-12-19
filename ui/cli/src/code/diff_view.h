@@ -25,8 +25,8 @@
 #define DIFF_VIEW_H
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/machine/state.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "structure.h"
 

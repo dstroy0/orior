@@ -229,16 +229,16 @@ static int cover_string(const TestCoverageCtx *args)
     CfgJsonToken token[1];
     char characters[PATH_MAX_LEN + 2u];
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = node, .nodes_max = 1u, .text_out = characters, .text_max = sizeof(characters));
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = node,
+               .nodes_max = 1u, .text_out = characters, .text_max = sizeof(characters));
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json,
-                   .text = quoted, .size = length, .tokens = token, .tokens_max = 1u, .err_msg = &unread);
+        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json, .text = quoted,
+                   .size = length, .tokens = token, .tokens_max = 1u, .err_msg = &unread);
     unsigned long long size = 0ULL;
-    const char *const value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                         .json_read = &json, .node = root, .length_pointer = &size);
+    const char *const value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = root, .length_pointer = &size);
     // The string is whole JSON. Its characters fit the copy, which holds the string with its quotes and escapes
     if (value == NULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
@@ -359,13 +359,12 @@ EMBED_INLINE void cover_lines(const TestCoverageCtx *args)
         cover_skip(args);
         unsigned long long value = 0ULL;
         const unsigned long long end =
-            start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                               .text = args->read->text + start, .at = args->read->at - start, .set = " \t\r\n");
+            start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->read->text + start,
+                               .at = args->read->at - start, .set = " \t\r\n");
         // cover_skip passes over at least one byte of a value of whole JSON
-        const int whole =
-            (end > start) && ((end - start) <= 19ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-            (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->read->text,
-                        .at = start, .size = end, .classes = TEXT_DIGITS, .set = "") == end);
+        const int whole = (end > start) && ((end - start) <= 19ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+                          (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->read->text,
+                                      .at = start, .size = end, .classes = TEXT_DIGITS, .set = "") == end);
         value = whole ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->read->text, .at = start,
                                    .size = end, .end = NULL)
                       : 0ULL;

@@ -3,10 +3,10 @@
 // posix_transfer.c: a region of the transfer layer on the POSIX systems. A descriptor goes over a socket with a
 // frame's first byte, and goes into a queue when it arrives with the bytes. Each system makes a region's memory, keeps
 // it fixed after the write, and takes it from another process (linux/linux_transfer.c, macos/macos_transfer.c)
-#include "../../transfer/transfer.h"
 #include "../../messages/messages.h"
-#include "posix_systems.h"
+#include "../../transfer/transfer.h"
 #include "memoria_operor/memoria_operor.h"
+#include "posix_systems.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"
@@ -17,13 +17,13 @@ void transfer_failed(VerbaLinea *err_msg, const char *what)
     // the system's error numbers are above 0
     const unsigned long long code = (unsigned long long)error;
     command_line_message_put(&(MessageCfg){.id = "system.error",
-                                     .out = err_msg,
-                                     .names = (const char *const[]){"what"},
-                                     .values = &what,
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"code"},
-                                     .numbers = &code,
-                                     .number_count = 1u});
+                                           .out = err_msg,
+                                           .names = (const char *const[]){"what"},
+                                           .values = &what,
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"code"},
+                                           .numbers = &code,
+                                           .number_count = 1u});
 }
 
 int transfer_region_made(unsigned long long size, VerbaLinea *err_msg)
@@ -51,10 +51,10 @@ int platform_region_with(const TransferRegionBytesCfg *args)
     {
         const unsigned long long asked = args->size;
         command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"bytes"},
-                                         .numbers = &asked,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"bytes"},
+                                               .numbers = &asked,
+                                               .number_count = 1u});
         return 0;
     }
     const unsigned long long capacity = (args->size > 0ULL) ? args->size : 1ULL;
@@ -97,10 +97,10 @@ int platform_region_receive(const TransferRegionCfg *args)
     {
         const unsigned long long bytes = length;
         command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"bytes"},
-                                         .numbers = &bytes,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"bytes"},
+                                               .numbers = &bytes,
+                                               .number_count = 1u});
         kernel_close(fd);
         return 0;
     }
@@ -109,10 +109,10 @@ int platform_region_receive(const TransferRegionCfg *args)
         // a size below 0 is a failed read, and the message shows 0 bytes for it
         const unsigned long long numbers[2] = {(size < 0) ? 0ULL : (unsigned long long)size, length};
         command_line_message_put(&(MessageCfg){.id = "transfer.size-mismatch",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"held", "declared"},
-                                         .numbers = numbers,
-                                         .number_count = 2u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"held", "declared"},
+                                               .numbers = numbers,
+                                               .number_count = 2u});
         kernel_close(fd);
         return 0;
     }

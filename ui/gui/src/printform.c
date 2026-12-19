@@ -4,8 +4,8 @@
 // the CLI's print with the view's text
 #include "printform.h"
 
-#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/command_line.h"
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/editor/document.h"
 #include "../../../includes/messages/messages.h"
 #include "../../cli/src/print/print.h"
@@ -114,8 +114,8 @@ EMBED_INLINE float printform_text(const PrintformCtx *args)
 EMBED_INLINE void printform_fill(const PrintformCtx *args)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect,
-                                  .other = args->work->rect),
+               .rect =
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->work->rect),
                .color = args->color);
 }
 
@@ -274,10 +274,10 @@ EMBED_INLINE void printform_printed(const PrintformCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int printed = gui_printform_print(&(GuiPrintformCfg){.err_msg = &err_msg});
-    notice_post(
-        &(NoticesCfg){.text = printed ? ((s_fields[1].length != 0ULL) ? s_fields[1].text : s_fields[0].text)
-                                         : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : s_labels[PRINTFORM_BUTTON]),
-                         .failed = !printed});
+    notice_post(&(NoticesCfg){.text = printed
+                                          ? ((s_fields[1].length != 0ULL) ? s_fields[1].text : s_fields[0].text)
+                                          : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : s_labels[PRINTFORM_BUTTON]),
+                              .failed = !printed});
 }
 
 // A press on a row: a field takes the keys, the paper steps to the next, a box turns, and the button prints
@@ -358,8 +358,7 @@ static unsigned int printform_key(const WorkCfg *args)
         EMBED_CALL(printform_printed, PrintformCtx, .work = args);
         return WORK_CLOSES;
     }
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}) ? WORK_PASSED
-                                                                                             : WORK_TAKEN;
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}) ? WORK_PASSED : WORK_TAKEN;
 }
 
 // text typed goes after the text of the field with the keys, what passes its bound left off

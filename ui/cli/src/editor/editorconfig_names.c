@@ -398,10 +398,9 @@ static int cli_editorconfig_names_with(const CliEditorconfigPatternCfg *args, Cl
         from += 1ULL;
     }
     cell->spreading.target = cell->target;
-    cell->spreading.target_length =
-        EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = target,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES}),
-                   .characters = cell->target, .capacity_u64 = PATH_MAX_LEN);
+    cell->spreading.target_length = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = target,
+                                               .size = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = POOL_BYTES}),
+                                               .characters = cell->target, .capacity_u64 = PATH_MAX_LEN);
     cell->spreading.tried = 0u;
     return EMBED_CALL(cli_spread_match, EditorconfigNamesCtx, .spreading = &cell->spreading, .built = 0ULL,
                       .at = cell->pattern + from, .length = length - from, .pending = NULL);

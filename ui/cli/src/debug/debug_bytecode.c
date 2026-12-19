@@ -3,10 +3,10 @@
 // debug_bytecode.c: the bytecode of the function of a Python file that contains a line, as the tree's Python compiles
 // it. A shim reads it. The call gives the shim to that Python as its input, with the file, then the line, counted from
 // 1, as its words
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../tests/test_runs.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../tests/test_runs.h"
 #include "debug_internal.h"
 
 // the shim that writes the bytecode of the function that contains a line of a Python file
@@ -77,11 +77,10 @@ EMBED_INLINE void bytecode_instruction(const DebugBytecodeCtx *args)
     unsigned long long line = 0ULL;
     unsigned long long name_size = 0ULL;
     unsigned long long argument_size = 0ULL;
-    const char *const name =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->one, .name = "name"),
-                   .length_pointer = &name_size);
+    const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = args->one, .name = "name"),
+                                        .length_pointer = &name_size);
     const char *const argument =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -99,8 +98,8 @@ EMBED_INLINE void bytecode_instruction(const DebugBytecodeCtx *args)
     {
         start += 1ULL;
     }
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = text[end - 1ULL]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = text[end - 1ULL]}) != NULL))
     {
         end -= 1ULL;
     }
@@ -108,8 +107,8 @@ EMBED_INLINE void bytecode_instruction(const DebugBytecodeCtx *args)
     // the offset as JSON writes it, quoted as the window reads an address
     char offset[64];
     VerbaLinea offset_line = {offset, sizeof(offset), 0ULL};
-    const unsigned int offset_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = json, .object = args->one, .name = "offset");
+    const unsigned int offset_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                .object = args->one, .name = "offset");
     if (offset_node != JSON_NONE)
     {
         EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = offset_node,
@@ -155,9 +154,9 @@ int debug_bytecode(const DebugRootOutCfg *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_buf = {why, sizeof(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
-    if (!EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = args->root,
-                    .settings = NULL, .count = 0u, .input = s_shim, .length = sizeof(s_shim) - 1u,
-                    .run_result = run_result, .err_msg = &err_buf))
+    if (!EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = args->root, .settings = NULL,
+                    .count = 0u, .input = s_shim, .length = sizeof(s_shim) - 1u, .run_result = run_result,
+                    .err_msg = &err_buf))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         mmgr_line_put(args->err_msg, python);
@@ -180,24 +179,23 @@ int debug_bytecode(const DebugRootOutCfg *args)
     if (value == JSON_NONE)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return 0;
     }
-    const unsigned int instructions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = &json, .object = value, .name = "instructions");
+    const unsigned int instructions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                 .object = value, .name = "instructions");
     unsigned long long name_size = 0ULL;
-    const char *const name =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = value, .name = "name"),
-                   .length_pointer = &name_size);
+    const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &json, .object = value, .name = "name"),
+                                        .length_pointer = &name_size);
     mmgr_line_ch(args->out, '[');
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)((name != NULL) ? name : ""), .length = name_size);
     mmgr_line_put(args->out, ",[");
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &json, .array = instructions, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                          .array = instructions, .index = at) != JSON_NONE;
          at += 1u)
     {
         mmgr_line_put(args->out, (at > 0u) ? "," : "");
@@ -208,7 +206,7 @@ int debug_bytecode(const DebugRootOutCfg *args)
     }
     mmgr_line_put(args->out, "]]");
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return 1;
 }

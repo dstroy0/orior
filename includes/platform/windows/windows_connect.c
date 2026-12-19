@@ -3,8 +3,8 @@
 // windows_connect.c: a connection on Windows to the first address of a name that takes it. Each try has a time
 // limit, and the delay of small writes is off. The file also has a clock to the microsecond, and a socket that listens
 // on the loopback and takes connections
-#include "../../system_calls/system_calls.h"
 #include "../../messages/messages.h"
+#include "../../system_calls/system_calls.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
@@ -134,10 +134,10 @@ int platform_socket_connected_time(const ErrMsgCtx *args)
     {
         const char *const where[2] = {args->host, service};
         command_line_message_put(&(MessageCfg){.id = "connect.no-address",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"host", "port"},
-                                         .values = where,
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"host", "port"},
+                                               .values = where,
+                                               .count = 2u});
         return 0;
     }
     SOCKET made = INVALID_SOCKET;
@@ -150,10 +150,10 @@ int platform_socket_connected_time(const ErrMsgCtx *args)
     {
         const char *const where[2] = {args->host, service};
         command_line_message_put(&(MessageCfg){.id = "connect.refused-or-timed-out",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"host", "port"},
-                                         .values = where,
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"host", "port"},
+                                               .values = where,
+                                               .count = 2u});
         return 0;
     }
     const BOOL no_delay = TRUE;
@@ -165,8 +165,8 @@ int platform_socket_connected_time(const ErrMsgCtx *args)
 
 int platform_socket_connected_within(const ErrMsgCtx *args)
 {
-    return EMBED_CALL(err_msg_internal.socket_connected_time, ErrMsgCtx, .sock_out = args->sock_out,
-                      .host = args->host, .port = args->port, .milliseconds = args->milliseconds, .resolved = NULL,
+    return EMBED_CALL(err_msg_internal.socket_connected_time, ErrMsgCtx, .sock_out = args->sock_out, .host = args->host,
+                      .port = args->port, .milliseconds = args->milliseconds, .resolved = NULL,
                       .err_msg = args->err_msg);
 }
 

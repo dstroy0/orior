@@ -3,14 +3,14 @@
 // comms_command.c: the catalog's Comms commands run by name. Each runs on the request that the shown view's cursor is
 // in, where it takes one. Thus the window reaches all of them through one entry
 #include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/comms/comms_internal.h"
 #include "../../../../includes/editor/view.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../requests/requests.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/comms/comms_internal.h"
+#include "../requests/requests.h"
 
 // what a command chooses: the view it shows, or none
 #define COMMAND_NO_VIEW 0xffffffffu
@@ -92,10 +92,10 @@ EMBED_INLINE void command_input(const CommsCommandCfg *args)
     EMBED_CALL(plugins_font.inputs, PluginsFontCfg, .err_msg = &listed, .name_out = on);
     (void)mmgr_line_finish(&listed);
     command_line_message_put(&(MessageCfg){.id = (args->count != 0u) ? "plugins-font.input-on" : "plugins-font.inputs",
-                                     .out = &err_msg,
-                                     .names = (const char *const[]){"name", "names"},
-                                     .values = (const char *const[]){on, names},
-                                     .count = 2u});
+                                           .out = &err_msg,
+                                           .names = (const char *const[]){"name", "names"},
+                                           .values = (const char *const[]){on, names},
+                                           .count = 2u});
     if (mmgr_line_finish(&err_msg) != 0ULL)
     {
         notice_post(&(NoticesCfg){.text = why, .failed = 0});
@@ -148,8 +148,8 @@ EMBED_INLINE int command_private(const CommsCommandCtx *args)
     // the call writes the path as a JSON string, with its characters read through a tree of this call alone
     Json read = {0};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &read,
-                   .text = written, .size = quoted.at, .err_msg = &err_msg, .owner = g_comms_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &read, .text = written,
+                   .size = quoted.at, .err_msg = &err_msg, .owner = g_comms_owner);
     unsigned long long length = 0ULL;
     const char *const characters = (root != JSON_NONE)
                                        ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,

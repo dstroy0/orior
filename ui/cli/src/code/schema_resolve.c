@@ -180,19 +180,18 @@ static void resolve_join(const SchemaResolveCtx *args)
     unsigned long long size = args->size;
     VerbaLinea line = {args->out_capacity, PATH_MAX_LEN, 0ULL};
     unsigned long long found = 0ULL;
-    if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->target, .length_value = size,
-                   .required = "://", .size = 3u, .at_pointer = &found))
+    if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->target, .length_value = size, .required = "://",
+                   .size = 3u, .at_pointer = &found))
     {
         mmgr_line_put_n(&line, args->target, size);
         (void)mmgr_line_finish(&line);
         return;
     }
-    const int url =
-        (cellul.find(&(CatenaFinitaCfg){
-             .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL);
-    const char *const slash = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->base,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '/');
+    const int url = (cellul.find(&(CatenaFinitaCfg){
+                         .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL);
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->base,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES}), .byte = '/');
     const char *const back =
         url ? NULL
             : EMBED_CALL(text_byte.last, TextByteCfg, .text = args->base,
@@ -201,8 +200,8 @@ static void resolve_join(const SchemaResolveCtx *args)
     const char *const cut = ((back != NULL) && ((slash == NULL) || (back > slash))) ? back : slash;
     const char *rest = args->target;
     unsigned long long remainder_size = size;
-    if (!url && EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = args->target, .size = size,
-                           .prefix = "file://"))
+    if (!url &&
+        EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = args->target, .size = size, .prefix = "file://"))
     {
         rest += 7;
         remainder_size -= 7u;
@@ -227,16 +226,15 @@ static void resolve_join(const SchemaResolveCtx *args)
     }
     for (unsigned long long start = 0ULL; start <= remainder_size;)
     {
-        const unsigned long long end =
-            EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = rest, .at = start,
-                       .size = remainder_size, .set = url ? "/" : "/\\");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = rest,
+                                                  .at = start, .size = remainder_size, .set = url ? "/" : "/\\");
         const unsigned long long part = end - start;
         if ((part == 2u) && (memor.cmp(&(MemoriaCfg){.src = rest + start, .other = "..", .bytes = 2u}) == 0))
         {
             if (!url || (parts + 1u > 3u))
             {
-                line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                     .text = args->out_capacity, .at = line.at, .set = "/\\");
+                line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->out_capacity,
+                                     .at = line.at, .set = "/\\");
                 line.at -= (line.at > 0u) ? 1u : 0u;
                 parts -= (parts > 0u) ? 1u : 0u;
             }
@@ -353,8 +351,7 @@ int cli_schema_on_get(const CliSchemaReadCtx *args)
     {
         int same = (cellul.len(&(CatenaFinitaCfg){.src = s_known[at][0], .cap = POOL_BYTES}) ==
                     cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
-        same =
-            same && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_known[at][0], .cap = POOL_BYTES, .ci = 1});
+        same = same && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_known[at][0], .cap = POOL_BYTES, .ci = 1});
         if (same)
         {
             VerbaLinea line = {args->key, PATH_MAX_LEN, 0ULL};

@@ -4,9 +4,9 @@
 // gives the children of a folder from it (remote_tree.h)
 #include "remote_tree.h"
 #include "../../../../includes/code/symbols.h"
+#include "../../../../includes/text/text.h"
 #include "../editor/files.h"
 #include "../text/sort.h"
-#include "../../../../includes/text/text.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
 
@@ -145,8 +145,8 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        const int before = EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = text + offsets[middle],
-                                      .other_pointer = prefix) < 0;
+        const int before =
+            EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = text + offsets[middle], .other_pointer = prefix) < 0;
         low = before ? (middle + 1u) : low;
         high = before ? high : middle;
     }
@@ -243,8 +243,7 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
     unsigned long long put = TREE_HEAD;
     for (unsigned int one = 0u; one < listed; one += 1u)
     {
-        const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = paths[one], .cap = PATH_MAX_LEN}) + 1ULL;
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = paths[one], .cap = PATH_MAX_LEN}) + 1ULL;
         memor.cpy(&(MemoriaCfg){.dst = message + put, .src = paths[one], .bytes = length});
         put += length;
     }

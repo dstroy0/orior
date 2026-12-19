@@ -3,13 +3,13 @@
 // posix_interface.c: the interface on Linux and macOS. The socket is in a folder that only the reader can open. The
 // system reports the process at the other end of each connection. Each descriptor that comes with the bytes goes into
 // a queue for the frame that names it
+#include "../../interface/interface_calls.h"
 #include "../../messages/messages.h"
-#include "platform_posix.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/system_calls.h"
-#include "../../interface/interface_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "platform_posix.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"
@@ -34,13 +34,13 @@ EMBED_INLINE void ipc_fail(const PosixInterfaceCtx *args)
     // the system's error numbers are above 0
     const unsigned long long code = (unsigned long long)error;
     command_line_message_put(&(MessageCfg){.id = "system.error",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"what"},
-                                     .values = &args->what,
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"code"},
-                                     .numbers = &code,
-                                     .number_count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"what"},
+                                           .values = &args->what,
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"code"},
+                                           .numbers = &code,
+                                           .number_count = 1u});
 }
 
 // the socket address of the path `path` into `address`: 1, or 0 where the path is longer than a socket's name fits
@@ -106,10 +106,10 @@ int ipc_listening(const IpcListenerAddressCtx *args)
     {
         const char *const named_path = args->address;
         command_line_message_put(&(MessageCfg){.id = "interface.path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     const int fd = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
@@ -164,10 +164,10 @@ int ipc_connect(const IpcCtx *args)
     {
         const char *const named_path = args->address_read;
         command_line_message_put(&(MessageCfg){.id = "interface.path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     const int fd = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);

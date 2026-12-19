@@ -93,8 +93,8 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
                 const int retained =
                     (args->names == NULL) ||
                     ((count < capacity) &&
-                     EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->names[count],
-                                .capacity = NAME_MAX_LEN, .text = args->ir + name, .length = name_end - name));
+                     EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->names[count], .capacity = NAME_MAX_LEN,
+                                .text = args->ir + name, .length = name_end - name));
                 count += retained ? 1u : 0u;
             }
         }
@@ -113,8 +113,8 @@ int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args)
             EMBED_CALL(read_line_end, DisasmVerifyReadCtx, .text = args->text, .size = args->size, .at_value = at);
         // the line's last word is the symbol: an address, a type character and the name, each apart by one space
         unsigned long long word_text = end;
-        word_text = (at + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                     .text = args->text + at, .at = word_text - at, .set = " "));
+        word_text = (at + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text + at,
+                                     .at = word_text - at, .set = " "));
         const unsigned long long found = end - word_text;
         const int same =
             (found == length) &&
@@ -131,8 +131,8 @@ int cli_disasm_symbol_get(const CliDisasmVerifySizeTextCfg *args)
                 &(CatenaFinitaCfg){.src = args->text + word_text + length, .other = ".llvm.", .cap = found - length});
         if (suffixed)
         {
-            promoted = EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->symbol_out,
-                                  .capacity = NAME_MAX_LEN, .text = args->text + word_text, .length = found);
+            promoted = EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->symbol_out, .capacity = NAME_MAX_LEN,
+                                  .text = args->text + word_text, .length = found);
         }
         at = end + 1ULL;
     }
@@ -193,8 +193,8 @@ EMBED_INLINE void read_blanks(const DisasmVerifyReadCtx *args)
 {
     const char *text = args->text;
     unsigned long long *at = args->at;
-    *at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = *at,
-                     .size = args->end, .set = " \t");
+    *at = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = *at, .size = args->end,
+                     .set = " \t");
 }
 
 // the word at `text` from `at`, up to a blank or the end, its length; `at` moved past it
@@ -203,8 +203,8 @@ EMBED_INLINE unsigned long long read_word(const DisasmVerifyReadCtx *args)
     const char *text = args->text;
     unsigned long long *at = args->at;
     const unsigned long long from = *at;
-    *at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = *at,
-                     .size = args->end, .set = " \t\r");
+    *at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = *at, .size = args->end,
+                     .set = " \t\r");
     return *at - from;
 }
 
@@ -467,9 +467,8 @@ static const CliDisasmSpelling s_spellings[] = {
 EMBED_INLINE void read_one_spelling(const DisasmVerifyReadCtx *args)
 {
     unsigned long long length = 0ULL;
-    length =
-        EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->mnemonic, .at = 0ULL,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->mnemonic, .cap = POOL_BYTES}), .set = ".");
+    length = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->mnemonic, .at = 0ULL,
+                        .size = cellul.len(&(CatenaFinitaCfg){.src = args->mnemonic, .cap = POOL_BYTES}), .set = ".");
     length = (length < (CLI_DISASM_MNEMONIC - 1u)) ? length : (CLI_DISASM_MNEMONIC - 1u);
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = args->mnemonic, .bytes = (embed_word)length});
     EMBED_CALL(text_size_from.lower, TextSizeFromCfg, .text_out = args->out, .size = length);

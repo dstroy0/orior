@@ -57,8 +57,7 @@ EMBED_INLINE const char *complete_section(const VersionCatalogCompleteCtx *args)
     {
         const unsigned long long line_end = (end > 0u) ? end - 1u : 0u;
         unsigned long long start = line_end;
-        start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = start,
-                           .set = "\n");
+        start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = start, .set = "\n");
         if ((start < line_end) && (text[start] == '['))
         {
             const char *const close = memor.chr(
@@ -126,8 +125,8 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
 {
     Completions *items = args->items;
     unsigned long long line_start = args->at_u64;
-    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text,
-                            .at = line_start, .set = "\n");
+    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text, .at = line_start,
+                            .set = "\n");
     const char *const before = args->text + line_start;
     const unsigned long long before_size = args->at_u64 - line_start;
     unsigned long long section_size = 0ULL;
@@ -160,8 +159,8 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     if ((quotes % 2u) == 1u)
     {
         unsigned long long opened = token - line_start;
-        opened = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = before, .at = opened,
-                            .set = "\"'");
+        opened =
+            EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = before, .at = opened, .set = "\"'");
         opened = EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = before, .size = opened);
         if ((opened > 0u) && (before[opened - 1u] == '='))
         {
@@ -169,8 +168,7 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
             named = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = before, .at = named,
                                .set = "=");
             named = EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = before, .size = named);
-            if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = before, .size = named,
-                           .suffix = "ref"))
+            if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = before, .size = named, .suffix = "ref"))
             {
                 EMBED_CALL(complete_names, VersionCatalogCompleteCtx, .versions = args->versions, .text = args->text,
                            .size_value = args->size, .chosen = "versions", .token = args->text + token,
@@ -235,19 +233,19 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     char detail_text[1u << 12u];
     VerbaLinea detail = {detail_text, sizeof(detail_text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "version-catalog-complete.key-of-section",
-                                     .out = &detail,
-                                     .names = (const char *const[]){"section"},
-                                     .values = (const char *const[]){section},
-                                     .sizes = (const unsigned long long[]){section_size},
-                                     .count = 1u});
+                                           .out = &detail,
+                                           .names = (const char *const[]){"section"},
+                                           .values = (const char *const[]){section},
+                                           .sizes = (const unsigned long long[]){section_size},
+                                           .count = 1u});
     const unsigned long long start = EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg,
                                                 .text = args->text, .at = args->at_u64, .of = complete_key_character);
     for (unsigned int one = 0u; one < count; one += 1u)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = args->text + start,
                    .token_size = args->at_u64 - start, .value = keys[one],
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = keys[one], .cap = POOL_BYTES}),
-                   .type = "field", .detail = detail_text, .detail_size = detail.at);
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = keys[one], .cap = POOL_BYTES}), .type = "field",
+                   .detail = detail_text, .detail_size = detail.at);
     }
 }
 

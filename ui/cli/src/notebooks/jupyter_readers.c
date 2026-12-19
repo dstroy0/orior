@@ -4,8 +4,8 @@
 // passed to the request that waits on it, or received by whoever started the kernel. Also the lines that its process
 // writes of itself
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
 
 typedef struct
 {
@@ -74,8 +74,7 @@ EMBED_INLINE void jupyter_recv(const JupyterReadersCtx *args)
             return;
         }
     }
-    EMBED_CALL(kernel->recv, KernelRecvCfg, .context = kernel->context, .message = args->message,
-               .size = args->size);
+    EMBED_CALL(kernel->recv, KernelRecvCfg, .context = kernel->context, .message = args->message, .size = args->size);
 }
 
 // A socket's messages read until it closes, each received; half the reader's capacity stores the frames read and half
@@ -92,9 +91,9 @@ static void jupyter_socket_read(void *context)
     PlatformPoolPass pass;
     for (;;)
     {
-        const unsigned int count = EMBED_CALL(zmtp_socket.receive, ZmtpSocketCfg, .socket = reader->socket,
-                                              .capacity = reader->capacity, .capacity_bytes = half,
-                                              .frames_out = frames, .max = KERNEL_FRAMES);
+        const unsigned int count =
+            EMBED_CALL(zmtp_socket.receive, ZmtpSocketCfg, .socket = reader->socket, .capacity = reader->capacity,
+                       .capacity_bytes = half, .frames_out = frames, .max = KERNEL_FRAMES);
         if ((count == 0u) || !platform_pool_pass_entered(&pass))
         {
             break;
@@ -102,8 +101,8 @@ static void jupyter_socket_read(void *context)
         VerbaLinea out = {(char *)reader->capacity + half, half, 0ULL};
         char parent[KERNEL_ID];
         parent[0] = '\0';
-        if (EMBED_CALL(jupyter_out_internal.kernel_message_write, JupyterOutCtx, .reader = reader,
-                       .frames = frames, .count = count, .out = &out, .parent_out = parent))
+        if (EMBED_CALL(jupyter_out_internal.kernel_message_write, JupyterOutCtx, .reader = reader, .frames = frames,
+                       .count = count, .out = &out, .parent_out = parent))
         {
             EMBED_CALL(jupyter_recv, JupyterReadersCtx, .reader = reader, .message = out.out, .size = out.at,
                        .parent = parent);
@@ -117,11 +116,10 @@ static void jupyter_socket_read(void *context)
 // it
 EMBED_INLINE void jupyter_line_recv(const JupyterReadersCtx *args)
 {
-    VerbaLinea out = {(char *)args->reader->capacity + KERNEL_LINE, args->reader->capacity_bytes - KERNEL_LINE,
-                      0ULL};
+    VerbaLinea out = {(char *)args->reader->capacity + KERNEL_LINE, args->reader->capacity_bytes - KERNEL_LINE, 0ULL};
     mmgr_line_put(&out, "{\"channel\":\"log\",\"msg_type\":\"log\",\"msg_id\":\"\",\"parent\":\"\",\"content\":");
-    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out,
-               .text_bytes = args->line, .length = args->size);
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = &out, .text_bytes = args->line,
+               .length = args->size);
     mmgr_line_ch(&out, '}');
     if (mmgr_line_ok(&out))
     {
@@ -145,8 +143,8 @@ static void jupyter_log_read(void *context)
     unsigned long long count = 1ULL;
     while ((count != 0ULL) && open)
     {
-        count = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                           .pipe_handle = reader->pipe, .piece = piece, .capacity = sizeof(piece));
+        count = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = reader->pipe,
+                           .piece = piece, .capacity = sizeof(piece));
         // a piece read takes a pass of the pool, and a pass refused ends the read
         open = (count == 0ULL) || platform_pool_pass_entered(&pass);
         if ((count == 0ULL) || !open)

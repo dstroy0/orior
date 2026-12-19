@@ -288,13 +288,13 @@ int cli_remote_symbols_declarations(const SymbolsQueryMaxCfg *args)
         if (whole)
         {
             args->each(&(EachFoundCfg){.context = args->context,
-                                          .name = name,
-                                          .name_length = name_length,
-                                          .type = type,
-                                          .path = path,
-                                          .text = text,
-                                          .text_length = text_length,
-                                          .line = line});
+                                       .name = name,
+                                       .name_length = name_length,
+                                       .type = type,
+                                       .path = path,
+                                       .text = text,
+                                       .text_length = text_length,
+                                       .line = line});
         }
     }
     g_platform_guard->buf_release(answer, g_remote_owner);
@@ -303,8 +303,7 @@ int cli_remote_symbols_declarations(const SymbolsQueryMaxCfg *args)
 
 int cli_remote_symbols_names(const SymbolsPathEachCfg *args)
 {
-    const unsigned long long path_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
     unsigned long long size = 0ULL;
     unsigned char *const answer = symbols_asked(SYMBOLS_NAMES, (const unsigned char *)args->path, path_bytes, &size);
     if (answer == NULL)
@@ -326,8 +325,7 @@ int cli_remote_symbols_names(const SymbolsPathEachCfg *args)
 int cli_remote_symbols_signature(const SymbolsPathTextSizeOutCfg *args)
 {
     const char *const state = (args->state != NULL) ? args->state : "";
-    const unsigned long long path_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
     const unsigned long long state_bytes = cellul.len(&(CatenaFinitaCfg){.src = state, .cap = NAME_MAX_LEN}) + 1ULL;
     const unsigned long long field_size = 8ULL + path_bytes + state_bytes + args->size;
     unsigned char *const field = g_platform_guard->temporary_buf_alloc(field_size, g_remote_owner);
@@ -472,10 +470,10 @@ static void symbols_far_job(const ServersJobCfg *args)
     {
         EMBED_CALL(symbols_root.tree_walk, SymbolsRootCfg, .root = root);
         mmgr_line_ch(&out, '\0');
-        const int reading = EMBED_CALL(
-            symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = (const char *)field + 4,
-            // a max is four bytes, which an unsigned int holds
-            .max = (unsigned int)remote_number_read(field, 4u), .each = symbols_far_found, .context = &out);
+        const int reading =
+            EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = (const char *)field + 4,
+                       // a max is four bytes, which an unsigned int holds
+                       .max = (unsigned int)remote_number_read(field, 4u), .each = symbols_far_found, .context = &out);
         message[SYMBOLS_HEAD] = reading ? 1u : 0u;
     }
     else if (job->kind == SYMBOLS_NAMES)
@@ -498,8 +496,7 @@ static void symbols_far_job(const ServersJobCfg *args)
                 : 1ULL;
         const unsigned long long text_at = 8ULL + path_bytes + state_bytes;
         // the store holds pointers, and so it lies in a cell of its own, aligned there, and goes into the message after
-        SignatureStore *const store =
-            g_platform_guard->temporary_buf_alloc(sizeof(SignatureStore), g_remote_owner);
+        SignatureStore *const store = g_platform_guard->temporary_buf_alloc(sizeof(SignatureStore), g_remote_owner);
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea ignored = {why, sizeof(why), 0ULL};
         const int found =

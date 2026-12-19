@@ -21,8 +21,7 @@ static HANDLE mmio_handle(unsigned long long device)
 
 unsigned long long mmio_open(void)
 {
-    const HANDLE device =
-        CreateFileA(MMIO_USER_PATH, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0u, NULL);
+    const HANDLE device = CreateFileA(MMIO_USER_PATH, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0u, NULL);
     // Explicit cast keeps the handle as the word that the caller holds
     return (device == INVALID_HANDLE_VALUE) ? MMIO_DEVICE_NONE : (unsigned long long)(uintptr_t)device;
 }

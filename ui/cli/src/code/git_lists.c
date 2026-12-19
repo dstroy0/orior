@@ -106,11 +106,10 @@ EMBED_INLINE void cli_records(const GitListsCtx *args)
                        .length = lengths[1], .value = &when))
         {
             const char *message_end = stop;
-            message_end =
-                message + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = message,
-                                     .at = (unsigned long long)(message_end - message), .set = TEXT_WHITE);
-            EMBED_CALL(args->each, IdWhenCreatedCfg, .context = args->context, .id = fields[0],
-                       .id_length = lengths[0], .when = when, .made = fields[2],
+            message_end = message + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = message,
+                                               .at = (unsigned long long)(message_end - message), .set = TEXT_WHITE);
+            EMBED_CALL(args->each, IdWhenCreatedCfg, .context = args->context, .id = fields[0], .id_length = lengths[0],
+                       .when = when, .made = fields[2],
                        .created_length = (unsigned long long)(message_end - fields[2]));
         }
         record = next;
@@ -301,20 +300,20 @@ int cli_git_text_at(const CliGitRootFileCfg *args)
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(machine_show, GitListsCtx, .folder = folder, .what = args->id, .displayed = displayed,
                     .out_verba_linea_pointer = args->out))
     {
         command_line_message_put(&(MessageCfg){.id = "git-lists.not",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file", "id"},
-                                         .values = (const char *const[]){args->file, args->id},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file", "id"},
+                                               .values = (const char *const[]){args->file, args->id},
+                                               .count = 2u});
         return 0;
     }
     return 1;
@@ -382,10 +381,10 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     char parent[NAME_MAX_LEN];
@@ -405,10 +404,10 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
     {
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     // the fields of what git wrote, the empty ones passed

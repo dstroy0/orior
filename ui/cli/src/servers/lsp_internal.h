@@ -5,12 +5,12 @@
 // errors
 #ifndef LSP_INTERNAL_H
 #define LSP_INTERNAL_H
-#include "../machine/overseer.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/toolchains/toolchains.h"
-#include "embed_dispatch_layout.h"
-#include "../../../../includes/servers/lsp.h"
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/servers/lsp.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../machine/overseer.h"
+#include "embed_dispatch_layout.h"
 
 // the places for servers' records, as many as the servers run at once
 #define CLI_LSP_PLACES 16u

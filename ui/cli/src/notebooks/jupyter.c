@@ -3,10 +3,10 @@
 // jupyter.c: a kernel started with a connection file of orior's, with its sockets connected while it starts and its
 // readers on threads of their own. The code references the kernel while it is in use, and lets it go with its last
 // reference
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../../../../includes/pool/pool.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/reply.h"
@@ -148,7 +148,7 @@ void jupyter_free(const JupyterErrMsgKernelFileCfg *args)
 
 // the bytes of one kernel's wire buffers
 #define JUPYTER_KERNEL_BYTES                                                                                           \
-    ((unsigned long long)KERNEL_CONTENT + (3ULL * KERNEL_REPLY_CAPACITY) + KERNEL_IOPUB_CAPACITY +         \
+    ((unsigned long long)KERNEL_CONTENT + (3ULL * KERNEL_REPLY_CAPACITY) + KERNEL_IOPUB_CAPACITY +                     \
      (2ULL * KERNEL_LINE * 8ULL))
 
 // a free kernel place taken, referenced once and made empty: the kernel, or NULL where every place is in use. The
@@ -244,8 +244,7 @@ static int jupyter_connected_while(const JupyterCtx *args)
         // The start hands its kernel to no caller before it returns, and no reader of the kernel writes ended. A
         // connect that sets it returns 0 and ends the chain of connects. Thus ended is 0 here
         if (!args->kernel->ended && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
-            EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &args->kernel->spawned,
-                       .code = &code))
+            EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &args->kernel->spawned, .code = &code))
         {
             args->kernel->ended = 1;
             args->kernel->code = code;
@@ -259,19 +258,19 @@ static int jupyter_connected_while(const JupyterCtx *args)
             EMBED_CALL(jupyter_status_write, JupyterCtx, .err_msg = &status_line, .code = code);
             (void)mmgr_line_finish(&status_line);
             command_line_message_put(&(MessageCfg){.id = "jupyter.kernel-exited-at-start",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"status"},
-                                             .values = (const char *const[]){status},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"status"},
+                                                   .values = (const char *const[]){status},
+                                                   .count = 1u});
             return 0;
         }
         if (clock_milliseconds() > args->until)
         {
             command_line_message_put(&(MessageCfg){.id = "jupyter.kernel-s-socket-did",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"type"},
-                                             .values = (const char *const[]){type},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"type"},
+                                                   .values = (const char *const[]){type},
+                                                   .count = 1u});
             mmgr_line_put_n(err_msg, why, refused.at);
             return 0;
         }
@@ -288,8 +287,7 @@ EMBED_INLINE void jupyter_replace(const JupyterCtx *args)
     const char *value = args->value;
     char *out = args->out;
     VerbaLinea line = {out, args->capacity, 0ULL};
-    EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = text, .name = name,
-               .value = value);
+    EMBED_CALL(text_out_name.append_fill, TextOutNameCfg, .out = &line, .text = text, .name = name, .value = value);
     mmgr_line_finish(&line);
 }
 
@@ -302,8 +300,10 @@ EMBED_INLINE void jupyter_program(const JupyterCtx *args)
     const char *const given = args->text;
     int python = cellul.starts(&(CatenaFinitaCfg){.src = given, .other = "python", .cap = sizeof("python")});
     // every byte after the name a digit or a point
-    python = python && (given[6u + cellul.span(&(CatenaFinitaCfg){
-                                       .src = &given[6u], .cap = POOL_BYTES, .other = "0123456789."})] == '\0');
+    python =
+        python &&
+        (given[6u + cellul.span(&(CatenaFinitaCfg){.src = &given[6u], .cap = POOL_BYTES, .other = "0123456789."})] ==
+         '\0');
     VerbaLinea line = {args->out, args->capacity, 0ULL};
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->folder, .cap = PATH_MAX_LEN - 1u});
     unsigned long long end = length;
@@ -376,10 +376,10 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
                                             .path = kernel->connection, .bytes = info, .size = line.at))
     {
         command_line_message_put(&(MessageCfg){.id = "jupyter.cannot-write",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"connection"},
-                                         .values = (const char *const[]){kernel->connection},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"connection"},
+                                               .values = (const char *const[]){kernel->connection},
+                                               .count = 1u});
         kernel->connection[0] = '\0';
         return 0;
     }
@@ -388,14 +388,14 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
     kernel->words.full = 0;
     for (unsigned int at = 0u; at < spec->argv_count; at += 1u)
     {
-        EMBED_CALL(jupyter_replace, JupyterCtx,
-                   .text = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
-                                      .at = spec->argv[at]),
-                   .name = "{connection_file}", .value = kernel->connection, .out = cell->named,
-                   .capacity = sizeof(cell->named));
+        EMBED_CALL(
+            jupyter_replace, JupyterCtx,
+            .text = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->argv[at]),
+            .name = "{connection_file}", .value = kernel->connection, .out = cell->named,
+            .capacity = sizeof(cell->named));
         EMBED_CALL(jupyter_replace, JupyterCtx, .text = cell->named, .name = "{resource_dir}",
-                   .value = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
-                                       .at = spec->folder),
+                   .value =
+                       EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->folder),
                    .out = cell->word, .capacity = sizeof(cell->word));
         if (at == 0u)
         {
@@ -415,14 +415,12 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < spec->env_count; at += 1u)
     {
-        kernel->settings[count] = (PlatformSetting){EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
-                                                               .spec = spec, .at = spec->env_name[at]),
-                                                    EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
-                                                               .spec = spec, .at = spec->env_value[at])};
+        kernel->settings[count] = (PlatformSetting){
+            EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->env_name[at]),
+            EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->env_value[at])};
         count += 1u;
     }
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = kernel->path,
-               .size = PATH_TEXT);
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = kernel->path, .size = PATH_TEXT);
     kernel->settings[count] = (PlatformSetting){"PATH", kernel->path};
     count += 1u;
     count = EMBED_CALL(jupyter_system.interrupt_setting, JupyterSystemCtx, .kernel = kernel, .count = count);
@@ -433,13 +431,13 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
         return 0;
     }
     kernel->readers[3] = (KernelReader){.channel = "log",
-                                           .pipe = kernel->spawned.out,
-                                           .capacity = kernel->out_capacity,
-                                           .capacity_bytes = (KERNEL_LINE * 8u)};
+                                        .pipe = kernel->spawned.out,
+                                        .capacity = kernel->out_capacity,
+                                        .capacity_bytes = (KERNEL_LINE * 8u)};
     kernel->readers[4] = (KernelReader){.channel = "log",
-                                           .pipe = kernel->spawned.err,
-                                           .capacity = kernel->err_capacity,
-                                           .capacity_bytes = (KERNEL_LINE * 8u)};
+                                        .pipe = kernel->spawned.err,
+                                        .capacity = kernel->err_capacity,
+                                        .capacity_bytes = (KERNEL_LINE * 8u)};
     EMBED_CALL(jupyter_at_internal.kernel_reader_start, JupyterAtCtx, .kernel = kernel, .at = 3u);
     EMBED_CALL(jupyter_at_internal.kernel_reader_start, JupyterAtCtx, .kernel = kernel, .at = 4u);
     return 1;
@@ -478,8 +476,8 @@ EMBED_INLINE int jupyter_ports_read(const JupyterCtx *args)
             {
                 const unsigned long long port =
                     EMBED_CALL(reply_at.whole, ReplyAtCfg, .reply = &file,
-                               .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &file,
-                                                .object = root, .key = s_keys[at]));
+                               .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &file, .object = root,
+                                                .key = s_keys[at]));
                 // a port is below 65536, which an unsigned int stores
                 args->ports_out[at] = ((port > 0ULL) && (port < 65536ULL)) ? (unsigned int)port : 0u;
                 read += (args->ports_out[at] > 0u) ? 1u : 0u;
@@ -521,19 +519,19 @@ EMBED_INLINE int jupyter_sockets_connect(const JupyterCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = kernel->session, .src = session, .bytes = 16u});
     kernel->session[16] = '\0';
     kernel->readers[0] = (KernelReader){.channel = "iopub",
-                                           .socket = &kernel->iopub,
-                                           .capacity = kernel->iopub_capacity,
-                                           .capacity_bytes = KERNEL_IOPUB_CAPACITY};
+                                        .socket = &kernel->iopub,
+                                        .capacity = kernel->iopub_capacity,
+                                        .capacity_bytes = KERNEL_IOPUB_CAPACITY};
     kernel->readers[1] = (KernelReader){.channel = "shell",
-                                           .socket = &kernel->shell,
-                                           .capacity = kernel->shell_capacity,
-                                           .capacity_bytes = KERNEL_REPLY_CAPACITY,
-                                           .replies = 1};
+                                        .socket = &kernel->shell,
+                                        .capacity = kernel->shell_capacity,
+                                        .capacity_bytes = KERNEL_REPLY_CAPACITY,
+                                        .replies = 1};
     kernel->readers[2] = (KernelReader){.channel = "control",
-                                           .socket = &kernel->control,
-                                           .capacity = kernel->control_capacity,
-                                           .capacity_bytes = KERNEL_REPLY_CAPACITY,
-                                           .replies = 1};
+                                        .socket = &kernel->control,
+                                        .capacity = kernel->control_capacity,
+                                        .capacity_bytes = KERNEL_REPLY_CAPACITY,
+                                        .replies = 1};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         EMBED_CALL(jupyter_at_internal.kernel_reader_start, JupyterAtCtx, .kernel = kernel, .at = at);
@@ -552,10 +550,10 @@ JupyterKernel *jupyter_start(const JupyterSpecCfg *args)
         const char *const install = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
                                                .spec = args->spec_read, .at = args->spec_read->install);
         command_line_message_put(&(MessageCfg){.id = "jupyter.ipykernel-missing",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"kernel", "command"},
-                                         .values = (const char *const[]){kernel, install},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"kernel", "command"},
+                                               .values = (const char *const[]){kernel, install},
+                                               .count = 2u});
         return NULL;
     }
     // the kernel binds ports that it chooses itself, each written 0 in its connection file. Then it writes the file

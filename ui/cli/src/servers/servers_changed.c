@@ -8,10 +8,10 @@
 // files again. With them go the files of the tree whose includes or imports name one of them as a word. Each such file
 // is of the same toolchain.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/text/text.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/text/text.h"
 
 // the toolchain of a file no server of the round serves
 #define CLI_SERVERS_CHANGED_NONE 0xffffffffu
@@ -69,8 +69,7 @@ typedef struct
 EMBED_INLINE unsigned int changed_tool_get(const ServersChangedCtx *args)
 {
     char id[NAME_MAX_LEN];
-    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->file,
-                    .id_out = id))
+    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->file, .id_out = id))
     {
         return CLI_SERVERS_CHANGED_NONE;
     }
@@ -90,8 +89,7 @@ EMBED_INLINE unsigned int changed_tool_get(const ServersChangedCtx *args)
                             .src = id,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}) + 1u});
     args->batch->tool[at][0] = '\0';
-    if (EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = id,
-                   .spec = &args->batch->spec))
+    if (EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = id, .spec = &args->batch->spec))
     {
         memor.cpy(&(MemoriaCfg){
             .dst = args->batch->tool[at],
@@ -150,11 +148,9 @@ EMBED_INLINE int changed_word(const ServersChangedCtx *args)
                                                     .size = length, .at = end, .length = &reserved)
                                        : 0u;
         const int bounded_before =
-            (start == 0ULL) ||
-            (!EMBED_CALL(text_table.alphanumeric, TextCfg, .character = before) && (before != '_'));
+            (start == 0ULL) || (!EMBED_CALL(text_table.alphanumeric, TextCfg, .character = before) && (before != '_'));
         const int bounded_after =
-            (end == length) ||
-            (!EMBED_CALL(text_table.alphanumeric, TextCfg, .character = after) && (after != '_'));
+            (end == length) || (!EMBED_CALL(text_table.alphanumeric, TextCfg, .character = after) && (after != '_'));
         if (bounded_before && bounded_after)
         {
             return 1;
@@ -171,8 +167,8 @@ int servers_line_names(const ServersSizeLengthCtx *args)
     unsigned int one = 0u;
     while (!starts && (one < 5u))
     {
-        starts = EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = args->line_text,
-                            .size = args->length, .prefix = s_starts[one]);
+        starts = EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = args->line_text, .size = args->length,
+                            .prefix = s_starts[one]);
         one += 1u;
     }
     return starts && EMBED_CALL(changed_word, ServersChangedCtx, .line = args->line_text, .length = args->length,
@@ -189,12 +185,11 @@ EMBED_INLINE int changed_text_names(const ServersChangedCtx *args)
     while (at < size)
     {
         unsigned long long end = at;
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
-                         .size = size, .set = "\n");
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end, .size = size,
+                         .set = "\n");
         const unsigned long long cut = ((end > at) && (text[end - 1ULL] == '\r')) ? end - 1ULL : end;
         const char *const line =
-            text + at +
-            EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = text + at, .size = cut - at);
+            text + at + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = text + at, .size = cut - at);
         const unsigned long long length = (unsigned long long)((text + cut) - line);
         for (unsigned int file = 0u; file < args->count; file += 1u)
         {
@@ -254,8 +249,7 @@ static void changed_removed_find(const EachKeyedEntryCfg *args)
     key[key_bytes] = '\0';
     uri[uri_bytes] = '\0';
     char path[PATH_MAX_LEN];
-    if (EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri, .length = uri_bytes,
-                   .path_out = path) &&
+    if (EMBED_CALL(lsp_length_uri.path_get, LspLengthUriCfg, .uri = uri, .length = uri_bytes, .path_out = path) &&
         !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path) &&
         !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = path))
     {
@@ -265,8 +259,7 @@ static void changed_removed_find(const EachKeyedEntryCfg *args)
                    .length = uri_bytes);
         mmgr_line_put(events->events, ",\"type\":3}");
         events->written = 1;
-        EMBED_CALL(keyed_key_adjacent.remove, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_published,
-                   .key = key);
+        EMBED_CALL(keyed_key_adjacent.remove, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_published, .key = key);
     }
 }
 
@@ -334,8 +327,8 @@ EMBED_INLINE void changed_removed_emit(const ServersChangedCtx *args)
     }
     char displayed[PATH_MAX_LEN];
     VerbaLinea where = {displayed, sizeof(displayed), 0ULL};
-    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->sink->tree,
-               .path = path, .out = &where);
+    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->sink->tree, .path = path,
+               .out = &where);
     if (mmgr_line_finish(&where) != 0ULL)
     {
         EMBED_CALL(args->sink->diagnostics, ServerDiagnosticsCfg, .context = args->sink->context, .path = displayed,
@@ -362,8 +355,7 @@ static void changed_events_job(void *context)
     // Explicit cast reads the context as the events gathered
     ChangedEvents *const changed = (ChangedEvents *)context;
     // a change's URI is at max a path's, written with every byte escaped; a URI gone is one stored beside its key
-    const unsigned long long stored =
-        EMBED_CALL(keyed_table.listed_size, KeyedCfg, .keyed = &g_servers_published);
+    const unsigned long long stored = EMBED_CALL(keyed_table.listed_size, KeyedCfg, .keyed = &g_servers_published);
     const unsigned long long removed_capacity = stored + 1ULL;
     const unsigned long long capacity =
         (((unsigned long long)changed->args->count + g_servers_published.entries) * 32ULL) +
@@ -387,8 +379,8 @@ static void changed_events_job(void *context)
         mmgr_line_put(&changed->line, ",\"type\":2}");
         changed->events.written = 1;
     }
-    EMBED_CALL(keyed_each_table.each, KeyedEachCfg, .keyed = &g_servers_published,
-               .each = changed_removed_find, .context = &changed->events);
+    EMBED_CALL(keyed_each_table.each, KeyedEachCfg, .keyed = &g_servers_published, .each = changed_removed_find,
+               .context = &changed->events);
     mmgr_line_put(&changed->line, "]}");
 }
 
@@ -436,8 +428,8 @@ EMBED_INLINE int changed_alloc(const ServersChangedCtx *args)
 {
     const char *root = args->root;
     unsigned long long size = 0ULL;
-    args->batch->tree_paths = EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx,
-                                         .root = root, .size_pointer = &size);
+    args->batch->tree_paths = EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = root,
+                                         .size_pointer = &size);
     for (unsigned long long at = 0ULL; (args->batch->tree_paths != NULL) && (at < size); at += 1ULL)
     {
         args->batch->trees += (args->batch->tree_paths[at] == '\0') ? 1u : 0u;
@@ -450,11 +442,10 @@ EMBED_INLINE int changed_alloc(const ServersChangedCtx *args)
         (args->batch->tree != NULL)
             ? g_platform_guard->temporary_buf_alloc((positions + args->count) * sizeof(char *), g_servers_owner)
             : NULL;
-    args->batch->file_tool =
-        (args->batch->again != NULL)
-            ? g_platform_guard->temporary_buf_alloc(((unsigned long long)args->count + 1ULL) * sizeof(unsigned int),
-                                                    g_servers_owner)
-            : NULL;
+    args->batch->file_tool = (args->batch->again != NULL)
+                                 ? g_platform_guard->temporary_buf_alloc(
+                                       ((unsigned long long)args->count + 1ULL) * sizeof(unsigned int), g_servers_owner)
+                                 : NULL;
     if (args->batch->file_tool == NULL)
     {
         return 0;

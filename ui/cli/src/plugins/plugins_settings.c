@@ -4,12 +4,12 @@
 // reader of a plugin gets the kept tree, and a dotted key reaches a setting. A change of a setting changes the kept
 // tree in place (plugins.h)
 #include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "../../../../includes/plugins/plugins.h"
 
 // One plugin as the table keeps it. The record holds the plugin's id, whether it is the reader's, and its folder. It
 // holds the place of its text among the plugins that come with orior, or the cell of the reader's text. It also holds
@@ -120,15 +120,13 @@ static void plugins_entry_add(const EachPluginCfg *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->plugin->text, .size = args->plugin->size, .nodes_more = 0u, .text_more = 0ULL,
-                   .err_msg = &err_msg, .owner = g_plugins_owner);
-    if ((root != JSON_NONE) &&
-        EMBED_CALL(json_tree_stored.json_stored, JsonTreeStoredCfg, .json_read = &json,
-                   .stored = &retained->tree, .owner = g_plugins_owner))
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int root = EMBED_CALL(
+        json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->plugin->text,
+        .size = args->plugin->size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_plugins_owner);
+    if ((root != JSON_NONE) && EMBED_CALL(json_tree_stored.json_stored, JsonTreeStoredCfg, .json_read = &json,
+                                          .stored = &retained->tree, .owner = g_plugins_owner))
     {
         retained->root = root;
     }
@@ -267,8 +265,8 @@ EMBED_INLINE int plugins_entry_copy(const PluginsSettingsCtx *args)
     {
         return 0;
     }
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = args->json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if ((retained->tree.cell != NULL) && !EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg,
                                                      .stored_read = &retained->tree, .json = args->json))
     {
@@ -309,16 +307,15 @@ EMBED_INLINE int plugins_entry_pass(const PluginsSettingsCtx *args)
         return 0;
     }
     const char *const body =
-        retained.user
-            ? text
-            : ((retained.bundled < g_bundled_count) ? (const char *)g_bundled[retained.bundled].text : "");
+        retained.user ? text
+                      : ((retained.bundled < g_bundled_count) ? (const char *)g_bundled[retained.bundled].text : "");
     const Plugin plugin = {retained.id,
-                              retained.user ? "user" : "bundled",
-                              retained.user ? retained.folder : NULL,
-                              body,
-                              retained.size,
-                              (retained.tree.cell != NULL) ? &json : NULL,
-                              retained.root};
+                           retained.user ? "user" : "bundled",
+                           retained.user ? retained.folder : NULL,
+                           body,
+                           retained.size,
+                           (retained.tree.cell != NULL) ? &json : NULL,
+                           retained.root};
     args->each(&(EachPluginCfg){.context = args->context, .plugin = &plugin});
     if (retained.tree.cell != NULL)
     {
@@ -404,8 +401,7 @@ unsigned int plugins_setting(const PluginsSettingCfg *args)
         if (json->node[node].type == CFG_JSON_OBJECT)
         {
             // the longest member name the key starts with: a name can carry dots
-            for (unsigned int member = json->node[node].first; member != JSON_NONE;
-                 member = json->node[member].next)
+            for (unsigned int member = json->node[node].first; member != JSON_NONE; member = json->node[member].next)
             {
                 const unsigned long long length = plugins_key_fits(key, json->text + json->node[member].key);
                 if (length > taken)
@@ -474,23 +470,21 @@ EMBED_INLINE int plugins_setting_put(const PluginsSettingSetCfg *args, PluginsSe
     Json to;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &to, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    int put = EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &to,
-                         .nodes_max = from.nodes + 2u, .text_max = from.used + value_length + name_length + 2ULL,
-                         .owner = g_plugins_owner);
-    const unsigned int root = put ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg,
-                                               .node = retained.root, .to = &to, .from = &from)
+    int put =
+        EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &to, .nodes_max = from.nodes + 2u,
+                   .text_max = from.used + value_length + name_length + 2ULL, .owner = g_plugins_owner);
+    const unsigned int root = put ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .node = retained.root,
+                                               .to = &to, .from = &from)
                                   : JSON_NONE;
     g_platform_guard->buf_release(from.node, retained.tree.owner);
-    const unsigned int object = (root != JSON_NONE)
-                                    ? EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = &to,
-                                                 .node = root, .key = args->object)
-                                    : JSON_NONE;
+    const unsigned int object = (root != JSON_NONE) ? EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg,
+                                                                 .json = &to, .node = root, .key = args->object)
+                                                    : JSON_NONE;
     put = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &to, .node = object,
                      .type = CFG_JSON_OBJECT);
-    const unsigned int value =
-        put ? EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = &to,
-                         .text = args->value, .length = value_length)
-            : JSON_NONE;
+    const unsigned int value = put ? EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                                .json = &to, .text = args->value, .length = value_length)
+                                   : JSON_NONE;
     put = (value != JSON_NONE);
     // the old tree stays until the passes that may read it drain, and the store takes a tree of its own
     JsonStored old_tree = retained.tree;

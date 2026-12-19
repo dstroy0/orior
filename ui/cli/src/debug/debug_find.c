@@ -3,11 +3,11 @@
 // debug_find.c: the adapter that debugs a language, from the first toolchain found of those that have one for it. Also
 // a program built for debugging, into build/debug/. The CMake or Meson build that makes it builds it, or the `builds`
 // of the toolchain of its language
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/executables/executables.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "debug_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -55,15 +55,14 @@ EMBED_INLINE int find_contains(const DebugFindCtx *args)
 {
     const Json *json = args->json;
     unsigned int array = args->array;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = array, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = array, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const char *const one =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = array, .index = at),
-                       .length_pointer = NULL);
+        const char *const one = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                              .json_read = json, .array = array, .index = at),
+                                           .length_pointer = NULL);
         if ((one != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->text, .cap = POOL_BYTES})))
         {
             return 1;
@@ -81,8 +80,8 @@ EMBED_INLINE void find_names_join(const DebugFindCtx *args)
         mmgr_line_put(args->out, (at > 0u) ? command_line_message("list.or") : "");
         mmgr_line_put(args->out,
                       EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
-                                 .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                    .json_read = json, .object = args->named[at], .name = "name"),
+                                 .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                    .object = args->named[at], .name = "name"),
                                  .fallback = ""));
     }
 }
@@ -96,8 +95,8 @@ EMBED_INLINE void find_ahead_first(const DebugFindCtx *args)
     {
         if (!cellul.eq(&(CatenaFinitaCfg){
                 .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
-                                  .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                     .json_read = json, .object = args->named_out[at], .name = "id"),
+                                  .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                     .object = args->named_out[at], .name = "id"),
                                   .fallback = ""),
                 .other = args->ahead,
                 .cap = POOL_BYTES}))
@@ -131,10 +130,9 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
     const unsigned int manifest = EMBED_CALL(toolchains_json_nodes_more.manifest, ToolchainsJsonNodesMoreCfg,
                                              .json_out = &manifest_json, .nodes_more = 0u, .text_more = 0ULL);
     const char *const system = toolchains_system();
-    for (unsigned int at = 0u;
-         (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &manifest_json,
-                     .array = manifest, .index = at) != JSON_NONE) &&
-         (count < CLI_DEBUG_NAMED);
+    for (unsigned int at = 0u; (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                           .json_read = &manifest_json, .array = manifest, .index = at) != JSON_NONE) &&
+                               (count < CLI_DEBUG_NAMED);
          at += 1u)
     {
         const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
@@ -147,11 +145,11 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
             (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &manifest_json,
                         .array = systems, .index = 0u) == JSON_NONE) ||
             EMBED_CALL(find_contains, DebugFindCtx, .json = &manifest_json, .array = systems, .text = system);
-        if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &manifest_json,
-                       .node = debugger, .type = CFG_JSON_OBJECT) &&
+        if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &manifest_json, .node = debugger,
+                       .type = CFG_JSON_OBJECT) &&
             EMBED_CALL(find_contains, DebugFindCtx, .json = &manifest_json,
-                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = &manifest_json, .object = debugger, .name = "languages"),
+                       .array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &manifest_json,
+                                           .object = debugger, .name = "languages"),
                        .text = args->language) &&
             on_system)
         {
@@ -164,10 +162,10 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
     {
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
         command_line_message_put(&(MessageCfg){.id = "debug-find.impero-no-debugger",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"language"},
-                                         .values = (const char *const[]){args->language},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"language"},
+                                               .values = (const char *const[]){args->language},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(find_ahead_first, DebugFindCtx, .json = &manifest_json, .named_out = named, .words = specs,
@@ -181,30 +179,29 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
                    .found = &found_tool);
         const char *const names[1] = {
             EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = &manifest_json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = &manifest_json, .object = specs[at], .name = "program"),
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &manifest_json,
+                                          .object = specs[at], .name = "program"),
                        .fallback = "")};
         // A toolchain's name and id each go into a place of NAME_MAX_LEN. A name or id cut short would name another
         // toolchain, and so such a toolchain is no candidate
         const char *const tool_name =
             EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = &manifest_json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = &manifest_json, .object = named[at], .name = "name"),
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &manifest_json,
+                                          .object = named[at], .name = "name"),
                        .fallback = "");
         const char *const tool_id =
             EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = &manifest_json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = &manifest_json, .object = named[at], .name = "id"),
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &manifest_json,
+                                          .object = named[at], .name = "id"),
                        .fallback = "");
-        const int fits =
-            (cellul.len(&(CatenaFinitaCfg){.src = tool_name, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN) &&
-            (cellul.len(&(CatenaFinitaCfg){.src = tool_id, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN);
+        const int fits = (cellul.len(&(CatenaFinitaCfg){.src = tool_name, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN) &&
+                         (cellul.len(&(CatenaFinitaCfg){.src = tool_id, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN);
         if (fits && (found_tool.folder[0] != '\0') &&
             EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found_tool.folder, .names = names,
                        .count = 1u, .path = args->program))
         {
-            *spec = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = json,
-                               .from = &manifest_json, .node = specs[at]);
+            *spec = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = json, .from = &manifest_json,
+                               .node = specs[at]);
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool, .src = tool_name, .cap = NAME_MAX_LEN});
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool_id, .src = tool_id, .cap = NAME_MAX_LEN});
             EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
@@ -218,10 +215,10 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
     (void)mmgr_line_finish(&tools_line);
     EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
     command_line_message_put(&(MessageCfg){.id = "toolchains.debugger-not-found",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"tools"},
-                                     .values = (const char *const[]){tools},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"tools"},
+                                           .values = (const char *const[]){tools},
+                                           .count = 1u});
     return 0;
 }
 
@@ -246,8 +243,8 @@ EMBED_INLINE void find_tail(const DebugFindCtx *args)
             unsigned long long at = start;
             while (blank && (at < end))
             {
-                blank = (cellul.chr(&(CatenaFinitaCfg){.src = " \t\f\v\r", .cap = POOL_BYTES, .byte = text[at]}) !=
-                         NULL);
+                blank =
+                    (cellul.chr(&(CatenaFinitaCfg){.src = " \t\f\v\r", .cap = POOL_BYTES, .byte = text[at]}) != NULL);
                 at += 1ULL;
             }
         }
@@ -276,8 +273,8 @@ EMBED_INLINE void find_tail(const DebugFindCtx *args)
 int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
 {
     char tool[PATH_MAX_LEN];
-    if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = args->made->tool,
-                    .name = args->made->tool, .path = tool, .err_msg = args->err_msg))
+    if (!EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = args->made->tool, .name = args->made->tool,
+                    .path = tool, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -303,13 +300,13 @@ int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
     if (run_result->code != 0LL)
     {
         // what the build wrote to its output, then to its errors, as one text, a cell of their size
-        char *const both = g_platform_guard->temporary_buf_alloc(run_result->out_size + run_result->err_size + 1ULL,
-                                                                 g_debug_owner);
+        char *const both =
+            g_platform_guard->temporary_buf_alloc(run_result->out_size + run_result->err_size + 1ULL, g_debug_owner);
         command_line_message_put(&(MessageCfg){.id = "debug-find.build-failed",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"target"},
-                                         .values = (const char *const[]){args->made->target},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"target"},
+                                               .values = (const char *const[]){args->made->target},
+                                               .count = 1u});
         if (both != NULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = both, .src = run_result->out, .bytes = run_result->out_size});
@@ -369,15 +366,15 @@ EMBED_INLINE int find_build_words(const DebugFindCtx *args)
     {
         folder[0] = '\0';
     }
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = args->words_node, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = args->words_node, .index = at) != JSON_NONE;
          at += 1u)
     {
         unsigned long long length = 0ULL;
         const char *const word_text =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = args->words_node, .index = at),
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = args->words_node, .index = at),
                        .length_pointer = &length);
         const char *const text = (word_text != NULL) ? word_text : "";
         if (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = "{path}", .cap = POOL_BYTES}))
@@ -403,19 +400,19 @@ EMBED_INLINE int find_build_words(const DebugFindCtx *args)
             mmgr_line_put_n(&name_line, text + 1, length - 2ULL);
             mmgr_line_finish(&name_line);
             const char *const names[1] = {name};
-            if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names,
-                            .count = 1u, .path = found))
+            if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
+                            .path = found))
             {
                 const char *const toolchain =
                     EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
-                               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                  .json_read = json, .object = args->named_value, .name = "name"),
+                               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                  .object = args->named_value, .name = "name"),
                                .fallback = "");
                 command_line_message_put(&(MessageCfg){.id = "toolchains.program-not-in-folder",
-                                                 .out = args->err_msg,
-                                                 .names = (const char *const[]){"toolchain", "program", "folder"},
-                                                 .values = (const char *const[]){toolchain, name, folder},
-                                                 .count = 3u});
+                                                       .out = args->err_msg,
+                                                       .names = (const char *const[]){"toolchain", "program", "folder"},
+                                                       .values = (const char *const[]){toolchain, name, folder},
+                                                       .count = 3u});
                 return 0;
             }
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
@@ -446,10 +443,9 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     mmgr_line_ch(&key, '.');
     mmgr_line_put(&key, extension);
     mmgr_line_finish(&key);
-    memor.cpy(
-        &(MemoriaCfg){.dst = keys[1],
-                      .src = args->language,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->language, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = keys[1],
+                            .src = args->language,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->language, .cap = POOL_BYTES}) + 1u});
     unsigned int named[CLI_DEBUG_NAMED];
     unsigned int words_of[CLI_DEBUG_NAMED];
     unsigned int count = 0u;
@@ -468,8 +464,8 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
                                                  .json_read = &json, .array = manifest, .index = at);
             const unsigned int words =
                 EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                           .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = &json, .object = tool, .name = "builds"),
+                           .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                .object = tool, .name = "builds"),
                            .name = keys[one]);
             if (words != JSON_NONE)
             {
@@ -516,10 +512,10 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
         (void)mmgr_line_finish(&tools_line);
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
         command_line_message_put(&(MessageCfg){.id = "toolchains.compiler-not-found",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"tools"},
-                                         .values = (const char *const[]){tools},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"tools"},
+                                               .values = (const char *const[]){tools},
+                                               .count = 1u});
         return 0;
     }
     char out_folder[PATH_MAX_LEN];
@@ -574,15 +570,14 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
         return 0;
     }
     char run_path[PATH_TEXT];
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = run_path,
-               .size = sizeof(run_path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = run_path, .size = sizeof(run_path));
     const PlatformSetting settings[1] = {{"PATH", run_path}};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_buf = {why, sizeof(why), 0ULL};
     RunResult *const run_result = run_result_alloc();
     const int run_result_well =
-        EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = build_words->word_text,
-                   .folder = args->root, .settings = settings, .count = 1u, .input = NULL, .length = 0ULL,
+        EMBED_CALL(words_internal.run_result_within, WordsCtx, .words = build_words->word_text, .folder = args->root,
+                   .settings = settings, .count = 1u, .input = NULL, .length = 0ULL,
                    .milliseconds_u64 = CLI_DEBUG_BUILDING, .run_result = run_result, .err_msg = &err_buf);
     if (!run_result_well)
     {

@@ -4,12 +4,12 @@
 // before it by Node's documented steps. The call writes node's copy in pieces from its mapping, and never reads node
 // whole
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/executables/executables.h"
-#include "../../../../includes/sea/sea.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/executables/executables.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/sea/sea.h"
+#include "../../../../includes/text/text.h"
 
 // the max bytes of a script read, and the max modules outside Node reported
 #define CLI_SEA_SCRIPT (1u << 22u)
@@ -41,8 +41,8 @@ EMBED_INLINE void cli_print(const SeaBuildCtx *args)
 EMBED_INLINE void cli_with_extension(const SeaBuildCtx *args)
 {
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
-    const unsigned long long name_at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                                  .text = args->path, .at = whole, .set = "/\\");
+    const unsigned long long name_at =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path, .at = whole, .set = "/\\");
     // a dot counts past the name's first character, so that a name that starts with a dot has no extension for it
     const unsigned long long past_first = (name_at < whole) ? (name_at + 1ULL) : whole;
     const unsigned long long dot_end =
@@ -67,8 +67,7 @@ EMBED_INLINE void cli_slash(const SeaBuildCtx *args)
     char quoted[PATH_MAX_LEN * 2u];
     VerbaLinea json = {quoted, sizeof(quoted), 0ULL};
     mmgr_line_ch(&json, '"');
-    EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = &json, .text = slashed, .set = "\"\\",
-               .mark = '\\');
+    EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = &json, .text = slashed, .set = "\"\\", .mark = '\\');
     mmgr_line_ch(&json, '"');
     mmgr_line_finish(&json);
     mmgr_line_put(args->line, quoted);
@@ -115,8 +114,7 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
                                .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = POOL_BYTES}), .set = "\n");
             const unsigned long long length =
                 (unsigned long long)(stop - text) - (((stop > text) && (stop[-1] == '\r')) ? 1ULL : 0ULL);
-            EMBED_CALL(args->sink.print, EachLineSizeCfg, .context = args->sink.context, .line = text,
-                       .size = length);
+            EMBED_CALL(args->sink.print, EachLineSizeCfg, .context = args->sink.context, .line = text, .size = length);
             text = (stop[0] != '\0') ? (stop + 1) : stop;
         }
     }
@@ -125,13 +123,14 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
     if (code != 0LL)
     {
         // the build runs node with two words each time. Thus a request is always there
-        command_line_message_put(&(MessageCfg){.id = "sea-build.node-ended-exit-code",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"request"},
-                                         .values = (const char *const[]){(count != 0u) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                                                                             ? args->request[0]
-                                                                             : ""},
-                                         .count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "sea-build.node-ended-exit-code",
+                          .out = err_msg,
+                          .names = (const char *const[]){"request"},
+                          .values = (const char *const[]){(count != 0u) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                                                              ? args->request[0]
+                                                              : ""},
+                          .count = 1u});
         if (code < 0LL)
         {
             mmgr_line_put(err_msg, command_line_message("sea-build.message"));
@@ -147,10 +146,10 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
 EMBED_INLINE int cli_fail(const SeaBuildCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = args->how,
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){args->path},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = (const char *const[]){args->path},
+                                           .count = 1u});
     return 0;
 }
 
@@ -199,10 +198,10 @@ static int cli_sea_build_with(const SeaNodeCfg *args, CliSeaBuildCell *cell)
         }
         (void)mmgr_line_finish(&modules_line);
         command_line_message_put(&(MessageCfg){.id = "sea-build.modules-not-bundled",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"main", "modules"},
-                                         .values = (const char *const[]){args->main, modules},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"main", "modules"},
+                                               .values = (const char *const[]){args->main, modules},
+                                               .count = 2u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->made,
@@ -255,8 +254,8 @@ static int cli_sea_build_with(const SeaNodeCfg *args, CliSeaBuildCell *cell)
             .number_count = 2u});
         return 0;
     }
-    if (!builds_itself && !EMBED_CALL(sea_system.older_node, SeaSystemCfg, .major = major, .minor = minor,
-                                      .err_msg = args->err_msg))
+    if (!builds_itself &&
+        !EMBED_CALL(sea_system.older_node, SeaSystemCfg, .major = major, .minor = minor, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -301,10 +300,10 @@ static int cli_sea_build_with(const SeaNodeCfg *args, CliSeaBuildCell *cell)
     char print_line[PATH_MAX_LEN * 2u];
     VerbaLinea copy = {print_line, sizeof(print_line), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "sea-build.copying",
-                                     .out = &copy,
-                                     .names = (const char *const[]){"from", "to"},
-                                     .values = (const char *const[]){args->node, args->made},
-                                     .count = 2u});
+                                           .out = &copy,
+                                           .names = (const char *const[]){"from", "to"},
+                                           .values = (const char *const[]){args->node, args->made},
+                                           .count = 2u});
     mmgr_line_finish(&copy);
     EMBED_CALL(cli_print, SeaBuildCtx, .sink = args->sink, .text = print_line);
     unsigned long long size = 0ULL;

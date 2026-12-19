@@ -3,8 +3,8 @@
 // requests_answer.c: an answer written as serde writes it, with the sent request. Its body goes as text, read as Rust's
 // from_utf8_lossy reads it, or as base64 where it is not text. The call cuts it where it is longer than the room that
 // the writer has
-#include "../text/base64.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../text/base64.h"
 #include "requests_internal.h"
 
 typedef struct
@@ -94,8 +94,7 @@ EMBED_INLINE void answer_sent_headers(const RequestsAnswerCtx *args)
         mmgr_line_ch(out, ',');
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                    .text = args->sent->header_value[at],
-                   .length =
-                       cellul.len(&(CatenaFinitaCfg){.src = args->sent->header_value[at], .cap = POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->header_value[at], .cap = POOL_BYTES}));
         mmgr_line_ch(out, ']');
     }
     mmgr_line_ch(out, ']');
@@ -141,22 +140,19 @@ void cli_requests_answer_write(const CliRequestsOutCtx *args)
     mmgr_line_put(args->out, "{\"at\":");
     mmgr_line_decimal(args->out, args->answer->at, 1u);
     mmgr_line_put(args->out, ",\"sent\":{\"method\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = args->sent->method,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->sent->method,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->method, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"url\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = args->sent->url,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->sent->url,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->sent->url, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"headers\":");
     EMBED_CALL(answer_sent_headers, RequestsAnswerCtx, .sent = args->sent, .out = args->out);
     mmgr_line_put(args->out, ",\"body\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = args->sent->body, .length = args->sent->body_size);
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->sent->body,
+               .length = args->sent->body_size);
     mmgr_line_put(args->out, args->sent->redirect ? ",\"redirect\":true}" : ",\"redirect\":false}");
     mmgr_line_put(args->out, ",\"url\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = args->answer->url,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->answer->url,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->answer->url, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"status\":");
     mmgr_line_decimal(args->out, args->answer->status, 1u);
@@ -185,8 +181,7 @@ void cli_requests_answer_write(const CliRequestsOutCtx *args)
         mmgr_line_ch(args->out, ',');
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
                    .text = args->answer->redirect_url[at],
-                   .length =
-                       cellul.len(&(CatenaFinitaCfg){.src = args->answer->redirect_url[at], .cap = POOL_BYTES}));
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->answer->redirect_url[at], .cap = POOL_BYTES}));
         mmgr_line_ch(args->out, ']');
     }
     mmgr_line_put(args->out, "],\"failed\":");

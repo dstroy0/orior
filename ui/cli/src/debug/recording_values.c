@@ -26,30 +26,28 @@ EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
                    EMBED_CALL(cli_recording_index_internal.step, CliRecordingIndexCtx, .index = args->step).record,
                .record = &record, .json = &tree);
     const Json *const json = &tree;
-    const unsigned int changed = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = record, .index = 3u);
+    const unsigned int changed = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = record, .index = 3u);
     for (unsigned int member = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                           .node = changed, .type = CFG_JSON_OBJECT)
                                    ? json->node[changed].first
                                    : JSON_NONE;
          member != JSON_NONE; member = json->node[member].next)
     {
-        EMBED_CALL(args->each, EachNameValueCfg, .context = args->context,
-                   .name = json->text + json->node[member].key,
-                   .value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                       .json_read = json, .node = member, .length_pointer = NULL));
+        EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = json->text + json->node[member].key,
+                   .value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                       .node = member, .length_pointer = NULL));
     }
-    const unsigned int deleted = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = record, .index = 4u);
-    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = deleted, .index = index) != JSON_NONE;
+    const unsigned int deleted = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = record, .index = 4u);
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = deleted, .index = index) != JSON_NONE;
          index += 1u)
     {
-        const char *const name =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = deleted, .index = index),
-                       .length_pointer = NULL);
+        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                               .json_read = json, .array = deleted, .index = index),
+                                            .length_pointer = NULL);
         if (name != NULL)
         {
             EMBED_CALL(args->each, EachNameValueCfg, .context = args->context, .name = name, .value = NULL);
@@ -76,8 +74,7 @@ static void read_value_append(const EachNameValueCfg *args)
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < recorded->count; at += 1u)
     {
-        if (!cellul.eq(
-                &(CatenaFinitaCfg){.src = recorded->values[at].name, .other = args->name, .cap = POOL_BYTES}))
+        if (!cellul.eq(&(CatenaFinitaCfg){.src = recorded->values[at].name, .other = args->name, .cap = POOL_BYTES}))
         {
             recorded->values[count] = recorded->values[at];
             count += 1u;
@@ -178,8 +175,7 @@ typedef struct
 static void read_on_find(const EachNameValueCfg *args)
 {
     CliRecordedNeedle *const needle = (CliRecordedNeedle *)args->context;
-    if (!needle->found &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = needle->name, .cap = POOL_BYTES})))
+    if (!needle->found && (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = needle->name, .cap = POOL_BYTES})))
     {
         needle->found = 1;
         needle->has = (args->value != NULL);

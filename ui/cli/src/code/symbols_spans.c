@@ -8,10 +8,10 @@
 //
 // After the region comes the region with its head, the statement before its opening bracket. Last comes the whole text.
 // The call passes a span only where it holds the one before it and is more than it
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/edits.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/code/symbols.h"
 #include "symbols_internal.h"
 
 // The spans that the call passes: the leaves, the text's size, where the last one passed is, and to whom
@@ -80,8 +80,7 @@ EMBED_INLINE SymbolPosition spans_position(const SymbolsSpansCtx *args)
     const char *const text = args->spans_read->read->text;
     unsigned int line = args->spans_read->read->leaf[args->leaf].line;
     unsigned long long start = args->spans_read->read->leaf[args->leaf].from;
-    start =
-        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = start, .set = "\n");
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = start, .set = "\n");
     for (unsigned long long at = args->spans_read->read->leaf[args->leaf].from; at < args->byte; at += 1ULL)
     {
         if (text[at] == '\n')
@@ -91,8 +90,8 @@ EMBED_INLINE SymbolPosition spans_position(const SymbolsSpansCtx *args)
         }
     }
     // a line's units are below 2^32
-    return (SymbolPosition){line, (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg,
-                                                              .text = text + start, .size = args->byte - start)};
+    return (SymbolPosition){line, (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text + start,
+                                                           .size = args->byte - start)};
 }
 
 // the bytes `from` to `to` passed as a span, the leaves `first` and `last` on their lines, where they hold the last
@@ -401,9 +400,8 @@ int symbols_spans(const SymbolsPathTextSizeContextErrMsgFromSymbolPositionCfg *a
             EMBED_CALL(spans_pair_dispatch, SymbolsSpansCtx, .spans = &spans, .open = open, .close = close);
             if (region)
             {
-                const unsigned int head =
-                    EMBED_CALL(spans_statement_first, SymbolsSpansCtx, .read = &read,
-                               .first = (outer != JSON_NONE) ? (outer + 1u) : 0u, .leaf = open);
+                const unsigned int head = EMBED_CALL(spans_statement_first, SymbolsSpansCtx, .read = &read,
+                                                     .first = (outer != JSON_NONE) ? (outer + 1u) : 0u, .leaf = open);
                 EMBED_CALL(spans_leaves_dispatch, SymbolsSpansCtx, .spans = &spans, .first = head,
                            .end = (close < read.count) ? (close + 1u) : read.count);
             }

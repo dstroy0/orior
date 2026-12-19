@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_jupyter.c: the reader's Jupyter data on macOS, under ~/Library
-#include "../../../system_calls/system_calls.h"
-#include "../../../system_calls/query_calls.h"
 #include "../../../jupyter/jupyter_calls.h"
+#include "../../../system_calls/query_calls.h"
+#include "../../../system_calls/system_calls.h"
 
 #if defined(__APPLE__)
 
@@ -17,7 +17,7 @@ unsigned int jupyter_reader_folders(const JupyterSystemCtx *args)
         return args->count;
     }
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "Library", .joined = under);
-    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
-                      .count = args->count, .folder = under, .name = "Jupyter");
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders, .count = args->count,
+                      .folder = under, .name = "Jupyter");
 }
 #endif

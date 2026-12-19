@@ -8,9 +8,9 @@
 // The roles that its grammar's tokens name give a name, a bracket, a region's bracket and a statement's end. The text
 // of the bracket that closes an open bracket in its branch closes it in the slice.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 
@@ -634,8 +634,8 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
 {
     CliEffect *effect = args->effect;
     const unsigned long long name_bytes = CLI_EFFECT_LIST_MAX * sizeof(CliSliceName);
-    char *const lists = g_platform_guard->temporary_buf_alloc(name_bytes + (CLI_EFFECT_LIST_MAX * sizeof(CliSlicePart)),
-                                                              g_code_owner);
+    char *const lists =
+        g_platform_guard->temporary_buf_alloc(name_bytes + (CLI_EFFECT_LIST_MAX * sizeof(CliSlicePart)), g_code_owner);
     CliSlice slice = {effect, JSON_NONE, NULL, 0u, 0u, NULL, 0u, 0u, NULL};
     if (lists != NULL)
     {

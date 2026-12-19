@@ -4,8 +4,8 @@
 // and the field. Also its rows. The call lays out each from what the debug module answers, and composes nothing here
 #include "debug.h"
 
-#include "../../../includes/window/icons.h"
 #include "../../../includes/debug/debug_pane.h"
+#include "../../../includes/window/icons.h"
 
 typedef struct
 {
@@ -22,7 +22,7 @@ EMBED_INLINE Rect debug_bar_rect(const DebugCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
 }
 
 EMBED_INLINE Rect debug_views_rect(const DebugCtx *args)
@@ -215,8 +215,7 @@ static void debug_action(const GuiPaneCfg *args)
     DebugBarItem item;
     if ((args->which >= GUI_DEBUG_STEP_FIRST) && (args->which < GUI_DEBUG_STEP_FIRST + DEBUG_STEPS) &&
         (args->command_run != NULL) &&
-        EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = args->which - GUI_DEBUG_STEP_FIRST,
-                   .item = &item))
+        EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = args->which - GUI_DEBUG_STEP_FIRST, .item = &item))
     {
         (void)args->command_run(args->context, item.command, NULL, 0u);
     }
@@ -267,11 +266,11 @@ EMBED_INLINE void debug_arrow_draw(const DebugCtx *args)
     const GuiPaneCfg *const pane = args->pane;
     const int twisty = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_GUIDE);
     const int arrow = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_ARROW);
-    EMBED_CALL(
-        gui_pane.arrow_draw, GuiPaneCfg, .raster = pane->raster, .x = args->x + ((twisty - arrow) / 2),
-        .y = pane->rect.y + ((pane->rect.height - arrow) / 2), .side = arrow, .open = args->row->open,
-        .color = FRAME_FADED(pane->palette->text_2, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)),
-        .clip = pane->clip);
+    EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = pane->raster, .x = args->x + ((twisty - arrow) / 2),
+               .y = pane->rect.y + ((pane->rect.height - arrow) / 2), .side = arrow, .open = args->row->open,
+               .color =
+                   FRAME_FADED(pane->palette->text_2, EMBED_CALL(gui_pane_part.share, GuiPanePartCfg, .pane = pane)),
+               .clip = pane->clip);
 }
 
 // the row drawn as its type
@@ -280,8 +279,7 @@ static void debug_row_draw(const GuiPaneCfg *args)
     const Palette *const palette = args->palette;
     DebugPaneRow row;
     if (!EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg,
-                    .view = EMBED_CALL(debug_pane_view.view, DebugPaneViewCfg, .at = 0u), .at = args->row,
-                    .row = &row))
+                    .view = EMBED_CALL(debug_pane_view.view, DebugPaneViewCfg, .at = 0u), .at = args->row, .row = &row))
     {
         return;
     }
@@ -316,9 +314,9 @@ static void debug_row_draw(const GuiPaneCfg *args)
         {
             EMBED_CALL(debug_arrow_draw, DebugCtx, .pane = args, .row = &row, .x = x);
         }
-        const float after = EMBED_CALL(debug_text_draw, DebugCtx, .pane = args, .row = &row, .at = 0u, .x = x + twisty,
-                                       .color = (row.type == DEBUG_ROW_SCOPE) ? palette->text_2 : palette->text,
-                                       .rect = args->clip);
+        const float after =
+            EMBED_CALL(debug_text_draw, DebugCtx, .pane = args, .row = &row, .at = 0u, .x = x + twisty,
+                       .color = (row.type == DEBUG_ROW_SCOPE) ? palette->text_2 : palette->text, .rect = args->clip);
         // the value after the name, its pixel the next whole one
         (void)EMBED_CALL(debug_text_draw, DebugCtx, .pane = args, .row = &row, .at = 1u, .x = (int)after + gap,
                          .color = palette->text_2, .rect = args->clip);
@@ -376,8 +374,8 @@ static int debug_press(const GuiPaneCfg *args)
     if (view == DEBUG_VIEW_FRAMES)
     {
         DebugPaneOpen open = {NULL, 0u, 0};
-        if (!EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = view, .at = args->row,
-                        .open_out = &open, .root = args->root))
+        if (!EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = view, .at = args->row, .open_out = &open,
+                        .root = args->root))
         {
             return 0;
         }
@@ -389,7 +387,7 @@ static int debug_press(const GuiPaneCfg *args)
         return 0;
     }
     const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = args->table, .frame = args->frame,
-                                    .pane_read = args->pane_read, .row = args->row);
+                                 .pane_read = args->pane_read, .row = args->row);
     const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
     const int guide = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_GUIDE);
     // the depth is at max DEBUG_DEPTH guides, far inside an int; the arrow and a watch's box are in the guide
@@ -397,8 +395,7 @@ static int debug_press(const GuiPaneCfg *args)
     const int reach = rect.x + pad + (((int)row.depth + 1) * guide);
     if ((args->x < reach) && (row.opens || (row.type == DEBUG_ROW_WATCH)))
     {
-        (void)EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = view, .at = args->row,
-                         .root = args->root);
+        (void)EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = view, .at = args->row, .root = args->root);
     }
     return 0;
 }

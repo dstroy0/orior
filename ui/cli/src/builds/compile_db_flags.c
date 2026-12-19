@@ -234,8 +234,8 @@ EMBED_INLINE unsigned int cli_flags_word(const CompileDbFlagsCtx *args)
             : JSON_NONE;
     const unsigned int valued =
         (named != JSON_NONE) ? EMBED_CALL(cli_flags_text_append, CompileDbFlagsCtx, .read_state = args->read_state,
-                                              .text = args->value, .length = args->value_length)
-                                 : JSON_NONE;
+                                          .text = args->value, .length = args->value_length)
+                             : JSON_NONE;
     if (valued == JSON_NONE)
     {
         return JSON_NONE;
@@ -277,8 +277,8 @@ EMBED_INLINE void cli_flags_id_append(const CompileDbFlagsCtx *args)
 EMBED_INLINE void cli_flags_define(const CompileDbFlagsCtx *args)
 {
     unsigned long long name_length = 0ULL;
-    name_length = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->define,
-                             .at = name_length, .size = args->length, .set = "=");
+    name_length = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->define, .at = name_length,
+                             .size = args->length, .set = "=");
     const int valued = name_length < args->length;
     unsigned int id;
     if (name_length != 0ULL)
@@ -414,11 +414,10 @@ EMBED_INLINE int cli_flags_file_get(const CompileDbFlagsCtx *args)
     const Json *json = args->json;
     const char *root = args->root;
     unsigned long long size = 0ULL;
-    const char *const file =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->entry, .name = "file"),
-                   .length_pointer = &size);
+    const char *const file = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = args->entry, .name = "file"),
+                                        .length_pointer = &size);
     const char *const directory =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -450,8 +449,7 @@ EMBED_INLINE int cli_flags_file_get(const CompileDbFlagsCtx *args)
     {
         top[at] = (top[at] == '\\') ? '/' : top[at];
     }
-    if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = joined, .other_pointer = top,
-                    .size = top_length) ||
+    if (!EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = joined, .other_pointer = top, .size = top_length) ||
         (joined[top_length] != '/'))
     {
         return 0;
@@ -535,8 +533,7 @@ EMBED_INLINE unsigned int cli_flags_parent(const CompileDbFlagsCtx *args)
         return JSON_NONE;
     }
     unsigned long long cut = length;
-    cut = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path, .at = cut,
-                     .set = "/");
+    cut = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path, .at = cut, .set = "/");
     const unsigned long long parent = (cut > 0ULL) ? (cut - 1ULL) : 0ULL;
     for (unsigned int at = 0u; at < args->read_state_read->folders; at += 1u)
     {
@@ -544,8 +541,7 @@ EMBED_INLINE unsigned int cli_flags_parent(const CompileDbFlagsCtx *args)
             EMBED_CALL(cli_flags_text, CompileDbFlagsCtx, .read_state_read = args->read_state_read,
                        .at = args->read_state_read->folder[at].path);
         if ((cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = POOL_BYTES}) == parent) &&
-            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = saved, .other_pointer = args->path,
-                       .size = parent))
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = saved, .other_pointer = args->path, .size = parent))
         {
             return at;
         }
@@ -563,9 +559,8 @@ EMBED_INLINE void cli_flags_input_append(const CompileDbFlagsCtx *args)
     for (unsigned int each = 0u; each < args->node->count; each += 1u)
     {
         const unsigned int id = args->read_state->id[args->node->first + each];
-        if ((parent != JSON_NONE) &&
-            EMBED_CALL(cli_flags_holds, CompileDbFlagsCtx, .read_state_read = args->read_state,
-                       .node = &args->read_state->folder[parent], .id = id))
+        if ((parent != JSON_NONE) && EMBED_CALL(cli_flags_holds, CompileDbFlagsCtx, .read_state_read = args->read_state,
+                                                .node = &args->read_state->folder[parent], .id = id))
         {
             continue;
         }
@@ -584,15 +579,15 @@ EMBED_INLINE void cli_flags_arguments_read(const CompileDbFlagsCtx *args)
 {
     const Json *const json = args->json;
     for (unsigned int word_text = 0u;
-         EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                    .array = args->entries, .index = word_text) != JSON_NONE;
+         EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json, .array = args->entries,
+                    .index = word_text) != JSON_NONE;
          word_text += 1u)
     {
         unsigned long long size = 0ULL;
         const char *const text =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = args->entries, .index = word_text),
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = args->entries, .index = word_text),
                        .length_pointer = &size);
         if (text != NULL)
         {
@@ -607,14 +602,13 @@ EMBED_INLINE void cli_flags_arguments_read(const CompileDbFlagsCtx *args)
 EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
 {
     const Json *json = args->json;
-    for (unsigned int item = 0u;
-         !args->read_state->refused &&
-         (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                     .array = args->entries, .index = item) != JSON_NONE);
+    for (unsigned int item = 0u; !args->read_state->refused &&
+                                 (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = args->entries, .index = item) != JSON_NONE);
          item += 1u)
     {
-        const unsigned int entry = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = args->entries, .index = item);
+        const unsigned int entry = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = args->entries, .index = item);
         char path[PATH_MAX_LEN];
         if (!EMBED_CALL(cli_flags_file_get, CompileDbFlagsCtx, .json = json, .entry = entry,
                         .root = args->read_state->root, .path_out = path))
@@ -647,8 +641,8 @@ EMBED_INLINE void cli_flags_entries(const CompileDbFlagsCtx *args)
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = entry, .name = "directory"),
                        .length_pointer = NULL);
-        const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                  .json_read = json, .object = entry, .name = "arguments");
+        const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                  .object = entry, .name = "arguments");
         if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = arguments,
                        .type = CFG_JSON_ARRAY))
         {
@@ -695,8 +689,7 @@ EMBED_INLINE void cli_flags_lift(const CompileDbFlagsCtx *args)
         int done = 0;
         while (!done)
         {
-            cut = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = cut,
-                             .set = "/");
+            cut = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = cut, .set = "/");
             const unsigned long long length = (cut > 0ULL) ? (cut - 1ULL) : 0ULL;
             args->read_state->refused |=
                 EMBED_CALL(cli_flags_folder_intersect, CompileDbFlagsCtx, .read_state = args->read_state, .path = path,
@@ -797,12 +790,11 @@ static int cli_flags_read(const CompileDbFlagsCtx *args)
                             .file_at = sizeof(saved),
                             .include_at = sizeof(saved),
                             .text_at = sizeof(saved)};
-    memor.cpy(&(MemoriaCfg){.dst = saved.root,
-                            .src = root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){
+        .dst = saved.root, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     unsigned long long database_size = 0ULL;
-    if (!there || !EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = stamped.path,
-                              .size_pointer = &database_size))
+    if (!there ||
+        !EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = stamped.path, .size_pointer = &database_size))
     {
         // a tree with no database has a head with no lists
         return EMBED_CALL(cli_flags_put, CompileDbFlagsCtx, .saved_read = &saved, .lists = NULL);
@@ -867,8 +859,8 @@ static int cli_flags_read(const CompileDbFlagsCtx *args)
         EMBED_CALL(cli_flags_lift, CompileDbFlagsCtx, .read_state = &read_state);
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work, g_compile_owner);
     // the head counts the lists as the read positioned them, and gives the place of each list in the new cell
     saved.words = read_state.words;
@@ -983,8 +975,8 @@ void cli_compile_db_defines_get(const CliCompileDbRootCfg *args)
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = cell, .offset = saved.text_at + given.node, .dst = node, .bytes = node_length});
             node[node_length] = '\0';
-            if ((node_length == cut) && EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = node,
-                                                   .other_pointer = args->path, .size = cut))
+            if ((node_length == cut) &&
+                EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = node, .other_pointer = args->path, .size = cut))
             {
                 CliDefineWord word_text = {0u, 0u};
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -1139,8 +1131,7 @@ void cli_compile_db_includes_get(const CliCompileDbRootPathCfg *args)
                 (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                     .cell = cell, .offset = saved.text_at + include.path, .dst = path, .bytes = path_length});
                 path[path_length] = '\0';
-                EMBED_CALL(args->each, EachPathTypeCfg, .context = args->context, .path = path,
-                           .type = s_order[type]);
+                EMBED_CALL(args->each, EachPathTypeCfg, .context = args->context, .path = path, .type = s_order[type]);
             }
         }
     }

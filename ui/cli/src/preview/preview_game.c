@@ -8,9 +8,9 @@
 // whole scale. A step that moves the game marks the items as changed, and the window then draws the rectangle again
 #include "preview_game.h"
 
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../includes/reddo/reddo2d/runner.h"
-#include "../../../../includes/command_line/command_line_base.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "preview_markdown.h"
@@ -291,8 +291,8 @@ static int game_drawn(void)
 int cli_preview_game_step(const CliPreviewGameCfg *args)
 {
     int built = 0;
-    const int moved = (args->width_px != s_game.width_px) || (args->height_px != s_game.height_px) ||
-                      (args->scale != s_game.scale);
+    const int moved =
+        (args->width_px != s_game.width_px) || (args->height_px != s_game.height_px) || (args->scale != s_game.scale);
     if (moved && ((s_game.running != 0u) || (s_game.refusal_length != 0u)))
     {
         s_game.width_px = args->width_px;

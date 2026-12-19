@@ -4,10 +4,10 @@
 // resolution, in the system's monospace font. It uses the font's own bold and italic, or makes them from the regular
 // face. A page on its side turns onto the paper as it feeds
 #include "../../../../includes/arith/arith.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../includes/font/font.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "font_families.h"
 
 // the max bytes of a page's pixels, the max glyphs cached drawn, and the max coverage they cover
@@ -375,8 +375,7 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
                       (unsigned long long)arith_round_f32(height * scale), layout->gray ? 1ULL : 3ULL, NULL};
     // the page's pixels a cell of their own, sized to the page at the resolution asked
     const unsigned long long bytes = page.width * page.height * page.channels;
-    s_work_state->page =
-        (bytes <= CLI_PAGE_BYTES) ? g_platform_guard->temporary_buf_alloc(bytes, g_print_owner) : NULL;
+    s_work_state->page = (bytes <= CLI_PAGE_BYTES) ? g_platform_guard->temporary_buf_alloc(bytes, g_print_owner) : NULL;
     page.data = s_work_state->page;
     if (s_work_state->page == NULL)
     {

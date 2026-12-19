@@ -3,15 +3,14 @@
 // cli_interface.c: the frames that go through the interface. Each is its bytes' count in four bytes, least first, then
 // its bytes. Also the regions that a frame passes over: what its transfer describes of one, and one taken from what a
 // transfer describes
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/comms/interface_internal.h"
+#include "../../../../includes/messages/messages.h"
 
 int ipc_frame_read(const IpcErrMsgEndCtx *args)
 {
     unsigned long long *size = args->size_pointer;
     unsigned char head[4];
-    if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = head,
-                    .size = sizeof(head)))
+    if (!EMBED_CALL(ipc_end_bytes_internal.read, IpcEndBytesCtx, .end = args->end, .bytes = head, .size = sizeof(head)))
     {
         mmgr_line_put(args->err_msg, command_line_message("interface.interface-s-end-closed"));
         return IPC_FRAME_BROKEN;
@@ -22,10 +21,10 @@ int ipc_frame_read(const IpcErrMsgEndCtx *args)
     if (length > IPC_MAX)
     {
         command_line_message_put(&(MessageCfg){.id = "interface.frame-bytes-more-than",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"length"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(length)},
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"length"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(length)},
+                                               .number_count = 1u});
         return IPC_FRAME_BROKEN;
     }
     if (length <= args->capacity)
@@ -47,10 +46,10 @@ int ipc_frame_read(const IpcErrMsgEndCtx *args)
         passed += piece;
     }
     command_line_message_put(&(MessageCfg){.id = "interface.frame-bytes-past-capacity",
-                                     .out = args->err_msg,
-                                     .number_names = (const char *const[]){"length"},
-                                     .numbers = (const unsigned long long[]){(unsigned long long)(length)},
-                                     .number_count = 1u});
+                                           .out = args->err_msg,
+                                           .number_names = (const char *const[]){"length"},
+                                           .numbers = (const unsigned long long[]){(unsigned long long)(length)},
+                                           .number_count = 1u});
     return IPC_FRAME_PASSED;
 }
 

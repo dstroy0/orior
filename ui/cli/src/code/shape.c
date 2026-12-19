@@ -77,8 +77,8 @@ EMBED_INLINE int shape_hole_at(const ShapeCtx *args)
     const char *type = inside + close;
     unsigned long long type_size = 0ULL;
     unsigned long long colon = 0ULL;
-    if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = inside, .length_value = close, .required = ":",
-                   .size = 1u, .at_pointer = &colon))
+    if (EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = inside, .length_value = close, .required = ":", .size = 1u,
+                   .at_pointer = &colon))
     {
         name_size = colon;
         type = inside + colon + 1u;

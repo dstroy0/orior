@@ -8,8 +8,8 @@
 #include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/servers/lsp.h"
-#include "../tests/test_runs.h"
 #include "../../../../includes/text/text.h"
+#include "../tests/test_runs.h"
 #include "db_internal.h"
 
 // The records of the databases, one for each database open at once, and the stamp of each place's grant. A record
@@ -48,10 +48,10 @@ EMBED_INLINE int lite_write(const DbLiteCtx *args)
 {
     unsigned long long size = args->size;
     CliDbFailure *failure = args->failure;
-    const int written = EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx,
-                                   .pipe_handle = args->lite->child.in, .bytes = args->line, .size = size) &&
-                        EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx,
-                                   .pipe_handle = args->lite->child.in, .bytes = "\n", .size = 1ULL);
+    const int written = EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->lite->child.in,
+                                   .bytes = args->line, .size = size) &&
+                        EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->lite->child.in,
+                                   .bytes = "\n", .size = 1ULL);
     if (!written)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
@@ -70,10 +70,9 @@ EMBED_INLINE int lite_line(const DbLiteCtx *args)
     {
         if (args->lite->start == args->lite->end)
         {
-            const unsigned long long got =
-                EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                           .pipe_handle = args->lite->child.out, .piece = (char *)args->lite->in,
-                           .capacity = sizeof(args->lite->in));
+            const unsigned long long got = EMBED_CALL(
+                capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = args->lite->child.out,
+                .piece = (char *)args->lite->in, .capacity = sizeof(args->lite->in));
             if (got == 0ULL)
             {
                 EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
@@ -118,8 +117,8 @@ EMBED_INLINE int lite_member(const DbLiteCtx *args)
     const char *name = args->name;
     unsigned long long *start = args->start;
     unsigned long long *length = args->length;
-    return EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->lite_read->line,
-                      .size_value = args->lite_read->size, .name = name, .start = start, .length_pointer = length);
+    return EMBED_CALL(lsp_body.member, LspBodyCfg, .body = args->lite_read->line, .size_value = args->lite_read->size,
+                      .name = name, .start = start, .length_pointer = length);
 }
 
 // `request` sent and its answer read into the line: whether a transaction is open recorded, and an error given as the
@@ -136,8 +135,8 @@ EMBED_INLINE int lite_query(const DbLiteCtx *args)
     }
     unsigned long long start = 0ULL;
     unsigned long long length = 0ULL;
-    if (!EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = args->lite->line,
-                    .size = args->lite->size, .out = &(VerbaLinea){NULL, 0ULL, 0ULL}))
+    if (!EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = args->lite->line, .size = args->lite->size,
+                    .out = &(VerbaLinea){NULL, 0ULL, 0ULL}))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
                    .message = command_line_message("db-lite.sqlite-s-process-printed-2"));
@@ -157,8 +156,8 @@ EMBED_INLINE int lite_query(const DbLiteCtx *args)
         if (EMBED_CALL(lite_member, DbLiteCtx, .lite_read = args->lite, .name = "code", .start = &start,
                        .length = &length))
         {
-            (void)EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = args->lite->line + start,
-                             .length = length, .out_capacity = failure->code, .capacity = sizeof(failure->code));
+            (void)EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = args->lite->line + start, .length = length,
+                             .out_capacity = failure->code, .capacity = sizeof(failure->code));
         }
         return 0;
     }
@@ -240,7 +239,7 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
     CliDbLite *lite = NULL;
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+                                                  (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
     if (place < CLI_DB_LITES)
     {
         lite = &s_places[place];
@@ -313,9 +312,8 @@ void cli_db_lite_close(const CliDbErrMsgCtx *args)
 int cli_db_lite_interrupt(const CliDbErrMsgCtx *args)
 {
     static const char s_interrupt[] = "{\"interrupt\":true}\n";
-    const int written =
-        EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->lite->child.in,
-                   .bytes = s_interrupt, .size = sizeof(s_interrupt) - 1u);
+    const int written = EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->lite->child.in,
+                                   .bytes = s_interrupt, .size = sizeof(s_interrupt) - 1u);
     if (!written)
     {
         mmgr_line_put(args->err_msg, command_line_message("db-lite.sqlite-process-does-not"));
@@ -444,7 +442,7 @@ int cli_db_lite_start(const CliDbFailureStatementCtx *args)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
                    .message = command_line_message((request != NULL) ? "db-lite.statement-too-long"
-                                                            : "db-lite.no-memory-for-statement"));
+                                                                     : "db-lite.no-memory-for-statement"));
     }
     if (!answered)
     {
@@ -505,8 +503,8 @@ static void lite_value(const EachItemSizeCfg *args)
         return;
     }
     char *const text = lite->text + read->used;
-    if (!EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = args->item, .length = args->size,
-                    .out_capacity = text, .capacity = sizeof(lite->text) - read->used))
+    if (!EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = args->item, .length = args->size, .out_capacity = text,
+                    .capacity = sizeof(lite->text) - read->used))
     {
         *value = (CliDbValue){"", 0ULL, 0};
         return;
@@ -579,10 +577,10 @@ int cli_db_lite_rows(const CliDbFailureCtx *args)
             VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
             command_line_message_put(
                 &(MessageCfg){.id = (args->lite->count == 1ULL) ? "db-lite.row-read" : "db-lite.rows-read",
-                                 .out = &out,
-                                 .number_names = (const char *const[]){"count"},
-                                 .numbers = (const unsigned long long[]){(unsigned long long)(args->lite->count)},
-                                 .number_count = 1u});
+                              .out = &out,
+                              .number_names = (const char *const[]){"count"},
+                              .numbers = (const unsigned long long[]){(unsigned long long)(args->lite->count)},
+                              .number_count = 1u});
             mmgr_line_finish(&out);
             *done = 1;
             return 1;

@@ -5,10 +5,10 @@
 // build warns that it did not find, which the tree's own code imports. Each goes with the hidden import that takes it
 // in
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/executables/executables_internal.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the max places where the call looks for the .NET runtime, and the max numbers of a version read
 #define CLI_DOTNET_POSITIONS 8u
@@ -62,9 +62,9 @@ EMBED_INLINE unsigned int cli_numbers(const ExecutablesDotnetCtx *args)
         end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
                           .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = ".-");
         const unsigned long long digits = (unsigned long long)(end - part);
-        const int number = (digits != 0ULL) &&
-                           (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = part,
-                                       .at = 0ULL, .size = digits, .classes = TEXT_DIGITS, .set = "") == digits);
+        const int number =
+            (digits != 0ULL) && (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = part,
+                                            .at = 0ULL, .size = digits, .classes = TEXT_DIGITS, .set = "") == digits);
         const unsigned long long value = number ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = part,
                                                              .at = 0ULL, .size = digits, .end = NULL)
                                                 : 0ULL;
@@ -201,10 +201,10 @@ static void cli_framework_check_print(const ExecutablesDotnetCtx *args)
     }
     (void)mmgr_line_finish(&folders_line);
     command_line_message_put(&(MessageCfg){.id = "executables-dotnet.runtime-not-found",
-                                     .out = &line,
-                                     .names = (const char *const[]){"program", "runtime", "version", "folders"},
-                                     .values = (const char *const[]){base, name, version, folders},
-                                     .count = 4u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"program", "runtime", "version", "folders"},
+                                           .values = (const char *const[]){base, name, version, folders},
+                                           .count = 4u});
     mmgr_line_finish(&line);
     EMBED_CALL(cli_print, ExecutablesDotnetCtx, .sink = args->sink, .text = print_buf);
 }
@@ -263,17 +263,16 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
     const unsigned int options = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "runtimeOptions");
     char (*const positions)[PATH_MAX_LEN] =
-        ((options != JSON_NONE) &&
-         (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json, .object = options,
-                     .name = "includedFrameworks") == JSON_NONE))
+        ((options != JSON_NONE) && (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                               .object = options, .name = "includedFrameworks") == JSON_NONE))
             ? g_platform_guard->temporary_buf_alloc((unsigned long long)CLI_DOTNET_POSITIONS * PATH_MAX_LEN,
                                                     g_executables_owner)
             : NULL;
     if (positions == NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return;
     }
     const unsigned int position_count = EMBED_CALL(cli_dotnet_positions, ExecutablesDotnetCtx, .positions = positions);
@@ -297,8 +296,8 @@ EMBED_INLINE void cli_dotnet_missing(const ExecutablesDotnetCtx *args)
     }
     g_platform_guard->buf_release(positions, g_executables_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 // The tree's own code beside a spec, and what the call reports of the modules that it imports that PyInstaller did not
@@ -421,12 +420,12 @@ static void cli_own_each(const EachModuleImportersCfg *args)
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = "executables-dotnet.module-imported-missing",
-                             .out = &line,
-                             .names = (const char *const[]){"module", "importer"},
-                             .values = (const char *const[]){args->module, displayed},
-                             .sizes = (const unsigned long long[]){args->module_length,
-                                                                   (unsigned long long)((name + length) - displayed)},
-                             .count = 2u});
+                          .out = &line,
+                          .names = (const char *const[]){"module", "importer"},
+                          .values = (const char *const[]){args->module, displayed},
+                          .sizes = (const unsigned long long[]){args->module_length,
+                                                                (unsigned long long)((name + length) - displayed)},
+                          .count = 2u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesDotnetCtx, .sink = own->sink, .text = print_buf);
         return;
@@ -476,8 +475,8 @@ void executables_built_advice(const ExecutablesRootCfg *args)
     {
         CliOwn own = {"", args->sink};
         char folder[PATH_MAX_LEN];
-        char *const warned = EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx,
-                                        .spec = path, .folder_out = folder);
+        char *const warned = EMBED_CALL(executables_spec_internal.pyinstaller_warn, ExecutablesSpecCtx, .spec = path,
+                                        .folder_out = folder);
         own.folder = folder;
         EMBED_CALL(executables_text_each_internal.pyinstaller_missing, ExecutablesTextEachCtx,
                    .text = (warned != NULL) ? warned : "", .each_callback = cli_own_each, .context = &own);

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_head.c: the head of a request as it goes out, and the head of its answer, stored as the call reads it. Also
 // the answer's body, undone where it came packed, and whether that body is text
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/archive.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "requests_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 int cli_requests_head_store(const CliRequestsTextSizeAnswerCtx *args)
 {
@@ -132,10 +132,9 @@ void cli_requests_head_write(const CliRequestsOutHopCtx *args)
                .out = args->out);
     EMBED_CALL(head_free, RequestsHeadCtx, .hop = args->hop, .name = "Accept-Encoding", .lower = "accept-encoding",
                .value = "gzip, deflate", .out = args->out);
-    const int sends =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "POST", .cap = POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PUT", .cap = POOL_BYTES})) ||
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PATCH", .cap = POOL_BYTES}));
+    const int sends = (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "POST", .cap = POOL_BYTES})) ||
+                      (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PUT", .cap = POOL_BYTES})) ||
+                      (cellul.eq(&(CatenaFinitaCfg){.src = args->hop->method, .other = "PATCH", .cap = POOL_BYTES}));
     if (((args->hop->body_size > 0u) || sends) &&
         !EMBED_CALL(head_has, RequestsHeadCtx, .hop = args->hop, .name = "transfer-encoding"))
     {

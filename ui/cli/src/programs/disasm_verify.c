@@ -12,14 +12,14 @@
 // The loop's files go under build/harness/disasm_verify/<module> of the tree: the IR, the symbols, the two
 // disassemblies and Ghidra's project. The call deletes the project once it reads it.
 #include "disasm_verify.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/executables/executables.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/runner/runner.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/executables/executables.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max names that the call looks for a program under
 #define CLI_DISASM_NAMES 8u
@@ -147,8 +147,8 @@ EMBED_INLINE int verify_cli_by_name(const DisasmVerifyCtx *args)
     for (unsigned long long at = 0ULL; !found && (at < size);)
     {
         unsigned long long end = at;
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)text,
-                         .at = end, .size = size, .set = "\n");
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)text, .at = end,
+                         .size = size, .set = "\n");
         const int row =
             ((end - at) > 4ULL) &&
             cellul.starts(&(CatenaFinitaCfg){.src = (const char *)text + at, .other = "cli\t", .cap = end - at});
@@ -186,8 +186,8 @@ int cli_disasm_path(const CliDisasmVerifyCfg *args)
 // the module's object's name as build.sh names it, the path within the tree with each separator as two underscores
 EMBED_INLINE void verify_object_by_name(const DisasmVerifyCtx *args)
 {
-    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = args->line, .text = args->relative,
-               .set = "/\\", .with = "__");
+    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = args->line, .text = args->relative, .set = "/\\",
+               .with = "__");
 }
 
 // one function's row written to the output: its name, how many instructions each reader gave, and the verdict. The
@@ -213,10 +213,10 @@ EMBED_INLINE void verify_row(const DisasmVerifyCtx *args)
     else
     {
         command_line_message_put(&(MessageCfg){.id = "disasm-verify.differ",
-                                         .out = &line,
-                                         .number_names = (const char *const[]){"at"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(args->at)},
-                                         .number_count = 1u});
+                                               .out = &line,
+                                               .number_names = (const char *const[]){"at"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(args->at)},
+                                               .number_count = 1u});
         if (args->at < args->llvm->count)
         {
             mmgr_line_put(&line, ": 0x");
@@ -251,10 +251,10 @@ EMBED_INLINE const CliDisasmToolchain *verify_toolchain(const DisasmVerifyCtx *a
         }
     }
     command_line_message_put(&(MessageCfg){.id = "disasm-verify.disasm-verify-reads-through",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"id"},
-                                     .values = (const char *const[]){args->id},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"id"},
+                                           .values = (const char *const[]){args->id},
+                                           .count = 1u});
     return NULL;
 }
 
@@ -309,8 +309,7 @@ EMBED_INLINE unsigned int verify_requested_only(const DisasmVerifyCtx *args)
         }
         if (all_requested)
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->names[named_count], .src = args->names[each], .bytes = NAME_MAX_LEN});
+            memor.cpy(&(MemoriaCfg){.dst = args->names[named_count], .src = args->names[each], .bytes = NAME_MAX_LEN});
             named_count += 1u;
         }
     }
@@ -363,12 +362,12 @@ EMBED_INLINE int verify_readings_run(const DisasmVerifyCtx *args)
                          .program = args->program, .symbols = args->symbols, .count = args->functions,
                          .into = args->ghidra_path, .size_pointer = &ghidra_size, .err_msg = err_msg)
             : NULL;
-    CliDisasmReadState one = {g_platform_guard->temporary_buf_alloc(
-                                  CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction), g_programs_owner),
-                              0u, 0};
-    CliDisasmReadState other = {g_platform_guard->temporary_buf_alloc(
-                                    CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction), g_programs_owner),
-                                0u, 0};
+    CliDisasmReadState one = {
+        g_platform_guard->temporary_buf_alloc(CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction), g_programs_owner),
+        0u, 0};
+    CliDisasmReadState other = {
+        g_platform_guard->temporary_buf_alloc(CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction), g_programs_owner),
+        0u, 0};
     int code = NO_CODE;
     if ((ghidra == NULL) || (one.instruction == NULL) || (other.instruction == NULL))
     {

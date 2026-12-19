@@ -16,9 +16,9 @@
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../messages/messages.h"
 #include "../../window/system.h"
-#include "windows_pad.h"
-#include "memoria_operor/memoria_operor.h"
 #include "../../window_thread/window_thread_calls.h"
+#include "memoria_operor/memoria_operor.h"
+#include "windows_pad.h"
 
 #include "../../system_calls/system_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -759,8 +759,7 @@ EMBED_INLINE void system_pointer_leave(const SystemWindowsCtx *args)
     RECT frame;
     if (GetCursorPos(&at) && GetWindowRect(args->window, &frame) && !PtInRect(&frame, at))
     {
-        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context,
-                   .input = LEFT_INPUT());
+        EMBED_CALL(args->system->events->input, EachInputCfg, .context = args->system->context, .input = LEFT_INPUT());
     }
 }
 
@@ -1000,9 +999,9 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         ScreenToClient(window, &at);
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_MOVED,
-                                        .x = at.x,
-                                        .y = at.y,
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = at.x,
+                                     .y = at.y,
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return DefWindowProcW(window, message, pixel_width, low);
     }
     case WM_MOUSELEAVE:
@@ -1014,9 +1013,9 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         EMBED_CALL(system_leave_watch, SystemWindowsCtx, .system = system, .window = window, .flags = TME_LEAVE);
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_MOVED,
-                                        .x = GET_X_LPARAM(low),
-                                        .y = GET_Y_LPARAM(low),
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = GET_X_LPARAM(low),
+                                     .y = GET_Y_LPARAM(low),
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_LBUTTONDOWN:
         // a press of a button with the shift key down extends a selection, and the shift key is no tap
@@ -1024,7 +1023,7 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         SetCapture(window);
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = DOWN_INPUT(GET_X_LPARAM(low), GET_Y_LPARAM(low),
-                                           EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)));
+                                       EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)));
         return 0;
     case WM_MBUTTONDOWN:
         system->mods_alone = 0u;
@@ -1032,10 +1031,10 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         SetCapture(window);
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_DOWN,
-                                        .x = GET_X_LPARAM(low),
-                                        .y = GET_Y_LPARAM(low),
-                                        .button = BUTTON_MIDDLE,
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = GET_X_LPARAM(low),
+                                     .y = GET_Y_LPARAM(low),
+                                     .button = BUTTON_MIDDLE,
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_MBUTTONUP:
         // the capture stays while the left or the right button is still down, for its own release
@@ -1045,10 +1044,10 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_UP,
-                                        .x = GET_X_LPARAM(low),
-                                        .y = GET_Y_LPARAM(low),
-                                        .button = BUTTON_MIDDLE,
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = GET_X_LPARAM(low),
+                                     .y = GET_Y_LPARAM(low),
+                                     .button = BUTTON_MIDDLE,
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_RBUTTONDOWN:
         system->mods_alone = 0u;
@@ -1056,10 +1055,10 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         SetCapture(window);
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_DOWN,
-                                        .x = GET_X_LPARAM(low),
-                                        .y = GET_Y_LPARAM(low),
-                                        .button = BUTTON_RIGHT,
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = GET_X_LPARAM(low),
+                                     .y = GET_Y_LPARAM(low),
+                                     .button = BUTTON_RIGHT,
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_RBUTTONUP:
         // the capture stays while the left or the middle button is still down, for its own release
@@ -1069,17 +1068,17 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_UP,
-                                        .x = GET_X_LPARAM(low),
-                                        .y = GET_Y_LPARAM(low),
-                                        .button = BUTTON_RIGHT,
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = GET_X_LPARAM(low),
+                                     .y = GET_Y_LPARAM(low),
+                                     .button = BUTTON_RIGHT,
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         // a browser on Windows opens a menu when the user lets go of the right button
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_MENU,
-                                        .x = GET_X_LPARAM(low),
-                                        .y = GET_Y_LPARAM(low),
-                                        .button = BUTTON_RIGHT,
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = GET_X_LPARAM(low),
+                                     .y = GET_Y_LPARAM(low),
+                                     .button = BUTTON_RIGHT,
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_NCRBUTTONDOWN:
     case WM_NCRBUTTONUP: {
@@ -1093,10 +1092,10 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         ScreenToClient(window, &at);
         // the release comes as the release of the right button, then as the menu, as on the client
         Input pressed = {.type = (message == WM_NCRBUTTONDOWN) ? INPUT_DOWN : INPUT_UP,
-                            .x = at.x,
-                            .y = at.y,
-                            .button = BUTTON_RIGHT,
-                            .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)};
+                         .x = at.x,
+                         .y = at.y,
+                         .button = BUTTON_RIGHT,
+                         .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)};
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context, .input = &pressed);
         if (message == WM_NCRBUTTONUP)
         {
@@ -1113,9 +1112,9 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         EMBED_CALL(system->events->input, EachInputCfg, .context = system->context,
                    .input = &(Input){.type = INPUT_UP,
-                                        .x = GET_X_LPARAM(low),
-                                        .y = GET_Y_LPARAM(low),
-                                        .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
+                                     .x = GET_X_LPARAM(low),
+                                     .y = GET_Y_LPARAM(low),
+                                     .mods = EMBED_CALL(system_mods, SystemWindowsCtx, .system_read = system)});
         return 0;
     case WM_SETFOCUS:
         system->mods = system_mods_of_keyboard();
@@ -1240,7 +1239,7 @@ static BOOL CALLBACK system_monitor_visit(HMONITOR monitor, HDC context, LPRECT 
     // a monitor's area is the part the taskbar leaves: a window fitted to it has its foot in view; its sides are
     // not negative
     const WindowArea area = {info.rcWork.left, info.rcWork.top, (unsigned int)(info.rcWork.right - info.rcWork.left),
-                                (unsigned int)(info.rcWork.bottom - info.rcWork.top)};
+                             (unsigned int)(info.rcWork.bottom - info.rcWork.top)};
     if ((info.dwFlags & MONITORINFOF_PRIMARY) && (count[0] > 0u))
     {
         areas[count[0]] = areas[0];
@@ -1388,8 +1387,8 @@ System *system_open(const SystemPositionTitleCfg *args)
 System *system_owner_open(const SystemPositionTitleCfg *args)
 {
     System *const system = EMBED_CALL(system_window_init, SystemWindowsCtx, .owner = args->owner->window,
-                                         .place = args->place, .title = args->title, .events = args->events,
-                                         .context_bytess = args->context, .err_msg = args->err_msg);
+                                      .place = args->place, .title = args->title, .events = args->events,
+                                      .context_bytess = args->context, .err_msg = args->err_msg);
     if (system == NULL)
     {
         return NULL;
@@ -1595,10 +1594,9 @@ EMBED_INLINE HICON system_icon_init(const SystemWindowsCtx *args)
     {
         return NULL;
     }
-    memor.cpy(
-        &(MemoriaCfg){.dst = bits,
-                      .src = args->raster->pixels,
-                      .bytes = (unsigned long long)args->raster->width * args->raster->height * sizeof(Color)});
+    memor.cpy(&(MemoriaCfg){.dst = bits,
+                            .src = args->raster->pixels,
+                            .bytes = (unsigned long long)args->raster->width * args->raster->height * sizeof(Color)});
     HBITMAP mask = CreateBitmap((int)args->raster->width, (int)args->raster->height, 1u, 1u, NULL);
     ICONINFO info;
     info.fIcon = TRUE;
@@ -1914,10 +1912,9 @@ void system_pointer_put(const SystemPointerCfg *args)
     {
         for (unsigned int row = 0u; row < args->height; row += 1u)
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = (Color *)pointer->bits + ((unsigned long long)row * POINTER_PIXELS_MAX),
-                              .src = args->picture + ((unsigned long long)row * args->width),
-                              .bytes = (unsigned long long)args->width * sizeof(Color)});
+            memor.cpy(&(MemoriaCfg){.dst = (Color *)pointer->bits + ((unsigned long long)row * POINTER_PIXELS_MAX),
+                                    .src = args->picture + ((unsigned long long)row * args->width),
+                                    .bytes = (unsigned long long)args->width * sizeof(Color)});
         }
         // a picture's sides are a few dozen pixels, far inside a LONG
         pointer->size = (SIZE){(LONG)args->width, (LONG)args->height};

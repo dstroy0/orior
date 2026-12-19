@@ -710,15 +710,15 @@ static unsigned int math_text(const MathCtx *args)
             const unsigned int space = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
             s_nodes[space].value = 6000;
             EMBED_CALL(math_append, MathCtx, .list = list, .node = space);
-            at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
-                                          .at = at, .size = args->to, .set = " \n\t~\x1f");
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                          .size = args->to, .set = " \n\t~\x1f");
             continue;
         }
         if (byte == '$')
         {
             const unsigned int close =
-                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
-                                         .at = at + 1u, .size = args->to, .set = "$");
+                (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at + 1u,
+                                         .size = args->to, .set = "$");
             EMBED_CALL(math_append, MathCtx, .list = list,
                        .node = math_list(&(MathCtx){
                            .from = at + 1u, .to = close, .alphabet = LATEX_MATH_DEFAULT, .depth = args->depth + 1u}));
@@ -1110,8 +1110,8 @@ static unsigned int math_command_read(const MathCtx *args)
             // a length is a number, then a unit of two letters or a named length
             const unsigned int start = latex_blank_end(at, args->to);
             const unsigned int digits =
-                (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text,
-                                         .at = start, .size = args->to, .set = "+-0123456789.,");
+                (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = start,
+                                         .size = args->to, .set = "+-0123456789.,");
             const unsigned int unit = latex_blank_end(digits, args->to);
             const unsigned int unit_end = ((unit < args->to) && (text[unit] == '\\'))
                                               ? latex_name_end(unit + 1u, args->to)
@@ -1209,8 +1209,8 @@ static unsigned int math_command_read(const MathCtx *args)
         // the walk ends at the end of the text, or where the depth comes to 0
         while ((walk < args->to) && (depth != 0u))
         {
-            walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
-                                            .at = walk, .size = args->to, .set = "\\");
+            walk = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = walk,
+                                            .size = args->to, .set = "\\");
             if (walk >= args->to)
             {
                 break;
@@ -1371,8 +1371,8 @@ static unsigned int math_command_read(const MathCtx *args)
             at = (range[1] < args->to) ? range[1] + 1u : args->to;
         }
         unsigned long long end = range[0];
-        const unsigned long long whole = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text,
-                                                    .at = range[0], .size = range[1], .end = &end);
+        const unsigned long long whole =
+            EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = range[0], .size = range[1], .end = &end);
         // a space's measure is a few ems, in eighteenths
         const unsigned int node = EMBED_CALL(math_node, MathCtx, .node = MATH_SPACE);
         s_nodes[node].value = (int)(whole * 18000ULL);

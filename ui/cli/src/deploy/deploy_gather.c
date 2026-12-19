@@ -3,8 +3,8 @@
 // deploy_gather.c: whether a deployment's patterns leave out a file, and the mode that git's index gives a file, else
 // the one that it has here. Also a release's name by the time that the call makes it
 #include "../../../../includes/pool/pool.h"
-#include "../text/sort.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sort.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -26,9 +26,8 @@ EMBED_INLINE unsigned long long gather_character(const DeployGatherCtx *args)
     const char *text = args->text;
     unsigned long long at = args->at;
     unsigned int character = 0u;
-    return EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                      .text_bytes = (const unsigned char *)text, .length = args->size, .at = at,
-                      .character = &character);
+    return EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = (const unsigned char *)text,
+                      .length = args->size, .at = at, .character = &character);
 }
 
 int cli_deploy_fits(const CliDeploySizePatternCtx *args)
@@ -76,8 +75,8 @@ int cli_deploy_fits(const CliDeploySizePatternCtx *args)
             return 0;
         }
     }
-    p = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->pattern, .at = p,
-                   .size = length, .set = "*");
+    p = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->pattern, .at = p, .size = length,
+                   .set = "*");
     return p == length;
 }
 

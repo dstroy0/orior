@@ -32,18 +32,17 @@ EMBED_INLINE int start_field(const DebugStartCtx *args)
     const Json *json = args->json;
     unsigned int object = args->object;
     const char *name = args->name;
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = object, .name = name),
-                   .length_pointer = NULL);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = object, .name = name),
+                                        .length_pointer = NULL);
     if (text == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "debug-start.missing-field",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     // a field cut short would name another program, file, host or language
@@ -51,10 +50,10 @@ EMBED_INLINE int start_field(const DebugStartCtx *args)
     if (length >= args->capacity)
     {
         command_line_message_put(&(MessageCfg){.id = "debug-start.field-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = text, .bytes = length + 1u});
@@ -167,10 +166,10 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
     else
     {
         command_line_message_put(&(MessageCfg){.id = "debug-start.unknown-variant-expected-one",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"type"},
-                                         .values = (const char *const[]){args->plan->type},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"type"},
+                                               .values = (const char *const[]){args->plan->type},
+                                               .count = 1u});
         return 0;
     }
     args->plan->recording =
@@ -190,16 +189,14 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
     }
     if (args->plan->recording)
     {
-        args->plan->spec =
-            EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
+        args->plan->spec = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->spec,
                    .name = "program",
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = to, .text = "orior", .length = 5ULL));
-        EMBED_CALL(
-            json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->spec,
-            .name = "launch",
-            .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT));
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->spec,
+                   .name = "launch",
+                   .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT));
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->plan->tool,
                                              .src = command_line_message("debug-start.orior-recorder"),
                                              .cap = sizeof(args->plan->tool)});
@@ -281,10 +278,9 @@ EMBED_INLINE int start_test(const DebugStartCtx *args)
     const unsigned int launch = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = to,
                                            .object = args->plan->spec, .name = "launch");
     args->plan->request = "launch";
-    memor.cpy(
-        &(MemoriaCfg){.dst = args->plan->name,
-                      .src = args->plan->id,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->id, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = args->plan->name,
+                            .src = args->plan->id,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->id, .cap = POOL_BYTES}) + 1u});
     if (EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id))
     {
         char program[PATH_MAX_LEN];
@@ -310,16 +306,16 @@ EMBED_INLINE int start_test(const DebugStartCtx *args)
             EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_ARRAY);
         for (unsigned int at = 0u; at < 4u; at += 1u)
         {
-            EMBED_CALL(
-                json_tree_array.json_append, JsonTreeArrayCfg, .json = to, .array = args_local,
-                .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                    .json = to, .text = words[at],
-                                    .length = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = POOL_BYTES})));
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = to, .array = args_local,
+                       .value =
+                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                      .json = to, .text = words[at],
+                                      .length = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = POOL_BYTES})));
         }
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "args", .value = args_local);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "cwd",
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "args", .value = args_local);
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "cwd",
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = to, .text = folder,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES})));
@@ -329,8 +325,8 @@ EMBED_INLINE int start_test(const DebugStartCtx *args)
     const char *const withs[3] = {"", "", root};
     args->plan->arguments = EMBED_CALL(cli_debug_json_internal.fill, CliDebugJsonCtx, .to = to, .json = to,
                                        .from = launch, .names = names, .withs = withs, .count = 3u, .numbered = 0);
-    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = to,
-                   .node = args->plan->arguments, .type = CFG_JSON_OBJECT))
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = to, .node = args->plan->arguments,
+                   .type = CFG_JSON_OBJECT))
     {
         char python[PATH_MAX_LEN];
         const char *const words[4] = {args->plan->id, "-p", "no:cacheprovider", "-q"};
@@ -338,28 +334,27 @@ EMBED_INLINE int start_test(const DebugStartCtx *args)
             EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_ARRAY);
         for (unsigned int at = 0u; at < 4u; at += 1u)
         {
-            EMBED_CALL(
-                json_tree_array.json_append, JsonTreeArrayCfg, .json = to, .array = args_local,
-                .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                    .json = to, .text = words[at],
-                                    .length = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = POOL_BYTES})));
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = to, .array = args_local,
+                       .value =
+                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                      .json = to, .text = words[at],
+                                      .length = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = POOL_BYTES})));
         }
         EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = to,
                    .object = args->plan->arguments, .name = "program");
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "module",
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "module",
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = to, .text = "pytest", .length = 6ULL));
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "args", .value = args_local);
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "args", .value = args_local);
         if (EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
         {
             EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
                        .object = args->plan->arguments, .name = "python",
-                       .value =
-                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                      .json = to, .text = python,
-                                      .length = cellul.len(&(CatenaFinitaCfg){.src = python, .cap = POOL_BYTES})));
+                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                           .json = to, .text = python,
+                                           .length = cellul.len(&(CatenaFinitaCfg){.src = python, .cap = POOL_BYTES})));
         }
     }
     return 1;
@@ -396,8 +391,7 @@ EMBED_INLINE int start_process(const DebugStartCtx *args)
     if (template == JSON_NONE)
     {
         template = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = template,
-                   .name = "pid",
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = template, .name = "pid",
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = to, .text = "{pid}", .length = 5ULL));
     }
@@ -409,10 +403,10 @@ EMBED_INLINE int start_process(const DebugStartCtx *args)
     VerbaLinea name = {args->plan->name, sizeof(args->plan->name), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = args->plan->has_parent ? "debug-start.process-native" : "debug-start.process",
-                         .out = &name,
-                         .names = (const char *const[]){"pid"},
-                         .values = (const char *const[]){number},
-                         .count = 1u});
+                      .out = &name,
+                      .names = (const char *const[]){"pid"},
+                      .values = (const char *const[]){number},
+                      .count = 1u});
     mmgr_line_finish(&name);
     return 1;
 }
@@ -425,8 +419,8 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
     args->plan->request = "attach";
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->type, .other = "child", .cap = POOL_BYTES}))
     {
-        const unsigned int config = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = args->start, .name = "config");
+        const unsigned int config = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = args->start, .name = "config");
         (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                          .json = json,
                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -435,8 +429,7 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
         args->plan->has_parent = 1;
         args->plan->arguments =
             (config != JSON_NONE)
-                ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = to, .from = json,
-                             .node = config)
+                ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = to, .from = json, .node = config)
                 : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_NULL);
         const char *const named =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
@@ -451,8 +444,8 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
         }
         else if (EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                             .json = json,
-                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = config, .name = "subProcessId"),
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = config, .name = "subProcessId"),
                             .value_u64s = &sub))
         {
             mmgr_line_put(&name, "process ");
@@ -463,8 +456,8 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
             mmgr_line_put(&name, "child");
         }
         mmgr_line_finish(&name);
-        const unsigned int connect = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = json, .object = config, .name = "connect");
+        const unsigned int connect = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                .object = config, .name = "connect");
         unsigned long long port = 0ULL;
         args->plan->listening = EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned,
                                            CliDebugJsonNodeValueU64sCtx, .json = json,
@@ -483,10 +476,10 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
         if (host_length >= sizeof(args->plan->host))
         {
             command_line_message_put(&(MessageCfg){.id = "debug-start.field-too-long",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){"host"},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){"host"},
+                                                   .count = 1u});
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = args->plan->host, .src = host, .bytes = host_length + 1u});
@@ -511,25 +504,23 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
     args->plan->port = (unsigned int)port;
     args->plan->listening = 1;
     args->plan->ends_program = 0;
-    args->plan->arguments =
-        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
+    args->plan->arguments = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
     const unsigned int connect =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(
-        json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = connect, .name = "host",
-        .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = to,
-                            .text = args->plan->host,
-                            .length = cellul.len(&(CatenaFinitaCfg){.src = args->plan->host, .cap = POOL_BYTES})));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = connect, .name = "host",
+               .value =
+                   EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = to,
+                              .text = args->plan->host,
+                              .length = cellul.len(&(CatenaFinitaCfg){.src = args->plan->host, .cap = POOL_BYTES})));
     char number[32];
     VerbaLinea port_line = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&port_line, port, 1u);
     mmgr_line_finish(&port_line);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = connect,
-               .name = "port",
-               .value = EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg,
-                                   .json = to, .text = number));
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-               .object = args->plan->arguments, .name = "connect", .value = connect);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = connect, .name = "port",
+               .value = EMBED_CALL(json_tree_text_length_type.json_number_init, JsonTreeTextLengthTypeCfg, .json = to,
+                                   .text = number));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+               .name = "connect", .value = connect);
     const char *const remote =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -543,19 +534,17 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
             EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = mapping,
                    .name = "localRoot",
-                   .value =
-                       EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                  .json = to, .text = args->root,
-                                  .length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES})));
+                   .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                       .json = to, .text = args->root,
+                                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES})));
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = mapping,
                    .name = "remoteRoot",
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = to, .text = remote,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = remote, .cap = POOL_BYTES})));
-        EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = to, .array = mappings,
-                   .value = mapping);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "pathMappings", .value = mappings);
+        EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = to, .array = mappings, .value = mapping);
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "pathMappings", .value = mappings);
     }
     VerbaLinea name = {args->plan->name, sizeof(args->plan->name), 0ULL};
     mmgr_line_put(&name, args->plan->host);
@@ -607,13 +596,13 @@ static int plan_made(const CliDebugStartCfg *args, Json *const to)
         args->plan->request = "launch";
         args->plan->arguments =
             EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "program",
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "program",
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = to, .text = full,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES})));
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "python",
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "python",
                    .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                        .json = to, .text = python,
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = python, .cap = POOL_BYTES})));
@@ -632,17 +621,15 @@ static int plan_made(const CliDebugStartCfg *args, Json *const to)
     }
     const int launch =
         (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->request, .other = "launch", .cap = POOL_BYTES}));
-    if (launch &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->language, .other = "python", .cap = POOL_BYTES})) &&
+    if (launch && (cellul.eq(&(CatenaFinitaCfg){.src = args->plan->language, .other = "python", .cap = POOL_BYTES})) &&
         !args->plan->recording &&
-        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = to,
-                   .node = args->plan->arguments, .type = CFG_JSON_OBJECT))
+        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = to, .node = args->plan->arguments,
+                   .type = CFG_JSON_OBJECT))
     {
         // the adapter debugs the processes that a Python program starts with it
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "subProcess",
-                   .value =
-                       EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_TRUE));
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "subProcess",
+                   .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_TRUE));
     }
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->plan->type, .other = "child", .cap = POOL_BYTES}))
     {
@@ -663,10 +650,9 @@ static int plan_made(const CliDebugStartCfg *args, Json *const to)
             args->plan->arguments =
                 EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT);
         }
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to,
-                   .object = args->plan->arguments, .name = "stopOnEntry",
-                   .value =
-                       EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_TRUE));
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = to, .object = args->plan->arguments,
+                   .name = "stopOnEntry",
+                   .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_TRUE));
     }
     if (to->full)
     {

@@ -4,14 +4,14 @@
 // first line that it printed, and each file's coverage and the counts. It refuses a run that ran no test or failed one.
 // Also the settings that a file or a folder syncs, taken in: each named file and setting, or every one that differs.
 // Last, an import undone
-#include "../machine/settings_sync.h"
-#include "../../../../includes/messages/messages.h"
-#include "../tests/test_runs.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
+#include "../machine/settings_sync.h"
+#include "../tests/test_runs.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "at_terminal.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "embed_types.h"
 
 // Lines that a run prints, kept in a buffer through the run: the line grown to them, and how many the buffer holds
@@ -96,8 +96,8 @@ EMBED_INLINE unsigned long long tests_integer(const AtTerminalTestsCtx *args)
     const Json *json = args->json;
     unsigned int node = args->node;
     const char *name = args->name;
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = node, .name = name);
+    const unsigned int member =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = node, .name = name);
     unsigned long long value = 0ULL;
     const char *const digits = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                           .node = member, .type = CFG_JSON_NUMBER)
@@ -146,10 +146,10 @@ EMBED_INLINE void tests_counts(const AtTerminalTestsCtx *args)
     whole += tenths / 10ULL;
     command_line_message_put(
         &(MessageCfg){.id = "at-terminal-tests.counts",
-                         .out = &line,
-                         .number_names = (const char *const[]){"passed", "failed", "skipped", "seconds", "tenths"},
-                         .numbers = (const unsigned long long[]){passed, failed, skipped, whole, tenths % 10ULL},
-                         .number_count = 5u});
+                      .out = &line,
+                      .number_names = (const char *const[]){"passed", "failed", "skipped", "seconds", "tenths"},
+                      .numbers = (const unsigned long long[]){passed, failed, skipped, whole, tenths % 10ULL},
+                      .number_count = 5u});
     unsigned long long size = 0ULL;
     const char *const err_text =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
@@ -181,21 +181,19 @@ static void tests_event(const EachJsonSizeCfg *args)
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = json, .text = args->json, .size = size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &ignored, .owner = g_command_line_owner);
-    const char *const type =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = root, .name = "type"),
-                   .length_pointer = NULL);
+    const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = root, .name = "type"),
+                                        .length_pointer = NULL);
     const char *const what = (type != NULL) ? type : "";
     if (cellul.eq(&(CatenaFinitaCfg){.src = what, .other = "result", .cap = POOL_BYTES}))
     {
-        const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = json, .object = root, .name = "outcome");
-        const char *const how =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                          .object = outcome, .name = "outcome"),
-                       .length_pointer = NULL);
+        const unsigned int outcome = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                .object = root, .name = "outcome");
+        const char *const how = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                              .json_read = json, .object = outcome, .name = "outcome"),
+                                           .length_pointer = NULL);
         if ((how != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = how, .other = "failed", .cap = POOL_BYTES})))
         {
             char line[8192];
@@ -212,8 +210,8 @@ static void tests_event(const EachJsonSizeCfg *args)
                                               .object = outcome, .name = "message"),
                            .length_pointer = &message_size);
             const char *const output = (message != NULL) ? message : "";
-            unsigned long long first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = output, .at = 0ULL, .size = message_size, .set = "\n");
+            unsigned long long first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = output,
+                                                  .at = 0ULL, .size = message_size, .set = "\n");
             first -= ((first > 0ULL) && (output[first - 1ULL] == '\r')) ? 1ULL : 0ULL;
             mmgr_line_put(&failed, "FAILED ");
             mmgr_line_put(&failed, (id != NULL) ? id : "");
@@ -235,8 +233,8 @@ static void tests_event(const EachJsonSizeCfg *args)
         {
             const unsigned int run_result = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                        .json_read = json, .object = file, .name = "ran");
-            const unsigned int missed = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                   .json_read = json, .object = file, .name = "missed");
+            const unsigned int missed = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                   .object = file, .name = "missed");
             const unsigned int ran_count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
                                                       .json_read = json, .node = run_result, .type = CFG_JSON_ARRAY)
                                                ? json->node[run_result].count
@@ -252,16 +250,16 @@ static void tests_event(const EachJsonSizeCfg *args)
                            .length_pointer = NULL);
             char line[PATH_MAX_LEN + 64u];
             VerbaLinea covered = {line, sizeof(line), 0ULL};
-            command_line_message_put(&(MessageCfg){
-                .id = "at-terminal-tests.lines-ran",
-                .out = &covered,
-                .names = (const char *const[]){"name"},
-                .values = (const char *const[]){(name != NULL) ? name : ""},
-                .count = 1u,
-                .number_names = (const char *const[]){"ran_count", "missed_count"},
-                .numbers = (const unsigned long long[]){(unsigned long long)(ran_count),
-                                                        (unsigned long long)(ran_count + missed_count)},
-                .number_count = 2u});
+            command_line_message_put(
+                &(MessageCfg){.id = "at-terminal-tests.lines-ran",
+                              .out = &covered,
+                              .names = (const char *const[]){"name"},
+                              .values = (const char *const[]){(name != NULL) ? name : ""},
+                              .count = 1u,
+                              .number_names = (const char *const[]){"ran_count", "missed_count"},
+                              .numbers = (const unsigned long long[]){(unsigned long long)(ran_count),
+                                                                      (unsigned long long)(ran_count + missed_count)},
+                              .number_count = 2u});
             EMBED_CALL(tests_line_append, AtTerminalTestsCtx, .report = report, .lines = &report->covered, .text = line,
                        .size = mmgr_line_ok(&covered) ? covered.at : 0ULL);
         }
@@ -362,16 +360,16 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
     if (chosen_positions == NULL)
     {
         g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json,
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, command_line_message("at-terminal-tests.not-enough-memory-list"));
         return 0;
     }
     const char **const chosen_keys = chosen_positions + capacity;
     unsigned int positions = 0u;
     unsigned int keys = 0u;
-    for (unsigned int one = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                       .node = all, .type = CFG_JSON_ARRAY)
+    for (unsigned int one = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = all,
+                                       .type = CFG_JSON_ARRAY)
                                 ? json->node[all].first
                                 : JSON_NONE;
          one != JSON_NONE; one = json->node[one].next)
@@ -381,33 +379,31 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = one, .name = "place"),
                        .length_pointer = NULL);
-        const char *const how =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                          .object = one, .name = "how"),
-                       .length_pointer = NULL);
+        const char *const how = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                              .json_read = json, .object = one, .name = "how"),
+                                           .length_pointer = NULL);
         int required = (count == 0u);
         {
             unsigned int at = 0u;
             while (!required && (place != NULL) && (at < count))
             {
-                required =
-                    (cellul.eq(&(CatenaFinitaCfg){.src = args->chosen[at], .other = place, .cap = POOL_BYTES}));
+                required = (cellul.eq(&(CatenaFinitaCfg){.src = args->chosen[at], .other = place, .cap = POOL_BYTES}));
                 at += 1u;
             }
         }
         if ((place != NULL) && (how != NULL) &&
             (!cellul.eq(&(CatenaFinitaCfg){.src = how, .other = "here", .cap = POOL_BYTES})) &&
-            (!cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = POOL_BYTES})) &&
-            required && (positions < capacity))
+            (!cellul.eq(&(CatenaFinitaCfg){.src = place, .other = "settings.json", .cap = POOL_BYTES})) && required &&
+            (positions < capacity))
         {
             chosen_positions[positions] = place;
             positions += 1u;
         }
-        const unsigned int settings = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = json, .object = one, .name = "settings");
-        for (unsigned int setting = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                               .json_read = json, .node = settings, .type = CFG_JSON_ARRAY)
+        const unsigned int settings = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                 .object = one, .name = "settings");
+        for (unsigned int setting = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                               .node = settings, .type = CFG_JSON_ARRAY)
                                         ? json->node[settings].first
                                         : JSON_NONE;
              setting != JSON_NONE; setting = json->node[setting].next)
@@ -440,10 +436,10 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
     if (positions == 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "at-terminal-tests.contains-settings-machine",
-                                         .out = out,
-                                         .names = (const char *const[]){"from"},
-                                         .values = (const char *const[]){from},
-                                         .count = 1u});
+                                               .out = out,
+                                               .names = (const char *const[]){"from"},
+                                               .values = (const char *const[]){from},
+                                               .count = 1u});
     }
     else
     {
@@ -471,15 +467,15 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
                                               .json_read = &consumed_tree, .object = consumed, .name = "id"),
                            .length_pointer = &id_size);
             command_line_message_put(&(MessageCfg){.id = (reserved == 1u) ? "at-terminal-tests.imported-file"
-                                                                    : "at-terminal-tests.imported-files",
-                                             .out = out,
-                                             .names = (const char *const[]){"from", "id"},
-                                             .values = (const char *const[]){from, (id != NULL) ? id : ""},
-                                             .sizes = (const unsigned long long[]){MESSAGE_WHOLE, id_size},
-                                             .count = 2u,
-                                             .number_names = (const char *const[]){"count"},
-                                             .numbers = (const unsigned long long[]){reserved},
-                                             .number_count = 1u});
+                                                                          : "at-terminal-tests.imported-files",
+                                                   .out = out,
+                                                   .names = (const char *const[]){"from", "id"},
+                                                   .values = (const char *const[]){from, (id != NULL) ? id : ""},
+                                                   .sizes = (const unsigned long long[]){MESSAGE_WHOLE, id_size},
+                                                   .count = 2u,
+                                                   .number_names = (const char *const[]){"count"},
+                                                   .numbers = (const unsigned long long[]){reserved},
+                                                   .number_count = 1u});
         }
         g_platform_guard->buf_release(consumed_tree.node,
                                       mmgr_owner_of_buf(platform_pool_series(), consumed_tree.node));
@@ -532,14 +528,14 @@ int cli_at_terminal_undo(const CliAtTerminalCfg *args)
                                           .object = consumed, .name = "from"),
                        .length_pointer = &size);
         command_line_message_put(&(MessageCfg){.id = "at-terminal-tests.import-undone",
-                                         .out = out,
-                                         .names = (const char *const[]){"from"},
-                                         .values = (const char *const[]){(from != NULL) ? from : ""},
-                                         .sizes = (const unsigned long long[]){size},
-                                         .count = 1u});
+                                               .out = out,
+                                               .names = (const char *const[]){"from"},
+                                               .values = (const char *const[]){(from != NULL) ? from : ""},
+                                               .sizes = (const unsigned long long[]){size},
+                                               .count = 1u});
     }
     g_platform_guard->buf_release(tree.node, mmgr_owner_of_buf(platform_pool_series(), tree.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&tree),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&tree), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;
 }

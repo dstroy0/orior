@@ -7,11 +7,11 @@
 //
 // A stop is the service manager's. The daemon admits no new job, and ends once the jobs that it holds end. On each beat
 // it tells the manager that it still stops. The call waits until the manager reports the service stopped
-#include "../../tessera_service/tessera_service.h"
 #include "../../messages/messages.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/query_calls.h"
+#include "../../tessera_service/tessera_service.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -60,10 +60,10 @@ static void windows_tessera_failed(const TesseraServiceCfg *args, const char *id
 {
     const unsigned long long error = GetLastError();
     command_line_message_put(&(MessageCfg){.id = id,
-                                     .out = args->err_msg,
-                                     .number_names = (const char *const[]){"code"},
-                                     .numbers = &error,
-                                     .number_count = 1u});
+                                           .out = args->err_msg,
+                                           .number_names = (const char *const[]){"code"},
+                                           .numbers = &error,
+                                           .number_count = 1u});
 }
 
 // `name` of the environment with `part` after it into `path`: 1, or 0 with why
@@ -75,10 +75,10 @@ static int windows_tessera_place(const TesseraServiceCfg *args, const char *name
                     .capacity = sizeof(value)))
     {
         command_line_message_put(&(MessageCfg){.id = "tessera-service.variable-not-set",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = &name,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = &name,
+                                               .count = 1u});
         return 0;
     }
     mmgr_line_put(&line, value);
@@ -173,10 +173,10 @@ static int windows_tessera_placed(const TesseraServiceCfg *args, SC_HANDLE manag
     {
         const char *const path = built;
         command_line_message_put(&(MessageCfg){.id = "tessera-service.no-daemon",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &path,
+                                               .count = 1u});
         return 0;
     }
     WindowsTesseraWide wide;
@@ -275,10 +275,10 @@ static int windows_tessera_cleaned(const TesseraServiceCfg *args, SC_HANDLE mana
         VerbaLinea removed_line = {removed, sizeof(removed), 0ULL};
         const char *const name = PLATFORM_TESSERA_SERVICE_NAME;
         command_line_message_put(&(MessageCfg){.id = "tessera-service.removed",
-                                         .out = &removed_line,
-                                         .names = (const char *const[]){"name"},
-                                         .values = &name,
-                                         .count = 1u});
+                                               .out = &removed_line,
+                                               .names = (const char *const[]){"name"},
+                                               .values = &name,
+                                               .count = 1u});
         tessera_service_said(args, (mmgr_line_finish(&removed_line) != 0ULL) ? removed : name);
     }
     const char *const folders[2] = {places.programs, places.state};
@@ -335,10 +335,10 @@ int tessera_service_raised(const TesseraServiceCfg *args)
     {
         const char *const jobs = TESSERA_SERVICE_JOBS;
         command_line_message_put(&(MessageCfg){.id = "tessera-service.jobs",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"jobs"},
-                                         .values = &jobs,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"jobs"},
+                                               .values = &jobs,
+                                               .count = 1u});
     }
     if (present != NULL)
     {

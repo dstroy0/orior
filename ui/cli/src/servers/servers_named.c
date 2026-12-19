@@ -5,8 +5,8 @@
 // its check is on. It gives back the names that no checker answers to
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
-#include "../toolchains/checkers.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../toolchains/checkers.h"
 
 typedef struct
 {

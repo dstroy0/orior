@@ -4,8 +4,8 @@
 #ifndef RUNNER_INTERNAL_H
 #define RUNNER_INTERNAL_H
 #include "../../../../includes/job_ring/job_ring.h"
-#include "embed_dispatch_layout.h"
 #include "../../../../includes/runner/runner.h"
+#include "embed_dispatch_layout.h"
 
 typedef struct CliRunnerRunCtx CliRunnerRunCtx;
 typedef struct CliRunnerRootCtx CliRunnerRootCtx;

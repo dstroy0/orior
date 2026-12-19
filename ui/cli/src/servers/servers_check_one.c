@@ -133,8 +133,7 @@ static void received_copied_job(void *context)
     ReceivedWait *const change = (ReceivedWait *)context;
     const VerbaLinea *const gathered = &s_wait[change->checker].gathered;
     change->size = mmgr_line_ok(gathered) ? gathered->at : 0ULL;
-    change->copy =
-        (change->size > 0ULL) ? g_platform_guard->temporary_buf_alloc(change->size, g_servers_owner) : NULL;
+    change->copy = (change->size > 0ULL) ? g_platform_guard->temporary_buf_alloc(change->size, g_servers_owner) : NULL;
     if (change->copy != NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = change->copy, .src = gathered->out, .bytes = (embed_word)change->size});
@@ -182,8 +181,8 @@ static void cli_servers_check_open_set_run(const ServersUriCtx *args)
 {
     if (args->open)
     {
-        (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_check_open,
-                         .key = args->uri, .adjacent_value = "", .text = "", .size_value = 0ULL);
+        (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_check_open, .key = args->uri,
+                         .adjacent_value = "", .text = "", .size_value = 0ULL);
         return;
     }
     EMBED_CALL(keyed_key_adjacent.remove, KeyedKeyAdjacentCfg, .keyed_out = &s_check_open, .key = args->uri);
@@ -238,8 +237,8 @@ void servers_check_open_clear(void)
 void servers_reread_open(const ServersServerCommandCtx *args)
 {
     unsigned long long size = 0ULL;
-    char *const open = EMBED_CALL(lsp_size.open_uris_alloc, LspSizeCfg, .lsp = args->server, .size = &size,
-                                  .owner = g_servers_owner);
+    char *const open =
+        EMBED_CALL(lsp_size.open_uris_alloc, LspSizeCfg, .lsp = args->server, .size = &size, .owner = g_servers_owner);
     for (unsigned long long at = 0ULL; (open != NULL) && (at < size);
          at += cellul.len(&(CatenaFinitaCfg){.src = open + at, .cap = POOL_BYTES}) + 1u)
     {
@@ -390,8 +389,8 @@ void servers_gathering_end(const ServersKeyCheckerCtx *args)
 
 static int cli_servers_letting_go_run(const ServersKeyCheckerCtx *args)
 {
-    const int letting = EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_letting,
-                                   .key = args->key) != KEYED_NONE;
+    const int letting =
+        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_letting, .key = args->key) != KEYED_NONE;
     EMBED_CALL(keyed_key_adjacent.remove, KeyedKeyAdjacentCfg, .keyed_out = &s_letting, .key = args->key);
     return letting;
 }
@@ -502,16 +501,15 @@ EMBED_INLINE int check_one_woken_within(const ServersCheckOneCtx *args)
     // the call reads the wake before each look. Thus a wake that comes between the two ends the wait at once
     for (;;)
     {
-        const unsigned int seen =
-            EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wait[args->checker].wake);
+        const unsigned int seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wait[args->checker].wake);
         received_run(received_woken_job, &look);
         const unsigned long long now = clock_milliseconds();
         if (look.woken || (now >= until))
         {
             return look.woken;
         }
-        (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_wait[args->checker].wake,
-                         .seen = seen, .milliseconds_u64 = until - now);
+        (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_wait[args->checker].wake, .seen = seen,
+                         .milliseconds_u64 = until - now);
     }
 }
 
@@ -627,8 +625,8 @@ static void check_one_request(const ServersCheckOneCtx *args)
     char why[1024];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(servers_err_msg_internal.request, ServersErrMsgCtx, .server = args->one->server,
-                    .method = "textDocument/diagnostic", .params = &params, .wait = SERVERS_PATIENCE,
-                    .answer = &reply, .err_msg = &err_msg))
+                    .method = "textDocument/diagnostic", .params = &params, .wait = SERVERS_PATIENCE, .answer = &reply,
+                    .err_msg = &err_msg))
     {
         // a server that did not answer in the wait stays, and a refusal rejects it
         if (!reply.timed_out)
@@ -645,8 +643,8 @@ static void check_one_request(const ServersCheckOneCtx *args)
     unsigned long long items_at = 0ULL;
     unsigned long long items_length = 0ULL;
     char type[16];
-    if (!EMBED_CALL(lsp_body.member, LspBodyCfg, .body = answer, .size_value = size, .name = "type",
-                    .start = &type_at, .length_pointer = &type_length) ||
+    if (!EMBED_CALL(lsp_body.member, LspBodyCfg, .body = answer, .size_value = size, .name = "type", .start = &type_at,
+                    .length_pointer = &type_length) ||
         !EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = answer + type_at, .length = type_length,
                     .out_capacity = type, .capacity = sizeof(type)) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "full", .cap = POOL_BYTES})))
@@ -654,8 +652,8 @@ static void check_one_request(const ServersCheckOneCtx *args)
         g_platform_guard->buf_release(reply.message, g_servers_owner);
         return;
     }
-    const int has_items = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = answer, .size_value = size,
-                                     .name = "items", .start = &items_at, .length_pointer = &items_length) &&
+    const int has_items = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = answer, .size_value = size, .name = "items",
+                                     .start = &items_at, .length_pointer = &items_length) &&
                           (answer[items_at + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg,
                                                         .text = answer + items_at, .size = items_length)] == '[');
     const char *const items = has_items ? answer + items_at : "[]";
@@ -663,9 +661,9 @@ static void check_one_request(const ServersCheckOneCtx *args)
     if (EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path))
     {
         unsigned long long mapped_size = 0ULL;
-        char *const mapped = EMBED_CALL(servers_path_size_internal.slice_diagnostics, ServersPathSizeCtx,
-                                        .path = path, .params_text = "{}", .params_size = 2ULL, .all = items,
-                                        .size = items_size, .mapped_size = &mapped_size, .owner = g_servers_owner);
+        char *const mapped = EMBED_CALL(servers_path_size_internal.slice_diagnostics, ServersPathSizeCtx, .path = path,
+                                        .params_text = "{}", .params_size = 2ULL, .all = items, .size = items_size,
+                                        .mapped_size = &mapped_size, .owner = g_servers_owner);
         if (mapped != NULL)
         {
             (void)EMBED_CALL(servers_size_key_internal.gather, ServersSizeKeyCtx, .key = key, .all = mapped,
@@ -686,8 +684,8 @@ EMBED_INLINE void check_one_window_save(const ServersCheckOneCtx *args)
 {
     unsigned long long size = args->size;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char quiet[256];
     VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
     const unsigned int array = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
@@ -699,8 +697,8 @@ EMBED_INLINE void check_one_window_save(const ServersCheckOneCtx *args)
                                 : JSON_NONE;
          one != JSON_NONE; one = json.node[one].next)
     {
-        const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = one, .name = "range");
+        const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = one, .name = "range");
         const TextPosition start =
             EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
@@ -715,8 +713,8 @@ EMBED_INLINE void check_one_window_save(const ServersCheckOneCtx *args)
         args->sliced->written = 1;
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
 // a window of the file that its server gets as its slice `cut`. The call queries the server or waits on it for its
@@ -729,8 +727,7 @@ static int check_one_window(const ServersWindowCfg *args)
     unsigned int last = args->last;
     CliServersCheckSliced *const sliced = (CliServersCheckSliced *)args->context;
     const unsigned int checker = sliced->checker;
-    const int open =
-        EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = sliced->one->server, .path = sliced->path);
+    const int open = EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = sliced->one->server, .path = sliced->path);
     if (open && !EMBED_CALL(servers_uri_internal.check_open, ServersUriCtx, .uri = sliced->uri))
     {
         sliced->stopped = 1;
@@ -742,8 +739,8 @@ static int check_one_window(const ServersWindowCfg *args)
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
     const int sent =
-        EMBED_CALL(servers_err_msg_server_internal.cut_send, ServersErrMsgServerCtx,
-                   .server = sliced->one->server, .id = open ? NULL : sliced->one->id, .cut = cut, .err_msg = &err_msg);
+        EMBED_CALL(servers_err_msg_server_internal.cut_send, ServersErrMsgServerCtx, .server = sliced->one->server,
+                   .id = open ? NULL : sliced->one->id, .cut = cut, .err_msg = &err_msg);
     if (!sent && !open)
     {
         EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = sliced->uri, .open = 0);
@@ -782,8 +779,7 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     unsigned long long size = args->size;
     const ServersSink *sink = args->sink;
     CliServersCheckSliced sliced = {args->checker, path, uri, key, args->one, sink, 0, 0, {NULL}, 0};
-    char *const gathered_cell =
-        g_platform_guard->temporary_buf_alloc(CLI_SERVERS_GATHERED_CAPACITY, g_servers_owner);
+    char *const gathered_cell = g_platform_guard->temporary_buf_alloc(CLI_SERVERS_GATHERED_CAPACITY, g_servers_owner);
     ReceivedWait lined = {args->checker, NULL, 0, mmgr_line_over(gathered_cell, CLI_SERVERS_GATHERED_CAPACITY),
                           NULL,          0ULL, 0};
     received_run(received_ungathered_job, &lined);
@@ -796,15 +792,13 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     mmgr_line_ch(&sliced.all.line, '[');
     // the call keeps the server while it slices the file, from its first window until the call lets the file go
     EMBED_CALL(servers_internal.request_begin, ServersCtx, .server_read = args->one->server);
-    const int cut =
-        made && EMBED_CALL(servers_path_size_root_err_msg_internal.slices_cut, ServersPathSizeRootErrMsgCtx,
-                           .root = sink->tree, .path = path, .text = text, .size = size, .window = check_one_window,
-                           .context = &sliced, .err_msg = &err_msg);
+    const int cut = made && EMBED_CALL(servers_path_size_root_err_msg_internal.slices_cut, ServersPathSizeRootErrMsgCtx,
+                                       .root = sink->tree, .path = path, .text = text, .size = size,
+                                       .window = check_one_window, .context = &sliced, .err_msg = &err_msg);
     // the call lets the file go before its gather ends. Thus the call drops the empty diagnostics that its server gives
     // as the file closes
     const int ours = EMBED_CALL(servers_uri_internal.check_open, ServersUriCtx, .uri = uri);
-    const int editors =
-        !ours && EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = args->one->server, .path = path);
+    const int editors = !ours && EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = args->one->server, .path = path);
     EMBED_CALL(servers_uri_internal.check_open_set, ServersUriCtx, .uri = uri, .open = 0);
     ReceivedWait ended = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
     received_run(received_ended_job, &ended);
@@ -824,9 +818,8 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     mmgr_line_ch(&sliced.all.line, ']');
     if (cut && !sliced.stopped && !editors && mmgr_line_ok(&sliced.all.line))
     {
-        (void)EMBED_CALL(servers_store_put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_published,
-                         .key = key, .adjacent_value = uri, .text = sliced.all.cell,
-                         .size_value = platform_text_size(&sliced.all));
+        (void)EMBED_CALL(servers_store_put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_published, .key = key,
+                         .adjacent_value = uri, .text = sliced.all.cell, .size_value = platform_text_size(&sliced.all));
         EMBED_CALL(servers_sink_key_internal.emit_file, ServersSinkKeyCtx, .key = key, .uri = uri, .sink = sink);
     }
     platform_text_ended(&sliced.all);

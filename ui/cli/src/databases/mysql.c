@@ -3,9 +3,9 @@
 // mysql.c: a MySQL connection's packets, read off the socket through a capacity of their own, and sent in pieces of at
 // max 16 MiB. Also the handshake and sign-in, by mysql_native_password or caching_sha2_password. Or by the password
 // sealed by the server's RSA key, where caching_sha2_password requests it whole
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../text/digest.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "mysql_internal.h"
 
 typedef struct
@@ -23,9 +23,8 @@ EMBED_INLINE int mysql_read(const MysqlCtx *args)
     {
         if (args->mysql->start == args->mysql->end)
         {
-            const long long got =
-                EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->mysql->socket,
-                           .bytes_out = args->mysql->in, .capacity = sizeof(args->mysql->in));
+            const long long got = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->mysql->socket,
+                                             .bytes_out = args->mysql->in, .capacity = sizeof(args->mysql->in));
             if (got <= 0LL)
             {
                 return 0;
@@ -93,8 +92,8 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
     if (args->size == 0ULL)
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
-        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
-                          .bytes = head, .size = sizeof(head));
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
+                          .size = sizeof(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     for (unsigned long long at = 0ULL; sent && (at < args->size); at += last)
@@ -102,8 +101,8 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
         last = ((args->size - at) < 0xffffffULL) ? (args->size - at) : 0xffffffULL;
         const unsigned char head[4] = {(unsigned char)(last & 0xffu), (unsigned char)((last >> 8u) & 0xffu),
                                        (unsigned char)((last >> 16u) & 0xffu), args->mysql->sequence};
-        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
-                          .bytes = head, .size = sizeof(head)) &&
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
+                          .size = sizeof(head)) &&
                EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = args->payload + at, .size = last);
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
@@ -112,8 +111,8 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
     if (sent && (last == 0xffffffULL))
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
-        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
-                          .bytes = head, .size = sizeof(head));
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
+                          .size = sizeof(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     if (!sent)
@@ -132,8 +131,8 @@ void cli_mysql_failure_get(const CliMysqlFailureCtx *args)
     const int has_state = (args->size > 3u) && (args->payload[3] == '#');
     VerbaLinea message = {args->failure->message, sizeof(args->failure->message), 0ULL};
     const unsigned long long from = has_state ? 9ULL : 3ULL;
-    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &message,
-               .text_bytes = args->payload + from, .length = (args->size > from) ? args->size - from : 0ULL);
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &message, .text_bytes = args->payload + from,
+               .length = (args->size > from) ? args->size - from : 0ULL);
     mmgr_line_finish(&message);
     VerbaLinea code_line = {args->failure->code, sizeof(args->failure->code), 0ULL};
     mmgr_line_decimal(&code_line, code, 1u);
@@ -233,8 +232,7 @@ unsigned int cli_mysql_answer(const CliMysqlSizePasswordCtx *args)
     if (args->caching)
     {
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = args->password,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}),
-                   .digest = once);
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}), .digest = once);
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = width,
                    .digest = twice);
         memor.cpy(&(MemoriaCfg){.dst = joined, .src = twice, .bytes = width});
@@ -245,8 +243,7 @@ unsigned int cli_mysql_answer(const CliMysqlSizePasswordCtx *args)
     else
     {
         EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = args->password,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}),
-                   .digest = once);
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}), .digest = once);
         EMBED_CALL(cli_digest_bytes_size.sha1_bytes, CliDigestBytesSizeCfg, .bytes = once, .size = width,
                    .digest = twice);
         memor.cpy(&(MemoriaCfg){.dst = joined, .src = args->scramble, .bytes = (embed_word)copied_len});

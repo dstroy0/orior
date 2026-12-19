@@ -3,12 +3,12 @@
 // deploy_tar.c: the tar stream that a machine's files go in, written to a file. Each file is a ustar header and its
 // bytes, with its mode and the given time. A path longer than a ustar header holds goes in a PAX header before it. Two
 // blocks of zeros come after the last file
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the bytes of a tar block
 #define CLI_DEPLOY_BLOCK 512u
@@ -95,10 +95,10 @@ EMBED_INLINE int tar_append(const DeployTarCtx *args)
     const void *bytes = args->bytes;
     unsigned long long size = args->size;
     const unsigned long long pad = (CLI_DEPLOY_BLOCK - (size % CLI_DEPLOY_BLOCK)) % CLI_DEPLOY_BLOCK;
-    return ((size == 0u) || EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
-                                       .bytes = bytes, .size = size, .fresh = 0)) &&
-           ((pad == 0u) || EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
-                                      .bytes = s_zeros, .size = pad, .fresh = 0));
+    return ((size == 0u) || EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = bytes,
+                                       .size = size, .fresh = 0)) &&
+           ((pad == 0u) || EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = s_zeros,
+                                      .size = pad, .fresh = 0));
 }
 
 // the PAX header that names a long path, written before its file
@@ -163,10 +163,10 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
                     .fresh = 1))
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     for (unsigned int index = 0u; index < run->sents; index += 1u)
@@ -188,10 +188,10 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
         if (bytes == NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-read",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"full"},
-                                             .values = (const char *const[]){full},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"full"},
+                                                   .values = (const char *const[]){full},
+                                                   .count = 1u});
             return 0;
         }
         unsigned char header[CLI_DEPLOY_BLOCK];
@@ -208,10 +208,10 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
         if (!written)
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){args->path},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){args->path},
+                                                   .count = 1u});
             return 0;
         }
     }
@@ -219,10 +219,10 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
                     .size = sizeof(s_zeros), .fresh = 0))
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     return 1;

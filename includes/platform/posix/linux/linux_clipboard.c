@@ -9,14 +9,14 @@
 // sockets, poll, gethostname and the descriptor flags are POSIX, outside strict C11
 #endif
 #include "../../../callback_cfg/callback_cfg.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
 #include "../../../system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "../posix_systems.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/query_calls.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
@@ -126,8 +126,8 @@ static unsigned int clipboard_uris_read(const PosixClipboardCtx *args)
     for (unsigned long long at = 0ULL; at < size;)
     {
         unsigned long long end = at;
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->list, .at = end,
-                         .size = size, .set = "\n\r");
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->list, .at = end, .size = size,
+                         .set = "\n\r");
         const unsigned long long scheme = sizeof(CLIPBOARD_FILE_SCHEME) - 1u;
         int file = (end - at > scheme);
         {
@@ -491,8 +491,8 @@ EMBED_INLINE int x11_cookie(const PosixClipboardCtx *args)
         (void)mmgr_line_finish(&home);
     }
     unsigned long long size = 0ULL;
-    if (!EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = path, .from = 0ULL,
-                    .bytes_bytes = s_file, .count_u64 = sizeof(s_file), .got = &size))
+    if (!EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = path, .from = 0ULL, .bytes_bytes = s_file,
+                    .count_u64 = sizeof(s_file), .got = &size))
     {
         return 0;
     }
@@ -899,8 +899,8 @@ static void owner_contents_release(void)
 // whether the clipboard holds a content at `place`: its own cell, or for the text the pages units_put made
 static int owner_content_held(unsigned int place)
 {
-    return (place < 3u) && ((s_owner.content[place] != NULL) ||
-                            ((place == X11_OWNER_TEXT) && (g_clipboard_units_text != NULL)));
+    return (place < 3u) &&
+           ((s_owner.content[place] != NULL) || ((place == X11_OWNER_TEXT) && (g_clipboard_units_text != NULL)));
 }
 
 static Wake s_started = WAKE_INIT;
@@ -1255,8 +1255,8 @@ EMBED_INLINE unsigned int clipboard_copied_read(const PosixClipboardCtx *args)
     unsigned long long size = args->size;
     int *cut = args->cut;
     unsigned long long first = 0ULL;
-    first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->list, .at = first,
-                       .size = size, .set = "\n");
+    first = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->list, .at = first, .size = size,
+                       .set = "\n");
     *cut = (first == 3ULL) && (args->list[0] == 'c') && (args->list[1] == 'u') && (args->list[2] == 't');
     return (first < size) ? EMBED_CALL(clipboard_uris_read, PosixClipboardCtx, .list = args->list + first + 1ULL,
                                        .size = size - first - 1ULL, .each = args->each, .context = args->context)
@@ -1309,12 +1309,12 @@ unsigned int command_line_clipboard_files_read(const EachCtx *args)
         else
         {
             list.at = 0ULL;
-            count = (EMBED_CALL(x11_convert, PosixClipboardCtx, .x11 = &x11, .target = x11.atom[X11_URIS],
-                                .out = &list) &&
-                     mmgr_line_ok(&list))
-                        ? EMBED_CALL(clipboard_uris_read, PosixClipboardCtx, .list = list.out, .size = list.at,
-                                     .each = each, .context = context)
-                        : 0u;
+            count =
+                (EMBED_CALL(x11_convert, PosixClipboardCtx, .x11 = &x11, .target = x11.atom[X11_URIS], .out = &list) &&
+                 mmgr_line_ok(&list))
+                    ? EMBED_CALL(clipboard_uris_read, PosixClipboardCtx, .list = list.out, .size = list.at,
+                                 .each = each, .context = context)
+                    : 0u;
         }
     }
     EMBED_CALL(x11_close, PosixClipboardCtx, .x11_out = &x11);

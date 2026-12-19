@@ -4,10 +4,10 @@
 // statement started by the simple query protocol, with its rows read a page at a time. Last, a running statement
 // stopped by a cancel request
 #include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "pg_internal.h"
@@ -38,9 +38,8 @@ EMBED_INLINE int pg_read(const PgCtx *args)
     {
         if (args->pg->start == args->pg->end)
         {
-            const long long got =
-                EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->pg->socket,
-                           .bytes_out = args->pg->in, .capacity = sizeof(args->pg->in));
+            const long long got = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &args->pg->socket,
+                                             .bytes_out = args->pg->in, .capacity = sizeof(args->pg->in));
             if (got <= 0LL)
             {
                 return 0;
@@ -82,10 +81,10 @@ int cli_pg_message(const CliPgTypeCtx *args)
         char msg_buf[160];
         VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "pg.message-bytes-past-capacity",
-                                         .out = &line,
-                                         .number_names = (const char *const[]){"size"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(size)},
-                                         .number_count = 1u});
+                                               .out = &line,
+                                               .number_names = (const char *const[]){"size"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(size)},
+                                               .number_count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = msg_buf);
         return 0;
@@ -112,8 +111,8 @@ int cli_pg_send(const CliPgFailureTypeCtx *args)
     const unsigned char head[5] = {args->type_value, (unsigned char)((length >> 24u) & 0xffu),
                                    (unsigned char)((length >> 16u) & 0xffu), (unsigned char)((length >> 8u) & 0xffu),
                                    (unsigned char)(length & 0xffu)};
-    int sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->pg->socket,
-                          .bytes = head, .size = sizeof(head));
+    int sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->pg->socket, .bytes = head,
+                          .size = sizeof(head));
     for (unsigned int at = 0u; sent && (at < args->count); at += 1u)
     {
         sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->pg->socket,
@@ -220,8 +219,7 @@ void cli_pg_parameter_store(const CliPgBodyCtx *args)
                 : place;
     }
     VerbaLinea name = {args->pg->names[place], CLI_PG_PARAMETER, 0ULL};
-    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name, .text_bytes = args->body,
-               .length = key);
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name, .text_bytes = args->body, .length = key);
     mmgr_line_finish(&name);
     VerbaLinea value_line = {args->pg->values[place], CLI_PG_PARAMETER, 0ULL};
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &value_line, .text_bytes = value,
@@ -265,7 +263,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     CliPg *pg = NULL;
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+                                                  (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
     pg = (place < CLI_PG_LINKS) ? &s_places[place] : NULL;
     if (pg != NULL)
     {
@@ -289,8 +287,8 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     pg->has_failed = 0;
     // the wait is at max what a socket's wait counts, in milliseconds
     const unsigned int within = (args->wait > 0xffffffffULL) ? 0xffffffffu : (unsigned int)args->wait;
-    if (!EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &pg->socket,
-                    .host = args->host, .port = args->port, .milliseconds = within, .err_msg = &err_msg))
+    if (!EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &pg->socket, .host = args->host,
+                    .port = args->port, .milliseconds = within, .err_msg = &err_msg))
     {
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);

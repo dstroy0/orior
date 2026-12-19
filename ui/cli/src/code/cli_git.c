@@ -140,11 +140,9 @@ void cli_git_name(const CliGitCfg *args)
         remote[0] = '\0';
     }
     unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = remote, .cap = POOL_BYTES});
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = remote, .at = length,
-                        .set = "/");
+    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = remote, .at = length, .set = "/");
     unsigned long long start = length;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = remote, .at = start,
-                       .set = "/:\\");
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = remote, .at = start, .set = "/:\\");
     if (((length - start) >= 4ULL) &&
         (memor.cmp(&(MemoriaCfg){.src = remote + length - 4ULL, .other = ".git", .bytes = 4u}) == 0))
     {
@@ -159,11 +157,10 @@ void cli_git_name(const CliGitCfg *args)
     }
     // the folder's own name, the last part of its path
     unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
-    end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->root, .at = end,
-                     .set = "/\\");
+    end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->root, .at = end, .set = "/\\");
     unsigned long long first = end;
-    first = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->root, .at = first,
-                       .set = "/\\");
+    first =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->root, .at = first, .set = "/\\");
     const int is_drive = ((end - first) == 2ULL) && (args->root[first + 1ULL] == ':');
     VerbaLinea line = {args->name, NAME_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, args->root + first, is_drive ? 0ULL : (end - first));
@@ -287,8 +284,8 @@ EMBED_INLINE void cli_changed_at(const GitCtx *args)
             unsigned long long size = mmgr_line_finish(&line);
             // a repository under this one shows in its changes as a folder of new files
             unsigned long long trimmed = size;
-            trimmed = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = path,
-                                 .at = trimmed, .set = "/");
+            trimmed = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = path, .at = trimmed,
+                                 .set = "/");
             const char *const owner = EMBED_CALL(cli_git_count_internal.owner, CliGitCountCtx, .repos = repos,
                                                  .count = count, .path = path, .length = trimmed);
             if ((size != 0ULL) && (owner != NULL) &&

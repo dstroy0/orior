@@ -138,9 +138,8 @@ void cli_print_pwg_page(const CliPrintLayoutCfg *args)
     EMBED_CALL(sea_append, RasterWriteCtx, .head = head, .at = 480u, .value = 0x00ffffffu);
     memor.cpy(&(MemoriaCfg){.dst = head + 1668u, .src = "perceptual", .bytes = 10u});
     const char *const media = cli_print_layout.media(args);
-    memor.cpy(&(MemoriaCfg){.dst = head + 1732u,
-                            .src = media,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = media, .cap = POOL_BYTES})});
+    memor.cpy(&(MemoriaCfg){
+        .dst = head + 1732u, .src = media, .bytes = cellul.len(&(CatenaFinitaCfg){.src = media, .cap = POOL_BYTES})});
     mmgr_line_put_n(args->out, (const char *)head, sizeof(head));
     cli_print_layout.compress(args);
 }

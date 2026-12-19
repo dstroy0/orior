@@ -4,11 +4,11 @@
 // extensions it opens. It marks a plugin of the reader's that stands in for one that comes with impero.
 // `imp file new-plugin` writes a language plugin to the reader's plugins folder. `imp file toolchains add` adds the
 // toolchain that it describes, with its name, then each flag and its value
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/command_line/command_line_internal.h"
 
 // the max plugins in the list, and the rows that hold their capacity
 #define CLI_PLUGINS_LISTING 1024u
@@ -95,8 +95,8 @@ static void tools_plugin_row(const EachPluginCfg *args)
         char why[512];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         Json unread;
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &unread,
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &unread, .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         (void)EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &unread,
                          .text = args->plugin->text, .size = args->plugin->size, .nodes_more = 0u, .text_more = 0ULL,
                          .err_msg = &err_msg, .owner = g_command_line_owner);
@@ -108,18 +108,17 @@ static void tools_plugin_row(const EachPluginCfg *args)
         row->opens[0] = '\0';
         return;
     }
-    const char *const name =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = read, .name = "name"),
-                   .length_pointer = NULL);
-    EMBED_CALL(
-        tools_copy, CommandLineToolsCtx, .into = row->name, .capacity = sizeof(row->name),
-        .text = (name != NULL) ? name : args->plugin->id,
-        .size = cellul.len(&(CatenaFinitaCfg){.src = (name != NULL) ? name : args->plugin->id, .cap = POOL_BYTES}));
+    const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &json, .object = read, .name = "name"),
+                                        .length_pointer = NULL);
+    EMBED_CALL(tools_copy, CommandLineToolsCtx, .into = row->name, .capacity = sizeof(row->name),
+               .text = (name != NULL) ? name : args->plugin->id,
+               .size =
+                   cellul.len(&(CatenaFinitaCfg){.src = (name != NULL) ? name : args->plugin->id, .cap = POOL_BYTES}));
     VerbaLinea opens = {row->opens, sizeof(row->opens), 0ULL};
-    const unsigned int extensions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = &json, .object = read, .name = "extensions");
+    const unsigned int extensions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                               .object = read, .name = "extensions");
     const unsigned int first = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                           .node = extensions, .type = CFG_JSON_ARRAY)
                                    ? json.node[extensions].first
@@ -156,8 +155,7 @@ EMBED_INLINE void tools_pad(const CommandLineToolsCtx *args)
 
 int plugins_list(void)
 {
-    CliPluginsListing *const listing =
-        g_platform_guard->temporary_buf_alloc(sizeof(*listing), g_command_line_owner);
+    CliPluginsListing *const listing = g_platform_guard->temporary_buf_alloc(sizeof(*listing), g_command_line_owner);
     // where the cells cannot meet the listing, it ends as a step that could not start
     if (listing == NULL)
     {
@@ -173,8 +171,7 @@ int plugins_list(void)
         const char *const columns[3] = {listing->row[at].id, listing->row[at].source, listing->row[at].name};
         for (unsigned int column = 0u; column < 3u; column += 1u)
         {
-            const unsigned long long size =
-                cellul.len(&(CatenaFinitaCfg){.src = columns[column], .cap = POOL_BYTES});
+            const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = columns[column], .cap = POOL_BYTES});
             pixel_width[column] = (size > pixel_width[column]) ? size : pixel_width[column];
         }
     }
@@ -186,10 +183,10 @@ int plugins_list(void)
              (cellul.eq(&(CatenaFinitaCfg){.src = listing->row[at].source, .other = "bundled", .cap = POOL_BYTES}));
              user += 1u)
         {
-            replaced |= (cellul.eq(&(CatenaFinitaCfg){
-                            .src = listing->row[user].source, .other = "user", .cap = POOL_BYTES})) &&
-                        (cellul.eq(&(CatenaFinitaCfg){
-                            .src = listing->row[user].id, .other = listing->row[at].id, .cap = POOL_BYTES}));
+            replaced |=
+                (cellul.eq(&(CatenaFinitaCfg){.src = listing->row[user].source, .other = "user", .cap = POOL_BYTES})) &&
+                (cellul.eq(
+                    &(CatenaFinitaCfg){.src = listing->row[user].id, .other = listing->row[at].id, .cap = POOL_BYTES}));
         }
         VerbaLinea line = {listing->line, sizeof(listing->line), 0ULL};
         EMBED_CALL(tools_pad, CommandLineToolsCtx, .line = &line, .text = listing->row[at].id, .width = pixel_width[0]);
@@ -211,10 +208,10 @@ int plugins_list(void)
     {
         VerbaLinea line = {listing->line, sizeof(listing->line), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "command-line-tools.reader-s-plugins",
-                                         .out = &line,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){folder},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
         EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = listing->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
@@ -244,8 +241,8 @@ EMBED_INLINE int tools_tree_reserve(const CommandLineToolsCtx *args)
 EMBED_INLINE unsigned int tools_list(const CommandLineToolsCtx *args)
 {
     const char *text = args->text;
-    const unsigned int list = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json,
-                                         .type = CFG_JSON_ARRAY);
+    const unsigned int list =
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json, .type = CFG_JSON_ARRAY);
     const char *part = text;
     for (;;)
     {
@@ -255,14 +252,13 @@ EMBED_INLINE unsigned int tools_list(const CommandLineToolsCtx *args)
                                             : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = part, .size = size,
-                   .from_u64s = &from, .to_u64s = &to);
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = part, .size = size, .from_u64s = &from,
+                   .to_u64s = &to);
         if (to > from)
         {
-            EMBED_CALL(
-                json_tree_array.json_append, JsonTreeArrayCfg, .json = &args->scratch->json, .array = list,
-                .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                    .json = &args->scratch->json, .text = part + from, .length = to - from));
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = &args->scratch->json, .array = list,
+                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                           .json = &args->scratch->json, .text = part + from, .length = to - from));
         }
         if (comma == NULL)
         {
@@ -278,8 +274,8 @@ EMBED_INLINE void tools_set_text(const CommandLineToolsCtx *args)
     unsigned int object = args->object;
     const char *name = args->name;
     const char *text = args->text;
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &args->scratch->json,
-               .object = object, .name = name,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &args->scratch->json, .object = object,
+               .name = name,
                .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = &args->scratch->json, .text = text,
                                    .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})));
@@ -296,8 +292,8 @@ EMBED_INLINE unsigned int tools_block_comment(const CommandLineToolsCtx *args)
                    .text = command_line_message("command-line-tools.block-comment-needs-two"));
         return CLI_TOOLS_REFUSED;
     }
-    const unsigned int block = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg,
-                                          .json = &args->scratch->json, .type = CFG_JSON_ARRAY);
+    const unsigned int block =
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json, .type = CFG_JSON_ARRAY);
     for (unsigned int part = 1u; part <= 2u; part += 1u)
     {
         const char *const text = args->words[args->at + part];
@@ -357,12 +353,12 @@ EMBED_INLINE void tools_flag_refused(const CommandLineToolsCtx *args)
 {
     VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
     const int no_value = (args->text == NULL);
-    command_line_message_put(&(MessageCfg){.id = no_value ? "command-line-tools.needs-value"
-                                                    : "command-line-tools.new-plugin-takes-no",
-                                     .out = &line,
-                                     .names = (const char *const[]){no_value ? "words" : "name"},
-                                     .values = (const char *const[]){args->name},
-                                     .count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = no_value ? "command-line-tools.needs-value" : "command-line-tools.new-plugin-takes-no",
+                      .out = &line,
+                      .names = (const char *const[]){no_value ? "words" : "name"},
+                      .values = (const char *const[]){args->name},
+                      .count = 1u});
     EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
@@ -370,8 +366,8 @@ EMBED_INLINE void tools_flag_refused(const CommandLineToolsCtx *args)
 // the language plugin `new-plugin` describes written, the tree allocated for its words: 0, or WRONG with why given
 EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
 {
-    const unsigned int spec = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json,
-                                         .type = CFG_JSON_OBJECT);
+    const unsigned int spec =
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json, .type = CFG_JSON_OBJECT);
     char name_text[1u << 12u];
     VerbaLinea name = {name_text, sizeof(name_text), 0ULL};
     int replace = 0;
@@ -380,8 +376,7 @@ EMBED_INLINE int tools_new_plugin(const CommandLineToolsCtx *args)
     {
         const char *const word_text = args->words[at];
         const char *const value = (at + 1u < args->count) ? args->words[at + 1u] : NULL;
-        const int replacing =
-            cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "--replace", .cap = POOL_BYTES});
+        const int replacing = cellul.eq(&(CatenaFinitaCfg){.src = word_text, .other = "--replace", .cap = POOL_BYTES});
         replace = replace || replacing;
         const unsigned int reserved =
             (!replacing && (value != NULL))
@@ -470,8 +465,8 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
         mmgr_line_put(args->err_msg, command_line_message("command-line-tools.not-enough-memory-words"));
         return JSON_NONE;
     }
-    const unsigned int tool = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json,
-                                         .type = CFG_JSON_OBJECT);
+    const unsigned int tool =
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json, .type = CFG_JSON_OBJECT);
     EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = "id", .text = "");
     EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = "name",
                .text = args->words[0]);
@@ -479,8 +474,8 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
                .text = "");
     EMBED_CALL(tools_set_text, CommandLineToolsCtx, .scratch = args->scratch, .object = tool, .name = "for",
                .text = "");
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &args->scratch->json,
-               .object = tool, .name = "programs",
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &args->scratch->json, .object = tool,
+               .name = "programs",
                .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->scratch->json,
                                    .type = CFG_JSON_ARRAY));
     for (unsigned int at = 1u; at < args->count; at += 2u)
@@ -488,10 +483,10 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
         if (at + 1u >= args->count)
         {
             command_line_message_put(&(MessageCfg){.id = "command-line-tools.needs-value",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"words"},
-                                             .values = (const char *const[]){args->words[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"words"},
+                                                   .values = (const char *const[]){args->words[at]},
+                                                   .count = 1u});
             return JSON_NONE;
         }
         const char *const flag = args->words[at];
@@ -532,10 +527,10 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
         else
         {
             command_line_message_put(&(MessageCfg){.id = "command-line-tools.add-does-not-know",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"flag"},
-                                             .values = (const char *const[]){flag},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"flag"},
+                                                   .values = (const char *const[]){flag},
+                                                   .count = 1u});
             return JSON_NONE;
         }
     }
@@ -550,9 +545,9 @@ static int cli_toolchain_add_with(const CommandLineOutErrMsgCtx *args, CliToolsS
     const unsigned int tool = EMBED_CALL(tools_describe, CommandLineToolsCtx, .scratch = scratch, .words = args->words,
                                          .count = args->count, .err_msg = err_msg);
     char id[NAME_MAX_LEN];
-    const int added = (tool != JSON_NONE) &&
-                      EMBED_CALL(toolchains_err_msg.add, ToolchainsErrMsgCfg, .supplied = &scratch->json,
-                                 .tool = tool, .id_out = id, .err_msg = err_msg);
+    const int added =
+        (tool != JSON_NONE) && EMBED_CALL(toolchains_err_msg.add, ToolchainsErrMsgCfg, .supplied = &scratch->json,
+                                          .tool = tool, .id_out = id, .err_msg = err_msg);
     g_platform_guard->buf_release(scratch->json.node, mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -561,10 +556,10 @@ static int cli_toolchain_add_with(const CommandLineOutErrMsgCtx *args, CliToolsS
         return 0;
     }
     command_line_message_put(&(MessageCfg){.id = "command-line-tools.added-imp-file-toolchains",
-                                     .out = args->out,
-                                     .names = (const char *const[]){"id"},
-                                     .values = (const char *const[]){id},
-                                     .count = 1u});
+                                           .out = args->out,
+                                           .names = (const char *const[]){"id"},
+                                           .values = (const char *const[]){id},
+                                           .count = 1u});
     return 1;
 }
 

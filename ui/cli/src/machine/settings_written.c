@@ -3,8 +3,8 @@
 // settings_written.c: the settings in force, written as the window reads them, each map in the order of its keys. Also
 // a setting's text in force, read from them
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/machine/settings_internal.h"
+#include "../../../../includes/text/text.h"
 
 typedef struct
 {

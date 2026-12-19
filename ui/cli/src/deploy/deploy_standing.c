@@ -3,12 +3,12 @@
 // deploy_standing.c: what a place has, against what the call last sent there and what goes now. That is the files
 // changed there since the call sent them, each shown with its differences where both copies are text. Also the files
 // there that the tree no longer has. Last, the record of the hashes last sent to a place, written after a send
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // The lines of a text: the text, and where each line starts and its length
 typedef struct
@@ -218,11 +218,11 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = args->replace ? "deploy-standing.changed-replaced" : "deploy-standing.changed-kept",
-                         .out = &print_line,
-                         .names = (const char *const[]){"file", "place"},
-                         .values = (const char *const[]){path, place},
-                         .sizes = (const unsigned long long[]){MESSAGE_WHOLE, position_line.at},
-                         .count = 2u});
+                      .out = &print_line,
+                      .names = (const char *const[]){"file", "place"},
+                      .values = (const char *const[]){path, place},
+                      .sizes = (const unsigned long long[]){MESSAGE_WHOLE, position_line.at},
+                      .count = 2u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
     char there[PATH_MAX_LEN * 2u];
     VerbaLinea there_line = {there, sizeof(there), 0ULL};
@@ -248,8 +248,8 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
         unsigned long long size = 0ULL;
         const unsigned char *const ours_index = EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = full,
                                                            .size_pointer = &size, .owner = g_deploy_owner);
-        if ((ours_index != NULL) && EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
-                                               .bytes = (const char *)ours_index, .size = size))
+        if ((ours_index != NULL) &&
+            EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)ours_index, .size = size))
         {
             EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .work = args->work, .run = args->run,
                        .old = theirs, .old_size = theirs_size, .new_text = (const char *)ours_index, .new_size = size);
@@ -271,11 +271,11 @@ EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
     const char *const removed = args->releases ? "deploy-standing.gone-left-out" : "deploy-standing.gone-deleted";
     command_line_message_put(&(MessageCfg){.id = !args->remove ? "deploy-standing.gone-kept" : removed,
-                                     .out = &print_line,
-                                     .names = (const char *const[]){"file", "place"},
-                                     .values = (const char *const[]){args->path, place},
-                                     .sizes = (const unsigned long long[]){MESSAGE_WHOLE, position_line.at},
-                                     .count = 2u});
+                                           .out = &print_line,
+                                           .names = (const char *const[]){"file", "place"},
+                                           .values = (const char *const[]){args->path, place},
+                                           .sizes = (const unsigned long long[]){MESSAGE_WHOLE, position_line.at},
+                                           .count = 2u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 

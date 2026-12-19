@@ -93,8 +93,7 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
 // the properties a POM may name, put after `token`
 EMBED_INLINE void complete_properties(const MavenCompleteCtx *args)
 {
-    CliCompletePropertiesCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_maven_model_owner);
+    CliCompletePropertiesCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_maven_model_owner);
     if (cell == NULL)
     {
         return;
@@ -160,8 +159,8 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
         const unsigned int first = items->count;
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = names[at],
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = names[at], .cap = POOL_BYTES}),
-                   .type = "keyword", .detail = detail_text, .detail_size = detail.at);
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = names[at], .cap = POOL_BYTES}), .type = "keyword",
+                   .detail = detail_text, .detail_size = detail.at);
         if ((items->count == first) || args->follows)
         {
             continue;
@@ -378,8 +377,8 @@ EMBED_INLINE int complete_values(const MavenCompleteCtx *args)
     {
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = list[at],
-                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = list[at], .cap = POOL_BYTES}),
-                   .type = "value", .detail = detail_text, .detail_size = detail.at);
+                   .value_size = cellul.len(&(CatenaFinitaCfg){.src = list[at], .cap = POOL_BYTES}), .type = "value",
+                   .detail = detail_text, .detail_size = detail.at);
     }
     return 1;
 }
@@ -390,14 +389,13 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
     const unsigned long long token = EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg,
                                                 .text = args->text, .at = args->at_u64, .of = complete_name_character);
     unsigned long long line_start = token;
-    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text,
-                            .at = line_start, .set = "\n");
+    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text, .at = line_start,
+                            .set = "\n");
     const char *const lead = args->text + line_start;
     const unsigned long long comment_prefix_size = token - line_start;
     const char *const typed = args->text + token;
     const unsigned long long typed_size = args->at_u64 - token;
-    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
-                   .suffix = "${"))
+    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lead, .size = comment_prefix_size, .suffix = "${"))
     {
         EMBED_CALL(complete_properties, MavenCompleteCtx, .path = args->path, .text = args->text, .size = args->size,
                    .token = typed, .token_size = typed_size, .items = args->items);
@@ -432,8 +430,7 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
     else
     {
         unsigned long long tag = comment_prefix_size;
-        tag =
-            EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = lead, .at = tag, .set = "<");
+        tag = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = lead, .at = tag, .set = "<");
         if ((tag > 0u) && (tag < comment_prefix_size) && (lead[tag] != '/') &&
             (memor.chr(&(MemoriaCfg){
                  .src = lead + tag, .val = '>', .bytes = (embed_word)(comment_prefix_size - tag)}) != NULL))

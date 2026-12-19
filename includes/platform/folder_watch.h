@@ -7,8 +7,8 @@
 #define FOLDER_WATCH_H
 
 #include "../callback_cfg/callback_cfg.h"
-#include "../system_calls/system_calls.h"
 #include "../job_ring/job_ring.h"
+#include "../system_calls/system_calls.h"
 
 // how long the changes rest before the call, and how often a system without a change notice reads the folder. The max
 // depth of the folders under a folder that the watch goes into

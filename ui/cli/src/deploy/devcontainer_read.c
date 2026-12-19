@@ -37,10 +37,10 @@ EMBED_INLINE int cli_source_read(const DevcontainerReadCtx *args)
                         .out = text_read))
         {
             command_line_message_put(&(MessageCfg){.id = "devcontainer-read.names-dockercomposefile-no-service",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"file"},
-                                             .values = (const char *const[]){args->file},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"file"},
+                                                   .values = (const char *const[]){args->file},
+                                                   .count = 1u});
             return 0;
         }
         plan->source = SOURCE_COMPOSE;
@@ -103,10 +103,10 @@ EMBED_INLINE int cli_source_read(const DevcontainerReadCtx *args)
                     .out = text_read))
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-read.no-image-build-dockerfile",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return 0;
     }
     plan->source = SOURCE_BUILD;
@@ -122,9 +122,8 @@ EMBED_INLINE int cli_source_read(const DevcontainerReadCtx *args)
                                         .description = args->description, .object = build, .name = "context"),
                     .out = text_read))
     {
-        memor.cpy(&(MemoriaCfg){.dst = text_read,
-                                .src = ".",
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = text_read, .src = ".", .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = POOL_BYTES}) + 1u});
     }
     EMBED_CALL(cli_devcontainer_out_internal.plan_expand, CliDevcontainerOutCtx, .description = args->description,
                .text = text_read, .positions = positions, .out = read);
@@ -177,10 +176,10 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
     if (!EMBED_CALL(devcontainer_table.find, DevcontainerCfg, .root = root, .file = file))
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-read.no-devcontainer-devcontainer-json",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"root"},
-                                         .values = (const char *const[]){root},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"root"},
+                                               .values = (const char *const[]){root},
+                                               .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_devcontainer_internal.plan_description_read, CliDevcontainerCtx,
@@ -216,9 +215,8 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
     }
     else
     {
-        memor.cpy(&(MemoriaCfg){.dst = base,
-                                .src = root,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = base, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     }
     unsigned int compose[PLAN_LIST_MAX];
     const unsigned int composes = EMBED_CALL(
@@ -305,10 +303,10 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
     if (cli_plan_overflow(args->description))
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-read.contains-more-than-plan",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){file},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){file},
+                                               .count = 1u});
         return 0;
     }
     return 1;

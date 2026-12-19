@@ -6,8 +6,8 @@
 // function. The call reads no language here but by its plugin's grammar and what its plugin says
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
-#include "../editor/highlight.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/highlight.h"
 #include "symbols_internal.h"
 
 // the lines colored in one request
@@ -33,8 +33,8 @@ const char *cli_symbols_declares(const CliSymbolsNameCtx *args)
     while ((from + size) < length)
     {
         unsigned long long found = 0ULL;
-        if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->name + from,
-                        .length_value = length - from, .required = s_segment, .size = size, .at_pointer = &found))
+        if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->name + from, .length_value = length - from,
+                        .required = s_segment, .size = size, .at_pointer = &found))
         {
             return NULL;
         }
@@ -229,8 +229,8 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
         {
             batch[count] = lines + at;
             count += 1u;
-            at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
-                            .size = size, .set = "\n");
+            at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at, .size = size,
+                            .set = "\n");
             at += 1ULL;
         }
         char ended_text[CLI_SYMBOLS_STATE];

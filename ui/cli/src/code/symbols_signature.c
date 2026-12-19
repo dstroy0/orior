@@ -4,9 +4,9 @@
 // leaves of the lines that the page passes, with its arguments and each one's type. It finds every declaration of its
 // name in the tree, and reads its head off its own file's leaves. It checks each against the arguments, the best fit
 // first. This file reads no language but by its plugin's grammar
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
@@ -73,8 +73,7 @@ EMBED_INLINE int cli_signature_language_is(const SymbolsSignatureCtx *args)
 {
     const char *path = args->path;
     char id[NAME_MAX_LEN];
-    return EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                      .id_out = id) &&
+    return EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = id) &&
            cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->signature_read->language, .cap = POOL_BYTES});
 }
 
@@ -405,8 +404,8 @@ EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
                 &EMBED_CALL(cli_symbols_tree_branch_scratch.branch_copy_declarations, CliSymbolsTreeBranchScratchCfg,
                             .scratch_read = scratch)[each];
             if ((args->signature->heads < CLI_SYMBOLS_HEADS) && (symbol->length == length) &&
-                EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = scratch + symbol->name,
-                           .other_pointer = name, .size = length))
+                EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = scratch + symbol->name, .other_pointer = name,
+                           .size = length))
             {
                 CliSymbolHead *const head = &args->signature->head[args->signature->heads];
                 const char *const path =
@@ -480,8 +479,7 @@ EMBED_INLINE int cli_signature_store_written(const SymbolsSignatureCtx *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = head->label, .cap = sizeof(head->label)});
     const unsigned long long retained = (length < SIGNATURE_LABEL) ? length : SIGNATURE_LABEL - 1ULL;
     const unsigned int params = (head->params <= SIGNATURE_PARAMETERS) ? head->params : SIGNATURE_PARAMETERS;
-    const unsigned int differing =
-        (head->differing <= SIGNATURE_PARAMETERS) ? head->differing : SIGNATURE_PARAMETERS;
+    const unsigned int differing = (head->differing <= SIGNATURE_PARAMETERS) ? head->differing : SIGNATURE_PARAMETERS;
     SignaturePanel *const panel = &store->panel;
     memor.set(&(MemoriaCfg){.dst = panel, .val = 0, .bytes = sizeof(*panel)});
     if (retained != 0ULL)

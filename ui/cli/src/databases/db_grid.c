@@ -300,11 +300,11 @@ EMBED_INLINE void sentence_positioned(const GridCtx *args)
                 EMBED_CALL(head_text_read, GridCtx, .from = s_grid.zone, .size = s_grid.zone_length, .dst = text,
                            .capacity = sizeof(text));
             command_line_message_put(&(MessageCfg){.id = "db-grid.time-zone",
-                                             .out = &line,
-                                             .names = (const char *const[]){"zone"},
-                                             .values = (const char *const[]){text},
-                                             .sizes = (const unsigned long long[]){zone},
-                                             .count = 1u});
+                                                   .out = &line,
+                                                   .names = (const char *const[]){"zone"},
+                                                   .values = (const char *const[]){text},
+                                                   .sizes = (const unsigned long long[]){zone},
+                                                   .count = 1u});
         }
         if (s_grid.done && (s_grid.tag_length != 0ULL))
         {
@@ -417,10 +417,10 @@ static void cli_db_grid_clear_run(const CliDbGridCfg *args)
     (void)EMBED_CALL(head_stored, GridCtx, .rows = 0u);
     VerbaLinea line = {s_grid.sentence, sizeof(s_grid.sentence), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "db-grid.running-on",
-                                     .out = &line,
-                                     .names = (const char *const[]){"title"},
-                                     .values = (const char *const[]){args->title},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"title"},
+                                           .values = (const char *const[]){args->title},
+                                           .count = 1u});
     s_grid.sentence_length = mmgr_line_finish(&line);
 }
 
@@ -451,8 +451,8 @@ EMBED_INLINE int failure_adopted(const CliDbGridCfg *args)
     EMBED_CALL(cli_db_wire_out.db_failure_write, CliDbWireOutCfg, .failure_read = args->failure, .out = &out);
     const unsigned long long length = mmgr_line_finish(&out);
     // Explicit cast narrows the newline count to the rows' width, which a grid's text stays below
-    const unsigned int lines = 1u + (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg,
-                                                             .text = written, .size = length, .byte = '\n');
+    const unsigned int lines = 1u + (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = written,
+                                                             .size = length, .byte = '\n');
     const unsigned long long title_length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = NAME_MAX_LEN});
     if (!EMBED_CALL(head_taken, GridCtx, .count = 0ULL, .rows = lines, .size = title_length + 1ULL + length))
     {
@@ -531,8 +531,8 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
                                                      .title = (args->title != NULL) ? args->title : "");
     }
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
@@ -544,21 +544,21 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
     }
     const unsigned int columns = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "columns");
-    const unsigned int rows = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                         .object = root, .name = "rows");
-    const unsigned int done = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                         .object = root, .name = "done");
+    const unsigned int rows =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json, .object = root, .name = "rows");
+    const unsigned int done =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json, .object = root, .name = "done");
     const unsigned int notices = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "notices");
-    const unsigned int zone = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                         .object = root, .name = "zone");
-    const unsigned int ms = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                       .object = root, .name = "ms");
+    const unsigned int zone =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json, .object = root, .name = "zone");
+    const unsigned int ms =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json, .object = root, .name = "ms");
     const int has_columns = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                        .node = columns, .type = CFG_JSON_ARRAY);
     const unsigned int column_count = has_columns ? json.node[columns].count : 0u;
-    const unsigned int notice_count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                 .json_read = &json, .node = notices, .type = CFG_JSON_ARRAY)
+    const unsigned int notice_count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
+                                                 .node = notices, .type = CFG_JSON_ARRAY)
                                           ? json.node[notices].count
                                           : 0u;
     const unsigned long long tag_length = EMBED_CALL(string_length, GridCtx, .json = &json, .node = done);
@@ -572,11 +572,11 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
         const unsigned int column = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                .json_read = &json, .array = columns, .index = at);
         texts += EMBED_CALL(string_length, GridCtx, .json = &json,
-                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = &json, .object = column, .name = "name")) +
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                               .object = column, .name = "name")) +
                  EMBED_CALL(string_length, GridCtx, .json = &json,
-                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = &json, .object = column, .name = "type")) +
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                               .object = column, .name = "type")) +
                  2ULL;
     }
     for (unsigned int at = 0u; at < notice_count; at += 1u)
@@ -594,8 +594,8 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
         EMBED_CALL(title_retained, GridCtx, .text = args->title, .size = title_length);
         used += title_length + 1ULL;
         unsigned long long length = 0ULL;
-        const char *const tag = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                           .json_read = &json, .node = done, .length_pointer = &length);
+        const char *const tag = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                           .node = done, .length_pointer = &length);
         s_grid.tag = EMBED_CALL(head_put, GridCtx, .text = tag, .size = tag_length, .count = used);
         s_grid.tag_length = tag_length;
         used += tag_length + 1ULL;
@@ -612,8 +612,8 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
             *positioned = (GridColumn){0};
             const char *const label =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = column, .name = "name"),
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = column, .name = "name"),
                            .length_pointer = &length);
             positioned->label_length = (label != NULL) ? length : 0ULL;
             positioned->label =
@@ -621,8 +621,8 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
             used += positioned->label_length + 1ULL;
             const char *const type =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = column, .name = "type"),
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = column, .name = "type"),
                            .length_pointer = &length);
             positioned->type_length = (type != NULL) ? length : 0ULL;
             positioned->type =
@@ -630,8 +630,8 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
             used += positioned->type_length + 1ULL;
             positioned->numeric =
                 EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = column, .name = "numeric"),
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = column, .name = "numeric"),
                            .type = CFG_JSON_TRUE);
         }
         for (unsigned int at = 0u; at < notice_count; at += 1u)
@@ -651,8 +651,8 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
             s_grid.line[0] = (GridLine){s_grid.tag, s_grid.tag_length};
         }
         // the first page of rows, as many as the answer carries
-        const unsigned int page = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                             .json_read = &json, .node = rows, .type = CFG_JSON_ARRAY)
+        const unsigned int page = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
+                                             .node = rows, .type = CFG_JSON_ARRAY)
                                       ? json.node[rows].count
                                       : 0u;
         adopted = !has_columns ||
@@ -1173,8 +1173,8 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
     s_grid.read_ms = ((s_grid.read_ms * (100ULL - CLI_DB_GRID_SHARE)) + (took * CLI_DB_GRID_SHARE)) / 100ULL;
     int changed = 0;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = (read && mmgr_line_ok(&out))
@@ -1186,16 +1186,15 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
     {
         const unsigned int rows = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                              .object = root, .name = "rows");
-        const unsigned int count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                              .json_read = &json, .node = rows, .type = CFG_JSON_ARRAY)
+        const unsigned int count = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
+                                              .node = rows, .type = CFG_JSON_ARRAY)
                                        ? json.node[rows].count
                                        : 0u;
         changed = EMBED_CALL(stretch_positioned, GridCtx, .json = &json, .node = rows, .rows = count, .from = from);
-        const unsigned int read_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                  .json_read = &json, .object = root, .name = "read");
+        const unsigned int read_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                  .object = root, .name = "read");
         unsigned long long read_rows = 0ULL;
-        for (unsigned long long at = 0ULL; (read_node != JSON_NONE) && (at < json.node[read_node].length);
-             at += 1ULL)
+        for (unsigned long long at = 0ULL; (read_node != JSON_NONE) && (at < json.node[read_node].length); at += 1ULL)
         {
             // a digit's value, 0 to 9
             read_rows = (read_rows * 10ULL) + (unsigned long long)(json.text[json.node[read_node].text + at] - '0');

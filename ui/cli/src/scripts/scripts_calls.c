@@ -5,20 +5,20 @@
 // call's target: the path or host of its first argument, or the host of its url. The reader must allow the right. A
 // call of a right that the reader did not answer waits. The window asks the reader, and the answer goes back to the
 // host when the reader answers
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/editor/document.h"
-#include "../editor/files.h"
 #include "../../../../includes/editor/view.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/machine/report.h"
 #include "../../../../includes/messages/messages.h"
-#include "../requests/requests_internal.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/lsp.h"
 #include "../../../../includes/servers/servers.h"
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../editor/files.h"
+#include "../requests/requests_internal.h"
 #include "scripts_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // The most words that a server's start puts before the words of its plugin.json. Then how long a request to a
 // plugin's server waits for its answer, in milliseconds
@@ -127,8 +127,8 @@ static void calls_tree_set_job(void *context)
     const ScriptsCallsJob *const call = (const ScriptsCallsJob *)context;
     // the copy cuts a root past its room and counts what it kept, at most the room less one. Thus the length, read up
     // to the room, says whether the root fits
-    s_rooted = (call->root != NULL) &&
-               (cellul.len(&(CatenaFinitaCfg){.src = call->root, .cap = PATH_MAX_LEN}) < PATH_MAX_LEN);
+    s_rooted =
+        (call->root != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = call->root, .cap = PATH_MAX_LEN}) < PATH_MAX_LEN);
     if (s_rooted)
     {
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_root, .src = call->root, .cap = PATH_MAX_LEN});
@@ -385,8 +385,8 @@ EMBED_INLINE const char *calls_string(const ScriptsCallsCtx *args)
 {
     const unsigned int node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                          .json_read = args->json, .array = args->args, .index = args->index);
-    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = node, .length_pointer = NULL);
+    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json, .node = node,
+                      .length_pointer = NULL);
 }
 
 // the host of the address `url` of the object at the place `index` of the call's args, into `path_out`, sized for
@@ -413,8 +413,8 @@ EMBED_INLINE const char *calls_url_host(const ScriptsCallsCtx *args)
 // number's text as the JSON writes it
 static int calls_node_number(const Json *json, unsigned int node, unsigned long long *number)
 {
-    const int is_number = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                     .node = node, .type = CFG_JSON_NUMBER);
+    const int is_number = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = node,
+                                     .type = CFG_JSON_NUMBER);
     const char *const text = is_number ? json->text + json->node[node].text : NULL;
     const char *end = text;
     *number = is_number ? cellul.to_ulong_in(&(TransfiguroCfg){.src = text, .end = &end, .base = 10u}) : 0ULL;
@@ -425,8 +425,8 @@ static int calls_node_number(const Json *json, unsigned int node, unsigned long 
 static int calls_number(const ScriptsCallsCtx *args, unsigned long long *number)
 {
     return calls_node_number(args->json,
-                             EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                        .json_read = args->json, .array = args->args, .index = args->index),
+                             EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
+                                        .array = args->args, .index = args->index),
                              number);
 }
 
@@ -578,8 +578,7 @@ static void calls_tree_relative(const ScriptsCallsCtx *args)
         return;
     }
     char relative[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .path = path, .root = args->tree,
-               .relative_out = relative);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .path = path, .root = args->tree, .relative_out = relative);
     // a path outside the tree and its mounts comes back whole, with a top of its own
     if (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = relative) != 0ULL)
     {
@@ -615,8 +614,8 @@ static void calls_secrets_read(const ScriptsCallsCtx *args)
     char service[NAME_MAX_LEN * 2u];
     EMBED_CALL(calls_secret_service, ScriptsCallsCtx, .id = args->id, .path_out = service);
     char secret[CLI_SCRIPTS_SECRET_MAX];
-    if (!EMBED_CALL(service_internal.keychain_read, ServiceCtx, .service = service, .account = key,
-                    .out = secret, .capacity = sizeof(secret)))
+    if (!EMBED_CALL(service_internal.keychain_read, ServiceCtx, .service = service, .account = key, .out = secret,
+                    .capacity = sizeof(secret)))
     {
         mmgr_line_put(args->answer, "null");
         return;
@@ -656,8 +655,8 @@ static void calls_secrets_write(const ScriptsCallsCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int done = forgets ? EMBED_CALL(err_msg_service_internal.keychain_forget, ErrMsgServiceCtx,
                                           .service = service, .account = key, .err_msg = &err_msg)
-                             : EMBED_CALL(err_msg_service_internal.keychain_store, ErrMsgServiceCtx,
-                                          .service = service, .account = key, .secret = secret, .err_msg = &err_msg);
+                             : EMBED_CALL(err_msg_service_internal.keychain_store, ErrMsgServiceCtx, .service = service,
+                                          .account = key, .secret = secret, .err_msg = &err_msg);
     (void)mmgr_line_finish(&err_msg);
     if (!done)
     {
@@ -742,8 +741,8 @@ static void calls_settings_read(const ScriptsCallsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root = (size > CLI_SCRIPTS_FILE_MAX)
                                   ? JSON_NONE
                                   : EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
@@ -753,7 +752,7 @@ static void calls_settings_read(const ScriptsCallsCtx *args)
     {
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
                    .why = command_line_message((size > CLI_SCRIPTS_FILE_MAX) ? "scripts-calls.file-too-large"
-                                                                    : "scripts-calls.cannot-read-file"));
+                                                                             : "scripts-calls.cannot-read-file"));
     }
     else
     {
@@ -825,8 +824,8 @@ static void calls_editor_text(const ScriptsCallsCtx *args)
     mmgr_line_put(&keyed, name);
     ScriptsViewText text = {args->answer, 1};
     const int held =
-        (mmgr_line_finish(&keyed) != 0ULL) && EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key,
-                                                         .each = calls_editor_texted, .context = &text);
+        (mmgr_line_finish(&keyed) != 0ULL) &&
+        EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = calls_editor_texted, .context = &text);
     if (!held)
     {
         mmgr_line_put(args->answer, "null");
@@ -932,10 +931,10 @@ static const char *calls_path(const ScriptsCallsCtx *args)
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = &err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
         return NULL;
@@ -981,8 +980,8 @@ static void calls_open(const ScriptsCallsCtx *args)
 static unsigned int calls_member_line(const Json *json, unsigned int object, const char *name, char *out,
                                       unsigned long long capacity)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = object, .name = name);
+    const unsigned int member =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object, .name = name);
     unsigned long long length = 0ULL;
     const char *const text = (member == JSON_NONE)
                                  ? ""
@@ -1042,10 +1041,10 @@ static void calls_marks_set(const ScriptsCallsCtx *args)
     const unsigned int count = is_array ? args->json->node[list].count : 0u;
     const char *refused = is_array ? NULL : "scripts-calls.marks-not-array";
     refused = ((refused == NULL) && (count > CLI_SCRIPTS_MARKS)) ? "scripts-calls.too-many-marks" : refused;
-    CliScriptsMark *const marks = ((refused == NULL) && (count != 0u))
-                                      ? g_platform_guard->temporary_buf_alloc(
-                                            (unsigned long long)count * sizeof(CliScriptsMark), g_scripts_owner)
-                                      : NULL;
+    CliScriptsMark *const marks =
+        ((refused == NULL) && (count != 0u))
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliScriptsMark), g_scripts_owner)
+            : NULL;
     refused = ((refused == NULL) && (count != 0u) && (marks == NULL)) ? "scripts-calls.no-memory-call" : refused;
     unsigned int item = (refused == NULL) ? args->json->node[list].first : JSON_NONE;
     unsigned int at = 0u;
@@ -1148,10 +1147,10 @@ static void calls_panel_refused(const ScriptsCallsCtx *args, const ScriptsPanelR
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     command_line_message_put(&(MessageCfg){.id = refused->id,
-                                     .out = &err_msg,
-                                     .names = (const char *const[]){"member"},
-                                     .values = (const char *const[]){refused->member},
-                                     .count = 1u});
+                                           .out = &err_msg,
+                                           .names = (const char *const[]){"member"},
+                                           .values = (const char *const[]){refused->member},
+                                           .count = 1u});
     (void)mmgr_line_finish(&err_msg);
     EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
 }
@@ -1178,8 +1177,7 @@ static int calls_panel_value(const Json *json, unsigned int object, char *out, S
     VerbaLinea line = {out, CLI_SCRIPTS_PANEL_VALUE, 0ULL};
     if (member != JSON_NONE)
     {
-        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = member,
-                   .out = &line);
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = member, .out = &line);
     }
     refused->member = "value";
     refused->id = (mmgr_line_ok(&line) && (line.at < CLI_SCRIPTS_PANEL_VALUE)) ? NULL : "scripts-calls.member-too-long";
@@ -1199,8 +1197,8 @@ EMBED_INLINE int calls_panel_true(const Json *json, unsigned int object, const c
 // whether the node `node` of `json` is an object. Where it is not, the refusal names `kind`
 static int calls_panel_object(const Json *json, unsigned int node, const char *kind, ScriptsPanelRefused *refused)
 {
-    const int is_object = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                     .node = node, .type = CFG_JSON_OBJECT);
+    const int is_object = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = node,
+                                     .type = CFG_JSON_OBJECT);
     refused->member = kind;
     refused->id = is_object ? NULL : "scripts-calls.member-not-object";
     return is_object;
@@ -1211,17 +1209,16 @@ static int calls_panel_object(const Json *json, unsigned int node, const char *k
 static int calls_panel_list(const Json *json, unsigned int object, const char *name, unsigned int most,
                             unsigned int *first, unsigned int *count, ScriptsPanelRefused *refused)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = object, .name = name);
-    const int is_array =
-        (member != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                .json_read = json, .node = member, .type = CFG_JSON_ARRAY);
+    const unsigned int member =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object, .name = name);
+    const int is_array = (member != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
+                                                             .json_read = json, .node = member, .type = CFG_JSON_ARRAY);
     *count = is_array ? json->node[member].count : 0u;
     *first = is_array ? json->node[member].first : JSON_NONE;
     refused->member = name;
     refused->id = ((member != JSON_NONE) && !is_array) ? "scripts-calls.member-not-array"
-                  : (*count > most)                        ? "scripts-calls.member-too-many"
-                                                           : NULL;
+                  : (*count > most)                    ? "scripts-calls.member-too-many"
+                                                       : NULL;
     return refused->id == NULL;
 }
 
@@ -1243,8 +1240,7 @@ static int calls_panel_part(const Json *json, unsigned int item, const char *kin
 
 // One row of panels.show read out of the item `item` of `json` into `row`: 1, or 0 with the refusal in `refused`. Its
 // type is heading, item or field, and an item where it is absent
-static int calls_panel_row(const Json *json, unsigned int item, CliScriptsPanelRow *row,
-                           ScriptsPanelRefused *refused)
+static int calls_panel_row(const Json *json, unsigned int item, CliScriptsPanelRow *row, ScriptsPanelRefused *refused)
 {
     memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
     char type[NAME_MAX_LEN];
@@ -1294,9 +1290,9 @@ static int calls_panel_id(const ScriptsCallsCtx *args, char *panel, ScriptsPanel
     const unsigned long long length =
         (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = NAME_MAX_LEN}) : 0ULL;
     refused->member = "id";
-    refused->id = (text == NULL)                 ? "scripts-calls.member-not-string"
+    refused->id = (text == NULL)             ? "scripts-calls.member-not-string"
                   : (length >= NAME_MAX_LEN) ? "scripts-calls.member-too-long"
-                                                 : NULL;
+                                             : NULL;
     if (refused->id == NULL)
     {
         memor.cpy(&(MemoriaCfg){.dst = panel, .src = text, .bytes = (embed_word)length + 1u});
@@ -1345,10 +1341,9 @@ static void calls_panels_show(const ScriptsCallsCtx *args)
         calls_panel_parts(args->json, tab_first, tab_count, "tab", tabs, &refused) &&
         calls_panel_parts(args->json, action_first, action_count, "action", actions, &refused);
     CliScriptsPanelRow *const rows =
-        (read && (row_count != 0u))
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)row_count * sizeof(CliScriptsPanelRow),
-                                                    g_scripts_owner)
-            : NULL;
+        (read && (row_count != 0u)) ? g_platform_guard->temporary_buf_alloc(
+                                          (unsigned long long)row_count * sizeof(CliScriptsPanelRow), g_scripts_owner)
+                                    : NULL;
     int whole = read;
     if (whole && (row_count != 0u) && (rows == NULL))
     {
@@ -1409,8 +1404,8 @@ static void calls_panels_hide(const ScriptsCallsCtx *args)
 static const char *calls_request_string(const Json *json, unsigned int object, const char *name, const char *absent,
                                         unsigned long long *length)
 {
-    const unsigned int node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                         .object = object, .name = name);
+    const unsigned int node =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object, .name = name);
     *length = 0ULL;
     if ((node == JSON_NONE) && (absent != NULL))
     {
@@ -1428,8 +1423,8 @@ static const char *calls_request_string(const Json *json, unsigned int object, c
 static void calls_net_request(const ScriptsCallsCtx *args)
 {
     const Json *const json = args->json;
-    const unsigned int object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = json, .array = args->args, .index = 0u);
+    const unsigned int object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                           .array = args->args, .index = 0u);
     const char *refused = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                      .node = object, .type = CFG_JSON_OBJECT)
                               ? NULL
@@ -1461,8 +1456,8 @@ static void calls_net_request(const ScriptsCallsCtx *args)
     while ((refused == NULL) && (at < count))
     {
         header_name[at] = json->text + json->node[member].key;
-        header_value[at] = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                      .json_read = json, .node = member, .length_pointer = NULL);
+        header_value[at] = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                      .node = member, .length_pointer = NULL);
         refused = (header_value[at] == NULL) ? "scripts-calls.header-not-string" : NULL;
         member = json->node[member].next;
         at += 1u;
@@ -1512,11 +1507,10 @@ static void calls_server_start(const ScriptsCallsCtx *args)
     int more = 1;
     while (more && (firsts < CLI_SCRIPTS_SERVER_WORDS))
     {
-        first[firsts] =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = args->json, .array = words, .index = firsts),
-                       .length_pointer = NULL);
+        first[firsts] = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                      .json_read = args->json, .array = words, .index = firsts),
+                                   .length_pointer = NULL);
         // the words end at the first item that is no string
         more = first[firsts] != NULL;
         firsts += more ? 1u : 0u;
@@ -1526,9 +1520,9 @@ static void calls_server_start(const ScriptsCallsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int started = (args->tree != NULL) && (options != NULL) &&
-                        EMBED_CALL(servers_plugin_start_table.plugin_start, ServersRootSinkCfg,
-                                   .root = args->tree, .sink = &sink, .err_msg = &err_msg, .id = args->id,
-                                   .options = options, .length = length, .first_characters = first, .firsts = firsts);
+                        EMBED_CALL(servers_plugin_start_table.plugin_start, ServersRootSinkCfg, .root = args->tree,
+                                   .sink = &sink, .err_msg = &err_msg, .id = args->id, .options = options,
+                                   .length = length, .first_characters = first, .firsts = firsts);
     g_platform_guard->buf_release(options, g_scripts_owner);
     (void)mmgr_line_finish(&err_msg);
     if (started)
@@ -1822,8 +1816,8 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = root, .name = "name"),
                    .length_pointer = NULL);
-    const unsigned int call_args = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = root, .name = "args");
+    const unsigned int call_args = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                              .object = root, .name = "args");
     unsigned int at = 0u;
     const unsigned int count = (unsigned int)(sizeof(s_calls) / sizeof(s_calls[0]));
     while ((name != NULL) && (at < count) &&
@@ -1908,8 +1902,8 @@ EMBED_INLINE int calls_read_run(const ScriptsCallsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->params, .size = args->size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_scripts_owner);
@@ -1990,9 +1984,8 @@ void cli_scripts_window_colors_answered(const CliScriptsWindowCfg *args)
     for (unsigned int at = 0u; at < call.at; at += 1u)
     {
         err_msg.at = 0ULL;
-        (void)EMBED_CALL(lsp_answered_table.answered, LspAnsweredCfg, .lsp = asks[at].lsp,
-                         .id = asks[at].request, .result = args->colors, .size = args->colors_length,
-                         .err_msg = &err_msg);
+        (void)EMBED_CALL(lsp_answered_table.answered, LspAnsweredCfg, .lsp = asks[at].lsp, .id = asks[at].request,
+                         .result = args->colors, .size = args->colors_length, .err_msg = &err_msg);
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = asks[at].lsp);
     }
 }
@@ -2056,15 +2049,16 @@ int cli_scripts_question(const CliScriptsQuestionCfg *args)
         "scripts-calls.right-reads-body", "scripts-calls.right-writes-body", "scripts-calls.right-reaches-body",
         "scripts-calls.right-secrets-body", "scripts-calls.right-starts-body"};
     command_line_message_put(&(MessageCfg){.id = s_titles[s_asking_right],
-                                     .out = args->title,
-                                     .names = (const char *const[]){"plugin"},
-                                     .values = (const char *const[]){s_asking_id},
-                                     .count = 1u});
-    command_line_message_put(&(MessageCfg){.id = "scripts-calls.until-you-allow-each",
-                                     .out = args->body,
-                                     .names = (const char *const[]){"bodies"},
-                                     .values = (const char *const[]){command_line_message(s_bodies[s_asking_right])},
-                                     .count = 1u});
+                                           .out = args->title,
+                                           .names = (const char *const[]){"plugin"},
+                                           .values = (const char *const[]){s_asking_id},
+                                           .count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = "scripts-calls.until-you-allow-each",
+                      .out = args->body,
+                      .names = (const char *const[]){"bodies"},
+                      .values = (const char *const[]){command_line_message(s_bodies[s_asking_right])},
+                      .count = 1u});
     return 1;
 }
 

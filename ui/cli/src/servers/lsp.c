@@ -4,13 +4,13 @@
 // request that waits on it. What it sends unprompted goes to its receiver, and the call keeps what it writes to its
 // errors. Also requests and notifications sent, and the server ended
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "lsp_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the id of the request the reading thread passes to its receiver, as its JSON, and whether its receiver answers later
 static _Thread_local const char *t_request_id;
@@ -205,8 +205,8 @@ EMBED_INLINE int lsp_method_taken(const LspCtx *args)
 EMBED_INLINE void lsp_method_refused(const LspCtx *args)
 {
     const LspPart parts[3] = {LSP_RAW("{\"jsonrpc\":\"2.0\",\"id\":"),
-                                 {args->body + args->id, args->size, 0},
-                                 LSP_RAW(",\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}")};
+                              {args->body + args->id, args->size, 0},
+                              LSP_RAW(",\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}")};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea unsent = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = parts,
@@ -220,8 +220,8 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
     const char *body = args->body;
     unsigned long long size = args->size;
     char name[256];
-    if (!EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = body + args->method,
-                    .length = args->method_size, .out_capacity = name, .capacity = sizeof(name)))
+    if (!EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = body + args->method, .length = args->method_size,
+                    .out_capacity = name, .capacity = sizeof(name)))
     {
         EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = command_line_message("lsp.method-name-too-long"));
         return;
@@ -241,8 +241,8 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
     }
     unsigned long long params = 0ULL;
     unsigned long long params_size = 0ULL;
-    const int has_params = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body, .size_value = size,
-                                      .name = "params", .start = &params, .length_pointer = &params_size);
+    const int has_params = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body, .size_value = size, .name = "params",
+                                      .start = &params, .length_pointer = &params_size);
     unsigned long long id = 0ULL;
     unsigned long long id_size = 0ULL;
     const int has_id = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body, .size_value = size, .name = "id",
@@ -262,14 +262,14 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
         const unsigned long long answer_size = platform_text_size(&answer);
         const int answered = mmgr_line_ok(&answer.line) && (answer_size > 0ULL);
         const LspPart parts[5] = {LSP_RAW("{\"jsonrpc\":\"2.0\",\"id\":"),
-                                     {body + id, id_size, 0},
-                                     LSP_RAW(",\"result\":"),
-                                     {answered ? answer.cell : "null", answered ? answer_size : 4ULL, 0},
-                                     LSP_RAW("}")};
+                                  {body + id, id_size, 0},
+                                  LSP_RAW(",\"result\":"),
+                                  {answered ? answer.cell : "null", answered ? answer_size : 4ULL, 0},
+                                  LSP_RAW("}")};
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea unsent = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
-                         .parts = parts, .count = 5u, .err_msg = &unsent);
+        (void)EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = parts,
+                         .count = 5u, .err_msg = &unsent);
     }
     platform_text_ended(&answer);
 }
@@ -284,8 +284,8 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
     unsigned long long size = args->size;
     unsigned long long method = 0ULL;
     unsigned long long method_size = 0ULL;
-    if (EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body, .size_value = size, .name = "method",
-                   .start = &method, .length_pointer = &method_size) &&
+    if (EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body, .size_value = size, .name = "method", .start = &method,
+                   .length_pointer = &method_size) &&
         (body[method] == '"'))
     {
         EMBED_CALL(lsp_server_message, LspCtx, .lsp = args->lsp, .body = body, .size = size, .method = method,
@@ -329,8 +329,8 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
         }
         return 1;
     }
-    const int has_result = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body, .size_value = size,
-                                      .name = "result", .start = &at, .length_pointer = &length);
+    const int has_result = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = body, .size_value = size, .name = "result",
+                                      .start = &at, .length_pointer = &length);
     if (has_result)
     {
         // the result ended by a 0 where it is: the byte after it is the message's own, read no more
@@ -398,8 +398,8 @@ static void lsp_read(void *context)
     char refusal[ERR_MSG_MAX_LEN];
     VerbaLinea refused = {refusal, sizeof(refusal), 0ULL};
     // each message read into a cell of its length, given back here unless it went with an answer
-    while ((body = EMBED_CALL(lsp_reader_size.message_alloc, LspReaderSizeCfg, .reader = &lsp->reader,
-                              .size = &size, .owner = g_servers_owner, .err_msg = &refused)) != NULL)
+    while ((body = EMBED_CALL(lsp_reader_size.message_alloc, LspReaderSizeCfg, .reader = &lsp->reader, .size = &size,
+                              .owner = g_servers_owner, .err_msg = &refused)) != NULL)
     {
         if (!EMBED_CALL(lsp_message, LspCtx, .lsp = lsp, .body_out = body, .size = size))
         {
@@ -433,14 +433,13 @@ static void lsp_complaint_line(const LspCtx *args)
 {
     unsigned long long size = args->size;
     unsigned long long start = 0ULL;
-    while ((start < size) && (cellul.chr(&(CatenaFinitaCfg){
-                                  .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[start]}) != NULL))
+    while ((start < size) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[start]}) != NULL))
     {
         start += 1ULL;
     }
-    while ((size > start) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
+    while ((size > start) && (cellul.chr(&(CatenaFinitaCfg){
+                                  .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
     {
         size -= 1ULL;
     }
@@ -521,12 +520,11 @@ void cli_lsp_readers_start(const CliLspCtx *args)
 
 int lsp_notify(const LspErrMsgLengthCfg *args)
 {
-    const LspPart parts[5] = {
-        LSP_RAW("{\"jsonrpc\":\"2.0\",\"method\":\""),
-        {args->method, cellul.len(&(CatenaFinitaCfg){.src = args->method, .cap = POOL_BYTES}), 1},
-        LSP_RAW("\",\"params\":"),
-        {args->params, args->length, 0},
-        LSP_RAW("}")};
+    const LspPart parts[5] = {LSP_RAW("{\"jsonrpc\":\"2.0\",\"method\":\""),
+                              {args->method, cellul.len(&(CatenaFinitaCfg){.src = args->method, .cap = POOL_BYTES}), 1},
+                              LSP_RAW("\",\"params\":"),
+                              {args->params, args->length, 0},
+                              LSP_RAW("}")};
     return EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = parts,
                       .count = 5u, .err_msg = args->err_msg);
 }
@@ -605,14 +603,13 @@ int lsp_request(const LspErrMsgLengthCfg *args)
     char number[24];
     VerbaLinea number_line = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&number_line, id, 1u);
-    const LspPart parts[7] = {
-        LSP_RAW("{\"jsonrpc\":\"2.0\",\"id\":"),
-        {number, number_line.at, 0},
-        LSP_RAW(",\"method\":\""),
-        {args->method, cellul.len(&(CatenaFinitaCfg){.src = args->method, .cap = POOL_BYTES}), 1},
-        LSP_RAW("\",\"params\":"),
-        {args->params, args->length, 0},
-        LSP_RAW("}")};
+    const LspPart parts[7] = {LSP_RAW("{\"jsonrpc\":\"2.0\",\"id\":"),
+                              {number, number_line.at, 0},
+                              LSP_RAW(",\"method\":\""),
+                              {args->method, cellul.len(&(CatenaFinitaCfg){.src = args->method, .cap = POOL_BYTES}), 1},
+                              LSP_RAW("\",\"params\":"),
+                              {args->params, args->length, 0},
+                              LSP_RAW("}")};
     const int sent = EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
                                 .parts = parts, .count = 7u, .err_msg = args->err_msg);
     const unsigned long long until = clock_milliseconds() + args->wait;
@@ -646,17 +643,17 @@ int lsp_request(const LspErrMsgLengthCfg *args)
         mmgr_line_ch(&cancel_line, '}');
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea unsent = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = args->lsp,
-                         .method = "$/cancelRequest", .params = cancel, .length = cancel_line.at, .err_msg = &unsent);
+        (void)EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = args->lsp, .method = "$/cancelRequest",
+                         .params = cancel, .length = cancel_line.at, .err_msg = &unsent);
         command_line_message_put(
             &(MessageCfg){.id = "lsp.did-not-answer-s",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"method"},
-                             .values = (const char *const[]){args->method},
-                             .count = 1u,
-                             .number_names = (const char *const[]){"ull"},
-                             .numbers = (const unsigned long long[]){(unsigned long long)(args->wait / 1000ULL)},
-                             .number_count = 1u});
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"method"},
+                          .values = (const char *const[]){args->method},
+                          .count = 1u,
+                          .number_names = (const char *const[]){"ull"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(args->wait / 1000ULL)},
+                          .number_count = 1u});
         answer->timed_out = 1;
         return 0;
     }
@@ -685,13 +682,12 @@ int lsp_answered(const LspAnsweredCfg *args)
     const unsigned long long id_size = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
     const int has_result = (args->result != NULL) && (args->size > 0ULL);
     const LspPart parts[5] = {LSP_RAW("{\"jsonrpc\":\"2.0\",\"id\":"),
-                                 {args->id, id_size, 0},
-                                 LSP_RAW(",\"result\":"),
-                                 {has_result ? args->result : "null", has_result ? args->size : 4ULL, 0},
-                                 LSP_RAW("}")};
-    return (id_size > 0ULL) &&
-           EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input, .parts = parts,
-                      .count = 5u, .err_msg = args->err_msg);
+                              {args->id, id_size, 0},
+                              LSP_RAW(",\"result\":"),
+                              {has_result ? args->result : "null", has_result ? args->size : 4ULL, 0},
+                              LSP_RAW("}")};
+    return (id_size > 0ULL) && EMBED_CALL(lsp_writer_lock.send_parts, LspWriterLockCfg, .writer = &args->lsp->input,
+                                          .parts = parts, .count = 5u, .err_msg = args->err_msg);
 }
 
 const char *lsp_capabilities(const LspSizeTypeCfg *args)
@@ -754,8 +750,8 @@ static void lsp_complaint_read_job(void *context)
         end -= 1ULL;
     }
     unsigned long long start = end;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->lsp->complaint,
-                       .at = start, .set = "\n");
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->lsp->complaint, .at = start,
+                       .set = "\n");
     mmgr_line_put_n(args->out, args->lsp->complaint + start, end - start);
 }
 

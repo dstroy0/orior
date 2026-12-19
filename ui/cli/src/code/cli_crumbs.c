@@ -9,11 +9,11 @@
 #include "crumbs.h"
 #include "embed_types.h"
 
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "../../../../includes/code/symbols.h"
 
 // no line past the last; and the max digits a line takes as a menu row's word
 #define CRUMBS_PAST (~0ULL)
@@ -164,10 +164,9 @@ static void cli_crumbs_read_run(const CliCrumbsCfg *args)
         EMBED_CALL(crumbs_released, CrumbsCtx, .at = 0u);
         return;
     }
-    const int same =
-        (s_crumbs.cell != NULL) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = s_crumbs.path, .other = args->path, .cap = PATH_MAX_LEN}) &&
-        (args->line >= s_crumbs.from) && (args->line < s_crumbs.to);
+    const int same = (s_crumbs.cell != NULL) &&
+                     cellul.eq(&(CatenaFinitaCfg){.src = s_crumbs.path, .other = args->path, .cap = PATH_MAX_LEN}) &&
+                     (args->line >= s_crumbs.from) && (args->line < s_crumbs.to);
     if (same)
     {
         return;
@@ -186,8 +185,7 @@ static void cli_crumbs_read_run(const CliCrumbsCfg *args)
         s_crumbs.to = CRUMBS_PAST;
     }
     // the path's parts counted with their bytes, then the declarations'
-    const unsigned long long path_length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN - 1u});
+    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN - 1u});
     unsigned int parts = 1u;
     for (unsigned int at = 0u; at < path_length; at += 1u)
     {
@@ -577,8 +575,7 @@ static void cli_crumbs_displayed_set_run(const CliCrumbsCfg *args)
         EMBED_CALL(crumbs_released, CrumbsCtx, .at = 0u);
     }
     // the folder the save writes into and the error line, for the save alone
-    char *const folder =
-        g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_widgets_owner);
+    char *const folder = g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN + ERR_MSG_MAX_LEN, g_widgets_owner);
     if (folder == NULL)
     {
         return;

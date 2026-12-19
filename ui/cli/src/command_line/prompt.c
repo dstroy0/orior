@@ -247,8 +247,7 @@ typedef struct
 // jobs of the ask, and its field's cell goes back after it. 1, or 0 where no ask took the answer
 static int prompt_answered(const PromptAnswerCtx *args)
 {
-    CliPromptAnswered *const answered =
-        g_platform_guard->temporary_buf_alloc(sizeof(*answered), g_command_line_owner);
+    CliPromptAnswered *const answered = g_platform_guard->temporary_buf_alloc(sizeof(*answered), g_command_line_owner);
     if (answered == NULL)
     {
         return 0;

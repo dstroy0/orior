@@ -3,11 +3,11 @@
 // review_compare.c: the files that a change touched, compared by their declarations. That is each declaration added,
 // taken out, changed or moved a piece, and each piece with the pieces that it calls
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../editor/files_internal.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
 #include "review_internal.h"
-#include "../../../../includes/code/symbols.h"
 
 // A declaration of one side of a file: its name and type and text as places in the pieces' texts, and its line
 typedef struct
@@ -317,20 +317,20 @@ EMBED_INLINE void cli_other_append(const ReviewCompareCtx *args)
 // a piece made: its file, its declaration and how the change touched it, its line and its texts
 EMBED_INLINE CliReviewPiece cli_piece(const ReviewCompareCtx *args)
 {
-    return (CliReviewPiece){EMBED_CALL(cli_review_text_length_internal.piece_text_append, CliReviewTextLengthCtx,
-                                       .review = args->review, .text = args->review->text + args->path,
-                                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->review->text + args->path,
-                                                                               .cap = POOL_BYTES})),
-                            args->decl->name,
-                            args->decl->type,
-                            args->how,
-                            0,
-                            0u,
-                            args->decl->line,
-                            args->was,
-                            args->now,
-                            0u,
-                            0u};
+    return (CliReviewPiece){
+        EMBED_CALL(cli_review_text_length_internal.piece_text_append, CliReviewTextLengthCtx, .review = args->review,
+                   .text = args->review->text + args->path,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->review->text + args->path, .cap = POOL_BYTES})),
+        args->decl->name,
+        args->decl->type,
+        args->how,
+        0,
+        0u,
+        args->decl->line,
+        args->was,
+        args->now,
+        0u,
+        0u};
 }
 
 // a piece put after `list`, sized for CLI_REVIEW_PIECES
@@ -521,9 +521,8 @@ static void cli_moves(CliReview *review)
         {
             const CliReviewPiece *const one = &compare->added[at];
             if (compare->reserved[at] ||
-                (!cellul.eq(&(CatenaFinitaCfg){.src = review->texts + one->name,
-                                               .other = review->texts + deleted->name,
-                                               .cap = POOL_BYTES})) ||
+                (!cellul.eq(&(CatenaFinitaCfg){
+                    .src = review->texts + one->name, .other = review->texts + deleted->name, .cap = POOL_BYTES})) ||
                 (!cellul.eq(&(CatenaFinitaCfg){
                     .src = review->texts + one->type, .other = review->texts + deleted->type, .cap = POOL_BYTES})))
             {

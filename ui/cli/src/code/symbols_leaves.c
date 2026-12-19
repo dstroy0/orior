@@ -69,9 +69,8 @@ typedef struct
 EMBED_INLINE int cli_leaf_segment_is(const SymbolsLeavesCtx *args)
 {
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->segment, .cap = POOL_BYTES});
-    return (args->length == size) &&
-           EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name + args->from,
-                      .other_pointer = args->segment, .size = size);
+    return (args->length == size) && EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name + args->from,
+                                                .other_pointer = args->segment, .size = size);
 }
 
 // what the first entry of `table` that the segment is says, 0 where the segment is none of them
@@ -99,9 +98,8 @@ EMBED_INLINE unsigned char cli_leaf_operation(const SymbolsLeavesCtx *args)
     for (unsigned int at = 0u; at < CLI_DOES_COUNT; at += 1u)
     {
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_operations[at], .cap = POOL_BYTES});
-        if ((args->length == size) &&
-            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name + args->from,
-                       .other_pointer = s_operations[at], .size = size))
+        if ((args->length == size) && EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name + args->from,
+                                                 .other_pointer = s_operations[at], .size = size))
         {
             // CLI_DOES_COUNT is below 256
             return (unsigned char)(at + 1u);
@@ -153,8 +151,8 @@ static void cli_leaf_get(const SymbolsLeavesCtx *args)
     while (from <= length)
     {
         unsigned long long to = from;
-        to = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->name, .at = to,
-                        .size = length, .set = ".");
+        to = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->name, .at = to, .size = length,
+                        .set = ".");
         const unsigned long long size = to - from;
         if (counts != 0u)
         {

@@ -13,8 +13,8 @@
 // aside one that a local of its function shadows. The roles that their grammar's tokens name give a name, a local, a
 // parameter, a region's brackets and a statement's end. A head that declares a function gives a function's region.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
@@ -227,7 +227,7 @@ static void usages_note(const CliEffectNotedCfg *args)
     }
     const unsigned int region = EMBED_CALL(usages_region_get, SymbolsUsagesCtx, .usages = usages, .leaf = leaf);
     const int local = (region != JSON_NONE) && EMBED_CALL(usages_region_declares, SymbolsUsagesCtx,
-                                                              .usages_out = usages, .read = read, .at = region);
+                                                          .usages_out = usages, .read = read, .at = region);
     // the line runs from its first leaf to its last, its "\r" left off
     const unsigned long long from = read->leaf[leaf].from;
     unsigned int first = leaf;
@@ -253,7 +253,7 @@ static void usages_note(const CliEffectNotedCfg *args)
         units,
         units + width,
         (region != JSON_NONE) ? EMBED_CALL(usages_region_at, SymbolsUsagesCtx, .usages = usages, .at = region)->head
-                                  : JSON_NONE,
+                              : JSON_NONE,
         platform_text_size(&usages->texts),
         end - start,
         (args->path != NULL) ? (unsigned int)platform_text_size(&usages->paths) : JSON_NONE,
@@ -378,10 +378,10 @@ EMBED_INLINE char *usages_text(const SymbolsUsagesCtx *args)
     const char *path = args->path;
     unsigned long long *size = args->size_pointer;
     int *mapped = args->mapped;
-    char *const supplied = (args->open_text != NULL)
-                               ? EMBED_CALL(args->open_text, OpenTextCfg, .context = args->open_text_context,
-                                            .path = path, .size = size)
-                               : NULL;
+    char *const supplied =
+        (args->open_text != NULL)
+            ? EMBED_CALL(args->open_text, OpenTextCfg, .context = args->open_text_context, .path = path, .size = size)
+            : NULL;
     *mapped = supplied == NULL;
     if (supplied != NULL)
     {
@@ -416,8 +416,8 @@ EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
     {
         const unsigned long long start = read.leaf[leaf].from;
         unsigned long long end = start;
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
-                         .size = size, .set = "\n");
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end, .size = size,
+                         .set = "\n");
         unsigned long long byte = 0ULL;
         unsigned int units = 0u;
         const unsigned long long at =
@@ -527,9 +527,8 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
         {
             walked = EMBED_CALL(usages_walk, SymbolsUsagesCtx, .usages_out = args->usages_out, .path = one,
                                 .text = text, .size = size, .err_msg = args->err_msg);
-            EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = one,
-                       .region = JSON_NONE, .defined = args->defined, .line = args->line, .each = args->each,
-                       .context = args->context);
+            EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = one, .region = JSON_NONE,
+                       .defined = args->defined, .line = args->line, .each = args->each, .context = args->context);
         }
         if (mapped && (text != NULL))
         {
@@ -632,9 +631,8 @@ EMBED_INLINE int usages_read(const SymbolsUsagesCtx *args)
                           .open_text_context = args->open_text_context, .each = args->each, .context = args->context,
                           .err_msg = args->err_msg);
     }
-    EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path,
-               .region = JSON_NONE, .defined = defined, .line = at.defined_line, .each = args->each,
-               .context = args->context);
+    EMBED_CALL(usages_dispatch, SymbolsUsagesCtx, .usages = args->usages_out, .path = args->path, .region = JSON_NONE,
+               .defined = defined, .line = at.defined_line, .each = args->each, .context = args->context);
     if (args->across && !EMBED_CALL(usages_across, SymbolsUsagesCtx, .usages_out = args->usages_out, .path = args->path,
                                     .defined = defined, .line = at.defined_line, .open_text = args->open_text,
                                     .open_text_context = args->open_text_context, .each = args->each,
@@ -666,14 +664,10 @@ static int usages_request(const SymbolsUsagesCtx *args)
     usages.length = length;
     if (length != 0ULL)
     {
-        platform_text_begun(&usages.notes, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
-                            PLATFORM_TIER_TEMPORARY);
-        platform_text_begun(&usages.texts, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
-                            PLATFORM_TIER_TEMPORARY);
-        platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
-                            PLATFORM_TIER_TEMPORARY);
-        platform_text_begun(&usages.regions, CLI_USAGES_CAPACITY, platform_place_g_code_owner,
-                            PLATFORM_TIER_TEMPORARY);
+        platform_text_begun(&usages.notes, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+        platform_text_begun(&usages.texts, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+        platform_text_begun(&usages.paths, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
+        platform_text_begun(&usages.regions, CLI_USAGES_CAPACITY, platform_place_g_code_owner, PLATFORM_TIER_TEMPORARY);
     }
     const int made = (length != 0ULL) && (usages.notes.cell != NULL) && (usages.texts.cell != NULL) &&
                      (usages.paths.cell != NULL) && (usages.regions.cell != NULL);

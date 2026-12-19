@@ -26,8 +26,7 @@ EMBED_INLINE void view_sized(const NotebookEditCtx *args)
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = args->model, .cell = args->cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
     // a cell's lines are far below the 32-bit place no count reaches
-    const ViewInput sized = {
-        .type = VIEW_SIZE, .rows = (unsigned int)args->rows, .columns = CLI_NOTEBOOK_EDIT_COLUMNS};
+    const ViewInput sized = {.type = VIEW_SIZE, .rows = (unsigned int)args->rows, .columns = CLI_NOTEBOOK_EDIT_COLUMNS};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
@@ -62,10 +61,10 @@ int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args)
     if ((model == NULL) || (args->cell >= model->cells))
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-edit.no-such-cell-open",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_notebook_edit_focus.blur, CliNotebookEditFocusCfg, .key = args->key, .err_msg = args->err_msg);
@@ -83,8 +82,7 @@ int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args)
         .cell = model->cells_cell, .offset = CLI_NOTEBOOK_CELL_AT(args->cell), .dst = &one, .bytes = sizeof(one)});
     EMBED_CALL(view_sized, NotebookEditCtx, .model = model, .cell = args->cell, .rows = one.lines + 1ULL);
     const ViewInput placed = {.type = VIEW_POSITION, .row = args->line, .column = args->column};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &placed,
-                     .err_msg = args->err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &placed, .err_msg = args->err_msg);
     (void)EMBED_CALL(view_table.changed_clear, ViewCfg, .key = key);
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = args->cell);
     return 1;
@@ -118,8 +116,7 @@ int cli_notebook_cell_input(const CliNotebookEditFocusCfg *args)
     char key[PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = args->input,
-                     .err_msg = args->err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = args->input, .err_msg = args->err_msg);
     if (!EMBED_CALL(view_table.changed_clear, ViewCfg, .key = key))
     {
         return 1;
@@ -279,8 +276,7 @@ int cli_notebook_cell_retype(const CliNotebookEditCellCfg *args)
     EMBED_CALL(cli_notebook_model_internal.key, CliNotebookModelCtx, .model = model, .cell = args->cell,
                .output = CLI_NOTEBOOK_NONE, .out = key);
     EditRetyped retyped = {model, args->cell};
-    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = edit_retyped,
-                    .context = &retyped))
+    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = edit_retyped, .context = &retyped))
     {
         return 0;
     }
@@ -464,7 +460,7 @@ int cli_notebook_cell_menu(const CliNotebookEditMenuCfg *args)
     // the rows run with the notebook's key, which is in its model while the menu is open
     menus_own_begin();
     menus_own_row(&(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.tab.notebook-run"), "notebook-run",
-                                                        "Shift+Enter", model->key, "", "", 0, 0, 0, 0, 0u}});
+                                                         "Shift+Enter", model->key, "", "", 0, 0, 0, 0, 0u}});
     menus_own_row(
         &(MenusCfg){.item = &(CommandLineItem){command_line_message("menu.tab.notebook-debug"), "notebook-debug", "",
                                                model->key, "never", "", 0, 0, 0, 0, 0u}});

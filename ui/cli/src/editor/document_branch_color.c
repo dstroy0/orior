@@ -149,9 +149,9 @@ EMBED_INLINE unsigned int branch_digits(const DocumentBranchCtx *args)
     unsigned int value = 0u;
     unsigned long long end = 0ULL;
     // a state's digits write a place among the states, which an unsigned int counts
-    value = (unsigned int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = *from, .at = 0ULL,
-                                     .size = cellul.len(&(CatenaFinitaCfg){.src = *from, .cap = POOL_BYTES}),
-                                     .end = &end);
+    value =
+        (unsigned int)EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = *from, .at = 0ULL,
+                                 .size = cellul.len(&(CatenaFinitaCfg){.src = *from, .cap = POOL_BYTES}), .end = &end);
     *from += end;
     *from += (((*from)[0] == args->after) && (args->after != '\0')) ? 1 : 0;
     return value;
@@ -381,8 +381,7 @@ static void branch_find(const CliLeavesEachCfg *args)
     const unsigned int scope_bytes =
         ((scope_size != CLI_DOC_NONE) && (scope_size != CLI_DOC_SCOPE_SAME)) ? scope_size : 0u;
     // the state of the colorer, no longer than the capacity that it goes in, which an unsigned int counts
-    const unsigned int ended =
-        (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = leaves->ended, .cap = POOL_BYTES});
+    const unsigned int ended = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = leaves->ended, .cap = POOL_BYTES});
     const unsigned long long ended_words = (ended + 3ULL) / 4ULL;
     const unsigned long long words =
         CLI_DOC_FOUND_HEAD + (2ULL * named.runs) + ended_words + ((scope_bytes + 3ULL) / 4ULL);
@@ -794,10 +793,10 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
     finding.found_capacity = (2ULL * total) + ((unsigned long long)spend * (CLI_DOC_FOUND_HEAD + CLI_DOC_FOUND_STATE)) +
                              (CLI_DOC_STATE / 2ULL);
     const unsigned long long named_bytes = finding.named_capacity * sizeof(unsigned int);
-    char *const found_cell =
-        (spend != 0u) ? g_platform_guard->temporary_buf_alloc(
-                            named_bytes + (finding.found_capacity * sizeof(unsigned int)), g_editor_owner)
-                      : NULL;
+    char *const found_cell = (spend != 0u)
+                                 ? g_platform_guard->temporary_buf_alloc(
+                                       named_bytes + (finding.found_capacity * sizeof(unsigned int)), g_editor_owner)
+                                 : NULL;
     finding.named = (unsigned int *)(void *)found_cell;
     finding.found = (found_cell != NULL) ? (unsigned int *)(void *)(found_cell + named_bytes) : NULL;
     int colored = 0;

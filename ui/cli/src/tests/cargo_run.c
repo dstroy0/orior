@@ -4,11 +4,11 @@
 // a thread of its own. The code reads the harness's report: each result as the harness prints it, and each failure's
 // message and place. Also the first error of a build that failed
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/executables/executables.h"
+#include "../../../../includes/messages/messages.h"
 #include "cargo_report.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // A target that the given tests reach: its first test found, and how many tests it has. Also the tests of it that the
 // run asks for, by their places among those found, and whether the run named each one
@@ -75,12 +75,11 @@ typedef struct
 EMBED_INLINE int run_same_target(const CargoRunCtx *args)
 {
     const CliCargoFound *other = args->other;
-    return (cellul.eq(
-               &(CatenaFinitaCfg){.src = args->one->manifest, .other = other->manifest, .cap = POOL_BYTES})) &&
+    return (cellul.eq(&(CatenaFinitaCfg){.src = args->one->manifest, .other = other->manifest, .cap = POOL_BYTES})) &&
            (args->one->target.type == other->target.type) &&
            ((args->one->target.name == NULL) ||
-            (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->one->target.name, .other = other->target.name, .cap = POOL_BYTES})));
+            (cellul.eq(
+                &(CatenaFinitaCfg){.src = args->one->target.name, .other = other->target.name, .cap = POOL_BYTES})));
 }
 
 // whether `supplied`, `count` of them, contains `text`
@@ -176,9 +175,8 @@ EMBED_INLINE void run_tree_path(const CargoRunCtx *args)
     const int whole = (top != 0ULL) && (top != 2ULL);
     if (whole)
     {
-        memor.cpy(&(MemoriaCfg){.dst = full,
-                                .src = path,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = full, .src = path, .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}) + 1u});
     }
     else
     {
@@ -457,8 +455,7 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &cell->words,
                    .word_text = "--include-ignored");
     }
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
-               .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
     const PlatformSetting settings[2] = {{"PATH", cell->path}, {"CARGO_TERM_COLOR", "never"}};
     worker->run = run;
     worker->index = run->worker_count;
@@ -477,10 +474,9 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
     mmgr_line_put(&name_line, ".out");
     mmgr_line_finish(&name_line);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = run->scratch, .relative = name, .joined = worker->seen);
-    const int started =
-        EMBED_CALL(words_err_msg_internal.spawn_as, WordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
-                   .spawned = &worker->spawned, .words = cell->words.word_text, .folder = package, .settings = settings,
-                   .count = 2u, .detached = 1, .err_msg = err_msg);
+    const int started = EMBED_CALL(words_err_msg_internal.spawn_as, WordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
+                                   .spawned = &worker->spawned, .words = cell->words.word_text, .folder = package,
+                                   .settings = settings, .count = 2u, .detached = 1, .err_msg = err_msg);
     run->worker_count += started ? 1u : 0u;
     if (!started)
     {

@@ -5,11 +5,11 @@
 // order of their ids (forge_comments.h)
 #include "comments.h"
 
-#include "../../cli/src/code/forge_comments.h"
-#include "../../cli/src/code/review_comments.h"
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/commands.h"
 #include "../../../includes/messages/messages.h"
+#include "../../cli/src/code/forge_comments.h"
+#include "../../cli/src/code/review_comments.h"
 #include "explorer.h"
 
 // A row of the pane: a file's, which names its first comment, or a comment's
@@ -23,10 +23,10 @@ typedef struct
 // then by its line
 static int comments_before(const CliComment *at, const CliComment *other)
 {
-    const embed_iword order = memor.cmp(
-        &(MemoriaCfg){.src = at->path,
-                      .other = other->path,
-                      .bytes = 1ULL + cellul.len(&(CatenaFinitaCfg){.src = at->path, .cap = PATH_MAX_LEN})});
+    const embed_iword order =
+        memor.cmp(&(MemoriaCfg){.src = at->path,
+                                .other = other->path,
+                                .bytes = 1ULL + cellul.len(&(CatenaFinitaCfg){.src = at->path, .cap = PATH_MAX_LEN})});
     if (order != 0)
     {
         return order < 0;

@@ -3,11 +3,11 @@
 // tls_libssl.c: TLS through the system's libssl on Linux and the other Unix systems. The program finds the calls in
 // the library as it runs, and the build links none of it
 #include "../../../job_ring/job_ring.h"
-#include "../../../tls/tls.h"
 #include "../../../messages/messages.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../system_calls/system_calls.h"
+#include "../../../tls/tls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include "../posix_kernel.h"
@@ -128,25 +128,21 @@ static void load_job(void *context)
         EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_CTX_new", .needed = 1);
     *(void **)&s_ssl.context_free =
         EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_CTX_free", .needed = 1);
-    *(void **)&s_ssl.default_paths = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle,
-                                                .name = "SSL_CTX_set_default_verify_paths", .needed = 1);
+    *(void **)&s_ssl.default_paths =
+        EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_CTX_set_default_verify_paths", .needed = 1);
     *(void **)&s_ssl.set_verify =
         EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_CTX_set_verify", .needed = 1);
     *(void **)&s_ssl.set_options =
         EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_CTX_set_options", .needed = 0);
-    *(void **)&s_ssl.new_session =
-        EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_new", .needed = 1);
+    *(void **)&s_ssl.new_session = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_new", .needed = 1);
     *(void **)&s_ssl.free_session =
         EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_free", .needed = 1);
-    *(void **)&s_ssl.set_fd =
-        EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_set_fd", .needed = 1);
+    *(void **)&s_ssl.set_fd = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_set_fd", .needed = 1);
     *(void **)&s_ssl.control = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_ctrl", .needed = 1);
     *(void **)&s_ssl.set_host =
         EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_set1_host", .needed = 1);
-    *(void **)&s_ssl.connect =
-        EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_connect", .needed = 1);
-    *(void **)&s_ssl.error =
-        EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_get_error", .needed = 1);
+    *(void **)&s_ssl.connect = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_connect", .needed = 1);
+    *(void **)&s_ssl.error = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_get_error", .needed = 1);
     *(void **)&s_ssl.read = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_read", .needed = 1);
     *(void **)&s_ssl.write = EMBED_CALL(on_find, TlsLibsslCtx, .handle = handle, .name = "SSL_write", .needed = 1);
     *(void **)&s_ssl.shutdown =
@@ -180,10 +176,10 @@ EMBED_INLINE void handshake_err(const TlsLibsslCtx *args)
     {
         const char *const value = s_ssl.verify_text(code);
         command_line_message_put(&(MessageCfg){.id = "tls.certificate-check",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"reason"},
-                                         .values = &value,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"reason"},
+                                               .values = &value,
+                                               .count = 1u});
         return;
     }
     char shown[24];
@@ -191,10 +187,10 @@ EMBED_INLINE void handshake_err(const TlsLibsslCtx *args)
     mmgr_line_decimal_signed(&shown_line, code);
     const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
     command_line_message_put(&(MessageCfg){.id = "tls.certificate-did-not-check",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"code"},
-                                     .values = &value,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"code"},
+                                           .values = &value,
+                                           .count = 1u});
 }
 
 Tls *tls_connect(const TlsCfg *args)
@@ -302,10 +298,10 @@ EMBED_INLINE int retry(const TlsLibsslCtx *args)
     mmgr_line_decimal_signed(&shown_line, code);
     const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
     command_line_message_put(&(MessageCfg){.id = "tls.libssl-code",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"code"},
-                                     .values = &value,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"code"},
+                                           .values = &value,
+                                           .count = 1u});
     *result = SOCKET_FAILED;
     return 0;
 }

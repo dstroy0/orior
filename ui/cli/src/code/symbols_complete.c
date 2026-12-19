@@ -4,8 +4,8 @@
 // names its last walk or save joined, each with what it is. The line under edit gives the rest: its own names, read
 // off that line alone. No call reads the text past that line or walks the file again
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
@@ -40,15 +40,14 @@ typedef struct
 EMBED_INLINE void complete_offer(const SymbolsCompleteCtx *args)
 {
     if ((args->length < args->complete->length) ||
-        !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name,
-                    .other_pointer = args->complete->typed, .size = args->complete->length))
+        !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->name, .other_pointer = args->complete->typed,
+                    .size = args->complete->length))
     {
         return;
     }
     const int saved = mmgr_line_ok(&args->complete->transferred.line);
     for (unsigned long long at = 0ULL; saved && (at < platform_text_size(&args->complete->transferred));
-         at +=
-         cellul.len(&(CatenaFinitaCfg){.src = args->complete->transferred.cell + at, .cap = POOL_BYTES}) + 1ULL)
+         at += cellul.len(&(CatenaFinitaCfg){.src = args->complete->transferred.cell + at, .cap = POOL_BYTES}) + 1ULL)
     {
         const char *const one = args->complete->transferred.cell + at;
         if ((cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES}) == args->length) &&
@@ -124,8 +123,8 @@ static int cli_symbols_complete_run(const SymbolsPathTextSizeCfg *args)
     {
         lines += (args->text[start] == '\n') ? 1u : 0u;
     }
-    const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                              .text = args->text, .at = start, .size = args->size, .set = "\n");
+    const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
+                                              .at = start, .size = args->size, .set = "\n");
     // that line's leaves alone, read from the grammar's root, each at its bytes in the line
     CliLeafRead read;
     const int leaved = EMBED_CALL(cli_symbols_path_internal.leaves_save, CliSymbolsPathCtx, .path = args->path,

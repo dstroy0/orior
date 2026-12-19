@@ -4,14 +4,14 @@
 // sends what it reads to the window on its host
 #include "sessions.h"
 #include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/install/install.h"
-#include "../machine/overseer.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/machine/reach.h"
 #include "../../../../includes/messages/messages.h"
+#include "../machine/overseer.h"
 #include "embed_atomic.h"
 #include "link.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the bytes a frame's length takes
 #define SESSIONS_HEAD 4ULL
@@ -143,8 +143,8 @@ EMBED_INLINE int sessions_frame_write(const SessionsOpCtx *args)
 {
     unsigned char head[SESSIONS_HEAD];
     EMBED_CALL(sessions_head_write, SessionsOpCtx, .bytes = head, .size = args->size);
-    return EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->pipe_handle,
-                      .bytes = head, .size = SESSIONS_HEAD) &&
+    return EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->pipe_handle, .bytes = head,
+                      .size = SESSIONS_HEAD) &&
            EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = args->pipe_handle,
                       .bytes = args->bytes_read, .size = args->size);
 }
@@ -156,8 +156,8 @@ EMBED_INLINE int sessions_read_whole(const SessionsOpCtx *args)
     unsigned long long got = 0ULL;
     while (got < args->size)
     {
-        const unsigned long long piece = EMBED_CALL(capacity_pipe_handle_internal.spawn_read,
-                                                    CapacityPipeHandleCtx, .pipe_handle = args->pipe_handle,
+        const unsigned long long piece = EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
+                                                    .pipe_handle = args->pipe_handle,
                                                     .piece = (char *)args->bytes + got, .capacity = args->size - got);
         if (piece == 0ULL)
         {
@@ -300,10 +300,10 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
     if (EMBED_CALL(session_find, CliSessionsCfg, .address = args->address) < s_sessions.count)
     {
         command_line_message_put(&(MessageCfg){.id = "sessions.session-open",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"address"},
-                                         .values = (const char *const[]){args->address},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"address"},
+                                               .values = (const char *const[]){args->address},
+                                               .count = 1u});
         return 0;
     }
     CliSession session;
@@ -425,10 +425,10 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         else
         {
             command_line_message_put(&(MessageCfg){.id = "sessions.session-does-not-accept",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"request"},
-                                             .values = (const char *const[]){args->request[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"request"},
+                                                   .values = (const char *const[]){args->request[at]},
+                                                   .count = 1u});
             return 0;
         }
     }
@@ -598,10 +598,10 @@ static int cli_sessions_leave_run(const CliSessionsCfg *args)
     if (found == s_sessions.count)
     {
         command_line_message_put(&(MessageCfg){.id = "sessions.no-session-open",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"address"},
-                                         .values = (const char *const[]){args->address},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"address"},
+                                               .values = (const char *const[]){args->address},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(session_end, SessionsOpCtx, .at = found);
@@ -879,10 +879,10 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     if (!whole)
     {
         command_line_message_put(&(MessageCfg){.id = "sessions.no-answer",
-                                         .out = out,
-                                         .names = (const char *const[]){"address"},
-                                         .values = no_answer,
-                                         .count = 1u});
+                                               .out = out,
+                                               .names = (const char *const[]){"address"},
+                                               .values = no_answer,
+                                               .count = 1u});
         s_sessions.done = 0;
         // no answer is an error on the link. The overseer's tick finds a far end that ended
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session->address, .event = CLI_OVERSEER_LINK_ERROR);
@@ -894,10 +894,10 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     if (id + 1ULL >= size)
     {
         command_line_message_put(&(MessageCfg){.id = "sessions.no-answer",
-                                         .out = out,
-                                         .names = (const char *const[]){"address"},
-                                         .values = no_answer,
-                                         .count = 1u});
+                                               .out = out,
+                                               .names = (const char *const[]){"address"},
+                                               .values = no_answer,
+                                               .count = 1u});
         s_sessions.done = 0;
         return;
     }
@@ -907,11 +907,11 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session->address,
                .event = ran ? CLI_OVERSEER_READY : CLI_OVERSEER_LINK_ERROR);
     command_line_message_put(&(MessageCfg){.id = ran ? "sessions.answered" : "sessions.refused",
-                                     .out = out,
-                                     .names = (const char *const[]){"address", "answer"},
-                                     .values = (const char *const[]){session->address, body + id + 2ULL},
-                                     .sizes = (const unsigned long long[]){MESSAGE_WHOLE, size - id - 2ULL},
-                                     .count = 2u});
+                                           .out = out,
+                                           .names = (const char *const[]){"address", "answer"},
+                                           .values = (const char *const[]){session->address, body + id + 2ULL},
+                                           .sizes = (const unsigned long long[]){MESSAGE_WHOLE, size - id - 2ULL},
+                                           .count = 2u});
 }
 
 static int cli_sessions_step_run(const CliSessionsCfg *args)
@@ -1062,8 +1062,7 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
     const int up = (s_sessions.port != 0u) &&
                    cellul.eq(&(CatenaFinitaCfg){.src = s_sessions.served, .other = args->root, .cap = POOL_BYTES});
     long long code = 0LL;
-    if (up &&
-        (EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &s_sessions.server, .code = &code) != 0))
+    if (up && (EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &s_sessions.server, .code = &code) != 0))
     {
         EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &s_sessions.server);
         s_sessions.port = 0u;
@@ -1071,10 +1070,10 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
     if (s_sessions.port != 0u && !up)
     {
         command_line_message_put(&(MessageCfg){.id = "sessions.window-serves-already",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"served"},
-                                         .values = (const char *const[]){s_sessions.served},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"served"},
+                                               .values = (const char *const[]){s_sessions.served},
+                                               .count = 1u});
         return 0;
     }
     char base[PATH_MAX_LEN];
@@ -1102,9 +1101,8 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
         const char *const words[8] = {
             "git", "daemon", "--export-all", "--reuseaddr", "--listen=127.0.0.1", port_word, base_word, NULL};
         memor.set(&(MemoriaCfg){.dst = &s_sessions.server, .val = 0, .bytes = sizeof(s_sessions.server)});
-        if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &s_sessions.server,
-                        .words = words, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
-                        .err_msg = args->err_msg))
+        if (!EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &s_sessions.server, .words = words,
+                        .folder = NULL, .settings = NULL, .count = 0u, .detached = 1, .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -1115,14 +1113,14 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
             Socket probe;
             char why[ERR_MSG_MAX_LEN];
             VerbaLinea probe_err_msg = {why, sizeof(why), 0ULL};
-            if (EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &probe,
-                           .host = "127.0.0.1", .port = port, .milliseconds = 200u, .err_msg = &probe_err_msg))
+            if (EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &probe, .host = "127.0.0.1",
+                           .port = port, .milliseconds = 200u, .err_msg = &probe_err_msg))
             {
                 EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &probe);
                 break;
             }
-            if ((EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &s_sessions.server,
-                            .code = &code) != 0) ||
+            if ((EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &s_sessions.server, .code = &code) !=
+                 0) ||
                 (clock_milliseconds() > until))
             {
                 char errors[ERR_MSG_MAX_LEN];

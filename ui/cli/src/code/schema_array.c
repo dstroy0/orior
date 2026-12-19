@@ -30,10 +30,10 @@ EMBED_INLINE void array_finding_append(const SchemaArrayCtx *args)
     const char *code = args->code;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     command_line_message_put(&(MessageCfg){.id = args->message,
-                                     .out = &msg,
-                                     .number_names = (const char *const[]){"count", "bound"},
-                                     .numbers = (const unsigned long long[]){args->count, args->bound},
-                                     .number_count = 2u});
+                                           .out = &msg,
+                                           .number_names = (const char *const[]){"count", "bound"},
+                                           .numbers = (const unsigned long long[]){args->count, args->bound},
+                                           .number_count = 2u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = from, .to = from + 1u, .severity = CLI_BUILD_WARNING,
                      .code = code);
@@ -77,8 +77,8 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
     const unsigned int items = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                           .json = json, .map = map, .name = "items");
     unsigned int tuple = JSON_NONE;
-    if ((prefix != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                .json_read = json, .node = prefix, .type = CFG_JSON_ARRAY))
+    if ((prefix != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                            .node = prefix, .type = CFG_JSON_ARRAY))
     {
         tuple = prefix;
     }
@@ -92,8 +92,8 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
     if (prefix == JSON_NONE)
     {
         rest = (tuple != JSON_NONE) ? EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
-                                                     .json = json, .map = map, .name = "additionalItems")
-                                        : items;
+                                                 .json = json, .map = map, .name = "additionalItems")
+                                    : items;
     }
     unsigned int place = (tuple != JSON_NONE) ? json->node[tuple].first : JSON_NONE;
     const CliSchemaKey none = {0, 0ULL, 0ULL};
@@ -116,11 +116,11 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
             command_line_message_put(
                 &(MessageCfg){.id = "schema-array.schema-allows-items-here",
-                                 .out = &msg,
-                                 .number_names = (const char *const[]){"u"},
-                                 .numbers = (const unsigned long long[]){(
-                                     unsigned long long)((tuple != JSON_NONE) ? json->node[tuple].count : 0u)},
-                                 .number_count = 1u});
+                              .out = &msg,
+                              .number_names = (const char *const[]){"u"},
+                              .numbers = (const unsigned long long[]){(
+                                  unsigned long long)((tuple != JSON_NONE) ? json->node[tuple].count : 0u)},
+                              .number_count = 1u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = read->node[item].from, .to = read->node[item].to,
                              .severity = CLI_BUILD_WARNING, .code = "schema-items");

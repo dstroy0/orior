@@ -3,9 +3,9 @@
 // runner_lines.c: a run's output and errors carried line by line as they come, each printed and stored, and the pages a
 // job wrote found
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "runner_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -34,8 +34,7 @@ void cli_run_line(const CliRunnerRunStreamCtx *args)
         args->run->first = ms;
         args->run->has_first = 1;
     }
-    const RunEvent event = {
-        RUN_EVENT_LINE, args->run->run, NULL, args->stream, text, 0, 0LL, 0, NULL, 0u, NULL, ms};
+    const RunEvent event = {RUN_EVENT_LINE, args->run->run, NULL, args->stream, text, 0, 0LL, 0, NULL, 0u, NULL, ms};
     EMBED_CALL(args->run->sink.emit, EachEventCfg, .context = args->run->sink.context, .event = &event);
 }
 
@@ -330,9 +329,9 @@ typedef struct
 static void cli_page_each(const EachNameIsFolderCfg *args)
 {
     const CliPageWalk *const walk = (const CliPageWalk *)args->context;
-    const char *const dot = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->name,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .byte = '.');
+    const char *const dot =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->name,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}), .byte = '.');
     if (!args->is_folder && (dot != NULL) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = dot, .other = ".html", .cap = POOL_BYTES})))
     {
@@ -363,8 +362,7 @@ unsigned int cli_run_pages(const CliRunnerRootCtx *args)
     const unsigned long long longest =
         EMBED_CALL(runner_lines_index.lines_longest, RunnerLinesIndexCfg, .lines_read = lines);
     // each line read out of the run's rings into one temporary cell sized for the longest
-    char *const read =
-        (lines_count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_runs_owner) : NULL;
+    char *const read = (lines_count != 0u) ? g_platform_guard->temporary_buf_alloc(longest + 1ULL, g_runs_owner) : NULL;
     for (unsigned int index = 0u; (read != NULL) && (index < lines_count); index += 1u)
     {
         (void)EMBED_CALL(runner_lines_index.lines_read, RunnerLinesIndexCfg, .lines_read = lines, .index = index,
@@ -373,12 +371,10 @@ unsigned int cli_run_pages(const CliRunnerRootCtx *args)
         while (at[0] != '\0')
         {
             at += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
-                             .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}),
-                             .set = TEXT_WHITE);
+                             .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .set = TEXT_WHITE);
             const char *end = at;
             end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
-                              .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}),
-                              .set = TEXT_WHITE);
+                              .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = TEXT_WHITE);
             // the word trimmed of the quotes, commas and colons about it
             const char *from = at;
             const char *to = end;
@@ -408,10 +404,10 @@ unsigned int cli_run_pages(const CliRunnerRootCtx *args)
             const int whole = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = word_text) != 0ULL;
             if (whole)
             {
-                memor.cpy(&(MemoriaCfg){
-                    .dst = path,
-                    .src = word_text,
-                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = POOL_BYTES}) + 1u});
+                memor.cpy(
+                    &(MemoriaCfg){.dst = path,
+                                  .src = word_text,
+                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = POOL_BYTES}) + 1u});
             }
             else
             {

@@ -9,10 +9,10 @@
 #include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/command_line/commands.h"
 #include "../../../includes/editor/document.h"
+#include "../../../includes/text/text.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "../../cli/src/notebooks/notebook_kernel.h"
-#include "../../../includes/text/text.h"
 
 // the key of the notebook that the view shows, empty for none
 static char s_key[NAME_MAX_LEN];
@@ -40,9 +40,8 @@ typedef struct
 
 void gui_notebook_show(const char *key)
 {
-    memor.cpy(&(MemoriaCfg){.dst = s_key,
-                            .src = key,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
+    memor.cpy(&(MemoriaCfg){
+        .dst = s_key, .src = key, .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
 }
 
 const char *gui_notebook_shown(void)
@@ -62,7 +61,7 @@ EMBED_INLINE Rect notebook_bar(const NotebookCtx *args)
 {
     const Rect rect = args->work->rect;
     return (Rect){rect.x, rect.y, rect.width,
-                     EMBED_CALL(notebook_scaled, NotebookCtx, .work = args->work, .pixels = GUI_NOTEBOOK_BAR)};
+                  EMBED_CALL(notebook_scaled, NotebookCtx, .work = args->work, .pixels = GUI_NOTEBOOK_BAR)};
 }
 
 // the body under the bar
@@ -126,16 +125,16 @@ EMBED_INLINE float notebook_width(const NotebookCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(notebook_scaled, NotebookCtx, .work = work, .pixels = (int)args->size);
-    return EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs,
-                      .face = args->face, .size = size, .text = args->text, .length = args->length);
+    return EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = work->glyphs, .face = args->face,
+                      .size = size, .text = args->text, .length = args->length);
 }
 
 // `rect` filled with `color`, no further than the view
 EMBED_INLINE void notebook_fill(const NotebookCtx *args)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect,
-                                  .other = args->work->rect),
+               .rect =
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->work->rect),
                .color = args->color);
 }
 
@@ -196,8 +195,8 @@ EMBED_INLINE Color notebook_name_color(const NotebookCtx *args)
         return args->work->palette->editor_text;
     }
     const unsigned long long length = mmgr_line_finish(&line);
-    return EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = args->work->palette,
-                      .name_read = text, .length = length);
+    return EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = args->work->palette, .name_read = text,
+                      .length = length);
 }
 
 // The bytes of the first `units` UTF-16 units of `length` bytes of `text`. A character past U+FFFF takes two units
@@ -222,8 +221,8 @@ EMBED_INLINE void notebook_source_draw(const NotebookCtx *args)
 {
     const WorkCfg *const work = args->work;
     const unsigned long long line = args->units;
-    const unsigned int runs = EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg, .key = args->key,
-                                         .line = line, .mirrored = 0);
+    const unsigned int runs =
+        EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg, .key = args->key, .line = line, .mirrored = 0);
     float x = args->x_f32;
     unsigned long long done = 0ULL;
     unsigned long long done_units = 0ULL;
@@ -233,23 +232,23 @@ EMBED_INLINE void notebook_source_draw(const NotebookCtx *args)
         // the run's first column ends the stretch before it, and the line's end ends the last
         unsigned int column = 0u;
         unsigned int name = 0u;
-        const int has = (run < runs) && EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg,
-                                                   .key = args->key, .line = line, .mirrored = 0, .run = run,
-                                                   .column = &column, .name = &name);
+        const int has =
+            (run < runs) && EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = args->key, .line = line,
+                                       .mirrored = 0, .run = run, .column = &column, .name = &name);
         const unsigned long long end =
             has ? (done + EMBED_CALL(notebook_units_bytes, NotebookCtx, .text = args->text + done,
                                      .length = args->length - done, .units = column - done_units))
                 : args->length;
         if (end > done)
         {
-            x = EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE,
-                           .size = GUI_NOTEBOOK_LINE_SIZE, .x_f32 = x, .text = args->text + done,
-                           .length = end - done, .color = color, .rect = args->rect, .clip = args->rect);
+            x = EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE, .size = GUI_NOTEBOOK_LINE_SIZE,
+                           .x_f32 = x, .text = args->text + done, .length = end - done, .color = color,
+                           .rect = args->rect, .clip = args->rect);
         }
         done = end;
         done_units = has ? column : done_units;
-        color = has ? EMBED_CALL(notebook_name_color, NotebookCtx, .work = work, .key = args->key, .which = name)
-                    : color;
+        color =
+            has ? EMBED_CALL(notebook_name_color, NotebookCtx, .work = work, .key = args->key, .which = name) : color;
     }
 }
 
@@ -283,12 +282,11 @@ EMBED_INLINE void notebook_row_draw(const NotebookCtx *args)
     const char *const bytes = args->frame_read->bytes;
     if (row->type == CLI_NOTEBOOK_ROW_ADD)
     {
-        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE,
-                         .size = GUI_NOTEBOOK_LINE_SIZE, .x_f32 = (float)(rect.x + gutter - pad - pad), .text = "+",
-                         .length = 1ULL, .color = palette->text_3, .rect = rect, .clip = gutter_rect);
+        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE, .size = GUI_NOTEBOOK_LINE_SIZE,
+                         .x_f32 = (float)(rect.x + gutter - pad - pad), .text = "+", .length = 1ULL,
+                         .color = palette->text_3, .rect = rect, .clip = gutter_rect);
         EMBED_CALL(notebook_fill, NotebookCtx, .work = work,
-                   .rect = (Rect){text_rect.x, rect.y + (rect.height / 2), text_rect.width, 1},
-                   .color = palette->line);
+                   .rect = (Rect){text_rect.x, rect.y + (rect.height / 2), text_rect.width, 1}, .color = palette->line);
         return;
     }
     // the cell's ground: the source's in the well, the outputs' on the editor's own ground
@@ -302,9 +300,8 @@ EMBED_INLINE void notebook_row_draw(const NotebookCtx *args)
     const char *const label = bytes + framed->label;
     if ((row->type == CLI_NOTEBOOK_ROW_SOURCE) && (framed->label_length != 0ULL))
     {
-        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE,
-                         .size = GUI_NOTEBOOK_LINE_SIZE, .x_f32 = (float)(rect.x + pad), .text = label,
-                         .length = framed->label_length,
+        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE, .size = GUI_NOTEBOOK_LINE_SIZE,
+                         .x_f32 = (float)(rect.x + pad), .text = label, .length = framed->label_length,
                          .color = ((row->flags & CLI_NOTEBOOK_FLAG_RUNNING) != 0u) ? palette->signal : palette->number,
                          .rect = rect, .clip = gutter_rect);
     }
@@ -322,32 +319,31 @@ EMBED_INLINE void notebook_row_draw(const NotebookCtx *args)
     if (row->type == CLI_NOTEBOOK_ROW_MARKDOWN)
     {
         // the markdown cell's first line, or its placeholder where it is empty
-        const char *const end = (framed->length != 0ULL) ? memor.chr(&(MemoriaCfg){.src = text, .val = '\n',
-                                                                                    .bytes = framed->length})
-                                                          : NULL;
+        const char *const end = (framed->length != 0ULL)
+                                    ? memor.chr(&(MemoriaCfg){.src = text, .val = '\n', .bytes = framed->length})
+                                    : NULL;
         // the newline is inside the text where the search found it
         const unsigned long long first = (end != NULL) ? (unsigned long long)(end - text) : framed->length;
         const int empty = framed->length == 0ULL;
-        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_TEXT,
-                         .size = GUI_NOTEBOOK_LINE_SIZE, .x_f32 = (float)text_rect.x, .text = empty ? label : text,
+        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_TEXT, .size = GUI_NOTEBOOK_LINE_SIZE,
+                         .x_f32 = (float)text_rect.x, .text = empty ? label : text,
                          .length = empty ? framed->label_length : first,
                          .color = empty ? palette->text_3 : palette->text, .rect = rect, .clip = text_rect);
         return;
     }
     if (row->type == CLI_NOTEBOOK_ROW_CUT)
     {
-        const float after = EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE,
-                                       .size = GUI_NOTEBOOK_LINE_SIZE, .x_f32 = (float)text_rect.x, .text = label,
-                                       .length = framed->label_length, .color = palette->text_3, .rect = rect,
-                                       .clip = text_rect);
+        const float after =
+            EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_CODE, .size = GUI_NOTEBOOK_LINE_SIZE,
+                       .x_f32 = (float)text_rect.x, .text = label, .length = framed->label_length,
+                       .color = palette->text_3, .rect = rect, .clip = text_rect);
         unsigned long long more_length = 0ULL;
-        const char *const more =
-            EMBED_CALL(cli_notebook_cells_text.text, CliNotebookCellsTextCfg, .key = s_key,
-                       .which = CLI_NOTEBOOK_TEXT_MORE, .cell = row->cell, .output = row->output,
-                       .length_out = &more_length);
-        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_HEAD,
-                         .size = GUI_NOTEBOOK_LINE_SIZE, .x_f32 = after + (float)pad, .text = more,
-                         .length = more_length, .color = palette->link, .rect = rect, .clip = text_rect);
+        const char *const more = EMBED_CALL(cli_notebook_cells_text.text, CliNotebookCellsTextCfg, .key = s_key,
+                                            .which = CLI_NOTEBOOK_TEXT_MORE, .cell = row->cell, .output = row->output,
+                                            .length_out = &more_length);
+        (void)EMBED_CALL(notebook_text, NotebookCtx, .work = work, .face = FACE_HEAD, .size = GUI_NOTEBOOK_LINE_SIZE,
+                         .x_f32 = after + (float)pad, .text = more, .length = more_length, .color = palette->link,
+                         .rect = rect, .clip = text_rect);
         return;
     }
     // an output's line, in the error color where it went to stderr or the run failed
@@ -389,14 +385,14 @@ EMBED_INLINE void notebook_caret_draw(const NotebookCtx *args)
         const char *const text = frame->bytes + framed->text;
         const unsigned long long bytes = EMBED_CALL(notebook_units_bytes, NotebookCtx, .text = text,
                                                     .length = framed->length, .units = view->cursor.col);
-        const float x = (float)(body.x + gutter + pad) +
-                        EMBED_CALL(notebook_width, NotebookCtx, .work = work, .face = FACE_CODE,
-                                   .size = GUI_NOTEBOOK_LINE_SIZE, .text = text, .length = bytes);
+        const float x =
+            (float)(body.x + gutter + pad) + EMBED_CALL(notebook_width, NotebookCtx, .work = work, .face = FACE_CODE,
+                                                        .size = GUI_NOTEBOOK_LINE_SIZE, .text = text, .length = bytes);
         // the rows drawn are fewer than the body shows, far inside an int
         const int y = body.y + ((int)at * height);
         EMBED_CALL(notebook_fill, NotebookCtx, .work = work,
                    .rect = (Rect){(int)arith_round_f32(x), y + 1,
-                                     EMBED_CALL(notebook_scaled, NotebookCtx, .work = work, .pixels = 2), height - 2},
+                                  EMBED_CALL(notebook_scaled, NotebookCtx, .work = work, .pixels = 2), height - 2},
                    .color = work->palette->caret);
     }
     g_platform_guard->buf_release(kept, g_view_owner);
@@ -452,9 +448,9 @@ EMBED_INLINE unsigned int notebook_row_at(const NotebookCtx *args)
     const unsigned int down = (unsigned int)((work->y - body.y) / height);
     // the frame's top is a row of the notebook, which an unsigned int counts. A notebook with no rows has its lone add
     // row at the top
-    const unsigned int row = (down < frame->count)                    ? ((unsigned int)frame->top + down)
+    const unsigned int row = (down < frame->count)                   ? ((unsigned int)frame->top + down)
                              : ((frame->rows == 0u) && (down == 0u)) ? 0u
-                                                                       : CLI_NOTEBOOK_NONE;
+                                                                     : CLI_NOTEBOOK_NONE;
     EMBED_CALL(cli_notebook_cells_frame.release, CliNotebookCellsFrameCfg, .frame_out = &frame);
     return row;
 }
@@ -494,8 +490,8 @@ EMBED_INLINE unsigned long long notebook_column_at(const NotebookCtx *args)
     if ((wanted <= 0.0f) ||
         !EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = s_key, .at = args->which,
                     .output = CLI_NOTEBOOK_NONE, .key_out = key) ||
-        !EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = key, .first = args->units,
-                    .last = args->units, .out = &line))
+        !EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = key, .first = args->units, .last = args->units,
+                    .out = &line))
     {
         return 0ULL;
     }
@@ -534,10 +530,10 @@ static unsigned int notebook_press(const WorkCfg *args)
         {
             const Rect kernel = EMBED_CALL(notebook_control, NotebookCtx, .work = args, .which = GUI_NOTEBOOK_KERNEL);
             menus_own_open(&(MenusCfg){.rows = NULL,
-                                              .count = menus_own_count(),
-                                              .place = MENU_PLACE_POINT,
-                                              .x = kernel.x,
-                                              .y = kernel.y + kernel.height});
+                                       .count = menus_own_count(),
+                                       .place = MENU_PLACE_POINT,
+                                       .x = kernel.x,
+                                       .y = kernel.y + kernel.height});
         }
         return WORK_TAKEN;
     case GUI_NOTEBOOK_RUN_ALL:
@@ -634,8 +630,7 @@ static unsigned int notebook_key(const WorkCfg *args)
             return WORK_TAKEN;
         }
     }
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}) ? WORK_TAKEN
-                                                                                            : WORK_PASSED;
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}) ? WORK_TAKEN : WORK_PASSED;
 }
 
 // typed text goes to the cell in the edit, and with none the view takes it and does nothing

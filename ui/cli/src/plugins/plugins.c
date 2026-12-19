@@ -4,14 +4,14 @@
 // Then a script plugin's code, read from its folder for the reader's plugin, and built into the program for one that
 // comes with orior. Last, a name as an id
 #include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // The reader's plugins' ids in order, in a cell of `capacity`, `count` of them
 typedef struct
@@ -102,8 +102,7 @@ typedef struct
 // whether a folder's entry is a plugin's folder the reader's list includes
 EMBED_INLINE int cli_user_include(const PluginsCtx *args)
 {
-    return args->is_folder &&
-           (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) < NAME_MAX_LEN);
+    return args->is_folder && (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) < NAME_MAX_LEN);
 }
 
 static void cli_user_count(const EachNameIsFolderCfg *args)
@@ -128,8 +127,8 @@ static void cli_user_each(const EachNameIsFolderCfg *args)
         return;
     }
     unsigned int place = user->count;
-    while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = user->name[place - 1u],
-                                       .other_pointer = name) > 0))
+    while ((place > 0u) &&
+           (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = user->name[place - 1u], .other_pointer = name) > 0))
     {
         memor.cpy(&(MemoriaCfg){
             .dst = user->name[place],
@@ -150,8 +149,7 @@ EMBED_INLINE void cli_each_passed(const PluginsCtx *args)
     for (unsigned int at = 0u; at < g_bundled_count; at += 1u)
     {
         // a plugin's bytes are its JSON's text
-        const Plugin plugin = {g_bundled[at].id, "bundled", NULL, (const char *)g_bundled[at].text,
-                                  g_bundled[at].size};
+        const Plugin plugin = {g_bundled[at].id, "bundled", NULL, (const char *)g_bundled[at].text, g_bundled[at].size};
         EMBED_CALL(args->each, EachPluginCfg, .context = args->context, .plugin = &plugin);
     }
     char dir[PATH_MAX_LEN];
@@ -163,9 +161,10 @@ EMBED_INLINE void cli_each_passed(const PluginsCtx *args)
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = dir, .each = cli_user_count,
                .context_bytess = &user);
     // the names live for this call alone: a cell of the temporary tier
-    user.name = (user.capacity != 0u) ? g_platform_guard->temporary_buf_alloc(
-                                            (unsigned long long)user.capacity * NAME_MAX_LEN, g_plugins_owner)
-                                      : NULL;
+    user.name =
+        (user.capacity != 0u)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)user.capacity * NAME_MAX_LEN, g_plugins_owner)
+            : NULL;
     user.capacity = (user.name != NULL) ? user.capacity : 0u;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = dir, .each = cli_user_each,
                .context_bytess = &user);
@@ -331,9 +330,8 @@ EMBED_INLINE void cli_language_grammar_note(const PluginsCtx *args)
                                       .object = args->root, .name = "grammar"),
                    .type = CFG_JSON_OBJECT);
     unsigned int at = 0u;
-    while (
-        (at < languages->grammars) &&
-        !cellul.eq(&(CatenaFinitaCfg){.src = languages->grammar[at].id, .other = plugin->id, .cap = NAME_MAX_LEN}))
+    while ((at < languages->grammars) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = languages->grammar[at].id, .other = plugin->id, .cap = NAME_MAX_LEN}))
     {
         at += 1u;
     }
@@ -357,21 +355,20 @@ EMBED_INLINE void cli_language_grammar_note(const PluginsCtx *args)
     {
         const char *const named =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = args->root, .name = s_mark_names[mark]),
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = args->root, .name = s_mark_names[mark]),
                        .length_pointer = NULL);
         if (named != NULL)
         {
-            memor.cpy(&(MemoriaCfg){
-                .dst = marks[mark],
-                .src = named,
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = LANGUAGE_MARK_MAX - 1u})});
+            memor.cpy(
+                &(MemoriaCfg){.dst = marks[mark],
+                              .src = named,
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = LANGUAGE_MARK_MAX - 1u})});
         }
     }
     unsigned long long found = 0ULL;
-    entry->declares =
-        EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = plugin->text, .length_value = plugin->size,
-                   .required = "declaration.", .size = 12u, .at_pointer = &found);
+    entry->declares = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = plugin->text, .length_value = plugin->size,
+                                 .required = "declaration.", .size = 12u, .at_pointer = &found);
     languages->grammars += (at == languages->grammars) ? 1u : 0u;
 }
 
@@ -385,12 +382,11 @@ static void cli_language_each(const EachPluginCfg *args)
     const Json json = (args->plugin->json != NULL) ? *args->plugin->json : (Json){0};
     const unsigned int root = (args->plugin->json != NULL) ? args->plugin->root : JSON_NONE;
     const char *const type =
-        (root != JSON_NONE)
-            ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                            .object = root, .name = "type"),
-                         .length_pointer = NULL)
-            : NULL;
+        (root != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = root, .name = "type"),
+                                         .length_pointer = NULL)
+                            : NULL;
     if ((root == JSON_NONE) ||
         ((type != NULL) && (!cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "language", .cap = POOL_BYTES}))))
     {
@@ -398,18 +394,17 @@ static void cli_language_each(const EachPluginCfg *args)
                    .language = 0, .plugin = args->plugin);
         return;
     }
-    const char *const named =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = root, .name = "id"),
-                   .length_pointer = NULL);
+    const char *const named = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = root, .name = "id"),
+                                         .length_pointer = NULL);
     const char *const id = (named != NULL) ? named : args->plugin->id;
     static const char *const s_lists[3] = {"extensions", "names", "paths"};
     static const char *const s_prefixes[3] = {"", "/", "?"};
     for (unsigned int list = 0u; list < 3u; list += 1u)
     {
-        const unsigned int items = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = root, .name = s_lists[list]);
+        const unsigned int items = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = root, .name = s_lists[list]);
         for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                             .node = items, .type = CFG_JSON_ARRAY)
                                      ? json.node[items].first
@@ -448,8 +443,8 @@ static void cli_language_each(const EachPluginCfg *args)
         }
     }
     // a plugin located for each folder of the tree that holds its table
-    const unsigned int each = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                         .object = root, .name = "each");
+    const unsigned int each =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json, .object = root, .name = "each");
     char tree[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
     unsigned long long folder_length = 0ULL;
@@ -503,8 +498,8 @@ static const CarcerMovableEntry *cli_languages_built(void)
         return NULL;
     }
     // the grammars follow the pairs' max in the one cell
-    CliLanguagesBuilt built = {pair, 0u, LANGUAGE_PAIRS,
-                               (CliLanguageGrammarEntry *)(void *)(pair + LANGUAGE_PAIRS), 0u};
+    CliLanguagesBuilt built = {pair, 0u, LANGUAGE_PAIRS, (CliLanguageGrammarEntry *)(void *)(pair + LANGUAGE_PAIRS),
+                               0u};
     EMBED_CALL(plugins_each_table.each, PluginsEachCfg, .each = cli_language_each, .context = &built);
     const CarcerMovableEntry *const pairs =
         g_platform_guard->movable_buf_alloc(CLI_LANGUAGE_GRAMMAR_AT(built.count, built.grammars), g_plugins_owner);
@@ -541,8 +536,7 @@ void plugins_languages_changed(void)
 static unsigned int cli_languages_grammar_found(const CarcerMovableEntry *pairs, const CliLanguagesHead *head,
                                                 const char *wanted)
 {
-    const unsigned long long wanted_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = NAME_MAX_LEN}) + 1ULL;
+    const unsigned long long wanted_bytes = cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = NAME_MAX_LEN}) + 1ULL;
     unsigned int at = 0u;
     while ((at < head->grammars) && (g_platform_guard->movable_buf_compare(
                                          &(CarcerMovableCfg){.cell = pairs,
@@ -850,16 +844,15 @@ int plugins_code_get(const PluginsIdCfg *args)
     if (!code.found)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins.no-plugin-named",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){id},
+                                               .count = 1u});
     }
     else if (code.user && (code.text != NULL))
     {
-        done =
-            EMBED_CALL(plugins_id.code_in, PluginsIdCfg, .id = id, .folder_read = code.folder, .text = code.text,
-                       .size = code.size, .out = args->out, .err_msg = args->err_msg, .bytes_out = args->bytes_out);
+        done = EMBED_CALL(plugins_id.code_in, PluginsIdCfg, .id = id, .folder_read = code.folder, .text = code.text,
+                          .size = code.size, .out = args->out, .err_msg = args->err_msg, .bytes_out = args->bytes_out);
     }
     else if ((bundled != NULL) && (args->out == NULL))
     {
@@ -875,10 +868,10 @@ int plugins_code_get(const PluginsIdCfg *args)
     {
         command_line_message_put(
             &(MessageCfg){.id = (code.user) ? "plugins-code.plugin-json-does-not" : "plugins.comes-orior-runs-no",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"id"},
-                             .values = (const char *const[]){id},
-                             .count = 1u});
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"id"},
+                          .values = (const char *const[]){id},
+                          .count = 1u});
     }
     g_platform_guard->buf_release(code.text, g_plugins_owner);
     return done;
@@ -917,7 +910,7 @@ void plugins_slug(const PluginsIdNameCfg *args)
             at += 1;
         }
     }
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->id_out, .at = length,
-                        .set = "-");
+    length =
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->id_out, .at = length, .set = "-");
     args->id_out[length] = '\0';
 }

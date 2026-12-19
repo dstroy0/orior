@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_parts.c: the parts of a settings file, each with where it is. That is its own settings and its system's, and
 // on the reader's own settings.json its machine's. Also a type of file's settings, each set aside
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/machine/settings_internal.h"
+#include "../../../../includes/messages/messages.h"
 
 typedef struct
 {
@@ -129,8 +129,8 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
                 args->lists->types[*types] = (TypeSet){args->chain, args->file, key, member};
                 *types += 1u;
             }
-            else if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                 .node = member, .type = CFG_JSON_OBJECT))
+            else if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = member,
+                                 .type = CFG_JSON_OBJECT))
             {
                 EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers,
                            .file = name, .first = "settings-parts.key-is-object", .second = key);
@@ -200,8 +200,8 @@ unsigned int settings_file_parts(const MachineSettingsLayersCtx *args)
     }
     const unsigned int machine = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = object, .name = "machine");
-    if (args->own && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                .node = machine, .type = CFG_JSON_OBJECT))
+    if (args->own && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = machine,
+                                .type = CFG_JSON_OBJECT))
     {
         const unsigned int machine_first = *values;
         for (unsigned int member = json->node[machine].first; member != JSON_NONE; member = json->node[member].next)

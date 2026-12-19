@@ -10,9 +10,9 @@
 // list. Thus a frame reads numbers already in place, and a row is a binary search over the rows that the items start
 // at.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/comms/comms_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "../requests/requests.h"
-#include "../../../../includes/comms/comms_internal.h"
 
 // no channel; the group rows, Parts and Channels; and the bytes a counting line takes its texts in at once
 #define COMMS_NONE 0xffffffffu
@@ -119,10 +119,10 @@ EMBED_INLINE unsigned long long comms_place(const CommsViewCtx *args)
 EMBED_INLINE void comms_plural(const CommsViewCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = (args->count == 1ULL) ? args->word : args->words,
-                                     .out = args->line,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){args->count},
-                                     .number_count = 1u});
+                                           .out = args->line,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){args->count},
+                                           .number_count = 1u});
 }
 
 // `part`'s grants from `grants_from`, `grants_count` of them, written joined by a comma, the word nothing where there
@@ -177,9 +177,8 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
                                     .offset = COMMS_LISTENERS_AT + ((unsigned long long)earlier * sizeof(other)),
                                     .dst = &other,
                                     .bytes = sizeof(other)});
-            before =
-                other.reserved && (other.part == listener.part) &&
-                EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = other.pattern, .channel = args->channel);
+            before = other.reserved && (other.part == listener.part) &&
+                     EMBED_CALL(comms_grant.grants, CommsGrantCfg, .grant = other.pattern, .channel = args->channel);
         }
         if (before)
         {
@@ -272,8 +271,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
         positioned.type = (parts_group || channels_group) ? COMMS_ROW_GROUP
                           : is_part                       ? COMMS_ROW_PART
                                                           : COMMS_ROW_CHANNEL;
-        positioned.index =
-            (positioned.type == COMMS_ROW_GROUP) ? COMMS_NONE : args->order[is_part ? at - 1u : at - 2u];
+        positioned.index = (positioned.type == COMMS_ROW_GROUP) ? COMMS_NONE : args->order[is_part ? at - 1u : at - 2u];
         positioned.message_first = messages;
         positioned.name = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
         if (positioned.type == COMMS_ROW_GROUP)
@@ -298,10 +296,10 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             positioned.status = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
             command_line_message_put(
                 &(MessageCfg){.id = (part.refused != 0ULL) ? "comms-view.sent-refused" : "comms-view.sent",
-                                 .out = line,
-                                 .number_names = (const char *const[]){"sent", "refused"},
-                                 .numbers = (const unsigned long long[]){part.sent_count, part.refused},
-                                 .number_count = 2u});
+                              .out = line,
+                              .number_names = (const char *const[]){"sent", "refused"},
+                              .numbers = (const unsigned long long[]){part.sent_count, part.refused},
+                              .number_count = 2u});
             positioned.status_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.status;
             positioned.detail = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
             char listens[COMMS_SEGMENT];
@@ -316,13 +314,13 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             (void)mmgr_line_finish(&speaks_line);
             command_line_message_put(
                 &(MessageCfg){.id = part.has_process ? "comms-view.process-grants" : "comms-view.orior-grants",
-                                 .out = line,
-                                 .names = (const char *const[]){"listens", "speaks"},
-                                 .values = (const char *const[]){listens, speaks},
-                                 .count = 2u,
-                                 .number_names = (const char *const[]){"process"},
-                                 .numbers = (const unsigned long long[]){(unsigned long long)part.process},
-                                 .number_count = 1u});
+                              .out = line,
+                              .names = (const char *const[]){"listens", "speaks"},
+                              .values = (const char *const[]){listens, speaks},
+                              .count = 2u,
+                              .number_names = (const char *const[]){"process"},
+                              .numbers = (const unsigned long long[]){(unsigned long long)part.process},
+                              .number_count = 1u});
             positioned.detail_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.detail;
             positioned.refused = part.refused != 0ULL;
         }
@@ -352,14 +350,14 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             (void)mmgr_line_finish(&bytes_line);
             (void)mmgr_line_finish(&listeners_line);
             command_line_message_put(&(MessageCfg){.id = (traffic.refused != 0ULL) ? "comms-view.messages-refused"
-                                                                             : "comms-view.messages-sent",
-                                             .out = line,
-                                             .names = (const char *const[]){"messages"},
-                                             .values = (const char *const[]){messages_said},
-                                             .count = 1u,
-                                             .number_names = (const char *const[]){"refused"},
-                                             .numbers = (const unsigned long long[]){traffic.refused},
-                                             .number_count = 1u});
+                                                                                   : "comms-view.messages-sent",
+                                                   .out = line,
+                                                   .names = (const char *const[]){"messages"},
+                                                   .values = (const char *const[]){messages_said},
+                                                   .count = 1u,
+                                                   .number_names = (const char *const[]){"refused"},
+                                                   .numbers = (const unsigned long long[]){traffic.refused},
+                                                   .number_count = 1u});
             positioned.status_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.status;
             positioned.detail = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
             command_line_message_put(&(MessageCfg){
@@ -388,12 +386,10 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 {
                     break;
                 }
-                const CommsStoredMsg *const stored_msg =
-                    &ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)];
+                const CommsStoredMsg *const stored_msg = &ring->last[MMGR_RING_WRAP(front + one, COMMS_STORED_RING)];
                 const unsigned long long stored_bytes = stored_msg->from_size + stored_msg->size;
-                char *const text = (stored_bytes != 0ULL)
-                                       ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_comms_owner)
-                                       : NULL;
+                char *const text =
+                    (stored_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(stored_bytes, g_comms_owner) : NULL;
                 unsigned long long read = 0ULL;
                 if ((text != NULL) && (stored_msg->cell != NULL))
                 {
@@ -465,8 +461,7 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
         return;
     }
     unsigned int put = 0u;
-    for (unsigned int at = 0u; (g_comms.tables != NULL) && (at < g_comms.parts_capacity) && (put < parts);
-         at += 1u)
+    for (unsigned int at = 0u; (g_comms.tables != NULL) && (at < g_comms.parts_capacity) && (put < parts); at += 1u)
     {
         CommsPart part_2 = {0};
         (void)g_platform_guard->movable_buf_read(
@@ -965,7 +960,7 @@ const char *comms_pane_summary(const CommsPaneCfg *args)
 const char *comms_pane_label(const CommsPaneCfg *args)
 {
     static const char *const s_labels[COMMS_READ] = {"comms.channels", "comms.requests", "comms.network",
-                                                         "comms.report", "comms.refresh"};
+                                                     "comms.report", "comms.refresh"};
     const unsigned int place = args->at - COMMS_CHOOSE;
     const char *const label =
         ((args->at >= COMMS_CHOOSE) && (place < COMMS_READ)) ? command_line_message(s_labels[place]) : "";

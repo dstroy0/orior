@@ -4,9 +4,9 @@
 // declares, and the folder of the build that a file belongs to. Also the program that runs it, and the catalogs of its
 // `gradle` folder, at max CLI_GRADLE_CATALOGS of them
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../text/sort.h"
 #include "gradle_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -14,8 +14,7 @@ int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
 {
     for (unsigned int at = 0u; at < 30u; at += 1u)
     {
-        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_configurations[at], .cap = POOL_BYTES}) ==
-             args->size) &&
+        if ((cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_configurations[at], .cap = POOL_BYTES}) == args->size) &&
             (memor.cmp(&(MemoriaCfg){.src = g_cli_gradle_configurations[at],
                                      .other = args->word_text,
                                      .bytes = (embed_word)args->size}) == 0))
@@ -25,8 +24,7 @@ int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
     }
     for (unsigned int at = 0u; at < 12u; at += 1u)
     {
-        unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_helpers[at], .cap = POOL_BYTES});
+        unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_helpers[at], .cap = POOL_BYTES});
         while ((length >= 2u) && (memor.cmp(&(MemoriaCfg){
                                       .src = g_cli_gradle_helpers[at] + length - 2u, .other = "()", .bytes = 2u}) == 0))
         {
@@ -50,8 +48,7 @@ int cli_gradle_known_configuration(const CliGradleSizeWordCtx *args)
     }
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        const embed_word length =
-            cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_suffixes[at], .cap = POOL_BYTES});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = g_cli_gradle_suffixes[at], .cap = POOL_BYTES});
         if ((args->size > length) && (memor.cmp(&(MemoriaCfg){.src = args->word_text + args->size - length,
                                                               .other = g_cli_gradle_suffixes[at],
                                                               .bytes = length}) == 0))
@@ -111,12 +108,11 @@ void cli_gradle_build_root(const CliGradleRootCtx *args)
     }
     if (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) == CLI_BUILD_CATALOG)
     {
-        EMBED_CALL(
-            gradle_copy, GradleBuildCtx,
-            .from = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = start, .out = above)
-                        ? above
-                        : args->root,
-            .out = start);
+        EMBED_CALL(gradle_copy, GradleBuildCtx,
+                   .from = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = start, .out = above)
+                               ? above
+                               : args->root,
+                   .out = start);
     }
     char folder[PATH_MAX_LEN];
     EMBED_CALL(gradle_copy, GradleBuildCtx, .from = start, .out = folder);
@@ -182,9 +178,8 @@ static int gradle_catalog_order(const void *one, const void *other)
     const char *const *const left = one;
     const char *const *const right = other;
     const int names = EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = left[0], .other_pointer = right[0]);
-    return (names != 0)
-               ? names
-               : EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = left[1], .other_pointer = right[1]);
+    return (names != 0) ? names
+                        : EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = left[1], .other_pointer = right[1]);
 }
 
 // What one call of cli_gradle_catalogs works in, a cell of the temporary tier that the call takes and gives back

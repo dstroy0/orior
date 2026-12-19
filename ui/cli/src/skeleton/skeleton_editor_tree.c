@@ -80,6 +80,6 @@ static void tree_text_read(const EachTextLengthCfg *args)
 
 void skeleton_editor_tree_read(void)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = g_skeleton_editor.key,
-                     .each = tree_text_read, .context = NULL);
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = g_skeleton_editor.key, .each = tree_text_read,
+                     .context = NULL);
 }

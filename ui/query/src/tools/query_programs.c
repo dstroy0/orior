@@ -5,9 +5,9 @@
 // chose no toolchain
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/system_calls/query_internal.h"
 #include "../../../../includes/system_calls/system_calls.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/system_calls/query_internal.h"
 
 // what the walk for MSVC's host compiler records: the folder it is in, a level's names, and the newest cl found
 typedef struct
@@ -85,9 +85,9 @@ EMBED_INLINE int query_on_path_find(const ProgramsCtx *args)
         {
             const char *const end =
                 cellul.chr(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES, .byte = QUERY_PATH_SEPARATOR});
-            const unsigned long long length =
-                (end != NULL) ? (unsigned long long)(end - folder)
-                              : cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES});
+            const unsigned long long length = (end != NULL)
+                                                  ? (unsigned long long)(end - folder)
+                                                  : cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES});
             if ((length != 0ULL) && EMBED_CALL(query_in_folder, ProgramsCtx, .folder = folder, .folder_length = length,
                                                .name = args->names[at], .path = args->path, .capacity = args->capacity))
             {
@@ -181,10 +181,9 @@ EMBED_INLINE int query_cl_install(const ProgramsCtx *args)
     s_walk.found[0] = '\0';
     for (unsigned int base = 0u; base < 2u; base += 1u)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = s_walk.folder,
-                          .src = s_bases[base],
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_bases[base], .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = s_walk.folder,
+                                .src = s_bases[base],
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_bases[base], .cap = POOL_BYTES}) + 1u});
         s_walk.depth = 0u;
         EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = s_walk.folder,
                    .each = query_cl_walk, .context_bytess = &s_walk);
@@ -263,10 +262,10 @@ static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)
     {
         command_line_message_put(
             &(MessageCfg){.id = "programs.not-on-path",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"program"},
-                             .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},
-                             .count = 1u});
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"program"},
+                          .values = (const char *const[]){EMBED_CALL(query_table.role_name, QueryCfg, .role = role)},
+                          .count = 1u});
     }
     return found;
 }

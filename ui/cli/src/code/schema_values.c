@@ -37,9 +37,8 @@ const char *cli_schema_type(const CliSchemaCtx *args)
 
 unsigned int cli_schema_get(const CliSchemaJsonCtx *args)
 {
-    return ((args->map != JSON_NONE) &&
-            EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                       .node = args->map, .type = CFG_JSON_OBJECT))
+    return ((args->map != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
+                                                   .json_read = args->json, .node = args->map, .type = CFG_JSON_OBJECT))
                ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                             .object = args->map, .name = args->name)
                : JSON_NONE;
@@ -53,24 +52,21 @@ const char *cli_schema_string(const CliSchemaJsonCtx *args)
 
 int cli_schema_true(const CliSchemaJsonNodeCtx *args)
 {
-    return (args->node != JSON_NONE) &&
-           EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                      .node = args->node, .type = CFG_JSON_TRUE);
+    return (args->node != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
+                                                   .json_read = args->json, .node = args->node, .type = CFG_JSON_TRUE);
 }
 
 int cli_schema_false(const CliSchemaJsonNodeCtx *args)
 {
-    return (args->node != JSON_NONE) &&
-           EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                      .node = args->node, .type = CFG_JSON_FALSE);
+    return (args->node != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
+                                                   .json_read = args->json, .node = args->node, .type = CFG_JSON_FALSE);
 }
 
 int cli_schema_number(const CliSchemaJsonNodeCtx *args)
 {
     double *value = args->value_f64s;
-    if ((args->node == JSON_NONE) ||
-        !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                    .node = args->node, .type = CFG_JSON_NUMBER))
+    if ((args->node == JSON_NONE) || !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
+                                                 .json_read = args->json, .node = args->node, .type = CFG_JSON_NUMBER))
     {
         return 0;
     }
@@ -86,9 +82,8 @@ int cli_schema_number(const CliSchemaJsonNodeCtx *args)
 int cli_schema_u64(const CliSchemaJsonNodeValueU64sCtx *args)
 {
     unsigned long long *value = args->value_u64s;
-    if ((args->node == JSON_NONE) ||
-        !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                    .node = args->node, .type = CFG_JSON_NUMBER))
+    if ((args->node == JSON_NONE) || !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
+                                                 .json_read = args->json, .node = args->node, .type = CFG_JSON_NUMBER))
     {
         return 0;
     }

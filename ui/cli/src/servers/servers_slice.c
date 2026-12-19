@@ -17,12 +17,12 @@
 // the slices. None runs while a write to a server goes on. The thread that reads a server runs them. In one, that
 // thread moves the diagnostics published of a version to the file's lines by the map of that version, or leaves
 // them out.
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/text/text.h"
 
 // A sliced file's head as the store keeps it. It holds its view's first and last lines, how many lines open regions,
 // and how many lines its slice has. It also holds the bytes of the tree's root and of the paths after it, and the
@@ -209,8 +209,8 @@ static int slice_save_run(const ServersSliceCtx *args)
     args->head->paths_size = platform_text_size(&args->slicing_read->paths);
     const unsigned long long map_size = platform_text_size(&args->slicing_read->map);
     const unsigned long long hash =
-        EMBED_CALL(servers_read_state_internal.hash_get, ServersReadStateCtx,
-                   .text = args->slicing_read->text.cell, .size = platform_text_size(&args->slicing_read->text));
+        EMBED_CALL(servers_read_state_internal.hash_get, ServersReadStateCtx, .text = args->slicing_read->text.cell,
+                   .size = platform_text_size(&args->slicing_read->text));
     *fresh = args->always || (args->head->cut == 0ULL) || (args->head->hash != hash);
     // a file that its server opens afresh has no diagnostics published of it yet, and no versions sent before
     if (*fresh && (version == 1ULL))
@@ -249,9 +249,9 @@ static int slice_save_run(const ServersSliceCtx *args)
         memor.cpy(
             &(MemoriaCfg){.dst = stored + at, .src = args->slicing_read->paths.cell, .bytes = args->head->paths_size});
     }
-    const int saved = (stored != NULL) &&
-                      EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_slices, .key = key,
-                                 .adjacent_value = args->path, .text = stored, .size_value = stored_size);
+    const int saved =
+        (stored != NULL) && EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &s_slices, .key = key,
+                                       .adjacent_value = args->path, .text = stored, .size_value = stored_size);
     g_platform_guard->buf_release(stored, g_servers_owner);
     return saved;
 }
@@ -301,10 +301,10 @@ static char *slice_cut(const ServersSliceCtx *args)
     {
         (void)EMBED_CALL(slice_path_position, ServersSliceCtx, .slicing = &slicing, .path = own);
     }
-    const int cut = made && EMBED_CALL(symbols_path.slice_each, SymbolsPathCfg, .path = own, .text = text,
-                                       .size = size, .first = args->head->first, .last = args->head->last,
-                                       .opener = opener, .openers = args->head->openers,
-                                       .each_slice_line = slice_line_append, .context = &slicing, .err_msg = err_msg);
+    const int cut = made && EMBED_CALL(symbols_path.slice_each, SymbolsPathCfg, .path = own, .text = text, .size = size,
+                                       .first = args->head->first, .last = args->head->last, .opener = opener,
+                                       .openers = args->head->openers, .each_slice_line = slice_line_append,
+                                       .context = &slicing, .err_msg = err_msg);
     const int integer =
         cut && mmgr_line_ok(&slicing.text.line) && mmgr_line_ok(&slicing.map.line) && mmgr_line_ok(&slicing.paths.line);
     const int saved =
@@ -334,8 +334,7 @@ EMBED_INLINE KeyedEntry slice_store(const ServersSliceCtx *args)
 {
     const char *key = args->key;
     KeyedEntry entry = {0, 0u, NULL, 0ULL, 0u, 0u, 0ULL, 0ULL};
-    const unsigned int place =
-        EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_slices, .key = key);
+    const unsigned int place = EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_slices, .key = key);
     if (place == KEYED_NONE)
     {
         return entry;
@@ -471,8 +470,8 @@ static int cli_servers_slice_send_run(const ServersPathSizeRootCtx *args)
         (!fresh || ((args->id != NULL)
                         ? EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = args->server, .path = path,
                                      .language_id = args->id, .text = slice, .length = slice_size, .err_msg = err_msg)
-                        : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = args->server,
-                                     .path = path, .text = slice, .length = slice_size, .err_msg = err_msg)));
+                        : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = args->server, .path = path,
+                                     .text = slice, .length = slice_size, .err_msg = err_msg)));
     g_platform_guard->buf_release(slice, g_servers_owner);
     if (sent && fresh)
     {
@@ -523,8 +522,8 @@ struct ServersCut
 // one line of a window's slice put after those before it
 static void slices_line_append(const SliceLineCfg *args)
 {
-    EMBED_CALL(slice_line_append, SliceLineCfg, .context = &((ServersCut *)args->context)->slicing,
-               .path = args->path, .line = args->line, .text = args->text, .length = args->length);
+    EMBED_CALL(slice_line_append, SliceLineCfg, .context = &((ServersCut *)args->context)->slicing, .path = args->path,
+               .line = args->line, .text = args->text, .length = args->length);
 }
 
 // a window's slice passed on with its view, and its lines begun again for the next, the file's own path the first of
@@ -580,11 +579,11 @@ int servers_slices_cut(const ServersPathSizeRootErrMsgCtx *args)
     {
         (void)EMBED_CALL(slice_path_position, ServersSliceCtx, .slicing = &cut->slicing, .path = cut->own);
     }
-    const int walked = made && EMBED_CALL(symbols_path_text_size_context_err_msg.slices_each,
-                                          SymbolsPathTextSizeContextErrMsgCfg, .path = cut->own, .text = args->text,
-                                          .size = args->size, .height = CLI_SERVERS_SLICE_HEIGHT,
-                                          .each_slice_line = slices_line_append, .window = slices_window,
-                                          .context = cut, .err_msg = args->err_msg);
+    const int walked =
+        made && EMBED_CALL(symbols_path_text_size_context_err_msg.slices_each, SymbolsPathTextSizeContextErrMsgCfg,
+                           .path = cut->own, .text = args->text, .size = args->size, .height = CLI_SERVERS_SLICE_HEIGHT,
+                           .each_slice_line = slices_line_append, .window = slices_window, .context = cut,
+                           .err_msg = args->err_msg);
     const int integer = walked && !cut->refused;
     // a walk that could not cut them gave why already
     if (!made || cut->refused)
@@ -605,8 +604,7 @@ static int cli_servers_cut_send_run(const ServersErrMsgServerCtx *args)
     const unsigned long long version =
         (args->id != NULL)
             ? 1ULL
-            : (EMBED_CALL(lsp_path_out.version, LspPathOutCfg, .lsp = args->server, .path = args->cut->path) +
-               1ULL);
+            : (EMBED_CALL(lsp_path_out.version, LspPathOutCfg, .lsp = args->server, .path = args->cut->path) + 1ULL);
     int fresh = 0;
     const int saved = EMBED_CALL(slice_save, ServersSliceCtx, .root = args->cut->root, .path = args->cut->path,
                                  .key = args->cut->key, .head = &head, .opener = args->cut->opener,
@@ -617,9 +615,9 @@ static int cli_servers_cut_send_run(const ServersErrMsgServerCtx *args)
              ? EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = args->server, .path = args->cut->path,
                           .language_id = args->id, .text = args->cut->slicing.text.cell,
                           .length = platform_text_size(&args->cut->slicing.text), .err_msg = err_msg)
-             : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = args->server,
-                          .path = args->cut->path, .text = args->cut->slicing.text.cell,
-                          .length = platform_text_size(&args->cut->slicing.text), .err_msg = err_msg));
+             : EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = args->server, .path = args->cut->path,
+                          .text = args->cut->slicing.text.cell, .length = platform_text_size(&args->cut->slicing.text),
+                          .err_msg = err_msg));
     if (sent)
     {
         EMBED_CALL(servers_internal.request_note, ServersCtx, .server_read = args->server);
@@ -657,8 +655,7 @@ static int cli_servers_slice_run(const ServersPathLspCtx *args)
 {
     char key[PATH_MAX_LEN];
     EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
-    return EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_slices, .key = key) !=
-           KEYED_NONE;
+    return EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &s_slices, .key = key) != KEYED_NONE;
 }
 
 // One call of servers_slice as a job of the slices: its arguments, and its result as the job ends
@@ -813,8 +810,8 @@ static char *slice_view_cut(const ServersSliceCtx *args)
 {
     char own[PATH_MAX_LEN];
     VerbaLinea own_line = {own, sizeof(own), 0ULL};
-    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->root,
-               .path = args->path, .out = &own_line);
+    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->root, .path = args->path,
+               .out = &own_line);
     CliServersSlicing slicing;
     const int made =
         EMBED_CALL(slice_lines_init, ServersSliceCtx, .slicing = &slicing) && (mmgr_line_finish(&own_line) != 0ULL);
@@ -912,10 +909,9 @@ static void slice_gather_job(const ServersJobCfg *args)
     Lsp *const server =
         same ? EMBED_CALL(servers_path_lsp_internal.owner_start, ServersPathLspCtx, .path = gather->path) : NULL;
     unsigned long long size = 0ULL;
-    char *const text = (server != NULL)
-                           ? EMBED_CALL(servers_path_size_type_internal.text_alloc, ServersPathSizeTypeCtx,
-                                        .path = gather->path, .size_pointer = &size)
-                           : NULL;
+    char *const text = (server != NULL) ? EMBED_CALL(servers_path_size_type_internal.text_alloc, ServersPathSizeTypeCtx,
+                                                     .path = gather->path, .size_pointer = &size)
+                                        : NULL;
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     int fresh = 0;
@@ -948,13 +944,12 @@ static int cli_servers_view_run(const ServersPathOutErrMsgCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     char key[PATH_MAX_LEN];
     EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = path, .key_out = key);
-    Lsp *const server =
-        EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path)
-            ? EMBED_CALL(servers_path_lsp_internal.owner_start, ServersPathLspCtx, .path = path)
-            : NULL;
+    Lsp *const server = EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path)
+                            ? EMBED_CALL(servers_path_lsp_internal.owner_start, ServersPathLspCtx, .path = path)
+                            : NULL;
     unsigned long long size = 0ULL;
-    char *const text = (server != NULL) ? EMBED_CALL(servers_path_size_type_internal.text_alloc,
-                                                     ServersPathSizeTypeCtx, .path = path, .size_pointer = &size)
+    char *const text = (server != NULL) ? EMBED_CALL(servers_path_size_type_internal.text_alloc, ServersPathSizeTypeCtx,
+                                                     .path = path, .size_pointer = &size)
                                         : NULL;
     if (text == NULL)
     {
@@ -1003,11 +998,11 @@ static int cli_servers_view_run(const ServersPathOutErrMsgCfg *args)
         // the viewer's lines go to the server first, as they are. The gather for what they need goes into the queue
         // after them
         unsigned long long slice_size = 0ULL;
-        char *const slice = EMBED_CALL(
-            slice_view_cut, ServersSliceCtx, .root = root, .path = path, .key = key, .head = &head,
-            .opener = args->opener, .text = text, .size = size,
-            .version = EMBED_CALL(lsp_path_out.version, LspPathOutCfg, .lsp = server, .path = path) + 1ULL,
-            .fresh = &cut, .slice_size = &slice_size, .err_msg = err_msg);
+        char *const slice =
+            EMBED_CALL(slice_view_cut, ServersSliceCtx, .root = root, .path = path, .key = key, .head = &head,
+                       .opener = args->opener, .text = text, .size = size,
+                       .version = EMBED_CALL(lsp_path_out.version, LspPathOutCfg, .lsp = server, .path = path) + 1ULL,
+                       .fresh = &cut, .slice_size = &slice_size, .err_msg = err_msg);
         cut = (slice != NULL) && cut;
         sent = (slice != NULL) &&
                (!cut || EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = server, .path = path,
@@ -1212,16 +1207,16 @@ EMBED_INLINE void slice_ranged_write(const ServersSliceCtx *args)
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = name,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}));
         mmgr_line_ch(out, ':');
-        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = member,
-                   .out = out, .indent = 0u, .sorted = 0);
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = member, .out = out,
+                   .indent = 0u, .sorted = 0);
     }
     mmgr_line_ch(out, '}');
 }
 
 static int cli_servers_slice_ranged_in_run(const ServersPathJsonCtx *args)
 {
-    const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = args->one, .name = "range");
+    const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = args->one, .name = "range");
     const TextPosition start =
         EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
@@ -1279,8 +1274,7 @@ EMBED_INLINE unsigned long long slice_number(const ServersSliceCtx *args)
     const unsigned long long lead =
         EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = text, .size = args->length);
     unsigned long long end = lead;
-    value = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = lead, .size = args->length,
-                       .end = &end);
+    value = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = lead, .size = args->length, .end = &end);
     any = end > lead;
     return any ? value : args->otherwise;
 }
@@ -1318,15 +1312,14 @@ static char *cli_servers_slice_diagnostics_run(const ServersPathSizeCtx *args)
                          .adjacent_value = "", .text = (const char *)&published, .size_value = sizeof(published));
     }
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char quiet[256];
     VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
-    const unsigned int array =
-        stored ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                            .text = args->all, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &ignored,
-                            .owner = g_servers_owner)
-               : JSON_NONE;
+    const unsigned int array = stored ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                                   .json = &json, .text = args->all, .size = size, .nodes_more = 0u,
+                                                   .text_more = 0ULL, .err_msg = &ignored, .owner = g_servers_owner)
+                                      : JSON_NONE;
     // a diagnostic's numbers written again are at max as long again as those it came with
     const unsigned long long mapped_capacity = (2ULL * size) + CLI_SERVERS_SLICE_MAPPED_MORE;
     char *const mapped_cell = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
@@ -1341,16 +1334,16 @@ static char *cli_servers_slice_diagnostics_run(const ServersPathSizeCtx *args)
         int written = 0;
         for (unsigned int one = json.node[array].first; one != JSON_NONE; one = json.node[one].next)
         {
-            const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                  .json_read = &json, .object = one, .name = "range");
-            const TextPosition start = EMBED_CALL(
-                servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = &json,
-                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                   .object = range, .name = "start"));
-            const TextPosition end = EMBED_CALL(
-                servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = &json,
-                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                   .object = range, .name = "end"));
+            const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                                  .object = one, .name = "range");
+            const TextPosition start =
+                EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = &json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = range, .name = "start"));
+            const TextPosition end =
+                EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = &json,
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = range, .name = "end"));
             CliServersSliceLine from = {JSON_NONE, 0u};
             if (start.line < head.lines)
             {
@@ -1387,8 +1380,8 @@ static char *cli_servers_slice_diagnostics_run(const ServersPathSizeCtx *args)
         mmgr_line_ch(&mapped, ']');
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!made || !mmgr_line_ok(&mapped))
     {
         g_platform_guard->buf_release(mapped.out, args->owner);

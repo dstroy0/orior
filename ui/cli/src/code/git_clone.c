@@ -3,12 +3,12 @@
 // git_clone.c: a folder made a repository, and a repository cloned into a folder of its own, each line of git's
 // progress reported as it comes
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "git_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #define CLI_GIT_PROGRESS 4096u
 // A line of git's progress as the call reads it, and the first line that git marked fatal
@@ -27,8 +27,7 @@ typedef struct
 int cli_git_clone_parent(const CliGitErrMsgFolderCfg *args)
 {
     return EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx,
-                      .name = g_system_facts.home_variable, .value_out = args->folder,
-                      .capacity = PATH_MAX_LEN) ||
+                      .name = g_system_facts.home_variable, .value_out = args->folder, .capacity = PATH_MAX_LEN) ||
            EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx, .path_out = args->folder,
                       .capacity_bytes = PATH_MAX_LEN);
 }
@@ -58,10 +57,10 @@ int cli_git_init(const CliGitOutCfg *args)
          EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git)))
     {
         command_line_message_put(&(MessageCfg){.id = "git-clone.repository-already",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder_read"},
-                                         .values = (const char *const[]){args->folder_read},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder_read"},
+                                               .values = (const char *const[]){args->folder_read},
+                                               .count = 1u});
         return 0;
     }
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder_read,
@@ -87,10 +86,10 @@ int cli_git_clone_folder(const CliGitErrMsgFolderCfg *args)
         ((length == 2ULL) && (name[0] == '.') && (name[1] == '.')))
     {
         command_line_message_put(&(MessageCfg){.id = "git-clone.not-repository",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"url"},
-                                         .values = (const char *const[]){args->url},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"url"},
+                                               .values = (const char *const[]){args->url},
+                                               .count = 1u});
         return 0;
     }
     VerbaLinea line = {args->folder, PATH_MAX_LEN, 0ULL};
@@ -100,10 +99,10 @@ int cli_git_clone_folder(const CliGitErrMsgFolderCfg *args)
     if (mmgr_line_finish(&line) == 0ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "git-clone.folder-s-path-too",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"url"},
-                                         .values = (const char *const[]){args->url},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"url"},
+                                               .values = (const char *const[]){args->url},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -132,8 +131,8 @@ EMBED_INLINE int cli_git_on(const GitCloneCtx *args)
     for (unsigned long long from = 0ULL; from <= size;)
     {
         // each folder of the PATH, to the next separator or to the PATH's end
-        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                   .text = path, .at = from, .size = size, .set = between);
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = path,
+                                                   .at = from, .size = size, .set = between);
         VerbaLinea line = {args->program, PATH_MAX_LEN, 0ULL};
         mmgr_line_put_n(&line, path + from, stop - from);
         mmgr_line_put(&line, "/git");
@@ -188,8 +187,7 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
     void (*progress_line)(const EachLineEndedCfg *) = args->progress_line;
     void *context = args->context;
     VerbaLinea *err_msg = args->err_msg;
-    if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = args->url, .purpose = "git clone",
-                    .err_msg = err_msg))
+    if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = args->url, .purpose = "git clone", .err_msg = err_msg))
     {
         return 0;
     }
@@ -199,10 +197,10 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
         has_entries)
     {
         command_line_message_put(&(MessageCfg){.id = "git-clone.already-contains-files",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"target"},
-                                         .values = (const char *const[]){args->target},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"target"},
+                                               .values = (const char *const[]){args->target},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->run_path,
@@ -237,8 +235,8 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
     {
         char chunk[4096];
         const unsigned long long read =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned.err, .piece = chunk, .capacity = sizeof(chunk));
+            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned.err,
+                       .piece = chunk, .capacity = sizeof(chunk));
         if (read == 0ULL)
         {
             break;
@@ -261,8 +259,8 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
     for (;;)
     {
         char chunk[4096];
-        if (EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = spawned.out, .piece = chunk, .capacity = sizeof(chunk)) == 0ULL)
+        if (EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = spawned.out,
+                       .piece = chunk, .capacity = sizeof(chunk)) == 0ULL)
         {
             break;
         }
@@ -278,10 +276,10 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
         else
         {
             command_line_message_put(&(MessageCfg){.id = "git-clone.git-clone-failed",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"url"},
-                                             .values = (const char *const[]){args->url},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"url"},
+                                                   .values = (const char *const[]){args->url},
+                                                   .count = 1u});
         }
     }
     return code == 0LL;

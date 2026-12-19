@@ -8,8 +8,8 @@
 // reader holds, and refuses where a put came after it. The reader then reads the head again
 #ifndef CLI_SERVERS_SHEETS_H
 #define CLI_SERVERS_SHEETS_H
-#include "../../../../includes/reddo/reddo2d/sheet.h"
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/reddo/reddo2d/sheet.h"
 #include "embed_dispatch_layout.h"
 
 // the files whose sheets the servers keep at once

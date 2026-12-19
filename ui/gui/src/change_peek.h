@@ -11,10 +11,10 @@
 // them, which a press reads (change_peek.c)
 #ifndef GUI_WINDOW_CHANGE_PEEK_H
 #define GUI_WINDOW_CHANGE_PEEK_H
+#include "../../../includes/editor/document.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/icons.h"
 #include "../../../includes/window/palette.h"
-#include "../../../includes/editor/document.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 typedef struct GuiChangePeekCfg GuiChangePeekCfg;

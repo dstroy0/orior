@@ -4,8 +4,8 @@
 #include "../../../includes/messages/messages.h"
 #include "git.h"
 
-#include "../../cli/src/code/git.h"
 #include "../../../includes/command_line/command_line_base.h"
+#include "../../cli/src/code/git.h"
 #include "changes.h"
 #include "explorer.h"
 
@@ -60,9 +60,9 @@ EMBED_INLINE Rect git_choice_rect(const GitCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
-                     EMBED_CALL(git_repos_listed, GitCtx, .pane = pane)
-                         ? EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)
-                         : 0};
+                  EMBED_CALL(git_repos_listed, GitCtx, .pane = pane)
+                      ? EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)
+                      : 0};
 }
 
 EMBED_INLINE Rect git_field_rect(const GitCtx *args)
@@ -254,10 +254,9 @@ static void git_row_draw(const GuiPaneCfg *args)
     {
         const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_BRANCH_PAD);
         const int gap = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_GIT_BRANCH_GAP);
-        const float after =
-            EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD_BOLD,
-                       .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = row.text,
-                       .length = row.text_length, .color = palette->text);
+        const float after = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD_BOLD,
+                                       .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)(rect.x + pad), .text = row.text,
+                                       .length = row.text_length, .color = palette->text);
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_GIT_SMALL_SIZE, .x_f32 = after + (float)gap, .text = row.second,
                          .length = row.second_length, .color = palette->text_3);

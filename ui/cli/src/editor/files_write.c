@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_write.c: files and folders made in the tree, and a file's text written beside it and moved over it. Thus a
 // failed write leaves the file as it was
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "archive.h"
 #include "files.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -18,20 +18,20 @@ typedef struct
 EMBED_INLINE void cli_there_already(const FilesWriteCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = "files-write.already",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){args->path},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = (const char *const[]){args->path},
+                                           .count = 1u});
 }
 
 // a report that the call could not write the path
 EMBED_INLINE void cli_unwritten(const FilesWriteCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){args->path},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = (const char *const[]){args->path},
+                                           .count = 1u});
 }
 
 int cli_files_create_file(const FilesRootErrMsgTextCfg *args)
@@ -124,10 +124,10 @@ int cli_files_saving_adjacent(const FilesPathErrMsgCfg *args)
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->path, .out = parent))
     {
         command_line_message_put(&(MessageCfg){.id = "files-write.no-folder",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return 0;
     }
     const char *name = args->path + cellul.len(&(CatenaFinitaCfg){.src = parent, .cap = POOL_BYTES});
@@ -136,10 +136,10 @@ int cli_files_saving_adjacent(const FilesPathErrMsgCfg *args)
     if (name[0] == '\0')
     {
         command_line_message_put(&(MessageCfg){.id = "files-write.no-name",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return 0;
     }
     VerbaLinea line = {args->adjacent, PATH_MAX_LEN, 0ULL};

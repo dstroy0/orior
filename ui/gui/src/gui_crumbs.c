@@ -38,10 +38,9 @@ EMBED_INLINE float crumbs_text(const CrumbsCtx *args)
                                     .face = FACE_HEAD, .size = crumbs->size, .text = args->text,
                                     .length = args->length);
     }
-    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = crumbs->raster,
-                      .glyphs = crumbs->glyphs, .face = FACE_HEAD, .size = crumbs->size, .x_f32 = args->x,
-                      .y = crumbs->baseline, .text = args->text, .length = args->length, .color = args->color,
-                      .clip = crumbs->clip);
+    return EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = crumbs->raster, .glyphs = crumbs->glyphs,
+                      .face = FACE_HEAD, .size = crumbs->size, .x_f32 = args->x, .y = crumbs->baseline,
+                      .text = args->text, .length = args->length, .color = args->color, .clip = crumbs->clip);
 }
 
 float gui_crumbs_draw(const GuiCrumbsCfg *args)
@@ -64,9 +63,8 @@ float gui_crumbs_draw(const GuiCrumbsCfg *args)
             break;
         }
         const float before = (at != 0u) ? gap + mark + gap : 0.0f;
-        const float width =
-            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                       .face = FACE_HEAD, .size = args->size, .text = row.text, .length = row.length);
+        const float width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                                       .face = FACE_HEAD, .size = args->size, .text = row.text, .length = row.length);
         // a crumb that does not fit whole goes out, with every one after it
         if (x + before + width > right)
         {

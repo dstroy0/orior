@@ -11,8 +11,8 @@
 // The edit's capacity, the hashes, the frontier's band and the steps, is one cell. Its size fits the two texts' lines
 // for the one edit. The call traces each round's band in a cell of its own for the walk back, and both go as the edit
 // ends. Past CLI_DIFF_MAX_EDITS rounds, the texts read as too far apart.
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/editor/document.h"
+#include "../../../../includes/pool/pool.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The two runs a shortest edit compares: the lines of each from where the shared start ends, and how many
@@ -204,8 +204,8 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
     // CLI_DIFF_ROUNDS_FIRST rounds first. The room doubles as the rounds pass it, and the frontiers move into the
     // larger cell
     long long rounds = (max < CLI_DIFF_ROUNDS_FIRST) ? (max + 1) : CLI_DIFF_ROUNDS_FIRST;
-    args->diff->trace = g_platform_guard->temporary_buf_alloc((unsigned long long)(rounds * rounds) * sizeof(long long),
-                                                              g_text_owner);
+    args->diff->trace =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)(rounds * rounds) * sizeof(long long), g_text_owner);
     if (args->diff->trace == NULL)
     {
         return 0;

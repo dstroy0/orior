@@ -11,9 +11,9 @@
 // Each runs on the stopped thread, and a Python session's Step Into goes through the step across. The field takes a
 // watch's expression in Variables, and an expression to evaluate in the chosen frame in Console.
 #include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/debug/debug_pane_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
-#include "../../../../includes/debug/debug_pane_internal.h"
 
 // what a step needs to act: the session stopped, running, stopped and stepping back, a start remembered, or followed
 #define BAR_PAUSED 0u
@@ -90,8 +90,7 @@ void debug_pane_bar_settle(const DebugDebugPaneCtx *args)
         }
         g_debug_pane.enabled[at] = enabled ? 1u : 0u;
         // the steps backward show only for a session that takes them
-        g_debug_pane.displayed[at] =
-            ((s_steps[at].need != BAR_BACK) || (session && g_debug_pane.step_back)) ? 1u : 0u;
+        g_debug_pane.displayed[at] = ((s_steps[at].need != BAR_BACK) || (session && g_debug_pane.step_back)) ? 1u : 0u;
     }
 }
 
@@ -107,12 +106,12 @@ int debug_pane_item(const DebugPaneBarCfg *args)
     const int listed = menus_named(&(MenusCfg){.name = step->command, .item = &row});
     const char *const label = (listed && (row.label != NULL)) ? command_line_message(row.label) : step->command;
     *args->item = (DebugBarItem){step->command,
-                                    label,
-                                    cellul.len(&(CatenaFinitaCfg){.src = label, .cap = LABEL_MAX_LEN}),
-                                    step->command,
-                                    (listed && (row.keys != NULL)) ? row.keys : "",
-                                    g_debug_pane.enabled[args->at],
-                                    g_debug_pane.displayed[args->at]};
+                                 label,
+                                 cellul.len(&(CatenaFinitaCfg){.src = label, .cap = LABEL_MAX_LEN}),
+                                 step->command,
+                                 (listed && (row.keys != NULL)) ? row.keys : "",
+                                 g_debug_pane.enabled[args->at],
+                                 g_debug_pane.displayed[args->at]};
     return 1;
 }
 
@@ -167,23 +166,21 @@ int debug_pane_run(const DebugPaneBarCfg *args)
         Json json = {0};
         const unsigned int threads =
             ((scratch != NULL) &&
-             g_debug_pane.requests->threads(&(DebugOutErrMsgIdStepCfg){
-                 .out = &threads_out, .err_msg = &err_msg, .id = g_debug_pane.session}) &&
+             g_debug_pane.requests->threads(
+                 &(DebugOutErrMsgIdStepCfg){.out = &threads_out, .err_msg = &err_msg, .id = g_debug_pane.session}) &&
              mmgr_line_ok(&threads_out))
                 ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                             .text = scratch, .size = threads_out.at, .err_msg = &err_msg,
-                             .owner = g_debug_pane_owner)
+                             .text = scratch, .size = threads_out.at, .err_msg = &err_msg, .owner = g_debug_pane_owner)
                 : JSON_NONE;
         long long thread = 0LL;
         g_debug_pane.has_thread =
             (threads != JSON_NONE) &&
-            EMBED_CALL(
-                cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = &json,
-                .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                   .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                        .json_read = &json, .array = threads, .index = 0u),
-                                   .name = "id"),
-                .value = &thread);
+            EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = &json,
+                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                          .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                               .json_read = &json, .array = threads, .index = 0u),
+                                          .name = "id"),
+                       .value = &thread);
         g_debug_pane.thread = thread;
         g_platform_guard->buf_release(json.node, g_debug_pane_owner);
         g_platform_guard->buf_release(scratch, g_debug_pane_owner);
@@ -195,15 +192,15 @@ int debug_pane_run(const DebugPaneBarCfg *args)
     const int across = (args->at == DEBUG_STEP_INTO) && EMBED_CALL(bar_python, DebugPaneBarCtx, .root = args->root);
     const int stepped =
         across ? g_debug_pane.requests->step_across(&(DebugRootOutErrMsgCfg){.root = args->root,
-                                                                                    .out = &out,
-                                                                                    .err_msg = &err_msg,
-                                                                                    .id = g_debug_pane.session,
-                                                                                    .thread = g_debug_pane.thread})
+                                                                             .out = &out,
+                                                                             .err_msg = &err_msg,
+                                                                             .id = g_debug_pane.session,
+                                                                             .thread = g_debug_pane.thread})
                : g_debug_pane.requests->step(&(DebugOutErrMsgIdThreadHowCfg){.out = &out,
-                                                                                    .err_msg = &err_msg,
-                                                                                    .id = g_debug_pane.session,
-                                                                                    .thread = g_debug_pane.thread,
-                                                                                    .how = step->how});
+                                                                             .err_msg = &err_msg,
+                                                                             .id = g_debug_pane.session,
+                                                                             .thread = g_debug_pane.thread,
+                                                                             .how = step->how});
     if (!stepped)
     {
         EMBED_CALL(bar_refused, DebugPaneBarCtx, .text = why, .length = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
@@ -272,8 +269,7 @@ const char *debug_pane_start(const DebugPaneBarCfg *args)
 
 void debug_pane_status(const DebugPaneBarCfg *args)
 {
-    *args->status_out =
-        (DebugPaneStatus){g_debug_pane.status, g_debug_pane.status_length, g_debug_pane.status_failed};
+    *args->status_out = (DebugPaneStatus){g_debug_pane.status, g_debug_pane.status_length, g_debug_pane.status_failed};
 }
 
 // the field's text of the view displayed, NULL where the view has no field
@@ -295,8 +291,8 @@ void debug_pane_field(const DebugPaneInputCfg *args)
 {
     const Typed *const typed = EMBED_CALL(bar_typed, DebugPaneBarCtx, .root = args->root);
     const char *const placeholder = (g_debug_pane.view == DEBUG_VIEW_VARIABLES) ? BAR_WATCH
-                                    : (typed != NULL)                                   ? BAR_EVALUATE
-                                                                                        : "";
+                                    : (typed != NULL)                           ? BAR_EVALUATE
+                                                                                : "";
     // the field's text copied out of the typed text's cell into the bar's own buffer, which the caller reads before the
     // next field read
     static char s_field_text[DEBUG_FIELD_MAX];
@@ -307,7 +303,7 @@ void debug_pane_field(const DebugPaneInputCfg *args)
     s_field_text[length] = '\0';
     *args->field_out =
         (DebugPaneField){s_field_text, length, placeholder,
-                            cellul.len(&(CatenaFinitaCfg){.src = placeholder, .cap = 64ULL}), typed != NULL};
+                         cellul.len(&(CatenaFinitaCfg){.src = placeholder, .cap = 64ULL}), typed != NULL};
 }
 
 void debug_pane_type(const DebugPaneInputCfg *args)
@@ -317,8 +313,8 @@ void debug_pane_type(const DebugPaneInputCfg *args)
     {
         return;
     }
-    EMBED_CALL(text_typed.put, TypedCfg, .typed = typed, .text = args->text, .size = args->size,
-               .max = DEBUG_FIELD_MAX, .owner = g_debug_pane_owner);
+    EMBED_CALL(text_typed.put, TypedCfg, .typed = typed, .text = args->text, .size = args->size, .max = DEBUG_FIELD_MAX,
+               .owner = g_debug_pane_owner);
 }
 
 // an expression evaluated in the chosen frame, or with no frame where the session runs, and written to the console. The
@@ -360,14 +356,13 @@ EMBED_INLINE void bar_evaluated(const DebugPaneBarCtx *args)
                                 .dst = &chosen,
                                 .bytes = sizeof(DebugPaneEntry)});
     }
-    const int evaluated =
-        g_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
-                                                                    .err_msg = &err_msg,
-                                                                    .id = g_debug_pane.session,
-                                                                    .frame = framed ? chosen.reference : 0LL,
-                                                                    .expression = args->text,
-                                                                    .has_frame = framed,
-                                                                    .context_text = "repl"});
+    const int evaluated = g_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
+                                                                               .err_msg = &err_msg,
+                                                                               .id = g_debug_pane.session,
+                                                                               .frame = framed ? chosen.reference : 0LL,
+                                                                               .expression = args->text,
+                                                                               .has_frame = framed,
+                                                                               .context_text = "repl"});
     Json json = {0};
     const unsigned int root =
         (evaluated && mmgr_line_ok(&out))
@@ -376,12 +371,11 @@ EMBED_INLINE void bar_evaluated(const DebugPaneBarCtx *args)
             : JSON_NONE;
     unsigned long long value_length = 0ULL;
     const char *const value =
-        (root != JSON_NONE)
-            ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                            .object = root, .name = "value"),
-                         .length_pointer = &value_length)
-            : NULL;
+        (root != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = root, .name = "value"),
+                                         .length_pointer = &value_length)
+                            : NULL;
     if (value != NULL)
     {
         EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = value, .length = value_length,
@@ -421,10 +415,8 @@ EMBED_INLINE void bar_watched(const DebugPaneBarCtx *args)
     entry.type = DEBUG_ROW_WATCH;
     entry.text = text;
     entry.text_length = args->length;
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = watches->entry,
-                                                                  .offset = DEBUG_PANE_ENTRY_AT(at),
-                                                                  .src = &entry,
-                                                                  .bytes = sizeof(DebugPaneEntry)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = watches->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = &entry, .bytes = sizeof(DebugPaneEntry)});
     EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = args->root);
 }
 

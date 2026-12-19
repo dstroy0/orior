@@ -6,10 +6,10 @@
 // sendmsg's control headers and pread are POSIX, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
-#include "../../../transfer/transfer.h"
 #include "../../../messages/messages.h"
-#include "../posix_systems.h"
 #include "../../../system_calls/system_calls.h"
+#include "../../../transfer/transfer.h"
+#include "../posix_systems.h"
 
 #if defined(__APPLE__)
 #include <fcntl.h>
@@ -58,8 +58,8 @@ void *transfer_region_sealed(int fd, void *view, unsigned long long capacity, Ve
     return view;
 }
 
-const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity,
-                                      VerbaLinea *err_msg, int *section)
+const void *transfer_region_taken(int fd, unsigned long long length, unsigned long long capacity, VerbaLinea *err_msg,
+                                  int *section)
 {
     // the process that made the region could change it still. So the call copies it whole into a region of this
     // process's
@@ -83,10 +83,10 @@ const void *transfer_region_taken(int fd, unsigned long long length, unsigned lo
         {
             const unsigned long long numbers[2] = {at, length};
             command_line_message_put(&(MessageCfg){.id = "transfer.region-ended",
-                                             .out = err_msg,
-                                             .number_names = (const char *const[]){"at", "bytes"},
-                                             .numbers = numbers,
-                                             .number_count = 2u});
+                                                   .out = err_msg,
+                                                   .number_names = (const char *const[]){"at", "bytes"},
+                                                   .numbers = numbers,
+                                                   .number_count = 2u});
             munmap(view, (embed_word)capacity);
             close(own);
             return NULL;

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // impero.c: impero, the command line alone, for a machine with no window to open. A command that acts in the
 // window specifies which program opens it
+#include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/messages/messages.h"
 #include "../machine/host.h"
 #include "../machine/overseer.h"
-#include "../../../../includes/messages/messages.h"
 #include "../scripts/scripts.h"
-#include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // What the process works in: the words that it took, what they came to, and the texts of a command that acts in the
 // window. It is a cell of the temporary tier that the main takes and gives back
@@ -50,10 +50,10 @@ static int impero_with(const ImperoCtx *args)
     (void)mmgr_line_finish(&launch);
     VerbaLinea msg = {scratch->msg_buf, sizeof(scratch->msg_buf), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "impero.acts-window-which-impero",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"words"},
-                                     .values = (const char *const[]){scratch->words},
-                                     .count = 1u});
+                                           .out = &msg,
+                                           .names = (const char *const[]){"words"},
+                                           .values = (const char *const[]){scratch->words},
+                                           .count = 1u});
     EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = scratch->msg_buf,
                .size = mmgr_line_ok(&msg) ? msg.at : 0ULL);
     return WRONG;

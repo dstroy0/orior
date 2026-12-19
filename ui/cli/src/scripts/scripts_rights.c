@@ -7,13 +7,13 @@
 // A pattern reads as a line of a `.gitignore` reads (text/patterns.h). A host that starts with `*.` names each host
 // under it, and a key `*` names every key. A program name is whole, with no pattern. The reader answers once for each
 // right of each plugin, and plugin_state/<id>.rights.json keeps the answers
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/patterns.h"
 #include "scripts_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the most items of one list of a plugin.json, and the most bytes of one item with its end
 #define CLI_SCRIPTS_RIGHTS_ITEMS 64u
@@ -60,8 +60,8 @@ static void rights_list_read(const EachPluginCfg *args)
         const unsigned int node = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = json,
                                              .node = args->plugin->root, .key = key);
         unsigned long long length = 0ULL;
-        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = node, .length_pointer = &length);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = node, .length_pointer = &length);
         more = (text != NULL) && (length < CLI_SCRIPTS_RIGHTS_ITEM);
         if (more)
         {
@@ -127,8 +127,8 @@ int cli_scripts_rights_named(const CliScriptsRightsCfg *args)
     }
     list->right = args->right;
     list->items = 0u;
-    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
-                     .each = rights_list_read, .context = list);
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = rights_list_read,
+                     .context = list);
     int named = 0;
     if (args->right == CLI_SCRIPTS_REACHES)
     {
@@ -203,12 +203,12 @@ unsigned int cli_scripts_rights_answer(const CliScriptsRightsCfg *args)
     }
     Json json;
     const unsigned int root =
-        EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json, .path = path,
-                   .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_scripts_owner);
+        EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &json, .path = path, .nodes_more = 0u,
+                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_scripts_owner);
     const unsigned int node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                          .object = root, .name = s_rights[args->right]);
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = &json, .node = node, .length_pointer = NULL);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = node, .length_pointer = NULL);
     unsigned int answer = CLI_SCRIPTS_UNASKED;
     unsigned int at = CLI_SCRIPTS_REFUSED;
     while ((text != NULL) && (answer == CLI_SCRIPTS_UNASKED) && (at <= CLI_SCRIPTS_ALLOWED))
@@ -285,8 +285,8 @@ unsigned int cli_scripts_rights_declared(const CliScriptsRightsCfg *args)
     {
         list->right = right;
         list->items = 0u;
-        (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id,
-                         .each = rights_list_read, .context = list);
+        (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->id, .each = rights_list_read,
+                         .context = list);
         declared |= (list->items > 0u) ? (1u << right) : 0u;
     }
     g_platform_guard->buf_release(list, g_scripts_owner);
@@ -314,8 +314,8 @@ static void rights_plugin_each(const EachPluginCfg *args)
         (void)mmgr_line_finish(&keyed);
         const unsigned int node = EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg,
                                              .json = args->plugin->json, .node = args->plugin->root, .key = key);
-        declares = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                              .json_read = args->plugin->json, .node = node, .length_pointer = NULL) != NULL;
+        declares = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->plugin->json,
+                              .node = node, .length_pointer = NULL) != NULL;
         right += 1u;
     }
     if (declares)

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runner_start.c: a run started on a thread of its own, waited on, and stopped with all it started
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "runner_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "runner_internal.h"
 
 // a free place of the runs taken for a new run, given the next number, and marked used and not stopped. The call runs
 // as a job of the runs. The context is where the place goes, NULL where every place runs
@@ -173,15 +173,14 @@ int cli_run_cells_alloc(const CliRunnerRunCtx *args)
                                            .bytes = (unsigned long long)extent.lists * sizeof(unsigned int));
     char *const text = EMBED_CALL(run_part, RunnerStartCtx, .at = &at, .bytes = extent.text);
     // the job's text is below an unsigned int's reach, as checked above
-    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &args->run->catalog, .jobs = jobs,
-               .jobs_max = 1u, .params = params, .params_max = extent.params, .steps = steps, .steps_max = extent.steps,
+    EMBED_CALL(catalog_jobs_max.begin, CatalogJobsMaxCfg, .catalog = &args->run->catalog, .jobs = jobs, .jobs_max = 1u,
+               .params = params, .params_max = extent.params, .steps = steps, .steps_max = extent.steps,
                .request = arguments, .args_max = extent.args, .lists = lists, .lists_max = extent.lists,
                .text_out = text, .text_max = (unsigned int)extent.text);
-    const CarcerMovableEntry *const stored =
-        (EMBED_CALL(catalog_from.copy, CatalogFromCfg, .from = args->catalog, .index = args->job,
-                    .to = &args->run->catalog) != CATALOG_NONE)
-            ? g_platform_guard->movable_buf_alloc(bytes, g_runs_owner)
-            : NULL;
+    const CarcerMovableEntry *const stored = (EMBED_CALL(catalog_from.copy, CatalogFromCfg, .from = args->catalog,
+                                                         .index = args->job, .to = &args->run->catalog) != CATALOG_NONE)
+                                                 ? g_platform_guard->movable_buf_alloc(bytes, g_runs_owner)
+                                                 : NULL;
     if (stored != NULL)
     {
         (void)g_platform_guard->movable_buf_write(
@@ -217,8 +216,7 @@ int cli_run_pinned(const CliRunnerRunCtx *args)
 {
     CliRunPinned *const pinned = args->pinned;
     const CliRun *const run = args->run;
-    pinned->cell =
-        (run->job_cell != NULL) ? g_platform_guard->temporary_buf_alloc(run->job_bytes, g_runs_owner) : NULL;
+    pinned->cell = (run->job_cell != NULL) ? g_platform_guard->temporary_buf_alloc(run->job_bytes, g_runs_owner) : NULL;
     if (pinned->cell == NULL)
     {
         return 0;
@@ -267,9 +265,9 @@ static int cli_runs_start_with(const RunnerErrMsgCfg *args, CliRunsStartCell *ce
         if ((step->program != PROGRAM_CREATED) &&
             EMBED_CALL(runner_command_table.runs, RunnerCommandCfg, .catalog = args->catalog, .step = step,
                        .values = args->values) &&
-            !EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = args->root,
-                        .catalog = args->catalog, .step = step, .values = args->values, .command = &cell->checked,
-                        .displayed = &displayed, .err_msg = args->err_msg))
+            !EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = args->root, .catalog = args->catalog,
+                        .step = step, .values = args->values, .command = &cell->checked, .displayed = &displayed,
+                        .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -303,20 +301,20 @@ static int cli_runs_start_with(const RunnerErrMsgCfg *args, CliRunsStartCell *ce
     const int pinned_read =
         EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned);
     const RunEvent start = {RUN_EVENT_START,
-                               run->run,
-                               pinned_read
-                                   ? EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
-                                                .catalog_read = &pinned.catalog, .text_u32 = pinned.catalog.job[0].id)
-                                   : "",
-                               NULL,
-                               NULL,
-                               0,
-                               0LL,
-                               0,
-                               NULL,
-                               0u,
-                               NULL,
-                               0.0};
+                            run->run,
+                            pinned_read
+                                ? EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = &pinned.catalog,
+                                             .text_u32 = pinned.catalog.job[0].id)
+                                : "",
+                            NULL,
+                            NULL,
+                            0,
+                            0LL,
+                            0,
+                            NULL,
+                            0u,
+                            NULL,
+                            0.0};
     EMBED_CALL(sink.emit, EachEventCfg, .context = sink.context, .event = &start);
     if (pinned_read)
     {

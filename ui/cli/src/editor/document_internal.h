@@ -3,8 +3,8 @@
 // document_internal.h: a text stored as document_store.c stores it and document_branch.c colors it
 #ifndef DOCUMENT_INTERNAL_H
 #define DOCUMENT_INTERNAL_H
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/editor/document.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
 

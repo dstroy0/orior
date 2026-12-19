@@ -6,4 +6,4 @@
 #include "../../../includes/platform/platform_internal.h"
 
 const BlockPages g_gui_pages = {platform_pages_reserved, platform_pages_committed, platform_pages_decommitted,
-                                   platform_pages_released};
+                                platform_pages_released};

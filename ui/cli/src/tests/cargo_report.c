@@ -4,9 +4,9 @@
 // name, and a build's first error. Also the folder that a package's paths start from
 #include "cargo_report.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -67,8 +67,8 @@ EMBED_INLINE void report_trim(const CargoReportCtx *args)
 {
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->text + *args->start,
-               .size = *args->length, .from_u64s = &from, .to_u64s = &to);
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->text + *args->start, .size = *args->length,
+               .from_u64s = &from, .to_u64s = &to);
     *args->start += from;
     *args->length = to - from;
 }
@@ -148,15 +148,13 @@ int cli_cargo_position_get(const CliCargoReportSizeTextPathCfg *args)
     // the column after the last colon, the line before it, and the path before that
     const char *const base = args->text + start;
     unsigned long long column = length;
-    column =
-        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base, .at = column, .set = ":");
+    column = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base, .at = column, .set = ":");
     if (column == 0ULL)
     {
         return 0;
     }
     unsigned long long number = column - 1ULL;
-    number =
-        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base, .at = number, .set = ":");
+    number = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = base, .at = number, .set = ":");
     if (number == 0ULL)
     {
         return 0;
@@ -262,8 +260,8 @@ EMBED_INLINE void report_failure_read(const CargoReportCtx *args)
         }
         // panicked at src/lib.rs:4:5:, the message on the lines after it
         unsigned long long position_size = rest;
-        position_size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                   .text = args->out + after, .at = position_size, .set = ":");
+        position_size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->out + after,
+                                   .at = position_size, .set = ":");
         args->failure->positioned =
             EMBED_CALL(cli_cargo_report_size_text_path.cargo_position_get, CliCargoReportSizeTextPathCfg,
                        .text = args->out + after, .size = position_size, .path = args->failure->path,
@@ -387,8 +385,8 @@ int cli_cargo_build_error(const CliCargoReportSizeCfg *args)
                                        .start = &start, .length = &size_of);
          reserved += 1u)
     {
-        while ((size_of > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                        .src = " \t", .cap = POOL_BYTES, .byte = args->output[start]}) != NULL))
+        while ((size_of > 0ULL) &&
+               (cellul.chr(&(CatenaFinitaCfg){.src = " \t", .cap = POOL_BYTES, .byte = args->output[start]}) != NULL))
         {
             start += 1ULL;
             size_of -= 1ULL;
@@ -479,10 +477,9 @@ void cli_cargo_workspace_get(const CliCargoReportCfg *args)
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_tests_owner);
         if (workspace_table)
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->workspace,
-                              .src = folder,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->workspace,
+                                    .src = folder,
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = POOL_BYTES}) + 1u});
         }
         if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = folder, .out = above))
         {

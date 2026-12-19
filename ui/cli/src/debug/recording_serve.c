@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // recording_serve.c: the run that a replay steps through. The shim runs the program and reports its output as it
 // comes. When the run ends, the file reads the recording, reports what it holds, and ends the run
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/messages/messages.h"
-#include "../tests/test_runs.h"
 #include "../../../../includes/toolchains/toolchains.h"
+#include "../tests/test_runs.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "recording_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the bytes of one line of the run's output reported
 #define CLI_RECORDING_OUTPUT_LINE 65536u
@@ -224,10 +224,9 @@ int cli_recording_run(const CliRecordingDapCtx *args)
         mmgr_line_put(args->err_msg, python);
         return 0;
     }
-    const int supplied =
-        EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = s_running.in,
-                   .bytes = g_cli_recording_shim,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_recording_shim, .cap = POOL_BYTES}));
+    const int supplied = EMBED_CALL(
+        pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = s_running.in, .bytes = g_cli_recording_shim,
+        .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_recording_shim, .cap = POOL_BYTES}));
     EMBED_CALL(spawned_internal.spawn_input_close, SpawnedCtx, .spawned = &s_running);
     if (!supplied)
     {
@@ -235,10 +234,10 @@ int cli_recording_run(const CliRecordingDapCtx *args)
         (void)EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &s_running);
         EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &s_running);
         command_line_message_put(&(MessageCfg){.id = "recording-serve.cannot-give-shim",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"python"},
-                                         .values = (const char *const[]){python},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"python"},
+                                               .values = (const char *const[]){python},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(debug_dap.ref, DapCfg, .dap = dap);
@@ -281,10 +280,10 @@ void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
     mmgr_line_put_n(&out_line, (path != NULL) ? path : "", length);
     mmgr_line_finish(&out_line);
     EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = out);
-    const unsigned int code_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = message, .name = "code");
-    const char *const written = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                           .json_read = args->json, .node = code_node, .type = CFG_JSON_NUMBER)
+    const unsigned int code_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                              .object = message, .name = "code");
+    const char *const written = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                           .node = code_node, .type = CFG_JSON_NUMBER)
                                     ? args->json->text + args->json->node[code_node].text
                                     : NULL;
     const unsigned long long digits = (written != NULL) ? args->json->node[code_node].length : 0ULL;
@@ -316,13 +315,13 @@ void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
                              : recording->cut              ? "recording-serve.recorded-first"
                                                            : whole;
     command_line_message_put(&(MessageCfg){.id = said,
-                                     .out = &line,
-                                     .names = (const char *const[]){"code"},
-                                     .values = (const char *const[]){number},
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){recording->step_count},
-                                     .number_count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"code"},
+                                           .values = (const char *const[]){number},
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){recording->step_count},
+                                           .number_count = 1u});
     mmgr_line_ch(&line, '\n');
     char event_buf[1024];
     VerbaLinea event = {event_buf, sizeof(event_buf), 0ULL};

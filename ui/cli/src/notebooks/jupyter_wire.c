@@ -7,8 +7,8 @@
 // The shell is half duplex, as a kernel serves it: one request is in flight on it at a time. A request made while
 // another is in flight waits in the queue, signed and whole. The call sends it as the reply to the one before it comes.
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../text/digest.h"
 #include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../text/digest.h"
 
 // the mark between a message's routing frames and its own. Then the frames of its own: the signature, the header, the
 // parent's header, the metadata and the content
@@ -34,8 +34,7 @@ void jupyter_kernel_key_init(const JupyterKeyCtx *args)
     if (!EMBED_CALL(size_bytes_internal.random_bytes, SizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
     {
         // where the system gives no randomness, the call hashes the clocks, this process and a number of its own
-        const unsigned long long seed[4] = {wall_milliseconds(), clock_milliseconds(), process_own(),
-                                            kernel_next()};
+        const unsigned long long seed[4] = {wall_milliseconds(), clock_milliseconds(), process_own(), kernel_next()};
         EMBED_CALL(cli_digest_bytes_size.sha256_bytes, CliDigestBytesSizeCfg, .bytes = seed, .size = sizeof(seed),
                    .digest = bytes);
     }
@@ -181,8 +180,7 @@ EMBED_INLINE int jupyter_shell_queue(const JupyterWireCtx *args)
 static void cli_kernel_shell_answer_run(const JupyterKernelParentCtx *args)
 {
     if ((args->kernel->shell_flight[0] != '\0') &&
-        (cellul.eq(
-            &(CatenaFinitaCfg){.src = args->kernel->shell_flight, .other = args->parent, .cap = POOL_BYTES})))
+        (cellul.eq(&(CatenaFinitaCfg){.src = args->kernel->shell_flight, .other = args->parent, .cap = POOL_BYTES})))
     {
         args->kernel->shell_flight[0] = '\0';
         // the next queued request sent, one the connection refuses passed over for the one after it
@@ -236,8 +234,7 @@ static int cli_kernel_frames_send_run(const JupyterKernelCtx *args)
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = args->id_read,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->id_read, .cap = POOL_BYTES}));
     mmgr_line_put(&line, ",\"session\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line,
-               .text = args->kernel->session,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &line, .text = args->kernel->session,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->kernel->session, .cap = POOL_BYTES}));
     mmgr_line_put(&line, ",\"username\":\"orior\",\"date\":\"");
     EMBED_CALL(jupyter_out_internal.kernel_now_write, JupyterOutCtx, .out = &line);
@@ -262,8 +259,7 @@ static int cli_kernel_frames_send_run(const JupyterKernelCtx *args)
                .hex = signature);
     frames[1].bytes = (const unsigned char *)signature;
     unsigned long long size = 0ULL;
-    unsigned char *const message =
-        EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = frames, .count = 6u, .size = &size);
+    unsigned char *const message = EMBED_CALL(zmtp.message_init, ZmtpCfg, .frames = frames, .count = 6u, .size = &size);
     if (message == NULL)
     {
         return 0;
@@ -322,20 +318,19 @@ EMBED_INLINE int jupyter_header_member(const JupyterWireCtx *args)
     const char *const text = (const char *)args->header->bytes;
     const unsigned int root =
         EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = args->header->size)
-            ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json,
-                         .text = text, .size = args->header->size, .tokens = args->reader->tokens,
-                         .tokens_max = KERNEL_HEADER_NODES, .err_msg = &unread)
+            ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json, .text = text,
+                         .size = args->header->size, .tokens = args->reader->tokens, .tokens_max = KERNEL_HEADER_NODES,
+                         .err_msg = &unread)
             : JSON_NONE;
     if (root == JSON_NONE)
     {
         return 0;
     }
     unsigned long long length = 0ULL;
-    const char *const value =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = root, .name = name),
-                   .length_pointer = &length);
+    const char *const value = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = root, .name = name),
+                                         .length_pointer = &length);
     EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out,
                .text = (value != NULL) ? value : "", .length = length);
     if (args->copy != NULL)
@@ -376,8 +371,7 @@ int jupyter_kernel_message_write(const JupyterOutCtx *args)
     }
     const unsigned long long from = args->out->at;
     mmgr_line_put(args->out, "{\"channel\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = args->reader->channel,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->reader->channel,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->reader->channel, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"msg_type\":");
     const int header = EMBED_CALL(jupyter_header_member, JupyterWireCtx, .reader = args->reader, .header = &parts[1],
@@ -392,10 +386,10 @@ int jupyter_kernel_message_write(const JupyterOutCtx *args)
                          .name = "msg_id", .out = args->out, .copy = args->parent_out, .capacity = KERNEL_ID);
     mmgr_line_put(args->out, ",\"content\":");
     const int whole = parented &&
-                      EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg,
-                                 .bytes = (const char *)parts[4].bytes, .size = parts[4].size) &&
-                      EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg,
-                                 .text = (const char *)parts[4].bytes, .size = parts[4].size, .out = args->out);
+                      EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)parts[4].bytes,
+                                 .size = parts[4].size) &&
+                      EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = (const char *)parts[4].bytes,
+                                 .size = parts[4].size, .out = args->out);
     mmgr_line_ch(args->out, '}');
     if (!whole || !mmgr_line_ok(args->out))
     {

@@ -35,7 +35,7 @@ EMBED_INLINE Rect database_tool_rect(const DatabaseCtx *args)
     const int width = bar.width / (int)tools;
     const int place = (int)(args->which - CLI_DB_PANE_FIRST_TOOL);
     return (Rect){bar.x + (place * width), bar.y,
-                     (args->which == CLI_DB_PANE_LAST_TOOL) ? bar.width - (place * width) : width, bar.height};
+                  (args->which == CLI_DB_PANE_LAST_TOOL) ? bar.width - (place * width) : width, bar.height};
 }
 
 static const char *database_title(const GuiPaneCfg *args)
@@ -294,16 +294,15 @@ static int database_press(const GuiPaneCfg *args)
     unsigned int choice = CLI_PROMPT_NONE;
     if (EMBED_CALL(cli_db_pane.row, CliDbPaneCfg, .at = args->row, .row = &row))
     {
-        const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .pane_read = args->pane_read,
-                                        .table = args->table, .frame = args->frame, .row = args->row);
+        const Rect rect = EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .pane_read = args->pane_read, .table = args->table,
+                                     .frame = args->frame, .row = args->row);
         for (unsigned int at = 0u; at < row.prompt.choices; at += 1u)
         {
             const Rect button =
                 EMBED_CALL(database_button, DatabaseCtx, .pane = args, .row = &row, .rect = rect, .which = at);
-            choice =
-                EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = button, .x = args->x, .y = args->y)
-                    ? at
-                    : choice;
+            choice = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = button, .x = args->x, .y = args->y)
+                         ? at
+                         : choice;
         }
     }
     const int keys =

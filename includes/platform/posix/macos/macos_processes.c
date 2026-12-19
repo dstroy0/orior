@@ -7,12 +7,12 @@
 #define _DARWIN_C_SOURCE
 #endif
 #include "../../../callback_cfg/callback_cfg.h"
+#include "../../../json_tree/json_tree_calls.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/system_calls.h"
-#include "../../../json_tree/json_tree_calls.h"
 
 #if defined(__APPLE__)
 #include <libproc.h>
@@ -90,8 +90,8 @@ void command_line_processes_each(const ContextCtx *args)
         mmgr_line_finish(&command);
         if ((index >= 2u) && number && (pid <= 0xffffffffULL))
         {
-            EMBED_CALL(args->each_callback, EachPidNameCommandCfg, .context = args->context,
-                       .pid = (unsigned int)pid, .name = s_name, .command = s_command);
+            EMBED_CALL(args->each_callback, EachPidNameCommandCfg, .context = args->context, .pid = (unsigned int)pid,
+                       .name = s_name, .command = s_command);
         }
         start = end + 1ULL;
     }

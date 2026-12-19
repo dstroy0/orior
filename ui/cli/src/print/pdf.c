@@ -134,10 +134,9 @@ EMBED_INLINE void cli_text_string_with(const PdfCtx *args, CliTextStringCell *ce
 {
     const char *text = args->text;
     mmgr_line_put(args->out, "<FEFF");
-    const unsigned long long count =
-        EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}),
-                   .characters = cell->characters, .capacity_u64 = PATH_MAX_LEN);
+    const unsigned long long count = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text,
+                                                .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}),
+                                                .characters = cell->characters, .capacity_u64 = PATH_MAX_LEN);
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
         const unsigned int character = cell->characters[at];
@@ -289,8 +288,8 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args)
                .height = &height);
     // the pages printed, the objects' offsets and a page's contents, in cells sized to the pages arranged
     const unsigned int max = (positioned->pages < CLI_PRINT_PAGES) ? positioned->pages : CLI_PRINT_PAGES;
-    unsigned int *const printed = g_platform_guard->temporary_buf_alloc(
-        ((unsigned long long)max + 1ULL) * sizeof(unsigned int), g_print_owner);
+    unsigned int *const printed =
+        g_platform_guard->temporary_buf_alloc(((unsigned long long)max + 1ULL) * sizeof(unsigned int), g_print_owner);
     unsigned long long *const offsets =
         g_platform_guard->temporary_buf_alloc((7ULL + (2ULL * max)) * sizeof(unsigned long long), g_print_owner);
     PlatformText content;

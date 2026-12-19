@@ -8,10 +8,10 @@
 // The tree's Python files are its files with names as the rules name a test file. They are outside the folders that the
 // call does not search, and inside the rules' folders where they name any. They go in the order of their paths. Its
 // Rust tests follow them
-#include "../code/symbols_internal.h"
-#include "../../../../includes/pool/pool.h"
-#include "../editor/files.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
+#include "../code/symbols_internal.h"
+#include "../editor/files.h"
 #include "cargo_tests.h"
 
 #include "../../../../includes/text/text.h"
@@ -463,9 +463,9 @@ EMBED_INLINE int found_search(const TestingFoundCtx *args)
         }
         part += size + ((slash != NULL) ? 1u : 0u);
     }
-    const char *const slash = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->file,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
     const char *const base = (slash != NULL) ? slash + 1 : args->file;
     if (!EMBED_CALL(cli_testing_rules_rule_size.test_by_name, CliTestingRulesRuleSizeCfg, .rules_read = rules,
                     .rule = &rules->files, .name = base,
@@ -480,8 +480,8 @@ EMBED_INLINE int found_search(const TestingFoundCtx *args)
                                              .rules_read = rules, .rule = &rules->paths, .at = at);
         embed_word position_size = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = POOL_BYTES});
         inside = (cellul.eq(&(CatenaFinitaCfg){.src = args->file, .other = place, .cap = POOL_BYTES}));
-        position_size = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                               .text = place, .at = position_size, .set = "/");
+        position_size = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = place,
+                                               .at = position_size, .set = "/");
         inside =
             inside || ((length > position_size) &&
                        (memor.cmp(&(MemoriaCfg){.src = args->file, .other = place, .bytes = position_size}) == 0) &&

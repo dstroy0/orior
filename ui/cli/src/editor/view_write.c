@@ -681,13 +681,12 @@ int view_newline(const ViewCtx *args)
     }
     if (paired && deeper)
     {
-        const unsigned long long cursor_col = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text + 1,
-                                                         .size = prefix_bytes + step_bytes);
+        const unsigned long long cursor_col =
+            EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = text + 1, .size = prefix_bytes + step_bytes);
         mmgr_line_ch(&line, '\n');
         mmgr_line_put_n(&line, text + 1, prefix_bytes);
-        if (!EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from,
-                        .to = (Position){to.line, to.col + gap}, .text = text, .length = line.at,
-                        .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg))
+        if (!EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = (Position){to.line, to.col + gap},
+                        .text = text, .length = line.at, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg))
         {
             return 0;
         }
@@ -817,8 +816,8 @@ void view_span_write(const ViewCtx *args)
             (start < end) ? EMBED_CALL(view_units_copy, ViewCtx, .view_read = args->view) : NULL;
         if (units != NULL)
         {
-            EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = out,
-                       .units = units + start, .count = end - start);
+            EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = out, .units = units + start,
+                       .count = end - start);
             g_platform_guard->buf_release(units, g_views_owner);
         }
         if (line < args->to.line)
@@ -847,8 +846,7 @@ EMBED_INLINE int view_character_wrap(const ViewCtx *args)
     VerbaLinea wrapped = {cell, capacity + args->length + 8ULL, 0ULL};
     mmgr_line_put_n(&wrapped, args->text, args->length);
     EMBED_CALL(view_span_write, ViewCtx, .view = args->view, .from = from, .to = args->to, .out = &wrapped);
-    EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &wrapped,
-               .character = args->character);
+    EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &wrapped, .character = args->character);
     const int written = EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = args->to, .text = cell,
                                    .length = wrapped.at, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
     g_platform_guard->buf_release(cell, g_views_owner);
@@ -1087,7 +1085,7 @@ int view_cell_replace(const ViewCtx *args)
     const Position from = args->made->from;
     const Position to = args->made->to;
     const Position end = EMBED_CALL(view_position_end, ViewCtx, .from = from, .text = args->made->put,
-                                       .bytes = args->made->append_length);
+                                    .bytes = args->made->append_length);
     const Position cursor = args->view->cursor;
     const Position anchor = args->view->anchor;
     const int after = EMBED_CALL(view_select, ViewCtx, .view_read = args->view) &&
@@ -1145,17 +1143,16 @@ int view_lines_join(const ViewCtx *args)
     unsigned long long at = read;
     while (read < size)
     {
-        read = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = consumed,
-                          .at = read + 1ULL, .size = size, .set = " \t");
-        at =
-            EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = put, .at = at, .set = " \t");
+        read = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = consumed, .at = read + 1ULL,
+                          .size = size, .set = " \t");
+        at = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = put, .at = at, .set = " \t");
         if ((at != 0ULL) && (read < size) && (consumed[read] != '\n'))
         {
             put[at] = ' ';
             at += 1ULL;
         }
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = consumed, .at = read, .size = size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = consumed,
+                                                  .at = read, .size = size, .set = "\n");
         memor.cpy(&(MemoriaCfg){.dst = put + at, .src = consumed + read, .bytes = (embed_word)(end - read)});
         at += end - read;
         read = end;
@@ -1245,11 +1242,11 @@ int view_lines_fill(const ViewCtx *args)
     unsigned long long cells = indent;
     while (read < size)
     {
-        read += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = consumed + read,
-                           .at = 0ULL, .size = size - read, .set = " \t\n");
+        read += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = consumed + read, .at = 0ULL,
+                           .size = size - read, .set = " \t\n");
         const unsigned long long end =
-            read + EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = consumed + read,
-                              .at = 0ULL, .size = size - read, .set = " \t\n");
+            read + EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = consumed + read, .at = 0ULL,
+                              .size = size - read, .set = " \t\n");
         if (end == read)
         {
             break;
@@ -1319,9 +1316,9 @@ int view_lines_move(const ViewCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = made->put + after + 1ULL, .src = consumed, .bytes = split});
     made->append_length = size;
     const Position cursor = {args->up ? args->view->cursor.line - 1ULL : args->view->cursor.line + 1ULL,
-                                args->view->cursor.col};
+                             args->view->cursor.col};
     const Position anchor = {args->up ? args->view->anchor.line - 1ULL : args->view->anchor.line + 1ULL,
-                                args->view->anchor.col};
+                             args->view->anchor.col};
     if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
                     .err_msg = args->err_msg))
     {
@@ -1360,9 +1357,9 @@ int view_lines_copy(const ViewCtx *args)
     made->append_length = copy.at;
     const unsigned long long by = last - first + 1ULL;
     const Position cursor = {args->view->cursor.line + (((args->view->cursor.line > last) || !args->up) ? by : 0ULL),
-                                args->view->cursor.col};
+                             args->view->cursor.col};
     const Position anchor = {args->view->anchor.line + (((args->view->anchor.line > last) || !args->up) ? by : 0ULL),
-                                args->view->anchor.col};
+                             args->view->anchor.col};
     if (!EMBED_CALL(view_edit_cell_write, ViewCtx, .view = args->view, .made = made, .type = CLI_VIEW_TYPE_NONE,
                     .err_msg = args->err_msg))
     {
@@ -1386,9 +1383,8 @@ int view_lines_delete(const ViewCtx *args)
         (follows || (first == 0ULL))
             ? (Position){first, 0ULL}
             : (Position){first - 1ULL, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = first - 1ULL)};
-    const Position to =
-        follows ? (Position){last + 1ULL, 0ULL}
-                : (Position){last, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = last)};
+    const Position to = follows ? (Position){last + 1ULL, 0ULL}
+                                : (Position){last, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = last)};
     if (!EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = to, .text = "", .length = 0ULL,
                     .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg))
     {
@@ -1482,10 +1478,10 @@ int view_lines_indent(const ViewCtx *args)
     for (unsigned long long line = first; line <= last; line += 1ULL)
     {
         // the line to its newline, found a word at a time, and whether a byte of it is no blank
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = consumed, .at = read, .size = size, .set = "\n");
-        const int filled = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = consumed,
-                                      .at = read, .size = end, .set = " \t") < end;
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = consumed,
+                                                  .at = read, .size = size, .set = "\n");
+        const int filled = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = consumed, .at = read,
+                                      .size = end, .set = " \t") < end;
         at = EMBED_CALL(view_indent_line, ViewCtx, .view_read = args->view, .text = consumed, .from_u64 = read,
                         .to_u64 = end, .line = line, .mark = put, .at = at, .deeper = args->deeper,
                         .count = (filled || (lines == 1ULL)) ? step : 0ULL, .width = stop, .tabs = tabs,
@@ -1515,8 +1511,8 @@ int view_lines_indent(const ViewCtx *args)
 // word at a time
 EMBED_INLINE unsigned long long view_line_end(const ViewCtx *args)
 {
-    return EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
-                      .at = args->from_u64, .size = args->size, .set = "\n");
+    return EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text, .at = args->from_u64,
+                      .size = args->size, .set = "\n");
 }
 
 // the first byte of `text` from `from_u64` to before `to_u64` that is neither a space nor a tab, `to_u64` where none is
@@ -1736,9 +1732,9 @@ int view_line_insert(const ViewCtx *args)
 {
     const unsigned long long line = args->view->cursor.line;
     const unsigned long long lead = EMBED_CALL(view_first_character, ViewCtx, .view = args->view, .line = line);
-    const Position place =
-        args->below ? (Position){line, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = line)}
-                    : (Position){line, 0ULL};
+    const Position place = args->below
+                               ? (Position){line, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = line)}
+                               : (Position){line, 0ULL};
     // the lead is blanks, a byte a unit
     CliViewEdit *const made = EMBED_CALL(view_edit_cell, ViewCtx, .view = args->view, .from = place, .to = place,
                                          .append_bytes = lead + 1ULL, .append_spans = 0ULL, .err_msg = args->err_msg);

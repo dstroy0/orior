@@ -4,9 +4,9 @@
 // caching_sha2_password sends the password over a connection with no encryption. The numbers are 32-bit words, least
 // first, in capacities of a fixed size. That is enough for a key of 8192 bits and the products that a power of it takes
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../text/base64.h"
 #include "../text/digest.h"
-#include "../../../../includes/text/text.h"
 #include "mysql_internal.h"
 
 typedef struct

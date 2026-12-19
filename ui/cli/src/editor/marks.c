@@ -4,9 +4,9 @@
 // saves its paths as a JSON array in orior's folder, and reads them back at the start
 #include "marks.h"
 
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 
 // the key of the tree's marks in orior's folder, the tree's path after it
 #define MARKS_KEY "marks:"
@@ -66,22 +66,22 @@ EMBED_INLINE void marks_read(const MarksCtx *args)
     const char *const text = args->text;
     const unsigned long long size = args->size;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                         .json = &json, .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL,
-                                         .err_msg = &err_msg, .owner = g_editor_owner);
+    const unsigned int root =
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = text,
+                   .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_editor_owner);
     for (unsigned int at = 0u; (root != JSON_NONE) && (s_count < CLI_MARKS_MAX) &&
-                               (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = &json, .array = root, .index = at) != JSON_NONE);
+                               (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                           .array = root, .index = at) != JSON_NONE);
          at += 1u)
     {
         const char *const path =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &json, .array = root, .index = at),
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                          .array = root, .index = at),
                        .length_pointer = NULL);
         VerbaLinea retained = {s_marks[s_count], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&retained, (path != NULL) ? path : "");

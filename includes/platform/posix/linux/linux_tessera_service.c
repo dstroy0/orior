@@ -7,11 +7,11 @@
 // A stop is systemctl's. The daemon hears SIGTERM, admits no new job and ends once the jobs that it holds end, and
 // systemctl waits for that (TimeoutStopSec=infinity). The clean removes the daemon's folder through systemctl clean,
 // which acts only on a unit that stopped
-#include "../../../tessera_service/tessera_service.h"
 #include "../../../messages/messages.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../pool/pool.h"
 #include "../../../system_calls/query_calls.h"
+#include "../../../tessera_service/tessera_service.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__linux__)
 
@@ -73,10 +73,10 @@ static int linux_tessera_placed(const TesseraServiceCfg *args)
     {
         const char *const named_path = daemon;
         command_line_message_put(&(MessageCfg){.id = "tessera-service.no-daemon-root",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     const char *const program[10] = {"install", "-m", "0755", "-o", "root", "-g", "root", daemon, LINUX_TESSERA_DAEMON,
@@ -162,10 +162,10 @@ int tessera_service_raised(const TesseraServiceCfg *args)
     }
     const char *const jobs = TESSERA_SERVICE_JOBS;
     command_line_message_put(&(MessageCfg){.id = "tessera-service.jobs",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"jobs"},
-                                     .values = &jobs,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"jobs"},
+                                           .values = &jobs,
+                                           .count = 1u});
     return 0;
 }
 #endif

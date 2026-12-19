@@ -6,10 +6,10 @@
 // together on the stack, and writes an ill-formed one as U+FFFD. A column's place in a row counts its characters, and a
 // sequence among them counts none
 #include "../../../../includes/terminal/xterm.h"
-#include "../../../includes/utf8/utf8.h"
 #include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/editor/document.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../includes/utf8/utf8.h"
 #include "../editor/pages.h"
 
 // where the read of the output is: in plain text, after an escape, in a control sequence, or in an operating-system
@@ -94,8 +94,7 @@ EMBED_INLINE unsigned long long xterm_text_lines(const XtermCtx *args)
                    : 0ULL;
     }
     EditorShape shape = {0ULL, 0ULL};
-    const int stored =
-        EMBED_CALL(document_text.shape, DocumentTextCfg, .key = args->xterm_read->key, .shape = &shape);
+    const int stored = EMBED_CALL(document_text.shape, DocumentTextCfg, .key = args->xterm_read->key, .shape = &shape);
     return stored ? shape.lines : 0ULL;
 }
 
@@ -110,9 +109,8 @@ EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
     char *const read =
         EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = args->xterm_read->key, .from = args->line,
                    .to = args->line + 1ULL, .line = &start, .count = &count, .owner = g_terminal_owner);
-    const unsigned long long size = ((read != NULL) && (count != 0ULL))
-                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES})
-                                        : 0ULL;
+    const unsigned long long size =
+        ((read != NULL) && (count != 0ULL)) ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = POOL_BYTES}) : 0ULL;
     // a character of one to three bytes is one unit and one of four two: the units are no more than the bytes
     unsigned short *const units =
         (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size * sizeof(*units), g_terminal_owner) : NULL;
@@ -200,12 +198,11 @@ EMBED_INLINE int xterm_edit(const XtermCtx *args)
     VerbaLinea shape_out = {shape_text, sizeof(shape_text), 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int done =
-        xterm->paged
-            ? EMBED_CALL(document_out.paged_edit, DocumentOutCfg, .err_msg = &err_msg, .key = xterm->key,
-                         .out = &shape_out, .changes = &change, .edits = &edits, .count_u32 = 1u)
-            : EMBED_CALL(document_err_msg.edit, DocumentErrMsgCfg, .err_msg = &err_msg, .key = xterm->key,
-                         .shape = &shape, .changes = &change, .edits = &edits, .count_u32 = 1u);
+    const int done = xterm->paged
+                         ? EMBED_CALL(document_out.paged_edit, DocumentOutCfg, .err_msg = &err_msg, .key = xterm->key,
+                                      .out = &shape_out, .changes = &change, .edits = &edits, .count_u32 = 1u)
+                         : EMBED_CALL(document_err_msg.edit, DocumentErrMsgCfg, .err_msg = &err_msg, .key = xterm->key,
+                                      .shape = &shape, .changes = &change, .edits = &edits, .count_u32 = 1u);
     xterm->refused = !done;
     xterm->moved = 1;
     xterm->edits += done ? 1ULL : 0ULL;
@@ -358,16 +355,8 @@ EMBED_INLINE void xterm_rendition(const XtermCtx *args)
     TerminalStyle *const style = args->style;
     const unsigned int *const numbers = args->numbers;
     const unsigned int count = args->number_count;
-    static const unsigned int s_on[10] = {0u,
-                                          TERMINAL_BOLD,
-                                          TERMINAL_DIM,
-                                          TERMINAL_ITALIC,
-                                          TERMINAL_UNDERLINE,
-                                          0u,
-                                          0u,
-                                          TERMINAL_INVERSE,
-                                          0u,
-                                          TERMINAL_STRIKE};
+    static const unsigned int s_on[10] = {0u, TERMINAL_BOLD,    TERMINAL_DIM, TERMINAL_ITALIC, TERMINAL_UNDERLINE, 0u,
+                                          0u, TERMINAL_INVERSE, 0u,           TERMINAL_STRIKE};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int value = (numbers[at] == XTERM_ABSENT) ? 0u : numbers[at];
@@ -395,8 +384,8 @@ EMBED_INLINE void xterm_rendition(const XtermCtx *args)
         if (type == 5u)
         {
             color = TERMINAL_COLOR_INDEXED | (EMBED_CALL(xterm_number, XtermCtx, .numbers = numbers,
-                                                             .number_count = count, .count = at + 2u, .value = 0ULL) &
-                                                  0xffu);
+                                                         .number_count = count, .count = at + 2u, .value = 0ULL) &
+                                              0xffu);
             at += 2u;
         }
         if (type == 2u)
@@ -554,9 +543,8 @@ EMBED_INLINE void xterm_lines_put(const XtermCtx *args)
     {
         const unsigned long long run = (left < XTERM_RUN) ? left : XTERM_RUN;
         const unsigned long long lines = EMBED_CALL(xterm_text_lines, XtermCtx, .xterm_read = args->xterm);
-        const Position place = (args->line < lines)
-                                      ? (Position){args->line, 0ULL}
-                                      : EMBED_CALL(xterm_text_end, XtermCtx, .xterm_read = args->xterm);
+        const Position place = (args->line < lines) ? (Position){args->line, 0ULL}
+                                                    : EMBED_CALL(xterm_text_end, XtermCtx, .xterm_read = args->xterm);
         if (!EMBED_CALL(xterm_edit, XtermCtx, .xterm = args->xterm, .place = place, .past = place, .text = s_line_ends,
                         .size = run))
         {
@@ -790,10 +778,8 @@ EMBED_INLINE void xterm_row_put(const XtermCtx *args)
                                        ? column
                                        : EMBED_CALL(xterm_column_end, XtermCtx, .units = units, .units_count = count,
                                                     .x = args->x + (unsigned int)args->characters - 1u);
-    const TerminalStyle lined =
-        EMBED_CALL(xterm_style_at, XtermCtx, .units = units, .units_count = count, .at = start);
-    const TerminalStyle after =
-        EMBED_CALL(xterm_style_at, XtermCtx, .units = units, .units_count = count, .at = end);
+    const TerminalStyle lined = EMBED_CALL(xterm_style_at, XtermCtx, .units = units, .units_count = count, .at = start);
+    const TerminalStyle after = EMBED_CALL(xterm_style_at, XtermCtx, .units = units, .units_count = count, .at = end);
     const int follows = EMBED_CALL(xterm_characters_follow, XtermCtx, .units = units, .units_count = count, .at = end);
     char lead[XTERM_SGR_MAX];
     char put_back[XTERM_SGR_MAX];
@@ -1113,8 +1099,7 @@ EMBED_INLINE void xterm_cells_insert(const XtermCtx *args)
         (xterm->cursor.x == 0u)
             ? 0ULL
             : EMBED_CALL(xterm_column_end, XtermCtx, .units = units, .units_count = count, .x = xterm->cursor.x - 1u);
-    const TerminalStyle before =
-        EMBED_CALL(xterm_style_at, XtermCtx, .units = units, .units_count = count, .at = from);
+    const TerminalStyle before = EMBED_CALL(xterm_style_at, XtermCtx, .units = units, .units_count = count, .at = from);
     TerminalStyle after = EMBED_CALL(xterm_style_at, XtermCtx, .units = units, .units_count = count, .at = end);
     const int follows = EMBED_CALL(xterm_characters_follow, XtermCtx, .units = units, .units_count = count, .at = end);
     char put_back[XTERM_SGR_MAX];

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_repositories.c: the repositories of the tree, the one it is in and each folder under it that contains its own
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/text.h"
 #include "git_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the folders that a search for the tree's repositories does not go into, those that a build or a package manager
 // fills. Also how many folders deep under the tree it goes, and the max folders that it queues to look in. Then the
@@ -142,10 +142,9 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
         search->pending_capacity = CLI_GIT_PENDING;
         search->nested = (void *)(cell + pending_bytes);
         search->nested_capacity = CLI_GIT_REPOSITORIES;
-        memor.cpy(
-            &(MemoriaCfg){.dst = search->pending[0].path,
-                          .src = args->root,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = search->pending[0].path,
+                                .src = args->root,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
         search->pending[0].depth = 0u;
         search->pending_count = 1u;
     }
@@ -154,10 +153,9 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
         search->pending_count -= 1u;
         const CliSearchFolder *const next = &search->pending[search->pending_count];
         char folder[PATH_MAX_LEN];
-        memor.cpy(
-            &(MemoriaCfg){.dst = folder,
-                          .src = next->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = next->path, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = folder,
+                                .src = next->path,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = next->path, .cap = POOL_BYTES}) + 1u});
         search->folder = folder;
         search->at_depth = next->depth;
         EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
@@ -167,19 +165,18 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
     for (unsigned int at = 1u; at < search->nested_count; at += 1u)
     {
         char swap_path[PATH_MAX_LEN];
-        memor.cpy(&(MemoriaCfg){
-            .dst = swap_path,
-            .src = search->nested[at],
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = search->nested[at], .cap = POOL_BYTES}) + 1u});
+        memor.cpy(
+            &(MemoriaCfg){.dst = swap_path,
+                          .src = search->nested[at],
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = search->nested[at], .cap = POOL_BYTES}) + 1u});
         unsigned int place = at;
-        while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
-                                           .one = search->nested[place - 1u], .other_pointer = swap_path) > 0))
+        while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = search->nested[place - 1u],
+                                           .other_pointer = swap_path) > 0))
         {
             memor.cpy(&(MemoriaCfg){
                 .dst = search->nested[place],
                 .src = search->nested[place - 1u],
-                .bytes =
-                    cellul.len(&(CatenaFinitaCfg){.src = search->nested[place - 1u], .cap = POOL_BYTES}) + 1u});
+                .bytes = cellul.len(&(CatenaFinitaCfg){.src = search->nested[place - 1u], .cap = POOL_BYTES}) + 1u});
             place -= 1u;
         }
         memor.cpy(&(MemoriaCfg){.dst = search->nested[place],

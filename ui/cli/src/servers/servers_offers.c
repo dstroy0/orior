@@ -26,12 +26,11 @@ EMBED_INLINE void offers_documentation_get(const ServersOffersCtx *args)
     unsigned long long size = 0ULL;
     const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                   .node = args->value, .length_pointer = &size);
-    text = (text != NULL)
-               ? text
-               : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = args->value, .name = "value"),
-                            .length_pointer = &size);
+    text = (text != NULL) ? text
+                          : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                          .json_read = json, .object = args->value, .name = "value"),
+                                       .length_pointer = &size);
     if (text != NULL)
     {
         mmgr_line_put_n(args->out, text, size);
@@ -49,13 +48,13 @@ EMBED_INLINE int offers_param_span(const ServersOffersCtx *args)
     const unsigned int named = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = args->param, .name = "label");
     unsigned long long part_size = 0ULL;
-    const char *const part = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = named, .length_pointer = &part_size);
+    const char *const part = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = named, .length_pointer = &part_size);
     if (part != NULL)
     {
         unsigned long long at = 0ULL;
-        if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->label, .length_value = size,
-                        .required = part, .size = part_size, .at_pointer = &at))
+        if (!EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = args->label, .length_value = size, .required = part,
+                        .size = part_size, .at_pointer = &at))
         {
             return 0;
         }
@@ -63,10 +62,10 @@ EMBED_INLINE int offers_param_span(const ServersOffersCtx *args)
         *to = *from + EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = part, .size = part_size);
         return 1;
     }
-    const unsigned int first = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = named, .index = 0u);
-    const unsigned int second = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = json, .array = named, .index = 1u);
+    const unsigned int first = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = named, .index = 0u);
+    const unsigned int second = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                           .array = named, .index = 1u);
     const unsigned long long none = ~0ULL;
     *from = EMBED_CALL(servers_json_node_otherwise_internal.integer, ServersJsonNodeOtherwiseCtx, .json = json,
                        .node = first, .otherwise = none);
@@ -93,12 +92,12 @@ int servers_signature_get(const ServersJsonOutHelpCtx *args)
                                       .object = args->help, .name = "activeSignature"),
                    .otherwise = 0ULL);
     unsigned int one = (chosen < 0xffffffffULL)
-                           ? EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                        .json_read = args->json, .array = all, .index = (unsigned int)chosen)
+                           ? EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
+                                        .array = all, .index = (unsigned int)chosen)
                            : JSON_NONE;
     one = (one != JSON_NONE) ? one
-                                 : EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = args->json, .array = all, .index = 0u);
+                             : EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = args->json, .array = all, .index = 0u);
     unsigned long long size = 0ULL;
     const char *const label =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
@@ -109,10 +108,10 @@ int servers_signature_get(const ServersJsonOutHelpCtx *args)
     {
         return 0;
     }
-    const unsigned int parameters = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = args->json, .object = one, .name = "parameters");
-    const unsigned int first = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                          .json_read = args->json, .node = parameters, .type = CFG_JSON_ARRAY)
+    const unsigned int parameters = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                               .object = one, .name = "parameters");
+    const unsigned int first = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                          .node = parameters, .type = CFG_JSON_ARRAY)
                                    ? args->json->node[parameters].first
                                    : JSON_NONE;
     char doc_text[1u << 16u];
@@ -168,10 +167,9 @@ int servers_signature_get(const ServersJsonOutHelpCtx *args)
     active =
         (active != none)
             ? active
-            : EMBED_CALL(servers_json_node_otherwise_internal.integer, ServersJsonNodeOtherwiseCtx,
-                         .json = args->json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                            .json_read = args->json, .object = args->help, .name = "activeParameter"),
+            : EMBED_CALL(servers_json_node_otherwise_internal.integer, ServersJsonNodeOtherwiseCtx, .json = args->json,
+                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                            .object = args->help, .name = "activeParameter"),
                          .otherwise = none);
     // a parameter's place is far inside what an int represents
     panel->active = (active < panel->parameters) ? (int)active : -1;

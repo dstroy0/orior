@@ -62,7 +62,7 @@ EMBED_INLINE void tabs_tint_draw(const TabsCtx *args)
     Raster *const raster = args->raster;
     const Rect box = args->box;
     const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->clip,
-                                   .other = (Rect){0, 0, (int)raster->width, (int)raster->height});
+                                .other = (Rect){0, 0, (int)raster->width, (int)raster->height});
     if ((box.width <= 0) || (box.height <= 0) || EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = met))
     {
         return;
@@ -183,12 +183,12 @@ EMBED_INLINE int tabs_width(const TabsCtx *args)
     int scale = args->scale;
     unsigned long long length = 0ULL;
     const char *const name = EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = tab, .length = &length);
-    const float text = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                  .face = FACE_CODE, .size = size, .text = name, .length = length);
+    const float text = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
+                                  .size = size, .text = name, .length = length);
     unsigned long long close_length = 0ULL;
     const char *const close_text = EMBED_CALL(tabs_close_text, TabsCtx, .tab = tab, .length = &close_length);
-    const float close = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                   .face = FACE_CODE, .size = size, .text = close_text, .length = close_length);
+    const float close = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
+                                   .size = size, .text = close_text, .length = close_length);
     return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_PAD_LEFT, .scale = scale) +
            EMBED_CALL(tabs_changed_width, TabsCtx, .glyphs = glyphs, .tab = tab, .size = size, .scale = scale) +
            EMBED_CALL(tabs_mark_width, TabsCtx, .glyphs = glyphs, .tab = tab, .size = size, .scale = scale) +
@@ -280,8 +280,8 @@ EMBED_INLINE Rect tabs_row_rect(const TabsCtx *args)
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_CLEAR, .scale = frame->scale);
     // a tab is whole in the row, which the claim lifts out of the work's head
     return (Rect){args->box.x, frame->tabs_row.y + clear, args->box.width,
-                     frame->tabs_row.height - clear -
-                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = frame->scale)};
+                  frame->tabs_row.height - clear -
+                      EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = frame->scale)};
 }
 
 // the tabs whose marks the column reads, CLI_VIEWS of the views. A tab past them reads as one with no mark
@@ -348,11 +348,10 @@ EMBED_INLINE TabsPlace tabs_column_place(const TabsCtx *args)
         char group[VIEW_GROUP];
         const int grouped = view_group_at(&(ViewAtCfg){.at = each, .group_out = group}) && (group[0] != '\0');
         const int headed = grouped && !cellul.eq(&(CatenaFinitaCfg){.src = group, .other = last, .cap = VIEW_GROUP});
-        memor.cpy(&(MemoriaCfg){.dst = last,
-                                .src = grouped ? group : "",
-                                .bytes = grouped ? cellul.len(&(CatenaFinitaCfg){.src = group, .cap = VIEW_GROUP}) +
-                                                       1ULL
-                                                 : 1ULL});
+        memor.cpy(&(MemoriaCfg){
+            .dst = last,
+            .src = grouped ? group : "",
+            .bytes = grouped ? cellul.len(&(CatenaFinitaCfg){.src = group, .cap = VIEW_GROUP}) + 1ULL : 1ULL});
         if (headed && (each == args->tab))
         {
             place.headed = 1;
@@ -404,7 +403,7 @@ EMBED_INLINE Rect tabs_column_rect(const TabsCtx *args)
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_CLEAR, .scale = frame->scale);
     const int across = frame->tabs.width - (2 * clear);
     return (Rect){frame->tabs.x + clear, frame->tabs.y + clear + args->box.y - frame->tabs_left,
-                     (across > 0) ? across : 0, args->box.height};
+                  (across > 0) ? across : 0, args->box.height};
 }
 
 Rect gui_tab_rect(const GuiTabsGlyphsCfg *args)
@@ -453,7 +452,7 @@ int gui_tabs_whole(const GuiTabsGlyphsCfg *args)
 {
     // the place after the last tab, put back by the slide, less the row's left edge. The column counts down its side
     const Rect after = EMBED_CALL(gui_tabs_glyphs.tab_rect, GuiTabsGlyphsCfg, .glyphs = args->glyphs,
-                                     .frame = args->frame, .at = editor_view_count());
+                                  .frame = args->frame, .at = editor_view_count());
     return args->frame->tabs_down ? (after.y + args->frame->tabs_left - args->frame->tabs.y)
                                   : (after.x + args->frame->tabs_left - args->frame->tabs.x);
 }
@@ -472,24 +471,23 @@ Rect gui_tab_close_rect(const GuiTabsGlyphsCfg *args)
                                                        .pixels = (int)GUI_TAB_SIZE, .scale = args->frame->scale);
     unsigned long long close_length = 0ULL;
     const char *const close_text = EMBED_CALL(tabs_close_text, TabsCtx, .tab = args->at, .length = &close_length);
-    const float close = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                                   .face = FACE_CODE, .size = size, .text = close_text, .length = close_length);
+    const float close = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
+                                   .size = size, .text = close_text, .length = close_length);
     const int pixel_width = (2 * EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_CLOSE_PAD,
                                             .scale = args->frame->scale)) +
                             (int)arith_round_f32(close);
     return (Rect){rect.x + rect.width -
-                         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_PAD_RIGHT,
-                                    .scale = args->frame->scale) -
-                         pixel_width,
-                     rect.y, pixel_width, rect.height};
+                      EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_PAD_RIGHT,
+                                 .scale = args->frame->scale) -
+                      pixel_width,
+                  rect.y, pixel_width, rect.height};
 }
 
 int gui_tabs_hit(const GuiTabsGlyphsFrameCountCfg *args)
 {
     unsigned int *at = args->at_pointer;
     int *closing = args->closing;
-    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->tabs, .x = args->x,
-                    .y = args->y))
+    if (!EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = args->frame->tabs, .x = args->x, .y = args->y))
     {
         return 0;
     }
@@ -560,33 +558,32 @@ EMBED_INLINE unsigned int tabs_beads_draw(const TabsCtx *args)
         {
             const int shown = (rect.width > 0) && (rect.height > 0);
             cells[at] = (Rect){frame->tabs_rest.x + (rect.x - frame->tabs.x) - pad,
-                                  frame->tabs_rest.y + (rect.y - frame->tabs.y) + frame->tabs_left - pad,
-                                  shown ? rect.width : 1, tall};
+                               frame->tabs_rest.y + (rect.y - frame->tabs.y) + frame->tabs_left - pad,
+                               shown ? rect.width : 1, tall};
             placed[at] = (Rect){rect.x - pad, rect.y - pad, shown ? rect.width : 0, tall};
             widest = (cells[at].width > widest) ? cells[at].width : widest;
             continue;
         }
         const int wide = (rect.width > gap) ? (rect.width - gap) : 1;
-        cells[at] = (Rect){frame->tabs_rest.x + (rect.x - frame->tabs.x) + frame->tabs_left - pad, rest_top - pad,
-                              wide, tall};
+        cells[at] =
+            (Rect){frame->tabs_rest.x + (rect.x - frame->tabs.x) + frame->tabs_left - pad, rest_top - pad, wide, tall};
         placed[at] = (Rect){rect.x - pad, rect.y - pad, (rect.width > gap) ? wide : 0, tall};
         widest = (cells[at].width > widest) ? cells[at].width : widest;
     }
     Light lights[LIGHTS_MAX];
-    const unsigned int light_count =
-        EMBED_CALL(lights_table.lights, LightsCfg, .lights = lights, .frame = frame);
+    const unsigned int light_count = EMBED_CALL(lights_table.lights, LightsCfg, .lights = lights, .frame = frame);
     // the sides are a few pixels, which an unsigned int holds
     const ButtonsBakeCfg sizes = {.width = (unsigned int)widest,
-                                     .height = (unsigned int)tall,
-                                     .pad = (unsigned int)pad,
-                                     .reach = (reach < 3) ? 3u : (unsigned int)reach,
-                                     .tools = tools};
-    unsigned char *const span = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_TAB_BEADS,
-                                           .segment = 1u, .bytes = buttons_bake_table.bytes(&sizes));
-    if (!EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = drawn->buttons,
-                    .palette = drawn->palette, .width = sizes.width, .height = sizes.height, .pad = sizes.pad,
-                    .reach = sizes.reach, .shape = BEAD_SHAPE_TAB, .radius = (unsigned int)radius, .cells = cells,
-                    .tools = tools, .lights = lights, .light_count = light_count, .pixels = (Color *)(void *)span))
+                                  .height = (unsigned int)tall,
+                                  .pad = (unsigned int)pad,
+                                  .reach = (reach < 3) ? 3u : (unsigned int)reach,
+                                  .tools = tools};
+    unsigned char *const span = EMBED_CALL(block_part.span, BlockPartCfg, .part = BLOCK_TAB_BEADS, .segment = 1u,
+                                           .bytes = buttons_bake_table.bytes(&sizes));
+    if (!EMBED_CALL(buttons_bake_table.bake, ButtonsBakeCfg, .buttons = drawn->buttons, .palette = drawn->palette,
+                    .width = sizes.width, .height = sizes.height, .pad = sizes.pad, .reach = sizes.reach,
+                    .shape = BEAD_SHAPE_TAB, .radius = (unsigned int)radius, .cells = cells, .tools = tools,
+                    .lights = lights, .light_count = light_count, .pixels = (Color *)(void *)span))
     {
         return 0u;
     }
@@ -626,8 +623,7 @@ EMBED_INLINE void tabs_label_draw(const TabsCtx *args)
 {
     const GuiTabsGlyphsFrameCfg *const drawn = args->drawn;
     const int scale = drawn->frame->scale;
-    const Rect met =
-        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->box, .other = drawn->frame->tabs);
+    const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->box, .other = drawn->frame->tabs);
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = met))
     {
         return;
@@ -639,8 +635,7 @@ EMBED_INLINE void tabs_label_draw(const TabsCtx *args)
     const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
     // the column's gap lies between its rows, and a box there takes its whole row
     const Rect box = {met.x, met.y, drawn->frame->tabs_down ? met.width : (met.width - gap), met.height};
-    const unsigned int top =
-        EMBED_CALL(tabs_corners, TabsCtx, .frame = drawn->frame, .box = args->box, .clip = met);
+    const unsigned int top = EMBED_CALL(tabs_corners, TabsCtx, .frame = drawn->frame, .box = args->box, .clip = met);
     const int pad = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_GROUP_PAD, .scale = scale);
     if (drawn->frame->tabs_down)
     {
@@ -649,8 +644,8 @@ EMBED_INLINE void tabs_label_draw(const TabsCtx *args)
         mmgr_line_decimal(&count_line, EMBED_CALL(tabs_column_count, TabsCtx, .tab = args->tab), 1u);
         const unsigned long long count_length = mmgr_line_finish(&count_line);
         const float count_width =
-            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = drawn->glyphs,
-                       .face = FACE_CODE, .size = args->size, .text = counted, .length = count_length);
+            EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = drawn->glyphs, .face = FACE_CODE,
+                       .size = args->size, .text = counted, .length = count_length);
         const int narrow = EMBED_CALL(tabs_narrow, TabsCtx, .frame = drawn->frame);
         // the count at the right end, or in the middle of the narrow column's header
         const float count_x = narrow ? ((float)args->box.x + (((float)args->box.width - count_width) / 2.0f))
@@ -660,10 +655,10 @@ EMBED_INLINE void tabs_label_draw(const TabsCtx *args)
         {
             group[0] = '\0';
         }
-        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box,
-                   .radius = radius, .color = FRAME_FADED(args->color, FIXED_ONE / 4), .corners = top);
-        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box,
-                   .radius = radius, .color = args->color, .corners = top,
+        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box, .radius = radius,
+                   .color = FRAME_FADED(args->color, FIXED_ONE / 4), .corners = top);
+        EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box, .radius = radius,
+                   .color = args->color, .corners = top,
                    .stroke = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale));
         const int baseline =
             EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = drawn->glyphs, .face = FACE_CODE,
@@ -673,29 +668,28 @@ EMBED_INLINE void tabs_label_draw(const TabsCtx *args)
                          .y = baseline, .text = counted, .length = count_length, .color = args->color, .clip = met);
         // the name ends short of the count, cut by the room the count leaves
         const Rect named = {met.x, met.y, (int)count_x - met.x - pad, met.height};
-        (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster,
-                         .glyphs = drawn->glyphs, .face = FACE_CODE, .size = args->size,
-                         .x_f32 = (float)(args->box.x + pad), .y = baseline, .text = group,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = VIEW_GROUP}),
-                         .color = args->color,
-                         .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = named, .other = met));
+        (void)EMBED_CALL(
+            glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .glyphs = drawn->glyphs,
+            .face = FACE_CODE, .size = args->size, .x_f32 = (float)(args->box.x + pad), .y = baseline, .text = group,
+            .length = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = VIEW_GROUP}), .color = args->color,
+            .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = named, .other = met));
         return;
     }
-    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box,
-               .radius = radius, .color = FRAME_FADED(args->color, FIXED_ONE / 4), .corners = top);
-    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box,
-               .radius = radius, .color = args->color, .corners = top,
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box, .radius = radius,
+               .color = FRAME_FADED(args->color, FIXED_ONE / 4), .corners = top);
+    EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = drawn->raster, .rect = box, .radius = radius,
+               .color = args->color, .corners = top,
                .stroke = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale));
     const int baseline =
         EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = drawn->glyphs, .face = FACE_CODE,
                    .size = args->size, .top = args->box.y, .pixel_height = args->box.height);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster,
-                     .glyphs = drawn->glyphs, .face = FACE_CODE, .size = args->size,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .glyphs = drawn->glyphs,
+                     .face = FACE_CODE, .size = args->size,
                      .x_f32 = (float)(args->box.x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                                .pixels = GUI_TAB_GROUP_PAD, .scale = scale)),
                      .y = baseline, .text = group,
-                     .length = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = VIEW_GROUP}),
-                     .color = args->color, .clip = met);
+                     .length = cellul.len(&(CatenaFinitaCfg){.src = group, .cap = VIEW_GROUP}), .color = args->color,
+                     .clip = met);
 }
 
 unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
@@ -722,10 +716,10 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
     const Color text_3 = FRAME_FADED(args->palette->text_3, share);
     // the row's line along its foot, and the column's down its right edge
     const Rect edge = args->frame->tabs_down
-                             ? (Rect){args->frame->tabs.x + args->frame->tabs.width - one, args->frame->tabs.y, one,
-                                         args->frame->tabs.height}
-                             : (Rect){args->frame->tabs.x, args->frame->tabs.y + args->frame->tabs.height - one,
-                                         args->frame->tabs.width, one};
+                          ? (Rect){args->frame->tabs.x + args->frame->tabs.width - one, args->frame->tabs.y, one,
+                                   args->frame->tabs.height}
+                          : (Rect){args->frame->tabs.x, args->frame->tabs.y + args->frame->tabs.height - one,
+                                   args->frame->tabs.width, one};
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster, .rect = edge, .color = line_color);
     const int narrow = EMBED_CALL(tabs_narrow, TabsCtx, .frame = args->frame);
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
@@ -733,8 +727,8 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
     const unsigned int count = editor_view_count();
     const int displayed = editor_view_displayed();
     const Color group_colors[GUI_TAB_GROUP_COLORS] = {args->palette->signal, args->palette->link,
-                                                         args->palette->note,   args->palette->warning,
-                                                         args->palette->number, args->palette->hover};
+                                                      args->palette->note,   args->palette->warning,
+                                                      args->palette->number, args->palette->hover};
     const int gap = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
     const int line_height =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_TAB_LINE, .scale = scale);
@@ -762,8 +756,7 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
         {
             break;
         }
-        const Rect met =
-            EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = args->frame->tabs);
+        const Rect met = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = rect, .other = args->frame->tabs);
         if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = met))
         {
             continue;
@@ -787,14 +780,13 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
         }
         else
         {
-            EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = box,
-                       .radius = radius, .color = ground_idle, .corners = top);
+            EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = box, .radius = radius,
+                       .color = ground_idle, .corners = top);
         }
         EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster, .rect = box, .radius = radius,
                    .color = shown ? displayed_line : box_line, .corners = top, .stroke = one);
-        const int baseline =
-            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE,
-                       .size = size, .top = rect.y, .pixel_height = rect.height);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_CODE,
+                                        .size = size, .top = rect.y, .pixel_height = rect.height);
         // the narrow column's tab has no padding of the row's, and its dot sits at its left edge
         const int left = rect.x + EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                              .pixels = narrow ? GUI_TAB_CLOSE_PAD : GUI_TAB_PAD_LEFT, .scale = scale);
@@ -807,8 +799,7 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
                        .radius_f32 = (float)dot / 2.0f, .clip = met);
         }
         char number[8];
-        const unsigned long long number_length =
-            EMBED_CALL(tabs_mark_text, TabsCtx, .tab = at, .text_out = number);
+        const unsigned long long number_length = EMBED_CALL(tabs_mark_text, TabsCtx, .tab = at, .text_out = number);
         unsigned long long length = 0ULL;
         const char *const name = EMBED_CALL(gui_tabs.tab_name, GuiTabsCfg, .at = at, .length = &length);
         if (narrow)
@@ -816,41 +807,39 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
             // The narrow column's tab shows its file's mark, else the first character of its name, in the middle of
             // the tab. A character of UTF-8 takes the bytes that its lead byte counts
             const unsigned char lead = (length != 0ULL) ? (unsigned char)name[0] : 0u;
-            unsigned long long first = (lead >= 0xf0u) ? 4ULL : ((lead >= 0xe0u) ? 3ULL : ((lead >= 0xc0u) ? 2ULL : 1ULL));
+            unsigned long long first =
+                (lead >= 0xf0u) ? 4ULL : ((lead >= 0xe0u) ? 3ULL : ((lead >= 0xc0u) ? 2ULL : 1ULL));
             first = (first < length) ? first : length;
             const char *const shows = (number_length != 0ULL) ? number : name;
             const unsigned long long shows_length = (number_length != 0ULL) ? number_length : first;
             const float shows_width =
-                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
-                           .face = FACE_CODE, .size = size, .text = shows, .length = shows_length);
-            (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                             .face = FACE_CODE, .size = size,
-                             .x_f32 = (float)rect.x + (((float)rect.width - shows_width) / 2.0f), .y = baseline,
-                             .text = shows, .length = shows_length,
-                             .color = (number_length != 0ULL) ? FRAME_FADED(args->palette->signal, share)
-                                                              : (shown ? text : text_2),
-                             .clip = met);
+                EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
+                           .size = size, .text = shows, .length = shows_length);
+            (void)EMBED_CALL(
+                glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs, .face = FACE_CODE,
+                .size = size, .x_f32 = (float)rect.x + (((float)rect.width - shows_width) / 2.0f), .y = baseline,
+                .text = shows, .length = shows_length,
+                .color = (number_length != 0ULL) ? FRAME_FADED(args->palette->signal, share) : (shown ? text : text_2),
+                .clip = met);
         }
         else
         {
             // the number of the file's mark before its name, in the signal's color
-            const int after_dot =
-                left + EMBED_CALL(tabs_changed_width, TabsCtx, .glyphs = glyphs, .tab = at, .size = size, .scale = scale);
+            const int after_dot = left + EMBED_CALL(tabs_changed_width, TabsCtx, .glyphs = glyphs, .tab = at,
+                                                    .size = size, .scale = scale);
             (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
-                             .face = FACE_CODE, .size = size, .x_f32 = (float)after_dot, .y = baseline,
-                             .text = number, .length = number_length,
-                             .color = FRAME_FADED(args->palette->signal, share), .clip = met);
+                             .face = FACE_CODE, .size = size, .x_f32 = (float)after_dot, .y = baseline, .text = number,
+                             .length = number_length, .color = FRAME_FADED(args->palette->signal, share), .clip = met);
             // the name ends short of the close mark, as the column's width can cut it
             const Rect close = EMBED_CALL(gui_tabs_glyphs.tab_close_rect, GuiTabsGlyphsCfg, .glyphs = glyphs,
-                                             .frame = args->frame, .at = at);
+                                          .frame = args->frame, .at = at);
             const Rect named = {met.x, met.y, close.x - met.x, met.height};
             (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
                              .face = FACE_CODE, .size = size,
                              .x_f32 = (float)(after_dot + EMBED_CALL(tabs_mark_width, TabsCtx, .glyphs = glyphs,
                                                                      .tab = at, .size = size, .scale = scale)),
                              .y = baseline, .text = name, .length = length, .color = shown ? text : text_2,
-                             .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = named,
-                                                .other = met));
+                             .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = named, .other = met));
             unsigned long long close_length = 0ULL;
             const char *const close_text = EMBED_CALL(tabs_close_text, TabsCtx, .tab = at, .length = &close_length);
             (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
@@ -877,11 +866,11 @@ unsigned int gui_tabs_draw(const GuiTabsGlyphsFrameCfg *args)
         else if (view_group_at(&(ViewAtCfg){.at = at, .group_out = group}) && (group[0] != '\0'))
         {
             const Rect line = {line_to, rect.y + rect.height - line_height, rect.x + rect.width - gap - line_to,
-                                  line_height};
+                               line_height};
             line_to = rect.x + rect.width - gap;
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = raster,
-                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line,
-                                          .other = args->frame->tabs),
+                       .rect =
+                           EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = args->frame->tabs),
                        .color = group_color);
         }
     }

@@ -3,10 +3,10 @@
 // windows_install.c: orior's install on Windows. The default folder is under the reader's local application data. A
 // name reaches the PATH as a .cmd shim in the install folder's bin. The folder of the running program goes after the
 // program ends
-#include "../../messages/messages.h"
-#include "../../system_calls/system_calls.h"
-#include "../../system_calls/query_calls.h"
 #include "../../install/install_calls.h"
+#include "../../messages/messages.h"
+#include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 
@@ -30,8 +30,7 @@ int install_default_found(const InstallCfg *args)
     base[0] = '\0';
     (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "LOCALAPPDATA",
                      .value_out = base, .capacity = sizeof(base));
-    return EMBED_CALL(install_default_folder, InstallCfg, .local_app_data = base,
-                      .folder_out = args->folder_out);
+    return EMBED_CALL(install_default_folder, InstallCfg, .local_app_data = base, .folder_out = args->folder_out);
 }
 
 int install_runnable(const InstallCtx *args)
@@ -50,16 +49,15 @@ int install_place(InstallCtx *args)
     VerbaLinea shims_line = {shims, sizeof(shims), 0ULL};
     VerbaLinea path_line = {path, sizeof(path), 0ULL};
     VerbaLinea text_line = {text, sizeof(text), 0ULL};
-    EMBED_CALL(install_shared.joined, InstallCtx, .line = &shims_line, .folder = args->into,
-               .name = INSTALL_SHIMS);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = &shims_line, .folder = args->into, .name = INSTALL_SHIMS);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = shims))
     {
         const char *const named_path = shims;
         command_line_message_put(&(MessageCfg){.id = "files.not-created",
-                                         .out = args->cfg->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->cfg->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     mmgr_line_put(&path_line, shims);
@@ -76,10 +74,10 @@ int install_place(InstallCtx *args)
     {
         const char *const named_path = path;
         command_line_message_put(&(MessageCfg){.id = "files.not-written",
-                                         .out = args->cfg->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->cfg->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(install_shared.recorded, InstallCtx, .record = args->record, .text = "shim", .other = path);
@@ -92,8 +90,7 @@ int install_place(InstallCtx *args)
 
 void install_answers(const InstallCtx *args)
 {
-    EMBED_CALL(install_shared.joined, InstallCtx, .line = args->line, .folder = args->into,
-               .name = INSTALL_SHIMS);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = args->line, .folder = args->into, .name = INSTALL_SHIMS);
 }
 
 void install_home(const InstallCtx *args)
@@ -138,10 +135,10 @@ int install_removed_later(const InstallCtx *args)
     {
         const char *const named_path = script;
         command_line_message_put(&(MessageCfg){.id = "files.not-written",
-                                         .out = args->cfg->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->cfg->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return -1;
     }
     const char *const words[4] = {"cmd.exe", "/c", script, NULL};

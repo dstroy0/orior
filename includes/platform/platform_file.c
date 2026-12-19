@@ -67,8 +67,8 @@ static PlatformFile *platform_file_over(unsigned long long handle, int type, int
     file->through = NULL;
     // A file read holds a line of one byte, with room for the terminator alone. A write to it fills the line, and
     // platform_file_failed then answers 1, as ferror does after a write to a file that the C library reads
-    file->line = (file->writing != 0) ? platform_file_written_line(file)
-                                      : mmgr_line_over(file->refused, sizeof(file->refused));
+    file->line =
+        (file->writing != 0) ? platform_file_written_line(file) : mmgr_line_over(file->refused, sizeof(file->refused));
     return file;
 }
 

@@ -4,8 +4,8 @@
 // window of the scroll alone, and finds each by the row height. Also its presses, wheel and keys
 #include "reviewview.h"
 
-#include "../../cli/src/code/review.h"
 #include "../../../includes/command_line/command_line_base.h"
+#include "../../cli/src/code/review.h"
 
 typedef struct
 {
@@ -40,7 +40,7 @@ EMBED_INLINE Rect reviewview_bar(const ReviewviewCtx *args)
 {
     const Rect rect = args->work->rect;
     return (Rect){rect.x, rect.y, rect.width,
-                     EMBED_CALL(reviewview_scaled, ReviewviewCtx, .work = args->work, .pixels = GUI_REVIEWVIEW_BAR)};
+                  EMBED_CALL(reviewview_scaled, ReviewviewCtx, .work = args->work, .pixels = GUI_REVIEWVIEW_BAR)};
 }
 
 // the body under the bar
@@ -90,8 +90,8 @@ EMBED_INLINE float reviewview_text(const ReviewviewCtx *args)
 EMBED_INLINE void reviewview_fill(const ReviewviewCtx *args)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect,
-                                  .other = args->work->rect),
+               .rect =
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->work->rect),
                .color = args->color);
 }
 
@@ -168,12 +168,12 @@ EMBED_INLINE void reviewview_row_draw(const ReviewviewCtx *args)
         const Color how = EMBED_CALL(reviewview_how_color, ReviewviewCtx, .work = work, .row_read = row);
         EMBED_CALL(reviewview_fill, ReviewviewCtx, .work = work, .rect = rect,
                    .color = (palette->line & 0x00ffffffu) | (GUI_REVIEWVIEW_TINT << 24u));
-        EMBED_CALL(reviewview_fill, ReviewviewCtx, .work = work,
-                   .rect = (Rect){rect.x, rect.y,
-                                     EMBED_CALL(reviewview_scaled, ReviewviewCtx, .work = work,
-                                                .pixels = GUI_REVIEWVIEW_STRIPE),
-                                     rect.height},
-                   .color = how);
+        EMBED_CALL(
+            reviewview_fill, ReviewviewCtx, .work = work,
+            .rect = (Rect){rect.x, rect.y,
+                           EMBED_CALL(reviewview_scaled, ReviewviewCtx, .work = work, .pixels = GUI_REVIEWVIEW_STRIPE),
+                           rect.height},
+            .color = how);
         (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_HEAD_BOLD,
                          .size = GUI_REVIEWVIEW_LINE_SIZE, .x_f32 = (float)(rect.x + pad), .text = row->text,
                          .length = row->length, .color = palette->text, .rect = rect, .clip = rect);
@@ -187,8 +187,8 @@ EMBED_INLINE void reviewview_row_draw(const ReviewviewCtx *args)
         return;
     }
     const Color mark = (row->type == CLI_REVIEW_ROW_ADDED)     ? palette->mark[1]
-                          : (row->type == CLI_REVIEW_ROW_REMOVED) ? palette->mark[0]
-                                                                  : 0u;
+                       : (row->type == CLI_REVIEW_ROW_REMOVED) ? palette->mark[0]
+                                                               : 0u;
     if (mark != 0u)
     {
         EMBED_CALL(reviewview_fill, ReviewviewCtx, .work = work, .rect = rect,
@@ -203,13 +203,11 @@ EMBED_INLINE void reviewview_row_draw(const ReviewviewCtx *args)
     mmgr_line_put(&number, (row->type == CLI_REVIEW_ROW_ADDED)     ? " +"
                            : (row->type == CLI_REVIEW_ROW_REMOVED) ? " -"
                                                                    : "");
-    (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_CODE,
-                     .size = GUI_REVIEWVIEW_LINE_SIZE, .x_f32 = (float)(rect.x + pad), .text = gutter_text,
-                     .length = number.at, .color = palette->text_3, .rect = rect,
-                     .clip = (Rect){rect.x, rect.y, gutter, rect.height});
-    (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_CODE,
-                     .size = GUI_REVIEWVIEW_LINE_SIZE, .x_f32 = (float)text.x, .text = row->text,
-                     .length = row->length,
+    (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_CODE, .size = GUI_REVIEWVIEW_LINE_SIZE,
+                     .x_f32 = (float)(rect.x + pad), .text = gutter_text, .length = number.at, .color = palette->text_3,
+                     .rect = rect, .clip = (Rect){rect.x, rect.y, gutter, rect.height});
+    (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_CODE, .size = GUI_REVIEWVIEW_LINE_SIZE,
+                     .x_f32 = (float)text.x, .text = row->text, .length = row->length,
                      .color = (row->type == CLI_REVIEW_ROW_SAME) ? palette->text_2 : palette->text, .rect = rect,
                      .clip = text);
 }
@@ -231,8 +229,8 @@ EMBED_INLINE void reviewview_body_draw(const ReviewviewCtx *args)
         const Rect band = {body.x, body.y + pad, body.width, height};
         (void)EMBED_CALL(reviewview_text, ReviewviewCtx, .work = work, .face = FACE_HEAD,
                          .size = GUI_REVIEWVIEW_BAR_SIZE, .x_f32 = (float)(body.x + pad), .text = empty,
-                         .length = mmgr_line_ok(&line) ? line.at : 0ULL, .color = work->palette->text_2,
-                         .rect = band, .clip = band);
+                         .length = mmgr_line_ok(&line) ? line.at : 0ULL, .color = work->palette->text_2, .rect = band,
+                         .clip = band);
         return;
     }
     const unsigned int displayed = EMBED_CALL(reviewview_displayed, ReviewviewCtx, .work = work) + 1u;

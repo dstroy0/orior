@@ -27,8 +27,8 @@ typedef struct
 
 int cli_cargo_is_rust(const CliCargoTestsIdCfg *args)
 {
-    const char *const path = cellul.find(
-        &(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
+    const char *const path =
+        cellul.find(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     const embed_word length = (path != NULL) ? (embed_word)(path - args->id)
                                              : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
     return (length >= 3u) &&
@@ -181,9 +181,9 @@ static void found_walk(const CargoFoundCtx *args)
         }
     }
     char base[PATH_MAX_LEN];
-    const char *const slash = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->file,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->file,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}), .byte = '/');
     const embed_word folder_size = (slash != NULL) ? (embed_word)(slash - args->file) : 0u;
     embed_word stem_size = cellul.len(&(CatenaFinitaCfg){.src = args->file, .cap = POOL_BYTES}) -
                            ((slash != NULL) ? folder_size + 1u : 0u);
@@ -218,11 +218,10 @@ static void found_walk(const CargoFoundCtx *args)
         mmgr_line_put(&dir_line, base);
         for (const char *one = inline_names; *one != '\0';)
         {
-            const char *const next = cellul.find(
-                &(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
-            const embed_word length = (next != NULL)
-                                          ? (embed_word)(next - one)
-                                          : cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
+            const char *const next =
+                cellul.find(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
+            const embed_word length = (next != NULL) ? (embed_word)(next - one)
+                                                     : cellul.len(&(CatenaFinitaCfg){.src = one, .cap = POOL_BYTES});
             mmgr_line_put(&dir_line, (dir_line.at > 0ULL) ? "/" : "");
             mmgr_line_put_n(&dir_line, one, length);
             one += length + ((next != NULL) ? 2u : 0u);
@@ -282,8 +281,8 @@ static void cargo_files_found(const FilesEachCfg *view)
     for (unsigned int index = 0u; index < files->count; index += 1u)
     {
         char manifest_read[PATH_MAX_LEN];
-        const char *const manifest = EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = index,
-                                                .path_out = manifest_read);
+        const char *const manifest =
+            EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = files, .index = index, .path_out = manifest_read);
         const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = manifest, .cap = POOL_BYTES});
         if (!((length == 10u) &&
               (cellul.eq(&(CatenaFinitaCfg){.src = manifest, .other = "Cargo.toml", .cap = POOL_BYTES}))) &&
@@ -296,9 +295,8 @@ static void cargo_files_found(const FilesEachCfg *view)
         for (const char *part = manifest; searched && (*part != '\0');)
         {
             const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES, .byte = '/'});
-            const embed_word size = (slash != NULL)
-                                        ? (embed_word)(slash - part)
-                                        : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
+            const embed_word size = (slash != NULL) ? (embed_word)(slash - part)
+                                                    : cellul.len(&(CatenaFinitaCfg){.src = part, .cap = POOL_BYTES});
             for (unsigned int skipped = 0u; skipped < 4u; skipped += 1u)
             {
                 searched =
@@ -324,8 +322,8 @@ static void cargo_files_found(const FilesEachCfg *view)
         char folder[PATH_MAX_LEN];
         VerbaLinea folder_line = {folder, sizeof(folder), 0ULL};
         embed_word folder_size = length - 10u;
-        folder_size = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                             .text = manifest, .at = folder_size, .set = "/");
+        folder_size = (embed_word)EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = manifest,
+                                             .at = folder_size, .set = "/");
         mmgr_line_put_n(&folder_line, manifest, folder_size);
         mmgr_line_finish(&folder_line);
         const int read =

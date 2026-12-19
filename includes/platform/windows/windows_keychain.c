@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_keychain.c: a secret in Windows' Credential Manager. It is a generic credential with the name "orior", its
 // service and its account, as "orior database" and a connection's account. It stays on this machine alone
+#include "../../json_tree/json_tree_calls.h"
 #include "../../messages/messages.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/system_calls.h"
-#include "../../json_tree/json_tree_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -56,10 +56,10 @@ int command_line_keychain_store(const ErrMsgServiceCtx *args)
     {
         const unsigned long long code = GetLastError();
         command_line_message_put(&(MessageCfg){.id = "keychain.not-stored",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &code,
+                                               .number_count = 1u});
         return 0;
     }
     return 1;
@@ -76,8 +76,8 @@ int command_line_keychain_read(const ServiceCtx *args)
         return 0;
     }
     VerbaLinea line = {out, args->capacity, 0ULL};
-    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
-               .text_bytes = found->CredentialBlob, .length = found->CredentialBlobSize);
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line, .text_bytes = found->CredentialBlob,
+               .length = found->CredentialBlobSize);
     mmgr_line_finish(&line);
     CredFree(found);
     return 1;

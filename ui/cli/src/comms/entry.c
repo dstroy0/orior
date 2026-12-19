@@ -6,10 +6,10 @@
 // The process owns the state, the tree and the part's key. The tree's nodes, texts and tokens are static arrays at a
 // compile-time bound, as a body of a bounded list takes a bounded tree
 #include "entry.h"
+#include "../../../../includes/comms/comms.h"
 #include "../../../../includes/editor/view.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/comms/comms.h"
 
 // the bytes of a body's texts at most: the candidates of a list whole, and a key for each
 #define CLI_ENTRY_TEXTS ((CLI_ENTRY_CANDIDATES + 2u) * CLI_ENTRY_TEXT)
@@ -34,10 +34,10 @@ typedef struct
 // the characters of the string member `name` of the root, NULL where the root has no such string
 EMBED_INLINE const char *entry_string(const EntryCtx *args)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->root, .name = args->name);
-    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = member, .length_pointer = args->length);
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->root, .name = args->name);
+    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json, .node = member,
+                      .length_pointer = args->length);
 }
 
 // the composition and the list let go
@@ -73,8 +73,8 @@ EMBED_INLINE unsigned int entry_composed(const EntryCtx *args)
 // refusal
 EMBED_INLINE unsigned int entry_listed(const EntryCtx *args)
 {
-    const unsigned int items = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = args->root, .name = "items");
+    const unsigned int items = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = args->root, .name = "items");
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = items,
                     .type = CFG_JSON_ARRAY))
     {
@@ -90,8 +90,8 @@ EMBED_INLINE unsigned int entry_listed(const EntryCtx *args)
         const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                              .json_read = args->json, .array = items, .index = at);
         unsigned long long length = 0ULL;
-        if (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                       .node = item, .length_pointer = &length) == NULL)
+        if (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json, .node = item,
+                       .length_pointer = &length) == NULL)
         {
             return CLI_ENTRY_NOT_BODY;
         }
@@ -119,8 +119,8 @@ EMBED_INLINE unsigned int entry_listed(const EntryCtx *args)
 // `input/select`: the candidate of the number `selected` selected, or the reason of a refusal
 EMBED_INLINE unsigned int entry_selected(const EntryCtx *args)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->root, .name = "selected");
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->root, .name = "selected");
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = member,
                     .type = CFG_JSON_NUMBER))
     {
@@ -128,9 +128,9 @@ EMBED_INLINE unsigned int entry_selected(const EntryCtx *args)
     }
     const JsonTreeJsonNode *const node = &args->json->node[member];
     unsigned long long end = 0ULL;
-    const unsigned long long selected = EMBED_CALL(text_at_size.number, TextAtSizeCfg,
-                                                   .text = args->json->text + node->text, .at = 0ULL,
-                                                   .size = node->length, .end = &end);
+    const unsigned long long selected =
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->json->text + node->text, .at = 0ULL,
+                   .size = node->length, .end = &end);
     // a number of digits alone is whole; a sign, a point or an exponent is no place in the list
     if ((end != node->length) || (end == 0ULL))
     {
@@ -162,10 +162,9 @@ EMBED_INLINE unsigned int entry_committed(const EntryCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const ViewInput typed = {.type = VIEW_TEXT, .text = text, .length = length};
     // the place of the view on display is not negative where it is among the views
-    const int typed_in = (displayed >= 0) &&
-                         editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}) &&
-                         EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &typed,
-                                    .err_msg = &err_msg);
+    const int typed_in =
+        (displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}) &&
+        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &typed, .err_msg = &err_msg);
     if (!typed_in)
     {
         return CLI_ENTRY_NO_VIEW;
@@ -184,17 +183,16 @@ static int entry_received(const CommsRecvCfg *args)
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = s_entry_nodes, .nodes_max = CLI_ENTRY_TOKENS, .text_out = s_entry_texts,
                .text_max = sizeof(s_entry_texts));
-    const unsigned int root = EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
-                                         .json = &json, .text = args->body, .size = args->size,
-                                         .tokens = s_entry_tokens, .tokens_max = CLI_ENTRY_TOKENS, .err_msg = &quiet);
-    const int object = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                                  .node = root, .type = CFG_JSON_OBJECT);
+    const unsigned int root =
+        EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json, .text = args->body,
+                   .size = args->size, .tokens = s_entry_tokens, .tokens_max = CLI_ENTRY_TOKENS, .err_msg = &quiet);
+    const int object = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = root,
+                                  .type = CFG_JSON_OBJECT);
     static const char *const s_channels[5] = {"input/compose", "input/candidates", "input/select", "input/commit",
                                               "input/cancel"};
     unsigned int channel = 0u;
-    while ((channel < 5u) && !cellul.eq(&(CatenaFinitaCfg){.src = args->channel,
-                                                            .other = s_channels[channel],
-                                                            .cap = NAME_MAX_LEN}))
+    while ((channel < 5u) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = args->channel, .other = s_channels[channel], .cap = NAME_MAX_LEN}))
     {
         channel += 1u;
     }
@@ -238,12 +236,11 @@ int cli_entry_open(const CliEntryCfg *args)
     }
     static const char *const s_listen[1] = {CLI_ENTRY_GRANT};
     const int registered =
-        EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "text entry", .has_process = 0,
-                   .listen = s_listen, .listens = 1u, .key_out = s_entry_key, .err_msg = args->err_msg);
+        EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = "text entry", .has_process = 0, .listen = s_listen,
+                   .listens = 1u, .key_out = s_entry_key, .err_msg = args->err_msg);
     s_entry_opened = registered && EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_entry_key,
                                               .channel = CLI_ENTRY_GRANT, .queued = 0, .recv = entry_received,
-                                              .context = NULL, .listener = &s_entry_listener,
-                                              .err_msg = args->err_msg);
+                                              .context = NULL, .listener = &s_entry_listener, .err_msg = args->err_msg);
     // a part that listens on nothing leaves
     if (registered && !s_entry_opened)
     {

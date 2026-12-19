@@ -189,8 +189,7 @@ EMBED_INLINE void read_on_count(const RecordingReadCtx *args)
             EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size).stop;
         for (unsigned int type = 0u; type < 5u; type += 1u)
         {
-            const unsigned long long length =
-                cellul.len(&(CatenaFinitaCfg){.src = s_types[type], .cap = POOL_BYTES});
+            const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_types[type], .cap = POOL_BYTES});
             if ((end - at < length) ||
                 (memor.cmp(&(MemoriaCfg){.src = text + at, .other = s_types[type], .bytes = (embed_word)length}) != 0))
             {
@@ -335,8 +334,8 @@ void cli_recording_record(const CliRecordingCtx *args)
 EMBED_INLINE unsigned long long read_number(const RecordingReadCtx *args)
 {
     const Json *const json = args->json;
-    const unsigned int node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                         .json_read = json, .array = args->record, .index = args->at_u32);
+    const unsigned int node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                         .array = args->record, .index = args->at_u32);
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = node,
                     .type = CFG_JSON_NUMBER))
     {
@@ -365,8 +364,8 @@ EMBED_INLINE unsigned int read_by_name(const RecordingReadCtx *args)
     unsigned long long length = 0ULL;
     const char *const text =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                      .json_read = args->json, .array = args->record, .index = args->at_u32),
+                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
+                                      .array = args->record, .index = args->at_u32),
                    .length_pointer = &length);
     if ((text == NULL) || (recording->used + length + 1ULL > recording->names_max))
     {
@@ -387,11 +386,10 @@ EMBED_INLINE int read_type(const RecordingReadCtx *args)
 {
     const char *const text =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                      .json_read = args->json, .array = args->record, .index = 0u),
+                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
+                                      .array = args->record, .index = 0u),
                    .length_pointer = NULL);
-    return (text != NULL) &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->word_text, .cap = POOL_BYTES}));
+    return (text != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = text, .other = args->word_text, .cap = POOL_BYTES}));
 }
 
 // a call read: the frame stored by its number, its thread's stack grown by it where it is not its top
@@ -535,9 +533,8 @@ EMBED_INLINE void read_raise(const RecordingReadCtx *args)
         const unsigned int here = (step < recording->step_count) ? args->work->steps[step].depth : 0u;
         if ((cellul.eq(&(CatenaFinitaCfg){
                 .src = args->work->names + last->type, .other = args->work->names + type, .cap = POOL_BYTES})) &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = args->work->names + last->message,
-                                          .other = args->work->names + message,
-                                          .cap = POOL_BYTES})) &&
+            (cellul.eq(&(CatenaFinitaCfg){
+                .src = args->work->names + last->message, .other = args->work->names + message, .cap = POOL_BYTES})) &&
             (last->step < recording->step_count) && (args->work->steps[last->step].depth > here))
         {
             return;
@@ -642,8 +639,8 @@ EMBED_INLINE void read_store(const RecordingReadCtx *args)
     }
     else if (EMBED_CALL(read_type, RecordingReadCtx, .json = json, .record = args->record, .word_text = "end"))
     {
-        const unsigned int code = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = args->record, .index = 1u);
+        const unsigned int code = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = args->record, .index = 1u);
         long long value = 0LL;
         int whole = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = code,
                                .type = CFG_JSON_NUMBER);
@@ -703,9 +700,8 @@ void cli_recording_read(const CliRecordingPathCtx *args)
     char *text = EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = args->path, .size_pointer = &size)
                      ? g_platform_guard->temporary_buf_alloc(size + FILE_SLACK, g_debug_owner)
                      : NULL;
-    if ((text != NULL) &&
-        !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = args->path, .from = 0ULL,
-                    .bytes_bytes = (unsigned char *)text, .count_u64 = size, .got = &size))
+    if ((text != NULL) && !EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = args->path, .from = 0ULL,
+                                      .bytes_bytes = (unsigned char *)text, .count_u64 = size, .got = &size))
     {
         g_platform_guard->buf_release(text, g_debug_owner);
         text = NULL;

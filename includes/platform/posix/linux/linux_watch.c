@@ -8,15 +8,15 @@
 // itself and reports each file in it. Where the system refuses, the watch reads the tree every two seconds instead
 // (watch.c)
 #include "../../../callback_cfg/callback_cfg.h"
-#include "../../../system_calls/system_calls.h"
+#include "../../../files/files_calls.h"
 #include "../../../job_ring/job_ring.h"
 #include "../../../pool/pool.h"
-#include "../../../text/text.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../files/files_calls.h"
 #include "../../../symbols/symbols_calls.h"
+#include "../../../system_calls/query_calls.h"
+#include "../../../system_calls/system_calls.h"
+#include "../../../text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
@@ -26,7 +26,7 @@
 #define INOTIFY_FOLDERS (1u << 16u)
 #define INOTIFY_NAMES (1u << 20u)
 #define INOTIFY_ANSWER (64u * 1024u)
-#define INOTIFY_MASK                                                                                               \
+#define INOTIFY_MASK                                                                                                   \
     (KERNEL_IN_CREATE | KERNEL_IN_DELETE | KERNEL_IN_MOVED_FROM | KERNEL_IN_MOVED_TO | KERNEL_IN_MODIFY |              \
      KERNEL_IN_CLOSE_WRITE | KERNEL_IN_ONLYDIR | KERNEL_IN_DONT_FOLLOW)
 
@@ -105,8 +105,7 @@ EMBED_INLINE void inotify_path(const PosixWatchCtx *args)
 {
     unsigned int chain[PATH_MAX_LEN / 2u];
     unsigned int depth = 0u;
-    for (unsigned int up = args->at;
-         (up != 0u) && (s_watch.folder[up].parent != 0u) && (depth < (PATH_MAX_LEN / 2u));
+    for (unsigned int up = args->at; (up != 0u) && (s_watch.folder[up].parent != 0u) && (depth < (PATH_MAX_LEN / 2u));
          up = s_watch.folder[up].parent)
     {
         chain[depth] = up;
@@ -223,8 +222,7 @@ static void inotify_walk_each(const EachNameIsFolderCfg *args)
     }
     if (walk->reported)
     {
-        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path,
-                   .type = CHANGE_ADDED);
+        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path, .type = CHANGE_ADDED);
     }
 }
 
@@ -232,10 +230,9 @@ static void inotify_walk_each(const EachNameIsFolderCfg *args)
 // `reported` is not zero
 EMBED_INLINE void inotify_walk(const PosixWatchCtx *args)
 {
-    InotifyWalk walk = {
-        g_platform_guard->temporary_buf_alloc((unsigned long long)INOTIFY_FOLDERS * sizeof(unsigned int),
-                                              g_watch_folders_owner),
-        0u, 0u, NULL, args->reported};
+    InotifyWalk walk = {g_platform_guard->temporary_buf_alloc(
+                            (unsigned long long)INOTIFY_FOLDERS * sizeof(unsigned int), g_watch_folders_owner),
+                        0u, 0u, NULL, args->reported};
     if (walk.pending == NULL)
     {
         return;
@@ -298,9 +295,8 @@ static void inotify_alloc_off(const PosixWatchCtx *args)
     {
         const InotifyFolder *const one = &s_watch.folder[at];
         if (!one->used || (one->parent != args->parent) ||
-            ((args->name != NULL) &&
-             !cellul.eq(
-                 &(CatenaFinitaCfg){.src = s_watch.names + one->name, .other = args->name, .cap = NAME_MAX_LEN})))
+            ((args->name != NULL) && !cellul.eq(&(CatenaFinitaCfg){
+                                         .src = s_watch.names + one->name, .other = args->name, .cap = NAME_MAX_LEN})))
         {
             continue;
         }
@@ -344,8 +340,7 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
     const int is_folder = (args->record->events & KERNEL_IN_ISDIR) != 0u;
     if ((args->record->events & (KERNEL_IN_CREATE | KERNEL_IN_MOVED_TO)) != 0u)
     {
-        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path,
-                   .type = CHANGE_ADDED);
+        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path, .type = CHANGE_ADDED);
         if (is_folder && EMBED_CALL(inotify_goes_into, PosixWatchCtx, .path = path))
         {
             const unsigned int come_in =
@@ -362,13 +357,11 @@ EMBED_INLINE void inotify_record_emit(const PosixWatchCtx *args)
         {
             EMBED_CALL(inotify_alloc_off, PosixWatchCtx, .parent = at, .name = args->record->name);
         }
-        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path,
-                   .type = CHANGE_REMOVED);
+        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path, .type = CHANGE_REMOVED);
     }
     else if (!is_folder)
     {
-        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path,
-                   .type = CHANGE_MODIFIED);
+        EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = path, .type = CHANGE_MODIFIED);
     }
 }
 
@@ -399,8 +392,7 @@ static void inotify_read(void *context)
             (void)kernel_close(s_watch.inotify);
             s_watch.inotify = -1;
             going = inotify_open();
-            EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = "",
-                       .type = CHANGE_LOST);
+            EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = "", .type = CHANGE_LOST);
         }
     }
     if (s_watch.inotify >= 0)

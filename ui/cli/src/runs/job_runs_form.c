@@ -249,8 +249,7 @@ void job_runs_choice_take(const RunnerJobRunsCtx *args)
     const Param *const one = EMBED_CALL(form_param, FormCtx, .param = args->param);
     const char *const choice =
         EMBED_CALL(form_text, FormCtx, .text_at = store->catalog->list[one->first + args->choice]);
-    const unsigned long long choice_length =
-        cellul.len(&(CatenaFinitaCfg){.src = choice, .cap = JOB_RUNS_FIELD_MAX});
+    const unsigned long long choice_length = cellul.len(&(CatenaFinitaCfg){.src = choice, .cap = JOB_RUNS_FIELD_MAX});
     char value[JOB_RUNS_FIELD_MAX];
     const unsigned long long length =
         EMBED_CALL(job_runs_internal.form_value, RunnerJobRunsCtx, .param = args->param, .value_out = value);
@@ -268,8 +267,8 @@ void job_runs_choice_take(const RunnerJobRunsCtx *args)
     for (unsigned long long at = 0ULL; at < length;)
     {
         // the word's end at the next space, found a word at a time
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = value, .at = at, .size = length, .set = " ");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = value,
+                                                  .at = at, .size = length, .set = " ");
         const int same = ((end - at) == choice_length) &&
                          (memor.cmp(&(MemoriaCfg){.src = value + at, .other = choice, .bytes = choice_length}) == 0);
         found = found || same;

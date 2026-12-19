@@ -57,8 +57,8 @@ static void problems_head_draw(const GuiPaneCfg *args)
     const Rect head = args->rect;
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = (int)GUI_PROBLEMS_HEAD_SIZE, .scale = scale);
-    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs,
-                                    .face = FACE_HEAD, .size = size, .top = head.y, .pixel_height = head.height);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
+                                    .size = size, .top = head.y, .pixel_height = head.height);
     const int pad =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_PROBLEMS_PAD_LEFT, .scale = scale);
     char text[160];
@@ -66,12 +66,13 @@ static void problems_head_draw(const GuiPaneCfg *args)
     const int running = (problems->total != 0ULL) && (problems->done < problems->total);
     if (running)
     {
-        command_line_message_put(&(MessageCfg){.id = "problems.checking-project-files",
-                                         .out = &line,
-                                         .number_names = (const char *const[]){"done", "total"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(problems->done),
-                                                                                 (unsigned long long)(problems->total)},
-                                         .number_count = 2u});
+        command_line_message_put(
+            &(MessageCfg){.id = "problems.checking-project-files",
+                          .out = &line,
+                          .number_names = (const char *const[]){"done", "total"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(problems->done),
+                                                                  (unsigned long long)(problems->total)},
+                          .number_count = 2u});
     }
     else if (problems->items > 0u)
     {
@@ -81,22 +82,22 @@ static void problems_head_draw(const GuiPaneCfg *args)
         VerbaLinea found_line = {found, sizeof(found), 0ULL};
         VerbaLinea files_line = {files, sizeof(files), 0ULL};
         command_line_message_put(&(MessageCfg){.id = (problems->items == 1u) ? "problems.problem" : "problems.problems",
-                                         .out = &found_line,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){problems->items},
-                                         .number_count = 1u});
+                                               .out = &found_line,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){problems->items},
+                                               .number_count = 1u});
         command_line_message_put(&(MessageCfg){.id = (problems->files == 1u) ? "problems.file" : "problems.files",
-                                         .out = &files_line,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){problems->files},
-                                         .number_count = 1u});
+                                               .out = &files_line,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){problems->files},
+                                               .number_count = 1u});
         (void)mmgr_line_finish(&found_line);
         (void)mmgr_line_finish(&files_line);
         command_line_message_put(&(MessageCfg){.id = "problems.in-files",
-                                         .out = &line,
-                                         .names = (const char *const[]){"found", "files"},
-                                         .values = (const char *const[]){found, files},
-                                         .count = 2u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"found", "files"},
+                                               .values = (const char *const[]){found, files},
+                                               .count = 2u});
     }
     else
     {
@@ -167,9 +168,8 @@ static void problems_row_draw(const GuiPaneCfg *args)
         EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = raster, .x = rect.x + pad,
                    .y = rect.y + ((rect.height - arrow) / 2), .side = arrow, .open = !file->closed,
                    .color = FRAME_FADED(args->palette->text, frame->side_share), .clip = on);
-        const int baseline =
-            EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                       .size = name_size, .top = rect.y, .pixel_height = rect.height);
+        const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
+                                        .size = name_size, .top = rect.y, .pixel_height = rect.height);
         const int badge_x =
             EMBED_CALL(gui_pane_part.count_draw, GuiPanePartCfg, .pane = args, .x = GUI_PROBLEMS_PAD_LEFT, .clip = rect,
                        .count = file->count, .color = args->palette->line);
@@ -196,15 +196,14 @@ static void problems_row_draw(const GuiPaneCfg *args)
                .rect = EMBED_CALL(
                    raster_one.rect_intersect, RasterOneCfg,
                    .one = (Rect){rect.x + pad + (arrow / 2), rect.y,
-                                    EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
-                                    rect.height},
+                                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale),
+                                 rect.height},
                    .other = on),
                .color = FRAME_FADED(args->palette->line, frame->side_share));
     const int mark_x = rect.x + pad + guide;
     EMBED_CALL(raster_rect_color.round, RasterRectColorCfg, .raster = raster,
-               .rect =
-                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                              .one = (Rect){mark_x, rect.y + ((rect.height - mark) / 2), mark, mark}, .other = on),
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){mark_x, rect.y + ((rect.height - mark) / 2), mark, mark}, .other = on),
                .radius = (unsigned int)(mark / 2),
                .color = FRAME_FADED(
                    EMBED_CALL(problems_color, ProblemsCtx, .palette = args->palette, .severity = inner_one->severity),
@@ -214,17 +213,14 @@ static void problems_row_draw(const GuiPaneCfg *args)
     mmgr_line_decimal(&where, inner_one->line + 1ULL, 1u);
     mmgr_line_ch(&where, ':');
     mmgr_line_decimal(&where, inner_one->col + 1ULL, 1u);
-    const float where_width =
-        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs, .face = FACE_CODE,
-                   .size = where_size, .text = where_text, .length = where.at);
-    const int baseline =
-        EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
-                   .size = message_size, .top = rect.y, .pixel_height = rect.height);
+    const float where_width = EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = glyphs,
+                                         .face = FACE_CODE, .size = where_size, .text = where_text, .length = where.at);
+    const int baseline = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = glyphs, .face = FACE_HEAD,
+                                    .size = message_size, .top = rect.y, .pixel_height = rect.height);
     const float where_x = (float)(rect.x + rect.width - pad) - where_width;
     (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
                      .face = FACE_CODE, .size = where_size, .x_f32 = where_x, .y = baseline, .text = where_text,
-                     .length = where.at, .color = FRAME_FADED(args->palette->text_3, frame->side_share),
-                     .clip = on);
+                     .length = where.at, .color = FRAME_FADED(args->palette->text_3, frame->side_share), .clip = on);
     const Rect text_clip =
         EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
                    .one = (Rect){rect.x, rect.y, (int)where_x - gap - rect.x, rect.height}, .other = on);
@@ -282,15 +278,15 @@ void gui_problems_underlined(const GuiProblemsPathRasterCfg *args)
     // the spans of the file the editor shows, its path the displayed view's; a view's place is far inside an int
     const int displayed = editor_view_displayed();
     char displayed_path[PATH_MAX_LEN];
-    const char *const path = ((displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed,
-                                                                                   .path_out = displayed_path}))
-                                 ? displayed_path
-                                 : NULL;
+    const char *const path =
+        ((displayed >= 0) && view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path}))
+            ? displayed_path
+            : NULL;
     const int thick = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale);
     const int up = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 2, .scale = scale);
     ProblemSpan span;
-    for (unsigned int at = 0u;
-         servers_problems_span(&(ServersProblemsCfg){.path = path, .at = at, .span = &span}); at += 1u)
+    for (unsigned int at = 0u; servers_problems_span(&(ServersProblemsCfg){.path = path, .at = at, .span = &span});
+         at += 1u)
     {
         const ProblemSpan *const one = &span;
         const Color color =

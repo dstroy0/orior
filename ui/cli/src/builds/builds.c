@@ -4,6 +4,7 @@
 // line that updates every snapshot dependency of its build. Each goes to the reader of its type. One check runs at a
 // time, with its findings in their own capacity
 #include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
@@ -13,7 +14,6 @@
 #include "maven_internal.h"
 #include "scons_internal.h"
 #include "version_catalog_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
 {
@@ -33,15 +33,12 @@ unsigned int cli_build_type_get(const CliBuildsPathCfg *args)
         // Explicit cast reads the byte as its code point
         lower[at] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)name[at]});
     }
-    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length,
-                   .suffix = ".gradle") ||
-        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length,
-                   .suffix = ".gradle.kts"))
+    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length, .suffix = ".gradle") ||
+        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length, .suffix = ".gradle.kts"))
     {
         return CLI_BUILD_GRADLE;
     }
-    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length,
-                   .suffix = ".versions.toml"))
+    if (EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = lower, .size = length, .suffix = ".versions.toml"))
     {
         return CLI_BUILD_CATALOG;
     }
@@ -182,8 +179,7 @@ EMBED_INLINE void builds_wrapper_whole(const BuildsCtx *args)
     {
         char found[PATH_MAX_LEN];
         const char *const names[1] = {args->out};
-        if (EMBED_CALL(toolchains_names.on_path, ToolchainsNamesCfg, .names = names, .count = 1u,
-                       .program = found))
+        if (EMBED_CALL(toolchains_names.on_path, ToolchainsNamesCfg, .names = names, .count = 1u, .program = found))
         {
             EMBED_CALL(builds_copy, BuildsCtx, .from = found, .out = args->out);
         }
@@ -305,9 +301,9 @@ static void builds_snapshots_job(void *context)
         const char *const words[4] = {program, flags[0], flags[1], NULL};
         RunResult *const run_result = run_result_alloc();
         const int ran =
-            (run_result != NULL) && EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words,
-                                               .folder = folder, .settings = NULL, .count = 0u, .input = "",
-                                               .length = 0ULL, .run_result = run_result, .err_msg = &err_msg);
+            (run_result != NULL) &&
+            EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = folder, .settings = NULL,
+                       .count = 0u, .input = "", .length = 0ULL, .run_result = run_result, .err_msg = &err_msg);
         good = ran && (run_result->code == 0LL);
         if (run_result == NULL)
         {
@@ -320,10 +316,10 @@ static void builds_snapshots_job(void *context)
             mmgr_line_decimal_signed(&code_line, run_result->code);
             (void)mmgr_line_finish(&code_line);
             command_line_message_put(&(MessageCfg){.id = "builds.snapshots-update-exit-code",
-                                             .out = &err_msg,
-                                             .names = (const char *const[]){"code"},
-                                             .values = (const char *const[]){code},
-                                             .count = 1u});
+                                                   .out = &err_msg,
+                                                   .names = (const char *const[]){"code"},
+                                                   .values = (const char *const[]){code},
+                                                   .count = 1u});
         }
         if (run_result != NULL)
         {

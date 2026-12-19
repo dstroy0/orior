@@ -185,8 +185,8 @@ static void names_dir_string(const SconsSpanCfg *args)
     const CliSconsCall *const call = args->context;
     const char *const text = args->file->text;
     unsigned long long end = args->to;
-    end = (args->from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                                   .text = text + args->from, .at = end - args->from, .set = "/"));
+    end = (args->from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = text + args->from,
+                                   .at = end - args->from, .set = "/"));
     char written_text[1u << 12u];
     VerbaLinea written = {written_text, sizeof(written_text), 0ULL};
     mmgr_line_put_n(&written, text + args->from, end - args->from);
@@ -276,8 +276,8 @@ static void names_script_call(const SconsSpanCfg *args)
             continue;
         }
         const unsigned long long lead =
-            inner.from[at] + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg,
-                                        .text = text + inner.from[at], .size = inner.to[at] - inner.from[at]);
+            inner.from[at] + EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = text + inner.from[at],
+                                        .size = inner.to[at] - inner.from[at]);
         if ((at == 0u) && (lead < inner.to[at]) && ((text[lead] == '"') || (text[lead] == '\'') || (text[lead] == '[')))
         {
             EMBED_CALL(cli_scons_each_internal.strings, CliSconsEachCtx, .file = args->file, .from = inner.from[at],

@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_keychain.c: the keychain on Linux, the Secret Service through `secret-tool`, which reads the secret from its
 // input (../posix_systems.h)
-#include "../posix_systems.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../pool/pool.h"
 #include "../../../system_calls/system_calls.h"
+#include "../posix_systems.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__linux__)
 
 const char g_keychain_program[] = "keychain.program-linux";
 
-int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result,
-                               VerbaLinea *err_buf)
+int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result, VerbaLinea *err_buf)
 {
     char label[PATH_MAX_LEN];
     VerbaLinea label_line = {label, sizeof(label), 0ULL};

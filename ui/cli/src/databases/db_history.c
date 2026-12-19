@@ -4,12 +4,12 @@
 // orior's own folder under databases/, by the account's hash, the newest 1000 of them. Also the history read back,
 // newest first. Last, the statements of an editor's text found by their spans, counted in characters as the editor
 // counts them
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
-#include "../text/digest.h"
 #include "../../../../includes/text/text.h"
+#include "../text/digest.h"
 #include "db_internal.h"
 #include "sql.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -90,8 +90,8 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
     unsigned long long end =
         ((history_size > 0u) && (history[history_size - 1u] == '\n')) ? history_size - 1u : history_size;
     unsigned int count = 0u;
-    const char *newline = EMBED_CALL(text_byte.last, TextByteCfg, .text = (const char *)history,
-                                     .length_value = end, .byte = '\n');
+    const char *newline =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = (const char *)history, .length_value = end, .byte = '\n');
     while ((newline != NULL) && (count < CLI_DB_HISTORY - 2u))
     {
         count += 1u;
@@ -104,8 +104,8 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
                                                      .bytes = "", .size = 0ULL, .fresh = 1);
     if (written && (start < history_size))
     {
-        written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next,
-                             .bytes = history + start, .size = history_size - start, .fresh = 0);
+        written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next, .bytes = history + start,
+                             .size = history_size - start, .fresh = 0);
         if (written && (history[history_size - 1u] != '\n'))
         {
             written = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next, .bytes = "\n",
@@ -113,8 +113,8 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
         }
     }
     g_platform_guard->buf_release((void *)(embed_word)history, g_db_owner);
-    written = written && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next,
-                                    .bytes = entry.out, .size = entry.at, .fresh = 0);
+    written = written && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = next, .bytes = entry.out,
+                                    .size = entry.at, .fresh = 0);
     if (written)
     {
         (void)EMBED_CALL(err_msg_from_internal.move, ErrMsgFromCtx, .from_text = next, .to = path);

@@ -4,11 +4,11 @@
 // follows them. A 303, or a 301 or 302 of a POST, goes on as a GET with no body. Also the request at a line of a file
 // sent and its answer stored. Also a request that a caller gives whole, sent and its answer written. Two work states
 // contain what a request sends and reads, and a third request waits for one
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "requests_internal.h"
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "requests_internal.h"
 
 // the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the
 // answer undone. There they punch no hole in the persistent tier. Also the stamp of each place's grant, and the wake
@@ -40,7 +40,7 @@ CliRequestsWorkState *cli_requests_work_state_alloc(void)
         const unsigned int wake_seen = EMBED_CALL(wake_internal.wake_read, WakeCtx, .wake = &s_wake);
         embed_word stamp = 0u;
         place = ticket_place_taken(&s_work_ring, &s_work_turnstiles, &s_work_ticket, (unsigned char *)s_work_states,
-                                       sizeof(s_work_states[0]), &stamp);
+                                   sizeof(s_work_states[0]), &stamp);
         if (place < CLI_REQUESTS_WORK_STATES)
         {
             s_work_stamps[place] = stamp;

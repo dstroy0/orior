@@ -401,11 +401,11 @@ unsigned int cli_branch_exists(const CliSymbolsTreePathCfg *args)
     unsigned int parent = (args->path[0] == '@') ? CLI_BRANCH_MOUNTED : CLI_BRANCH_TOP;
     char above[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = above, .src = args->path, .bytes = (embed_word)length + 1u});
-    for (unsigned long long slash = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                               .text = args->path, .at = 0ULL, .size = length, .set = "/");
+    for (unsigned long long slash = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->path,
+                                               .at = 0ULL, .size = length, .set = "/");
          (parent != CLI_BRANCH_MOUNTED) && (slash < length);
-         slash = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->path,
-                            .at = slash + 1ULL, .size = length, .set = "/"))
+         slash = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->path, .at = slash + 1ULL,
+                            .size = length, .set = "/"))
     {
         above[slash] = '\0';
         const unsigned int folder_at =

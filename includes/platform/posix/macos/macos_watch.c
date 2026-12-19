@@ -32,7 +32,7 @@ typedef struct
 static FsEvents s_watch;
 
 // the events that tell the record lost: the system dropped events, or a folder needs a read of all under it
-#define FSEVENTS_LOST                                                                                              \
+#define FSEVENTS_LOST                                                                                                  \
     (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped |                                     \
      kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged)
 // the events of a path that came in: made, or moved in under its new name
@@ -76,7 +76,7 @@ static void fsevent_emit(const char *path, FSEventStreamEventFlags flags)
 
 // The system's answer on the watch's queue: `count` events, each path with its flags
 static void fsevents_answered(ConstFSEventStreamRef stream, void *context, size_t count, void *paths,
-                                  const FSEventStreamEventFlags flags[], const FSEventStreamEventId ids[])
+                              const FSEventStreamEventFlags flags[], const FSEventStreamEventId ids[])
 {
     (void)stream;
     (void)context;
@@ -118,10 +118,9 @@ int command_line_watch_system_start(const RootContextCtx *args)
     s_watch.emit = args->emit;
     s_watch.context = args->context;
     FSEventStreamContext context = {0, NULL, NULL, NULL, NULL};
-    s_watch.stream = FSEventStreamCreate(kCFAllocatorDefault, fsevents_answered, &context, watched,
-                                         kFSEventStreamEventIdSinceNow, FSEVENTS_LATENCY,
-                                         kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer |
-                                             kFSEventStreamCreateFlagWatchRoot);
+    s_watch.stream = FSEventStreamCreate(
+        kCFAllocatorDefault, fsevents_answered, &context, watched, kFSEventStreamEventIdSinceNow, FSEVENTS_LATENCY,
+        kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot);
     CFRelease(watched);
     if (s_watch.stream == NULL)
     {

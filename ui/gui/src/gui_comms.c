@@ -38,7 +38,7 @@ static int comms_head(const GuiPaneCfg *args)
     const unsigned int view = EMBED_CALL(comms_view, CommsPartCtx, .pane = args);
     const int under = (view == COMMS_VIEW_REQUESTS)   ? gui_requests_view.head(args)
                       : (view == COMMS_VIEW_CHANNELS) ? GUI_PANE_CHOICE
-                                                          : 0;
+                                                      : 0;
     return GUI_PANE_CHOICE + under;
 }
 
@@ -50,8 +50,8 @@ EMBED_INLINE Rect comms_choice_rect(const CommsPartCtx *args)
     // the views are four, far inside an int
     const int place = (int)args->which;
     return (Rect){rect.x + (place * quarter), rect.y,
-                     (args->which + 1u == COMMS_VIEWS) ? rect.width - (place * quarter) : quarter,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE)};
+                  (args->which + 1u == COMMS_VIEWS) ? rect.width - (place * quarter) : quarter,
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE)};
 }
 
 // the head under the choices' row, where the view displayed positions its own
@@ -68,7 +68,7 @@ EMBED_INLINE Rect comms_again_rect(const CommsPartCtx *args)
     const Rect under = EMBED_CALL(comms_under_rect, CommsPartCtx, .pane = args->pane);
     const int again = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_COMMS_AGAIN);
     return (Rect){under.x + under.width - again, under.y, again,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE)};
 }
 
 // the pane as the view displayed reads it: its head under the choices, and the action the pointer is on as its own
@@ -117,8 +117,7 @@ static void comms_head_draw(const GuiPaneCfg *args)
                                                            .x = GUI_PANE_PAD_LEFT)),
                      .text = summary, .length = length, .color = args->palette->text_2,
                      .clip = (Rect){under.x, again.y, again.x - under.x, again.height});
-    const char *const read_again =
-        EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_READ, .length_out = &length);
+    const char *const read_again = EMBED_CALL(comms_pane.label, CommsPaneCfg, .at = COMMS_READ, .length_out = &length);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = again, .text = read_again,
                .length = length, .pointed = action == COMMS_READ);
 }
@@ -151,7 +150,7 @@ static unsigned int comms_head_hit(const GuiPaneCfg *args)
 
 // the catalog's ID of the command that each view's tab runs, in the order of the views
 static const char *const s_comms_view_commands[COMMS_VIEWS] = {"comms-channels", "comms-requests", "network",
-                                                                   "report-issue"};
+                                                               "report-issue"};
 
 // An action taken: a tab chooses its view, or the layer lists again. Each runs its command through the window,
 // which runs every command. Else the Requests view takes its own action
@@ -174,8 +173,7 @@ static void comms_action(const GuiPaneCfg *args)
         }
         return;
     }
-    if ((args->which > COMMS_FORWARD) &&
-        (EMBED_CALL(comms_view, CommsPartCtx, .pane = args) == COMMS_VIEW_REQUESTS))
+    if ((args->which > COMMS_FORWARD) && (EMBED_CALL(comms_view, CommsPartCtx, .pane = args) == COMMS_VIEW_REQUESTS))
     {
         GuiPaneCfg forwarded = *args;
         forwarded.which = args->which - COMMS_FORWARD;
@@ -226,9 +224,9 @@ static void comms_row_draw(const GuiPaneCfg *args)
                    .color = dot_color, .inside = dot_color);
         x += dot + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_COMMS_DOT_GAP);
     }
-    const float after_name = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
-                                        .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)x, .text = row.name,
-                                        .length = row.name_length, .color = name_color);
+    const float after_name =
+        EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD, .size = GUI_PANE_ROW_SIZE,
+                   .x_f32 = (float)x, .text = row.name, .length = row.name_length, .color = name_color);
     const float after_status = EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args,
                                           .face = (row.type == COMMS_ROW_MESSAGE) ? FACE_CODE : FACE_HEAD,
                                           .size = GUI_PANE_ROW_SIZE, .x_f32 = after_name + (float)gap,

@@ -56,8 +56,8 @@ int cli_pg_cancel_send(const CliPgCfg *args)
     Socket socket;
     if (!EMBED_CALL(net_address.reach, NetAddressCfg, .address = address,
                     .purpose = command_line_message("pg-cancel.cancel-query"), .err_msg = args->err_msg) ||
-        !EMBED_CALL(err_msg_internal.socket_connect, ErrMsgCtx, .sock_out = &socket,
-                    .host = args->cancel_read->host, .port = args->cancel_read->port, .err_msg = args->err_msg))
+        !EMBED_CALL(err_msg_internal.socket_connect, ErrMsgCtx, .sock_out = &socket, .host = args->cancel_read->host,
+                    .port = args->cancel_read->port, .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -74,8 +74,7 @@ int cli_pg_cancel_send(const CliPgCfg *args)
     }
     memor.cpy(
         &(MemoriaCfg){.dst = request + 12u, .src = args->cancel_read->secret, .bytes = args->cancel_read->secret_size});
-    if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &socket, .bytes = request,
-                    .size = length))
+    if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &socket, .bytes = request, .size = length))
     {
         EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &socket);
         mmgr_line_put(args->err_msg, command_line_message("pg-cancel.cannot-send-cancel-request"));

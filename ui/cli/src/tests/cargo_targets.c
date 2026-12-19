@@ -58,8 +58,8 @@ EMBED_INLINE void found_toml_value(const CargoTargetsCtx *args)
         value += 1;
         length -= 1ULL;
     }
-    while ((length > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                   .src = " \t\r", .cap = POOL_BYTES, .byte = value[length - 1ULL]}) != NULL))
+    while ((length > 0ULL) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r", .cap = POOL_BYTES, .byte = value[length - 1ULL]}) != NULL))
     {
         length -= 1ULL;
     }
@@ -118,8 +118,8 @@ int cli_cargo_line(const CliCargoTestsTextCtx *args)
     unsigned long long start = *at;
     unsigned long long end = bounds.stop;
     *at = bounds.next;
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\r\f\v", .cap = POOL_BYTES, .byte = args->text[start]}) != NULL))
+    while ((start < end) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\f\v", .cap = POOL_BYTES, .byte = args->text[start]}) != NULL))
     {
         start += 1ULL;
     }
@@ -212,14 +212,12 @@ EMBED_INLINE void found_first(const CargoTargetsCtx *args)
     {
         CliCargoFirst *const first = &s_targets.firsts[s_targets.count];
         first->type = type;
-        memor.cpy(
-            &(MemoriaCfg){.dst = first->name,
-                          .src = args->name,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
-        memor.cpy(
-            &(MemoriaCfg){.dst = first->path,
-                          .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = first->name,
+                                .src = args->name,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = first->path,
+                                .src = args->path,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         s_targets.count += 1u;
     }
 }
@@ -267,10 +265,9 @@ static void found_entry(const EachNameIsFolderCfg *args)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_targets.folder, .relative = inside, .joined = main_file);
     if (args->is_folder && EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = main_file))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = entry->name,
-                          .src = args->name,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = entry->name,
+                                .src = args->name,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
         memor.cpy(&(MemoriaCfg){.dst = entry->path,
                                 .src = inside,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = inside, .cap = POOL_BYTES}) + 1u});
@@ -282,8 +279,7 @@ static int found_entry_order(const void *left, const void *right)
 {
     const CliCargoFirst *const one = (const CliCargoFirst *)left;
     const CliCargoFirst *const other = (const CliCargoFirst *)right;
-    const int named =
-        EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = one->name, .other_pointer = other->name);
+    const int named = EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = one->name, .other_pointer = other->name);
     return (named != 0)
                ? named
                : EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = one->path, .other_pointer = other->path);
@@ -324,10 +320,10 @@ EMBED_INLINE void found_clean(const CargoTargetsCtx *args)
     {
         start += 2u;
     }
-    memor.move_down(&(MemoriaCfg){
-        .dst = args->path_out,
-        .src = args->path_out + start,
-        .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path_out + start, .cap = POOL_BYTES}) + 1u});
+    memor.move_down(
+        &(MemoriaCfg){.dst = args->path_out,
+                      .src = args->path_out + start,
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path_out + start, .cap = POOL_BYTES}) + 1u});
 }
 
 // a table's header line, the `length` bytes at `text`: its name trimmed into `out`, sized for `capacity`; whether it
@@ -339,8 +335,8 @@ EMBED_INLINE int found_header(const CargoTargetsCtx *args)
     const int doubled = (length >= 2ULL) && (line[0] == '[') && (line[1] == '[');
     const unsigned long long open = doubled ? 2ULL : 1ULL;
     const char *const closed =
-        doubled ? cellul.find(&(CatenaFinitaCfg){
-                      .src = line + open, .cap = POOL_BYTES, .other = "]]", .other_cap = POOL_BYTES})
+        doubled ? cellul.find(
+                      &(CatenaFinitaCfg){.src = line + open, .cap = POOL_BYTES, .other = "]]", .other_cap = POOL_BYTES})
                 : memor.chr(&(MemoriaCfg){.src = line + open, .val = ']', .bytes = length - open});
     const unsigned long long end =
         ((closed != NULL) && (closed < line + length)) ? (unsigned long long)(closed - line) : length;

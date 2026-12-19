@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_registry.c: only Windows has a registry. Here the PATH stays as impero found it at the start. A folder for
 // the reader's PATH goes into their shell's profile instead
-#include "../../system_calls/system_calls.h"
 #include "../../messages/messages.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
 int command_line_registry_machine_path(const OutCtx *args)
@@ -24,10 +24,10 @@ int command_line_registry_user_value(const OutCapacityCtx *args)
 int command_line_registry_set_user_value(const ErrMsgNameCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = "registry.windows-only",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"name"},
-                                     .values = &args->name,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"name"},
+                                           .values = &args->name,
+                                           .count = 1u});
     return 0;
 }
 

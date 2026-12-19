@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_files.c: the command line's file sizes, moves and writes, and the wall clock on Linux and macOS
-#include "../../system_calls/system_calls.h"
 #include "../../messages/messages.h"
-#include "platform_posix.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "platform_posix.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"
@@ -97,10 +97,10 @@ void command_line_system_reason(const ErrorCtx *args)
     }
     const unsigned long long code = args->error;
     command_line_message_put(&(MessageCfg){.id = "system.error-code",
-                                     .out = args->err_msg,
-                                     .number_names = (const char *const[]){"code"},
-                                     .numbers = &code,
-                                     .number_count = 1u});
+                                           .out = args->err_msg,
+                                           .number_names = (const char *const[]){"code"},
+                                           .numbers = &code,
+                                           .number_count = 1u});
 }
 
 int files_read_at(const PathFromCtx *args)
@@ -127,10 +127,10 @@ int platform_resource_add(const PathErrMsgCtx *args)
 {
     const char *const named_path = args->path;
     command_line_message_put(&(MessageCfg){.id = "files.resource-windows-only",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = &named_path,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = &named_path,
+                                           .count = 1u});
     return 0;
 }
 

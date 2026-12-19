@@ -108,10 +108,8 @@ EMBED_INLINE unsigned int run_place(const JobRunsCtx *args)
     for (unsigned int at = store->runs; at > 0u; at -= 1u)
     {
         unsigned long long number = 0ULL;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = store->run[at - 1u],
-                                                                     .offset = offsetof(JobRunsRun, run),
-                                                                     .dst = &number,
-                                                                     .bytes = sizeof(number)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = store->run[at - 1u], .offset = offsetof(JobRunsRun, run), .dst = &number, .bytes = sizeof(number)});
         if (number == args->run)
         {
             return at - 1u;
@@ -170,8 +168,8 @@ EMBED_INLINE void run_released(const JobRunsCtx *args)
 {
     JobRunsStore *const store = &g_job_runs_store;
     JobRunsRun run;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = g_job_runs_store.run[args->at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = g_job_runs_store.run[args->at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
     store->displayed = (store->displayed == run.run) ? 0ULL : store->displayed;
     EMBED_CALL(run_cells_released, JobRunsCtx, .copy = &run);
     (void)g_platform_guard->movable_buf_release(store->run[args->at], g_job_runs_owner);
@@ -195,10 +193,8 @@ EMBED_INLINE void start_read(const JobRunsCtx *args)
         int live = 1;
         while ((oldest < store->runs) && live)
         {
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = store->run[oldest],
-                                                                         .offset = offsetof(JobRunsRun, live),
-                                                                         .dst = &live,
-                                                                         .bytes = sizeof(live)});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = store->run[oldest], .offset = offsetof(JobRunsRun, live), .dst = &live, .bytes = sizeof(live)});
             oldest += live ? 1u : 0u;
         }
         if (oldest == store->runs)
@@ -254,12 +250,11 @@ EMBED_INLINE void start_read(const JobRunsCtx *args)
                                        .capacity = (unsigned long long)LINES_MAX * sizeof(JobRunsLine),
                                        .segment_count = LINES_MAX,
                                        .segment_bytes = sizeof(JobRunsLine)});
-    (void)anularis.init(
-        &(AnularisCfg){.ring = &rings->span,
-                       .buf = (embed_u8 *)(void *)rings->span_bytes,
-                       .capacity = (unsigned long long)JOB_RUNS_SPANS_MAX * sizeof(TerminalXtermSpan),
-                       .segment_count = JOB_RUNS_SPANS_MAX,
-                       .segment_bytes = sizeof(TerminalXtermSpan)});
+    (void)anularis.init(&(AnularisCfg){.ring = &rings->span,
+                                       .buf = (embed_u8 *)(void *)rings->span_bytes,
+                                       .capacity = (unsigned long long)JOB_RUNS_SPANS_MAX * sizeof(TerminalXtermSpan),
+                                       .segment_count = JOB_RUNS_SPANS_MAX,
+                                       .segment_bytes = sizeof(TerminalXtermSpan)});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = run.job_id, .offset = 0ULL, .src = id, .bytes = length + 1ULL});
     run.job = (store->catalog != NULL)
@@ -299,8 +294,8 @@ EMBED_INLINE void oldest_released(const JobRunsCtx *args)
 EMBED_INLINE void line_read(const JobRunsCtx *args)
 {
     JobRunsRun run;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = g_job_runs_store.run[args->at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = g_job_runs_store.run[args->at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
     JobRunsRings *const rings = run.rings;
     const unsigned long long size =
         (args->report->length < JOB_RUNS_LINE_MAX) ? args->report->length : JOB_RUNS_LINE_MAX;
@@ -337,8 +332,7 @@ EMBED_INLINE void line_read(const JobRunsCtx *args)
     size_t segment = 0u;
     (void)anularis.seg_next(&(AnularisCfg){.ring = &rings->line, .out_index = &segment});
     // the span's segment is inside the spans ring's count, an unsigned int
-    const JobRunsLine line = {start, (unsigned int)plain_size, args->report->stream, (unsigned int)span_first,
-                                 count};
+    const JobRunsLine line = {start, (unsigned int)plain_size, args->report->stream, (unsigned int)span_first, count};
     memor.cpy(&(MemoriaCfg){.dst = anularis.seg_at(&(AnularisCfg){.ring = &rings->line, .index = segment}),
                             .src = &line,
                             .bytes = sizeof(line)});
@@ -364,8 +358,8 @@ EMBED_INLINE void runs_retained(const JobRunsCtx *args)
     for (unsigned int at = 0u; at < store->runs; at += 1u)
     {
         JobRunsRun one;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = g_job_runs_store.run[at], .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = g_job_runs_store.run[at], .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
         const unsigned long long other_length =
             (one.job_id_length < PATH_MAX_LEN) ? one.job_id_length : PATH_MAX_LEN - 1ULL;
         (void)g_platform_guard->movable_buf_read(
@@ -378,8 +372,8 @@ EMBED_INLINE void runs_retained(const JobRunsCtx *args)
     for (unsigned int at = 0u; (ended > JOB_RUNS_RETAINED) && (at < store->runs);)
     {
         JobRunsRun one;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = g_job_runs_store.run[at], .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = g_job_runs_store.run[at], .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
         const unsigned long long other_length =
             (one.job_id_length < PATH_MAX_LEN) ? one.job_id_length : PATH_MAX_LEN - 1ULL;
         (void)g_platform_guard->movable_buf_read(
@@ -400,8 +394,8 @@ EMBED_INLINE void runs_retained(const JobRunsCtx *args)
 EMBED_INLINE void end_read(const JobRunsCtx *args)
 {
     JobRunsRun run;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-        .cell = g_job_runs_store.run[args->at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = g_job_runs_store.run[args->at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
     run.live = 0;
     run.stopped = args->report->stopped;
     run.has_code = args->report->has_code;
@@ -421,8 +415,8 @@ void job_runs_begin(const JobRunsWokenCfg *args)
     // again on each refresh
     if (g_job_runs_store.own.job == NULL)
     {
-        EMBED_CALL(catalog_cells.take, CatalogCellsCfg, .catalog = &g_job_runs_store.own,
-                   .cells = g_job_runs_owner, .jobs_max = LINE_JOBS);
+        EMBED_CALL(catalog_cells.take, CatalogCellsCfg, .catalog = &g_job_runs_store.own, .cells = g_job_runs_owner,
+                   .jobs_max = LINE_JOBS);
     }
 }
 
@@ -438,10 +432,9 @@ static void job_runs_emit(const EachEventCfg *args)
     EMBED_CALL(job_runs_report.store, JobRunsReportCfg,
                .type = (event->type == RUN_EVENT_START)  ? JOB_RUNS_STARTED
                        : (event->type == RUN_EVENT_LINE) ? JOB_RUNS_LINE
-                                                             : JOB_RUNS_ENDED,
+                                                         : JOB_RUNS_ENDED,
                .run = event->run, .job = event->job,
-               .stream =
-                   stderr_stream ? JOB_RUN_STDERR : (command_stream ? JOB_RUN_COMMAND : JOB_RUN_STDOUT),
+               .stream = stderr_stream ? JOB_RUN_STDERR : (command_stream ? JOB_RUN_COMMAND : JOB_RUN_STDOUT),
                .text = event->text, .has_code = event->has_code, .code = event->code, .stopped = event->stopped);
 }
 
@@ -451,7 +444,7 @@ void job_runs_reported(const JobRunsReportCfg *args)
 {
     const char *const text = (args->type == JOB_RUNS_STARTED) ? args->job
                              : (args->type == JOB_RUNS_LINE)  ? args->text
-                                                                  : NULL;
+                                                              : NULL;
     const unsigned long long length =
         (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = LINES_TEXT}) : 0ULL;
     const JobRunsReport report = {args->type, args->stream,   args->run,    length,
@@ -592,8 +585,7 @@ void job_runs_read(const JobRunsRootCfg *args)
         JobRunsGroup one;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = g_job_runs_store.group[old], .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
-        const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = one.name, .cap = NAME_MAX_LEN - 1ULL});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one.name, .cap = NAME_MAX_LEN - 1ULL});
         memor.cpy(&(MemoriaCfg){.dst = was[old].name, .src = one.name, .bytes = length});
         was[old].name[length] = '\0';
         was[old].open = one.open;
@@ -637,8 +629,7 @@ void job_runs_read(const JobRunsRootCfg *args)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = g_job_runs_store.group[group], .offset = 0ULL, .dst = &one, .bytes = sizeof(one)});
-            if (cellul.eq(
-                    &(CatenaFinitaCfg){.src = one.name, .other = catalog->job[job].group, .cap = NAME_MAX_LEN}))
+            if (cellul.eq(&(CatenaFinitaCfg){.src = one.name, .other = catalog->job[job].group, .cap = NAME_MAX_LEN}))
             {
                 break;
             }
@@ -688,17 +679,16 @@ void job_runs_read(const JobRunsRootCfg *args)
     for (unsigned int at = 0u; at < store->runs; at += 1u)
     {
         JobRunsRun run;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = g_job_runs_store.run[at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = g_job_runs_store.run[at], .offset = 0ULL, .dst = &run, .bytes = sizeof(run)});
         char id[PATH_MAX_LEN];
         const unsigned long long id_length =
             (run.job_id_length < PATH_MAX_LEN) ? run.job_id_length : PATH_MAX_LEN - 1ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = run.job_id, .offset = 0ULL, .dst = id, .bytes = id_length});
         id[id_length] = '\0';
-        run.job = (catalog != NULL)
-                      ? EMBED_CALL(catalog_id.find, CatalogIdCfg, .catalog_read = catalog, .id = id)
-                      : CATALOG_NONE;
+        run.job = (catalog != NULL) ? EMBED_CALL(catalog_id.find, CatalogIdCfg, .catalog_read = catalog, .id = id)
+                                    : CATALOG_NONE;
         (void)EMBED_CALL(job_runs_cells.run_write, JobRunsCellCfg, .at = at, .run = &run);
     }
     EMBED_CALL(job_runs_internal.filter_apply, RunnerJobRunsCtx, .values = NULL);
@@ -713,8 +703,8 @@ int job_runs_start(const JobRunsRunCfg *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long run = 0ULL;
     Values *const values = (store->chosen != CATALOG_NONE)
-                                  ? g_platform_guard->temporary_buf_alloc(sizeof(Values), g_job_runs_owner)
-                                  : NULL;
+                               ? g_platform_guard->temporary_buf_alloc(sizeof(Values), g_job_runs_owner)
+                               : NULL;
     if (values != NULL)
     {
         EMBED_CALL(job_runs_internal.values_fill, RunnerJobRunsCtx, .values = values);

@@ -3,9 +3,9 @@
 // settings_layers.c: the settings in force from the reader's chain and the tree's. Each part of a file goes over the
 // parts before it, and the call reads each `${name}`. It reports every problem once
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/machine/settings_internal.h"
 #include "../../../../includes/machine/state.h"
+#include "../../../../includes/messages/messages.h"
 
 // A setting as every part sets it, the last located: its key, and the chain and the node of its value
 typedef struct
@@ -93,10 +93,9 @@ void settings_problem(const SettingsLayersProblemCtx *args)
     }
     if (args->layers->problems < (SETTINGS_PROBLEMS * 2u))
     {
-        args->layers->problem[args->layers->problems] =
-            EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = args->layers,
-                       .text = args->problem,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->problem, .cap = POOL_BYTES}));
+        args->layers->problem[args->layers->problems] = EMBED_CALL(
+            settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = args->layers,
+            .text = args->problem, .length = cellul.len(&(CatenaFinitaCfg){.src = args->problem, .cap = POOL_BYTES}));
         args->layers->problems += 1u;
     }
 }
@@ -197,8 +196,8 @@ EMBED_INLINE void cli_value_write(const SettingsLayersCtx *args)
                    .node = args->value, .length_pointer = &length);
     if (text != NULL)
     {
-        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length,
-                   .look = cli_look, .context = args->names, .out_verba_linea_pointer = args->out);
+        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = cli_look,
+                   .context = args->names, .out_verba_linea_pointer = args->out);
         return;
     }
     cli_json_expand(args);
@@ -217,8 +216,8 @@ static void cli_json_expand(const SettingsLayersCtx *args)
         const char *const text =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->chain->json,
                        .node = args->value, .length_pointer = &length);
-        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length,
-                   .look = cli_look, .context = args->names, .out_verba_linea_pointer = &line);
+        EMBED_CALL(settings_text_internal.expand, SettingsTextCtx, .text = text, .length = length, .look = cli_look,
+                   .context = args->names, .out_verba_linea_pointer = &line);
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = capacity,
                    .length = mmgr_line_ok(&line) ? line.at : 0ULL);
         return;
@@ -257,10 +256,10 @@ EMBED_INLINE void cli_missing_report(const SettingsLayersCtx *args)
         VerbaLinea line = {problem, sizeof(problem), 0ULL};
         command_line_message_put(
             &(MessageCfg){.id = "settings-layers.variable-undefined",
-                             .out = &line,
-                             .names = (const char *const[]){"file", "key", "variable"},
-                             .values = (const char *const[]){args->file, args->key, args->names->missing[at]},
-                             .count = 3u});
+                          .out = &line,
+                          .names = (const char *const[]){"file", "key", "variable"},
+                          .values = (const char *const[]){args->file, args->key, args->names->missing[at]},
+                          .count = 3u});
         mmgr_line_finish(&line);
         EMBED_CALL(settings_layers_problem_internal.problem, SettingsLayersProblemCtx, .layers = layers,
                    .problem = problem);
@@ -278,19 +277,19 @@ EMBED_INLINE void cli_text_set(const SettingsLayersCtx *args)
     unsigned int text = args->text;
     for (unsigned int at = 0u; at < *count; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){
-                .src = layers->text + args->texts[at].key, .other = args->key, .cap = POOL_BYTES}))
+        if (cellul.eq(
+                &(CatenaFinitaCfg){.src = layers->text + args->texts[at].key, .other = args->key, .cap = POOL_BYTES}))
         {
             return;
         }
     }
     if (*count < LAYERS_KEYS)
     {
-        args->texts[*count] = (LayerText){
-            EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
-                       .text = args->key,
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES})),
-            text};
+        args->texts[*count] =
+            (LayerText){EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
+                                   .text = args->key,
+                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES})),
+                        text};
         *count += 1u;
     }
 }
@@ -356,8 +355,8 @@ EMBED_INLINE void cli_layers_begun(const SettingsLayersCtx *args)
 {
     Layers *const layers = args->layers;
     memor.set(&(MemoriaCfg){.dst = layers, .val = 0, .bytes = sizeof(*layers)});
-    (void)EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
-                     .text = "", .length = 0ULL);
+    (void)EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers, .text = "",
+                     .length = 0ULL);
     layers->system = settings_system();
     if (args->reader->files != 0u)
     {
@@ -404,11 +403,10 @@ EMBED_INLINE void cli_value_ranked(const SettingsLayersCtx *args)
     // a value of the reader's own that names another is over the files it takes
     char raw[LAYER_VALUE];
     VerbaLinea back = {raw, sizeof(raw), 0ULL};
-    EMBED_CALL(state_json.read_back, StateJsonCfg, .json = &part->chain->json, .value = args->value,
-               .out = &back);
+    EMBED_CALL(state_json.read_back, StateJsonCfg, .json = &part->chain->json, .value = args->value, .out = &back);
     mmgr_line_finish(&back);
-    const int named = cellul.find(&(CatenaFinitaCfg){
-                          .src = raw, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) != NULL;
+    const int named =
+        cellul.find(&(CatenaFinitaCfg){.src = raw, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES}) != NULL;
     if ((part->rank == RANK_OVER) || ((part->rank == RANK_OWN) && named))
     {
         EMBED_CALL(cli_text_set, SettingsLayersCtx, .names = args->names, .lists = args->lists, .layers = layers,
@@ -467,10 +465,10 @@ EMBED_INLINE void cli_type_member_read(const SettingsLayersCtx *args)
         char problem[PATH_MAX_LEN * 2u];
         VerbaLinea line = {problem, sizeof(problem), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "settings-layers.theme-per-language",
-                                         .out = &line,
-                                         .names = (const char *const[]){"file", "part", "key"},
-                                         .values = (const char *const[]){file, set->key, key},
-                                         .count = 3u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"file", "part", "key"},
+                                               .values = (const char *const[]){file, set->key, key},
+                                               .count = 3u});
         mmgr_line_finish(&line);
         EMBED_CALL(settings_layers_problem_internal.problem, SettingsLayersProblemCtx, .layers = layers,
                    .problem = problem);
@@ -487,16 +485,16 @@ EMBED_INLINE void cli_type_member_read(const SettingsLayersCtx *args)
         known = (cellul.eq(&(CatenaFinitaCfg){.src = layers->text + layers->type[each].type,
                                               .other = layers->text + type_text,
                                               .cap = POOL_BYTES})) &&
-                (cellul.eq(&(CatenaFinitaCfg){
-                    .src = layers->text + layers->type[each].key, .other = key, .cap = POOL_BYTES}));
+                (cellul.eq(
+                    &(CatenaFinitaCfg){.src = layers->text + layers->type[each].key, .other = key, .cap = POOL_BYTES}));
     }
     if (!known && (layers->types < LAYERS_KEYS))
     {
-        layers->type[layers->types] = (TypeText){
-            type_text,
-            EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
-                       .text = key, .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES})),
-            text};
+        layers->type[layers->types] =
+            (TypeText){type_text,
+                       EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = layers,
+                                  .text = key, .length = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES})),
+                       text};
         layers->types += 1u;
     }
     char from[NAME_MAX_LEN * 2u];
@@ -567,7 +565,7 @@ void settings_layers(const SettingsRootCfg *args)
     names->value_text = cell + parts_bytes + values_bytes + types_bytes + raws_bytes;
     names->depth_text = names->value_text + LAYER_VALUE;
     const MachineSettingsPartsCtx filled = {lists->parts, lists->values, lists->types, files * LAYER_FILE_PARTS,
-                                        members,      members};
+                                            members,      members};
     unsigned int parts = 0u;
     unsigned int values = 0u;
     unsigned int types = 0u;
@@ -581,8 +579,8 @@ void settings_layers(const SettingsRootCfg *args)
         if (args->layers->files < (SETTINGS_DEEPEST * 2u)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             args->layers->file[args->layers->files] =
-                EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx,
-                           .layers = args->layers, .text = chain->file[file],
+                EMBED_CALL(settings_text_length_internal.text_store, SettingsTextLengthCtx, .layers = args->layers,
+                           .text = chain->file[file],
                            .length = cellul.len(&(CatenaFinitaCfg){.src = chain->file[file], .cap = POOL_BYTES}));
             args->layers->files += 1u;
         }

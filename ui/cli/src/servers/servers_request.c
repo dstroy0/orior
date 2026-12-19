@@ -11,12 +11,12 @@
 // The editor asks the tree alone about a file that its server gets as slices. Its definition, references and renames
 // are the tree's (code/cli_references.c). Its completions are the names that the tree has in effect at the place
 // (symbols_complete.c). What the tree does not answer is none.
-#include "../builds/builds.h"
-#include "../code/schema.h"
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../builds/builds.h"
+#include "../code/schema.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -60,9 +60,9 @@ EMBED_INLINE unsigned int request_read(const ServersRequestCtx *args)
     int *requested = args->requested;
     VerbaLinea *err_msg = args->err_msg;
     LspAnswer answer;
-    *requested = EMBED_CALL(servers_path_internal.request_at, ServersPathCtx, .server = server, .method = method,
-                            .path = path, .line = line, .col = col, .added = added, .wait = wait, .answer = &answer,
-                            .err_msg = err_msg);
+    *requested =
+        EMBED_CALL(servers_path_internal.request_at, ServersPathCtx, .server = server, .method = method, .path = path,
+                   .line = line, .col = col, .added = added, .wait = wait, .answer = &answer, .err_msg = err_msg);
     EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = server);
     return *requested ? EMBED_CALL(servers_read_state_answer_internal.answer_read, ServersReadStateAnswerCtx,
                                    .read_state = read_state, .answer = &answer)
@@ -75,14 +75,12 @@ int servers_hover(const ServersPathOutCfg *args)
     ServersReadState quick_record;
     memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = sizeof(quick_record)});
     ServersReadState *const quick = &quick_record;
-    Lsp *const server =
-        EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = args->path);
+    Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = args->path);
     if (server == NULL)
     {
         return 1;
     }
-    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
-               .read_state = quick);
+    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx, .read_state = quick);
     int requested = 0;
     const unsigned int root = EMBED_CALL(request_read, ServersRequestCtx, .server = server, .read_state = quick,
                                          .method = "textDocument/hover", .path = args->path, .line = args->line,
@@ -95,14 +93,14 @@ int servers_hover(const ServersPathOutCfg *args)
         char *const displayed = g_platform_guard->temporary_buf_alloc(capacity, g_servers_owner);
         VerbaLinea markdown = mmgr_line_over(displayed, capacity);
         EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = &quick->json,
-                   .contents = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = &quick->json, .object = root, .name = "contents"),
+                   .contents = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &quick->json,
+                                          .object = root, .name = "contents"),
                    .out = &markdown);
         const unsigned long long size = mmgr_line_ok(&markdown) ? markdown.at : 0ULL;
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = (size > 0ULL) ? displayed : "",
-                   .size = size, .from_u64s = &from, .to_u64s = &to);
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = (size > 0ULL) ? displayed : "", .size = size,
+                   .from_u64s = &from, .to_u64s = &to);
         if (to > from)
         {
             mmgr_line_put_n(args->out, displayed, size);
@@ -175,8 +173,8 @@ static void request_tree_item(const DeclaredCfg *args)
     const char *named = "word";
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
-        named = cellul.eq(&(CatenaFinitaCfg){.src = type, .other = s_types[at], .cap = POOL_BYTES}) ? s_types[at]
-                                                                                                        : named;
+        named =
+            cellul.eq(&(CatenaFinitaCfg){.src = type, .other = s_types[at], .cap = POOL_BYTES}) ? s_types[at] : named;
     }
     (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = items_found, .label = args->name,
                      .label_size = args->length, .type = named, .detail = "", .detail_size = 0ULL, .insert = args->name,
@@ -220,8 +218,7 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
     memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = sizeof(quick_record)});
     ServersReadState *const quick = &quick_record;
     // the completions that the ask gathers, a cell of the temporary tier of this call
-    Completions *const items_found =
-        g_platform_guard->temporary_buf_alloc(sizeof(*items_found), g_servers_owner);
+    Completions *const items_found = g_platform_guard->temporary_buf_alloc(sizeof(*items_found), g_servers_owner);
     if (items_found == NULL)
     {
         return NULL;
@@ -229,8 +226,7 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
     const char *path = args->path;
     unsigned int line = args->line;
     unsigned int col = args->col;
-    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
-               .read_state = quick);
+    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx, .read_state = quick);
     EMBED_CALL(edits_items.completions_begin, EditsItemsCfg, .items = items_found);
     // the tree completes a file that its server gets as a slice
     if (EMBED_CALL(servers_path_lsp_internal.slice, ServersPathLspCtx, .path = path))
@@ -244,10 +240,9 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
         servers_tree_read(&servers_tree);
         const char *const root = servers_tree.checked_root;
         unsigned long long size = 0ULL;
-        char *const text = (root[0] != '\0')
-                               ? EMBED_CALL(servers_path_size_type_internal.text_alloc, ServersPathSizeTypeCtx,
-                                            .path = path, .size_pointer = &size)
-                               : NULL;
+        char *const text = (root[0] != '\0') ? EMBED_CALL(servers_path_size_type_internal.text_alloc,
+                                                          ServersPathSizeTypeCtx, .path = path, .size_pointer = &size)
+                                             : NULL;
         if ((text != NULL) && (EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = path) != 0u))
         {
             EMBED_CALL(cli_builds_path.build_complete, CliBuildsPathCfg, .root = root, .path = path, .text = text,
@@ -260,8 +255,7 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
         }
         g_platform_guard->buf_release(text, g_servers_owner);
     }
-    Lsp *const server =
-        EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = path);
+    Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = path);
     int requested = 1;
     if (server != NULL)
     {
@@ -276,11 +270,11 @@ ServerItems *servers_items_alloc(const ServersAskCfg *args)
             requested = 1;
         }
         const Json *const json = &quick->json;
-        const unsigned int items = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                              .json_read = json, .node = root, .type = CFG_JSON_ARRAY)
+        const unsigned int items = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                              .node = root, .type = CFG_JSON_ARRAY)
                                        ? root
-                                       : EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                    .json_read = json, .object = root, .name = "items");
+                                       : EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                    .object = root, .name = "items");
         for (unsigned int one = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                            .node = items, .type = CFG_JSON_ARRAY)
                                     ? json->node[items].first
@@ -307,22 +301,19 @@ int servers_signature_read(const ServersAskCfg *args)
     ServersReadState quick_record;
     memor.set(&(MemoriaCfg){.dst = &quick_record, .val = 0, .bytes = sizeof(quick_record)});
     ServersReadState *const quick = &quick_record;
-    Lsp *const server =
-        EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = args->path);
+    Lsp *const server = EMBED_CALL(servers_path_lsp_internal.owner_answering, ServersPathLspCtx, .path = args->path);
     if (server == NULL)
     {
         return 0;
     }
-    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
-               .read_state = quick);
+    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx, .read_state = quick);
     int requested = 0;
     const unsigned int root = EMBED_CALL(request_read, ServersRequestCtx, .server = server, .read_state = quick,
                                          .method = "textDocument/signatureHelp", .path = args->path, .line = args->line,
                                          .col = args->col, .added = NULL, .wait = SERVERS_REQUEST_TIMEOUT_MS,
                                          .requested = &requested, .err_msg = args->err_msg);
-    const int written =
-        requested && EMBED_CALL(servers_json_out_help_internal.signature_get, ServersJsonOutHelpCtx,
-                                .json = &quick->json, .help = root, .store = args->store);
+    const int written = requested && EMBED_CALL(servers_json_out_help_internal.signature_get, ServersJsonOutHelpCtx,
+                                                .json = &quick->json, .help = root, .store = args->store);
     g_platform_guard->buf_release(quick->json.node, mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&quick->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);

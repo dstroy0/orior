@@ -64,8 +64,8 @@ static const char *faces_path(const FacesCtx *args)
                 s_looked[code] = 1;
             }
         }
-        else if ((args->face == FACE_HEAD) || (args->face == FACE_HEAD_BOLD) ||
-                 (args->face == FACE_HEAD_ITALIC) || (args->face == FACE_HEAD_BOLD_ITALIC))
+        else if ((args->face == FACE_HEAD) || (args->face == FACE_HEAD_BOLD) || (args->face == FACE_HEAD_ITALIC) ||
+                 (args->face == FACE_HEAD_BOLD_ITALIC))
         {
             // the family's regular, bold, italic and bold italic files, in the order of its row
             static const unsigned int s_styled[4] = {FACE_HEAD, FACE_HEAD_BOLD, FACE_HEAD_ITALIC,

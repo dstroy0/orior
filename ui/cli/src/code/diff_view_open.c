@@ -10,13 +10,13 @@
 // aside where the option is on. It lays the changes that the diff passes into a cell of the read alone. It lays the
 // rows from them into a cell of the read alone, with the changes' first rows after them. Then it writes the lines and
 // the rows each once into a movable cell of the view
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
+#include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../editor/files.h"
 #include "../editor/history.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/messages/messages.h"
 #include "diff_view_internal.h"
 #include "git.h"
 
@@ -145,14 +145,14 @@ EMBED_INLINE void commit_by(const DiffViewCtx *args)
     const int by = EMBED_CALL(cli_git_root_id.new_by, CliGitRootIdCfg, .root = args->root, .id = args->id,
                               .name_verba_linea_pointer = &author_line, .subject = &subject_line) &&
                    mmgr_line_ok(&author_line) && (author_line.at != 0ULL);
-    command_line_message_put(&(MessageCfg){
-        .id = by ? "diff-view-open.commit-by" : "diff-view-open.commit",
-        .out = args->out,
-        .names = (const char *const[]){"commit", "author"},
-        .values = (const char *const[]){args->id, author},
-        .sizes = (const unsigned long long[]){(length < DIFF_VIEW_SHORT_ID) ? length : DIFF_VIEW_SHORT_ID,
-                                              by ? author_line.at : 0ULL},
-        .count = 2u});
+    command_line_message_put(
+        &(MessageCfg){.id = by ? "diff-view-open.commit-by" : "diff-view-open.commit",
+                      .out = args->out,
+                      .names = (const char *const[]){"commit", "author"},
+                      .values = (const char *const[]){args->id, author},
+                      .sizes = (const unsigned long long[]){(length < DIFF_VIEW_SHORT_ID) ? length : DIFF_VIEW_SHORT_ID,
+                                                            by ? author_line.at : 0ULL},
+                      .count = 2u});
 }
 
 // git run at `root` with the words of `request`, `count` of them, its words into `out`: 1, or 0 where git refuses
@@ -204,8 +204,7 @@ EMBED_INLINE void stamp_put(const DiffViewCtx *args)
 {
     Civil civil;
     // the milliseconds since 1970 of a snapshot are far inside what a long long counts in seconds
-    EMBED_CALL(clock_civil, ClockCivilCtx, .seconds = (long long)(args->source->at_ms / 1000ULL),
-               .civil_out = &civil);
+    EMBED_CALL(clock_civil, ClockCivilCtx, .seconds = (long long)(args->source->at_ms / 1000ULL), .civil_out = &civil);
     mmgr_line_decimal(args->out, civil.year, 4u);
     mmgr_line_ch(args->out, '-');
     mmgr_line_decimal(args->out, civil.month, 2u);
@@ -276,17 +275,17 @@ EMBED_INLINE void sentences_written(const DiffViewCtx *args)
     if (sides != NULL)
     {
         command_line_message_put(&(MessageCfg){.id = sides,
-                                         .out = out,
-                                         .names = (const char *const[]){"left", "right"},
-                                         .values = (const char *const[]){left, right},
-                                         .count = 2u});
+                                               .out = out,
+                                               .names = (const char *const[]){"left", "right"},
+                                               .values = (const char *const[]){left, right},
+                                               .count = 2u});
     }
     mmgr_line_ch(out, '\0');
     command_line_message_put(&(MessageCfg){.id = same,
-                                     .out = out,
-                                     .names = (const char *const[]){"left"},
-                                     .values = (const char *const[]){left},
-                                     .count = 1u});
+                                           .out = out,
+                                           .names = (const char *const[]){"left"},
+                                           .values = (const char *const[]){left},
+                                           .count = 1u});
     mmgr_line_ch(out, '\0');
 }
 
@@ -631,10 +630,10 @@ EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
     if (read && !fits)
     {
         command_line_message_put(&(MessageCfg){.id = "diff-view-open.not-enough-memory-two",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){g_cli_diff_view.path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){g_cli_diff_view.path},
+                                               .count = 1u});
     }
     g_cli_diff_view.left.lines = args->lines[0].lines;
     g_cli_diff_view.left.used = args->lines[0].used;
@@ -671,8 +670,8 @@ EMBED_INLINE int lines_loosened(const DiffViewCtx *args)
     const Lines *const from = args->lines_read;
     Lines *const to = args->lines;
     *to = (Lines){0};
-    unsigned char *const cell = g_platform_guard->temporary_buf_alloc(
-        (16ULL * from->lines) + (2ULL * from->used) + 8ULL, g_diff_view_owner);
+    unsigned char *const cell =
+        g_platform_guard->temporary_buf_alloc((16ULL * from->lines) + (2ULL * from->used) + 8ULL, g_diff_view_owner);
     *args->cell_out = cell;
     if (cell == NULL)
     {
@@ -859,9 +858,8 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
     const int displayed = editor_view_displayed();
     // the view displayed is among the views. The code copies its path out of the views table
     char displayed_path[PATH_MAX_LEN];
-    const int displayed_named =
-        (args->path == NULL) && (displayed >= 0) &&
-        view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
+    const int displayed_named = (args->path == NULL) && (displayed >= 0) &&
+                                view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     const char *const path = (args->path != NULL) ? args->path : (displayed_named ? displayed_path : NULL);
     if ((args->root == NULL) || (path == NULL) ||
         ((args->source == CLI_DIFF_VIEW_FILES) && (args->other_path == NULL)) ||
@@ -904,10 +902,10 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
         if (copied && (args->err_msg->at == 0ULL))
         {
             command_line_message_put(&(MessageCfg){.id = "diff-view-open.not-enough-memory-changes",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){g_cli_diff_view.path},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){g_cli_diff_view.path},
+                                                   .count = 1u});
         }
         EMBED_CALL(view_released, DiffViewCtx, .on = 0);
         return 0;

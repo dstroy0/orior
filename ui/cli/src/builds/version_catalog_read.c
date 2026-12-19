@@ -92,8 +92,7 @@ EMBED_INLINE void read_error(const VersionCatalogReadCtx *args)
 EMBED_INLINE void read_error_text(const VersionCatalogReadCtx *args)
 {
     EMBED_CALL(read_error, VersionCatalogReadCtx, .versions = args->versions, .from = args->from, .to = args->to,
-               .bytes = args->message,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->message, .cap = POOL_BYTES}));
+               .bytes = args->message, .size = cellul.len(&(CatenaFinitaCfg){.src = args->message, .cap = POOL_BYTES}));
 }
 
 // the byte of the first of `stops` from the reader's place, the text's end where there is none
@@ -101,8 +100,8 @@ EMBED_INLINE unsigned long long read_find(const VersionCatalogReadCtx *args)
 {
     for (unsigned long long at = args->read_read->at; at < args->read_read->size; at += 1u)
     {
-        if (cellul.chr(&(CatenaFinitaCfg){
-                .src = args->stops, .cap = POOL_BYTES, .byte = args->read_read->text[at]}) != NULL)
+        if (cellul.chr(&(CatenaFinitaCfg){.src = args->stops, .cap = POOL_BYTES, .byte = args->read_read->text[at]}) !=
+            NULL)
         {
             return at;
         }
@@ -124,8 +123,7 @@ EMBED_INLINE void read_blank(const VersionCatalogReadCtx *args)
                                                       .read_read = args->read, .stops = "\n");
             args->read->at = (end < args->read->size) ? end + 1u : end;
         }
-        else if ((character != CLI_VERSIONS_END) &&
-                 EMBED_CALL(text_table.white, TextCfg, .character = character))
+        else if ((character != CLI_VERSIONS_END) && EMBED_CALL(text_table.white, TextCfg, .character = character))
         {
             args->read->at += length;
         }
@@ -216,9 +214,8 @@ EMBED_INLINE int read_string(const VersionCatalogReadCtx *args)
 EMBED_INLINE int read_bare_character(const VersionCatalogReadCtx *args)
 {
     unsigned int character = args->character;
-    return (character != CLI_VERSIONS_END) &&
-           (EMBED_CALL(text_table.alphanumeric, TextCfg, .character = character) || (character == '_') ||
-            (character == '-'));
+    return (character != CLI_VERSIONS_END) && (EMBED_CALL(text_table.alphanumeric, TextCfg, .character = character) ||
+                                               (character == '_') || (character == '-'));
 }
 
 // a key, bare or quoted, its parts joined by dots, into `out`: 1, or 0 where none is there
@@ -423,8 +420,8 @@ static int read_value(const VersionCatalogReadCtx *args)
     args->read->at = end;
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->read->text + start,
-               .size = end - start, .from_u64s = &from, .to_u64s = &to);
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->read->text + start, .size = end - start,
+               .from_u64s = &from, .to_u64s = &to);
     args->field->shape = CLI_VERSIONS_BARE;
     args->field->text_at = EMBED_CALL(read_text_store, VersionCatalogReadCtx, .versions = args->versions,
                                       .bytes = args->read->text + start + from, .size = to - from);
@@ -451,11 +448,11 @@ static unsigned int read_field(const VersionCatalogReadCtx *args)
                                                   .read_read = args->read, .stops = "\n");
         VerbaLinea msg = {parsed->line + parsed->longest + 1u, parsed->longest + CLI_VERSIONS_MSG_MAX_LEN, 0ULL};
         command_line_message_put(&(MessageCfg){.id = "version-catalog-read.given-value",
-                                         .out = &msg,
-                                         .names = (const char *const[]){"line"},
-                                         .values = (const char *const[]){parsed->line},
-                                         .sizes = (const unsigned long long[]){(unsigned long long)(key.at)},
-                                         .count = 1u});
+                                               .out = &msg,
+                                               .names = (const char *const[]){"line"},
+                                               .values = (const char *const[]){parsed->line},
+                                               .sizes = (const unsigned long long[]){(unsigned long long)(key.at)},
+                                               .count = 1u});
         EMBED_CALL(read_error, VersionCatalogReadCtx, .versions = args->versions, .from = from,
                    .to = (end > to) ? end : to, .bytes = msg.out, .size = msg.at);
         return CLI_VERSIONS_NONE;
@@ -494,8 +491,8 @@ EMBED_INLINE void read_section(const VersionCatalogReadCtx *args)
     {
         unsigned long long name_from = 0ULL;
         unsigned long long name_to = 0ULL;
-        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->read->text + from,
-                   .size = end - from, .from_u64s = &name_from, .to_u64s = &name_to);
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = args->read->text + from, .size = end - from,
+                   .from_u64s = &name_from, .to_u64s = &name_to);
         if (parsed->sections < parsed->sections_capacity)
         {
             const unsigned int name =

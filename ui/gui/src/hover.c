@@ -3,8 +3,8 @@
 // hover.c: the hover panel, its box positioned under its word as the panels over the editor carry it
 #include "hover.h"
 
-#include "../../../includes/window/frame.h"
 #include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/window/frame.h"
 
 void gui_hover_init(const GuiHoverCfg *args)
 {
@@ -30,10 +30,9 @@ void gui_hover_draw(const GuiHoverRasterCfg *args)
     int pixel_width = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_HOVER_WIDTH, .scale = scale);
     pixel_width = (pixel_width > args->bounds.width) ? args->bounds.width : pixel_width;
     const int inner = pixel_width - (2 * pad_x);
-    const int measured =
-        EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .glyphs = args->glyphs,
-                   .palette = args->palette, .text = panel->text, .length = panel->length, .x = 0, .y = 0,
-                   .pixel_width = inner, .scale = scale, .clip = args->bounds);
+    const int measured = EMBED_CALL(panel_raster.markdown, PanelRasterCfg, .raster = NULL, .glyphs = args->glyphs,
+                                    .palette = args->palette, .text = panel->text, .length = panel->length, .x = 0,
+                                    .y = 0, .pixel_width = inner, .scale = scale, .clip = args->bounds);
     int pixel_height = measured + (2 * pad_y);
     const int max = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_HOVER_HEIGHT, .scale = scale);
     pixel_height = (pixel_height > max) ? max : pixel_height;

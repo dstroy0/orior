@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_hits.c: the lines of one file that contain a search's query. Also the first place on each line where it is, at
 // max CLI_HITS_MAX of them. Also the text of a found line as a hit keeps it
-#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/json_tree/json_tree.h"
-#include "../text/sift.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sift.h"
 #include "files_internal.h"
 
 // A line's characters as the call steps over them: the byte, the character's place, and the character before, read in
@@ -75,17 +75,16 @@ static void cli_hit_at(const EachAtCfg *args)
         return;
     }
     // Explicit cast reads the file's bytes as its text
-    hitting->line +=
-        EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = (const char *)(bytes + hitting->counted),
-                   .size = at - hitting->counted, .byte = '\n');
+    hitting->line += EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = (const char *)(bytes + hitting->counted),
+                                .size = at - hitting->counted, .byte = '\n');
     hitting->counted = at;
     if (hitting->line == hitting->last_line)
     {
         return;
     }
     unsigned long long start = at;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = (const char *)bytes,
-                       .at = start, .set = "\n");
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = (const char *)bytes, .at = start,
+                       .set = "\n");
     const unsigned long long end =
         EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)bytes, .at = at, .size = hitting->size)
             .stop;
@@ -96,8 +95,8 @@ static void cli_hit_at(const EachAtCfg *args)
         unsigned long long place = start;
         while (place < at)
         {
-            place += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes,
-                                .length = at, .at = place, .character = &last);
+            place += EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes, .length = at,
+                                .at = place, .character = &last);
             before += 1ULL;
         }
     }
@@ -228,8 +227,8 @@ void cli_files_hits_in(const CliFilesContextCtx *args)
     unsigned int found = 0u;
     while ((start < args->size) && (found < CLI_HITS_MAX))
     {
-        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg,
-                                              .text = (const char *)args->bytes_bytes, .at = start, .size = args->size);
+        const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)args->bytes_bytes,
+                                           .at = start, .size = args->size);
         const unsigned long long end = bounds.stop;
         unsigned long long length = end - start;
         length -= bounds.stop - bounds.cut;

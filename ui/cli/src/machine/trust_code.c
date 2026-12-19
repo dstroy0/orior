@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // trust_code.c: the files of a tree that run as code as its tools read it, kept a while. Also the words that git starts
 // with where a tree's hook is off
-#include "../../../../includes/pool/pool.h"
-#include "../editor/files.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "trust_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the configurations Prettier and ESLint run as code
 static const char *const s_prettier[6] = {".prettierrc.js",     ".prettierrc.cjs",     ".prettierrc.mjs",
@@ -170,11 +170,10 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
         const char *value_from = equals + 1;
         const char *value_to = to;
         EMBED_CALL(cli_trim, TrustCodeCtx, .from = &value_from, .to = &value_to);
-        value_from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = value_from,
-                                 .at = 0ULL, .size = (unsigned long long)(value_to - value_from), .set = "\"");
-        value_to =
-            value_from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = value_from,
-                                    .at = (unsigned long long)(value_to - value_from), .set = "\"");
+        value_from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = value_from, .at = 0ULL,
+                                 .size = (unsigned long long)(value_to - value_from), .set = "\"");
+        value_to = value_from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = value_from,
+                                           .at = (unsigned long long)(value_to - value_from), .set = "\"");
         if (!EMBED_CALL(cli_same_word, TrustCodeCtx, .text = name_from,
                         .length = (unsigned long long)(name_to - name_from), .word_text = "fsmonitor"))
         {
@@ -237,20 +236,20 @@ EMBED_INLINE int cli_proc_macro(const TrustCodeCtx *args)
         const unsigned long long stop =
             EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
                        .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .set = "\n");
-        for (unsigned long long piece = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                                   .text = at, .at = 0ULL, .size = stop, .set = " ");
+        for (unsigned long long piece = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at,
+                                                   .at = 0ULL, .size = stop, .set = " ");
              piece < stop;)
         {
-            const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                      .text = at, .at = piece, .size = stop, .set = " ");
+            const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = at,
+                                                      .at = piece, .size = stop, .set = " ");
             const unsigned long long fits = sizeof(name_buf) - 1u - count;
             const unsigned long long take = ((end - piece) < fits) ? (end - piece) : fits;
             memor.cpy(&(MemoriaCfg){.dst = name_buf + count, .src = at + piece, .bytes = (embed_word)take});
             // no more than fit in the name's capacity, which an unsigned int stores
             count += (unsigned int)take;
             longer = longer || (take < (end - piece));
-            piece = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = end,
-                               .size = stop, .set = " ");
+            piece = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = end, .size = stop,
+                               .set = " ");
         }
         at += stop;
         if ((at[0] == '\n') && (count > 0u) && (name_buf[count - 1u] == '\r') && !longer)
@@ -258,8 +257,7 @@ EMBED_INLINE int cli_proc_macro(const TrustCodeCtx *args)
             count -= 1u;
         }
         name_buf[count] = '\0';
-        if (!longer &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = name_buf, .other = "proc-macro=true", .cap = POOL_BYTES})))
+        if (!longer && (cellul.eq(&(CatenaFinitaCfg){.src = name_buf, .other = "proc-macro=true", .cap = POOL_BYTES})))
         {
             return 1;
         }
@@ -396,11 +394,10 @@ int cli_trust_own_code(const CliTrustTreeCodeCfg *args)
         unsigned int at = 0u;
         while ((place == CLI_TRUST_TREES) && (at < CLI_TRUST_TREES))
         {
-            place =
-                (s_found[at].has &&
-                 (cellul.eq(&(CatenaFinitaCfg){.src = s_found[at].tree, .other = args->tree, .cap = POOL_BYTES})))
-                    ? at
-                    : place;
+            place = (s_found[at].has &&
+                     (cellul.eq(&(CatenaFinitaCfg){.src = s_found[at].tree, .other = args->tree, .cap = POOL_BYTES})))
+                        ? at
+                        : place;
             at += 1u;
         }
     }

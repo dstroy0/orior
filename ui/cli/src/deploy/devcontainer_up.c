@@ -3,10 +3,10 @@
 // devcontainer_up.c: the words of each docker command a plan needs, docker run with them, and the tree's dev container
 // brought up
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/deploy/devcontainer.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/deploy/devcontainer.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // how a container is stays running, in place of the image's own command: a POSIX shell's line, ended at once by docker
 // stop
@@ -43,8 +43,7 @@ EMBED_INLINE void cli_words_join(const DevcontainerUpCtx *args)
     mmgr_line_put(&line, args->second);
     words->full = words->full || !mmgr_line_ok(&line);
     mmgr_line_finish(&line);
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-               .word_text = word_text);
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = word_text);
 }
 
 void deploy_plan_address(const DevcontainerPlanContainerCfg *args)
@@ -71,13 +70,11 @@ int deploy_plan_build_words(const DevcontainerPlanWordsCfg *args)
     mmgr_line_finish(&line);
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = "build");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = "-f");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words, .word_text = "-f");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
                                        .at = args->plan->dockerfile));
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = "-t");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words, .word_text = "-t");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = args->image);
     for (unsigned int at = 0u; (at + 1u) < args->plan->args.count; at += 2u)
@@ -86,11 +83,11 @@ int deploy_plan_build_words(const DevcontainerPlanWordsCfg *args)
                    .word_text = "--build-arg");
         char pair[CLI_STRING_JOINED];
         VerbaLinea joined = {pair, sizeof(pair), 0ULL};
-        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                          .plan = args->plan, .at = args->plan->args.at[at]));
+        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                          .at = args->plan->args.at[at]));
         mmgr_line_ch(&joined, '=');
-        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                          .plan = args->plan, .at = args->plan->args.at[at + 1u]));
+        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                          .at = args->plan->args.at[at + 1u]));
         args->words->full = args->words->full || !mmgr_line_ok(&joined);
         mmgr_line_finish(&joined);
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
@@ -101,8 +98,8 @@ int deploy_plan_build_words(const DevcontainerPlanWordsCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "--target");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                           .plan = args->plan, .at = args->plan->target));
+                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                           .at = args->plan->target));
     }
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
@@ -112,12 +109,11 @@ int deploy_plan_build_words(const DevcontainerPlanWordsCfg *args)
 
 void deploy_plan_run_words(const DevcontainerPlanWordsImageCfg *args)
 {
-    const char *const root = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                        .plan = args->plan, .at = args->plan->root);
+    const char *const root =
+        EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan, .at = args->plan->root);
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = "run");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = "-d");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words, .word_text = "-d");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = "--name");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
@@ -145,11 +141,11 @@ void deploy_plan_run_words(const DevcontainerPlanWordsImageCfg *args)
                    .word_text = "-e");
         char pair[CLI_STRING_JOINED];
         VerbaLinea joined = {pair, sizeof(pair), 0ULL};
-        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                          .plan = args->plan, .at = args->plan->env.at[at]));
+        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                          .at = args->plan->env.at[at]));
         mmgr_line_ch(&joined, '=');
-        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                          .plan = args->plan, .at = args->plan->env.at[at + 1u]));
+        mmgr_line_put(&joined, EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                          .at = args->plan->env.at[at + 1u]));
         args->words->full = args->words->full || !mmgr_line_ok(&joined);
         mmgr_line_finish(&joined);
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
@@ -160,22 +156,22 @@ void deploy_plan_run_words(const DevcontainerPlanWordsImageCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "--mount");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                           .plan = args->plan, .at = args->plan->mounts.at[at]));
+                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                           .at = args->plan->mounts.at[at]));
     }
     for (unsigned int at = 0u; at < args->plan->run_args.count; at += 1u)
     {
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                           .plan = args->plan, .at = args->plan->run_args.at[at]));
+                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                           .at = args->plan->run_args.at[at]));
     }
     if (args->plan->has_user)
     {
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "-u");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                           .plan = args->plan, .at = args->plan->user));
+                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                           .at = args->plan->user));
     }
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = "--entrypoint");
@@ -183,8 +179,7 @@ void deploy_plan_run_words(const DevcontainerPlanWordsImageCfg *args)
                .word_text = "/bin/sh");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = args->image_read);
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = "-c");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words, .word_text = "-c");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = CLI_CONTAINER_IDLE_SCRIPT);
 }
@@ -202,11 +197,10 @@ int deploy_plan_compose_words(const DevcontainerPlanWordsCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "-f");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                           .plan = args->plan, .at = args->plan->files.at[at]));
+                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                           .at = args->plan->files.at[at]));
     }
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = "-p");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words, .word_text = "-p");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
                                        .at = args->plan->name));
@@ -217,8 +211,7 @@ void deploy_plan_exec_words(const DevcontainerPlanCfg *args)
 {
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = "exec");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-               .word_text = "-w");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words, .word_text = "-w");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
                                        .at = args->plan->folder));
@@ -227,8 +220,8 @@ void deploy_plan_exec_words(const DevcontainerPlanCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                    .word_text = "-u");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                           .plan = args->plan, .at = args->plan->user));
+                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                           .at = args->plan->user));
     }
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
                .word_text = args->container);
@@ -242,8 +235,8 @@ void deploy_plan_exec_words(const DevcontainerPlanCfg *args)
     for (unsigned int at = 0u; at < args->command->count; at += 1u)
     {
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
-                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg,
-                                           .plan = args->plan, .at = args->plan->words.at[args->command->first + at]));
+                   .word_text = EMBED_CALL(devcontainer_plan_at.plan_text, DevcontainerPlanAtCfg, .plan = args->plan,
+                                           .at = args->plan->words.at[args->command->first + at]));
     }
 }
 
@@ -303,10 +296,10 @@ static int cli_docker(const DevcontainerUpCtx *args)
     (void)mmgr_line_finish(&code_line);
     command_line_message_put(
         &(MessageCfg){.id = (code < 0LL) ? "devcontainer-up.docker-signal" : "devcontainer-up.docker-exit-code",
-                         .out = args->err_msg,
-                         .names = (const char *const[]){"command", "code"},
-                         .values = (const char *const[]){(words->count != 0u) ? words->word_text[0] : "", code_text},
-                         .count = 2u});
+                      .out = args->err_msg,
+                      .names = (const char *const[]){"command", "code"},
+                      .values = (const char *const[]){(words->count != 0u) ? words->word_text[0] : "", code_text},
+                      .count = 2u});
     return 0;
 }
 
@@ -363,8 +356,8 @@ EMBED_INLINE int cli_commands_run(const DevcontainerUpCtx *args)
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
-        EMBED_CALL(devcontainer_plan_table.plan_exec_words, DevcontainerPlanCfg, .plan = plan,
-                   .container = container, .command = &args->commands[at], .words = &words_read);
+        EMBED_CALL(devcontainer_plan_table.plan_exec_words, DevcontainerPlanCfg, .plan = plan, .container = container,
+                   .command = &args->commands[at], .words = &words_read);
         if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,
                         .err_msg = args->err_msg))
         {
@@ -388,12 +381,9 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
     memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg, .plan = plan,
                .words = &words_read);
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "ps");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "-a");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "-q");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "ps");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "-a");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "-q");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = service);
     const int made =
@@ -401,10 +391,8 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
     memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg, .plan = plan,
                .words = &words_read);
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "up");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "-d");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "up");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "-d");
     int named = plan->services.count == 0u;
     for (unsigned int at = 0u; at < plan->services.count; at += 1u)
     {
@@ -426,19 +414,17 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
     memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(devcontainer_plan_words.plan_compose_words, DevcontainerPlanWordsCfg, .plan = plan,
                .words = &words_read);
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "ps");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "-q");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "ps");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "-q");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = service);
     if (!EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &words_read, .out = output) || (output[0] == '\0'))
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-up.docker-compose-started-no",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"service"},
-                                         .values = (const char *const[]){service},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"service"},
+                                               .values = (const char *const[]){service},
+                                               .count = 1u});
         return 0;
     }
     // the first line of what docker wrote, its end left off
@@ -482,12 +468,10 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     memor.set(&(MemoriaCfg){.dst = &words_read, .val = 0, .bytes = sizeof(words_read)});
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "inspect");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = "-f");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = "-f");
     EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
                .word_text = "{{.State.Running}}");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read,
-               .word_text = name);
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = &words_read, .word_text = name);
     if (EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &words_read, .out = output))
     {
         if (!cellul.eq(&(CatenaFinitaCfg){.src = output, .other = "true", .cap = POOL_BYTES}))
@@ -551,8 +535,8 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     {
         return 0;
     }
-    EMBED_CALL(devcontainer_plan_container.plan_address, DevcontainerPlanContainerCfg, .plan = plan,
-               .container = name, .address = address);
+    EMBED_CALL(devcontainer_plan_container.plan_address, DevcontainerPlanContainerCfg, .plan = plan, .container = name,
+               .address = address);
     return 1;
 }
 

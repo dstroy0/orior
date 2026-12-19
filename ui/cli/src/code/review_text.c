@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // review_text.c: the measures that the review takes of a text. They are its whitespace at either end, the lines that
 // two texts both contain, and whether a text calls a name
-#include "../editor/files_internal.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
 #include "review_internal.h"
 
 // A text's lines, each where it starts and its bytes, less a carriage return before its newline, in a cell with
@@ -65,9 +65,9 @@ void cli_review_trim(const CliReviewTextLengthTypeCtx *args)
     for (unsigned long long at = 0ULL; at < *length;)
     {
         unsigned int character = 0u;
-        const unsigned long long step = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                                                   .text_bytes = (const unsigned char *)*text, .length = *length,
-                                                   .at = at, .character = &character);
+        const unsigned long long step =
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = (const unsigned char *)*text,
+                       .length = *length, .at = at, .character = &character);
         if (!EMBED_CALL(cli_files_character_internal.fuzzy_white, CliFilesLetterCtx, .character = character))
         {
             start = (start == *length) ? at : start;
@@ -146,8 +146,8 @@ int cli_review_calls(const CliReviewCtx *args)
     {
         return 0;
     }
-    for (const char *at = cellul.find(&(CatenaFinitaCfg){
-             .src = args->text, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES});
+    for (const char *at = cellul.find(
+             &(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES});
          at != NULL; at = cellul.find(&(CatenaFinitaCfg){
                          .src = at + 1, .cap = POOL_BYTES, .other = args->name, .other_cap = POOL_BYTES}))
     {
@@ -162,9 +162,8 @@ int cli_review_calls(const CliReviewCtx *args)
         if (before > args->text)
         {
             before -= 1;
-            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                       .text_bytes = (const unsigned char *)before, .length = (unsigned long long)(at - before),
-                       .at = 0ULL, .character = &character);
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = (const unsigned char *)before,
+                       .length = (unsigned long long)(at - before), .at = 0ULL, .character = &character);
             joined = EMBED_CALL(cli_files_character_internal.hit_wordy, CliFilesLetterCtx, .character = character);
         }
         const char *after = at + length;

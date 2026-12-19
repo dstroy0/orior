@@ -4,11 +4,11 @@
 // Every change is one step of the view's, which one undo takes back whole
 #include "view_tidy.h"
 
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/editor/document.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/format.h"
-#include "../../../../includes/editor/document.h"
 #include "view_edits.h"
 
 // how much room the formatted text gets past twice the text it comes from
@@ -78,8 +78,8 @@ EMBED_INLINE unsigned long long tidy_unix_ends(const ViewTidyCtx *args)
     unsigned long long written = 0ULL;
     while (read < args->size)
     {
-        const unsigned long long next = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                   .text = out, .at = read, .size = args->size, .set = "\r");
+        const unsigned long long next = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = out,
+                                                   .at = read, .size = args->size, .set = "\r");
         if (written != read)
         {
             memor.move_down(&(MemoriaCfg){.dst = out + written, .src = out + read, .bytes = next - read});

@@ -67,14 +67,13 @@ EMBED_INLINE Dap *launch_adapter_from(const DebugLaunchCtx *args)
     }
     // the folders for the PATH's writer, in a cell of this call given back after it
     char (*const ahead)[PATH_MAX_LEN] =
-        (named != 0u)
-            ? g_platform_guard->temporary_buf_alloc((unsigned long long)named * PATH_MAX_LEN, g_debug_owner)
-            : NULL;
+        (named != 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)named * PATH_MAX_LEN, g_debug_owner)
+                      : NULL;
     unsigned int found = 0u;
     for (unsigned int item = first; (ahead != NULL) && (item != JSON_NONE); item = json->node[item].next)
     {
-        const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                          .json_read = json, .node = item, .length_pointer = NULL);
+        const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                          .node = item, .length_pointer = NULL);
         if ((id != NULL) &&
             EMBED_CALL(toolchains_id_folder.found, ToolchainsIdFolderCfg, .id = id, .folder = ahead[found]))
         {
@@ -89,8 +88,8 @@ EMBED_INLINE Dap *launch_adapter_from(const DebugLaunchCtx *args)
     unsigned int count = 0u;
     const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = args->plan->spec, .name = "args");
-    for (unsigned int at = 0u; (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = json, .array = arguments, .index = at) != JSON_NONE) &&
+    for (unsigned int at = 0u; (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                           .array = arguments, .index = at) != JSON_NONE) &&
                                (count < CLI_DEBUG_ADAPTER_WORDS);
          at += 1u)
     {
@@ -100,11 +99,11 @@ EMBED_INLINE Dap *launch_adapter_from(const DebugLaunchCtx *args)
                                   .fallback = "");
         count += 1u;
     }
-    return EMBED_CALL(dap_program.start, DapProgramCfg, .program = args->plan->program, .request = words,
-                      .count = count, .folder = root, .path = s_path[session_at],
-                      .ends_program = cellul.eq(
-                          &(CatenaFinitaCfg){.src = args->plan->request, .other = "launch", .cap = POOL_BYTES}),
-                      .emit = cli_debug_event, .context = args->place, .err_msg = err_msg);
+    return EMBED_CALL(
+        dap_program.start, DapProgramCfg, .program = args->plan->program, .request = words, .count = count,
+        .folder = root, .path = s_path[session_at],
+        .ends_program = cellul.eq(&(CatenaFinitaCfg){.src = args->plan->request, .other = "launch", .cap = POOL_BYTES}),
+        .emit = cli_debug_event, .context = args->place, .err_msg = err_msg);
 }
 
 // the adapter started as above, the session's start read out of its stored cell into a tree of this call
@@ -118,7 +117,7 @@ EMBED_INLINE Dap *launch_adapter(const DebugLaunchCtx *args)
         return NULL;
     }
     Dap *const adapter = EMBED_CALL(launch_adapter_from, DebugLaunchCtx, .place = args->place, .root = args->root,
-                                       .plan = args->plan, .err_msg = args->err_msg, .json = &start);
+                                    .plan = args->plan, .err_msg = args->err_msg, .json = &start);
     g_platform_guard->buf_release(start.node, g_debug_owner);
     return adapter;
 }
@@ -138,12 +137,12 @@ EMBED_INLINE int launch_fail(const DebugLaunchCtx *args)
     }
     // the session's start read out of its stored cell into a tree of this call
     Json start;
-    const int pinned = EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg,
-                                  .stored_read = &args->place->start, .json = &start);
+    const int pinned =
+        EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .stored_read = &args->place->start, .json = &start);
     const char *const setup =
         pinned ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &start,
-                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = &start, .object = args->plan->spec, .name = "setup"),
+                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &start,
+                                               .object = args->plan->spec, .name = "setup"),
                             .length_pointer = NULL)
                : NULL;
     if (setup != NULL)
@@ -155,10 +154,10 @@ EMBED_INLINE int launch_fail(const DebugLaunchCtx *args)
                        .fallback = "");
         mmgr_line_ch(args->err_msg, '\n');
         command_line_message_put(&(MessageCfg){.id = "debug-launch.setup-installs",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"setup", "program"},
-                                         .values = (const char *const[]){setup, program},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"setup", "program"},
+                                               .values = (const char *const[]){setup, program},
+                                               .count = 2u});
     }
     if (pinned)
     {
@@ -174,41 +173,38 @@ EMBED_INLINE void launch_info(const DebugLaunchCtx *args)
     const Json *json = args->json;
     const Json *const reply = &args->answer->json;
     const unsigned int capabilities = args->answer->root;
-    const unsigned int exceptions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = args->options, .name = "exceptions");
+    const unsigned int exceptions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = args->options, .name = "exceptions");
     const unsigned int filters = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                             .object = capabilities, .name = "exceptionBreakpointFilters");
     memor.set(&(MemoriaCfg){.dst = args->info, .val = 0, .bytes = sizeof(*args->info)});
     args->info->id = args->position_read->info.id;
+    memor.cpy(&(MemoriaCfg){.dst = args->info->name,
+                            .src = args->plan->name,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->name, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = args->info->tool,
+                            .src = args->plan->tool,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->tool, .cap = POOL_BYTES}) + 1u});
     memor.cpy(
-        &(MemoriaCfg){.dst = args->info->name,
-                      .src = args->plan->name,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->name, .cap = POOL_BYTES}) + 1u});
-    memor.cpy(
-        &(MemoriaCfg){.dst = args->info->tool,
-                      .src = args->plan->tool,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->tool, .cap = POOL_BYTES}) + 1u});
-    memor.cpy(&(MemoriaCfg){
-        .dst = args->info->language,
-        .src = args->plan->language,
-        .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->language, .cap = POOL_BYTES}) + 1u});
+        &(MemoriaCfg){.dst = args->info->language,
+                      .src = args->plan->language,
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->plan->language, .cap = POOL_BYTES}) + 1u});
     args->info->has_parent = args->plan->has_parent;
     args->info->parent = args->plan->parent;
-    for (unsigned int at = 0u; (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = reply, .array = filters, .index = at) != JSON_NONE) &&
+    for (unsigned int at = 0u; (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                           .array = filters, .index = at) != JSON_NONE) &&
                                (args->info->filter_count < CLI_DEBUG_FILTERS);
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = reply, .array = filters, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                            .array = filters, .index = at);
         const char *const filter =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = reply,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                           .object = one, .name = "filter"),
                        .length_pointer = NULL);
         // a filter is the adapter's own id for it, and one cut short names none. The read skips it, as one with none
-        if ((filter == NULL) ||
-            (cellul.len(&(CatenaFinitaCfg){.src = filter, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN))
+        if ((filter == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = filter, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN))
         {
             continue;
         }
@@ -219,23 +215,23 @@ EMBED_INLINE void launch_info(const DebugLaunchCtx *args)
         (void)cellul.copy(&(CatenaFinitaCfg){
             .dst = session_at->label,
             .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = reply,
-                              .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = reply, .object = one, .name = "label"),
+                              .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
+                                                 .object = one, .name = "label"),
                               .fallback = filter),
             .cap = sizeof(session_at->label)});
         session_at->on = 0;
-        for (unsigned int on = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = exceptions, .index = on) != JSON_NONE;
+        for (unsigned int on = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = exceptions, .index = on) != JSON_NONE;
              on += 1u)
         {
             const char *const named =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = exceptions, .index = on),
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = exceptions, .index = on),
                            .length_pointer = NULL);
-            session_at->on = session_at->on ||
-                             ((named != NULL) &&
-                              (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = filter, .cap = POOL_BYTES})));
+            session_at->on =
+                session_at->on ||
+                ((named != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = filter, .cap = POOL_BYTES})));
         }
         args->info->filter_count += 1u;
     }
@@ -283,8 +279,8 @@ static void launch_configure(const DebugLaunchCtx *args)
     const Json *json = args->json;
     static char s_positioned[CLI_DEBUG_SESSIONS][1u << 16u];
     const unsigned int session_at = (unsigned int)(args->place - g_cli_debug.sessions);
-    const unsigned int breakpoints = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = json, .object = args->options, .name = "breakpoints");
+    const unsigned int breakpoints = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                .object = args->options, .name = "breakpoints");
     const unsigned int first = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                           .node = breakpoints, .type = CFG_JSON_OBJECT)
                                    ? json->node[breakpoints].first
@@ -422,8 +418,7 @@ int debug_start(const DebugRootCfg *args)
     // the session's start, read out of its stored cell into a tree of this call, given back once the call sends the
     // launch
     Json start;
-    if (!EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .stored_read = &place->start,
-                    .json = &start))
+    if (!EMBED_CALL(json_tree_stored.json_pinned, JsonTreeStoredCfg, .stored_read = &place->start, .json = &start))
     {
         mmgr_line_put(err_msg, command_line_message("debug-launch.cannot-read-start-session"));
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
@@ -460,10 +455,10 @@ int debug_start(const DebugRootCfg *args)
             // another client
             err_msg->at = before;
             command_line_message_put(&(MessageCfg){.id = "debug-launch.accepted-connection-did-not",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){plan.name},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){plan.name},
+                                                   .count = 1u});
         }
         g_platform_guard->buf_release(start.node, g_debug_owner);
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
@@ -506,10 +501,10 @@ int debug_start(const DebugRootCfg *args)
                            .err_msg = err_msg) != 0)
             {
                 command_line_message_put(&(MessageCfg){.id = "debug-launch.did-not-report-ready",
-                                                 .out = err_msg,
-                                                 .names = (const char *const[]){"adapter_id"},
-                                                 .values = (const char *const[]){adapter_id},
-                                                 .count = 1u});
+                                                       .out = err_msg,
+                                                       .names = (const char *const[]){"adapter_id"},
+                                                       .values = (const char *const[]){adapter_id},
+                                                       .count = 1u});
             }
             return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
         }
@@ -526,9 +521,8 @@ int debug_start(const DebugRootCfg *args)
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }
     LspAnswer launched;
-    if (!EMBED_CALL(dap_err_msg_command_seq.wait, DapErrMsgCommandSeqCfg, .dap = place->dap,
-                    .command = plan.request, .seq = seq, .wait = CLI_DEBUG_STARTING, .answer = &launched,
-                    .err_msg = err_msg))
+    if (!EMBED_CALL(dap_err_msg_command_seq.wait, DapErrMsgCommandSeqCfg, .dap = place->dap, .command = plan.request,
+                    .seq = seq, .wait = CLI_DEBUG_STARTING, .answer = &launched, .err_msg = err_msg))
     {
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_lines.c: the lines that pytest and unittest print in their verbose reports as each test ends, read. Also a
 // test's name as unittest and as pytest give it
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -37,16 +37,14 @@ int cli_test_pytest_line(const CliTestRunsSizeCtx *args)
     const char **outcome = args->outcome_pointer;
     static const char *const s_words[6] = {" PASSED", " FAILED", " ERROR", " SKIPPED", " XFAIL", " XPASS"};
     static const char *const s_outcomes[6] = {"passed", "failed", "failed", "skipped", "skipped", "passed"};
-    while ((size > 0ULL) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
+    while ((size > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
+                                 .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = args->line[size - 1ULL]}) != NULL))
     {
         size -= 1ULL;
     }
     for (unsigned int word_text = 0u; word_text < 6u; word_text += 1u)
     {
-        const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = s_words[word_text], .cap = POOL_BYTES});
         unsigned long long at = 0ULL;
         while ((at + length <= size) &&
                (memor.cmp(&(MemoriaCfg){.src = args->line + at, .other = s_words[word_text], .bytes = length}) != 0))
@@ -100,8 +98,8 @@ int cli_test_unittest_line(const CliTestRunsSizeLineCtx *args)
         return 0;
     }
     unsigned long long open = 0ULL;
-    open = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = args->line, .at = 0ULL,
-                      .size = split, .first = ' ', .second = '(');
+    open = EMBED_CALL(text_at_size_first.to_pair, TextAtSizeFirstCfg, .text = args->line, .at = 0ULL, .size = split,
+                      .first = ' ', .second = '(');
     if (open + 2ULL > split)
     {
         return 0;
@@ -159,8 +157,8 @@ void cli_test_dot(const CliTestRunsCtx *args)
 {
     char dotted[PATH_MAX_LEN * 2u];
     VerbaLinea line = {dotted, sizeof(dotted), 0ULL};
-    const char *const path = cellul.find(
-        &(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
+    const char *const path =
+        cellul.find(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
     unsigned long long module = (path != NULL) ? (unsigned long long)(path - args->id)
                                                : cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES});
     while ((module >= 3ULL) &&
@@ -175,8 +173,8 @@ void cli_test_dot(const CliTestRunsCtx *args)
     for (const char *rest = path; rest != NULL;)
     {
         rest += 2;
-        const char *const next = cellul.find(
-            &(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
+        const char *const next =
+            cellul.find(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "::", .other_cap = POOL_BYTES});
         mmgr_line_ch(&line, '.');
         mmgr_line_put_n(&line, rest,
                         (next != NULL) ? (unsigned long long)(next - rest)

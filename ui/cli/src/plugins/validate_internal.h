@@ -4,13 +4,13 @@
 // one validation reads into, the code, the prover's messages and the findings
 #ifndef VALIDATE_INTERNAL_H
 #define VALIDATE_INTERNAL_H
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "embed_dispatch_layout.h"
-#include "../../../../includes/plugins/plugins.h"
 #include "validate.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct CliValidateProgramCtx CliValidateProgramCtx;
 typedef struct CliValidateTextCtx CliValidateTextCtx;

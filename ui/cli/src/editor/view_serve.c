@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_serve.c: the view's path, its saves and its language server. Also the words and the edits that come from
 // outside the view, and the lines that vim reads and edits.
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "view_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 static int cli_view_path_run(const ViewPathTypeCfg *args)
 {
@@ -284,10 +284,10 @@ static int cli_view_save_run(const ViewSaveCfg *args)
     if (view == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "view-serve.no-view-open-under",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     // In the remote mode the far imp saves its own view of the file, and it reports a save that it refuses
@@ -296,8 +296,8 @@ static int cli_view_save_run(const ViewSaveCfg *args)
             ? cli_remote_view_save(args->key, args->err_msg)
             : (view->paged
                    ? EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = args->key, .err_msg = args->err_msg)
-                   : EMBED_CALL(path_put_internal.file_put_write, PathPutCtx, .path = args->full,
-                                .put = view_text_put, .context = (void *)args));
+                   : EMBED_CALL(path_put_internal.file_put_write, PathPutCtx, .path = args->full, .put = view_text_put,
+                                .context = (void *)args));
     if (written)
     {
         EMBED_CALL(view_table.saved, ViewCfg, .key = args->key);
@@ -308,10 +308,10 @@ static int cli_view_save_run(const ViewSaveCfg *args)
         if (!view->paged)
         {
             command_line_message_put(&(MessageCfg){.id = "view-serve.cannot-write",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"full"},
-                                             .values = (const char *const[]){args->full},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"full"},
+                                                   .values = (const char *const[]){args->full},
+                                                   .count = 1u});
         }
     }
     return written;
@@ -456,8 +456,8 @@ static int cli_view_word_at_run(const ViewLineCfg *args)
     if (units != NULL)
     {
         VerbaLinea text = {args->word_text, args->capacity, 0ULL};
-        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &text,
-                   .units = units + *args->from, .count = *args->to - *args->from);
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &text, .units = units + *args->from,
+                   .count = *args->to - *args->from);
         (void)mmgr_line_finish(&text);
         g_platform_guard->buf_release(units, g_views_owner);
     }
@@ -569,8 +569,7 @@ static void cli_view_words_each_run(const ViewWordsCfg *args)
     const Position cursor = view->cursor;
     const unsigned long long first = (cursor.line > VIEW_WORD_LINES) ? cursor.line - VIEW_WORD_LINES : 0ULL;
     EMBED_CALL(document_words.words_each, DocumentWordsCfg, .key = args->key, .first = first,
-               .last = cursor.line + VIEW_WORD_LINES, .cursor = cursor, .each = args->each,
-               .context = args->context);
+               .last = cursor.line + VIEW_WORD_LINES, .cursor = cursor, .each = args->each, .context = args->context);
 }
 
 // One call of view_words_each as a job of the views: its arguments, and its result as the job ends

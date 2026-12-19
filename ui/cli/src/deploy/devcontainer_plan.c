@@ -3,9 +3,9 @@
 // devcontainer_plan.c: a description's JSON read: its strings, members and lists, and its variables read in. Also the
 // plan's texts that the call stores it in
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "devcontainer_internal.h"
 
@@ -24,10 +24,10 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     {
         g_platform_guard->buf_release((void *)(embed_word)raw, g_devcontainer_owner);
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return 0;
     }
     // plain JSON is the description with its comments and its commas at the end left out, never longer
@@ -37,10 +37,9 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     EMBED_CALL(devcontainer_text.plain_json, DevcontainerTextCfg, .text = (const char *)raw, .size = size,
                .plain = &plain);
     g_platform_guard->buf_release((void *)(embed_word)raw, g_devcontainer_owner);
-    const unsigned int counted = mmgr_line_ok(&plain)
-                                     ? EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
-                                                  .text = args->description->plain, .size = plain.at)
-                                     : 0u;
+    const unsigned int counted = mmgr_line_ok(&plain) ? EMBED_CALL(json_tree_text.json_tokens_count, JsonTreeTextCfg,
+                                                                   .text = args->description->plain, .size = plain.at)
+                                                      : 0u;
     unsigned int tokens;
     if (counted < CLI_DESCRIPTION_TOKENS)
     {
@@ -57,10 +56,10 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     {
         tokens = CLI_DESCRIPTION_TOKENS;
     }
-    args->description->tokens = mmgr_line_ok(&plain)
-                                    ? g_platform_guard->temporary_buf_alloc(tokens * sizeof(*args->description->tokens),
-                                                                            g_devcontainer_owner)
-                                    : NULL;
+    args->description->tokens =
+        mmgr_line_ok(&plain)
+            ? g_platform_guard->temporary_buf_alloc(tokens * sizeof(*args->description->tokens), g_devcontainer_owner)
+            : NULL;
     CfgJsonParse parse = {0u, 0u, 0u, NULL};
     if ((args->description->tokens != NULL) &&
         cfg_json_parse_metadata(args->description->plain, plain.at, args->description->tokens, tokens, &parse))
@@ -71,10 +70,10 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     {
         cli_plan_description_free(args->description);
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.not-enough-memory",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return 0;
     }
     cli_plan_description_free(args->description);
@@ -293,13 +292,12 @@ void cli_plan_expand(const CliDevcontainerOutCtx *args)
             mmgr_line_put(&line, EMBED_CALL(cli_last_part, DevcontainerPlanCtx, .description = args->description,
                                             .path = args->positions->root));
         }
-        else if (cellul.eq(
-                     &(CatenaFinitaCfg){.src = named, .other = "containerWorkspaceFolder", .cap = POOL_BYTES}))
+        else if (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = "containerWorkspaceFolder", .cap = POOL_BYTES}))
         {
             mmgr_line_put(&line, args->positions->folder);
         }
-        else if (cellul.eq(&(CatenaFinitaCfg){
-                     .src = named, .other = "containerWorkspaceFolderBasename", .cap = POOL_BYTES}))
+        else if (cellul.eq(
+                     &(CatenaFinitaCfg){.src = named, .other = "containerWorkspaceFolderBasename", .cap = POOL_BYTES}))
         {
             const char *const slash = EMBED_CALL(
                 text_byte.last, TextByteCfg, .text = args->positions->folder,
@@ -326,8 +324,7 @@ void cli_plan_expand(const CliDevcontainerOutCtx *args)
             mmgr_line_put_n(&line, open, (unsigned long long)(close - open) + 1ULL);
         }
         rest = close + 1;
-        open = cellul.find(
-            &(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES});
+        open = cellul.find(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .other = "${", .other_cap = POOL_BYTES});
     }
     mmgr_line_put(&line, rest);
     args->description->full = args->description->full || !mmgr_line_ok(&line);
@@ -372,9 +369,9 @@ static void cli_commands_get(const DevcontainerPlanCtx *args)
             return;
         }
         unsigned int tokens[PLAN_LIST_MAX];
-        const unsigned int words = EMBED_CALL(cli_devcontainer_value_internal.plan_strings, CliDevcontainerValueCtx,
-                                              .description = args->description, .value = value, .tokens = tokens,
-                                              .capacity = PLAN_LIST_MAX);
+        const unsigned int words =
+            EMBED_CALL(cli_devcontainer_value_internal.plan_strings, CliDevcontainerValueCtx,
+                       .description = args->description, .value = value, .tokens = tokens, .capacity = PLAN_LIST_MAX);
         const PlanCommand command = {type == CFG_JSON_STRING, plan->words.count, words};
         for (unsigned int at = 0u; at < words; at += 1u)
         {
@@ -468,9 +465,8 @@ EMBED_INLINE void cli_mount_get(const DevcontainerPlanCtx *args)
     VerbaLinea line = {mount, sizeof(mount), 0ULL};
     unsigned int keys[PLAN_LIST_MAX];
     unsigned int values[PLAN_LIST_MAX];
-    const unsigned int members =
-        EMBED_CALL(cli_members, DevcontainerPlanCtx, .description = args->description, .object = value, .keys = keys,
-                   .values = values, .capacity = PLAN_LIST_MAX);
+    const unsigned int members = EMBED_CALL(cli_members, DevcontainerPlanCtx, .description = args->description,
+                                            .object = value, .keys = keys, .values = values, .capacity = PLAN_LIST_MAX);
     unsigned int written = 0u;
     for (unsigned int at = 0u; at < members; at += 1u)
     {

@@ -6,8 +6,8 @@
 // It also holds the files that wait. Each is one movable cell whose token goes on one of the check's two ticket rings,
 // under a ticket of its own. The ring's proofs hold the checkers' pops in ticket order. Every call runs in a job of
 // the queue ring.
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers_internal.h"
 
 // the files that a capacity holds past those of the tree it is for
@@ -90,8 +90,8 @@ int servers_check_queue_append(const ServersQueueCtx *args)
     const unsigned int size = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     const unsigned int named =
         (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->waiting->id, .cap = NAME_MAX_LEN}) + 1u;
-    const CarcerMovableEntry *const job = g_platform_guard->movable_buf_alloc(
-        sizeof(ServersQueued) + size + 1u + named, g_servers_check_work_state_owner);
+    const CarcerMovableEntry *const job = g_platform_guard->movable_buf_alloc(sizeof(ServersQueued) + size + 1u + named,
+                                                                              g_servers_check_work_state_owner);
     if (job == NULL)
     {
         return 0;
@@ -117,11 +117,8 @@ int servers_check_queue_append(const ServersQueueCtx *args)
     if ((args->file != SERVERS_NO_FILE) && (args->file < queue->file_at_max))
     {
         static const unsigned char s_waiting = 1u;
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = queue->files_cell,
-                                .offset = SERVERS_QUEUED_AT(queue, args->file),
-                                .src = &s_waiting,
-                                .bytes = 1u});
+        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = queue->files_cell, .offset = SERVERS_QUEUED_AT(queue, args->file), .src = &s_waiting, .bytes = 1u});
     }
     return 1;
 }

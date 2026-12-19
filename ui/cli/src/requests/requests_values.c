@@ -4,10 +4,10 @@
 // within the tree. Also the values of an environment that they give, the private file's over the shared file's, and
 // `$shared` under the environment's own. Then whether an environment checks the peer's certificate. Last, the reader's
 // private file made
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "requests_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
+#include "requests_internal.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -95,10 +95,10 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
     {
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_requests_owner);
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return JSON_NONE;
     }
     char why[ERR_MSG_MAX_LEN];
@@ -108,9 +108,9 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&args->environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int object =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                   .json = &args->environments->json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
-                   .text_more = 0ULL, .err_msg = &read_err_msg, .owner = g_requests_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &args->environments->json,
+                   .text = (const char *)bytes, .size = size, .nodes_more = 0u, .text_more = 0ULL,
+                   .err_msg = &read_err_msg, .owner = g_requests_owner);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_requests_owner);
     if (object == JSON_NONE)
     {
@@ -123,10 +123,10 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
                     .node = object, .type = CFG_JSON_OBJECT))
     {
         command_line_message_put(&(MessageCfg){.id = "requests-values.contains-no-object-environments",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return JSON_NONE;
     }
     return object;
@@ -231,11 +231,10 @@ EMBED_INLINE int values_list(const RequestsValuesCtx *args)
             fits = (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "$shared", .cap = POOL_BYTES})) ||
                    EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx,
                               .values = &args->environments->names, .name = key,
-                              .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}),
-                              .value = "", .value_size = 0ULL);
+                              .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}), .value = "",
+                              .value_size = 0ULL);
         }
-        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = file,
-                   .relative_out = relative[at]);
+        EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = root, .path = file, .relative_out = relative[at]);
         at += 1u;
     }
     if (!fits)
@@ -303,8 +302,8 @@ EMBED_INLINE int values_member_append(const RequestsValuesCtx *args)
     const char *const key = args->environments->json.text + args->environments->json.node[args->member].key;
     unsigned long long length = 0ULL;
     const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                   .json_read = &args->environments->json, .node = args->member, .length_pointer = &length);
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->environments->json,
+                   .node = args->member, .length_pointer = &length);
     if (text != NULL)
     {
         return EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = values, .name = key,
@@ -320,11 +319,10 @@ EMBED_INLINE int values_member_append(const RequestsValuesCtx *args)
     }
     EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &args->environments->json,
                .node = args->member, .out = &written.line, .indent = 0u, .sorted = 0);
-    const int put =
-        mmgr_line_ok(&written.line) &&
-        EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = values, .name = key,
-                   .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}),
-                   .value = written.cell, .value_size = platform_text_size(&written));
+    const int put = mmgr_line_ok(&written.line) &&
+                    EMBED_CALL(cli_requests_name_internal.value_append, CliRequestsNameCtx, .values = values,
+                               .name = key, .name_size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}),
+                               .value = written.cell, .value_size = platform_text_size(&written));
     platform_text_ended(&written);
     return put;
 }
@@ -361,8 +359,8 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
                 EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &environments->json,
                            .object = object, .name = (group == 0u) ? "$shared" : args->env);
             for (unsigned int member =
-                     EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                .json_read = &environments->json, .node = set, .type = CFG_JSON_OBJECT)
+                     EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &environments->json,
+                                .node = set, .type = CFG_JSON_OBJECT)
                          ? environments->json.node[set].first
                          : JSON_NONE;
                  fits && (member != JSON_NONE); member = environments->json.node[member].next)
@@ -410,13 +408,13 @@ int cli_requests_verifies(const CliRequestsErrMsgRootCtx *args)
         const unsigned int set = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                             .json_read = &environments->json, .object = object, .name = args->env);
         const unsigned int ssl =
-            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &environments->json,
-                       .object = set, .name = "SSLConfiguration");
-        verifies = !EMBED_CALL(
-            json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &environments->json,
-            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &environments->json,
-                               .object = ssl, .name = "verifyHostCertificate"),
-            .type = CFG_JSON_FALSE);
+            EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &environments->json, .object = set,
+                       .name = "SSLConfiguration");
+        verifies = !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &environments->json,
+                               .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                  .json_read = &environments->json, .object = ssl,
+                                                  .name = "verifyHostCertificate"),
+                               .type = CFG_JSON_FALSE);
         at += 1u;
     }
     g_platform_guard->buf_release(environments->json.node,
@@ -508,8 +506,7 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     {
         EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = file,
                    .relative_out = relative[0]);
-        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-                   .text = relative[0],
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = relative[0],
                    .length = cellul.len(&(CatenaFinitaCfg){.src = relative[0], .cap = POOL_BYTES}));
         return 1;
     }
@@ -535,10 +532,10 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     if ((mmgr_line_finish(&made) == 0ULL) || (mmgr_line_finish(&ignore_line) == 0ULL))
     {
         command_line_message_put(&(MessageCfg){.id = "requests-values.path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     int has[2] = {0, 0};
@@ -552,8 +549,8 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
         // the call gives a tree with no .gitignore one, which an empty file's `joined` leaves to the second write to
         // make
         const int fresh = !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = ignore);
-        done = (joined || EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = ignore,
-                                     .bytes = "\n", .size = 1ULL, .fresh = 0)) &&
+        done = (joined || EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = ignore, .bytes = "\n",
+                                     .size = 1ULL, .fresh = 0)) &&
                EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = ignore,
                           .bytes = CLI_REQUESTS_PRIVATE "\n", .size = sizeof(CLI_REQUESTS_PRIVATE), .fresh = fresh);
         failed = done ? NULL : ignore;
@@ -575,17 +572,16 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     if (failed != NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "requests-values.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"failed"},
-                                         .values = (const char *const[]){failed},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"failed"},
+                                               .values = (const char *const[]){failed},
+                                               .count = 1u});
     }
     if (done)
     {
         EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = file,
                    .relative_out = relative[0]);
-        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-                   .text = relative[0],
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = relative[0],
                    .length = cellul.len(&(CatenaFinitaCfg){.src = relative[0], .cap = POOL_BYTES}));
     }
     return done;

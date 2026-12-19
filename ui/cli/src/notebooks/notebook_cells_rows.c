@@ -411,10 +411,10 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
             }
             mmgr_line_put(&cells_line, listed ? ", " : "");
             command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.cell-number",
-                                             .out = &cells_line,
-                                             .number_names = (const char *const[]){"number"},
-                                             .numbers = (const unsigned long long[]){other + 1ULL},
-                                             .number_count = 1u});
+                                                   .out = &cells_line,
+                                                   .number_names = (const char *const[]){"number"},
+                                                   .numbers = (const unsigned long long[]){other + 1ULL},
+                                                   .number_count = 1u});
             listed = 1;
         }
         for (unsigned int gone = 0u; gone < model->gone_count; gone += 1u)
@@ -435,10 +435,10 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         }
         (void)mmgr_line_finish(&cells_line);
         command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.out-of-date",
-                                         .out = out,
-                                         .names = (const char *const[]){"cells"},
-                                         .values = (const char *const[]){cells},
-                                         .count = 1u});
+                                               .out = out,
+                                               .names = (const char *const[]){"cells"},
+                                               .values = (const char *const[]){cells},
+                                               .count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_CUT: {
@@ -446,11 +446,12 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         {
             break;
         }
-        command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.lines-hidden",
-                                         .out = out,
-                                         .number_names = (const char *const[]){"lines"},
-                                         .numbers = (const unsigned long long[]){lines - (2u * CLI_NOTEBOOK_CUT_LINES)},
-                                         .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "notebook-cells-rows.lines-hidden",
+                          .out = out,
+                          .number_names = (const char *const[]){"lines"},
+                          .numbers = (const unsigned long long[]){lines - (2u * CLI_NOTEBOOK_CUT_LINES)},
+                          .number_count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_MORE: {
@@ -459,10 +460,10 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
             break;
         }
         command_line_message_put(&(MessageCfg){.id = "notebook-cells-rows.show-all-lines",
-                                         .out = out,
-                                         .number_names = (const char *const[]){"lines"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(lines)},
-                                         .number_count = 1u});
+                                               .out = out,
+                                               .number_names = (const char *const[]){"lines"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(lines)},
+                                               .number_count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_PLACEHOLDER: {

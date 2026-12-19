@@ -7,8 +7,8 @@
 #include "profile_pane.h"
 #include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../text/sort.h"
 
 // the bytes of a count with its word, in the status line of a profile
@@ -145,21 +145,21 @@ EMBED_INLINE void profile_status_counted(const ProfilePaneCtx *args)
                       .number_count = 1u});
     command_line_message_put(
         &(MessageCfg){.id = (s_pane.refused == 1ULL) ? "profile-pane.stack-dropped" : "profile-pane.stacks-dropped",
-                         .out = &dropped_line,
-                         .number_names = (const char *const[]){"count"},
-                         .numbers = (const unsigned long long[]){s_pane.refused},
-                         .number_count = 1u});
+                      .out = &dropped_line,
+                      .number_names = (const char *const[]){"count"},
+                      .numbers = (const unsigned long long[]){s_pane.refused},
+                      .number_count = 1u});
     (void)mmgr_line_finish(&samples_line);
     (void)mmgr_line_finish(&dropped_line);
     const char *const running = (s_pane.refused != 0ULL) ? "profile-pane.profiling-dropped" : "profile-pane.profiling";
     const char *const ended = (s_pane.refused != 0ULL) ? "profile-pane.profiled-dropped" : "profile-pane.profiled";
     command_line_message_put(
         &(MessageCfg){.id = s_pane.running ? running : ended,
-                         .out = &line,
-                         .names = (const char *const[]){"file", "samples", "seconds", "dropped"},
-                         .values = (const char *const[]){profile_file_name(), samples,
-                                                         (s_pane.seconds[0] != '\0') ? s_pane.seconds : "0", dropped},
-                         .count = 4u});
+                      .out = &line,
+                      .names = (const char *const[]){"file", "samples", "seconds", "dropped"},
+                      .values = (const char *const[]){profile_file_name(), samples,
+                                                      (s_pane.seconds[0] != '\0') ? s_pane.seconds : "0", dropped},
+                      .count = 4u});
     (void)args;
     EMBED_CALL(profile_status_line, ProfilePaneCtx, .line = &line, .failed = 0);
 }
@@ -167,8 +167,8 @@ EMBED_INLINE void profile_status_counted(const ProfilePaneCtx *args)
 // the number member `name` of `node` as a whole number, 0 where it has none
 EMBED_INLINE unsigned long long profile_whole(const ProfilePaneCtx *args)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->node, .name = args->name);
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->node, .name = args->name);
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = member,
                     .type = CFG_JSON_NUMBER))
     {
@@ -181,8 +181,8 @@ EMBED_INLINE unsigned long long profile_whole(const ProfilePaneCtx *args)
 EMBED_INLINE void profile_seconds_read(const ProfilePaneCtx *args)
 {
     s_pane.seconds[0] = '\0';
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->node, .name = "seconds");
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->node, .name = "seconds");
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = member,
                     .type = CFG_JSON_NUMBER))
     {
@@ -293,15 +293,14 @@ EMBED_INLINE void profile_stack_walk(const ProfilePaneCtx *args)
 // profile_stack_walk walks one
 EMBED_INLINE void profile_stacks_walk(const ProfilePaneCtx *args)
 {
-    const unsigned int object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->node, .name = args->name);
+    const unsigned int object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->node, .name = args->name);
     if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = object,
                     .type = CFG_JSON_OBJECT))
     {
         return;
     }
-    for (unsigned int child = args->json->node[object].first; child != JSON_NONE;
-         child = args->json->node[child].next)
+    for (unsigned int child = args->json->node[object].first; child != JSON_NONE; child = args->json->node[child].next)
     {
         const char *const stack = args->json->text + args->json->node[child].key;
         const unsigned long long value =
@@ -380,8 +379,8 @@ static void profile_table_build(void)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = text, .size = s_pane.counts_size, .err_msg = &err_msg, .owner = g_profile_pane_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = text,
+                   .size = s_pane.counts_size, .err_msg = &err_msg, .owner = g_profile_pane_owner);
     const unsigned int counts = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                            .object = root, .name = "counts");
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = counts,
@@ -560,19 +559,18 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_profile_pane_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
+                   .size = args->length, .err_msg = &err_msg, .owner = g_profile_pane_owner);
     unsigned long long type_length = 0ULL;
-    const char *const type =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = root, .name = "type"),
-                   .length_pointer = &type_length);
+    const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &json, .object = root, .name = "type"),
+                                        .length_pointer = &type_length);
     int changed = 0;
     if ((type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "output", .cap = 8ULL}))
     {
-        const unsigned int error = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = root, .name = "error");
+        const unsigned int error = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = root, .name = "error");
         unsigned long long length = 0ULL;
         const char *const line =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
@@ -591,8 +589,7 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
     }
     else if ((type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "counts", .cap = 8ULL}))
     {
-        const CarcerMovableEntry *const cell =
-            g_platform_guard->movable_buf_alloc(args->length, g_profile_pane_owner);
+        const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(args->length, g_profile_pane_owner);
         if ((cell != NULL) && g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                                   .cell = cell, .offset = 0ULL, .src = args->text, .bytes = args->length}))
         {
@@ -625,10 +622,10 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
             char text[ERR_MSG_MAX_LEN];
             VerbaLinea line = {text, sizeof(text), 0ULL};
             command_line_message_put(&(MessageCfg){.id = "profile-pane.ended-error",
-                                             .out = &line,
-                                             .names = (const char *const[]){"profile_file_name"},
-                                             .values = (const char *const[]){profile_file_name()},
-                                             .count = 1u});
+                                                   .out = &line,
+                                                   .names = (const char *const[]){"profile_file_name"},
+                                                   .values = (const char *const[]){profile_file_name()},
+                                                   .count = 1u});
             if (s_pane.error_line[0] != '\0')
             {
                 mmgr_line_put(&line, ": ");
@@ -933,10 +930,10 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
         if ((found != 0u) && (place == NULL))
         {
             command_line_message_put(&(MessageCfg){.id = "profile-pane.two-functions-named-give",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){name},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){name},
+                                                   .count = 1u});
             return 0;
         }
         found += 1u;
@@ -948,10 +945,10 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
     if (found == 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "profile-pane.profile-no-function",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     return 1;

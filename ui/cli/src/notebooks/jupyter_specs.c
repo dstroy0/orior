@@ -3,10 +3,10 @@
 // jupyter_specs.c: every kernel that the machine has, each name once, in Jupyter's order. That is the specs in the
 // folders that Jupyter stores its data in. Then a kernel for each Python that impero finds that has no spec of its own
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../text/sort.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "../../../../includes/jupyter/jupyter_internal.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../text/sort.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -92,10 +92,9 @@ static void jupyter_entry(const EachNameIsFolderCfg *args)
     if ((listing->entry_count < CLI_KERNEL_ENTRIES) &&
         (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) < CLI_KERNEL_ENTRY))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = listing->entries[listing->entry_count],
-                          .src = args->name,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = listing->entries[listing->entry_count],
+                                .src = args->name,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) + 1u});
         listing->entry_count += 1u;
     }
 }
@@ -158,8 +157,8 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
     }
     const unsigned int argv = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                          .json_read = &args->listing->json, .object = args->root, .name = "argv");
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->listing->json,
-                    .node = argv, .type = CFG_JSON_ARRAY))
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->listing->json, .node = argv,
+                    .type = CFG_JSON_ARRAY))
     {
         return 0;
     }
@@ -169,11 +168,11 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
          index += 1u)
     {
         unsigned long long length = 0ULL;
-        const char *const word_text = EMBED_CALL(
-            json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->listing->json,
-            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                               .json_read = &args->listing->json, .array = argv, .index = index),
-            .length_pointer = &length);
+        const char *const word_text =
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->listing->json,
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                          .json_read = &args->listing->json, .array = argv, .index = index),
+                       .length_pointer = &length);
         if ((word_text == NULL) || (spec->argv_count == KERNEL_WORDS))
         {
             return 0;
@@ -185,7 +184,7 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
     const unsigned int env = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                         .json_read = &args->listing->json, .object = args->root, .name = "env");
     if ((env != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                              .json_read = &args->listing->json, .node = env, .type = CFG_JSON_OBJECT))
+                                          .json_read = &args->listing->json, .node = env, .type = CFG_JSON_OBJECT))
     {
         return 0;
     }
@@ -194,8 +193,8 @@ EMBED_INLINE int jupyter_spec_read(const JupyterSpecsCtx *args)
     {
         unsigned long long length = 0ULL;
         const char *const value =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                       .json_read = &args->listing->json, .node = member, .length_pointer = &length);
+            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->listing->json,
+                       .node = member, .length_pointer = &length);
         if ((value == NULL) || (spec->env_count == KERNEL_SETTINGS))
         {
             return 0;
@@ -230,8 +229,8 @@ EMBED_INLINE int jupyter_list(const JupyterSpecsCtx *args)
     if (args->listing->list_entries < CLI_KERNEL_LISTING)
     {
         VerbaLinea name = {args->listing->names[args->listing->list_entries], CLI_KERNEL_ENTRY, 0ULL};
-        mmgr_line_put(&name, EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
-                                        .spec = &args->listing->spec, .at = args->listing->spec.name));
+        mmgr_line_put(&name, EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = &args->listing->spec,
+                                        .at = args->listing->spec.name));
         mmgr_line_finish(&name);
         VerbaLinea program = {args->listing->programs[args->listing->list_entries], PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&program, (args->listing->spec.argv_count > 0u)
@@ -261,8 +260,7 @@ EMBED_INLINE int jupyter_folder_specs(const JupyterSpecsCtx *args)
         int seen = 0;
         for (unsigned int one = 0u; (one < args->listing->list_entries) && !seen; one += 1u)
         {
-            seen =
-                (cellul.eq(&(CatenaFinitaCfg){.src = args->listing->names[one], .other = name, .cap = POOL_BYTES}));
+            seen = (cellul.eq(&(CatenaFinitaCfg){.src = args->listing->names[one], .other = name, .cap = POOL_BYTES}));
         }
         char folder[PATH_MAX_LEN];
         char file[PATH_MAX_LEN];
@@ -288,9 +286,8 @@ EMBED_INLINE int jupyter_folder_specs(const JupyterSpecsCtx *args)
                              .json = &args->listing->json, .text = (const char *)bytes, .size = size,
                              .tokens = args->listing->tokens, .tokens_max = CLI_KERNEL_SPEC_NODES, .err_msg = &unread)
                 : JSON_NONE;
-        const int read =
-            (root != JSON_NONE) && EMBED_CALL(jupyter_spec_read, JupyterSpecsCtx, .listing = args->listing,
-                                                  .root = root, .name = name, .folder = folder);
+        const int read = (root != JSON_NONE) && EMBED_CALL(jupyter_spec_read, JupyterSpecsCtx, .listing = args->listing,
+                                                           .root = root, .name = name, .folder = folder);
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_notebook_owner);
         if (read && !jupyter_list(args))
         {
@@ -434,8 +431,8 @@ static int jupyter_spec_write(const CliKernelEachCfg *args)
     mmgr_line_put(out, ",\"argv\":[");
     for (unsigned int word_text = 0u; word_text < spec->argv_count; word_text += 1u)
     {
-        const char *const text = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
-                                            .at = spec->argv[word_text]);
+        const char *const text =
+            EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec, .at = spec->argv[word_text]);
         mmgr_line_put(out, (word_text > 0u) ? "," : "");
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = out, .text = text,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}));
@@ -455,8 +452,8 @@ static int jupyter_spec_write(const CliKernelEachCfg *args)
                (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
                            .one = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
                                              .at = spec->env_name[order[place - 1u]]),
-                           .other_pointer = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx,
-                                                       .spec = spec, .at = spec->env_name[at])) > 0))
+                           .other_pointer = EMBED_CALL(jupyter_spec_internal.kernel_text, JupyterSpecCtx, .spec = spec,
+                                                       .at = spec->env_name[at])) > 0))
         {
             order[place] = order[place - 1u];
             place -= 1u;

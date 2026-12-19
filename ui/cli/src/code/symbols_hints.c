@@ -13,8 +13,8 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/edits.h"
-#include "../text/sort.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sort.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
@@ -58,8 +58,8 @@ typedef struct
 EMBED_INLINE unsigned int hints_col(const SymbolsHintsCtx *args)
 {
     unsigned long long start = args->read->leaf[args->leaf].from;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text,
-                       .at = start, .set = "\n");
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text, .at = start,
+                       .set = "\n");
     // a line's units are below 2^32
     return (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->read->text + start,
                                     .size = args->read->leaf[args->leaf].from - start);
@@ -82,8 +82,7 @@ EMBED_INLINE unsigned int hints_next(const SymbolsHintsCtx *args)
 EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
 {
     const CliLeafRead *read = args->read;
-    const unsigned long long label_size =
-        cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
+    const unsigned long long label_size = cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
     unsigned int depth = 0u;
     unsigned int argument = 0u;
     unsigned int first = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = args->open + 1u);
@@ -108,9 +107,8 @@ EMBED_INLINE void hints_arguments(const SymbolsHintsCtx *args)
         const unsigned long long name_from =
             EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label, .size = label_size,
                        .col = args->head->named[argument][0]);
-        const unsigned long long name_to =
-            EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label, .size = label_size,
-                       .col = args->head->named[argument][1]);
+        const unsigned long long name_to = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
+                                                      .size = label_size, .col = args->head->named[argument][1]);
         const unsigned int last = EMBED_CALL(hints_next, SymbolsHintsCtx, .read = read, .leaf = first + 1u);
         unsigned long long length = 0ULL;
         const char *const text = (first < leaf)
@@ -216,8 +214,7 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
         }
         EMBED_CALL(cli_symbols_tree_branch_path.branch_path_read, CliSymbolsTreeBranchPathCfg, .branch = &branch,
                    .path_out = path);
-        if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                        .id_out = id) ||
+        if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = id) ||
             !cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->language, .cap = POOL_BYTES}))
         {
             continue;
@@ -242,8 +239,7 @@ EMBED_INLINE void hints_declarations(const SymbolsHintsCtx *args)
 // the name of the parameter at `param` of `head`, and its bytes in `length_out`
 EMBED_INLINE const char *hints_parameter_name(const SymbolsHintsCtx *args)
 {
-    const unsigned long long label_size =
-        cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
+    const unsigned long long label_size = cellul.len(&(CatenaFinitaCfg){.src = args->head->label, .cap = POOL_BYTES});
     const unsigned long long from = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
                                                .size = label_size, .col = args->head->named[args->param][0]);
     const unsigned long long to = EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->head->label,
@@ -267,8 +263,8 @@ EMBED_INLINE int hints_heads_agree(const SymbolsHintsCtx *args)
                                            .length_out = &one_length);
         const char *const other = EMBED_CALL(hints_parameter_name, SymbolsHintsCtx, .head = args->heads, .param = param,
                                              .length_out = &other_length);
-        if ((one_length != other_length) || !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one,
-                                                        .other_pointer = other, .size = one_length))
+        if ((one_length != other_length) ||
+            !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = one, .other_pointer = other, .size = one_length))
         {
             return 0;
         }
@@ -353,9 +349,8 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
     }
     // the heads, one for each name and one more that the code reads each other declaration into
     CliSymbolHead *const heads =
-        (distinct != 0u)
-            ? g_platform_guard->temporary_buf_alloc((distinct + 1u) * sizeof(CliSymbolHead), g_code_owner)
-            : NULL;
+        (distinct != 0u) ? g_platform_guard->temporary_buf_alloc((distinct + 1u) * sizeof(CliSymbolHead), g_code_owner)
+                         : NULL;
     char root[PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = root, .src = g_cli_tree_root, .bytes = sizeof(root)});
     char language[NAME_MAX_LEN];

@@ -8,8 +8,8 @@
 // nothing else. While the clipboard is open, the system keeps another program out, but not another thread of this one.
 // Thus one thread at a time opens it here, from its open to its close
 #include "../../callback_cfg/callback_cfg.h"
-#include "../../system_calls/system_calls.h"
 #include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

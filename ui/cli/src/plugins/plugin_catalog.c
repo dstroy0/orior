@@ -16,14 +16,14 @@
 // the network is what its own plugin.json declares (plugins.h), and the window restricts it to that. The call reads
 // nothing from a catalog and installs nothing but when the reader requests it. A plugin gets an update only by a new
 // install
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "plugin_catalog_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../requests/requests.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../requests/requests.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -56,8 +56,8 @@ void cli_plugin_catalog_adjacent(const CliPluginCatalogCfg *args)
         mmgr_line_put(args->out, args->address);
         return;
     }
-    if (cellul.find(&(CatenaFinitaCfg){
-            .src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL)
+    if (cellul.find(
+            &(CatenaFinitaCfg){.src = args->base, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES}) != NULL)
     {
         const char *const cut = EMBED_CALL(
             text_byte.last, TextByteCfg, .text = args->base,
@@ -94,16 +94,16 @@ void cli_plugin_catalog_invalid(const CliPluginCatalogWhereCtx *args)
 {
     const char *const found = EMBED_CALL(catalog_type, PluginCatalogCtx, .json = args->json, .node = args->node);
     command_line_message_put(&(MessageCfg){.id = "plugin-catalog.invalid-type",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"where", "found", "expected"},
-                                     .values = (const char *const[]){args->where, found, args->required},
-                                     .count = 3u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"where", "found", "expected"},
+                                           .values = (const char *const[]){args->where, found, args->required},
+                                           .count = 3u});
 }
 
 int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
 {
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                    .node = args->entry_u32, .type = CFG_JSON_OBJECT))
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = args->entry_u32,
+                    .type = CFG_JSON_OBJECT))
     {
         EMBED_CALL(cli_plugin_catalog_where_internal.invalid, CliPluginCatalogWhereCtx, .where = args->where,
                    .json = args->json, .node = args->entry_u32, .required = "struct Entry", .err_msg = args->err_msg);
@@ -111,10 +111,10 @@ int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
     }
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
-        const unsigned int field = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = args->entry_u32, .name = s_texts[at]);
+        const unsigned int field = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                              .object = args->entry_u32, .name = s_texts[at]);
         if ((field != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                    .json_read = args->json, .node = field, .type = CFG_JSON_STRING))
+                                                .json_read = args->json, .node = field, .type = CFG_JSON_STRING))
         {
             EMBED_CALL(cli_plugin_catalog_where_internal.invalid, CliPluginCatalogWhereCtx, .where = args->where,
                        .json = args->json, .node = field, .required = "a string", .err_msg = args->err_msg);
@@ -123,19 +123,18 @@ int cli_plugin_catalog_entry_read(const CliPluginCatalogErrMsgCfg *args)
     }
     for (unsigned int at = 0u; at < (unsigned int)(sizeof(s_lists) / sizeof(s_lists[0])); at += 1u)
     {
-        const unsigned int field = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = args->entry_u32, .name = s_lists[at]);
+        const unsigned int field = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                              .object = args->entry_u32, .name = s_lists[at]);
         if ((field != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                    .json_read = args->json, .node = field, .type = CFG_JSON_ARRAY))
+                                                .json_read = args->json, .node = field, .type = CFG_JSON_ARRAY))
         {
             EMBED_CALL(cli_plugin_catalog_where_internal.invalid, CliPluginCatalogWhereCtx, .where = args->where,
                        .json = args->json, .node = field, .required = "a sequence", .err_msg = args->err_msg);
             return 0;
         }
         for (unsigned int item = 0u;
-             (field != JSON_NONE) &&
-             (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
-                         .array = field, .index = item) != JSON_NONE);
+             (field != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                 .json_read = args->json, .array = field, .index = item) != JSON_NONE);
              item += 1u)
         {
             if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,

@@ -106,11 +106,10 @@ EMBED_INLINE int stop_rewritten_run(const DebugEventsCtx *args)
 {
     Json *json = args->json;
     VerbaLinea *out = args->out;
-    const char *const reason =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->root, .name = "reason"),
-                   .length_pointer = NULL);
+    const char *const reason = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                             .json_read = json, .object = args->root, .name = "reason"),
+                                          .length_pointer = NULL);
     const int watching = (int)EMBED_ATOMIC_LOAD(&args->session->watching);
     if ((args->root == JSON_NONE) || (reason == NULL) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "breakpoint", .cap = POOL_BYTES})) || !watching)
@@ -121,14 +120,14 @@ EMBED_INLINE int stop_rewritten_run(const DebugEventsCtx *args)
                                         .object = args->root, .name = "hitBreakpointIds");
     int any = 0;
     int positioned = 0;
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = hit, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = hit, .index = at) != JSON_NONE;
          at += 1u)
     {
         long long number = 0LL;
         if (!EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = json,
-                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = json, .array = hit, .index = at),
+                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                           .array = hit, .index = at),
                         .value = &number))
         {
             continue;
@@ -151,8 +150,8 @@ EMBED_INLINE int stop_rewritten_run(const DebugEventsCtx *args)
     }
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = args->root,
                .name = "reason",
-               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                   .json = json, .text = "data breakpoint", .length = 15ULL));
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = json,
+                                   .text = "data breakpoint", .length = 15ULL));
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = args->root,
                .name = "description",
                .value =
@@ -160,8 +159,8 @@ EMBED_INLINE int stop_rewritten_run(const DebugEventsCtx *args)
                               .text = command_line_message("debug-events.data-changed"),
                               .length = cellul.len(&(CatenaFinitaCfg){
                                   .src = command_line_message("debug-events.data-changed"), .cap = ERR_MSG_MAX_LEN})));
-    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = args->root,
-               .out = out, .indent = 0u, .sorted = 0);
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = json, .node = args->root, .out = out,
+               .indent = 0u, .sorted = 0);
     // The members written again add `data breakpoint` and the catalog's description, 12 bytes in en.json. The tree and
     // the line have CLI_DEBUG_EVENT_MORE_TEXT bytes and CLI_DEBUG_EVENT_MORE_NODES nodes over the body for them. The
     // compact write grows past the body by those members alone
@@ -199,14 +198,14 @@ EMBED_INLINE int data_stop_rewritten(const DebugEventsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->body, .size = size, .nodes_more = CLI_DEBUG_EVENT_MORE_NODES,
-                   .text_more = CLI_DEBUG_EVENT_MORE_TEXT, .err_msg = &err_msg, .owner = g_debug_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->body,
+                   .size = size, .nodes_more = CLI_DEBUG_EVENT_MORE_NODES, .text_more = CLI_DEBUG_EVENT_MORE_TEXT,
+                   .err_msg = &err_msg, .owner = g_debug_owner);
     const int written = EMBED_CALL(stop_rewritten, DebugEventsCtx, .session = args->session, .json = &json,
                                    .root = root, .out = args->out);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return written;
 }
 
@@ -224,9 +223,9 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         unsigned long long pid = 0ULL;
-        const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                             .json = &json, .text = body, .size = size, .nodes_more = 0u,
-                                             .text_more = 0ULL, .err_msg = &err_msg, .owner = g_debug_owner);
+        const unsigned int root =
+            EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = body,
+                       .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_debug_owner);
         if (EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                        .json = &json,
                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
@@ -236,8 +235,8 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
             EMBED_ATOMIC_STORE(&session->pid, pid);
         }
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "stopped", .cap = POOL_BYTES}))
     {

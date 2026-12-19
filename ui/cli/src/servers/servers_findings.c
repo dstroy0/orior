@@ -74,8 +74,8 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
     char quiet[256];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     unsigned int entry = JSON_NONE;
     if (stored != NULL)
     {
@@ -83,8 +83,8 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
                            .text = stored, .size = size, .nodes_more = nodes_more, .text_more = text_more,
                            .err_msg = &err_msg, .owner = g_servers_owner);
     }
-    else if (!EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &json,
-                         .nodes_max = nodes_more, .text_max = text_more, .owner = g_servers_owner))
+    else if (!EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = &json, .nodes_max = nodes_more,
+                         .text_max = text_more, .owner = g_servers_owner))
     {
         return 0;
     }
@@ -95,16 +95,15 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
                 : EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &json, .type = CFG_JSON_OBJECT);
     const unsigned int had = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                         .object = entry, .name = args->id);
-    if ((had != JSON_NONE) && EMBED_CALL(json_tree_one.json_same, JsonTreeOneCfg, .json_read = &json,
-                                             .one = had, .other_json = &args->found->json, .other = args->items))
+    if ((had != JSON_NONE) && EMBED_CALL(json_tree_one.json_same, JsonTreeOneCfg, .json_read = &json, .one = had,
+                                         .other_json = &args->found->json, .other = args->items))
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return 0;
     }
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = entry,
-               .name = args->id,
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = &json, .object = entry, .name = args->id,
                .value = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = &json,
                                    .from = &args->found->json, .node = args->items));
     EMBED_CALL(json_tree_object_name.json_sort, JsonTreeObjectNameCfg, .json = &json, .object = entry);
@@ -112,18 +111,18 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
         EMBED_CALL(json_tree_node_out.json_write_capacity, JsonTreeNodeOutCfg, .json_read = &json);
     char *const entry_written = g_platform_guard->temporary_buf_alloc(capacity, g_servers_owner);
     VerbaLinea written = mmgr_line_over(entry_written, capacity);
-    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &json, .node = entry,
-               .out = &written, .indent = 0u, .sorted = 1);
+    EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &json, .node = entry, .out = &written,
+               .indent = 0u, .sorted = 1);
     // The tree holds the findings' extent, their id and an object over what the entry had. Thus it never fills
     if (!json.full && mmgr_line_ok(&written)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
-        (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_checked,
-                         .key = key, .adjacent_value = args->uri_read, .text = written.out, .size_value = written.at);
+        (void)EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_checked, .key = key,
+                         .adjacent_value = args->uri_read, .text = written.out, .size_value = written.at);
     }
     g_platform_guard->buf_release(entry_written, g_servers_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return 1;
 }
 
@@ -155,10 +154,9 @@ void servers_findings_store(const ServersSizeCtx *args)
     ServersReadState found_record;
     memor.set(&(MemoriaCfg){.dst = &found_record, .val = 0, .bytes = sizeof(found_record)});
     ServersReadState *const found = &found_record;
-    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx,
-               .read_state = found);
-    const unsigned int root = EMBED_CALL(servers_read_state_internal.read, ServersReadStateCtx,
-                                         .read_state = found, .text = args->found, .size = args->size);
+    EMBED_CALL(servers_read_state_answer_internal.read_state_begin, ServersReadStateAnswerCtx, .read_state = found);
+    const unsigned int root = EMBED_CALL(servers_read_state_internal.read, ServersReadStateCtx, .read_state = found,
+                                         .text = args->found, .size = args->size);
     const Json *const json = &found->json;
     // the files whose findings changed, in a cell of one place for each file the findings name
     const unsigned int files = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
@@ -166,17 +164,17 @@ void servers_findings_store(const ServersSizeCtx *args)
                                    ? json->node[root].count
                                    : 0u;
     unsigned int *const changed_files =
-        (files > 0u) ? g_platform_guard->temporary_buf_alloc((unsigned long long)files * sizeof(unsigned int),
-                                                             g_servers_owner)
-                     : NULL;
+        (files > 0u)
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)files * sizeof(unsigned int), g_servers_owner)
+            : NULL;
     unsigned int changed = 0u;
     char uri[PATH_MAX_LEN];
     char key[PATH_MAX_LEN];
     for (unsigned int pair = (changed_files != NULL) ? json->node[root].first : JSON_NONE; pair != JSON_NONE;
          pair = json->node[pair].next)
     {
-        const unsigned int items = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = pair, .index = 1u);
+        const unsigned int items = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = pair, .index = 1u);
         if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = items,
                         .type = CFG_JSON_ARRAY) ||
             !EMBED_CALL(findings_file_get, ServersFindingsCtx, .found = found, .pair = pair, .uri = uri, .key = key))

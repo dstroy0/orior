@@ -95,10 +95,10 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
         if (close == NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "requests-url.address-does-not-close",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"url"},
-                                             .values = (const char *const[]){args->url},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"url"},
+                                                   .values = (const char *const[]){args->url},
+                                                   .count = 1u});
             return 0;
         }
         host = args->authority + 1;
@@ -130,10 +130,10 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
         (void)mmgr_line_put_n(&port_line, port, port_size);
         (void)mmgr_line_finish(&port_line);
         command_line_message_put(&(MessageCfg){.id = "requests-url.port-not-valid",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"port"},
-                                         .values = (const char *const[]){port_text},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"port"},
+                                               .values = (const char *const[]){port_text},
+                                               .count = 1u});
         return 0;
     }
     // a port read is at max 65535
@@ -141,10 +141,10 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
     if (host_size == 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "requests-url.no-host",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"url"},
-                                         .values = (const char *const[]){args->url},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"url"},
+                                               .values = (const char *const[]){args->url},
+                                               .count = 1u});
         return 0;
     }
     VerbaLinea host_line = {args->address->host, sizeof(args->address->host), 0ULL};
@@ -159,15 +159,15 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
 
 int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
 {
-    const char *const scheme_end = cellul.find(
-        &(CatenaFinitaCfg){.src = args->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
+    const char *const scheme_end =
+        cellul.find(&(CatenaFinitaCfg){.src = args->url, .cap = POOL_BYTES, .other = "://", .other_cap = POOL_BYTES});
     if (scheme_end == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "requests-url.no-scheme",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"url"},
-                                         .values = (const char *const[]){args->url},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"url"},
+                                               .values = (const char *const[]){args->url},
+                                               .count = 1u});
         return 0;
     }
     const unsigned long long scheme = (unsigned long long)(scheme_end - args->url);
@@ -186,23 +186,21 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
         }
         (void)mmgr_line_finish(&scheme_line);
         command_line_message_put(&(MessageCfg){.id = "requests-url.scheme-not-http",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"scheme"},
-                                         .values = (const char *const[]){scheme_text},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"scheme"},
+                                               .values = (const char *const[]){scheme_text},
+                                               .count = 1u});
         return 0;
     }
     const char *const rest = scheme_end + 3;
-    const unsigned long long authority_end =
-        EMBED_CALL(text_set_table.upto, TextSetCfg, .text = rest, .set = "/?#");
+    const unsigned long long authority_end = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = rest, .set = "/?#");
     const char *authority = rest;
     for (const char *at = rest; at < rest + authority_end; at += 1)
     {
         authority = (*at == '@') ? (at + 1) : authority;
     }
     const char *const target = rest + authority_end;
-    const unsigned long long target_size =
-        EMBED_CALL(text_set_table.upto, TextSetCfg, .text = target, .set = "#");
+    const unsigned long long target_size = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = target, .set = "#");
     VerbaLinea target_line = {args->address->target, sizeof(args->address->target), 0ULL};
     mmgr_line_put(&target_line, ((target_size == 0u) || (target[0] == '?')) ? "/" : "");
     mmgr_line_put_n(&target_line, target, target_size);
@@ -246,8 +244,7 @@ void cli_requests_join(const CliRequestsOutBaseCtx *args)
     if (args->location[0] != '/')
     {
         const char *const path = rest + authority;
-        const unsigned long long path_size =
-            EMBED_CALL(text_set_table.upto, TextSetCfg, .text = path, .set = "?#");
+        const unsigned long long path_size = EMBED_CALL(text_set_table.upto, TextSetCfg, .text = path, .set = "?#");
         unsigned long long folder = 0ULL;
         for (unsigned long long at = 0ULL; at < path_size; at += 1ULL)
         {

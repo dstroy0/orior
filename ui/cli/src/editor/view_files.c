@@ -6,12 +6,12 @@
 //
 // The session is the views' paths in order, a line each, with the displayed one's first. The call saves it in orior's
 // folder under a key of the tree's own.
-#include "../../../../includes/editor/view.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/editor/view.h"
 
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "files.h"
 
@@ -45,8 +45,8 @@ EMBED_INLINE unsigned long long view_files_place(const ViewFilesCtx *args)
         const unsigned long long after = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
                                                     .text = args->path, .at = length, .set = ":");
         reading = (after > 1ULL) && (after < length) &&
-                  (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->path,
-                              .at = after, .size = length, .classes = TEXT_DIGITS, .set = "") == length);
+                  (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->path, .at = after,
+                              .size = length, .classes = TEXT_DIGITS, .set = "") == length);
         if (reading)
         {
             numbers[found] = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->path, .at = after,
@@ -110,10 +110,10 @@ EMBED_INLINE void view_files_uncolored(const ViewFilesCtx *args)
     char text[ERR_MSG_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "view-files.grammar-not-stored",
-                                     .out = &line,
-                                     .names = (const char *const[]){"id", "path"},
-                                     .values = (const char *const[]){args->id, args->path},
-                                     .count = 2u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"id", "path"},
+                                           .values = (const char *const[]){args->id, args->path},
+                                           .count = 2u});
     mmgr_line_put_n(&line, args->why->out, args->why->at);
     mmgr_line_ch(&line, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,
@@ -127,21 +127,20 @@ EMBED_INLINE void view_files_colored(const ViewFilesCtx *args)
     char grammar[NAME_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int known = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
-                                 .path = args->path, .id_out = id);
+    const int known =
+        EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->path, .id_out = id);
     grammar[0] = '\0';
-    if (known && !EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar,
-                             .err_msg = &err_msg))
+    if (known &&
+        !EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = id, .key = grammar, .err_msg = &err_msg))
     {
         grammar[0] = '\0';
         EMBED_CALL(view_files_uncolored, ViewFilesCtx, .path = args->path, .id = id, .why = &err_msg);
     }
-    (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = args->key,
-                     .grammar = grammar);
+    (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = args->key, .grammar = grammar);
 }
 
-int view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns,
-                       const Position *place, VerbaLinea *err_msg)
+int view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns, const Position *place,
+                   VerbaLinea *err_msg)
 {
     // the path less the line and the column that it ends in, which put the cursor where the call gets no place
     char path_read[PATH_MAX_LEN];
@@ -180,23 +179,21 @@ int view_file_open(const char *root, const char *path, unsigned int rows, unsign
         }
         if (opened == CLI_FILES_OPEN_PAGED)
         {
-            (void)EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = key, .from = 0ULL,
-                             .to = rows + 1ULL);
+            (void)EMBED_CALL(document_key_from.page, DocumentKeyFromCfg, .key = key, .from = 0ULL, .to = rows + 1ULL);
         }
         else
         {
-            (void)EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = key, .from = 0ULL,
-                             .to = rows + 1ULL);
+            (void)EMBED_CALL(document_key_from.cache, DocumentKeyFromCfg, .key = key, .from = 0ULL, .to = rows + 1ULL);
         }
         EMBED_CALL(view_files_colored, ViewFilesCtx, .key = key, .path = relative);
         if (!EMBED_CALL(view_table.open, ViewCfg, .key = key, .path = relative))
         {
             EMBED_CALL(editor_document.release, DocumentCfg, .key = key);
             command_line_message_put(&(MessageCfg){.id = "view-files.no-view-could-opened",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"relative"},
-                                             .values = (const char *const[]){relative},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"relative"},
+                                                   .values = (const char *const[]){relative},
+                                                   .count = 1u});
             return -1;
         }
         const ViewInput sized = {.type = VIEW_SIZE, .rows = rows, .columns = columns};
@@ -214,8 +211,7 @@ int view_file_open(const char *root, const char *path, unsigned int rows, unsign
     if ((placed_at != NULL) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)at, .key_out = opened_key}))
     {
         const ViewInput placed = {.type = VIEW_POSITION, .row = placed_at->line, .column = placed_at->col};
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = opened_key, .input = &placed,
-                         .err_msg = err_msg);
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = opened_key, .input = &placed, .err_msg = err_msg);
     }
     return at;
 }
@@ -252,8 +248,7 @@ void view_session_save(const ViewAtCfg *args)
     }
     // the view displayed is among the views
     char displayed_path[PATH_MAX_LEN];
-    if ((displayed < 0) ||
-        !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path}))
+    if ((displayed < 0) || !view_path_at(&(ViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path}))
     {
         displayed_path[0] = '\0';
     }
@@ -291,8 +286,7 @@ void view_session_save(const ViewAtCfg *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (mmgr_line_finish(&keyed) != 0ULL)
     {
-        (void)state_value_save(
-            &(StateValueCfg){.folder = folder, .key = key, .value = cell, .err_msg = &err_msg});
+        (void)state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = cell, .err_msg = &err_msg});
     }
     g_platform_guard->buf_release(cell, g_views_owner);
 }
@@ -320,8 +314,8 @@ void view_session_restore(const char *root, const StateEntries *entries, unsigne
                                                         .text = session, .at = 0ULL, .size = size, .set = "\n");
     for (unsigned long long at = displayed_end + 1ULL; at < size;)
     {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = session, .at = at, .size = size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = session,
+                                                  .at = at, .size = size, .set = "\n");
         // the path up to a tab, then the group up to the next tab, then the fold's digit
         const unsigned long long path_end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
                                                        .text = session, .at = at, .size = end, .set = "\t");

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tls_macos.c: TLS through Secure Transport, which reads and writes the socket through the two calls passed it
-#include "../../../tls/tls.h"
 #include "../../../messages/messages.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../system_calls/system_calls.h"
+#include "../../../tls/tls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__APPLE__)
 #include <CoreFoundation/CoreFoundation.h>
@@ -33,10 +33,10 @@ EMBED_INLINE void status_err_write(const TlsMacosCtx *args)
     mmgr_line_decimal_signed(&shown_line, args->status);
     const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
     command_line_message_put(&(MessageCfg){.id = "tls.secure-transport-code",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"code"},
-                                     .values = &value,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"code"},
+                                           .values = &value,
+                                           .count = 1u});
 }
 
 // what came, read for Secure Transport, all that it asked for where it came. Closed where the peer closed, and
@@ -59,7 +59,7 @@ static OSStatus platform_read_from(SSLConnectionRef connection, void *data, size
         }
         status = (read == SOCKET_CLOSED)   ? errSSLClosedGraceful
                  : (read == SOCKET_WAITED) ? errSSLWouldBlock
-                                               : errSSLClosedAbort;
+                                           : errSSLClosedAbort;
         break;
     }
     *length = got;
@@ -69,8 +69,7 @@ static OSStatus platform_read_from(SSLConnectionRef connection, void *data, size
 static OSStatus write_to(SSLConnectionRef connection, const void *data, size_t *length)
 {
     const Tls *const tls = (const Tls *)connection;
-    if (EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = tls->socket, .bytes = data,
-                   .size = *length))
+    if (EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = tls->socket, .bytes = data, .size = *length))
     {
         return noErr;
     }

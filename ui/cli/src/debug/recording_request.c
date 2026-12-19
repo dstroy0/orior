@@ -6,8 +6,8 @@
 //
 // One replay is open at a time. A new adapter lets go of the replay before it, and ends the run that the replay
 // recorded.
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "recording_internal.h"
 
@@ -44,8 +44,8 @@ EMBED_INLINE void request_raw(const RecordingRequestCtx *args)
     }
     else
     {
-        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &s_json, .node = node,
-                   .out = out, .indent = 0u, .sorted = 0);
+        EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &s_json, .node = node, .out = out,
+                   .indent = 0u, .sorted = 0);
     }
 }
 
@@ -100,18 +100,16 @@ EMBED_INLINE void request_breakpoints(const RecordingRequestCtx *args)
 {
     const unsigned int source = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
                                            .object = args->arguments, .name = "source");
-    const char *const path =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                                      .object = source, .name = "path"),
-                   .length_pointer = NULL);
+    const char *const path = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &s_json, .object = source, .name = "path"),
+                                        .length_pointer = NULL);
     char key[PATH_MAX_LEN];
     EMBED_CALL(cli_recording_path_internal.replay_key, CliRecordingPathCtx, .path = (path != NULL) ? path : "",
                .key = key);
     unsigned int file = 0u;
-    while (
-        (file < g_cli_replay->break_file_count) &&
-        (!cellul.eq(&(CatenaFinitaCfg){.src = g_cli_replay->break_files[file], .other = key, .cap = POOL_BYTES})))
+    while ((file < g_cli_replay->break_file_count) &&
+           (!cellul.eq(&(CatenaFinitaCfg){.src = g_cli_replay->break_files[file], .other = key, .cap = POOL_BYTES})))
     {
         file += 1u;
     }
@@ -127,17 +125,17 @@ EMBED_INLINE void request_breakpoints(const RecordingRequestCtx *args)
     {
         g_cli_replay->break_count[file] = 0u;
     }
-    const unsigned int breakpoints = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                .json_read = &s_json, .object = args->arguments, .name = "breakpoints");
+    const unsigned int breakpoints = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                                .object = args->arguments, .name = "breakpoints");
     mmgr_line_put(args->body_out, "{\"breakpoints\":[");
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = breakpoints, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = breakpoints, .index = at) != JSON_NONE;
          at += 1u)
     {
         const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                             .json_read = &s_json, .array = breakpoints, .index = at);
-        const unsigned int line_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                  .json_read = &s_json, .object = one, .name = "line");
+        const unsigned int line_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                                  .object = one, .name = "line");
         unsigned long long line = 0ULL;
         const int whole = EMBED_CALL(cli_recording_json_internal.replay_integer, CliRecordingJsonCtx, .json = &s_json,
                                      .id = line_node, .value = &line);
@@ -166,19 +164,18 @@ EMBED_INLINE void request_breakpoints(const RecordingRequestCtx *args)
 // whether the exception filters requested take in the raised one
 EMBED_INLINE int request_on_raise(const RecordingRequestCtx *args)
 {
-    const unsigned int filters = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                            .json_read = &s_json, .object = args->arguments, .name = "filters");
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = filters, .index = at) != JSON_NONE;
+    const unsigned int filters = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                            .object = args->arguments, .name = "filters");
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = filters, .index = at) != JSON_NONE;
          at += 1u)
     {
         const char *const filter =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &s_json, .array = filters, .index = at),
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &s_json,
+                                          .array = filters, .index = at),
                        .length_pointer = NULL);
-        if ((filter != NULL) &&
-            (cellul.eq(&(CatenaFinitaCfg){.src = filter, .other = "raised", .cap = POOL_BYTES})))
+        if ((filter != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = filter, .other = "raised", .cap = POOL_BYTES})))
         {
             return 1;
         }
@@ -235,11 +232,10 @@ static int request_served(const DapServeCfg *args)
     {
         return 1;
     }
-    const char *const type =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                                      .object = message, .name = "type"),
-                   .length_pointer = NULL);
+    const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &s_json, .object = message, .name = "type"),
+                                        .length_pointer = NULL);
     if ((type != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "orior", .cap = POOL_BYTES})))
     {
         EMBED_CALL(cli_recording_dap_json_internal.record, CliRecordingDapJsonCtx, .dap = dap, .json = &s_json,
@@ -247,17 +243,16 @@ static int request_served(const DapServeCfg *args)
         return 1;
     }
     char command[CLI_RECORDING_COMMAND];
-    const char *const named =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
-                                      .object = message, .name = "command"),
-                   .length_pointer = NULL);
+    const char *const named = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &s_json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &s_json, .object = message, .name = "command"),
+                                         .length_pointer = NULL);
     // a command that fills its room names none that the replay answers
     const int command_long =
         (named != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(command)}) == sizeof(command));
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = command, .src = (named != NULL) ? named : "", .cap = sizeof(command)});
-    const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &s_json, .object = message, .name = "arguments");
+    const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &s_json,
+                                              .object = message, .name = "arguments");
     // the answer's body on a line grown to it, with its end once the reply goes
     PlatformText body_grown;
     platform_text_begun(&body_grown, CLI_RECORDING_BODY, platform_place_g_debug_owner, PLATFORM_TIER_TEMPORARY);
@@ -367,7 +362,7 @@ int cli_recording_serve(const DapServeCfg *args)
 {
     const int served = request_served(args);
     g_platform_guard->buf_release(s_json.node, g_debug_owner);
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&s_json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return served;
 }

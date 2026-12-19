@@ -3,11 +3,11 @@
 // jupyter_debug.c: a kernel's next run of a file's code, made ready for the debugger under that file's name. From the
 // first ask, debugpy listens in the kernel's process.
 #include "../../../../includes/job_ring/job_ring.h"
+#include "../../../../includes/jupyter/jupyter_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "../../../../includes/jupyter/jupyter_internal.h"
 
 // The jobs that get a kernel ready to debug, one at a time, on a claim and job ring of their own
 static JobRing s_debug_ready_jobs = JOB_RING_INIT(s_debug_ready_jobs);
@@ -59,8 +59,8 @@ EMBED_INLINE const char *jupyter_string_at(const JupyterDebugCtx *args)
                                            .object = node, .name = args->first);
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                       .node = (args->second != NULL)
-                                  ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = member, .name = args->second)
+                                  ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = member, .name = args->second)
                                   : member,
                       .length_pointer = NULL);
 }
@@ -84,8 +84,8 @@ EMBED_INLINE int jupyter_port_read(const JupyterDebugCtx *args)
     unsigned int *port = args->port;
     unsigned long long start = 0ULL;
     unsigned long long end = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES});
-    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = start,
-                       .size = end, .set = " \t\n\r");
+    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = start, .size = end,
+                       .set = " \t\n\r");
     end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = text + start,
                               .at = end - start, .set = " \t\n\r"));
     start += ((start < end) && (text[start] == '+')) ? 1ULL : 0ULL;
@@ -122,10 +122,10 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
     if ((status == NULL) || (!cellul.eq(&(CatenaFinitaCfg){.src = status, .other = "ok", .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "jupyter-debug.cannot-name-cell-s",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"displayed"},
-                                         .values = (const char *const[]){displayed},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"displayed"},
+                                               .values = (const char *const[]){displayed},
+                                               .count = 1u});
         EMBED_CALL(jupyter_fail, JupyterDebugCtx, .json = &json, .node = content, .err_msg = args->err_msg);
         return 0;
     }
@@ -154,17 +154,17 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
                                                         .spec = &kernel->spec, .at = kernel->spec.argv[0])
                                            : "python";
             command_line_message_put(&(MessageCfg){.id = "jupyter-debug.no-debugpy-m-pip",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"displayed", "python"},
-                                             .values = (const char *const[]){displayed, python},
-                                             .count = 2u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"displayed", "python"},
+                                                   .values = (const char *const[]){displayed, python},
+                                                   .count = 2u});
             return 0;
         }
         command_line_message_put(&(MessageCfg){.id = "jupyter-debug.debugpy-did-not-listen",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"displayed"},
-                                         .values = (const char *const[]){displayed},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"displayed"},
+                                               .values = (const char *const[]){displayed},
+                                               .count = 1u});
         EMBED_CALL(jupyter_fail, JupyterDebugCtx, .json = &json, .node = listened, .err_msg = args->err_msg);
         return 0;
     }
@@ -210,10 +210,10 @@ EMBED_INLINE int jupyter_debug_request_run(const JupyterDebugCtx *args)
     if (!mmgr_line_ok(&code) || !mmgr_line_ok(&content_line)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         command_line_message_put(&(MessageCfg){.id = "jupyter-debug.path-too-long",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return 0;
     }
     VerbaLinea reply = {kernel->debug_reply, KERNEL_REPLY_CAPACITY, 0ULL};
@@ -233,8 +233,8 @@ EMBED_INLINE int jupyter_debug_request_run(const JupyterDebugCtx *args)
     const int read = EMBED_CALL(jupyter_reply_read, JupyterDebugCtx, .kernel = kernel, .reply_json = &json,
                                 .root = root, .port = args->port, .err_msg = err_msg);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return read;
 }
 

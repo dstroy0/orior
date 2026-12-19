@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_compact.c: JSON read and written again as serde_json writes a Value that it read, with no tree. It goes on one
 // line, each string as serde_json escapes it. Each number is the integer or the float that serde_json reads it as
-#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "embed_types.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 
 // A reading: the text, its size, where it is, and how deep it is
 typedef struct
@@ -204,8 +204,8 @@ EMBED_INLINE unsigned long long cli_compact_digits(const JsonCompactCtx *args)
 {
     unsigned long long at = args->at;
     unsigned long long count = 0ULL;
-    count = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->read_read->text,
-                       .at = at, .size = args->read_read->size, .classes = TEXT_DIGITS, .set = "") -
+    count = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->read_read->text, .at = at,
+                       .size = args->read_read->size, .classes = TEXT_DIGITS, .set = "") -
             at;
     return count;
 }
@@ -364,8 +364,7 @@ static int cli_compact_value(const JsonCompactCtx *args)
     static const char *const words[3] = {"true", "false", "null"};
     for (unsigned int word_text = 0u; word_text < 3u; word_text += 1u)
     {
-        const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = words[word_text], .cap = POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = words[word_text], .cap = POOL_BYTES});
         if ((args->read->at + length <= args->read->size) &&
             (memor.cmp(&(MemoriaCfg){
                  .src = args->read->text + args->read->at, .other = words[word_text], .bytes = length}) == 0))
@@ -417,6 +416,6 @@ unsigned long long json_tree_json_value_end(const JsonTreeTextSizeCfg *args)
 
 int json_tree_utf8_valid(const JsonTreeSizeCfg *args)
 {
-    return EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg,
-                      .text_bytes = (const unsigned char *)args->bytes, .size = args->size);
+    return EMBED_CALL(text_size_type.utf8_valid, TextSizeTypeCfg, .text_bytes = (const unsigned char *)args->bytes,
+                      .size = args->size);
 }

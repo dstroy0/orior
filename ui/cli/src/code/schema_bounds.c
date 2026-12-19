@@ -32,10 +32,10 @@ EMBED_INLINE void bounds_msg_write(const SchemaBoundsCtx *args)
     (void)mmgr_line_finish(&bound_line);
     args->msg->at = 0ULL;
     command_line_message_put(&(MessageCfg){.id = args->message,
-                                     .out = args->msg,
-                                     .names = (const char *const[]){"number", "bound"},
-                                     .values = (const char *const[]){number, bound},
-                                     .count = 2u});
+                                           .out = args->msg,
+                                           .names = (const char *const[]){"number", "bound"},
+                                           .values = (const char *const[]){number, bound},
+                                           .count = 2u});
 }
 
 void cli_schema_number_check(const CliSchemaBaseMapCtx *args)

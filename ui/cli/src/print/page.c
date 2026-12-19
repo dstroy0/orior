@@ -3,10 +3,10 @@
 // page.c: the read of a listing, the page that it prints on, and the layout of the listing in pages. Each line has its
 // number, and a long line goes on under itself
 #include "../../../../includes/arith/arith.h"
-#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -143,10 +143,10 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
                                     args->json->node[tab].text + args->json->node[tab].length, 0u, 0u};
         listing_at->tab = cfg_json_unsigned(args->json->text, &token, &tab_value) ? tab_value : listing_at->tab;
     }
-    const unsigned int lines = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = args->node, .name = "lines");
-    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = lines, .type = CFG_JSON_ARRAY)
+    const unsigned int lines = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = args->node, .name = "lines");
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = lines, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[lines].first
                                  : JSON_NONE;
          item != JSON_NONE; item = args->json->node[item].next)
@@ -157,8 +157,8 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
             break;
         }
         CliPrintLine *const line = &listing_at->line[listing_at->lines];
-        const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = args->json, .object = item, .name = "number");
+        const unsigned int number = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                               .object = item, .name = "number");
         unsigned long long value = 0ULL;
         line->numbered = 0;
         if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = number,
@@ -171,10 +171,10 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
         line->number = value;
         line->first = listing_at->runs;
         line->runs = 0u;
-        const unsigned int runs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = args->json, .object = item, .name = "runs");
-        for (unsigned int run = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                           .json_read = args->json, .node = runs, .type = CFG_JSON_ARRAY)
+        const unsigned int runs = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                             .object = item, .name = "runs");
+        for (unsigned int run = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                           .node = runs, .type = CFG_JSON_ARRAY)
                                     ? args->json->node[runs].first
                                     : JSON_NONE;
              run != JSON_NONE; run = args->json->node[run].next)
@@ -189,13 +189,13 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
             unsigned long long color_length = 0ULL;
             const char *const text =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = run, .name = "text"),
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                              .object = run, .name = "text"),
                            .length_pointer = &length);
             const char *const color =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = run, .name = "color"),
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                              .object = run, .name = "color"),
                            .length_pointer = &color_length);
             run_at->text = EMBED_CALL(json_tree_text_store, PageCtx, .listing = listing_at,
                                       .text = (text != NULL) ? text : "", .length = length, .full = &full);
@@ -208,11 +208,10 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                          .json_read = args->json, .object = run, .name = "bold"),
                                       .type = CFG_JSON_TRUE);
-            run_at->italic =
-                EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = run, .name = "italic"),
-                           .type = CFG_JSON_TRUE);
+            run_at->italic = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = args->json, .object = run, .name = "italic"),
+                                        .type = CFG_JSON_TRUE);
             listing_at->runs += 1u;
             line->runs += 1u;
         }
@@ -263,8 +262,8 @@ int cli_print_layout_read(const CliPrintJsonNodeCfg *args)
     args->layout_out->has_pages = pages != NULL;
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = args->layout_out->pages, .src = (pages != NULL) ? pages : "", .cap = sizeof(args->layout_out->pages)});
-    const unsigned int copies = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->node, .name = "copies");
+    const unsigned int copies = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->node, .name = "copies");
     unsigned long long value = 1ULL;
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = copies,
                    .type = CFG_JSON_NUMBER))

@@ -298,8 +298,7 @@ EMBED_INLINE void cli_folders_read(const EditorconfigCtx *args)
                                 .src = inside,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = inside, .cap = POOL_BYTES}) + 1u});
         EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = relative,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = relative, .cap = POOL_BYTES}), .from = '\\',
-                   .to = '/');
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = relative, .cap = POOL_BYTES}), .from = '\\', .to = '/');
         const int separated =
             (folder != 0ULL) && EMBED_CALL(cli_is_separator, EditorconfigCtx, .character = args->path[folder - 1u]);
         unsigned long long size = 0ULL;

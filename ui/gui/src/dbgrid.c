@@ -34,7 +34,7 @@ EMBED_INLINE Rect dbgrid_bar(const DbgridCtx *args)
 {
     const Rect rect = args->work->rect;
     return (Rect){rect.x, rect.y, rect.width,
-                     EMBED_CALL(dbgrid_scaled, DbgridCtx, .work = args->work, .pixels = GUI_DBGRID_BAR)};
+                  EMBED_CALL(dbgrid_scaled, DbgridCtx, .work = args->work, .pixels = GUI_DBGRID_BAR)};
 }
 
 // the body under the bar: the labels' row, then the rows
@@ -78,8 +78,7 @@ EMBED_INLINE float dbgrid_cell(const DbgridCtx *args)
     // a text size is far inside an int and stays positive at any scale
     const unsigned int size =
         (unsigned int)EMBED_CALL(dbgrid_scaled, DbgridCtx, .work = args->work, .pixels = (int)GUI_DBGRID_SIZE);
-    return EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = args->work->glyphs,
-                      .size = size);
+    return EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = args->work->glyphs, .size = size);
 }
 
 // the bar drawn: the grid's title, its sentence quieter after it, and the line under it
@@ -146,8 +145,8 @@ EMBED_INLINE void dbgrid_body_draw(const DbgridCtx *args)
         if (row.type != CLI_DB_GRID_ROW_CELLS)
         {
             const Color color = (row.type == CLI_DB_GRID_ROW_FAILURE)  ? palette->error
-                                   : (row.type == CLI_DB_GRID_ROW_NOTICE) ? palette->text_2
-                                                                          : palette->text_3;
+                                : (row.type == CLI_DB_GRID_ROW_NOTICE) ? palette->text_2
+                                                                       : palette->text_3;
             (void)EMBED_CALL(dbgrid_text, DbgridCtx, .work = work, .face = FACE_CODE, .size = GUI_DBGRID_SIZE,
                              .x_f32 = left, .text = row.text, .length = row.length, .color = color, .rect = band);
             continue;

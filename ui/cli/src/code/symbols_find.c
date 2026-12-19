@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbols_find.c: the tree searched: each declaration stored scored against a query, the best retained in rank
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "symbols_tree.h"
 
 #include "../../../../includes/text/text.h"
@@ -64,13 +64,13 @@ EMBED_INLINE void find_line_write(const SymbolsFindCtx *args)
     unsigned long long end = start;
     if (counted == args->line)
     {
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)bytes,
-                         .at = end, .size = size, .set = "\n");
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)bytes, .at = end,
+                         .size = size, .set = "\n");
     }
     end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                               .text = (const char *)(bytes + start), .at = end - start, .set = "\r \t"));
-    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)bytes,
-                       .at = start, .size = end, .set = " \t");
+    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = (const char *)bytes, .at = start,
+                       .size = end, .set = " \t");
     const unsigned long long length = ((end - start) < CLI_SYMBOL_LINE_MAX) ? (end - start) : CLI_SYMBOL_LINE_MAX;
     EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = out, .text_bytes = bytes + start,
                .length = length);

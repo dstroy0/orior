@@ -165,8 +165,8 @@ void cli_validate_words_get(CliValidateWorkState *work)
         }
         unsigned int character = 0u;
         unsigned long long reserved =
-            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                       .text_bytes = (const unsigned char *)code, .length = size, .at = at, .character = &character);
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = (const unsigned char *)code,
+                       .length = size, .at = at, .character = &character);
         if (!EMBED_CALL(code_word_character, ValidateCodeCtx, .work = work, .character = character))
         {
             col += 1u;
@@ -295,8 +295,8 @@ void cli_validate_flags_in(CliValidateWorkState *work)
         const char *bare = work->code + word_text->start;
         unsigned long long size = word_text->size;
         {
-            const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                                       .text = bare, .at = 0ULL, .size = size, .set = "@");
+            const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = bare,
+                                                       .at = 0ULL, .size = size, .set = "@");
             bare += lead;
             size -= lead;
         }

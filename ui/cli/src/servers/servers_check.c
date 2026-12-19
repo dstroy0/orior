@@ -90,11 +90,10 @@ static unsigned int check_file_find(const ServersCheckCtx *args)
         unsigned long long start = 0ULL;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_queue.files_cell, .offset = SERVERS_FILE_AT(at), .dst = &start, .bytes = sizeof(start)});
-        if (g_platform_guard->movable_buf_compare(
-                &(CarcerMovableCfg){.cell = s_queue.files_cell,
-                                    .offset = SERVERS_FILES_TEXT_AT(&s_queue, start),
-                                    .src = args->path,
-                                    .bytes = size}) == 0)
+        if (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = s_queue.files_cell,
+                                                                      .offset = SERVERS_FILES_TEXT_AT(&s_queue, start),
+                                                                      .src = args->path,
+                                                                      .bytes = size}) == 0)
         {
             return at;
         }
@@ -173,8 +172,8 @@ static void check_checker(void *context)
                 &(CarcerMovableCfg){.cell = cell, .offset = name_at, .dst = waiting.id, .bytes = name_size + 1u});
             CheckSinkCopy emit = {{0}, 0};
             check_run(check_sink_job, &emit);
-            EMBED_CALL(servers_path_sink_internal.check_one, ServersPathSinkCtx, .checker = checker,
-                       .path = path, .one_servers_waiting_pointer = &waiting, .sink = &emit.sink);
+            EMBED_CALL(servers_path_sink_internal.check_one, ServersPathSinkCtx, .checker = checker, .path = path,
+                       .one_servers_waiting_pointer = &waiting, .sink = &emit.sink);
         }
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = one.server);
         (void)g_platform_guard->movable_buf_release(cell, g_servers_check_work_state_owner);
@@ -505,8 +504,7 @@ static char *cli_servers_check_tree_files_run(const ServersRootSizeCtx *args)
     const int on = s_queue.on && (s_queue.files_cell != NULL) &&
                    (cellul.eq(&(CatenaFinitaCfg){.src = s_queue.root, .other = args->root, .cap = POOL_BYTES}));
     // the cell's texts hold every path it lists, each ended by a 0, read whole into the caller's cell
-    char *const files =
-        on ? g_platform_guard->temporary_buf_alloc(s_queue.files_used + 1ULL, g_servers_owner) : NULL;
+    char *const files = on ? g_platform_guard->temporary_buf_alloc(s_queue.files_used + 1ULL, g_servers_owner) : NULL;
     unsigned long long used = 0ULL;
     for (unsigned int at = 0u; (files != NULL) && (at < s_queue.file_count); at += 1u)
     {
@@ -558,8 +556,8 @@ static int cli_servers_check_files_change_run(const ServersFilesCountCtx *args)
         {
             if (EMBED_CALL(check_file_find, ServersCheckCtx, .path = args->files[at]) == SERVERS_NO_FILE)
             {
-                EMBED_CALL(servers_queue_files_internal.check_files_append, ServersQueueFilesCtx,
-                           .queue = &s_queue, .files = &args->files[at], .count = 1u);
+                EMBED_CALL(servers_queue_files_internal.check_files_append, ServersQueueFilesCtx, .queue = &s_queue,
+                           .files = &args->files[at], .count = 1u);
             }
         }
         // the files still on the disk retained, each read out of the cell and written back at the first free place
@@ -649,11 +647,8 @@ static void check_pushed_job(void *context)
         unsigned char waiting = 0u;
         if (file != SERVERS_NO_FILE)
         {
-            (void)g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = s_queue.files_cell,
-                                    .offset = SERVERS_QUEUED_AT(&s_queue, file),
-                                    .dst = &waiting,
-                                    .bytes = 1u});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = s_queue.files_cell, .offset = SERVERS_QUEUED_AT(&s_queue, file), .dst = &waiting, .bytes = 1u});
         }
         const int queued = waiting != 0u;
         if (!queued && EMBED_CALL(servers_queue_internal.check_queue_append, ServersQueueCtx, .queue = &s_queue,

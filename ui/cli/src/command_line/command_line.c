@@ -4,15 +4,15 @@
 // terminal's width. Also a text cut to it and broken into lines at it, and a word quoted for the runner's shell words.
 // Then the tree's jobs read, and a job found by the word that names it. Last, the values that a run's words give a job,
 // and a stage job's subject
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_internal.h"
 #include "embed_types.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 static Catalog s_catalog;
 
@@ -81,8 +81,7 @@ void command_line_cut(const CommandLineTextSizeCtx *args)
                          .length = &length);
         at += (length > 0ULL) ? length : 1ULL;
     }
-    mmgr_line_put_n(args->out, text,
-                    EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = text, .size = at));
+    mmgr_line_put_n(args->out, text, EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = text, .size = at));
     mmgr_line_put(args->out, "...");
 }
 
@@ -91,15 +90,14 @@ void command_line_wrap(const CommandLineTextCtx *args)
     const char *text = args->text;
     unsigned long long size = args->size;
     char line_text[1u << 16u];
-    const unsigned long long comment_prefix_size =
-        cellul.len(&(CatenaFinitaCfg){.src = args->lead, .cap = POOL_BYTES});
+    const unsigned long long comment_prefix_size = cellul.len(&(CatenaFinitaCfg){.src = args->lead, .cap = POOL_BYTES});
     VerbaLinea line = {line_text, sizeof(line_text), 0ULL};
     mmgr_line_put(&line, args->lead);
     unsigned long long at = 0ULL;
     unsigned long long word_text = 0ULL;
     unsigned long long length = 0ULL;
-    while (EMBED_CALL(text_size_length.word_text, TextSizeLengthCfg, .text = text, .size = size,
-                      .at_pointer = &at, .word_text = &word_text, .length = &length))
+    while (EMBED_CALL(text_size_length.word_text, TextSizeLengthCfg, .text = text, .size = size, .at_pointer = &at,
+                      .word_text = &word_text, .length = &length))
     {
         const int started = (line.at > comment_prefix_size);
         if (started && (line.at + 1ULL + length > args->max))
@@ -243,8 +241,8 @@ static unsigned int cli_job_by_name_with(const CommandLineCatalogAmongCtx *args,
     for (unsigned int one = 0u; one < jobs; one += 1u)
     {
         const unsigned int at = (args->among != NULL) ? args->among[one] : one;
-        const char *const id = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog,
-                                          .text_u32 = catalog->job[at].id);
+        const char *const id =
+            EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = catalog->job[at].id);
         const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES});
         const int tail =
             (size > length) && (id[size - length - 1u] == '/') &&
@@ -267,20 +265,20 @@ static unsigned int cli_job_by_name_with(const CommandLineCatalogAmongCtx *args,
     if (count == 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "command-line.no-job-imp-list",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         return CATALOG_NONE;
     }
     command_line_message_put(&(MessageCfg){.id = "command-line.job-name-ambiguous",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){args->name},
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){count},
-                                     .number_count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){args->name},
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){count},
+                                           .number_count = 1u});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(args->err_msg, "\n  ");
@@ -318,23 +316,23 @@ EMBED_INLINE int values_know(const CommandLineCtx *args)
     const CatalogJob *const one = &catalog->job[args->job];
     for (unsigned int at = 0u; at < one->params; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){.src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
-                                                           .catalog_read = catalog,
-                                                           .text_u32 = catalog->param[one->param_first + at].key),
-                                         .other = args->key,
-                                         .cap = POOL_BYTES}))
+        if (cellul.eq(
+                &(CatenaFinitaCfg){.src = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog,
+                                                     .text_u32 = catalog->param[one->param_first + at].key),
+                                   .other = args->key,
+                                   .cap = POOL_BYTES}))
         {
             return 1;
         }
     }
     const char *const job =
         EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = one->id);
-    command_line_message_put(&(MessageCfg){.id = (one->params == 0u) ? "command-line.job-takes-no-values"
-                                                               : "command-line.job-value-unknown",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"job", "key"},
-                                     .values = (const char *const[]){job, args->key},
-                                     .count = 2u});
+    command_line_message_put(
+        &(MessageCfg){.id = (one->params == 0u) ? "command-line.job-takes-no-values" : "command-line.job-value-unknown",
+                      .out = args->err_msg,
+                      .names = (const char *const[]){"job", "key"},
+                      .values = (const char *const[]){job, args->key},
+                      .count = 2u});
     if (one->params == 0u)
     {
         return 0;
@@ -372,8 +370,8 @@ int command_line_job_values(const CommandLineCatalogCtx *args)
                            .word_text = args->words[word_text], .out = &free);
             }
             (void)mmgr_line_finish(&free);
-            EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = values,
-                       .key = "arguments", .value = free_text);
+            EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = values, .key = "arguments",
+                       .value = free_text);
             break;
         }
         const char *const equals =
@@ -381,10 +379,10 @@ int command_line_job_values(const CommandLineCatalogCtx *args)
         if (equals == NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "command-line.not-key-value-words",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"words"},
-                                             .values = (const char *const[]){args->words[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"words"},
+                                                   .values = (const char *const[]){args->words[at]},
+                                                   .count = 1u});
             return 0;
         }
         char key[NAME_MAX_LEN];
@@ -392,10 +390,10 @@ int command_line_job_values(const CommandLineCatalogCtx *args)
         if (size >= sizeof(key))
         {
             command_line_message_put(&(MessageCfg){.id = "command-line.not-key-value-words",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"words"},
-                                             .values = (const char *const[]){args->words[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"words"},
+                                                   .values = (const char *const[]){args->words[at]},
+                                                   .count = 1u});
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = key, .src = args->words[at], .bytes = size});
@@ -414,11 +412,10 @@ int command_line_job_values(const CommandLineCatalogCtx *args)
         const Param *const param = &catalog->param[one->param_first + at];
         const char *const key =
             EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = param->key);
-        const char *const fallback = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog,
-                                                .text_u32 = param->fallback);
+        const char *const fallback =
+            EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = param->fallback);
         unsigned int supplied = 0u;
-        (void)EMBED_CALL(catalog_key.values_get, CatalogKeyCfg, .values = values, .key = key,
-                         .count = &supplied);
+        (void)EMBED_CALL(catalog_key.values_get, CatalogKeyCfg, .values = values, .key = key, .count = &supplied);
         if ((fallback[0] != '\0') && (supplied == 0u))
         {
             EMBED_CALL(catalog_key_values.values_append, CatalogKeyValuesCfg, .values_out = values, .key = key,

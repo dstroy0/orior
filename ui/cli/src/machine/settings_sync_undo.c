@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_sync_undo.c: the imports saved, read back and written, and an import undone
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../text/sort.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -12,8 +12,7 @@
 void cli_settings_sync_allocating_write(const CliSettingsSyncOutCtx *args)
 {
     mmgr_line_put(args->out, args->pretty ? "{\n  \"id\": " : "{\"id\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = args->allocating->id,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->allocating->id,
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->allocating->id, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, args->pretty ? ",\n  \"at\": " : ",\"at\":");
     mmgr_line_decimal(args->out, args->allocating->at, 0u);
@@ -114,20 +113,18 @@ static int cli_allocating_read(const SettingsSyncUndoCtx *args)
                                          .json = json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &unread, .owner = g_machine_owner);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_machine_owner);
-    const char *const id =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = root, .name = "id"),
-                   .length_pointer = NULL);
-    const char *const from =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = root, .name = "from"),
-                   .length_pointer = NULL);
-    const unsigned int at = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                       .object = root, .name = "at");
-    const unsigned int files = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                          .object = root, .name = "files");
+    const char *const id = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                         .json_read = json, .object = root, .name = "id"),
+                                      .length_pointer = NULL);
+    const char *const from = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = root, .name = "from"),
+                                        .length_pointer = NULL);
+    const unsigned int at =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = root, .name = "at");
+    const unsigned int files =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = root, .name = "files");
     // the record is a file on disk, and a text cut short would name another import, folder or place
     if ((id == NULL) || (from == NULL) ||
         (cellul.len(&(CatenaFinitaCfg){.src = id, .cap = sizeof(args->allocating->id)}) ==
@@ -160,25 +157,24 @@ static int cli_allocating_read(const SettingsSyncUndoCtx *args)
         args->allocating->at = (args->allocating->at * 10ULL) + (unsigned long long)(character - '0');
     }
     args->allocating->files = 0u;
-    for (unsigned int one = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = json, .array = files, .index = one) != JSON_NONE;
+    for (unsigned int one = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                           .array = files, .index = one) != JSON_NONE;
          one += 1u)
     {
-        const unsigned int pair = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = files, .index = one);
+        const unsigned int pair = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = files, .index = one);
         const char *const place =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = pair, .index = 0u),
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = pair, .index = 0u),
                        .length_pointer = NULL);
         const unsigned int existed = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                 .json_read = json, .array = pair, .index = 1u);
         const int truth = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                      .node = existed, .type = CFG_JSON_TRUE);
-        if ((place == NULL) ||
-            (cellul.len(&(CatenaFinitaCfg){.src = place, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN) ||
-            (!truth && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                   .node = existed, .type = CFG_JSON_FALSE)))
+        if ((place == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = place, .cap = NAME_MAX_LEN}) == NAME_MAX_LEN) ||
+            (!truth && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = existed,
+                                   .type = CFG_JSON_FALSE)))
         {
             return 0;
         }
@@ -312,18 +308,18 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
     int found = 0;
     for (unsigned int at = 0u; !found && (at < allocations->count); at += 1u)
     {
-        found = EMBED_CALL(cli_allocating_get, SettingsSyncUndoCtx, .allocations = allocations,
-                           .transferred_read = synced, .name = allocations->saved[at].name) &&
-                (cellul.eq(
-                    &(CatenaFinitaCfg){.src = allocations->allocating.id, .other = args->id, .cap = POOL_BYTES}));
+        found =
+            EMBED_CALL(cli_allocating_get, SettingsSyncUndoCtx, .allocations = allocations, .transferred_read = synced,
+                       .name = allocations->saved[at].name) &&
+            (cellul.eq(&(CatenaFinitaCfg){.src = allocations->allocating.id, .other = args->id, .cap = POOL_BYTES}));
     }
     if (!found)
     {
         command_line_message_put(&(MessageCfg){.id = "settings-sync-undo.no-import-saved",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         g_platform_guard->buf_release(allocations->work_state.json.node,
                                       mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&allocations->work_state.json),
@@ -356,16 +352,15 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
             {
                 command_line_message_put(
                     &(MessageCfg){.id = (bytes == NULL) ? "pages.cannot-read" : "deploy-tar.cannot-write",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){(bytes == NULL) ? saved : path},
-                                     .count = 1u});
+                                  .out = args->err_msg,
+                                  .names = (const char *const[]){"path"},
+                                  .values = (const char *const[]){(bytes == NULL) ? saved : path},
+                                  .count = 1u});
                 g_platform_guard->buf_release(
                     allocations->work_state.json.node,
                     mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
-                EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg,
-                           .json = (&allocations->work_state.json), .node_json_node_pointer = NULL, .nodes_max = 0u,
-                           .text_out = NULL, .text_max = 0ULL);
+                EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&allocations->work_state.json),
+                           .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
                 g_platform_guard->buf_release(allocations->saved, g_machine_owner);
                 allocations->saved = NULL;
                 return 0;
@@ -375,15 +370,14 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
                  !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-remove",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){path},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){path},
+                                                   .count = 1u});
             g_platform_guard->buf_release(allocations->work_state.json.node,
                                           mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
-            EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg,
-                       .json = (&allocations->work_state.json), .node_json_node_pointer = NULL, .nodes_max = 0u,
-                       .text_out = NULL, .text_max = 0ULL);
+            EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&allocations->work_state.json),
+                       .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
             g_platform_guard->buf_release(allocations->saved, g_machine_owner);
             allocations->saved = NULL;
             return 0;
@@ -392,10 +386,10 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
     if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = backup_dir))
     {
         command_line_message_put(&(MessageCfg){.id = "settings-sync-undo.cannot-remove",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"backup_dir"},
-                                         .values = (const char *const[]){backup_dir},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"backup_dir"},
+                                               .values = (const char *const[]){backup_dir},
+                                               .count = 1u});
         g_platform_guard->buf_release(allocations->work_state.json.node,
                                       mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
         EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&allocations->work_state.json),

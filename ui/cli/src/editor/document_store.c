@@ -10,9 +10,9 @@
 // paged text is a branch too, with its lines in the pages and only their words here. The code carries the words through
 // each edit that the pages write
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "document_internal.h"
 #include "pages.h"
 
@@ -522,7 +522,7 @@ static void marks_owned(void *context)
     const CliStoredText *const one = cli_document_on_store(&(CliDocumentKeyCtx){.key = call->key});
     call->there = one != NULL;
     *call->marks = (one != NULL) ? (DocumentMarks){one->lines.lines, one->paged, one->serial, one->state_count,
-                                                      EMBED_ATOMIC_LOAD(&one->colors_serial)}
+                                                   EMBED_ATOMIC_LOAD(&one->colors_serial)}
                                  : (DocumentMarks){0ULL, 0, 0ULL, 0u, 0u};
 }
 
@@ -1036,10 +1036,10 @@ static int edit_locked(const DocumentErrMsgCfg *args)
     if (one == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "document-store.no-text-stored-under",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     // the text in a work copy with capacity for every edit's units and lines. A unit of an edit's text takes a byte of
@@ -1085,10 +1085,10 @@ static int edit_locked(const DocumentErrMsgCfg *args)
         EMBED_CALL(cli_stored_let_go, DocumentStoreCtx, .one = one);
         command_line_message_put(
             &(MessageCfg){.id = fits ? "document-store.lines-edit-writes-could" : "document-store.edit-does-not-fit",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"key"},
-                             .values = (const char *const[]){args->key},
-                             .count = 1u});
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"key"},
+                          .values = (const char *const[]){args->key},
+                          .count = 1u});
         return 0;
     }
     *args->shape = (EditorShape){one->lines.lines, one->lines.used};
@@ -1305,10 +1305,10 @@ static int find_locked(const DocumentOutNeedleCfg *args)
     if (one == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "document-store.no-text-stored-under",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     Lines work;

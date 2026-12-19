@@ -46,10 +46,10 @@ static void window_notebook_text_put(const EachTextLengthCfg *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key,
                      .input = &(ViewInput){.type = VIEW_REPLACE,
-                                              .text = args->text,
-                                              .length = args->length,
-                                              .from = (Position){0ULL, 0ULL},
-                                              .to = (Position){last, units}},
+                                           .text = args->text,
+                                           .length = args->length,
+                                           .from = (Position){0ULL, 0ULL},
+                                           .to = (Position){last, units}},
                      .err_msg = &err_msg);
 }
 

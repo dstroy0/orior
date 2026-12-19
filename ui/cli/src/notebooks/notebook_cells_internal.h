@@ -7,9 +7,9 @@
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/jupyter/jupyter.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
-#include "../../../../includes/jupyter/jupyter.h"
 #include "notebook_cells.h"
 
 typedef struct CliNotebookModelCtx CliNotebookModelCtx;

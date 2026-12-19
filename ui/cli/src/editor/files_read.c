@@ -3,13 +3,13 @@
 // files_read.c: a file read for the editor: its text where it is text, and its first bytes where it is not. Also a
 // larger text, read a window of whole lines at a time
 #include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../remote/remote_views.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
-#include "archive.h"
 #include "../../../../includes/editor/document.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "../remote/remote_views.h"
+#include "archive.h"
 #include "files.h"
 #include "pages.h"
 
@@ -118,10 +118,10 @@ EMBED_INLINE int cli_probe_zero(const FilesReadCtx *args)
 EMBED_INLINE void cli_unread(const FilesReadCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"file"},
-                                     .values = (const char *const[]){args->file},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"file"},
+                                           .values = (const char *const[]){args->file},
+                                           .count = 1u});
 }
 
 // the file at `file` inside the tree mapped whole, its full path into `path`: its bytes, or NULL with why given
@@ -302,10 +302,10 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
     if (text && !stored)
     {
         command_line_message_put(&(MessageCfg){.id = "files-read.not-enough-memory-text",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
     }
     if (!text)
     {

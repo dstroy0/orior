@@ -251,13 +251,12 @@ static PlatformTreeProcess *platform_tree_read(kernel_pid root, unsigned long lo
         // The records last past this call until platform_program_tree_stopped gives them back. No call below the
         // caller holds that life: the persistent tier.
         // Explicit cast takes the cell as the records that it holds
-        listing.processes =
-            listed ? (PlatformTreeProcess *)platform_cell_cleared(counted, sizeof(PlatformTreeProcess),
-                                                                  (unsigned int)platform_place_g_program_owner,
-                                                                  PLATFORM_TIER_PERSISTENT)
-                   : NULL;
-        listed = listed && (listing.processes != NULL) &&
-                 platform_folder_listed("/proc", platform_tree_entry, &listing);
+        listing.processes = listed ? (PlatformTreeProcess *)platform_cell_cleared(
+                                         counted, sizeof(PlatformTreeProcess),
+                                         (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+                                   : NULL;
+        listed =
+            listed && (listing.processes != NULL) && platform_folder_listed("/proc", platform_tree_entry, &listing);
     }
     if (!listed || !listing.whole || (listing.processes == NULL))
     {

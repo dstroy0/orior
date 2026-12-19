@@ -83,8 +83,8 @@ EMBED_INLINE int report_same(const ValidateAxiomsCtx *args)
 EMBED_INLINE unsigned long long report_short(const ValidateAxiomsCtx *args)
 {
     unsigned long long start = args->size;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->name, .at = start,
-                       .set = ".");
+    start =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->name, .at = start, .set = ".");
     return start;
 }
 
@@ -183,8 +183,8 @@ EMBED_INLINE int report_axioms_listed(const ValidateAxiomsCtx *args)
         const unsigned long long end = (comma != NULL) ? (unsigned long long)(comma - list) : list_size;
         unsigned long long start = from;
         unsigned long long length = end - from;
-        while ((length > 0ULL) && (cellul.chr(&(CatenaFinitaCfg){
-                                       .src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = list[start]}) != NULL))
+        while ((length > 0ULL) &&
+               (cellul.chr(&(CatenaFinitaCfg){.src = " \t\r\n\f\v", .cap = POOL_BYTES, .byte = list[start]}) != NULL))
         {
             start += 1ULL;
             length -= 1ULL;
@@ -241,8 +241,8 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
         return;
     }
     // the declarations in a cell of the call, one at most for each answer
-    Declared *const list = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)args->answers * sizeof(Declared), g_plugins_owner);
+    Declared *const list =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)args->answers * sizeof(Declared), g_plugins_owner);
     if (list == NULL)
     {
         return;

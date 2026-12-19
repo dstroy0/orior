@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_compile_db.c: Visual Studio's environment, as its vcvars64.bat sets it, read once for a program that runs as
 // cl does
-#include "../../text/text.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
-#include "../../system_calls/query_calls.h"
 #include "../../compile_db/compile_db_calls.h"
 #include "../../json_tree/json_tree_calls.h"
+#include "../../pool/pool.h"
+#include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
+#include "../../text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 
@@ -37,8 +37,8 @@ static int vs_read(void)
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = vswhere_args, .folder = NULL, .settings = NULL,
-                    .count = 0u, .run_result = run_result, .err_msg = &unstarted))
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = vswhere_args, .folder = NULL, .settings = NULL, .count = 0u,
+                    .run_result = run_result, .err_msg = &unstarted))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         return 0;
@@ -47,9 +47,8 @@ static int vs_read(void)
     const unsigned long long from =
         EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = run_result->out, .at = 0ULL,
                    .size = run_result->out_size, .set = TEXT_WHITE);
-    const unsigned long long back =
-        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = run_result->out,
-                   .at = run_result->out_size, .set = TEXT_WHITE);
+    const unsigned long long back = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
+                                               .text = run_result->out, .at = run_result->out_size, .set = TEXT_WHITE);
     const unsigned long long to = (back > from) ? back : from;
     char place[PATH_MAX_LEN];
     const unsigned long long length = ((to - from) < PATH_MAX_LEN) ? (to - from) : 0ULL;
@@ -84,7 +83,7 @@ static int vs_read(void)
     for (unsigned long long at = 0ULL; at < run_result->out_size;)
     {
         const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = run_result->out, .at = at,
-                                              .size = run_result->out_size);
+                                           .size = run_result->out_size);
         const unsigned long long end = bounds.stop;
         unsigned long long size = end - at;
         size -= bounds.stop - bounds.cut;
@@ -113,8 +112,7 @@ static int vs_read(void)
         s_vs.value[s_vs.count] = value;
         s_vs.count += 1u;
         // the environment counts where it sets INCLUDE, in either case
-        include =
-            include || cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "include", .cap = POOL_BYTES, .ci = 1});
+        include = include || cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "include", .cap = POOL_BYTES, .ci = 1});
     }
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     return include;

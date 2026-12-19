@@ -19,9 +19,9 @@
 // shape_match.c, shape_search.c)
 #ifndef SHAPE_H
 #define SHAPE_H
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/text/edits.h"
 #include "embed_dispatch_layout.h"
-#include "../../../../includes/code/symbols.h"
 
 typedef struct CliShapeLanguagesCfg CliShapeLanguagesCfg;
 typedef struct CliShapeCfg CliShapeCfg;

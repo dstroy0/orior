@@ -3,9 +3,9 @@
 // cores.c: the cores reserved for the reader, as given or as the reader's settings set them, and those orior's work may
 // take
 #include "cores.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/machine/settings.h"
 #include "../../../../includes/machine/state.h"
+#include "../../../../includes/text/text.h"
 
 // the reserved cores, 0 before anything gave them, an atomic word
 static embed_atomic_u32 s_reserved;
@@ -40,9 +40,8 @@ EMBED_INLINE int cli_count(const CoresCtx *args)
 {
     const char *text = args->text;
     unsigned int *value = args->value;
-    text +=
-        EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = 0ULL,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .set = TEXT_WHITE);
+    text += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES}), .set = TEXT_WHITE);
     unsigned long long count = 0ULL;
     const char *at = text;
     unsigned long long digits_end = 0ULL;
@@ -50,9 +49,8 @@ EMBED_INLINE int cli_count(const CoresCtx *args)
                        .size = cellul.len(&(CatenaFinitaCfg){.src = at, .cap = POOL_BYTES}), .end = &digits_end);
     at += digits_end;
     const char *rest = at;
-    rest +=
-        EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = rest, .at = 0ULL,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}), .set = TEXT_WHITE);
+    rest += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = rest, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}), .set = TEXT_WHITE);
     if ((at == text) || (rest[0] != '\0') || (count > 0xffffffffULL))
     {
         return 0;
@@ -83,8 +81,8 @@ unsigned int cli_cores_on_reserve(void)
                .layers = &read->layers);
     // the setting over the reader's own, else their own settings.json's, else under it
     char own[PATH_MAX_LEN];
-    const char *set = EMBED_CALL(settings_key.layer, SettingsKeyCfg, .layers_read = &read->layers,
-                                 .key = CLI_CORES_KEY, .over = 1);
+    const char *set =
+        EMBED_CALL(settings_key.layer, SettingsKeyCfg, .layers_read = &read->layers, .key = CLI_CORES_KEY, .over = 1);
     if ((set == NULL) && (read->reader.files != 0u))
     {
         const Json *const json = &read->reader.json;

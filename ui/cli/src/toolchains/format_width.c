@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // format_width.c: the width a formatter wraps a file's lines to, read from the project's settings for it, and the
 // nearest settings file read
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "format_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A span of a text: where it starts and its bytes
 typedef struct
@@ -73,10 +73,10 @@ void cli_format_fail(const CliFormatErrMsgCtx *args)
     name = (name_end != 0ULL) ? (args->path + name_end) : name;
     command_line_message_put(
         &(MessageCfg){.id = "format-width.could-not-format",
-                         .out = args->err_msg,
-                         .names = (const char *const[]){"program", "path"},
-                         .values = (const char *const[]){args->program, (name[0] != '\0') ? name : args->path},
-                         .count = 2u});
+                      .out = args->err_msg,
+                      .names = (const char *const[]){"program", "path"},
+                      .values = (const char *const[]){args->program, (name[0] != '\0') ? name : args->path},
+                      .count = 2u});
     const CliSpan whole = EMBED_CALL(cli_trim, FormatWidthCtx, .work = args->work,
                                      .span = (CliSpan){args->run_result->err, args->run_result->err_size});
     if (whole.length == 0ULL)
@@ -158,8 +158,8 @@ EMBED_INLINE int cli_number_after(const FormatWidthCtx *args)
 {
     unsigned int *number = args->number;
     CliSpan rest = EMBED_CALL(cli_trim, FormatWidthCtx, .work = args->work, .span = args->part);
-    const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                               .text = rest.at, .at = 0ULL, .size = rest.length, .set = "\"'");
+    const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = rest.at,
+                                               .at = 0ULL, .size = rest.length, .set = "\"'");
     rest = (CliSpan){rest.at + lead, rest.length - lead};
     const unsigned long long key_length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
     if ((rest.length < key_length) ||
@@ -178,8 +178,8 @@ EMBED_INLINE int cli_number_after(const FormatWidthCtx *args)
     }
     rest = EMBED_CALL(cli_trim, FormatWidthCtx, .work = args->work, .span = (CliSpan){rest.at + 1, rest.length - 1ULL});
     unsigned long long at = 0ULL;
-    const unsigned long long value = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = rest.at, .at = 0ULL,
-                                                .size = rest.length, .end = &at);
+    const unsigned long long value =
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = rest.at, .at = 0ULL, .size = rest.length, .end = &at);
     if (value > 0xffffffffULL)
     {
         return 0;
@@ -252,8 +252,7 @@ EMBED_INLINE int cli_wraps_prose(const FormatWidthCtx *args)
             memor.cpy(&(MemoriaCfg){.dst = piece, .src = part, .bytes = length});
             piece[length] = '\0';
             if ((cellul.find(&(CatenaFinitaCfg){
-                     .src = piece, .cap = POOL_BYTES, .other = "proseWrap", .other_cap = POOL_BYTES}) !=
-                 NULL) &&
+                     .src = piece, .cap = POOL_BYTES, .other = "proseWrap", .other_cap = POOL_BYTES}) != NULL) &&
                 (cellul.find(&(CatenaFinitaCfg){
                      .src = piece, .cap = POOL_BYTES, .other = "always", .other_cap = POOL_BYTES}) != NULL))
             {
@@ -354,11 +353,10 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     {
         found = own;
     }
-    const char *const name =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = tool, .name = "name"),
-                   .length_pointer = NULL);
+    const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = tool, .name = "name"),
+                                        .length_pointer = NULL);
     // the formatter's name is for display alone, and a name past its room shows cut to it
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->by, .src = (name != NULL) ? name : "", .cap = NAME_MAX_LEN});
     *width = found;

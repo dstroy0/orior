@@ -148,13 +148,12 @@ int cli_scons_read(const CliSconsTextSizeClassOfCtx *args)
         unsigned long long end = size;
         if (rest[0] == '#')
         {
-            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = rest, .length_value = left,
-                             .required = "\n", .size = 1u, .at_pointer = &found)
+            end = EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = rest, .length_value = left, .required = "\n",
+                             .size = 1u, .at_pointer = &found)
                       ? at + found
                       : size;
         }
-        else if (EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = text, .size = size, .at = at,
-                            .end = &end))
+        else if (EMBED_CALL(text_at_size.quoted_end, TextAtSizeCfg, .text = text, .size = size, .at = at, .end = &end))
         {
             type = CLI_SCONS_STRING;
         }
@@ -189,8 +188,8 @@ void cli_scons_calls(const CliSconsNameCtx *args)
             continue;
         }
         unsigned long long open = at + length;
-        open = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = open,
-                          .size = size, .set = " \t");
+        open = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = open, .size = size,
+                          .set = " \t");
         if ((open >= size) || (text[open] != '('))
         {
             at += length - 1u;
@@ -237,10 +236,10 @@ void cli_scons_strings(const CliSconsEachCtx *args)
         const unsigned long long end =
             at + memor.run(&(MemoriaCfg){
                      .src = class_of + at, .bytes = (size > at) ? (size - at) : 0ULL, .val = CLI_SCONS_STRING});
-        const unsigned long long quote = (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg,
-                                                     .text = text + at, .size = size - at, .prefix = "\"\"\"") ||
-                                          EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg,
-                                                     .text = text + at, .size = size - at, .prefix = "'''"))
+        const unsigned long long quote = (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + at,
+                                                     .size = size - at, .prefix = "\"\"\"") ||
+                                          EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = text + at,
+                                                     .size = size - at, .prefix = "'''"))
                                              ? 3u
                                              : 1u;
         const unsigned long long inner_end =
@@ -267,8 +266,7 @@ void cli_scons_arguments(const CliSconsEachCtx *args)
         depth -= ((byte == ')') || (byte == ']') || (byte == '}')) ? 1 : 0;
         if ((byte == ',') && (depth == 0))
         {
-            EMBED_CALL(args->each, SconsSpanCfg, .file = args->file, .context = args->context, .from = start,
-                       .to = at);
+            EMBED_CALL(args->each, SconsSpanCfg, .file = args->file, .context = args->context, .from = start, .to = at);
             start = at + 1u;
         }
     }

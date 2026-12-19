@@ -3,16 +3,16 @@
 // files_search.c: every line in the tree's files that contains a query. The files are what git tracks or would track,
 // or the whole tree where git cannot read it. The sift finds text. A worker on each core that orior's work can take
 // reads the next file into a cell of its size, and searches it there. A regular expression is git's to search
-#include "../../../../includes/regexp/regexp.h"
-#include "../code/shape.h"
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../machine/cores.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
+#include "../code/shape.h"
+#include "../machine/cores.h"
 #include "embed_atomic.h"
 #include "files_search_hits.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the bytes past which a search of a tree that git cannot read passes over a file, and the max workers that a search
 // starts. Also the bytes of a file's start in which the code looks for a 0 that marks it as no text
@@ -88,10 +88,10 @@ static void cli_shape_hit_append(const CliShapeEachCfg *args)
 {
     const CliShapeFound *const found = args->found;
     cli_hit_append(&(HitAppendCfg){.context = args->context,
-                                      .line = (unsigned long long)found->from.line + 1ULL,
-                                      .col = (unsigned long long)found->from.col + 1ULL,
-                                      .text = (const unsigned char *)found->line,
-                                      .size = found->line_size});
+                                   .line = (unsigned long long)found->from.line + 1ULL,
+                                   .col = (unsigned long long)found->from.col + 1ULL,
+                                   .text = (const unsigned char *)found->line,
+                                   .size = found->line_size});
 }
 
 typedef struct
@@ -510,10 +510,9 @@ static int cli_files_search_with(const FilesRootOutErrMsgCfg *args, CliFilesSear
     {
         s_search.lower[at] = EMBED_CALL(regexp_character.lower, RegexpLetterCfg, .character = s_search.lower[at]);
     }
-    s_search.needle =
-        (CliNeedle){args->query, cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = POOL_BYTES}),
-                    ascii_only,  s_search.lower,
-                    characters,  args->how};
+    s_search.needle = (CliNeedle){args->query, cellul.len(&(CatenaFinitaCfg){.src = args->query, .cap = POOL_BYTES}),
+                                  ascii_only,  s_search.lower,
+                                  characters,  args->how};
     EMBED_ATOMIC_STORE(&s_search.next, 0u);
     EMBED_CALL(cli_search_run, FilesSearchCtx, .out = args->out);
     if (!s_search.located)

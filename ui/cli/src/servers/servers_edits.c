@@ -4,8 +4,8 @@
 // files and edits before the call reads them. An edit of a file that its server gets as a slice is an edit of the file
 // that its lines came from. One on a bracket that the slice closes is none
 #include "../../../../includes/pool/pool.h"
-#include "../text/sort.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../text/sort.h"
 
 // One edit of a workspace edit: the file it changes, its span, the node of its text, and its place among the edits
 typedef struct
@@ -64,8 +64,7 @@ EMBED_INLINE unsigned int edits_file(const ServersEditsCtx *args)
 {
     unsigned int file = 0u;
     while ((file < args->editing->files) &&
-           (!cellul.eq(
-               &(CatenaFinitaCfg){.src = args->editing->edited[file], .other = args->path, .cap = POOL_BYTES})))
+           (!cellul.eq(&(CatenaFinitaCfg){.src = args->editing->edited[file], .other = args->path, .cap = POOL_BYTES})))
     {
         file += 1u;
     }
@@ -75,10 +74,9 @@ EMBED_INLINE unsigned int edits_file(const ServersEditsCtx *args)
         {
             return args->editing->file_capacity;
         }
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->editing->edited[file],
-                          .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->editing->edited[file],
+                                .src = args->path,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         args->editing->files += 1u;
     }
     return file;
@@ -120,8 +118,8 @@ static void edits_add(const ServersEditsCtx *args)
         // an edit of a slice is an edit of the file its lines came from, a span's lines located together in both
         char moved[PATH_MAX_LEN];
         const unsigned int rows = (to.line > from.line) ? (to.line - from.line) : 0u;
-        const int where = EMBED_CALL(servers_path_line_from_internal.slice_out, ServersPathLineFromCtx,
-                                     .path = path, .line_pointer = &from.line, .from_capacity = moved);
+        const int where = EMBED_CALL(servers_path_line_from_internal.slice_out, ServersPathLineFromCtx, .path = path,
+                                     .line_pointer = &from.line, .from_capacity = moved);
         to.line = from.line + rows;
         const unsigned int target =
             (where == 2) ? EMBED_CALL(edits_file, ServersEditsCtx, .editing = args->editing, .path = moved) : file;
@@ -203,9 +201,8 @@ static void edits_walk(const ServersEditsCtx *args)
 {
     const Json *json = args->json;
     const int counting = (args->editing->edit == NULL);
-    const unsigned int document_changes =
-        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = args->edit,
-                   .name = "documentChanges");
+    const unsigned int document_changes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                     .object = args->edit, .name = "documentChanges");
     const unsigned int changes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = args->edit, .name = "changes");
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = document_changes,
@@ -222,8 +219,8 @@ static void edits_walk(const ServersEditsCtx *args)
                                                         .json_read = json, .object = change, .name = "textDocument"),
                                    .name = "uri"),
                 .length_pointer = &length);
-            const unsigned int edits = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                  .json_read = json, .object = change, .name = "edits");
+            const unsigned int edits = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                  .object = change, .name = "edits");
             if ((uri != NULL) && counting)
             {
                 EMBED_CALL(edits_capacity_count, ServersEditsCtx, .editing = args->editing, .json = json, .uri = uri,
@@ -245,8 +242,7 @@ static void edits_walk(const ServersEditsCtx *args)
             if (counting)
             {
                 EMBED_CALL(edits_capacity_count, ServersEditsCtx, .editing = args->editing, .json = json, .uri = uri,
-                           .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}),
-                           .edits = change);
+                           .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}), .edits = change);
                 continue;
             }
             EMBED_CALL(edits_add, ServersEditsCtx, .editing = args->editing, .json = json, .uri = uri,

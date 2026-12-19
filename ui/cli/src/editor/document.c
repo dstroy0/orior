@@ -3,13 +3,13 @@
 // document.c: a text's lines of UTF-16 units as the page splits them, and find over them. The sift finds text. The
 // regular expressions that the colorer reads find a pattern, or text without case outside ASCII
 #include "../../../../includes/editor/document.h"
-#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
-#include "../text/sift.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sift.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 
@@ -190,9 +190,8 @@ void document_units_write(const DocumentUnitsCountCfg *args)
     while (at < args->count)
     {
         unsigned long long consumed = 0ULL;
-        const unsigned int character =
-            EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = args->units,
-                       .count = args->count, .at = at, .consumed = &consumed);
+        const unsigned int character = EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = args->units,
+                                                  .count = args->count, .at = at, .consumed = &consumed);
         at += consumed;
         VerbaLinea one = {bytes, sizeof(bytes), 0ULL};
         EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &one, .character = character);
@@ -208,12 +207,10 @@ void document_units_utf8(const DocumentUnitsCountCfg *args)
     while (at < args->count)
     {
         unsigned long long consumed = 0ULL;
-        const unsigned int character =
-            EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = args->units,
-                       .count = args->count, .at = at, .consumed = &consumed);
+        const unsigned int character = EMBED_CALL(document_units.unit_character, DocumentUnitsCfg, .units = args->units,
+                                                  .count = args->count, .at = at, .consumed = &consumed);
         at += consumed;
-        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = args->out,
-                   .character = character);
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = args->out, .character = character);
     }
 }
 
@@ -311,8 +308,8 @@ EMBED_INLINE void cli_pattern_source(const DocumentCtx *args)
         return;
     }
     static const char s_signs[] = ".*+?^${}()|[]\\";
-    EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = out, .text = args->needle->query,
-               .set = s_signs, .mark = '\\');
+    EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = out, .text = args->needle->query, .set = s_signs,
+               .mark = '\\');
 }
 
 // the line `line` of `lines` as code points into `characters`, each one's col in UTF-16 units into `cols` and the
@@ -429,16 +426,15 @@ EMBED_INLINE int cli_found_each(const DocumentCtx *args);
 int document_find_each(const DocumentLinesCfg *args)
 {
     int ascii_only = 1;
-    ascii_only = ascii_only &&
-                 EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = args->needle->query,
-                            .size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES}));
+    ascii_only =
+        ascii_only && EMBED_CALL(text_size_byte.all_ascii, TextSizeByteCfg, .text = args->needle->query,
+                                 .size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES}));
     if (args->needle->regex || (!args->needle->match_case && !ascii_only))
     {
         return EMBED_CALL(cli_found_pattern, DocumentCtx, .lines = args->lines, .needle = args->needle,
                           .max = args->max, .each = args->each, .context = args->context, .err_msg = args->err_msg);
     }
-    const unsigned long long query_size =
-        cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES});
+    const unsigned long long query_size = cellul.len(&(CatenaFinitaCfg){.src = args->needle->query, .cap = POOL_BYTES});
     // a unit of the query takes a byte of it at the least. The code writes the unit after the last as a pair's
     // second
     CliFindWorkState work_state = {

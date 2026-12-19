@@ -10,9 +10,9 @@
 #include "testing.h"
 
 #include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cargo_tests.h"
@@ -213,9 +213,8 @@ static void tests_found(const CliTestEachCfg *args)
     {
         return;
     }
-    const unsigned int id =
-        EMBED_CALL(tests_text_append, TestsPaneCtx, .text = test->id,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = test->id, .cap = POOL_BYTES}));
+    const unsigned int id = EMBED_CALL(tests_text_append, TestsPaneCtx, .text = test->id,
+                                       .length = cellul.len(&(CatenaFinitaCfg){.src = test->id, .cap = POOL_BYTES}));
     const unsigned int label_at = EMBED_CALL(tests_text_append, TestsPaneCtx, .text = label, .length = line.at);
     if ((id == TESTS_TEXT) || (label_at == TESTS_TEXT))
     {
@@ -650,8 +649,8 @@ EMBED_INLINE unsigned int tests_milliseconds(const TestsPaneCtx *args)
     const char *const written = json->text + json->node[member].text;
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = written, .cap = POOL_BYTES});
     unsigned long long at = 0ULL;
-    unsigned long long milliseconds = 1000ULL * EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = written,
-                                                           .at = 0ULL, .size = size, .end = &at);
+    unsigned long long milliseconds =
+        1000ULL * EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = written, .at = 0ULL, .size = size, .end = &at);
     unsigned long long place = 100ULL;
     // Explicit cast reads each byte of the time as its code point
     for (unsigned long long each = at + 1ULL;
@@ -840,8 +839,8 @@ EMBED_INLINE void tests_coverage(const TestsPaneCtx *args)
         }
         const unsigned int ran = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = file, .name = "ran");
-        const unsigned int missed = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = file, .name = "missed");
+        const unsigned int missed = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = file, .name = "missed");
         TestsCover cover = {path, 0u, 0u, 0ULL};
         cover.ran = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = ran,
                                .type = CFG_JSON_ARRAY)
@@ -855,9 +854,9 @@ EMBED_INLINE void tests_coverage(const TestsPaneCtx *args)
             for (unsigned int item = json->node[missed].first; item != JSON_NONE; item = json->node[item].next)
             {
                 const char *const digits = json->text + json->node[item].text;
-                const unsigned long long line = EMBED_CALL(
-                    text_at_size.number, TextAtSizeCfg, .text = digits, .at = 0ULL,
-                    .size = cellul.len(&(CatenaFinitaCfg){.src = digits, .cap = POOL_BYTES}), .end = NULL);
+                const unsigned long long line =
+                    EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = digits, .at = 0ULL,
+                               .size = cellul.len(&(CatenaFinitaCfg){.src = digits, .cap = POOL_BYTES}), .end = NULL);
                 first = (line < first) ? line : first;
             }
             cover.first_missed = (first != ~0ULL) ? first : 0ULL;
@@ -1071,10 +1070,10 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
         if ((s_tests.message[0] != '\0') && (s_tests.passed == 0ULL) && (s_tests.failed == 0ULL))
         {
             command_line_message_put(&(MessageCfg){.id = "tests-pane.no-test-ran",
-                                             .out = &line,
-                                             .names = (const char *const[]){"message"},
-                                             .values = (const char *const[]){s_tests.message},
-                                             .count = 1u});
+                                                   .out = &line,
+                                                   .names = (const char *const[]){"message"},
+                                                   .values = (const char *const[]){s_tests.message},
+                                                   .count = 1u});
         }
         else
         {

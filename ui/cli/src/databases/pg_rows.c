@@ -3,8 +3,8 @@
 // pg_rows.c: a PostgreSQL statement started by the simple query protocol, and its rows read a page at a time. The rest
 // waits in the server. Also what the server reported and noted, read back. Last, a statement stopped by a cancel
 // request on a connection of its own
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "pg_internal.h"
 
@@ -133,8 +133,8 @@ EMBED_INLINE void rows_tag(const PgRowsCtx *args)
             ? args->pg_read->size - 1u
             : args->pg_read->size;
     VerbaLinea line = {args->tag, CLI_DB_TAG, 0ULL};
-    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line,
-               .text_bytes = args->pg_read->message, .length = size);
+    EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &line, .text_bytes = args->pg_read->message,
+               .length = size);
     mmgr_line_finish(&line);
 }
 
@@ -210,14 +210,12 @@ int cli_pg_start(const CliPgFailureSqlCfg *args)
             args->pg->read_state = 1;
             args->pg->head.rows = 1;
             args->pg->head.column_count = 1u;
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->pg->head.columns[0].name,
-                              .src = "copy",
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "copy", .cap = POOL_BYTES}) + 1u});
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->pg->head.columns[0].type,
-                              .src = "text",
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = "text", .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->pg->head.columns[0].name,
+                                    .src = "copy",
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = "copy", .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->pg->head.columns[0].type,
+                                    .src = "text",
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = "text", .cap = POOL_BYTES}) + 1u});
             args->pg->head.columns[0].numeric = 0;
             return 1;
         }
@@ -345,10 +343,9 @@ int cli_pg_finish(const CliPgFailureCfg *args)
         }
         if (done)
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->tag,
-                              .src = done_tag,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = done_tag, .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->tag,
+                                    .src = done_tag,
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = done_tag, .cap = POOL_BYTES}) + 1u});
         }
     }
     return 1;

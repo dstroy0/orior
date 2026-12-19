@@ -4,8 +4,8 @@
 // as a byte. The call takes its places in the order of their lines, then writes the spans in the order of their bytes.
 // It writes those of one span in the order that the caller gave them
 #include "../../../../includes/text/edits.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "sort.h"
 
 // One place of an edit in the order that the call takes them in. It holds its place among the places, and the keys
@@ -30,13 +30,12 @@ void text_text_position_write(const EditsPositionCfg *args)
 void text_text_edit_write(const EditsCfg *args)
 {
     mmgr_line_put(args->out, "{\"from\":");
-    EMBED_CALL(edits_position.text_position_write, EditsPositionCfg, .place = args->edit->from,
-               .out = args->out);
+    EMBED_CALL(edits_position.text_position_write, EditsPositionCfg, .place = args->edit->from, .out = args->out);
     mmgr_line_put(args->out, ",\"to\":");
     EMBED_CALL(edits_position.text_position_write, EditsPositionCfg, .place = args->edit->to, .out = args->out);
     mmgr_line_put(args->out, ",\"text\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = args->edit->text, .length = args->edit->size);
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = args->edit->text,
+               .length = args->edit->size);
     mmgr_line_ch(args->out, '}');
 }
 
@@ -161,8 +160,8 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
             end -= 1u;
         }
         args->byte[args->order[at].at] =
-            start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->text + start,
-                               .size = end - start, .col = place.col);
+            start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->text + start, .size = end - start,
+                               .col = place.col);
     }
 }
 
@@ -175,8 +174,7 @@ int text_text_apply(const EditsOutCfg *args)
     // the bytes first on the cell's boundary, then the order, then the places
     const unsigned long long positions = 2ULL * args->count;
     char *const cell = g_platform_guard->temporary_buf_alloc(
-        (positions + 1ULL) * (sizeof(unsigned long long) + sizeof(EditsOrdered) + sizeof(TextPosition)),
-        g_text_owner);
+        (positions + 1ULL) * (sizeof(unsigned long long) + sizeof(EditsOrdered) + sizeof(TextPosition)), g_text_owner);
     if (cell == NULL)
     {
         return 0;

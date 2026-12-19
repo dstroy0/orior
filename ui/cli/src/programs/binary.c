@@ -4,8 +4,8 @@
 // the libraries that those load in turn, and what a report tells. Last, the libraries found through a PATH copied
 // beside the program
 #include "binary.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
 
@@ -101,8 +101,8 @@ typedef struct
 EMBED_INLINE void cli_lower(const BinaryCtx *args)
 {
     char *out = args->out;
-    (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = out,
-                     .capacity = NAME_MAX_LEN, .text = args->name);
+    (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = out, .capacity = NAME_MAX_LEN,
+                     .text = args->name);
 }
 
 // the cell of `store` grown to `needed` bytes where it is less, doubled from its size. The call copies its records
@@ -293,10 +293,9 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
             }
             if (!known && ((unsigned int)count < capacity))
             {
-                memor.cpy(
-                    &(MemoriaCfg){.dst = args->names[count],
-                                  .src = name,
-                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
+                memor.cpy(&(MemoriaCfg){.dst = args->names[count],
+                                        .src = name,
+                                        .bytes = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) + 1u});
                 count += 1;
             }
         }
@@ -312,10 +311,9 @@ EMBED_INLINE unsigned int cli_windows_folders(const BinaryCtx *args)
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "SystemRoot",
                     .value_out = windows, .capacity = sizeof(windows)))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = windows,
-                          .src = "C:\\Windows",
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = "C:\\Windows", .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = windows,
+                                .src = "C:\\Windows",
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = "C:\\Windows", .cap = POOL_BYTES}) + 1u});
     }
     char wow[PATH_MAX_LEN];
     VerbaLinea line = {wow, sizeof(wow), 0ULL};
@@ -409,9 +407,8 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
     }
     else
     {
-        memor.cpy(&(MemoriaCfg){.dst = folder,
-                                .src = ".",
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = folder, .src = ".", .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = POOL_BYTES}) + 1u});
     }
     const ToolchainsFolders system_folders = toolchains_system_folders();
     unsigned int machine = 0u;
@@ -554,10 +551,10 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     if (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}) == PATH_MAX_LEN)
     {
         command_line_message_put(&(MessageCfg){.id = "binary.path-too-long",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return 0;
     }
     unsigned long long size = 0ULL;
@@ -566,10 +563,10 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     if (bytes == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "pages.cannot-read",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return 0;
     }
     int read = 0;
@@ -594,10 +591,10 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     else
     {
         command_line_message_put(&(MessageCfg){.id = "binary.not-executable-impero-supports",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
     }
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_programs_owner);
     return read;

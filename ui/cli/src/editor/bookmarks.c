@@ -4,8 +4,8 @@
 // The list saves them as a JSON array of "path:line" texts in orior's folder, and reads them back at the start
 #include "bookmarks.h"
 
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 
 // the key of the tree's bookmarks in orior's folder, the tree's path after it
 #define BOOKMARKS_KEY "bookmarks:"
@@ -86,23 +86,23 @@ EMBED_INLINE void bookmarks_saved(const BookmarksCtx *args)
 EMBED_INLINE void bookmarks_read(const BookmarksCtx *args)
 {
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = args->text, .size = args->size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_editor_owner);
     for (unsigned int at = 0u; (root != JSON_NONE) && (s_count < CLI_BOOKMARKS_MAX) &&
-                               (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = &json, .array = root, .index = at) != JSON_NONE);
+                               (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                           .array = root, .index = at) != JSON_NONE);
          at += 1u)
     {
         unsigned long long length = 0ULL;
         const char *const place =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &json, .array = root, .index = at),
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                          .array = root, .index = at),
                        .length_pointer = &length);
         const char *const colon =
             (place != NULL) ? cellul.chr_last(&(CatenaFinitaCfg){.src = place, .cap = length, .byte = ':'}) : NULL;

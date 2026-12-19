@@ -7,16 +7,16 @@
 // The search's text is in a movable cell of its own, taken once at its max (typed.h).
 #include "definitions.h"
 
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/editor/document.h"
+#include "../../../../includes/editor/view.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "bridge.h"
 #include "defs.h"
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/editor/view.h"
 
 // the oracle table of a type, from the tree's top, in three parts with the type between them
 #define DEFINITIONS_TABLE_HEAD "includes/file_defs/"
@@ -111,10 +111,10 @@ EMBED_INLINE void definitions_refused(const DefinitionsCtx *args)
     (void)mmgr_line_finish(&rows);
     command_line_message_put(
         &(MessageCfg){.id = args->name,
-                         .out = &why,
-                         .names = (const char *const[]){"path", "line", "rows"},
-                         .values = (const char *const[]){(args->path != NULL) ? args->path : "", line_text, rows_text},
-                         .count = 3u});
+                      .out = &why,
+                      .names = (const char *const[]){"path", "line", "rows"},
+                      .values = (const char *const[]){(args->path != NULL) ? args->path : "", line_text, rows_text},
+                      .count = 3u});
     (void)mmgr_line_finish(&why);
 }
 
@@ -243,8 +243,8 @@ EMBED_INLINE void definitions_words_read(const DefinitionsCtx *args)
     words->count = 0u;
     char text[DEFINITIONS_LINE_ROOM];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = args->view, .first = args->line,
-                    .last = args->line, .out = &line))
+    if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = args->view, .first = args->line, .last = args->line,
+                    .out = &line))
     {
         return;
     }
@@ -350,8 +350,8 @@ EMBED_INLINE const char *definitions_text(const DefinitionsCtx *args)
 {
     const char *const text =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->build->json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                      .json_read = &args->build->json, .object = args->node, .name = args->name),
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->build->json,
+                                      .object = args->node, .name = args->name),
                    .length_pointer = NULL);
     return (text != NULL) ? text : "";
 }
@@ -471,10 +471,10 @@ EMBED_INLINE unsigned long long definitions_tally(const DefinitionsCtx *args)
     }
     VerbaLinea tally = {args->text_out, CLI_DEFINITIONS_TEXT, 0ULL};
     command_line_message_put(&(MessageCfg){.id = "definitions.tally",
-                                     .out = &tally,
-                                     .number_names = (const char *const[]){"pairs", "open", "closed"},
-                                     .numbers = (const unsigned long long[]){pairs, open, closed},
-                                     .number_count = 3u});
+                                           .out = &tally,
+                                           .number_names = (const char *const[]){"pairs", "open", "closed"},
+                                           .numbers = (const unsigned long long[]){pairs, open, closed},
+                                           .number_count = 3u});
     return mmgr_line_finish(&tally);
 }
 
@@ -504,8 +504,8 @@ EMBED_INLINE void definitions_pairs_read(const DefinitionsCtx *args)
             EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = pair, .name = "verdict");
         char verdict_text[CLI_DEFINITIONS_TEXT * 2u];
         const unsigned long long verdict_length =
-            EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json,
-                       .node = verdict, .type = CFG_JSON_OBJECT)
+            EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json, .node = verdict,
+                       .type = CFG_JSON_OBJECT)
                 ? EMBED_CALL(definitions_note_text, DefinitionsCtx, .build = build, .node = verdict,
                              .text_out = verdict_text)
                 : 0ULL;
@@ -585,8 +585,8 @@ EMBED_INLINE void definitions_maps_read(const DefinitionsCtx *args)
                        .line = EMBED_CALL(definitions_line, DefinitionsCtx, .build = build, .node = entry));
             const unsigned int type =
                 EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = entry, .name = "type");
-            if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json,
-                           .node = type, .type = CFG_JSON_OBJECT))
+            if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &build->json, .node = type,
+                           .type = CFG_JSON_OBJECT))
             {
                 EMBED_CALL(definitions_note_added, DefinitionsCtx, .build = build, .node = type, .depth = 2u,
                            .path = map_path);
@@ -618,8 +618,8 @@ EMBED_INLINE void definitions_rulesets_read(const DefinitionsCtx *args)
         const char *const path =
             EMBED_CALL(definitions_text, DefinitionsCtx, .build = build, .node = ruleset, .name = "path");
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES});
-        const unsigned long long file = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                                   .text = path, .at = length, .set = "/");
+        const unsigned long long file =
+            EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = length, .set = "/");
         const unsigned int entries = EMBED_CALL(
             definitions_member, DefinitionsCtx, .build = build,
             .node = EMBED_CALL(definitions_member, DefinitionsCtx, .build = build, .node = ruleset, .name = "entries"),

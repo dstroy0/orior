@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_clone.c: `imp file clone`, a repository cloned into a new folder, git's progress written over one
 // line as git writes it
-#include "../code/git.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
+#include "../code/git.h"
 
 // the bytes of the line written to the terminal, a cell of each run
 #define CLI_CLONE_LINE (1u << 16u)
@@ -89,18 +89,18 @@ int command_line_clone_words(const CommandLineWordsCountCtx *args)
     }
     VerbaLinea line = {displayed.line, CLI_CLONE_LINE, 0ULL};
     command_line_message_put(&(MessageCfg){.id = "command-line-clone.cloned-into",
-                                     .out = &line,
-                                     .names = (const char *const[]){"target"},
-                                     .values = (const char *const[]){target},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"target"},
+                                           .values = (const char *const[]){target},
+                                           .count = 1u});
     EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     line.at = 0ULL;
     command_line_message_put(&(MessageCfg){.id = "command-line-clone.open-hint",
-                                     .out = &line,
-                                     .names = (const char *const[]){"folder"},
-                                     .values = (const char *const[]){target},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"folder"},
+                                           .values = (const char *const[]){target},
+                                           .count = 1u});
     EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     g_platform_guard->buf_release(displayed.line, g_command_line_owner);

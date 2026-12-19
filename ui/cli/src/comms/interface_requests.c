@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_requests.c: what a joined process requests of the interface, a frame at a time. It is to listen on a
 // channel, or to send a body on one. The body is in the frame or, where it is long, in the region passed over with it
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/comms/interface_serve.h"
+#include "../../../../includes/messages/messages.h"
 
 typedef struct
 {
@@ -62,17 +62,16 @@ void comms_ipc_requests_serve(const IpcServeCfg *args)
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         unsigned long long size = 0ULL;
-        const int read =
-            EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &args->joined->end,
-                       .frame = frame, .capacity = IPC_FRAME, .size_pointer = &size, .err_msg = &err_msg);
+        const int read = EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &args->joined->end,
+                                    .frame = frame, .capacity = IPC_FRAME, .size_pointer = &size, .err_msg = &err_msg);
         if (read == IPC_FRAME_BROKEN)
         {
             return;
         }
         if (read == IPC_FRAME_PASSED)
         {
-            if (!EMBED_CALL(ipc_serve_error.ipc_reject, IpcServeErrorCfg, .joined = args->joined,
-                            .why = err_msg.out, .size = err_msg.at))
+            if (!EMBED_CALL(ipc_serve_error.ipc_reject, IpcServeErrorCfg, .joined = args->joined, .why = err_msg.out,
+                            .size = err_msg.at))
             {
                 return;
             }
@@ -87,8 +86,7 @@ void comms_ipc_requests_serve(const IpcServeCfg *args)
             return;
         }
         const char type = (size != 0ULL) ? frame[0] : '\0';
-        const unsigned long long channel_end =
-            ipc_field_end(&(IpcFrameCfg){.frame = frame, .size = size, .at = 1ULL});
+        const unsigned long long channel_end = ipc_field_end(&(IpcFrameCfg){.frame = frame, .size = size, .at = 1ULL});
         char answer[32];
         VerbaLinea out = {answer, sizeof(answer), 0ULL};
         mmgr_line_ch(&out, IPC_TYPE_ANSWER);
@@ -107,8 +105,7 @@ void comms_ipc_requests_serve(const IpcServeCfg *args)
                               .moved = &moved, .err_msg = &err_msg);
             if (done && (moved > 0ULL))
             {
-                EMBED_CALL(comms_channel_bytes.transfer, CommsChannelBytesCfg, .channel = frame + 1,
-                           .bytes = moved);
+                EMBED_CALL(comms_channel_bytes.transfer, CommsChannelBytesCfg, .channel = frame + 1, .bytes = moved);
             }
             if (done)
             {
@@ -121,8 +118,8 @@ void comms_ipc_requests_serve(const IpcServeCfg *args)
         }
         const int answered = done ? EMBED_CALL(ipc_serve.ipc_answer, IpcServeCfg, .joined = args->joined,
                                                .bytes = out.out, .size = out.at)
-                                  : EMBED_CALL(ipc_serve_error.ipc_reject, IpcServeErrorCfg,
-                                               .joined = args->joined, .why = err_msg.out, .size = err_msg.at);
+                                  : EMBED_CALL(ipc_serve_error.ipc_reject, IpcServeErrorCfg, .joined = args->joined,
+                                               .why = err_msg.out, .size = err_msg.at);
         platform_pool_pass_left(&pass);
         if (!answered)
         {

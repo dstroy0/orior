@@ -3,11 +3,11 @@
 // deploy_there.c: the hashes of the files a place has, and of those last sent there as the record stored in orior's
 // own folder has them
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "../text/digest.h"
 #include "../text/sort.h"
-#include "../../../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -171,14 +171,14 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
     char path[PATH_MAX_LEN];
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea none = {why, sizeof(why), 0ULL};
-    const unsigned int top = EMBED_CALL(cli_deploy_index_path_internal.record_path, CliDeployIndexPathCtx,
-                                        .work = args->work, .run = args->run, .index = args->index, .path_out = path)
-                                 ? EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg,
-                                              .json = &args->work->record, .path = path, .nodes_more = 0u,
-                                              .text_more = 0ULL, .err_msg = &none, .owner = g_deploy_owner)
-                                 : JSON_NONE;
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->work->record,
-                    .node = top, .type = CFG_JSON_OBJECT))
+    const unsigned int top =
+        EMBED_CALL(cli_deploy_index_path_internal.record_path, CliDeployIndexPathCtx, .work = args->work,
+                   .run = args->run, .index = args->index, .path_out = path)
+            ? EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = &args->work->record,
+                         .path = path, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &none, .owner = g_deploy_owner)
+            : JSON_NONE;
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->work->record, .node = top,
+                    .type = CFG_JSON_OBJECT))
     {
         return;
     }
@@ -186,8 +186,8 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
     for (unsigned int member = args->work->record.node[top].first; member != JSON_NONE;
          member = args->work->record.node[member].next)
     {
-        if (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                       .json_read = &args->work->record, .node = member, .length_pointer = NULL) == NULL)
+        if (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work->record,
+                       .node = member, .length_pointer = NULL) == NULL)
         {
             return;
         }

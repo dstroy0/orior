@@ -107,8 +107,7 @@ static void linux_pad_state_read(int descriptor, const GamepadEvdev *evdev, Game
 static void linux_pad_joined(const char *name)
 {
     const unsigned int handle = linux_pad_number(name);
-    if ((handle == 0u) ||
-        (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = handle) != GAMEPADS))
+    if ((handle == 0u) || (EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = handle) != GAMEPADS))
     {
         return;
     }
@@ -228,8 +227,7 @@ static void linux_pads_noticed(void)
         {
             const KernelNotice *const notice = (const KernelNotice *)(void *)(notices + at);
             const unsigned int handle = (notice->len > 0u) ? linux_pad_number(notice->name) : 0u;
-            const unsigned int pad =
-                EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = handle);
+            const unsigned int pad = EMBED_CALL(gamepads.found, GamepadsCfg, .pads = &s_pads.pads, .handle = handle);
             if ((notice->events & KERNEL_IN_Q_OVERFLOW) != 0u)
             {
                 linux_pads_scanned();
@@ -255,9 +253,9 @@ int linux_pads_on(const LinuxPadsCfg *args)
         return 1;
     }
     const SystemPadsCfg *const given = args->pads;
-    if (EMBED_CALL(gamepads.begun, GamepadsCfg, .pads = &s_pads.pads, .platform = "Linux",
-                   .mappings = given->mappings, .mappings_count = given->mappings_count, .each = args->each,
-                   .context = args->context, .owner = given->owner) != GAMEPAD_READ)
+    if (EMBED_CALL(gamepads.begun, GamepadsCfg, .pads = &s_pads.pads, .platform = "Linux", .mappings = given->mappings,
+                   .mappings_count = given->mappings_count, .each = args->each, .context = args->context,
+                   .owner = given->owner) != GAMEPAD_READ)
     {
         return 0;
     }

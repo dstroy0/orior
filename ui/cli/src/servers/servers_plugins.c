@@ -13,13 +13,13 @@
 // as the event `plugin-server`, `{plugin, method, params, request}`. Here `request` is the id of a request that waits
 // until the plugin answers it, null for a notification.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../machine/overseer.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/toolchains/toolchains.h"
 #include "../../../../includes/servers/servers_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../machine/overseer.h"
 
 // A plugin's server that runs: whether its place is in use, its plugin's id, and the server. Also the languages it
 // serves and the protocol's name of each, and where what it sends goes
@@ -111,8 +111,8 @@ EMBED_INLINE const char *plugins_by_name(const ServersPluginsCtx *args)
     int every = 0;
     for (unsigned int at = 0u; at < args->plugin->languages; at += 1u)
     {
-        if (cellul.eq(&(CatenaFinitaCfg){
-                .src = args->plugin->language[at], .other = args->language, .cap = NAME_MAX_LEN}))
+        if (cellul.eq(
+                &(CatenaFinitaCfg){.src = args->plugin->language[at], .other = args->language, .cap = NAME_MAX_LEN}))
         {
             return args->plugin->named[at];
         }
@@ -131,10 +131,10 @@ static void plugins_recv(const LspRecvCfg *args)
             &(CatenaFinitaCfg){.src = args->method, .other = "textDocument/publishDiagnostics", .cap = POOL_BYTES}))
     {
         servers_recv(&(LspRecvCfg){.context = &plugin->sink,
-                                          .method = args->method,
-                                          .params = args->params,
-                                          .size = args->size,
-                                          .answer = args->answer});
+                                   .method = args->method,
+                                   .params = args->params,
+                                   .size = args->size,
+                                   .answer = args->answer});
         return;
     }
     char request[64];
@@ -157,8 +157,8 @@ static void plugins_recv(const LspRecvCfg *args)
     mmgr_line_put(&event, "}");
     if ((plugin->sink.emit != NULL) && mmgr_line_ok(&event))
     {
-        EMBED_CALL(plugin->sink.emit, EachEventJsonSizeCfg, .context = plugin->sink.context,
-                   .event = "plugin-server", .json = text, .size = event.at);
+        EMBED_CALL(plugin->sink.emit, EachEventJsonSizeCfg, .context = plugin->sink.context, .event = "plugin-server",
+                   .json = text, .size = event.at);
     }
     g_platform_guard->buf_release(text, g_servers_owner);
 }
@@ -178,8 +178,8 @@ static void plugins_languages_read(const Json *json, unsigned int server, CliPlu
 {
     const unsigned int languages = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                               .object = server, .name = "languages");
-    const unsigned int ids = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                        .object = server, .name = "ids");
+    const unsigned int ids =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = server, .name = "ids");
     plugin->languages = 0u;
     unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                    .node = languages, .type = CFG_JSON_ARRAY)
@@ -187,8 +187,8 @@ static void plugins_languages_read(const Json *json, unsigned int server, CliPlu
                             : JSON_NONE;
     while ((item != JSON_NONE) && (plugin->languages < SERVERS_LANGUAGES))
     {
-        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = item, .length_pointer = NULL);
+        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = item, .length_pointer = NULL);
         const char *const named =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                        .node = (name != NULL) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
@@ -199,9 +199,8 @@ static void plugins_languages_read(const Json *json, unsigned int server, CliPlu
         {
             (void)cellul.copy(
                 &(CatenaFinitaCfg){.dst = plugin->language[plugin->languages], .src = name, .cap = NAME_MAX_LEN});
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = plugin->named[plugin->languages],
-                                                 .src = (named != NULL) ? named : name,
-                                                 .cap = NAME_MAX_LEN});
+            (void)cellul.copy(&(CatenaFinitaCfg){
+                .dst = plugin->named[plugin->languages], .src = (named != NULL) ? named : name, .cap = NAME_MAX_LEN});
             plugin->languages += 1u;
         }
         item = json->node[item].next;
@@ -229,8 +228,8 @@ static int plugins_methods_read(const Json *json, unsigned int server, const cha
     }
     for (unsigned int item = json->node[methods].first; item != JSON_NONE; item = json->node[item].next)
     {
-        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = item, .length_pointer = NULL);
+        const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = item, .length_pointer = NULL);
         if (name == NULL)
         {
             mmgr_line_put(err_msg, command_line_message("servers-plugins.method-plugin-server-not"));
@@ -240,10 +239,10 @@ static int plugins_methods_read(const Json *json, unsigned int server, const cha
         {
             command_line_message_put(
                 &(MessageCfg){.id = "servers-plugins.methods-plugin-server-more",
-                                 .out = err_msg,
-                                 .number_names = (const char *const[]){"methods"},
-                                 .numbers = (const unsigned long long[]){(unsigned long long)(LSP_METHODS)},
-                                 .number_count = 1u});
+                              .out = err_msg,
+                              .number_names = (const char *const[]){"methods"},
+                              .numbers = (const unsigned long long[]){(unsigned long long)(LSP_METHODS)},
+                              .number_count = 1u});
             return 0;
         }
         names[*count] = name;
@@ -269,9 +268,8 @@ static void plugins_started(const EachPluginCfg *args)
         mmgr_line_put(start->err_msg, command_line_message("servers-plugins.plugin-s-plugin-json"));
         return;
     }
-    if (!EMBED_CALL(servers_err_msg_json_internal.plugin_program, ServersErrMsgJsonCtx,
-                    .err_msg = start->err_msg, .json = json, .server_u32 = server, .program = program,
-                    .folder_out = folder))
+    if (!EMBED_CALL(servers_err_msg_json_internal.plugin_program, ServersErrMsgJsonCtx, .err_msg = start->err_msg,
+                    .json = json, .server_u32 = server, .program = program, .folder_out = folder))
     {
         return;
     }
@@ -293,8 +291,8 @@ static void plugins_started(const EachPluginCfg *args)
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = start->first_characters[at]);
     }
-    EMBED_CALL(servers_json_server_internal.plugin_args, ServersJsonServerCtx, .json = json,
-               .server_u32 = server, .folder = folder, .words = words);
+    EMBED_CALL(servers_json_server_internal.plugin_args, ServersJsonServerCtx, .json = json, .server_u32 = server,
+               .folder = folder, .words = words);
     VerbaLinea optioned = mmgr_line_over(options, capacity);
     EMBED_CALL(servers_text_internal.plugin_folder_append, ServersTextCtx, .written = &optioned,
                .text = (start->options != NULL) ? start->options : "null",
@@ -415,8 +413,7 @@ static void plugins_named_job(void *context)
                                  ? EMBED_CALL(plugins_by_name, ServersPluginsCtx, .plugin = &s_plugin[named->at],
                                               .language = named->language)
                                  : NULL;
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = named->name, .src = (name != NULL) ? name : "", .cap = NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = named->name, .src = (name != NULL) ? name : "", .cap = NAME_MAX_LEN});
 }
 
 // a file kept, opened in the server that just started where the server serves its language and does not have it open
@@ -431,8 +428,7 @@ static void plugins_open_handed(const EachKeyedEntryCfg *args)
         .cell = args->entry.cell, .offset = 0u, .dst = path, .bytes = (embed_word)args->entry.key_size});
     path[args->entry.key_size] = '\0';
     char language[NAME_MAX_LEN];
-    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                    .id_out = language))
+    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = language))
     {
         return;
     }
@@ -444,9 +440,9 @@ static void plugins_open_handed(const EachKeyedEntryCfg *args)
     }
     char ignored[256];
     VerbaLinea quiet = {ignored, sizeof(ignored), 0ULL};
-    (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = lsp, .path = path,
-                     .language_id = named.name, .cell = args->entry.cell, .at = args->entry.text_at,
-                     .length = args->entry.text_size, .err_msg = &quiet);
+    (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = lsp, .path = path, .language_id = named.name,
+                     .cell = args->entry.cell, .at = args->entry.text_at, .length = args->entry.text_size,
+                     .err_msg = &quiet);
 }
 
 // The files that the editor has open, handed to the server that the start started. A job of the stores ring copies
@@ -457,8 +453,8 @@ static void plugins_handed(const PluginsStarting *starting)
     PluginsHanding handing;
     memor.set(&(MemoriaCfg){.dst = &handing, .val = 0, .bytes = sizeof(handing)});
     handing.starting = starting;
-    EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &handing.opened,
-               .name = "files to hand a plugin's server", .entries_max = g_servers_texts.entries_max);
+    EMBED_CALL(keyed_name.begin, KeyedNameCfg, .keyed_out = &handing.opened, .name = "files to hand a plugin's server",
+               .entries_max = g_servers_texts.entries_max);
     servers_stores_run(plugins_open_kept_job, &handing.opened);
     EMBED_CALL(keyed_each_table.each, KeyedEachCfg, .keyed = &handing.opened, .each = plugins_open_handed,
                .context = &handing);
@@ -498,8 +494,8 @@ int servers_plugin_start(const ServersRootSinkCfg *args)
 
 int servers_plugin_answer(const ServersErrMsgIdCfg *args)
 {
-    Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx,
-                                   .id = args->id, .err_msg = args->err_msg);
+    Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx, .id = args->id,
+                                .err_msg = args->err_msg);
     const int done =
         (lsp != NULL) && EMBED_CALL(lsp_answered_table.answered, LspAnsweredCfg, .lsp = lsp, .id = args->request,
                                     .result = args->result_text, .size = args->length, .err_msg = args->err_msg);
@@ -561,10 +557,10 @@ Lsp *servers_plugin_get(const ServersErrMsgServerCtx *args)
     if (lsp == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-plugins.no-server-plugin-runs",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
     }
     return lsp;
 }
@@ -576,8 +572,8 @@ int servers_plugin_request(const ServersErrMsgCfg *args)
     unsigned long long length = args->length;
     unsigned long long wait = args->wait;
     VerbaLinea *err_msg = args->err_msg;
-    Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx,
-                                   .id = args->id, .err_msg = err_msg);
+    Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx, .id = args->id,
+                                .err_msg = err_msg);
     LspAnswer answer = {NULL, NULL, 0ULL};
     const int done = (lsp != NULL) && EMBED_CALL(lsp_err_msg_length.request, LspErrMsgLengthCfg, .lsp = lsp,
                                                  .method = method, .params = params, .length = length, .wait = wait,
@@ -600,8 +596,8 @@ int servers_plugin_notify(const ServersErrMsgCfg *args)
     const char *params = args->params;
     unsigned long long length = args->length;
     VerbaLinea *err_msg = args->err_msg;
-    Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx,
-                                   .id = args->id, .err_msg = err_msg);
+    Lsp *const lsp = EMBED_CALL(servers_err_msg_server_internal.plugin_get, ServersErrMsgServerCtx, .id = args->id,
+                                .err_msg = err_msg);
     const int done =
         (lsp != NULL) && EMBED_CALL(lsp_err_msg_length.notify, LspErrMsgLengthCfg, .lsp = lsp, .method = method,
                                     .params = params, .length = length, .err_msg = err_msg);
@@ -638,8 +634,8 @@ static void plugins_gathered_job(void *context)
                              .language = gathered->change->language)
                 : NULL;
         if (s_plugin[at].used && (s_plugin[at].lsp != NULL) &&
-            ((name != NULL) || EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = s_plugin[at].lsp,
-                                          .path = gathered->change->path)))
+            ((name != NULL) ||
+             EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = s_plugin[at].lsp, .path = gathered->change->path)))
         {
             EMBED_CALL(lsp_context.ref, LspContextCfg, .lsp = s_plugin[at].lsp);
             gathered->owners[gathered->count] = s_plugin[at].lsp;
@@ -667,24 +663,22 @@ static unsigned int plugins_change_send(const ServersPluginsCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const int has =
-            EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = owners[at], .path = args->change->path);
+        const int has = EMBED_CALL(lsp_path_out.has, LspPathOutCfg, .lsp = owners[at], .path = args->change->path);
         if (args->change->closes && has)
         {
-            (void)EMBED_CALL(lsp_err_msg_text.close, LspErrMsgTextCfg, .lsp = owners[at],
-                             .path = args->change->path, .err_msg = &err_msg);
+            (void)EMBED_CALL(lsp_err_msg_text.close, LspErrMsgTextCfg, .lsp = owners[at], .path = args->change->path,
+                             .err_msg = &err_msg);
         }
         else if (!args->change->closes && has)
         {
-            (void)EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = owners[at],
-                             .path = args->change->path, .text = args->change->text, .length = args->change->size,
-                             .err_msg = &err_msg);
+            (void)EMBED_CALL(lsp_err_msg_text.change, LspErrMsgTextCfg, .lsp = owners[at], .path = args->change->path,
+                             .text = args->change->text, .length = args->change->size, .err_msg = &err_msg);
         }
         else if (!args->change->closes && (named[at] != NULL))
         {
-            (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = owners[at],
-                             .path = args->change->path, .language_id = named[at], .text = args->change->text,
-                             .length = args->change->size, .err_msg = &err_msg);
+            (void)EMBED_CALL(lsp_err_msg_text.open, LspErrMsgTextCfg, .lsp = owners[at], .path = args->change->path,
+                             .language_id = named[at], .text = args->change->text, .length = args->change->size,
+                             .err_msg = &err_msg);
         }
         EMBED_CALL(lsp_context.unref, LspContextCfg, .lsp = owners[at]);
     }

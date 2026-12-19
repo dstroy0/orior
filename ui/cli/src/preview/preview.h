@@ -21,8 +21,8 @@
 #ifndef CLI_PREVIEW_H
 #define CLI_PREVIEW_H
 #include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/machine/state.h"
+#include "../../../../includes/pool/pool.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPreviewCfg CliPreviewCfg;

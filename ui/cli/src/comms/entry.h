@@ -26,7 +26,9 @@
 typedef struct CliEntryCfg CliEntryCfg;
 
 // the grant of every channel under input/, the grant that a font's key sends on and the part listens on
-#define CLI_ENTRY_GRANT "input/" "*"
+#define CLI_ENTRY_GRANT                                                                                                \
+    "input/"                                                                                                           \
+    "*"
 
 // The bytes of the composition with its end. Then the candidates of a list at most, and the bytes of one with its
 // end. Then the tokens of a body's JSON at most

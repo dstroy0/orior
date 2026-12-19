@@ -15,9 +15,9 @@
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../includes/reddo/reddo2d/game.h"
+#include "../../../../includes/servers/servers_internal.h"
 #include "../builds/builds.h"
 #include "../code/schema.h"
-#include "../../../../includes/servers/servers_internal.h"
 #include "sheets.h"
 
 // A check of one file: its tree, its path, its key, and its run. Also where its reports go, and its text's size, with
@@ -74,10 +74,10 @@ static void own_game_check(const char *text, unsigned long long size, VerbaLinea
 {
     unsigned int line = 0u;
     // a game past 64 MiB is past the bound of the read, and the read takes its length in an unsigned int
-    const unsigned int answer = (size >= (1ULL << 26u)) ? REDDO2D_TOO_LARGE
-                                                        : EMBED_CALL(reddo2d_game.checked, Reddo2dGameCfg, .text = text,
-                                                                     .length = (unsigned int)size,
-                                                                     .owner = g_servers_owner, .line_out = &line);
+    const unsigned int answer =
+        (size >= (1ULL << 26u)) ? REDDO2D_TOO_LARGE
+                                : EMBED_CALL(reddo2d_game.checked, Reddo2dGameCfg, .text = text,
+                                             .length = (unsigned int)size, .owner = g_servers_owner, .line_out = &line);
     if (answer == REDDO2D_READ)
     {
         mmgr_line_put(out, "[]");
@@ -170,8 +170,8 @@ static void own_job(const ServersJobCfg *args)
     if (mmgr_line_ok(&found.line) && EMBED_CALL(servers_key_internal.run_last, ServersKeyCtx, .key = own->key,
                                                 .id = SERVERS_OWN, .run_u64 = own->run))
     {
-        EMBED_CALL(servers_size_internal.findings_store, ServersSizeCtx, .id = SERVERS_OWN,
-                   .found = found.cell, .size = platform_text_size(&found), .always = 1, .sink = &own->sink);
+        EMBED_CALL(servers_size_internal.findings_store, ServersSizeCtx, .id = SERVERS_OWN, .found = found.cell,
+                   .size = platform_text_size(&found), .always = 1, .sink = &own->sink);
     }
     platform_text_ended(&found);
 }
@@ -248,8 +248,8 @@ EMBED_INLINE int own_had_run(const ServersOwnCtx *args)
         .cell = one.cell, .offset = (embed_word)one.text_at, .dst = stored, .bytes = (embed_word)size});
     unsigned long long at = 0ULL;
     unsigned long long length = 0ULL;
-    int had = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = stored, .size_value = size,
-                         .name = SERVERS_OWN, .start = &at, .length_pointer = &length);
+    int had = EMBED_CALL(lsp_body.member, LspBodyCfg, .body = stored, .size_value = size, .name = SERVERS_OWN,
+                         .start = &at, .length_pointer = &length);
     if (had)
     {
         const unsigned long long lead =
@@ -353,8 +353,8 @@ static void own_tree_job(const ServersJobCfg *args)
     mmgr_line_ch(&found.line, ']');
     if (mmgr_line_ok(&found.line))
     {
-        EMBED_CALL(servers_size_internal.findings_store, ServersSizeCtx, .id = SERVERS_OWN,
-                   .found = found.cell, .size = platform_text_size(&found), .always = 0, .sink = &tree->sink);
+        EMBED_CALL(servers_size_internal.findings_store, ServersSizeCtx, .id = SERVERS_OWN, .found = found.cell,
+                   .size = platform_text_size(&found), .always = 0, .sink = &tree->sink);
     }
     platform_text_ended(&found);
 }

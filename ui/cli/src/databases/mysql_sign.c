@@ -4,10 +4,10 @@
 // scramble as the account's plugin requires. It follows a switch to another plugin. Where caching_sha2_password
 // requires the whole password over a connection with no encryption, the call seals it by the server's RSA key
 #include "../../../../includes/command_line/command_line_base.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "mysql_internal.h"
 
 // The records of the links, one for each link open at once, and the stamp of each place's grant. A record holds its
@@ -61,14 +61,15 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
     {
         char why[NAME_MAX_LEN + 64u];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        command_line_message_put(&(MessageCfg){.id = "mysql-sign.does-not-support-mysql",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"host"},
-                                         .values = (const char *const[]){args->host},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"port"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(args->port)},
-                                         .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "mysql-sign.does-not-support-mysql",
+                          .out = &err_msg,
+                          .names = (const char *const[]){"host"},
+                          .values = (const char *const[]){args->host},
+                          .count = 1u,
+                          .number_names = (const char *const[]){"port"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(args->port)},
+                          .number_count = 1u});
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         return 0;
@@ -129,8 +130,8 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
     VerbaLinea plugin_line = {args->plugin, NAME_MAX_LEN, 0ULL};
     if ((capabilities & CLI_MYSQL_PLUGIN_AUTH) != 0u)
     {
-        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &plugin_line,
-                   .text_bytes = hello + at, .length = plugin_size);
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &plugin_line, .text_bytes = hello + at,
+                   .length = plugin_size);
     }
     else
     {
@@ -282,10 +283,10 @@ EMBED_INLINE int sign_switch(const MysqlSignCtx *args)
         char why[NAME_MAX_LEN * 2u];
         VerbaLinea line = {why, sizeof(why), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "mysql-sign.account-signs-which-impero",
-                                         .out = &line,
-                                         .names = (const char *const[]){"plugin"},
-                                         .values = (const char *const[]){plugin},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"plugin"},
+                                               .values = (const char *const[]){plugin},
+                                               .count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         return 0;
@@ -396,7 +397,7 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     CliMysql *mysql = NULL;
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+                                                  (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
     mysql = (place < CLI_MYSQL_LINKS) ? &s_places[place] : NULL;
     if (mysql != NULL)
     {
@@ -426,10 +427,9 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = mysql->cancel.user,
                             .src = args->user,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->user, .cap = POOL_BYTES}) + 1u});
-    memor.cpy(
-        &(MemoriaCfg){.dst = mysql->cancel.password,
-                      .src = args->password,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = mysql->cancel.password,
+                            .src = args->password,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = POOL_BYTES}) + 1u});
     mysql->cancel.id = 0u;
     // the wait is at max what a socket's wait counts, in milliseconds
     const unsigned int within = (args->wait > 0xffffffffULL) ? 0xffffffffu : (unsigned int)args->wait;

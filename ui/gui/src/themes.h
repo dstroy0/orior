@@ -6,8 +6,8 @@
 // to it. One theme goes out as text, and reads back from such text (themes.c).
 #ifndef GUI_THEMES_H
 #define GUI_THEMES_H
-#include "../../../includes/raster/raster.h"
 #include "../../../includes/pool/pool.h"
+#include "../../../includes/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiThemesOwnerCfg GuiThemesOwnerCfg;

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // envs_resolve.c: an environment of the tree made ready to use, Pipenv and Nix queried where theirs are, and the
 // packages its Python has not installed
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "envs.h"
 
@@ -50,10 +50,10 @@ EMBED_INLINE int cli_venv_at(const EnvsResolveCtx *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = python))
     {
         command_line_message_put(&(MessageCfg){.id = "envs-resolve.contains-no-python",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){args->folder},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){args->folder},
+                                               .count = 1u});
         return 0;
     }
     args->environment->bins = 1u;
@@ -87,13 +87,13 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     if (tool == JSON_NONE)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         command_line_message_put(&(MessageCfg){.id = "checkers.not-manifest",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){id},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){id},
+                                               .count = 1u});
         return 0;
     }
     const char *const displayed =
@@ -108,19 +108,18 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     unsigned int folders = 0u;
     char (*const path)[PATH_MAX_LEN] = toolchains_path_allocated(&folders, g_toolchains_owner);
     EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &json, .tool = tool,
-               .path_callback = (const char (*)[PATH_MAX_LEN])path, .count = folders,
-               .found = &s_work_state->found);
+               .path_callback = (const char (*)[PATH_MAX_LEN])path, .count = folders, .found = &s_work_state->found);
     g_platform_guard->buf_release(path, g_toolchains_owner);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!s_work_state->found.has_program)
     {
         command_line_message_put(&(MessageCfg){.id = "checkers.not-found-use-file",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     const char *words[16] = {s_work_state->found.program};
@@ -135,8 +134,8 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     const PlatformSetting settings[2] = {{"PATH", s_work_state->path}, {"PIPENV_IGNORE_VIRTUALENVS", "1"}};
     RunResult *const run_result = run_result_alloc();
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = folder, .settings = settings,
-                    .count = 2u, .run_result = run_result, .err_msg = &unstarted))
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = folder, .settings = settings, .count = 2u,
+                    .run_result = run_result, .err_msg = &unstarted))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         mmgr_line_put(err_msg, name);
@@ -151,11 +150,11 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = run_result->err, .at = end,
                          .set = TEXT_WHITE);
         unsigned long long start = end;
-        start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = run_result->err,
-                           .at = start, .set = "\n");
+        start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = run_result->err, .at = start,
+                           .set = "\n");
         // the last line's spaces before its text trimmed, as the spaces after it are
-        start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = run_result->err,
-                           .at = start, .size = end, .set = TEXT_WHITE);
+        start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = run_result->err, .at = start,
+                           .size = end, .set = TEXT_WHITE);
         mmgr_line_put(err_msg, name);
         mmgr_line_put(err_msg, ": ");
         if (end > start)
@@ -177,10 +176,10 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         s_work_state->output_size = 0ULL;
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
         command_line_message_put(&(MessageCfg){.id = "envs-resolve.cannot-store-answer",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     s_work_state->output_size = run_result->out_size;
@@ -204,8 +203,8 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
     if (root == JSON_NONE)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, command_line_message("envs-resolve.nix"));
         mmgr_line_put_n(err_msg, why, unread.at);
         return 0;
@@ -215,11 +214,10 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
                                                               .json_read = &json, .object = root, .name = "variables"),
                                          .name = "PATH");
     unsigned long long length = 0ULL;
-    const char *folders =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = path, .name = "value"),
-                   .length_pointer = &length);
+    const char *folders = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                     .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                        .json_read = &json, .object = path, .name = "value"),
+                                     .length_pointer = &length);
     length = (folders != NULL) ? length : 0ULL;
     folders = (folders != NULL) ? folders : "";
     const char parting[2] = {g_system_facts.list_separator, '\0'};
@@ -228,8 +226,8 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
     for (unsigned long long from = 0ULL; from <= length;)
     {
         // each folder of the PATH, to the next separator or to the PATH's end
-        const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                 .text = folders, .at = from, .size = length, .set = parting);
+        const unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = folders,
+                                                 .at = from, .size = length, .set = parting);
         char folder[PATH_MAX_LEN];
         const unsigned long long size = at - from;
         const char *const start = folders + from;
@@ -254,16 +252,15 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
         if (!args->environment->has_python &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = python))
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->environment->python,
-                              .src = python,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = python, .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->environment->python,
+                                    .src = python,
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = python, .cap = POOL_BYTES}) + 1u});
             args->environment->has_python = 1;
         }
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return 1;
 }
 
@@ -274,19 +271,18 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     if (place_length == PATH_MAX_LEN)
     {
         command_line_message_put(&(MessageCfg){.id = "envs-resolve.place-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"place"},
-                                         .values = (const char *const[]){args->place},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"place"},
+                                               .values = (const char *const[]){args->place},
+                                               .count = 1u});
         return 0;
     }
     char folder[PATH_MAX_LEN];
     if (args->place[0] == '\0')
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = folder,
-                          .src = args->root,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = folder,
+                                .src = args->root,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     }
     else
     {
@@ -335,10 +331,10 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     else
     {
         command_line_message_put(&(MessageCfg){.id = "envs-resolve.not-environment-type",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"type"},
-                                         .values = (const char *const[]){args->type},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"type"},
+                                               .values = (const char *const[]){args->type},
+                                               .count = 1u});
     }
     if (made)
     {

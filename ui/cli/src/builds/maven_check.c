@@ -5,10 +5,10 @@
 // `configuration` and a `properties`. Then each property that it names outside its comments that neither it, its
 // parents nor Maven set, where the call read every parent. Last, its dependencies, a parent that is a snapshot, and
 // each execution's phase that no lifecycle has
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "maven_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -40,11 +40,11 @@ void cli_maven_update(const CliMavenSizeCheckCtx *args)
     unsigned int finding = args->finding;
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     command_line_message_put(&(MessageCfg){.id = "maven-check.update-snapshot",
-                                     .out = &title,
-                                     .names = (const char *const[]){"coordinates"},
-                                     .values = (const char *const[]){args->coordinates},
-                                     .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
-                                     .count = 1u});
+                                           .out = &title,
+                                           .names = (const char *const[]){"coordinates"},
+                                           .values = (const char *const[]){args->coordinates},
+                                           .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
+                                           .count = 1u});
     char line[PATH_MAX_LEN * 2u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
@@ -92,12 +92,12 @@ EMBED_INLINE void check_elements(const MavenCheckCtx *args)
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         command_line_message_put(
             &(MessageCfg){.id = "maven-check.no-element",
-                             .out = &msg,
-                             .names = (const char *const[]){"name", "from"},
-                             .values = (const char *const[]){name, xml->text + parent->from},
-                             .sizes = (const unsigned long long[]){(unsigned long long)(size),
-                                                                   (unsigned long long)(parent->to - parent->from)},
-                             .count = 2u});
+                          .out = &msg,
+                          .names = (const char *const[]){"name", "from"},
+                          .values = (const char *const[]){name, xml->text + parent->from},
+                          .sizes = (const unsigned long long[]){(unsigned long long)(size),
+                                                                (unsigned long long)(parent->to - parent->from)},
+                          .count = 2u});
         const unsigned int finding =
             EMBED_CALL(check_finding_append, MavenCheckCtx, .check = args->check, .msg = &msg, .from = element->from,
                        .to = element->to, .severity = CLI_BUILD_WARNING, .code = "pom-element");
@@ -115,11 +115,11 @@ EMBED_INLINE void check_elements(const MavenCheckCtx *args)
             VerbaLinea title =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
             command_line_message_put(&(MessageCfg){.id = "maven-check.change-to-element",
-                                             .out = &title,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){adjacent.adjacent[at]},
-                                             .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
-                                             .count = 1u});
+                                                   .out = &title,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){adjacent.adjacent[at]},
+                                                   .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
+                                                   .count = 1u});
             if (element->closed && (element->close_from != element->from))
             {
                 EMBED_CALL(cli_builds_text.build_edit_fix_twice, CliBuildsTextCfg, .found = args->check->found,
@@ -171,8 +171,8 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
             continue;
         }
         unsigned long long end = at;
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end,
-                         .size = xml->size, .set = "}\n<");
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = end, .size = xml->size,
+                         .set = "}\n<");
         if ((end >= xml->size) || (text[end] != '}'))
         {
             continue;
@@ -205,11 +205,11 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
             VerbaLinea title =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
             command_line_message_put(&(MessageCfg){.id = "maven-check.change-to-property",
-                                             .out = &title,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){adjacent.adjacent[one]},
-                                             .sizes = (const unsigned long long[]){adjacent.adjacent_size[one]},
-                                             .count = 1u});
+                                                   .out = &title,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){adjacent.adjacent[one]},
+                                                   .sizes = (const unsigned long long[]){adjacent.adjacent_size[one]},
+                                                   .count = 1u});
             EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found,
                        .finding = finding, .title = &title, .lines = args->check->lines, .from = at, .to = end,
                        .text = adjacent.adjacent[one], .size = adjacent.adjacent_size[one]);
@@ -258,11 +258,11 @@ EMBED_INLINE void check_parent_with(const MavenCheckCtx *args, CliCheckParentCel
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
     command_line_message_put(&(MessageCfg){.id = "maven-check.parent-snapshot",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"coordinates"},
-                                     .values = (const char *const[]){coordinates_text},
-                                     .sizes = (const unsigned long long[]){coordinates.at},
-                                     .count = 1u});
+                                           .out = &msg,
+                                           .names = (const char *const[]){"coordinates"},
+                                           .values = (const char *const[]){coordinates_text},
+                                           .sizes = (const unsigned long long[]){coordinates.at},
+                                           .count = 1u});
     const unsigned int finding =
         EMBED_CALL(check_finding_append, MavenCheckCtx, .check = check, .msg = &msg, .from = at->inner_from,
                    .to = at->inner_to, .severity = CLI_BUILD_NOTE, .code = "snapshot");
@@ -295,8 +295,8 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
     if (!EMBED_CALL(cli_maven_xml_out_internal.xml_text, CliMavenXmlOutCtx, .xml = xml, .of = args->index,
                     .out = &phase) ||
         !mmgr_line_ok(&phase) ||
-        EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = phase_text, .length_value = phase.at,
-                   .required = "${", .size = 2u, .at_pointer = &found))
+        EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = phase_text, .length_value = phase.at, .required = "${",
+                   .size = 2u, .at_pointer = &found))
     {
         return;
     }
@@ -330,11 +330,11 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         command_line_message_put(
             &(MessageCfg){.id = "gradle-check.change-2",
-                             .out = &title,
-                             .names = (const char *const[]){"adjacent"},
-                             .values = (const char *const[]){adjacent.adjacent[at]},
-                             .sizes = (const unsigned long long[]){(unsigned long long)(adjacent.adjacent_size[at])},
-                             .count = 1u});
+                          .out = &title,
+                          .names = (const char *const[]){"adjacent"},
+                          .values = (const char *const[]){adjacent.adjacent[at]},
+                          .sizes = (const unsigned long long[]){(unsigned long long)(adjacent.adjacent_size[at])},
+                          .count = 1u});
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found, .finding = finding,
                    .title = &title, .lines = args->check->lines, .from = element->inner_from, .to = element->inner_to,
                    .text = adjacent.adjacent[at], .size = adjacent.adjacent_size[at]);

@@ -248,10 +248,9 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
     const unsigned int capacity = (required < CLI_EFFECT_CALLED_MAX) ? (unsigned int)required : CLI_EFFECT_CALLED_MAX;
     const unsigned long long token_bytes = (unsigned long long)capacity * sizeof(CliEffectToken);
     const unsigned long long position_bytes = (unsigned long long)capacity * sizeof(unsigned int);
-    char *const cell = (value != NULL)
-                           ? g_platform_guard->temporary_buf_alloc(
-                                 token_bytes + position_bytes + CLI_EFFECT_JOINED_CAPACITY, g_code_owner)
-                           : NULL;
+    char *const cell = (value != NULL) ? g_platform_guard->temporary_buf_alloc(
+                                             token_bytes + position_bytes + CLI_EFFECT_JOINED_CAPACITY, g_code_owner)
+                                       : NULL;
     if (cell == NULL)
     {
         g_platform_guard->buf_release(value, g_code_owner);

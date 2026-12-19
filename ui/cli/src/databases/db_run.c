@@ -161,8 +161,7 @@ EMBED_INLINE int run_queries(const DbRunCtx *args)
         return 1;
     }
     if (args->open->config.matters &&
-        (!cellul.eq(
-            &(CatenaFinitaCfg){.src = args->open->config.guard, .other = "read-only", .cap = POOL_BYTES})) &&
+        (!cellul.eq(&(CatenaFinitaCfg){.src = args->open->config.guard, .other = "read-only", .cap = POOL_BYTES})) &&
         EMBED_CALL(cli_sql_length.changes, CliSqlLengthCfg, .statement = statement, .length = args->size,
                    .dialect = dialect))
     {
@@ -182,17 +181,15 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     {
         start += 1ULL;
     }
-    while ((end > start) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
+    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
     {
         end -= 1ULL;
     }
-    end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
-                              .text = args->statement + start, .at = end - start, .set = ";"));
-    while ((end > start) &&
-           (cellul.chr(&(CatenaFinitaCfg){
-                .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
+    end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->statement + start,
+                              .at = end - start, .set = ";"));
+    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
+                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = args->statement[end - 1u]}) != NULL))
     {
         end -= 1ULL;
     }
@@ -292,8 +289,7 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     mmgr_line_put(args->out, ",\"notices\":");
     mmgr_line_put_n(args->out, running->notices_line.out, running->notices_line.at);
     mmgr_line_put(args->out, ",\"transaction\":");
-    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out,
-               .text = running->transaction,
+    EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->out, .text = running->transaction,
                .length = cellul.len(&(CatenaFinitaCfg){.src = running->transaction, .cap = POOL_BYTES}));
     mmgr_line_put(args->out, ",\"zone\":");
     char zone[NAME_MAX_LEN];

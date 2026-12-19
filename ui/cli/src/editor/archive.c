@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive.c: the type of archive a file is, an archive's members read by its type, and a member's bytes
 #include "../../../../includes/messages/messages.h"
-#include "../runs/qry.h"
 #include "../../../../includes/text/text.h"
+#include "../runs/qry.h"
 #include "archive_internal.h"
 
 // the max names of a .qry's blobs read
@@ -39,8 +39,8 @@ unsigned int cli_archive_type_get(const CliArchiveCfg *args)
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = s_ends[at].end, .cap = POOL_BYTES});
-        if ((length >= size) && (cellul.eq(&(CatenaFinitaCfg){
-                                    .src = lower + length - size, .other = s_ends[at].end, .cap = POOL_BYTES})))
+        if ((length >= size) &&
+            (cellul.eq(&(CatenaFinitaCfg){.src = lower + length - size, .other = s_ends[at].end, .cap = POOL_BYTES})))
         {
             return s_ends[at].type;
         }
@@ -82,13 +82,12 @@ unsigned int cli_archive_name_store(const CliArchiveMembersCtx *args)
         }
     }
     {
-        const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                                   .text = name, .at = 0ULL, .size = length, .set = "/");
+        const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = name,
+                                                   .at = 0ULL, .size = length, .set = "/");
         name += lead;
         length -= lead;
     }
-    length =
-        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = name, .at = length, .set = "/");
+    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = name, .at = length, .set = "/");
     if ((args->members->used + length + 1ULL) > CLI_ARCHIVE_NAMES)
     {
         return 0u;
@@ -124,10 +123,9 @@ void cli_gz_inner(const CliArchiveNameOutCtx *args)
                1)
             : args->name;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = POOL_BYTES});
-    const int gz =
-        (length >= 3ULL) &&
-        ((cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".gz", .cap = POOL_BYTES})) ||
-         (cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".GZ", .cap = POOL_BYTES})));
+    const int gz = (length >= 3ULL) &&
+                   ((cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".gz", .cap = POOL_BYTES})) ||
+                    (cellul.eq(&(CatenaFinitaCfg){.src = base + length - 3ULL, .other = ".GZ", .cap = POOL_BYTES})));
     VerbaLinea line = {args->out_capacity, NAME_MAX_LEN, 0ULL};
     mmgr_line_put_n(&line, base, gz ? (length - 3ULL) : length);
     mmgr_line_finish(&line);
@@ -201,10 +199,10 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         EMBED_CALL(cli_archive_size_internal.member_append, CliArchiveSizeCtx, .members = args->members,
-                   .name_u32 = EMBED_CALL(
-                       cli_archive_members_internal.name_store, CliArchiveMembersCtx, .members = args->members,
-                       .name = cell->names[at],
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = cell->names[at], .cap = POOL_BYTES})),
+                   .name_u32 =
+                       EMBED_CALL(cli_archive_members_internal.name_store, CliArchiveMembersCtx,
+                                  .members = args->members, .name = cell->names[at],
+                                  .length = cellul.len(&(CatenaFinitaCfg){.src = cell->names[at], .cap = POOL_BYTES})),
                    .raw = 0u, .has_raw = 0, .dir = 0, .size = 0ULL, .at = 0ULL);
     }
     return 1;
@@ -262,10 +260,10 @@ int cli_data_get(const CliArchiveBytesCtx *args)
         if (!mmgr_line_ok(&line))
         {
             command_line_message_put(&(MessageCfg){.id = "archive.larger-than-impero-supports",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){name},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){name},
+                                                   .count = 1u});
             return 0;
         }
         *out_size = line.at;
@@ -277,10 +275,10 @@ int cli_data_get(const CliArchiveBytesCtx *args)
     if ((start > from_size) || (length > (from_size - start)))
     {
         command_line_message_put(&(MessageCfg){.id = "archive.ends-too-early",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = out->bytes, .src = from + start, .bytes = length});

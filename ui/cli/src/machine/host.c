@@ -36,8 +36,7 @@ EMBED_INLINE void cli_shell_word(const HostCtx *args)
 {
     const char *text = args->text;
     mmgr_line_ch(args->line, '\'');
-    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = args->line, .text = text, .set = "'",
-               .with = "'\\''");
+    EMBED_CALL(text_set_table.append_replace, TextSetCfg, .out = args->line, .text = text, .set = "'", .with = "'\\''");
     mmgr_line_ch(args->line, '\'');
 }
 
@@ -85,10 +84,10 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->into))
     {
         command_line_message_put(&(MessageCfg){.id = "host.cannot-make",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"into"},
-                                         .values = (const char *const[]){args->into},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"into"},
+                                               .values = (const char *const[]){args->into},
+                                               .count = 1u});
         return -1LL;
     }
     long long count = 0LL;
@@ -102,9 +101,8 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
         {
             memor.cpy(&(MemoriaCfg){.dst = name, .src = line, .bytes = length});
             name[length] = '\0';
-            valid_name =
-                (name[EMBED_CALL(text_set_table.upto, TextSetCfg, .text = name, .set = "/\\")] == '\0') &&
-                (!cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "..", .cap = POOL_BYTES}));
+            valid_name = (name[EMBED_CALL(text_set_table.upto, TextSetCfg, .text = name, .set = "/\\")] == '\0') &&
+                         (!cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "..", .cap = POOL_BYTES}));
         }
         {
             unsigned int at = 0u;
@@ -130,10 +128,10 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
                 !EMBED_CALL(path_file_internal.file_runnable, PathFileCtx, .path = path))
             {
                 command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                                 .out = args->err_msg,
-                                                 .names = (const char *const[]){"path"},
-                                                 .values = (const char *const[]){path},
-                                                 .count = 1u});
+                                                       .out = args->err_msg,
+                                                       .names = (const char *const[]){"path"},
+                                                       .values = (const char *const[]){path},
+                                                       .count = 1u});
                 return -1LL;
             }
             count += 1LL;

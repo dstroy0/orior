@@ -70,8 +70,7 @@ EMBED_INLINE unsigned long long cli_text_get(const HighlightLineCtx *args)
         }
         else
         {
-            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line,
-                       .character = character);
+            EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = &line, .character = character);
         }
     }
     return mmgr_line_finish(&line);

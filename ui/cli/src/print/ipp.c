@@ -15,8 +15,8 @@ void cli_ipp_begin(const CliIppMessageCodeCfg *args)
     const unsigned long long group_bytes = (unsigned long long)CLI_IPP_GROUPS * sizeof(CliIppGroup);
     const unsigned long long attribute_bytes = (unsigned long long)CLI_IPP_ATTRIBUTES * sizeof(CliIppAttribute);
     const unsigned long long value_bytes = (unsigned long long)CLI_IPP_VALUES * sizeof(CliIppValue);
-    char *const cell = g_platform_guard->temporary_buf_alloc(
-        group_bytes + attribute_bytes + value_bytes + CLI_IPP_BYTES, g_ipp_owner);
+    char *const cell =
+        g_platform_guard->temporary_buf_alloc(group_bytes + attribute_bytes + value_bytes + CLI_IPP_BYTES, g_ipp_owner);
     if (cell == NULL)
     {
         args->message->full = 1;

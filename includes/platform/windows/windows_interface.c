@@ -4,10 +4,10 @@
 // another machine. The pipe opens for overlapped work. Then a read and a write go on at the same time on one end, and
 // the call waits for each alone. An instance waits from the start. When a process joins an instance, the next
 // instance starts, and the next process finds one ready
-#include "../../messages/messages.h"
-#include "memoria_operor/memoria_operor.h"
-#include "../../system_calls/system_calls.h"
 #include "../../interface/interface_calls.h"
+#include "../../messages/messages.h"
+#include "../../system_calls/system_calls.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -150,10 +150,10 @@ int ipc_listening(const IpcListenerAddressCtx *args)
     {
         const unsigned long long code = error;
         command_line_message_put(&(MessageCfg){.id = "interface.pipe-not-created",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &code,
+                                               .number_count = 1u});
         return 0;
     }
     return 1;
@@ -177,10 +177,10 @@ int ipc_accept(const IpcListenerCtx *args)
         CloseHandle(joined);
         const unsigned long long code = error;
         command_line_message_put(&(MessageCfg){.id = "interface.no-process-joined",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &code,
+                                               .number_count = 1u});
         return 0;
     }
     ULONG id = 0u;
@@ -217,13 +217,13 @@ int ipc_connect(const IpcCtx *args)
         {
             const unsigned long long code = error;
             command_line_message_put(&(MessageCfg){.id = "files.windows-error",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = &args->address_read,
-                                             .count = 1u,
-                                             .number_names = (const char *const[]){"code"},
-                                             .numbers = &code,
-                                             .number_count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = &args->address_read,
+                                                   .count = 1u,
+                                                   .number_names = (const char *const[]){"code"},
+                                                   .numbers = &code,
+                                                   .number_count = 1u});
             return 0;
         }
         (void)WaitNamedPipeW(name, 1000u);

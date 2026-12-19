@@ -10,14 +10,14 @@
 // `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends ends with it.
 //
 // Each program starts confined in its box (box_made), and each child of it runs in the same box
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/lsp.h"
 #include "../text/base64.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "scripts_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // The max programs that run for the plugins at once, and the max words of one program. Then the max bytes of one read
 // of a program's output, which one notification carries
@@ -218,8 +218,8 @@ static int processes_key(const ScriptsProcessesCtx *args, unsigned long long *ke
 // One use of the running program of the host and the key, counted while it is under way. That is the bytes of a write,
 // or its input closed where `kill` is 0, else its group ended. A write can wait on the program, and so the use runs
 // outside the ring. 1 where the program runs and took the use
-static int processes_used(const Lsp *host, unsigned long long key, const unsigned char *bytes,
-                          unsigned long long size, int kill)
+static int processes_used(const Lsp *host, unsigned long long key, const unsigned char *bytes, unsigned long long size,
+                          int kill)
 {
     ScriptsProcessesJob found = {NULL, host, key, 0u, 0};
     job_ring_run(&s_processes_jobs, processes_used_job, &found);
@@ -390,19 +390,19 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
                    .text = command_line_message((args->root == NULL) ? "scripts-processes.no-project-open"
-                                                            : "scripts-processes.no-program-or-key"));
+                                                                     : "scripts-processes.no-program-or-key"));
         return;
     }
     // the program, then each word of the list, then the NULL that ends the words
     const char *words[CLI_SCRIPTS_PROCESS_WORDS + 2u];
     words[0] = program;
     unsigned int count = 1u;
-    unsigned int node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                   .json_read = args->json, .array = listed, .index = 0u);
+    unsigned int node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
+                                   .array = listed, .index = 0u);
     while ((node != JSON_NONE) && (count <= CLI_SCRIPTS_PROCESS_WORDS))
     {
-        words[count] = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                  .json_read = args->json, .node = node, .length_pointer = NULL);
+        words[count] = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                                  .node = node, .length_pointer = NULL);
         if (words[count] == NULL)
         {
             EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
@@ -442,8 +442,8 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     mmgr_line_put(&named, args->id);
     mmgr_line_put(&named, "_");
     mmgr_line_decimal(&named, key, 1u);
-    const int boxed = (mmgr_line_finish(&named) != 0ULL) && (box != NULL) &&
-                      box_made(args->root, program, name, NULL, box, &err_msg);
+    const int boxed =
+        (mmgr_line_finish(&named) != 0ULL) && (box != NULL) && box_made(args->root, program, name, NULL, box, &err_msg);
     const PlatformSetting temporary[3] = {
         {"TMPDIR", boxed ? box->cache : NULL}, {"TMP", boxed ? box->cache : NULL}, {"TEMP", boxed ? box->cache : NULL}};
     const int spawned =

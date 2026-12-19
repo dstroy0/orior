@@ -6,14 +6,14 @@
 // window is open and the terminal can do it, it runs here, else the window opens to run it.
 //
 // A word that names a file of the tree opens in the window
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/machine/reach.h"
 #include "../../../../includes/machine/report.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "at_terminal.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the bytes that the call writes what a command run at the terminal writes and the help in
 #define CLI_RUN_OUT_CAPACITY (64ULL << 20u)
@@ -142,8 +142,8 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
                                          .answer = &cell->answer, .err_msg = &err_msg);
         if (requested == 0)
         {
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                       .text = args->scratch->msg_buf, .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
+            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                       .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
             return;
         }
@@ -158,8 +158,7 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
             {
                 EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx, .text = cell->answer.text);
             }
-            EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome,
-                       .code = cell->answer.done ? 0 : WRONG);
+            EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = cell->answer.done ? 0 : WRONG);
             return;
         }
     }
@@ -174,16 +173,15 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
             return;
         }
         PlatformText out;
-        platform_text_begun(&out, CLI_RUN_OUT_CAPACITY, platform_place_g_command_line_owner,
-                            PLATFORM_TIER_TEMPORARY);
+        platform_text_begun(&out, CLI_RUN_OUT_CAPACITY, platform_place_g_command_line_owner, PLATFORM_TIER_TEMPORARY);
         err_msg.at = 0ULL;
         const int run_result =
             EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = found_text, .command = command,
                        .request = arguments, .count = count, .out = &out.line, .err_msg = &err_msg);
         if (!run_result)
         {
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                       .text = args->scratch->msg_buf, .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
+            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                       .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         }
         if (run_result && mmgr_line_ok(&out.line) && (platform_text_size(&out) > 0ULL))
         {
@@ -196,11 +194,11 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
     }
     char root_text[PATH_MAX_LEN];
     err_msg.at = 0ULL;
-    if ((named != NULL) && !EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named,
-                                       .root = root_text, .err_msg = &err_msg))
+    if ((named != NULL) && !EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
+                                       .err_msg = &err_msg))
     {
-        EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                   .text = args->scratch->msg_buf, .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
+        EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                   .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = NO_CODE);
         return;
     }
@@ -232,9 +230,9 @@ static void run_help(void)
     EMBED_CALL(command_line_out_err_msg_shell_internal.help, CommandLineOutErrMsgShellCtx, .out = &help.line);
     const unsigned long long size = mmgr_line_ok(&help.line) ? platform_text_size(&help) : 0ULL;
     EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = help.cell,
-               .size = (help.cell != NULL) ? EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg,
-                                                        .text = help.cell, .size = size)
-                                           : 0ULL);
+               .size = (help.cell != NULL)
+                           ? EMBED_CALL(text_size_byte.trimmed_end, TextSizeByteCfg, .text = help.cell, .size = size)
+                           : 0ULL);
     platform_text_ended(&help);
 }
 
@@ -279,27 +277,27 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
         }
         if (named_file == 0)
         {
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                       .text = args->scratch->msg_buf, .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
+            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                       .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = NO_CODE);
             return;
         }
         VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "command-line-run.impero-takes-no-imp",
-                                         .out = &line,
-                                         .names = (const char *const[]){"first"},
-                                         .values = (const char *const[]){first},
-                                         .count = 1u});
-        EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                   .text = args->scratch->msg_buf, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+                                               .out = &line,
+                                               .names = (const char *const[]){"first"},
+                                               .values = (const char *const[]){first},
+                                               .count = 1u});
+        EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                   .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
         return;
     }
     if (count < 2u)
     {
         char root_text[PATH_MAX_LEN];
-        const int has_root = EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named,
-                                        .root = root_text, .err_msg = &err_msg);
+        const int has_root = EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
+                                        .err_msg = &err_msg);
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome,
                    .code = EMBED_CALL(command_line_word_internal.menu_lines, CommandLineWordCtx,
                                       .root = has_root ? root_text : NULL, .menu = menu));
@@ -367,17 +365,17 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
                 mmgr_line_put(&line, under[row].command);
             }
             items_release(&(MenusCfg){.items = under});
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                       .text = args->scratch->msg_buf, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                       .size = mmgr_line_ok(&line) ? line.at : 0ULL);
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
             return;
         }
         if (cell->item.setting)
         {
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome,
-                       .code = EMBED_CALL(command_line_words_count_internal.console_setting,
-                                          CommandLineWordsCountCtx, .command = cell->chain, .named = named,
-                                          .words = words + used, .count = count - used, .args_text = cell->item.args));
+                       .code = EMBED_CALL(command_line_words_count_internal.console_setting, CommandLineWordsCountCtx,
+                                          .command = cell->chain, .named = named, .words = words + used,
+                                          .count = count - used, .args_text = cell->item.args));
             return;
         }
         if (console)
@@ -390,8 +388,7 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
         }
         // a command that the window runs gets the words that it needs. Else the call refuses it here and never sends it
         // there
-        if ((count - used) <
-            EMBED_CALL(commands_item.item_words_need, CommandsItemCfg, .item_read = &cell->item))
+        if ((count - used) < EMBED_CALL(commands_item.item_words_need, CommandsItemCfg, .item_read = &cell->item))
         {
             VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
             mmgr_line_put(&line, word_text);
@@ -399,8 +396,8 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
             mmgr_line_put(&line, cell->chain);
             mmgr_line_put(&line, " takes ");
             mmgr_line_put(&line, cell->item.args);
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                       .text = args->scratch->msg_buf, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                       .size = mmgr_line_ok(&line) ? line.at : 0ULL);
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
             return;
         }
@@ -420,19 +417,18 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
                    .capacity = 1u) > 0u)
     {
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome,
-                   .code =
-                       EMBED_CALL(command_line_words_count_menu_internal.menu_job, CommandLineWordsCountMenuCtx,
-                                  .named = named, .menu = menu, .words = words + 1, .count = count - 1u));
+                   .code = EMBED_CALL(command_line_words_count_menu_internal.menu_job, CommandLineWordsCountMenuCtx,
+                                      .named = named, .menu = menu, .words = words + 1, .count = count - 1u));
         return;
     }
     char title[LABEL_MAX_LEN];
     EMBED_CALL(commands_menu_title.menu_title, CommandsMenuTitleCfg, .menu = menu, .title = title);
     VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "command-line-run.no-imp-names-what",
-                                     .out = &line,
-                                     .names = (const char *const[]){"title", "words", "first"},
-                                     .values = (const char *const[]){title, words[1], first},
-                                     .count = 3u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"title", "words", "first"},
+                                           .values = (const char *const[]){title, words[1], first},
+                                           .count = 3u});
     EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
@@ -491,8 +487,8 @@ EMBED_INLINE int run_own(const CommandLineRunCtx *args)
         if (!EMBED_CALL(command_line_out_err_msg_shell_internal.completions, CommandLineOutErrMsgShellCtx,
                         .shell = shell, .out = &script, .err_msg = &err_msg))
         {
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                       .text = args->scratch->msg_buf, .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
+            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                       .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
             return 1;
         }

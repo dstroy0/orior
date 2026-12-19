@@ -253,8 +253,8 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
         EMBED_CALL(document_names.place, DocumentNamesCfg, .key = ask->key, .text = "identifier.parameter");
     const unsigned int local =
         EMBED_CALL(document_names.place, DocumentNamesCfg, .key = ask->key, .text = "identifier.local");
-    const unsigned int head = EMBED_CALL(document_names.place, DocumentNamesCfg, .key = ask->key,
-                                         .text = "identifier.declaration.function");
+    const unsigned int head =
+        EMBED_CALL(document_names.place, DocumentNamesCfg, .key = ask->key, .text = "identifier.declaration.function");
     const unsigned long long low = (ask->line > CLI_PANELS_LOCAL_LINES) ? (ask->line - CLI_PANELS_LOCAL_LINES) : 0ULL;
     unsigned long long end = ask->line + 1ULL;
     unsigned long long found_line = 0ULL;
@@ -269,16 +269,16 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
         {
             number[at] = first + at;
         }
-        if (!EMBED_CALL(document_runs.runs_walk, DocumentRunsCfg, .key = ask->key, .number = number,
-                        .count = count, .mirrored = 0))
+        if (!EMBED_CALL(document_runs.runs_walk, DocumentRunsCfg, .key = ask->key, .number = number, .count = count,
+                        .mirrored = 0))
         {
             break;
         }
         for (unsigned long long at = count; (at > 0ULL) && !ended; at -= 1ULL)
         {
             const unsigned long long line = first + at - 1ULL;
-            const unsigned int runs = EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg,
-                                                 .key = ask->key, .line = line, .mirrored = 0);
+            const unsigned int runs = EMBED_CALL(document_line_run_table.count, DocumentLineRunCfg, .key = ask->key,
+                                                 .line = line, .mirrored = 0);
             unsigned long long units_count = 0ULL;
             (void)EMBED_CALL(document_line.line_units, DocumentLineUnitsCfg, .key = ask->key, .line = line,
                              .count = &units_count);
@@ -296,8 +296,8 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
                 }
                 if ((run + 1u) < runs)
                 {
-                    (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = ask->key,
-                                     .line = line, .mirrored = 0, .run = run + 1u, .column = &bounds[1]);
+                    (void)EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = ask->key, .line = line,
+                                     .mirrored = 0, .run = run + 1u, .column = &bounds[1]);
                 }
                 const unsigned long long from = bounds[0];
                 const unsigned long long to = ((run + 1u) < runs) ? bounds[1] : units_count;
@@ -331,14 +331,14 @@ EMBED_INLINE int panels_hover_local_run(const PanelsCtx *args)
     }
     char line_text[CLI_PANELS_LINE_MAX];
     VerbaLinea read = {line_text, sizeof(line_text), 0ULL};
-    if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = ask->key, .first = found_line,
-                    .last = found_line, .state = NULL, .capacity = 0ULL, .out = &read))
+    if (!EMBED_CALL(document_key.lines_read, DocumentKeyCfg, .key = ask->key, .first = found_line, .last = found_line,
+                    .state = NULL, .capacity = 0ULL, .out = &read))
     {
         return 0;
     }
     const unsigned long long size = read.at;
-    const unsigned long long start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                                .text = line_text, .at = 0ULL, .size = size, .set = " \t");
+    const unsigned long long start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = line_text,
+                                                .at = 0ULL, .size = size, .set = " \t");
     EMBED_CALL(panels_defined, PanelsCtx, .hover_ask = ask, .path = ask->path, .line = found_line, .text = line_text,
                .size = size);
     // the Markdown written into the asker's line, where it gives one; a line it does not hold goes back to as it was
@@ -386,9 +386,9 @@ static void panels_hover_found(const EachFoundCfg *args)
     }
     char id[NAME_MAX_LEN];
     const int same =
-        !found->known || (EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
-                                     .path = args->path, .id_out = id) &&
-                          cellul.eq(&(CatenaFinitaCfg){.src = id, .other = found->wanted, .cap = sizeof(id)}));
+        !found->known ||
+        (EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->path, .id_out = id) &&
+         cellul.eq(&(CatenaFinitaCfg){.src = id, .other = found->wanted, .cap = sizeof(id)}));
     if (!same || (args->name_length >= CLI_PANELS_WORD) ||
         !cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = ask->word_text, .cap = CLI_PANELS_WORD}))
     {
@@ -434,10 +434,10 @@ static void panels_hover_tree_run(void *context)
     const size_t begun = (out != NULL) ? out->at : 0u;
     const SymbolsQueryMaxCfg query = {
         .query = ask->word_text, .max = CLI_PANELS_DECLARATIONS, .each = panels_hover_found, .context = &found};
-    ask->reading =
-        remote ? cli_remote_symbols_declarations(&query)
-               : EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = query.query,
-                            .max = query.max, .each = query.each, .context = query.context);
+    ask->reading = remote
+                       ? cli_remote_symbols_declarations(&query)
+                       : EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = query.query,
+                                    .max = query.max, .each = query.each, .context = query.context);
     const unsigned int parts = found.parts;
     if (out == NULL)
     {
@@ -698,8 +698,8 @@ EMBED_INLINE unsigned int panels_item_score(const PanelsCtx *args)
     }
     char first[2] = {args->prefix_lowered[0], '\0'};
     const unsigned long long last = item->label_length - want + 1ULL;
-    for (unsigned long long start = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                               .text = lowered, .at = 0ULL, .size = last, .set = first);
+    for (unsigned long long start = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = lowered,
+                                               .at = 0ULL, .size = last, .set = first);
          start < last; start = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = lowered,
                                           .at = start + 1ULL, .size = last, .set = first))
     {
@@ -863,8 +863,8 @@ EMBED_INLINE unsigned long long panels_placeholder_write(const PanelsCtx *args)
     unsigned long long depth = 1ULL;
     while ((each < length) && (depth > 0ULL))
     {
-        const unsigned long long inner = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                    .text = text, .at = each, .size = length, .set = "\\$}");
+        const unsigned long long inner = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                    .at = each, .size = length, .set = "\\$}");
         mmgr_line_put_n(out, text + each, inner - each);
         each = inner;
         if (each >= length)
@@ -879,8 +879,8 @@ EMBED_INLINE unsigned long long panels_placeholder_write(const PanelsCtx *args)
         else if ((text[each] == '$') && ((each + 1ULL) < length) && (text[each + 1ULL] == '{'))
         {
             depth += 1ULL;
-            each = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text,
-                              .at = each + 2ULL, .size = length, .classes = TEXT_DIGITS, .set = "");
+            each = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = each + 2ULL,
+                              .size = length, .classes = TEXT_DIGITS, .set = "");
             each += ((each < length) && (text[each] == ':')) ? 1ULL : 0ULL;
         }
         else if (text[each] == '}')
@@ -911,8 +911,8 @@ EMBED_INLINE unsigned long long panels_stop_write(const PanelsCtx *args)
                           .size = length, .classes = TEXT_DIGITS, .set = "");
     }
     each += (each < length) ? 1ULL : 0ULL;
-    each = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = each,
-                      .size = length, .classes = TEXT_DIGITS, .set = "");
+    each = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = each, .size = length,
+                      .classes = TEXT_DIGITS, .set = "");
     if ((each < length) && (text[each] == ':'))
     {
         return EMBED_CALL(panels_placeholder_write, PanelsCtx, .text = text, .length = length, .out = args->out,
@@ -921,13 +921,13 @@ EMBED_INLINE unsigned long long panels_stop_write(const PanelsCtx *args)
     if ((each < length) && (text[each] == '|'))
     {
         each += 1ULL;
-        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                   .text = text, .at = each, .size = length, .set = ",|");
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                   .at = each, .size = length, .set = ",|");
         mmgr_line_put_n(args->out, text + each, stop - each);
         each = stop;
     }
-    each = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = each,
-                      .size = length, .set = "}");
+    each = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = each, .size = length,
+                      .set = "}");
     return each + ((each < length) ? 1ULL : 0ULL);
 }
 
@@ -943,8 +943,8 @@ void panels_snippet_write(const PanelsCtx *args)
     unsigned long long each = 0ULL;
     while (each < length)
     {
-        const unsigned long long plain = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                    .text = text, .at = each, .size = length, .set = "\\$");
+        const unsigned long long plain = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                    .at = each, .size = length, .set = "\\$");
         mmgr_line_put_n(out, text + each, plain - each);
         each = plain;
         if ((each < length) && (text[each] == '\\'))

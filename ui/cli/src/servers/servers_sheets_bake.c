@@ -8,13 +8,13 @@
 // movable cell. The store then takes the cells whole (servers_sheets.c)
 #include "servers_sheets_internal.h"
 
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/reddo/reddo2d/answer.h"
+#include "../../../../includes/servers/servers_internal.h"
 #include "../builds/builds.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../../../includes/servers/servers_internal.h"
 
 // The work of a bake, in one cell of the temporary tier. It holds the sheet as reddo2d makes it, and the sheet as the
 // store takes it. A page that finds no cell marks the bake as lost
@@ -180,10 +180,9 @@ static const char *bake_relative(const char *root, const char *path)
         return path;
     }
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = root, .cap = PATH_MAX_LEN);
-    const int inside =
-        (length != 0u) &&
-        EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .other = root) &&
-        ((path[length] == '/') || (path[length] == '\\'));
+    const int inside = (length != 0u) &&
+                       EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = path, .cap = PATH_MAX_LEN, .other = root) &&
+                       ((path[length] == '/') || (path[length] == '\\'));
     return inside ? path + length + 1u : path;
 }
 

@@ -129,9 +129,9 @@ void cli_vim_chosen_run(const CliVimCtx *args)
         }
         Position back = object.start;
         const Position head = EMBED_CALL(cli_vim_motions_internal.backward, CliVimCtx, .key = args->key,
-                                            .place = object.end, .place_out = &back)
-                                     ? back
-                                     : object.start;
+                                         .place = object.end, .place_out = &back)
+                                  ? back
+                                  : object.start;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = g_cli_vim_state.view,
             .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, visual_anchor),

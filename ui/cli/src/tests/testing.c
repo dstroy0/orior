@@ -4,8 +4,8 @@
 // gives pytest, read as pytest reads them. A setting's values split at spaces and commas, with a TOML list's brackets
 // and quotes taken off. A setting carries on to the lines indented under it. Last, a name matched to a rule
 #include "testing.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 
 void cli_test_write(const CliTestingCfg *args)
@@ -102,8 +102,8 @@ EMBED_INLINE void testing_values_get(const TestingCtx *args)
     args->rule->count = 0u;
     unsigned long long start = 0ULL;
     unsigned long long end = size;
-    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->raw, .at = start,
-                       .size = end, .set = "[");
+    start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->raw, .at = start, .size = end,
+                       .set = "[");
     end = (start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->raw + start,
                               .at = end - start, .set = "]"));
     for (unsigned long long at = start; at <= end; at += 1u)
@@ -114,8 +114,8 @@ EMBED_INLINE void testing_values_get(const TestingCtx *args)
         }
         unsigned long long from = start;
         unsigned long long to = at;
-        from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->raw, .at = from,
-                          .size = to, .set = TEXT_WHITE "\"'");
+        from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->raw, .at = from, .size = to,
+                          .set = TEXT_WHITE "\"'");
         to = from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->raw + from,
                                .at = to - from, .set = TEXT_WHITE "\"'");
         if (to > from)
@@ -338,8 +338,8 @@ int cli_test_glob(const CliTestingSizeCfg *args)
             return 0;
         }
     }
-    matched = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->pattern,
-                         .at = matched, .size = length, .set = "*");
+    matched = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->pattern, .at = matched,
+                         .size = length, .set = "*");
     return matched == length;
 }
 
@@ -350,9 +350,8 @@ int cli_test_by_name(const CliTestingRulesRuleSizeCfg *args)
         const char *const value = EMBED_CALL(cli_testing_rules_rule.test_rule_value, CliTestingRulesRuleCfg,
                                              .rules_read = args->rules_read, .rule = args->rule, .at = at);
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES});
-        const int globbed =
-            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '*'}) != NULL) ||
-            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '?'}) != NULL);
+        const int globbed = (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '*'}) != NULL) ||
+                            (cellul.chr(&(CatenaFinitaCfg){.src = value, .cap = POOL_BYTES, .byte = '?'}) != NULL);
         if (globbed ? EMBED_CALL(cli_testing_size.test_glob, CliTestingSizeCfg, .pattern = value, .name = args->name,
                                  .size = args->size)
                     : ((length <= args->size) &&

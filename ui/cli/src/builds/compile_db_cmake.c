@@ -5,9 +5,9 @@
 // alone. Each reply file stays mapped, and the call walks it by key in one pass. The call makes the entries straight
 // into the gathered tree
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/text.h"
 #include "compile_db_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -110,11 +110,10 @@ EMBED_INLINE unsigned int cli_slashed_init(const CompileDbCmakeCtx *args)
 EMBED_INLINE void cli_fragment_flags(const CompileDbCmakeCtx *args)
 {
     unsigned long long at = args->at;
-    const unsigned long long span =
-        EMBED_CALL(reply_at.string_span, ReplyAtCfg, .reply = args->target, .at = at);
+    const unsigned long long span = EMBED_CALL(reply_at.string_span, ReplyAtCfg, .reply = args->target, .at = at);
     char *const text = g_platform_guard->temporary_buf_alloc(span + 1ULL, g_build_owner);
-    if ((text == NULL) || !EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target, .at = at,
-                                      .out = text, .capacity = span + 1ULL))
+    if ((text == NULL) || !EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target, .at = at, .out = text,
+                                      .capacity = span + 1ULL))
     {
         g_platform_guard->buf_release(text, g_build_owner);
         return;
@@ -142,14 +141,13 @@ EMBED_INLINE void cli_group_flags(const CompileDbCmakeCtx *args)
     }
     const unsigned long long includes = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
                                                    .object = args->group, .key = "includes");
-    for (unsigned long long at =
-             EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = args->target, .array = includes);
+    for (unsigned long long at = EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = args->target, .array = includes);
          at != REPLY_NONE; at = EMBED_CALL(executables_reply.next, ReplyCfg, .reply = args->target, .item = at))
     {
         char path[PATH_MAX_LEN];
         const int system = EMBED_CALL(reply_at.reply_true, ReplyAtCfg, .reply = args->target,
-                                      .at = EMBED_CALL(reply_object.member, ReplyObjectCfg,
-                                                       .reply = args->target, .object = at, .key = "isSystem"));
+                                      .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
+                                                       .object = at, .key = "isSystem"));
         if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = at,
                                         .key = "path"),
@@ -160,10 +158,9 @@ EMBED_INLINE void cli_group_flags(const CompileDbCmakeCtx *args)
                        .lead = args->msvc ? "/I" : include_lead, .text = path);
         }
     }
-    const unsigned long long defines = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
-                                                  .object = args->group, .key = "defines");
-    for (unsigned long long at =
-             EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = args->target, .array = defines);
+    const unsigned long long defines =
+        EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = args->group, .key = "defines");
+    for (unsigned long long at = EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = args->target, .array = defines);
          at != REPLY_NONE; at = EMBED_CALL(executables_reply.next, ReplyCfg, .reply = args->target, .item = at))
     {
         char define[PATH_MAX_LEN];
@@ -178,11 +175,10 @@ EMBED_INLINE void cli_group_flags(const CompileDbCmakeCtx *args)
     }
     char sysroot[PATH_MAX_LEN];
     if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
-                   .at =
-                       EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
-                                  .object = EMBED_CALL(reply_object.member, ReplyObjectCfg,
-                                                       .reply = args->target, .object = args->group, .key = "sysroot"),
-                                  .key = "path"),
+                   .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
+                                    .object = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
+                                                         .object = args->group, .key = "sysroot"),
+                                    .key = "path"),
                    .out = sysroot, .capacity = sizeof(sysroot)))
     {
         EMBED_CALL(cli_flag_init, CompileDbCmakeCtx, .gather = args->gather, .lead = "--sysroot=", .text = sysroot);
@@ -216,28 +212,27 @@ EMBED_INLINE void cli_toolchains_read(const CompileDbCmakeCtx *args)
     const unsigned long long chains =
         EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file,
                    .object = EMBED_CALL(executables_reply.root, ReplyCfg, .reply = &chains_file), .key = "toolchains");
-    for (unsigned long long at =
-             EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &chains_file, .array = chains);
+    for (unsigned long long at = EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &chains_file, .array = chains);
          (args->gather->compilers < CLI_GATHER_LANGUAGES) && (at != REPLY_NONE);
          at = EMBED_CALL(executables_reply.next, ReplyCfg, .reply = &chains_file, .item = at))
     {
         CliCompilerOf one;
-        const unsigned long long compiler = EMBED_CALL(reply_object.member, ReplyObjectCfg,
-                                                       .reply = &chains_file, .object = at, .key = "compiler");
+        const unsigned long long compiler =
+            EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file, .object = at, .key = "compiler");
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &chains_file,
-                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file,
-                                         .object = at, .key = "language"),
+                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file, .object = at,
+                                         .key = "language"),
                         .out = one.language, .capacity = sizeof(one.language)) ||
             !EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &chains_file,
-                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file,
-                                         .object = compiler, .key = "path"),
+                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file, .object = compiler,
+                                         .key = "path"),
                         .out = one.path, .capacity = sizeof(one.path)))
         {
             continue;
         }
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &chains_file,
-                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file,
-                                         .object = compiler, .key = "id"),
+                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &chains_file, .object = compiler,
+                                         .key = "id"),
                         .out = one.id, .capacity = sizeof(one.id)))
         {
             one.id[0] = '\0';
@@ -257,10 +252,9 @@ EMBED_INLINE void cli_entry_init(const CompileDbCmakeCtx *args)
     char file[PATH_MAX_LEN];
     if (EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = args->path) != 0ULL)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = file,
-                          .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = file,
+                                .src = args->path,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
     }
     else
     {
@@ -280,25 +274,22 @@ EMBED_INLINE void cli_entry_init(const CompileDbCmakeCtx *args)
                                        .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES})));
     }
     EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = arguments,
-               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                   .json = json, .text = args->msvc ? "/c" : "-c", .length = 2ULL));
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = json,
+                                   .text = args->msvc ? "/c" : "-c", .length = 2ULL));
     EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = arguments,
                .value = EMBED_CALL(cli_slashed_init, CompileDbCmakeCtx, .gather = args->gather, .text = file));
     const unsigned int entry =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry,
                .name = "directory",
-               .value =
-                   EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                              .json = json, .text = args->build,
-                              .length = cellul.len(&(CatenaFinitaCfg){.src = args->build, .cap = POOL_BYTES})));
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry,
-               .name = "file",
+               .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg, .json = json,
+                                   .text = args->build,
+                                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->build, .cap = POOL_BYTES})));
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry, .name = "file",
                .value = EMBED_CALL(cli_slashed_init, CompileDbCmakeCtx, .gather = args->gather, .text = file));
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = entry,
                .name = "arguments", .value = arguments);
-    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = args->entries,
-               .value = entry);
+    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = args->entries, .value = entry);
 }
 
 // the entries of a target's C and C++ compile groups, one for each source, appended to `entries`. The group's source
@@ -308,8 +299,8 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
     const unsigned long long root = EMBED_CALL(executables_reply.root, ReplyCfg, .reply = args->target);
     const unsigned long long sources =
         EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = root, .key = "sources");
-    const unsigned long long groups = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
-                                                 .object = root, .key = "compileGroups");
+    const unsigned long long groups =
+        EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = root, .key = "compileGroups");
     for (unsigned long long group =
              EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = args->target, .array = groups);
          group != REPLY_NONE;
@@ -317,8 +308,8 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
     {
         char language[NAME_MAX_LEN];
         if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
-                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
-                                         .object = group, .key = "language"),
+                        .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = group,
+                                         .key = "language"),
                         .out = language, .capacity = sizeof(language)) ||
             ((!cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "C", .cap = POOL_BYTES})) &&
              (!cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "CXX", .cap = POOL_BYTES}))))
@@ -338,8 +329,8 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
                    .msvc = msvc);
         unsigned long long index =
             EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = args->target,
-                       .array = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
-                                           .object = group, .key = "sourceIndexes"));
+                       .array = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = group,
+                                           .key = "sourceIndexes"));
         unsigned long long place = 0ULL;
         for (unsigned long long item =
                  EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = args->target, .array = sources);
@@ -351,8 +342,8 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
             {
                 index = EMBED_CALL(executables_reply.next, ReplyCfg, .reply = args->target, .item = index);
             }
-            const int listed = (index != REPLY_NONE) && (EMBED_CALL(reply_at.whole, ReplyAtCfg,
-                                                                        .reply = args->target, .at = index) == place);
+            const int listed = (index != REPLY_NONE) &&
+                               (EMBED_CALL(reply_at.whole, ReplyAtCfg, .reply = args->target, .at = index) == place);
             place += 1ULL;
             if (!listed)
             {
@@ -360,8 +351,8 @@ EMBED_INLINE void cli_target_entries(const CompileDbCmakeCtx *args)
             }
             char path[PATH_MAX_LEN];
             if (EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->target,
-                           .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target,
-                                            .object = item, .key = "path"),
+                           .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->target, .object = item,
+                                            .key = "path"),
                            .out = path, .capacity = sizeof(path)))
             {
                 EMBED_CALL(cli_entry_init, CompileDbCmakeCtx, .gather = args->gather, .source = args->source,
@@ -387,8 +378,8 @@ EMBED_INLINE unsigned long long cli_configuration_get(const CompileDbCmakeCtx *a
     {
         char name[NAME_MAX_LEN];
         int same = EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = args->model,
-                              .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->model,
-                                               .object = at, .key = "name"),
+                              .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = args->model, .object = at,
+                                               .key = "name"),
                               .out = name, .capacity = sizeof(name)) &&
                    (cellul.len(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES}) ==
                     cellul.len(&(CatenaFinitaCfg){.src = named, .cap = POOL_BYTES}));
@@ -405,8 +396,7 @@ unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args)
 {
     char folder[PATH_MAX_LEN];
     Reply reply = {NULL, 0ULL};
-    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->index_read,
-                    .out = folder) ||
+    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->index_read, .out = folder) ||
         !EMBED_CALL(reply_path.read, ReplyPathCfg, .path = args->index_read, .reply_out = &reply))
     {
         return JSON_NONE;
@@ -435,16 +425,15 @@ unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args)
         EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model,
                    .object = EMBED_CALL(executables_reply.root, ReplyCfg, .reply = &model), .key = "configurations");
     char build[PATH_MAX_LEN];
-    if (!EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &model,
-                    .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = paths,
-                                     .key = "source"),
-                    .out = args->source, .capacity = PATH_MAX_LEN) ||
-        !EMBED_CALL(reply_at_out.string, ReplyAtOutCfg, .reply = &model,
-                    .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = paths,
-                                     .key = "build"),
-                    .out = build, .capacity = sizeof(build)) ||
-        (EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &model, .array = configurations) ==
-         REPLY_NONE))
+    if (!EMBED_CALL(
+            reply_at_out.string, ReplyAtOutCfg, .reply = &model,
+            .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = paths, .key = "source"),
+            .out = args->source, .capacity = PATH_MAX_LEN) ||
+        !EMBED_CALL(
+            reply_at_out.string, ReplyAtOutCfg, .reply = &model,
+            .at = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = paths, .key = "build"),
+            .out = build, .capacity = sizeof(build)) ||
+        (EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &model, .array = configurations) == REPLY_NONE))
     {
         EMBED_CALL(reply_path.let_go, ReplyPathCfg, .reply_out = &model);
         return JSON_NONE;
@@ -452,10 +441,10 @@ unsigned int cli_compile_cmake_entries(const CliCompileDbIndexCtx *args)
     const unsigned long long configuration =
         EMBED_CALL(cli_configuration_get, CompileDbCmakeCtx, .gather = args->gather, .model = &model,
                    .configurations = configurations, .build = build);
-    const unsigned int entries = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg,
-                                            .json = &args->gather->json, .type = CFG_JSON_ARRAY);
-    const unsigned long long targets = EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model,
-                                                  .object = configuration, .key = "targets");
+    const unsigned int entries =
+        EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = &args->gather->json, .type = CFG_JSON_ARRAY);
+    const unsigned long long targets =
+        EMBED_CALL(reply_object.member, ReplyObjectCfg, .reply = &model, .object = configuration, .key = "targets");
     for (unsigned long long at = EMBED_CALL(reply_array.first, ReplyArrayCfg, .reply = &model, .array = targets);
          at != REPLY_NONE; at = EMBED_CALL(executables_reply.next, ReplyCfg, .reply = &model, .item = at))
     {

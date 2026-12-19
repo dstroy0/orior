@@ -802,8 +802,8 @@ unsigned int document_line_runs(const DocumentLineRunCfg *args)
         EMBED_CALL(branch_runs_place, DocumentBranchCtx, .one_read = one,
                    .line = EMBED_CALL(branch_line_asked, DocumentBranchCtx, .one_read = one, .first_u64 = args->line));
     return (place == DOC_NO_RUNS) ? 0u
-                                      : EMBED_CALL(branch_record_runs, DocumentBranchCtx, .one_read = one,
-                                                   .place = place, .columns = args->mirrored ? one->columns : 0ULL);
+                                  : EMBED_CALL(branch_record_runs, DocumentBranchCtx, .one_read = one, .place = place,
+                                               .columns = args->mirrored ? one->columns : 0ULL);
 }
 
 int document_line_run(const DocumentLineRunCfg *args)
@@ -931,11 +931,8 @@ static const CarcerMovableEntry *map_alloc_locked(const DocumentMapCfg *args)
     }
     const unsigned int count = to - from;
     // the map's lines for a view's frames go into the cell the view keeps, where it holds them
-    const CarcerMovableEntry *const map =
-        document_map_cell(&(DocumentMapCfg){.owner = args->owner,
-                                                   .map = args->map,
-                                                   .capacity = args->capacity,
-                                                   .bytes = DOCUMENT_MAP_BAR_AT(count, max)});
+    const CarcerMovableEntry *const map = document_map_cell(&(DocumentMapCfg){
+        .owner = args->owner, .map = args->map, .capacity = args->capacity, .bytes = DOCUMENT_MAP_BAR_AT(count, max)});
     if (map != NULL)
     {
         unsigned int bars = 0u;
@@ -1204,9 +1201,8 @@ static CliDocumentWords *words_alloc_locked(const DocumentWordsCfg *args)
     // the order of the words and the room its sort writes, the words' count of places each, one at the fewest
     const unsigned long long places = (max != 0ULL) ? max : 1ULL;
     BranchWordPlace *const order =
-        (words != NULL)
-            ? g_platform_guard->temporary_buf_alloc(2ULL * places * sizeof(BranchWordPlace), g_editor_owner)
-            : NULL;
+        (words != NULL) ? g_platform_guard->temporary_buf_alloc(2ULL * places * sizeof(BranchWordPlace), g_editor_owner)
+                        : NULL;
     if (words != NULL)
     {
         words->count = 0u;
@@ -1371,10 +1367,10 @@ static int file_put_locked(const DocumentOutCfg *args)
     if ((one == NULL) || one->paged)
     {
         command_line_message_put(&(MessageCfg){.id = "document-branch-reads.no-text-read-whole",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     const CliStoredLines *const lines = &one->lines;
@@ -1458,8 +1454,7 @@ EMBED_INLINE void branch_lines_stored(const DocumentBranchCtx *args)
 EMBED_INLINE void branch_lines_paged(const DocumentBranchCtx *args)
 {
     const unsigned long long required = (unsigned long long)(args->to + 1u - args->from);
-    const char **const starts =
-        g_platform_guard->temporary_buf_alloc(required * sizeof(const char *), g_editor_owner);
+    const char **const starts = g_platform_guard->temporary_buf_alloc(required * sizeof(const char *), g_editor_owner);
     unsigned long long count = 0ULL;
     char *const reserved = (starts != NULL) ? EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = args->text,
                                                          .from = args->from, .to = args->to + 1u, .line = starts,
@@ -1553,12 +1548,12 @@ int document_lines_each(const DocumentKeyCfg *args)
 {
     unsigned long long size = 0ULL;
     const DocumentKeyCfg alloc = {.key = args->key,
-                                     .first = args->first,
-                                     .last = args->last,
-                                     .size_pointer = &size,
-                                     .state = args->state,
-                                     .capacity = args->capacity,
-                                     .owner = g_editor_owner};
+                                  .first = args->first,
+                                  .last = args->last,
+                                  .size_pointer = &size,
+                                  .state = args->state,
+                                  .capacity = args->capacity,
+                                  .owner = g_editor_owner};
     CliDocumentCall call = {&alloc, 0LL, 0ULL, NULL};
     cli_document_run(lines_alloc_owned, &call);
     // Explicit cast drops the qualifier of the lines, which this call gives back

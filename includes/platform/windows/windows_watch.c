@@ -3,12 +3,12 @@
 // windows_watch.c: the changes of the tree as Windows reports them through ReadDirectoryChangesW over the whole tree. A
 // thread of the watch waits on the answer of the system and on its stop together
 #include "../../callback_cfg/callback_cfg.h"
-#include "../../system_calls/system_calls.h"
 #include "../../job_ring/job_ring.h"
-#include "../../text/text.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
+#include "../../text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -19,7 +19,7 @@
 // Last, the changes that the watch asks for
 #define WATCH_BUFFER (16u * 1024u)
 #define WATCH_NAME_AT 12u
-#define WATCH_FILTER                                                                                               \
+#define WATCH_FILTER                                                                                                   \
     (FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE |                            \
      FILE_NOTIFY_CHANGE_LAST_WRITE)
 
@@ -93,9 +93,8 @@ EMBED_INLINE void records_emit(const WindowsWatchCtx *args)
         }
         char path[PATH_MAX_LEN * 3u];
         // the name lies within what the system wrote, on a two-byte boundary, half its bytes in units
-        const int made =
-            WideCharToMultiByte(CP_UTF8, 0u, (const wchar_t *)(const void *)(bytes + at + WATCH_NAME_AT),
-                                (int)(length / 2u), path, (int)sizeof(path) - 1, NULL, NULL);
+        const int made = WideCharToMultiByte(CP_UTF8, 0u, (const wchar_t *)(const void *)(bytes + at + WATCH_NAME_AT),
+                                             (int)(length / 2u), path, (int)sizeof(path) - 1, NULL, NULL);
         path[(made > 0) ? made : 0] = '\0';
         EMBED_CALL(text_size_from.swap, TextSizeFromCfg, .text_out = path,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = POOL_BYTES}), .from = '\\', .to = '/');
@@ -154,8 +153,7 @@ static void watch_read(void *context)
         }
         if (written == 0u)
         {
-            EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = "",
-                       .type = CHANGE_LOST);
+            EMBED_CALL(s_watch.emit, EachPathTypeCfg, .context = s_watch.context, .path = "", .type = CHANGE_LOST);
         }
         else
         {

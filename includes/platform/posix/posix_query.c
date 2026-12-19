@@ -4,8 +4,8 @@
 // time, make a path full, and use the terminal. They also give the engine's library of a link
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../system_calls/query_calls.h"
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
 #include "../../text/text.h"

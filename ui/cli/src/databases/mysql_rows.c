@@ -3,8 +3,8 @@
 // mysql_rows.c: a MySQL statement sent by COM_QUERY, and how it began, read from its first packet. Also its rows read a
 // packet at a time, and a binary value written as MySQL writes a binary literal. Then the results after a procedure's
 // first, read past. Last, a running statement stopped by KILL QUERY on a connection of its own
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "mysql_internal.h"
 
@@ -70,19 +70,19 @@ EMBED_INLINE void rows_ok(const MysqlRowsCtx *args)
     const char *const one = (inserted > 0ULL) ? "mysql-rows.row-affected-inserted" : "mysql-rows.row-affected";
     const char *const many = (inserted > 0ULL) ? "mysql-rows.rows-affected-inserted" : "mysql-rows.rows-affected";
     command_line_message_put(&(MessageCfg){.id = (affected == 1ULL) ? one : many,
-                                     .out = &out,
-                                     .number_names = (const char *const[]){"affected", "inserted"},
-                                     .numbers = (const unsigned long long[]){affected, inserted},
-                                     .number_count = 2u});
+                                           .out = &out,
+                                           .number_names = (const char *const[]){"affected", "inserted"},
+                                           .numbers = (const unsigned long long[]){affected, inserted},
+                                           .number_count = 2u});
     unsigned long long start = at + 4u;
     unsigned long long end = size;
-    while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[start]}) != NULL))
+    while ((start < end) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[start]}) != NULL))
     {
         start += 1u;
     }
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[end - 1u]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = " \t\n\r\f\v", .cap = POOL_BYTES, .byte = payload[end - 1u]}) != NULL))
     {
         end -= 1u;
     }
@@ -142,8 +142,8 @@ EMBED_INLINE int rows_columns(const MysqlRowsCtx *args)
                        .size = size, .at = &at, .start = &start, .length_pointer = &length);
         CliDbColumn *const column = &mysql->head.columns[mysql->head.column_count];
         VerbaLinea name = {column->name, sizeof(column->name), 0ULL};
-        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name,
-                   .text_bytes = definition + start, .length = named ? length : 0ULL);
+        EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = &name, .text_bytes = definition + start,
+                   .length = named ? length : 0ULL);
         mmgr_line_finish(&name);
         unsigned long long fixed = 0ULL;
         (void)EMBED_CALL(cli_mysql_size_bytes_internal.lenenc_bytes, CliMysqlSizeBytesCtx, .bytes = definition,
@@ -266,8 +266,8 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
         // the first packet carries the command's byte before the statement
         const unsigned long long from = (at == 0ULL) ? 0ULL : at - 1ULL;
         const unsigned long long piece = (at == 0ULL) ? last - 1ULL : last;
-        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
-                          .bytes = head, .size = (at == 0ULL) ? 5ULL : 4ULL) &&
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
+                          .size = (at == 0ULL) ? 5ULL : 4ULL) &&
                EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
                           .bytes = args->sql + from, .size = piece);
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
@@ -276,8 +276,8 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
     if (sent && (last == 0xffffffULL))
     {
         const unsigned char head[4] = {0u, 0u, 0u, args->mysql->sequence};
-        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket,
-                          .bytes = head, .size = sizeof(head));
+        sent = EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = &args->mysql->socket, .bytes = head,
+                          .size = sizeof(head));
         args->mysql->sequence = (unsigned char)(args->mysql->sequence + 1u);
     }
     if (!sent)

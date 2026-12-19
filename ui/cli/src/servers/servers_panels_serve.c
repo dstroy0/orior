@@ -224,14 +224,12 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
     for (unsigned int at = 0u; room && (at < from_server); at += 1u)
     {
         const ServerItem *const one = &args->server->item[at];
-        const unsigned long long label_length =
-            cellul.len(&(CatenaFinitaCfg){.src = one->label, .cap = POOL_BYTES});
+        const unsigned long long label_length = cellul.len(&(CatenaFinitaCfg){.src = one->label, .cap = POOL_BYTES});
         if (label_length == 0ULL)
         {
             continue;
         }
-        const unsigned long long insert_length =
-            cellul.len(&(CatenaFinitaCfg){.src = one->insert, .cap = POOL_BYTES});
+        const unsigned long long insert_length = cellul.len(&(CatenaFinitaCfg){.src = one->insert, .cap = POOL_BYTES});
         const char *const insert = (insert_length != 0ULL) ? one->insert : one->label;
         const unsigned long long inserted = (insert_length != 0ULL) ? insert_length : label_length;
         // a snippet flattened to what it inserts, in a buffer of the insert's max; one past it inserts its label
@@ -257,16 +255,14 @@ EMBED_INLINE void panels_completion_positioned(const PanelsCtx *args)
     put.run_count = 0u;
     panels_seen_fill(&put);
     char path[PATH_MAX_LEN];
-    if ((args->key != NULL) &&
-        EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) &&
+    if ((args->key != NULL) && EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) &&
         (path[0] != '\0'))
     {
         // in the remote mode the names come from the far imp's tree
         const SymbolsPathEachCfg names = {.path = path, .each = panels_word_put, .context = &put};
-        (void)(command_line_remote()
-                   ? cli_remote_symbols_names(&names)
-                   : EMBED_CALL(symbols_path_each.names_each, SymbolsPathEachCfg, .path = names.path,
-                                .each = names.each, .context = names.context));
+        (void)(command_line_remote() ? cli_remote_symbols_names(&names)
+                                     : EMBED_CALL(symbols_path_each.names_each, SymbolsPathEachCfg, .path = names.path,
+                                                  .each = names.each, .context = names.context));
     }
     if (args->key != NULL)
     {
@@ -512,8 +508,7 @@ EMBED_INLINE void panels_completion_accept(const PanelsCtx *args)
         ((g_cli_servers_panels.cursor.line == head.line) && (g_cli_servers_panels.cursor.col >= head.from))
             ? (g_cli_servers_panels.cursor.col - head.from)
             : head.prefix_length;
-    const ViewInput accepted = {
-        .type = VIEW_COMPLETE, .text = insert, .length = item.insert_length, .column = back};
+    const ViewInput accepted = {.type = VIEW_COMPLETE, .text = insert, .length = item.insert_length, .column = back};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &accepted, .err_msg = &err_msg);
@@ -586,8 +581,7 @@ EMBED_INLINE int panels_completion_key(const PanelsCtx *args)
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "PageDown", .cap = 64ULL}))
     {
-        head.chosen =
-            ((head.chosen + COMPLETION_ROWS) < count) ? (head.chosen + COMPLETION_ROWS) : (count - 1u);
+        head.chosen = ((head.chosen + COMPLETION_ROWS) < count) ? (head.chosen + COMPLETION_ROWS) : (count - 1u);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Enter", .cap = 64ULL}) ||
              cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Tab", .cap = 64ULL}))
@@ -678,13 +672,13 @@ static void panels_signature_lines_read(const EachTextLengthCfg *args)
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
     // in the remote mode the far imp reads the signature off the same lines, from its own tree
     const SymbolsPathTextSizeOutCfg read = {.path = ask->path,
-                                               .text = args->text,
-                                               .size = args->length,
-                                               .state = (lines->state[0] != '\0') ? lines->state : "root",
-                                               .line = (unsigned int)lines->line,
-                                               .col = (unsigned int)ask->cursor.col,
-                                               .err_msg = &ignored,
-                                               .store = &g_cli_servers_panels.signature};
+                                            .text = args->text,
+                                            .size = args->length,
+                                            .state = (lines->state[0] != '\0') ? lines->state : "root",
+                                            .line = (unsigned int)lines->line,
+                                            .col = (unsigned int)ask->cursor.col,
+                                            .err_msg = &ignored,
+                                            .store = &g_cli_servers_panels.signature};
     ask->found = command_line_remote()
                      ? cli_remote_symbols_signature(&read)
                      : EMBED_CALL(symbols_path_text_size_out.signature_read, SymbolsPathTextSizeOutCfg,
@@ -788,8 +782,8 @@ static void panels_serve_text(const EachTextLengthCfg *args)
                          .served = &served, .err_msg = &ignored);
         return;
     }
-    (void)EMBED_CALL(servers_root.change, ServersRootCfg, .path = job->full, .text = args->text,
-                     .size = args->length, .err_msg = &ignored);
+    (void)EMBED_CALL(servers_root.change, ServersRootCfg, .path = job->full, .text = args->text, .size = args->length,
+                     .err_msg = &ignored);
 }
 
 // One serve job on a thread of the servers, lined up by the view thread, which goes on at once. For an open or a
@@ -804,9 +798,9 @@ static void panels_serve_job(const ServersJobCfg *args)
     {
         char output_text[16];
         VerbaLinea output = {output_text, sizeof(output_text), 0ULL};
-        (void)EMBED_CALL(servers_path_out_err_msg.view, ServersPathOutErrMsgCfg, .path = job->full,
-                         .first = job->first, .last = job->last, .opener = job->opener, .openers = job->openers,
-                         .out = &output, .err_msg = &ignored);
+        (void)EMBED_CALL(servers_path_out_err_msg.view, ServersPathOutErrMsgCfg, .path = job->full, .first = job->first,
+                         .last = job->last, .opener = job->opener, .openers = job->openers, .out = &output,
+                         .err_msg = &ignored);
         return;
     }
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = job->key, .each = panels_serve_text,
@@ -827,14 +821,13 @@ static void panels_open_send(const PanelsCtx *args)
 {
     char path[PATH_MAX_LEN];
     if ((g_cli_servers_panels.root == NULL) ||
-        !EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) ||
-        (path[0] == '\0'))
+        !EMBED_CALL(view_path_type.path, ViewPathTypeCfg, .key = args->key, .path_out = path) || (path[0] == '\0'))
     {
         return;
     }
     PanelsServeJob job = {.does = PANELS_SERVE_OPEN};
-    const int known = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                                 .id_out = job.language);
+    const int known =
+        EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = job.language);
     if (!known)
     {
         return;
@@ -1122,9 +1115,9 @@ int servers_panels_hover(const ServersPanelsCfg *args)
     {
         return 0;
     }
-    *args->hover_out = (HoverPanel){g_cli_servers_panels.hover_text, g_cli_servers_panels.hover_length,
-                                       g_cli_servers_panels.hover_line, g_cli_servers_panels.hover_from,
-                                       g_cli_servers_panels.hover_to};
+    *args->hover_out =
+        (HoverPanel){g_cli_servers_panels.hover_text, g_cli_servers_panels.hover_length,
+                     g_cli_servers_panels.hover_line, g_cli_servers_panels.hover_from, g_cli_servers_panels.hover_to};
     return 1;
 }
 
@@ -1213,11 +1206,11 @@ int servers_panels_completion_row(const ServersPanelsCfg *args)
     // the prefix marks a label it starts, case aside; a prefix is far inside what an unsigned int represents
     *args->out =
         (CompletionRow){s_label[args->row],
-                           item.label_length,
-                           s_type[args->row],
-                           s_detail[args->row],
-                           item.detail_length,
-                           ((head.prefix_length > 0ULL) && (item.score >= 4u)) ? (unsigned int)head.prefix_length : 0u};
+                        item.label_length,
+                        s_type[args->row],
+                        s_detail[args->row],
+                        item.detail_length,
+                        ((head.prefix_length > 0ULL) && (item.score >= 4u)) ? (unsigned int)head.prefix_length : 0u};
     return 1;
 }
 

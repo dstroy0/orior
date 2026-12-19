@@ -1840,8 +1840,7 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     // the lines are the newlines and one: the count is far inside what a word holds
     const unsigned int count = 1u + (unsigned int)EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = text,
                                                              .size = length, .byte = '\n');
-    MarkdownLine *const lines =
-        g_platform_guard->temporary_buf_alloc(count * sizeof(MarkdownLine), g_preview_owner);
+    MarkdownLine *const lines = g_platform_guard->temporary_buf_alloc(count * sizeof(MarkdownLine), g_preview_owner);
     if (lines == NULL)
     {
         return 0;
@@ -1875,9 +1874,8 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     const unsigned long long cell_bytes = order_at + ((unsigned long long)counted.blocks * sizeof(unsigned int));
     unsigned char *const positioning =
         (cell_bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(cell_bytes, g_preview_owner) : NULL;
-    char *const positioning_text = (counted.text_bytes != 0u)
-                                       ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner)
-                                       : NULL;
+    char *const positioning_text =
+        (counted.text_bytes != 0u) ? g_platform_guard->temporary_buf_alloc(counted.text_bytes, g_preview_owner) : NULL;
     if (((cell_bytes != 0ULL) && (positioning == NULL)) || ((counted.text_bytes != 0u) && (positioning_text == NULL)))
     {
         g_platform_guard->buf_release(positioning, g_preview_owner);
@@ -1923,8 +1921,7 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
     const CarcerMovableEntry *const cell =
         (cell_bytes != 0ULL) ? g_platform_guard->movable_buf_alloc(cell_bytes, g_preview_owner) : NULL;
     const CarcerMovableEntry *const text_cell =
-        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner)
-                                   : NULL;
+        (counted.text_bytes != 0u) ? g_platform_guard->movable_buf_alloc(counted.text_bytes, g_preview_owner) : NULL;
     const int stored = ((cell_bytes == 0ULL) || (cell != NULL)) && ((counted.text_bytes == 0u) || (text_cell != NULL));
     if (stored)
     {

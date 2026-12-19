@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_containers.c: docker and kubectl run, and docker's list, logs and acts, and what docker writes read
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/runner/runner.h"
 #include "../../../../includes/text/text.h"
 #include "containers_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 typedef struct
 {
@@ -48,8 +48,7 @@ EMBED_INLINE int cli_tool_run(const ContainersCtx *args)
     words_read.count = 0u;
     words_read.used = 0u;
     words_read.full = 0;
-    if (!EMBED_CALL(runner_variable.program_words, RunnerVariableCfg, .variable = variable,
-                    .words = &words_read))
+    if (!EMBED_CALL(runner_variable.program_words, RunnerVariableCfg, .variable = variable, .words = &words_read))
     {
         words_read.count = 0u;
         words_read.used = 0u;
@@ -64,16 +63,16 @@ EMBED_INLINE int cli_tool_run(const ContainersCtx *args)
     words_read.word_text[words_read.count] = NULL;
     char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    const int started = !words_read.full &&
-                        EMBED_CALL(words_internal.run, WordsCtx, .words = words_read.word_text, .folder = NULL,
-                                   .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &unstarted);
+    const int started =
+        !words_read.full && EMBED_CALL(words_internal.run, WordsCtx, .words = words_read.word_text, .folder = NULL,
+                                       .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &unstarted);
     if (!started)
     {
         command_line_message_put(&(MessageCfg){.id = "containers.not-found",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"program"},
-                                         .values = (const char *const[]){args->program},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"program"},
+                                               .values = (const char *const[]){args->program},
+                                               .count = 1u});
         mmgr_line_put_n(err_msg, why, unstarted.at);
     }
     return started;
@@ -92,8 +91,8 @@ EMBED_INLINE int cli_first_line(const ContainersCtx *args)
             EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = text, .at = at, .size = size).stop;
         unsigned long long from = at;
         unsigned long long to = end;
-        from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = from,
-                          .size = to, .set = TEXT_WHITE);
+        from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = from, .size = to,
+                          .set = TEXT_WHITE);
         to = (from + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = text + from,
                                 .at = to - from, .set = TEXT_WHITE));
         if (to > from)
@@ -124,10 +123,10 @@ int cli_containers_tool(const CliContainersVariableCtx *args)
     {
         command_line_message_put(
             &(MessageCfg){.id = "containers.failed",
-                             .out = args->err_msg,
-                             .names = (const char *const[]){"program", "request"},
-                             .values = (const char *const[]){args->program, (args->count > 0u) ? args->request[0] : ""},
-                             .count = 2u});
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"program", "request"},
+                          .values = (const char *const[]){args->program, (args->count > 0u) ? args->request[0] : ""},
+                          .count = 2u});
     }
     return 0;
 }
@@ -139,10 +138,10 @@ int cli_containers_act(const CliContainersCfg *args)
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "restart", .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "containers.not-something-container",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"act"},
-                                         .values = (const char *const[]){args->act},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"act"},
+                                               .values = (const char *const[]){args->act},
+                                               .count = 1u});
         return 0;
     }
     const char *const arguments[2] = {args->act, args->name};
@@ -179,9 +178,9 @@ int cli_containers_logs(const CliContainersOutLineCfg *args)
         }
         // the output's first line, and the error's first after it where the output's has no newline
         const TextLine out_line = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = run_result->out, .at = 0ULL,
-                                                .size = run_result->out_size);
+                                             .size = run_result->out_size);
         const TextLine err_line = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = run_result->err, .at = 0ULL,
-                                                .size = run_result->err_size);
+                                             .size = run_result->err_size);
         EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->err_msg,
                    .text_bytes = (const unsigned char *)run_result->out, .length = out_line.cut);
         EMBED_CALL(json_tree_length_out.lossy, JsonTreeLengthOutCfg, .out = args->err_msg,
@@ -235,10 +234,10 @@ int cli_containers_run_in(const CliContainersOutLineCfg *args)
         char exit_text[ERR_MSG_MAX_LEN];
         VerbaLinea exit_line = {exit_text, sizeof(exit_text), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "containers.exit-code",
-                                         .out = &exit_line,
-                                         .names = (const char *const[]){"code"},
-                                         .values = (const char *const[]){code},
-                                         .count = 1u});
+                                               .out = &exit_line,
+                                               .names = (const char *const[]){"code"},
+                                               .values = (const char *const[]){code},
+                                               .count = 1u});
         mmgr_line_put(args->out, "\\n");
         EMBED_CALL(json_tree_length_out.json_escaped_lossy, JsonTreeLengthOutCfg, .out = args->out,
                    .text_bytes = (const unsigned char *)exit_text, .length = mmgr_line_finish(&exit_line));

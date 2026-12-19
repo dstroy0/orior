@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_transfer.c: a region of the transfer layer on Windows. The region is a section of the paging file, with a
 // view in this process. DuplicateHandle makes its handle in another process, which can read it and cannot write it
-#include "../../transfer/transfer.h"
 #include "../../messages/messages.h"
+#include "../../transfer/transfer.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
@@ -26,10 +26,10 @@ EMBED_INLINE void transfer_fail(const WindowsTransferCtx *args)
 {
     const unsigned long long error = GetLastError();
     command_line_message_put(&(MessageCfg){.id = args->what,
-                                     .out = args->err_msg,
-                                     .number_names = (const char *const[]){"code"},
-                                     .numbers = &error,
-                                     .number_count = 1u});
+                                           .out = args->err_msg,
+                                           .number_names = (const char *const[]){"code"},
+                                           .numbers = &error,
+                                           .number_count = 1u});
 }
 
 int platform_region_with(const TransferRegionBytesCfg *args)
@@ -39,10 +39,10 @@ int platform_region_with(const TransferRegionBytesCfg *args)
     if (args->size > TRANSFER_MAX)
     {
         command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"bytes"},
-                                         .numbers = &args->size,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"bytes"},
+                                               .numbers = &args->size,
+                                               .number_count = 1u});
         return 0;
     }
     const unsigned long long capacity = (args->size > 0ULL) ? args->size : 1ULL;
@@ -80,10 +80,10 @@ int region_free(const TransferCfg *args)
     {
         const unsigned long long numbers[2] = {args->process, GetLastError()};
         command_line_message_put(&(MessageCfg){.id = "transfer.process-not-opened",
-                                         .out = err_msg,
-                                         .number_names = (const char *const[]){"process", "code"},
-                                         .numbers = numbers,
-                                         .number_count = 2u});
+                                               .out = err_msg,
+                                               .number_names = (const char *const[]){"process", "code"},
+                                               .numbers = numbers,
+                                               .number_count = 2u});
         return 0;
     }
     HANDLE made = NULL;
@@ -95,10 +95,10 @@ int region_free(const TransferCfg *args)
     {
         const unsigned long long numbers[2] = {args->process, error};
         command_line_message_put(&(MessageCfg){.id = "transfer.region-not-given",
-                                         .out = err_msg,
-                                         .number_names = (const char *const[]){"process", "code"},
-                                         .numbers = numbers,
-                                         .number_count = 2u});
+                                               .out = err_msg,
+                                               .number_names = (const char *const[]){"process", "code"},
+                                               .numbers = numbers,
+                                               .number_count = 2u});
         return 0;
     }
     *theirs = (unsigned long long)(embed_word)made;
@@ -116,10 +116,10 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
     {
         CloseHandle(section);
         command_line_message_put(&(MessageCfg){.id = "transfer.region-too-large",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"bytes"},
-                                         .numbers = &length,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"bytes"},
+                                               .numbers = &length,
+                                               .number_count = 1u});
         return 0;
     }
     // the system refuses a view longer than the section
@@ -131,10 +131,10 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
         CloseHandle(section);
         const unsigned long long numbers[2] = {length, error};
         command_line_message_put(&(MessageCfg){.id = "transfer.region-not-viewed",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"bytes", "code"},
-                                         .numbers = numbers,
-                                         .number_count = 2u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"bytes", "code"},
+                                               .numbers = numbers,
+                                               .number_count = 2u});
         return 0;
     }
     args->region->section = (unsigned long long)(embed_word)section;
@@ -155,10 +155,10 @@ int region_alloc(const TransferRegionCfg *args)
     {
         const unsigned long long numbers[2] = {args->process, GetLastError()};
         command_line_message_put(&(MessageCfg){.id = "transfer.process-not-opened",
-                                         .out = err_msg,
-                                         .number_names = (const char *const[]){"process", "code"},
-                                         .numbers = numbers,
-                                         .number_count = 2u});
+                                               .out = err_msg,
+                                               .number_names = (const char *const[]){"process", "code"},
+                                               .numbers = numbers,
+                                               .number_count = 2u});
         return 0;
     }
     HANDLE own = NULL;
@@ -170,10 +170,10 @@ int region_alloc(const TransferRegionCfg *args)
     {
         const unsigned long long numbers[2] = {args->process, error};
         command_line_message_put(&(MessageCfg){.id = "transfer.region-not-taken",
-                                         .out = err_msg,
-                                         .number_names = (const char *const[]){"process", "code"},
-                                         .numbers = numbers,
-                                         .number_count = 2u});
+                                               .out = err_msg,
+                                               .number_names = (const char *const[]){"process", "code"},
+                                               .numbers = numbers,
+                                               .number_count = 2u});
         return 0;
     }
     return EMBED_CALL(transfer_map, WindowsTransferCtx, .region = region, .section = own, .length = length,

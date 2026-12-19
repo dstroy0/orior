@@ -126,8 +126,8 @@ static const char *cli_db_pane_head_tool_run(const CliDbPaneHeadCfg *args)
         return "";
     }
     const char *const label = command_line_message(((args->which == CLI_DB_PANE_CONNECT) && open)
-                                              ? ACT_DISCONNECT
-                                              : s_tool_label[args->which - CLI_DB_PANE_FIRST_TOOL]);
+                                                       ? ACT_DISCONNECT
+                                                       : s_tool_label[args->which - CLI_DB_PANE_FIRST_TOOL]);
     switch (args->which)
     {
     case CLI_DB_PANE_CONNECT:

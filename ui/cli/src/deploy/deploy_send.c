@@ -6,13 +6,13 @@
 //
 // Also a machine's `current` turned to a release, and its old releases let go of. Last, each place turned back to the
 // release before the one that it runs
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/sort.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sort.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -95,8 +95,8 @@ EMBED_INLINE int send_here(const DeploySendCtx *args)
         int skipped = 0;
         for (unsigned int at = 0u; !skipped && (at < args->preserved_count); at += 1u)
         {
-            skipped = cellul.eq(&(CatenaFinitaCfg){
-                .src = args->preserved[at].path, .other = run->sent[index].path, .cap = POOL_BYTES});
+            skipped = cellul.eq(
+                &(CatenaFinitaCfg){.src = args->preserved[at].path, .other = run->sent[index].path, .cap = POOL_BYTES});
         }
         if (skipped)
         {
@@ -117,19 +117,19 @@ EMBED_INLINE int send_here(const DeploySendCtx *args)
              !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent)))
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-make-folder",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"to"},
-                                             .values = (const char *const[]){to},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"to"},
+                                                   .values = (const char *const[]){to},
+                                                   .count = 1u});
             return 0;
         }
         if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = full, .to = to))
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-write",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"to"},
-                                             .values = (const char *const[]){to},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"to"},
+                                                   .values = (const char *const[]){to},
+                                                   .count = 1u});
             return 0;
         }
     }
@@ -242,10 +242,10 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
     if (bytes == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"tar"},
-                                         .values = (const char *const[]){tar},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"tar"},
+                                               .values = (const char *const[]){tar},
+                                               .count = 1u});
     }
     else
     {
@@ -343,8 +343,8 @@ static int send_releases(const DeploySendCtx *args)
                           .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = "\n");
         const int more = (*end == '\n');
         *end = '\0';
-        char *const start = at + EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at,
-                                            .at = 0ULL, .size = (unsigned long long)(end - at), .set = TEXT_WHITE);
+        char *const start = at + EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
+                                            .size = (unsigned long long)(end - at), .set = TEXT_WHITE);
         char *const last = start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = start,
                                               .at = (unsigned long long)(end - start), .set = TEXT_WHITE);
         *last = '\0';
@@ -428,13 +428,13 @@ static void cli_deploy_prune_with(const CliDeployIndexCtx *args)
     VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = (old == 1u) ? "deploy-send.removed-old-release" : "deploy-send.removed-old-releases",
-                         .out = &print_line,
-                         .names = (const char *const[]){"place"},
-                         .values = (const char *const[]){place_name},
-                         .count = 1u,
-                         .number_names = (const char *const[]){"count"},
-                         .numbers = (const unsigned long long[]){old},
-                         .number_count = 1u});
+                      .out = &print_line,
+                      .names = (const char *const[]){"place"},
+                      .values = (const char *const[]){place_name},
+                      .count = 1u,
+                      .number_names = (const char *const[]){"count"},
+                      .numbers = (const unsigned long long[]){old},
+                      .number_count = 1u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 
@@ -475,10 +475,10 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
         if (run->deployment.in_position || place->here)
         {
             command_line_message_put(&(MessageCfg){.id = "deploy.rollback-in-place",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"target"},
-                                             .values = (const char *const[]){target},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"target"},
+                                                   .values = (const char *const[]){target},
+                                                   .count = 1u});
             return 0;
         }
         const char *current = NULL;
@@ -506,16 +506,16 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
             args->work->release_count = 0u;
             platform_text_ended(&args->work->releases_listing);
             command_line_message_put(&(MessageCfg){.id = "deploy.rollback-no-previous",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"target"},
-                                             .values = (const char *const[]){target},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"target"},
+                                                   .values = (const char *const[]){target},
+                                                   .count = 1u});
             return 0;
         }
-        back[index] = EMBED_CALL(
-            cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = args->work, .run = args->run,
-            .pool = &run->pool, .text = args->work->releases[at - 1u],
-            .size = cellul.len(&(CatenaFinitaCfg){.src = args->work->releases[at - 1u], .cap = POOL_BYTES}));
+        back[index] =
+            EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = args->work, .run = args->run,
+                       .pool = &run->pool, .text = args->work->releases[at - 1u],
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = args->work->releases[at - 1u], .cap = POOL_BYTES}));
         g_platform_guard->buf_release((void *)args->work->releases, g_deploy_owner);
         args->work->releases = NULL;
         args->work->release_count = 0u;
@@ -550,10 +550,10 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
         char print_buf[(2u * PATH_MAX_LEN) + 64u];
         VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "deploy-send.rolled-back",
-                                         .out = &print_line,
-                                         .names = (const char *const[]){"place", "release"},
-                                         .values = (const char *const[]){place_name, back[index]},
-                                         .count = 2u});
+                                               .out = &print_line,
+                                               .names = (const char *const[]){"place", "release"},
+                                               .values = (const char *const[]){place_name, back[index]},
+                                               .count = 2u});
         EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
     }
     return 1;
@@ -598,10 +598,10 @@ int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args)
                 !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
             {
                 command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-remove",
-                                                 .out = args->err_msg,
-                                                 .names = (const char *const[]){"path"},
-                                                 .values = (const char *const[]){deleted[at].path},
-                                                 .count = 1u});
+                                                       .out = args->err_msg,
+                                                       .names = (const char *const[]){"path"},
+                                                       .values = (const char *const[]){deleted[at].path},
+                                                       .count = 1u});
                 return 0;
             }
         }
@@ -620,8 +620,7 @@ int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args)
         {
             mmgr_line_ch(line, ' ');
             EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = deleted[at].path,
-                       .size = cellul.len(&(CatenaFinitaCfg){.src = deleted[at].path, .cap = POOL_BYTES}),
-                       .out = line);
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = deleted[at].path, .cap = POOL_BYTES}), .out = line);
         }
         const int run_result = EMBED_CALL(
             send_line_run, DeploySendCtx, .work = args->work, .run = args->run, .place = place, .line = &line_grown,

@@ -3,8 +3,8 @@
 // watch_read.c: the tree read every two seconds where the system does not report its changes. The call lists it again,
 // and reports each file that came or went. It sets each file's stamp, and git's index and HEAD, against the last
 // reading
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"

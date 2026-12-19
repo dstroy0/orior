@@ -105,8 +105,8 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
             unsigned long long length = 0ULL;
             const char *const value =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = spec, .name = s_fields[field]),
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = spec, .name = s_fields[field]),
                            .length_pointer = &length);
             if (value == NULL)
             {
@@ -220,10 +220,10 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
     {
         g_platform_guard->buf_release(spec, g_notebook_open_owner);
         command_line_message_put(&(MessageCfg){.id = "notebook-kernel.no-kernel-s-spec",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){row.name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){row.name},
+                                               .count = 1u});
         return 0;
     }
     // the folder: the path up to its last part, the working folder where it has none
@@ -280,10 +280,10 @@ EMBED_INLINE int kernel_ready(const NotebookKernelCtx *args)
     {
         const unsigned long long said = args->err_msg->at;
         command_line_message_put(&(MessageCfg){.id = "notebook-kernel.no-kernel-machine-runs",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"kernel_language"},
-                                         .values = (const char *const[]){model->kernel_language},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"kernel_language"},
+                                               .values = (const char *const[]){model->kernel_language},
+                                               .count = 1u});
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out + said, .at = 1u);
         return 0;
     }
@@ -380,10 +380,10 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
     if (model == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.no-notebook-open-under",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(kernels_read, NotebookKernelCtx, .model = model);
@@ -411,10 +411,10 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
     {
         const unsigned long long said = args->err_msg->at;
         command_line_message_put(&(MessageCfg){.id = "notebook-kernel.lacks-ipykernel-which-line",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"display", "install"},
-                                         .values = (const char *const[]){chosen.display, chosen.install},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"display", "install"},
+                                               .values = (const char *const[]){chosen.display, chosen.install},
+                                               .count = 2u});
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out + said, .at = 1u);
         return 0;
     }
@@ -471,10 +471,10 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
     if ((model == NULL) || (args->cell >= model->cells))
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-edit.no-such-cell-open",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     CliNotebookCell cell_read = {0};
@@ -503,8 +503,7 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
     id[0] = '\0';
     const unsigned long long said = args->err_msg->at;
     KernelCodeSent send = {args, model, cell, id, 0};
-    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = kernel_code_sent,
-                    .context = &send))
+    if (!EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = kernel_code_sent, .context = &send))
     {
         mmgr_line_put(args->err_msg, command_line_message("notebook-kernel.cannot-read-text-cell"));
         return 0;
@@ -567,10 +566,10 @@ int cli_notebook_kernel_interrupt(const CliNotebookKernelStopCfg *args)
     if ((model == NULL) || (model->kernel == NULL))
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-kernel.no-kernel-runs",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     return EMBED_CALL(jupyter_err_msg_kernel_file.interrupt, JupyterErrMsgKernelFileCfg, .kernel = model->kernel,
@@ -583,10 +582,10 @@ int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args)
     if (model == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "notebook-cells.no-notebook-open-under",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"key"},
-                                         .values = (const char *const[]){args->key},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"key"},
+                                               .values = (const char *const[]){args->key},
+                                               .count = 1u});
         return 0;
     }
     (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model);

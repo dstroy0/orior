@@ -4,9 +4,9 @@
 // each connects to, and what each is. Also the marks that the code reads its stops by
 #ifndef DEBUG_INTERNAL_H
 #define DEBUG_INTERNAL_H
-#include "../builds/compile_db.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/debug/debug.h"
+#include "../../../../includes/pool/pool.h"
+#include "../builds/compile_db.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDebugErrMsgCtx CliDebugErrMsgCtx;

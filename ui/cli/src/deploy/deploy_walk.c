@@ -4,11 +4,11 @@
 // hash of its bytes. Also each file and folder that its patterns leave out, with the pattern that leaves it out. The
 // call sorts each list by path
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 #include "../text/digest.h"
 #include "../text/sort.h"
-#include "../../../../includes/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
@@ -194,11 +194,12 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
                .joined = args->run->walk_top);
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->run->walk_top))
     {
-        command_line_message_put(&(MessageCfg){.id = "deploy-walk.names-which-not-folder",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name", "from"},
-                                         .values = (const char *const[]){run->deployment.name, run->deployment.from},
-                                         .count = 2u});
+        command_line_message_put(
+            &(MessageCfg){.id = "deploy-walk.names-which-not-folder",
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"name", "from"},
+                          .values = (const char *const[]){run->deployment.name, run->deployment.from},
+                          .count = 2u});
         return 0;
     }
     EMBED_CALL(walk_from, DeployWalkCtx, .work = args->work, .run = args->run, .from = run->deployment.from);
@@ -211,8 +212,7 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     args->run->walk_folder_pattern_count = 0u;
     for (unsigned int at = 0u; (args->run->walk_folder_patterns != NULL) && (at < run->patterns); at += 1u)
     {
-        const unsigned long long length =
-            cellul.len(&(CatenaFinitaCfg){.src = run->pattern[at], .cap = POOL_BYTES});
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = run->pattern[at], .cap = POOL_BYTES});
         if ((length > 0u) && (run->pattern[at][length - 1u] == '/'))
         {
             args->run->walk_folder_patterns[args->run->walk_folder_pattern_count] = run->pattern[at];
@@ -281,10 +281,10 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
         run->sents = 0u;
         run->outs = 0u;
         command_line_message_put(&(MessageCfg){.id = "deploy-walk.sends-more-files-than",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){run->deployment.name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){run->deployment.name},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_sort, CliSortCfg, .base = run->sent, .count = run->sents, .size = sizeof(run->sent[0]),

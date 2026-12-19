@@ -13,10 +13,10 @@
 #include "latex_faces.h"
 #include "preview_latex.h"
 
+#include "../../../../includes/editor/document.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../includes/utf8/utf8.h"
 #include "../editor/archive.h"
-#include "../../../../includes/editor/document.h"
 #include "endian/endian.h"
 
 // The mark of a glyph that the text uses, in the high bit. The low bits hold the first character that maps to it
@@ -943,11 +943,12 @@ static int pdf_document(PdfWrite *write, const char *title)
 // why the call fails for want of memory
 static void pdf_refused(VerbaLinea *err_msg)
 {
-    command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
-                                     .out = err_msg,
-                                     .names = (const char *const[]){"what"},
-                                     .values = (const char *const[]){command_line_message("menu.file.export-as-pdf")},
-                                     .count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = "archive-path.not-enough-memory",
+                      .out = err_msg,
+                      .names = (const char *const[]){"what"},
+                      .values = (const char *const[]){command_line_message("menu.file.export-as-pdf")},
+                      .count = 1u});
 }
 
 // The PDF of `items` at the path. The text of the items and the marks of the glyphs go in cells of their sizes, taken
@@ -1003,10 +1004,10 @@ static int pdf_items_written(const CliLatexPdfCfg *args, const CliPreviewItems *
     else if (!platform_file_written(args->path, bytes, platform_text_size(&write->out)))
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-files.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         written = 0;
     }
     else if (args->pages_out != NULL)

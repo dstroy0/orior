@@ -79,8 +79,8 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
     const unsigned long long parts = many * sizeof(CliGitPart);
     const unsigned long long pointers = ((many + 8ULL) + (many * 2ULL)) * sizeof(const char *);
     const unsigned long long marks = many * (sizeof(unsigned int) + sizeof(int));
-    char *const cell = g_platform_guard->temporary_buf_alloc(
-        parts + pointers + marks + (many * PATH_MAX_LEN) + capacity, g_git_owner);
+    char *const cell =
+        g_platform_guard->temporary_buf_alloc(parts + pointers + marks + (many * PATH_MAX_LEN) + capacity, g_git_owner);
     if (cell == NULL)
     {
         mmgr_line_put(args->err_msg, command_line_message("git-commit.not-enough-memory-commit"));
@@ -284,8 +284,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
         unsigned long long mode_length = 0ULL;
         mode_length = EMBED_CALL(
             text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = list_entries, .at = mode_length,
-            .size =
-                mode_length + cellul.len(&(CatenaFinitaCfg){.src = list_entries + mode_length, .cap = POOL_BYTES}),
+            .size = mode_length + cellul.len(&(CatenaFinitaCfg){.src = list_entries + mode_length, .cap = POOL_BYTES}),
             .set = " \t\n");
         char info[PATH_MAX_LEN + NAME_MAX_LEN];
         VerbaLinea cacheinfo = {info, sizeof(info), 0ULL};
@@ -367,10 +366,10 @@ EMBED_INLINE int cli_own(const GitCommitCtx *args)
         if (owner == NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "git-commit.no-repository-contains",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"paths"},
-                                             .values = (const char *const[]){args->paths[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"paths"},
+                                                   .values = (const char *const[]){args->paths[at]},
+                                                   .count = 1u});
             return 0;
         }
         for (unsigned int repo = 0u; repo < args->committing->repositories.count; repo += 1u)
@@ -590,10 +589,10 @@ int cli_git_rollback(const CliGitRootErrMsgPathCfg *args)
     if (!exists)
     {
         command_line_message_put(&(MessageCfg){.id = "git-commit.not-last-commit-delete",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     const char *const arguments[6] = {"restore", "--source=HEAD", "--staged", "--worktree", "--", displayed};

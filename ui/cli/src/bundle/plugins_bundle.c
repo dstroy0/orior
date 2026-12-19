@@ -17,11 +17,11 @@
 // tier, sized to the bytes it encodes
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../text/sort.h"
 #include "../../../../includes/text/text.h"
+#include "../text/sort.h"
 
 // the bundled tables of the bundler itself, which runs before plugins_bundled.c exists: empty
 const Bundled g_bundled[1] = {{NULL, NULL, 0ULL, NULL, 0ULL}};
@@ -135,9 +135,8 @@ EMBED_INLINE unsigned long long cli_array_text_bytes(const PluginsBundleCtx *arg
 // where the text overran its cell or the file refused it
 EMBED_INLINE int cli_appended(const PluginsBundleCtx *args)
 {
-    return mmgr_line_ok(args->out) &&
-           EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->written,
-                      .bytes = args->out->out, .size = args->out->at, .fresh = args->fresh);
+    return mmgr_line_ok(args->out) && EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->written,
+                                                 .bytes = args->out->out, .size = args->out->at, .fresh = args->fresh);
 }
 
 // `size` bytes written as the array `prefix` and `at`, ended by a 0 its size leaves out
@@ -160,8 +159,8 @@ EMBED_INLINE void cli_bytes_write(const PluginsBundleCtx *args)
 // file refuses them
 static int cli_array_flushed(void *context, const char *bytes, size_t size)
 {
-    return EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = (const char *)context,
-                      .bytes = bytes, .size = size, .fresh = 0);
+    return EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = (const char *)context, .bytes = bytes,
+                      .size = size, .fresh = 0);
 }
 
 // the `size` bytes written as the array `prefix` and `at`, through a line of CLI_BUNDLE_STAGE bytes. The line puts its
@@ -187,26 +186,25 @@ EMBED_INLINE int cli_coded(const PluginsBundleCtx *args)
     const unsigned char *text = args->text;
     unsigned long long size = args->size;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = (const char *)text, .size = size, .nodes_more = 0u,
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_bundle_owner);
     const char *const type =
-        (root != JSON_NONE)
-            ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                            .object = root, .name = "type"),
-                         .length_pointer = NULL)
-            : NULL;
+        (root != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = root, .name = "type"),
+                                         .length_pointer = NULL)
+                            : NULL;
     const int script =
         (type != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "script", .cap = NAME_MAX_LEN}) ||
                            cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN}));
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return script;
 }
 
@@ -273,8 +271,7 @@ EMBED_INLINE int cli_code_bundle(const PluginsBundleCtx *args)
 static void cli_folder_each(const EachNameIsFolderCfg *args)
 {
     CliBundleFound *const retained = args->context;
-    if (!args->is_folder ||
-        (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) >= NAME_MAX_LEN) ||
+    if (!args->is_folder || (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) >= NAME_MAX_LEN) ||
         !EMBED_CALL(toolchains_cell_grown, PluginsBundleCtx, .found = retained,
                     .needed = ((unsigned long long)retained->count + 1ULL) * sizeof(CliBundlePlugin)))
     {
@@ -594,7 +591,8 @@ int program_main(int count, char **words)
         "// plugins_bundled.c: the plugins that come with orior, each one's id and the bytes of its "
         "plugin.json, and the bytes\n// of toolchains.json, commands.json and scripts/host.js, written by "
         "bundle/plugins_bundle.c as the program is built\n"
-        "#include \"command_line/commands.h\"\n#include \"../../../includes/messages/messages.h\"\n#include \"plugins/plugins.h\"\n"
+        "#include \"command_line/commands.h\"\n#include \"../../../includes/messages/messages.h\"\n#include "
+        "\"plugins/plugins.h\"\n"
         "#include \"scripts/scripts.h\"\n#include \"toolchains/toolchains.h\"\n\n";
     (void)pool_made(POOL_BYTES);
     if (count != 8)

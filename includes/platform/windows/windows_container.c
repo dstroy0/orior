@@ -3,13 +3,13 @@
 // windows_container.c: the command line's calls on Windows. This process is the head of a job object, which ends
 // every process in it when it closes. The calls list the job's members and the system's processes, and end every
 // member. They also give this process's id, program and folder
+#include "../../command_line/command_line_calls.h"
 #include "../../container/container.h"
 #include "../../messages/messages.h"
+#include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
 #include "../../text/text.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../../system_calls/system_calls.h"
-#include "../../system_calls/query_calls.h"
-#include "../../command_line/command_line_calls.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -106,8 +106,7 @@ unsigned int platform_processes_list(const CapacityProcessesCtx *args)
 void container_members_end(void)
 {
     static unsigned int s_ids[4096];
-    const unsigned int count =
-        EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = s_ids, .capacity_u32 = 4096u);
+    const unsigned int count = EMBED_CALL(ids_internal.container_members, IdsCtx, .ids = s_ids, .capacity_u32 = 4096u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const HANDLE process = OpenProcess(PROCESS_TERMINATE, FALSE, s_ids[at]);
@@ -286,10 +285,10 @@ int raised_run(const RaisedRunCtx *args)
         {
             const unsigned long long code = error;
             command_line_message_put(&(MessageCfg){.id = "elevate.prompt-failed",
-                                             .out = args->err_msg,
-                                             .number_names = (const char *const[]){"code"},
-                                             .numbers = &code,
-                                             .number_count = 1u});
+                                                   .out = args->err_msg,
+                                                   .number_names = (const char *const[]){"code"},
+                                                   .numbers = &code,
+                                                   .number_count = 1u});
         }
         return 0;
     }
@@ -336,13 +335,13 @@ int command_line_raised_platform(const ErrMsgFromCtx *args)
         // the exit code of a program that failed is above 0 here
         const unsigned long long exit_code = (unsigned long long)code;
         command_line_message_put(&(MessageCfg){.id = "elevate.write-failed",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &args->to,
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &exit_code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &args->to,
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &exit_code,
+                                               .number_count = 1u});
         return 0;
     }
     return 1;
@@ -376,10 +375,10 @@ int platform_socket_connect(const ErrMsgCtx *args)
     {
         const char *const where[2] = {args->host, service};
         command_line_message_put(&(MessageCfg){.id = "connect.name-not-found",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"host", "port"},
-                                         .values = where,
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"host", "port"},
+                                               .values = where,
+                                               .count = 2u});
         return 0;
     }
     SOCKET made = INVALID_SOCKET;
@@ -397,10 +396,10 @@ int platform_socket_connect(const ErrMsgCtx *args)
     {
         const char *const where[2] = {args->host, service};
         command_line_message_put(&(MessageCfg){.id = "connect.refused",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"host", "port"},
-                                         .values = where,
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"host", "port"},
+                                               .values = where,
+                                               .count = 2u});
         return 0;
     }
     const BOOL no_delay = TRUE;

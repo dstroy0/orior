@@ -3,9 +3,9 @@
 // posix_install.c: orior's install on Linux and macOS. The default folder is .local/orior under the reader's home, and
 // a copied program's mode lets its owner alone run it. A name reaches the PATH as a link in ~/.local/bin, or as an
 // alias in the reader's shell profiles
+#include "../../install/install_calls.h"
 #include "../../messages/messages.h"
 #include "../../system_calls/query_calls.h"
-#include "../../install/install_calls.h"
 #include "../../toolchains/toolchains_calls.h"
 
 #if !defined(_WIN32)
@@ -71,16 +71,15 @@ int install_place(InstallCtx *args)
     char path[PATH_MAX_LEN];
     VerbaLinea links_line = {links, sizeof(links), 0ULL};
     VerbaLinea path_line = {path, sizeof(path), 0ULL};
-    EMBED_CALL(install_shared.joined, InstallCtx, .line = &links_line, .folder = args->folder,
-               .name = INSTALL_LINKS);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = &links_line, .folder = args->folder, .name = INSTALL_LINKS);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = links))
     {
         const char *const named_path = links;
         command_line_message_put(&(MessageCfg){.id = "files.not-created",
-                                         .out = args->cfg->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->cfg->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(install_shared.joined, InstallCtx, .line = &path_line, .folder = links, .name = args->name);
@@ -102,8 +101,7 @@ int install_place(InstallCtx *args)
 
 void install_answers(const InstallCtx *args)
 {
-    EMBED_CALL(install_shared.joined, InstallCtx, .line = args->line, .folder = args->folder,
-               .name = INSTALL_LINKS);
+    EMBED_CALL(install_shared.joined, InstallCtx, .line = args->line, .folder = args->folder, .name = INSTALL_LINKS);
 }
 
 void install_home(const InstallCtx *args)

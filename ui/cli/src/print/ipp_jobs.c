@@ -66,10 +66,10 @@ int cli_ipp_status(const CliIppCodeCfg *args)
     }
     (void)mmgr_line_finish(&status_line);
     command_line_message_put(&(MessageCfg){.id = "ipp-jobs.printer-status",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"status"},
-                                     .values = (const char *const[]){status},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"status"},
+                                           .values = (const char *const[]){status},
+                                           .count = 1u});
     return 0;
 }
 

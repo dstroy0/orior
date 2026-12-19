@@ -11,9 +11,9 @@
 //
 // A reader who declines the prompt leaves the file as it was.
 #include "raised.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // whether `err_text`, what a failed write reported, tells that the system refuses it the rights
 int cli_raised_is_reject(const CliRaisedCfg *args)
@@ -34,8 +34,7 @@ int cli_raised_is_reject(const CliRaisedCfg *args)
         }
     }
     return cellul.find(&(CatenaFinitaCfg){
-               .src = lower, .cap = POOL_BYTES, .other = "read-only file system", .other_cap = POOL_BYTES}) !=
-           NULL;
+               .src = lower, .cap = POOL_BYTES, .other = "read-only file system", .other_cap = POOL_BYTES}) != NULL;
 }
 
 int cli_raised_copy_over(const CliRaisedFromCfg *args)
@@ -43,10 +42,10 @@ int cli_raised_copy_over(const CliRaisedFromCfg *args)
     if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = args->from, .to = args->to))
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"to"},
-                                         .values = (const char *const[]){args->to},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"to"},
+                                               .values = (const char *const[]){args->to},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -75,10 +74,10 @@ int cli_raised_write(const CliRaisedErrMsgCfg *args)
                     .bytes = args->text, .size = args->size))
     {
         command_line_message_put(&(MessageCfg){.id = "raised.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"staged"},
-                                         .values = (const char *const[]){staged},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"staged"},
+                                               .values = (const char *const[]){staged},
+                                               .count = 1u});
         return 0;
     }
     const int done = EMBED_CALL(err_msg_from_internal.raised_platform, ErrMsgFromCtx, .from_text = staged,

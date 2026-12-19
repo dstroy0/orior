@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // watch.c: the changes that the system reports, or that a reading of the tree finds, gathered in batches. Each batch
 // goes to whoever takes it, less the changes that the watching's patterns hide
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "../text/patterns.h"
 #include "../../../../includes/text/text.h"
+#include "../text/patterns.h"
 #include "files_internal.h"
 #include "watch_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A change: its path's place in the list's texts, and its type
 typedef struct
@@ -299,8 +299,7 @@ static int cli_gather(const WatchCtx *args)
             git = git || (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = ".git/index", .cap = POOL_BYTES})) ||
                   (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = ".git/HEAD", .cap = POOL_BYTES})) ||
                   (cellul.starts(&(CatenaFinitaCfg){.src = path, .other = ".git/refs/", .cap = POOL_BYTES}));
-            relist = relist ||
-                     (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = ".git/index", .cap = POOL_BYTES})) ||
+            relist = relist || (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = ".git/index", .cap = POOL_BYTES})) ||
                      (cellul.eq(&(CatenaFinitaCfg){.src = path, .other = ".git/info/exclude", .cap = POOL_BYTES}));
             continue;
         }
@@ -435,8 +434,8 @@ static void cli_batch(void *context)
                 {
                     break;
                 }
-                (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_watching.wake,
-                                 .seen = seen, .milliseconds_u64 = until - now);
+                (void)EMBED_CALL(wake_internal.wake_wait_seen_for, WakeCtx, .wake = &s_watching.wake, .seen = seen,
+                                 .milliseconds_u64 = until - now);
             }
             if (!watch_queued())
             {

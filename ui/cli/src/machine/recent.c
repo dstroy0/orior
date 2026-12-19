@@ -6,9 +6,9 @@
 #include "recent.h"
 
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/machine/state.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/machine/state.h"
 
 // the key each list has in orior's folder
 static const char *const s_recent_keys[CLI_RECENT_LISTS] = {"recent.files", "recent.commands"};
@@ -59,8 +59,8 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
     for (unsigned long long at = 0ULL; (at < args->length) && (count < CLI_RECENT_MAX);)
     {
         // the entry's newline found a word at a time
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = args->text, .at = at, .size = args->length, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
+                                                  .at = at, .size = args->length, .set = "\n");
         bytes += (end > at) ? (end - at) + 1ULL : 0ULL;
         count += (end > at) ? 1u : 0u;
         at = end + 1ULL;
@@ -79,8 +79,8 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
     for (unsigned long long at = 0ULL; (at < args->length) && (positioned < count);)
     {
         // the entry's newline found a word at a time
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = args->text, .at = at, .size = args->length, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->text,
+                                                  .at = at, .size = args->length, .set = "\n");
         if (end > at)
         {
             memor.cpy(&(MemoriaCfg){.dst = cell + used, .src = args->text + at, .bytes = end - at});
@@ -118,8 +118,7 @@ EMBED_INLINE void recent_read(const RecentCtx *args)
     {
         return;
     }
-    StateEntries entries =
-        state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_machine_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_machine_owner});
     // the list's text read out of the entries' cell into a cell of this call
     const unsigned long long size =
         state_entry_size(&(StateEntryCfg){.entries = &entries, .key = s_recent_keys[args->list]});
@@ -182,8 +181,8 @@ void cli_recent_push(const CliRecentCfg *args)
     VerbaLinea err_msg = {joined + bytes, ERR_MSG_MAX_LEN, 0ULL};
     if ((written != 0ULL) && EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        (void)state_value_save(&(StateValueCfg){
-            .folder = folder, .key = s_recent_keys[args->list], .value = joined, .err_msg = &err_msg});
+        (void)state_value_save(
+            &(StateValueCfg){.folder = folder, .key = s_recent_keys[args->list], .value = joined, .err_msg = &err_msg});
     }
     g_platform_guard->buf_release(joined, g_machine_owner);
     g_platform_guard->buf_release(text, g_machine_owner);

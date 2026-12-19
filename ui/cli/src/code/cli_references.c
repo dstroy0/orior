@@ -6,16 +6,16 @@
 // reference, then the paths and the lines' texts. A rename edits each file's view, from the file's last reference to
 // its first. Thus each earlier place stays where the tree read it
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/editor/view.h"
+#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "references.h"
-#include "../../../../includes/code/symbols.h"
 
 // the max bytes the paths, the texts and the records each grow to as the tree answers
 #define CLI_REFERENCES_CAPACITY (8ULL << 20u)
@@ -144,17 +144,16 @@ static void references_each(const UsageCfg *args)
         return;
     }
     const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN});
-    const int same =
-        (read->count != 0u) &&
-        cellul.eq(&(CatenaFinitaCfg){
-            .src = read->last_path, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN});
+    const int same = (read->count != 0u) &&
+                     cellul.eq(&(CatenaFinitaCfg){
+                         .src = read->last_path, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN});
     unsigned int files = (unsigned int)(platform_text_size(&read->files) / sizeof(ReferencesFile));
     if (!same)
     {
         const ReferencesFile file = {platform_text_size(&read->bytes),
                                      path_length,
-                                     EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                                .text = args->path, .at = path_length, .set = "/"),
+                                     EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path,
+                                                .at = path_length, .set = "/"),
                                      read->count,
                                      0u,
                                      0};
@@ -252,12 +251,12 @@ static void references_caller(const CallReachedCfg *args)
     const ReferencesRead *const read = args->context;
     const unsigned long long length = references_line_read(read->root, args->path, args->line, text);
     references_each(&(UsageCfg){.context = args->context,
-                                   .path = args->path,
-                                   .line = args->line,
-                                   .from = args->from,
-                                   .to = args->to,
-                                   .text = text,
-                                   .length = length});
+                                .path = args->path,
+                                .line = args->line,
+                                .from = args->from,
+                                .to = args->to,
+                                .text = text,
+                                .length = length});
 }
 
 // the rows counted: a row a file, and a row a reference under a file not closed
@@ -308,13 +307,13 @@ EMBED_INLINE void references_report(const ReferencesCtx *args)
                           .number_count = 1u});
         (void)mmgr_line_finish(&found_line);
         (void)mmgr_line_finish(&files_line);
-        command_line_message_put(&(MessageCfg){
-            .id = s_references.callers ? "references.callers-in-files" : "references.references-in-files",
-            .out = &line,
-            .names = (const char *const[]){"found", "name", "files"},
-            .values = (const char *const[]){found, s_references.name, files},
-            .sizes = (const unsigned long long[]){MESSAGE_WHOLE, s_references.name_length, MESSAGE_WHOLE},
-            .count = 3u});
+        command_line_message_put(
+            &(MessageCfg){.id = s_references.callers ? "references.callers-in-files" : "references.references-in-files",
+                          .out = &line,
+                          .names = (const char *const[]){"found", "name", "files"},
+                          .values = (const char *const[]){found, s_references.name, files},
+                          .sizes = (const unsigned long long[]){MESSAGE_WHOLE, s_references.name_length, MESSAGE_WHOLE},
+                          .count = 3u});
     }
     s_references.report_length = mmgr_line_finish(&line);
 }
@@ -349,12 +348,9 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     cli_references_end();
     ReferencesRead read;
     memor.set(&(MemoriaCfg){.dst = &read, .val = 0, .bytes = sizeof(read)});
-    platform_text_begun(&read.files, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner,
-                        PLATFORM_TIER_TEMPORARY);
-    platform_text_begun(&read.ones, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner,
-                        PLATFORM_TIER_TEMPORARY);
-    platform_text_begun(&read.bytes, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner,
-                        PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&read.files, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&read.ones, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&read.bytes, CLI_REFERENCES_CAPACITY, platform_place_g_servers_owner, PLATFORM_TIER_TEMPORARY);
     read.whole = (read.files.cell != NULL) && (read.ones.cell != NULL) && (read.bytes.cell != NULL);
     read.root = args->root;
     int found = 0;
@@ -371,8 +367,8 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     }
     else
     {
-        found = EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = args->path,
-                           .line = args->line, .col = args->col, .across = 1, .open_text = references_open_text,
+        found = EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = args->path, .line = args->line,
+                           .col = args->col, .across = 1, .open_text = references_open_text,
                            .each_usage = references_each, .context = &read, .err_msg = args->err_msg);
     }
     s_references.callers = args->callers;
@@ -563,8 +559,8 @@ EMBED_INLINE unsigned int references_view_of(const ReferencesCtx *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (view_path_at(&(ViewAtCfg){.at = at, .path_out = path}) &&
-            cellul.eq(&(CatenaFinitaCfg){
-                .src = path, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN}))
+            cellul.eq(
+                &(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .other = args->path, .other_cap = PATH_MAX_LEN}))
         {
             return at;
         }
@@ -603,10 +599,10 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
     if (!editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}))
     {
         command_line_message_put(&(MessageCfg){.id = "references.view-gone",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return -1;
     }
     int written = 0;
@@ -619,14 +615,14 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
                                 .dst = &one,
                                 .bytes = sizeof(one)});
         const ViewInput replace = {.type = VIEW_REPLACE,
-                                      .text = args->name,
-                                      .length = args->name_length,
-                                      .from = {one.line, one.from},
-                                      .to = {one.line, one.to}};
-        written = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replace,
-                             .err_msg = args->err_msg)
-                      ? written + 1
-                      : -1;
+                                   .text = args->name,
+                                   .length = args->name_length,
+                                   .from = {one.line, one.from},
+                                   .to = {one.line, one.to}};
+        written =
+            EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replace, .err_msg = args->err_msg)
+                ? written + 1
+                : -1;
     }
     // the code writes a file that no tab had open and closes its view again, as VS Code saves the files that a refactor
     // changes
@@ -787,9 +783,8 @@ static int cli_references_row_run(const CliReferencesAtRowCfg *args)
     args->row->text = args->row->text_copied;
     args->row->match_at = EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = args->row->text,
                                      .size = args->row->text_length, .at = one.from);
-    const unsigned long long match_end =
-        EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = args->row->text,
-                   .size = args->row->text_length, .at = one.to);
+    const unsigned long long match_end = EMBED_CALL(text_at_size.unit_byte, TextAtSizeCfg, .text = args->row->text,
+                                                    .size = args->row->text_length, .at = one.to);
     args->row->match_length = (match_end > args->row->match_at) ? match_end - args->row->match_at : 0ULL;
     return 1;
 }

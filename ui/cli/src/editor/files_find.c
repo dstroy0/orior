@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_find.c: a regular expression searched by git over the tree's files, and the listed files whose paths contain
 // each word of a query
-#include "../../../../includes/regexp/regexp.h"
-#include "../code/git_internal.h"
 #include "../../../../includes/code/symbols.h"
-#include "../machine/trust.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
+#include "../code/git_internal.h"
+#include "../machine/trust.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "files_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the max paths a find returns
 #define FOUND_MAX 500u
@@ -32,8 +32,8 @@ void cli_hit_write(const CliFilesPathCtx *args)
     mmgr_line_put(args->out, ",\"col\":");
     mmgr_line_decimal(args->out, args->col, 0u);
     mmgr_line_put(args->out, ",\"text\":");
-    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
-               .text_bytes = args->text, .length = cli_files_path_internal.hit_cut(args));
+    EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out, .text_bytes = args->text,
+               .length = cli_files_path_internal.hit_cut(args));
     mmgr_line_ch(args->out, '}');
 }
 
@@ -88,8 +88,8 @@ EMBED_INLINE void cli_prefix(const FilesFindCtx *args)
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL,
-                   .count = 0u, .run_result = run_result, .err_msg = &unstarted))
+    if (EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL, .count = 0u,
+                   .run_result = run_result, .err_msg = &unstarted))
     {
         const char *from = run_result->out;
         const char *to = run_result->out + run_result->out_size;
@@ -123,7 +123,7 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
     while ((at < end) && (found < CLI_HITS_MAX))
     {
         const TextLine bounds = EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = at, .at = 0ULL,
-                                              .size = (unsigned long long)(end - at));
+                                           .size = (unsigned long long)(end - at));
         const char *const stop = at + bounds.cut;
         const char *field = at;
         at += bounds.next;
@@ -218,8 +218,8 @@ int cli_search_by_git(const CliFilesRootCtx *args)
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
     int received = CLI_GIT_SEARCH_NONE;
     // git returns 1 where nothing matched, and more where it could not search
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL,
-                    .count = 0u, .run_result = run_result, .err_msg = &unstarted))
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = s_words, .folder = args->root, .settings = NULL, .count = 0u,
+                    .run_result = run_result, .err_msg = &unstarted))
     {
         received = CLI_GIT_SEARCH_NONE;
     }
@@ -238,10 +238,9 @@ int cli_search_by_git(const CliFilesRootCtx *args)
         }
         received = CLI_GIT_SEARCH_FOUND;
     }
-    else if (cellul.find(&(CatenaFinitaCfg){.src = run_result->err,
-                                            .cap = POOL_BYTES,
-                                            .other = "regular expression",
-                                            .other_cap = POOL_BYTES}) != NULL)
+    else if (cellul.find(&(CatenaFinitaCfg){
+                 .src = run_result->err, .cap = POOL_BYTES, .other = "regular expression", .other_cap = POOL_BYTES}) !=
+             NULL)
     {
         const char *from = run_result->err;
         const char *to = run_result->err + run_result->err_size;

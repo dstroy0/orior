@@ -81,8 +81,7 @@ int cli_vim_backward(const CliVimCtx *args)
 
 unsigned int cli_vim_type(const CliVimCtx *args)
 {
-    if ((args->character == CLI_VIM_LINE_END) ||
-        EMBED_CALL(text_table.white, TextCfg, .character = args->character))
+    if ((args->character == CLI_VIM_LINE_END) || EMBED_CALL(text_table.white, TextCfg, .character = args->character))
     {
         return 0u;
     }
@@ -128,8 +127,7 @@ Position cli_vim_head(const CliVimCtx *args)
     }
     Position cursor = {0ULL, 0ULL};
     Position anchor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor,
-                     .anchor = &anchor);
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor, .anchor = &anchor);
     return cursor;
 }
 
@@ -517,7 +515,7 @@ void cli_vim_motion(const CliVimCtx *args)
     else if (name == '^')
     {
         found->to = (Position){from.line, EMBED_CALL(cli_vim_motions_internal.first_character, CliVimCtx,
-                                                        .key = args->key, .line = from.line)};
+                                                     .key = args->key, .line = from.line)};
     }
     else if (name == '$')
     {
@@ -622,7 +620,7 @@ void cli_vim_move_by(const CliVimCtx *args)
             .cell = g_cli_vim_state.view,
             .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, visual_head),
             .src = &(Position){((Position){found.to.line, (found.to.col < last) ? found.to.col : last}).line,
-                                  ((Position){found.to.line, (found.to.col < last) ? found.to.col : last}).col},
+                               ((Position){found.to.line, (found.to.col < last) ? found.to.col : last}).col},
             .bytes = sizeof(Position)});
         EMBED_CALL(cli_vim_commands_internal.chosen_drawn, CliVimCtx, .at = args->at, .key = args->key);
         if (!found.goal_stays)

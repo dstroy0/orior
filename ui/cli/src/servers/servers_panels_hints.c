@@ -137,9 +137,8 @@ static void panels_hint_put(const HintedCfg *args)
     hint->before = args->before;
     // the text's length is below HINT_TEXT, and so are its units
     hint->length = (unsigned int)length;
-    hint->cells =
-        (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = hint->text, .size = length) +
-        (args->before ? 1u : 0u) + (after ? 1u : 0u);
+    hint->cells = (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = hint->text, .size = length) +
+                  (args->before ? 1u : 0u) + (after ? 1u : 0u);
     found->count += 1u;
 }
 
@@ -150,10 +149,9 @@ static void panels_hints_tree_text(const EachTextLengthCfg *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
     found->tree = 1;
-    (void)EMBED_CALL(symbols_path_text_size_context.hints, SymbolsPathTextSizeContextCfg,
-                     .path = found->job->path, .text = args->text, .size = args->length, .context = found,
-                     .err_msg = &ignored, .from = found->job->first, .to = found->job->last,
-                     .each_hinted = panels_hint_put);
+    (void)EMBED_CALL(symbols_path_text_size_context.hints, SymbolsPathTextSizeContextCfg, .path = found->job->path,
+                     .text = args->text, .size = args->length, .context = found, .err_msg = &ignored,
+                     .from = found->job->first, .to = found->job->last, .each_hinted = panels_hint_put);
     found->tree = 0;
 }
 
@@ -214,8 +212,7 @@ static void panels_hints_job(const ServersJobCfg *args)
     // the call reads the job's bytes where the jobs ring hands them, for as long as it runs
     const PanelsHintsJob *const job = (const PanelsHintsJob *)args->job;
     // the hints found, and the scratch of their sort after them, in a cell of this call
-    Hint *const hint =
-        g_platform_guard->temporary_buf_alloc(2ULL * HINTS_MAX * sizeof(Hint), g_servers_owner);
+    Hint *const hint = g_platform_guard->temporary_buf_alloc(2ULL * HINTS_MAX * sizeof(Hint), g_servers_owner);
     if (hint == NULL)
     {
         return;

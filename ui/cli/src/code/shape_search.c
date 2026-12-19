@@ -7,8 +7,8 @@
 //
 // The call does not read the code's tokens past CLI_SHAPE_TOKENS, or the pattern's past CLI_SHAPE_PATTERN. One search
 // runs at a time
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "shape_internal.h"
 
@@ -112,8 +112,8 @@ EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
 {
     const CliShapeTokens *const code = args->work_state->matcher.tokens;
     const char *rest = args->template_text;
-    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '$'});
-         open != NULL; open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '$'}))
+    for (const char *open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '$'}); open != NULL;
+         open = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '$'}))
     {
         mmgr_line_put_n(args->out, rest, (unsigned long long)(open - rest));
         const char *const after = open + 1;

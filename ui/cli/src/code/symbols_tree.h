@@ -4,8 +4,8 @@
 // its own. Also the ring of jobs that runs every read and write of them. Also whether a walk goes
 #ifndef SYMBOLS_TREE_H
 #define SYMBOLS_TREE_H
-#include "embed_dispatch_layout.h"
 #include "../../../../includes/code/symbols.h"
+#include "embed_dispatch_layout.h"
 
 typedef struct CliSymbolsTreeBranchScratchCfg CliSymbolsTreeBranchScratchCfg;
 typedef struct CliSymbolsTreeCountCfg CliSymbolsTreeCountCfg;

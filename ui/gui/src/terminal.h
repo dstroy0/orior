@@ -11,11 +11,11 @@
 // solid where the panel takes the keys, and an outline where it does not (terminal.c)
 #ifndef GUI_WINDOW_TERMINAL_H
 #define GUI_WINDOW_TERMINAL_H
+#include "../../../includes/editor/view.h"
+#include "../../../includes/terminal/terminal_tabs.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
-#include "../../../includes/editor/view.h"
-#include "../../../includes/terminal/terminal_tabs.h"
 #include "embed_dispatch_layout.h"
 #include "thread.h"
 

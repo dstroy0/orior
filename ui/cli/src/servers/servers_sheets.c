@@ -12,8 +12,8 @@
 
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 // A place of the store: whether a sheet is in it, the key of its file, and the count of the check that put it. Then
 // the time of its last read or put on the clock of the store, and the sheet
@@ -81,8 +81,7 @@ static SheetsPlace *sheets_found(const char *key)
     for (unsigned int at = 0u; at < CLI_SHEETS; at += 1u)
     {
         SheetsPlace *const place = &s_sheets.places[at];
-        if (place->used &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = place->key, .other = key, .cap = PATH_MAX_LEN))
+        if (place->used && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = place->key, .other = key, .cap = PATH_MAX_LEN))
         {
             return place;
         }

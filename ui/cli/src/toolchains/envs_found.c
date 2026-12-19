@@ -3,9 +3,9 @@
 // envs_found.c: the environments a tree contains found, at any depth to CLI_ENVS_DEPTH, nearest the top first, each
 // with the packages the files beside it require
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../editor/files_internal.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
 #include "envs_internal.h"
 
 // A folder to look in, and how deep it is below the top

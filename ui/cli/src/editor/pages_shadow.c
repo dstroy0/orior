@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pages_shadow.c: the paths beside a paged text's file
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "pages_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 void cli_page_adjacent(const CliPagesPathCtx *args)
 {

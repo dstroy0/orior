@@ -3,11 +3,11 @@
 // python_paths_search.c: the tree's Python scripts that touch `sys.path`, read. The call counts the folders that they
 // name in the tree, the most used first, and keeps the reading for thirty seconds
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../editor/files_internal.h"
 #include "../../../../includes/json_tree/json_tree.h"
-#include "../text/sort.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
+#include "../text/sort.h"
 #include "python_paths_internal.h"
 
 // The bytes past which the search reads no file, and how long a tree's read stays fresh, in milliseconds. Then the
@@ -95,7 +95,7 @@ EMBED_INLINE int cli_py_cell_grown(const PythonPathsSearchCtx *args)
         char page[PATH_MAX_LEN];
         // a cell's bytes are the first cell's 8 paths doubled, a whole count of pages, and so each piece is a page
         const unsigned long long piece = ((store->bytes - at) < PATH_MAX_LEN) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                                             ? (store->bytes - at)                // GCOVR_EXCL_LINE
+                                             ? (store->bytes - at)            // GCOVR_EXCL_LINE
                                              : (unsigned long long)PATH_MAX_LEN;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = store->cell, .offset = (embed_word)at, .dst = page, .bytes = (embed_word)piece});
@@ -167,8 +167,8 @@ EMBED_INLINE int cli_touches_path(const PythonPathsSearchCtx *args)
     {
         unsigned int character = 0u;
         const unsigned long long step =
-            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes,
-                       .length = args->size, .at = at, .character = &character);
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = bytes, .length = args->size,
+                       .at = at, .character = &character);
         if ((step == 1ULL) && (bytes[at] >= 0x80u))
         {
             return 0;
@@ -386,9 +386,8 @@ static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
     (void)g_platform_guard->movable_buf_release(search.counted.cell, g_python_owner);
     (void)g_platform_guard->movable_buf_release(search.seen.cell, g_python_owner);
     CliPySearchHead head = {.at = clock_milliseconds(), .counts = counts};
-    memor.cpy(&(MemoriaCfg){.dst = head.root,
-                            .src = root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){
+        .dst = head.root, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     const unsigned long long record_bytes = (unsigned long long)counts * sizeof(CliPyCount);
     const CarcerMovableEntry *const cell =
         g_platform_guard->movable_buf_alloc(sizeof(head) + record_bytes, g_python_owner);

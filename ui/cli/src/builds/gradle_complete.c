@@ -6,9 +6,9 @@
 // `dependencies`, it is the configurations, what the block calls beside them, and those that the script declares.
 // Nothing completes in a string or a comment
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -66,12 +66,11 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
     unsigned int chosen = catalogs->count;
     for (unsigned int at = 0u; (chosen == catalogs->count) && (at < catalogs->count); at += 1u)
     {
-        chosen =
-            ((cellul.len(&(CatenaFinitaCfg){.src = catalogs->name[at], .cap = POOL_BYTES}) == args->first_size) &&
-             (memor.cmp(&(MemoriaCfg){.src = catalogs->name[at], .other = args->first, .bytes = args->first_size}) ==
-              0))
-                ? at
-                : chosen;
+        chosen = ((cellul.len(&(CatenaFinitaCfg){.src = catalogs->name[at], .cap = POOL_BYTES}) == args->first_size) &&
+                  (memor.cmp(
+                       &(MemoriaCfg){.src = catalogs->name[at], .other = args->first, .bytes = args->first_size}) == 0))
+                     ? at
+                     : chosen;
     }
     char chosen_path[PATH_MAX_LEN];
     chosen_path[0] = '\0';
@@ -206,12 +205,12 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
         return;
     }
     unsigned long long line_start = token;
-    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = line_start,
-                            .set = "\n");
+    line_start =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = line_start, .set = "\n");
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + line_start,
-               .size = token - line_start, .from_u64s = &from, .to_u64s = &to);
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = text + line_start, .size = token - line_start,
+               .from_u64s = &from, .to_u64s = &to);
     const char last = (to > from) ? text[line_start + to - 1u] : '\0';
     if ((to > from) && (last != '{') && (last != ';'))
     {

@@ -6,13 +6,13 @@
 // Profile pane's sink does, and wakes the view's thread. The step pops the cell, waits for the job's ticket, and takes
 // the cell in place of the last one
 #include "containers_pane.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/runner/runner.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "containers.h"
 #include "containers_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the bytes of the status line, of an act's name, and the seconds that kubectl waits for the cluster. Also the places
 // of the ring of the reports as a shift
@@ -121,8 +121,8 @@ EMBED_INLINE int pane_member_text(const ContainersPaneCtx *args)
 // the member `name` of the object `node`, JSON_NONE where it is none
 EMBED_INLINE unsigned int pane_member(const ContainersPaneCtx *args)
 {
-    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                      .object = args->node, .name = args->name);
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json, .object = args->node,
+                      .name = args->name);
 }
 
 // The record of one line of docker's list, `size` bytes of `text`, a JSON object, into `row`. 1, or 0 where a text
@@ -134,13 +134,13 @@ EMBED_INLINE int pane_docker_row(const ContainersPaneCtx *args)
     char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
+                   .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
     char state[CLI_CONTAINERS_TEXT];
     unsigned long long state_length = 0ULL;
     const int read = (root != JSON_NONE) &&
-                     EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                                .node = root, .type = CFG_JSON_OBJECT) &&
+                     EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = root,
+                                .type = CFG_JSON_OBJECT) &&
                      EMBED_CALL(pane_member_text, ContainersPaneCtx, .json = &json, .node = root, .name = "Names",
                                 .text_out = row->text, .length_out = &row->text_length) &&
                      EMBED_CALL(pane_member_text, ContainersPaneCtx, .json = &json, .node = root, .name = "Image",
@@ -288,11 +288,11 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
     Json json = {0};
     VerbaLinea err_msg = {run->report.why, sizeof(run->report.why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
-    const unsigned int items = (root != JSON_NONE) ? EMBED_CALL(pane_member, ContainersPaneCtx, .json = &json,
-                                                                    .node = root, .name = "items")
-                                                       : JSON_NONE;
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
+                   .size = args->size, .err_msg = &err_msg, .owner = g_containers_pane_owner);
+    const unsigned int items =
+        (root != JSON_NONE) ? EMBED_CALL(pane_member, ContainersPaneCtx, .json = &json, .node = root, .name = "items")
+                            : JSON_NONE;
     int read = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = items,
                           .type = CFG_JSON_ARRAY);
     if (!read)
@@ -492,22 +492,22 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         const char *const containers = (count == 1u) ? "containers-pane.container" : "containers-pane.containers";
         const char *const pods = (count == 1u) ? "containers-pane.pod" : "containers-pane.pods";
         command_line_message_put(&(MessageCfg){.id = docker ? containers : pods,
-                                         .out = &counted_line,
-                                         .number_names = (const char *const[]){"count"},
-                                         .numbers = (const unsigned long long[]){count},
-                                         .number_count = 1u});
+                                               .out = &counted_line,
+                                               .number_names = (const char *const[]){"count"},
+                                               .numbers = (const unsigned long long[]){count},
+                                               .number_count = 1u});
         (void)mmgr_line_finish(&counted_line);
         const char *const listed = docker ? "containers-pane.docker-running" : "containers-pane.kubernetes-running";
         const char *const dropped =
             docker ? "containers-pane.docker-running-dropped" : "containers-pane.kubernetes-running-dropped";
         command_line_message_put(&(MessageCfg){.id = (s_pane.taken.refused != 0u) ? dropped : listed,
-                                         .out = &line,
-                                         .names = (const char *const[]){"counted"},
-                                         .values = (const char *const[]){counted},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"running", "dropped"},
-                                         .numbers = (const unsigned long long[]){running, s_pane.taken.refused},
-                                         .number_count = 2u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"counted"},
+                                               .values = (const char *const[]){counted},
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"running", "dropped"},
+                                               .numbers = (const unsigned long long[]){running, s_pane.taken.refused},
+                                               .number_count = 2u});
     }
     s_pane.status_length = line.at;
     (void)mmgr_line_finish(&line);
@@ -669,7 +669,7 @@ int cli_containers_pane_row(const CliContainersPaneCfg *args)
     row->running = 0;
     VerbaLinea text = {row->text, sizeof(row->text), 0ULL};
     mmgr_line_put(&text, command_line_message((s_pane.kind == CLI_CONTAINERS_DOCKER) ? "containers-pane.no-containers"
-                                                                            : "containers-pane.no-pods"));
+                                                                                     : "containers-pane.no-pods"));
     row->text_length = text.at;
     (void)mmgr_line_finish(&text);
     row->second[0] = '\0';

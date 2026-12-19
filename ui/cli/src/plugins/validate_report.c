@@ -100,10 +100,10 @@ static void report_barriers(CliValidateWorkState *work)
         {
             command_line_message_put(
                 &(MessageCfg){.id = "validate-report.still-stops-check-ceiling",
-                                 .out = &lifted_line,
-                                 .number_names = (const char *const[]){"stuck_at"},
-                                 .numbers = (const unsigned long long[]){(unsigned long long)(work->stuck_at[key])},
-                                 .number_count = 1u});
+                              .out = &lifted_line,
+                              .number_names = (const char *const[]){"stuck_at"},
+                              .numbers = (const unsigned long long[]){(unsigned long long)(work->stuck_at[key])},
+                              .number_count = 1u});
         }
         else if (still)
         {
@@ -117,10 +117,10 @@ static void report_barriers(CliValidateWorkState *work)
             EMBED_CALL(report_setting, ValidateReportCtx, .work = work, .out = &setting_line, .key = key);
             (void)mmgr_line_finish(&setting_line);
             command_line_message_put(&(MessageCfg){.id = "validate-report.passes-at",
-                                             .out = &lifted_line,
-                                             .names = (const char *const[]){"setting"},
-                                             .values = (const char *const[]){setting},
-                                             .count = 1u});
+                                                   .out = &lifted_line,
+                                                   .names = (const char *const[]){"setting"},
+                                                   .values = (const char *const[]){setting},
+                                                   .count = 1u});
         }
         mmgr_line_finish(&lifted_line);
         const char *const text = first->text + message->text;
@@ -131,10 +131,10 @@ static void report_barriers(CliValidateWorkState *work)
         char msg_buf[8192];
         VerbaLinea msg = {msg_buf, sizeof(msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "validate-report.stopped-check-here",
-                                         .out = &msg,
-                                         .names = (const char *const[]){"name", "about"},
-                                         .values = (const char *const[]){stopping->name, stopping->about},
-                                         .count = 2u});
+                                               .out = &msg,
+                                               .names = (const char *const[]){"name", "about"},
+                                               .values = (const char *const[]){stopping->name, stopping->about},
+                                               .count = 2u});
         mmgr_line_put_n(&msg, text, first_line);
         const CliFinding finding = {
             message->line, message->col, message->end_line, message->end_col, still ? 1u : 3u, "barrier", barrier,
@@ -156,8 +156,7 @@ static void report_repeats(CliValidateWorkState *work)
         const CliFinding *const finding = &work->findings[at];
         int repeated = 0;
         for (unsigned int now = 0u;
-             !repeated &&
-             (cellul.eq(&(CatenaFinitaCfg){.src = finding->type, .other = "math", .cap = POOL_BYTES})) &&
+             !repeated && (cellul.eq(&(CatenaFinitaCfg){.src = finding->type, .other = "math", .cap = POOL_BYTES})) &&
              (now < last->count);
              now += 1u)
         {
@@ -212,10 +211,10 @@ EMBED_INLINE void report_on_count(const ValidateReportCtx *args)
 {
     mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
     command_line_message_put(&(MessageCfg){.id = (args->count == 1ULL) ? args->one : args->many,
-                                     .out = args->out,
-                                     .number_names = (const char *const[]){"count"},
-                                     .numbers = (const unsigned long long[]){args->count},
-                                     .number_count = 1u});
+                                           .out = args->out,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){args->count},
+                                           .number_count = 1u});
 }
 
 // A raised barrier: its name, and its key in the barriers of the tool
@@ -241,11 +240,12 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
     const Json *const json = &args->work->json;
     if (args->work->late)
     {
-        command_line_message_put(&(MessageCfg){.id = "validate-report.check-ran-past-seconds",
-                                         .out = args->out,
-                                         .number_names = (const char *const[]){"patience"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(tool->patience)},
-                                         .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "validate-report.check-ran-past-seconds",
+                          .out = args->out,
+                          .number_names = (const char *const[]){"patience"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(tool->patience)},
+                          .number_count = 1u});
     }
     else if (args->passed && (args->work->theorem_count == 0u))
     {
@@ -255,10 +255,10 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
     {
         command_line_message_put(
             &(MessageCfg){.id = "validate-report.theorems-check",
-                             .out = args->out,
-                             .number_names = (const char *const[]){"theorem_count"},
-                             .numbers = (const unsigned long long[]){(unsigned long long)(args->work->theorem_count)},
-                             .number_count = 1u});
+                          .out = args->out,
+                          .number_names = (const char *const[]){"theorem_count"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(args->work->theorem_count)},
+                          .number_count = 1u});
     }
     if (args->math > 0ULL)
     {
@@ -300,20 +300,20 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
         (void)mmgr_line_finish(&settings_line);
         mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
         command_line_message_put(&(MessageCfg){.id = "validate-report.raised-to",
-                                         .out = args->out,
-                                         .names = (const char *const[]){"settings"},
-                                         .values = (const char *const[]){settings},
-                                         .count = 1u});
+                                               .out = args->out,
+                                               .names = (const char *const[]){"settings"},
+                                               .values = (const char *const[]){settings},
+                                               .count = 1u});
     }
     if (args->work->own_size > 0ULL)
     {
         mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
         command_line_message_put(&(MessageCfg){.id = "validate-report.own-settings",
-                                         .out = args->out,
-                                         .names = (const char *const[]){"settings"},
-                                         .values = (const char *const[]){args->work->own},
-                                         .sizes = (const unsigned long long[]){args->work->own_size},
-                                         .count = 1u});
+                                               .out = args->out,
+                                               .names = (const char *const[]){"settings"},
+                                               .values = (const char *const[]){args->work->own},
+                                               .sizes = (const unsigned long long[]){args->work->own_size},
+                                               .count = 1u});
     }
     if (args->untrusted->at > 0ULL)
     {
@@ -327,20 +327,21 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
         {
             const char *const axiom =
                 EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = tool->trusted, .index = index),
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = tool->trusted, .index = index),
                            .length_pointer = NULL);
             mmgr_line_put(&axioms_line, (index > 0u) ? ", " : "");
             mmgr_line_put(&axioms_line, axiom);
         }
         (void)mmgr_line_finish(&axioms_line);
         mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
-        command_line_message_put(&(MessageCfg){.id = "validate-report.untrusted-axioms",
-                                         .out = args->out,
-                                         .names = (const char *const[]){"theorems", "axioms"},
-                                         .values = (const char *const[]){args->untrusted->out, axioms},
-                                         .sizes = (const unsigned long long[]){args->untrusted->at, MESSAGE_WHOLE},
-                                         .count = 2u});
+        command_line_message_put(
+            &(MessageCfg){.id = "validate-report.untrusted-axioms",
+                          .out = args->out,
+                          .names = (const char *const[]){"theorems", "axioms"},
+                          .values = (const char *const[]){args->untrusted->out, axioms},
+                          .sizes = (const unsigned long long[]){args->untrusted->at, MESSAGE_WHOLE},
+                          .count = 2u});
     }
 }
 
@@ -445,11 +446,10 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
             (error && (cellul.eq(&(CatenaFinitaCfg){.src = finding->type, .other = "barrier", .cap = POOL_BYTES})))
                 ? 1ULL
                 : 0ULL;
-        gaps +=
-            (error && ((cellul.eq(&(CatenaFinitaCfg){.src = finding->type, .other = "flag", .cap = POOL_BYTES})) ||
-                       (cellul.eq(&(CatenaFinitaCfg){.src = finding->type, .other = "axiom", .cap = POOL_BYTES}))))
-                ? 1ULL
-                : 0ULL;
+        gaps += (error && ((cellul.eq(&(CatenaFinitaCfg){.src = finding->type, .other = "flag", .cap = POOL_BYTES})) ||
+                           (cellul.eq(&(CatenaFinitaCfg){.src = finding->type, .other = "axiom", .cap = POOL_BYTES}))))
+                    ? 1ULL
+                    : 0ULL;
     }
     const int passed = !args->work->late && (math == 0ULL) && (blocked == 0ULL) && (gaps == 0ULL);
     VerbaLinea verdict = {cell->verdict, sizeof(cell->verdict), 0ULL};
@@ -469,8 +469,7 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
     }
     else
     {
-        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->report,
-                   .text = args->project,
+        EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = args->report, .text = args->project,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = args->project, .cap = POOL_BYTES}));
     }
     mmgr_line_put(args->report, passed ? ",\"passes\":true,\"verdict\":" : ",\"passes\":false,\"verdict\":");

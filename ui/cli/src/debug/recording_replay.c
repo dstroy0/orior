@@ -317,8 +317,8 @@ void cli_replay_frame_write(const CliRecordingSerialStepCtx *args)
     mmgr_line_put(args->out, ",\"column\":1,\"source\":{\"name\":");
     embed_word end = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = POOL_BYTES});
     embed_word start = end;
-    start = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = full,
-                                   .at = start, .set = "/\\");
+    start = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = full, .at = start,
+                                   .set = "/\\");
     if (start == end)
     {
         mmgr_line_put(args->out, "null");
@@ -342,8 +342,8 @@ static unsigned int s_stack[512][2];
 int cli_replay_integer(const CliRecordingJsonCtx *args)
 {
     unsigned long long *value = args->value;
-    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = args->id, .type = CFG_JSON_NUMBER)
+    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = args->id, .type = CFG_JSON_NUMBER)
                                  ? args->json->text + args->json->node[args->id].text
                                  : NULL;
     const unsigned long long length = (text != NULL) ? args->json->node[args->id].length : 0ULL;

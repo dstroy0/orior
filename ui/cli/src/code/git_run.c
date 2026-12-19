@@ -3,11 +3,11 @@
 // git_run.c: git started at a tree with the words that trust gives. The call reads its errors on a thread of their own.
 // It writes its input on another while it reads its output. Thus none of the three waits on a pipe that the others
 // fill. What git gave goes in a work state of the run's own, a cell taken for it
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/trust.h"
 #include "embed_types.h"
 #include "git_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -175,10 +175,9 @@ static void errors_read(void *context)
         char reserve[4096];
         const unsigned long long capacity_remaining = CLI_GIT_ERR - 1ULL - result->err_size;
         char *const into = (capacity_remaining != 0ULL) ? (result->err + result->err_size) : reserve;
-        const unsigned long long got =
-            EMBED_CALL(capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx,
-                       .pipe_handle = work_state->spawned.err, .piece = into,
-                       .capacity = (capacity_remaining != 0ULL) ? capacity_remaining : sizeof(reserve));
+        const unsigned long long got = EMBED_CALL(
+            capacity_pipe_handle_internal.spawn_read, CapacityPipeHandleCtx, .pipe_handle = work_state->spawned.err,
+            .piece = into, .capacity = (capacity_remaining != 0ULL) ? capacity_remaining : sizeof(reserve));
         if (got == 0ULL)
         {
             break;
@@ -262,12 +261,12 @@ int cli_git_result(const CliGitResultCtx *args)
         set += 1u;
     }
     const int started =
-        (input != NULL) ? EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx,
-                                     .spawned = &work_state->spawned, .words = work_state->words, .folder = args->root,
-                                     .settings = settings, .count = set, .detached = 1, .err_msg = args->err_msg)
-                        : EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx,
-                                     .spawned = &work_state->spawned, .words = work_state->words, .folder = args->root,
-                                     .settings = settings, .count = set, .detached = 1, .err_msg = args->err_msg);
+        (input != NULL) ? EMBED_CALL(words_err_msg_internal.spawn_feed, WordsErrMsgCtx, .spawned = &work_state->spawned,
+                                     .words = work_state->words, .folder = args->root, .settings = settings,
+                                     .count = set, .detached = 1, .err_msg = args->err_msg)
+                        : EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .spawned = &work_state->spawned,
+                                     .words = work_state->words, .folder = args->root, .settings = settings,
+                                     .count = set, .detached = 1, .err_msg = args->err_msg);
     if (!started)
     {
         return 0;
@@ -314,8 +313,7 @@ int cli_git_result(const CliGitResultCtx *args)
     {
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &work_state->writer);
     }
-    args->result->ok =
-        EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &work_state->spawned) == 0LL;
+    args->result->ok = EMBED_CALL(spawned_internal.spawn_wait, SpawnedCtx, .spawned = &work_state->spawned) == 0LL;
     EMBED_CALL(spawned_internal.spawn_close, SpawnedCtx, .spawned = &work_state->spawned);
     return 1;
 }
@@ -376,11 +374,12 @@ int cli_git_on_run(const CliGitRootCtx *args)
     }
     else if (from == to)
     {
-        command_line_message_put(&(MessageCfg){.id = "git-run.git-failed",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"request"},
-                                         .values = (const char *const[]){(args->count != 0u) ? args->request[0] : ""},
-                                         .count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "git-run.git-failed",
+                          .out = args->err_msg,
+                          .names = (const char *const[]){"request"},
+                          .values = (const char *const[]){(args->count != 0u) ? args->request[0] : ""},
+                          .count = 1u});
     }
     else
     {
@@ -405,8 +404,7 @@ int cli_git_is_id(const CliGitCtx *args)
         return 0;
     }
     if (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->id, .at = 0ULL,
-                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}),
-                   .classes = TEXT_DIGITS,
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}), .classes = TEXT_DIGITS,
                    .set = "abcdefABCDEF") != cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = POOL_BYTES}))
     {
         return 0;
@@ -424,10 +422,9 @@ int cli_git_adjacent(const CliGitRootErrMsgCtx *args)
     }
     if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = full, .out = args->folder))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->folder,
-                          .src = args->root,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->folder,
+                                .src = args->root,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     }
     const unsigned long long root_length = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES});
     while (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->folder) &&
@@ -448,18 +445,17 @@ int cli_git_adjacent(const CliGitRootErrMsgCtx *args)
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = POOL_BYTES}) + 1u});
     }
     char relative[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->folder, .path = full,
-               .relative_out = relative);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->folder, .path = full, .relative_out = relative);
     VerbaLinea line = {args->displayed, PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&line, "./");
     mmgr_line_put(&line, relative);
     if (mmgr_line_finish(&line) == 0ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "git-run.path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
         return 0;
     }
     return 1;

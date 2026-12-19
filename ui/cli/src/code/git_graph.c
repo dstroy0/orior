@@ -319,10 +319,8 @@ EMBED_INLINE int cli_commit_matches_with(const GitGraphCtx *args, CliCommitMatch
     mmgr_line_finish(&line);
     for (unsigned int at = 0u; at < args->count_value; at += 1u)
     {
-        if (cellul.find(&(CatenaFinitaCfg){.src = cell->lower_text,
-                                           .cap = POOL_BYTES,
-                                           .other = args->words[at],
-                                           .other_cap = POOL_BYTES}) == NULL)
+        if (cellul.find(&(CatenaFinitaCfg){
+                .src = cell->lower_text, .cap = POOL_BYTES, .other = args->words[at], .other_cap = POOL_BYTES}) == NULL)
         {
             return 0;
         }
@@ -372,8 +370,8 @@ EMBED_INLINE int cli_draw_append(const GitGraphCtx *args)
     const char *const parents_end = fields[1] + lengths[1];
     while (word_text < parents_end)
     {
-        word_text += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = word_text,
-                                .at = 0ULL, .size = (unsigned long long)(parents_end - word_text), .set = " ");
+        word_text += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = word_text, .at = 0ULL,
+                                .size = (unsigned long long)(parents_end - word_text), .set = " ");
         const char *word_past = word_text;
         word_past += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = word_past, .at = 0ULL,
                                 .size = (unsigned long long)(parents_end - word_past), .set = " ");
@@ -433,13 +431,12 @@ static void cli_git_graph_with(const CliGitRootQueryCfg *args, CliGitGraphCell *
     const char *word_text = args->query;
     while ((word_text[0] != '\0') && (words < CLI_GIT_QUERY_WORDS))
     {
-        word_text += EMBED_CALL(
-            text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = word_text, .at = 0ULL,
-            .size = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = POOL_BYTES}), .set = TEXT_WHITE);
+        word_text +=
+            EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = word_text, .at = 0ULL,
+                       .size = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = POOL_BYTES}), .set = TEXT_WHITE);
         const char *end = word_text;
         end += EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = end, .at = 0ULL,
-                          .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}),
-                          .set = TEXT_WHITE);
+                          .size = cellul.len(&(CatenaFinitaCfg){.src = end, .cap = POOL_BYTES}), .set = TEXT_WHITE);
         if (end > word_text)
         {
             VerbaLinea line = {cell->words[words], NAME_MAX_LEN, 0ULL};

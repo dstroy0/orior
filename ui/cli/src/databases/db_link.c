@@ -101,10 +101,10 @@ int cli_db_link_open(const CliDbLinkCtx *args)
     char warned[NAME_MAX_LEN + 64u];
     VerbaLinea line = {warned, sizeof(warned), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "db-link.no-type-database-impero",
-                                     .out = &line,
-                                     .names = (const char *const[]){"type"},
-                                     .values = (const char *const[]){args->config->type},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"type"},
+                                           .values = (const char *const[]){args->config->type},
+                                           .count = 1u});
     mmgr_line_finish(&line);
     EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = warned);
     return 0;

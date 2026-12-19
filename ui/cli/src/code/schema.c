@@ -46,15 +46,15 @@ void cli_schema_free(CliSchemaWork *work)
 
 int cli_schema_reads(const CliSchemaCfg *args)
 {
-    const char *const dot = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
-    const char *const slash = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '/');
-    const char *const back = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '\\');
+    const char *const dot =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '/');
+    const char *const back =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '\\');
     if ((dot == NULL) || ((slash != NULL) && (slash > dot)) || ((back != NULL) && (back > dot)) ||
         (dot == args->path) || (dot[-1] == '/') || (dot[-1] == '\\'))
     {
@@ -95,11 +95,11 @@ EMBED_INLINE void schema_missing(const SchemaCtx *args)
     const CliBuildLines *lines = args->lines;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &args->work->found);
     command_line_message_put(&(MessageCfg){.id = "schema.impero-stores-no-schema",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"from"},
-                                     .values = (const char *const[]){text + from},
-                                     .sizes = (const unsigned long long[]){(unsigned long long)(to - from)},
-                                     .count = 1u});
+                                           .out = &msg,
+                                           .names = (const char *const[]){"from"},
+                                           .values = (const char *const[]){text + from},
+                                           .sizes = (const unsigned long long[]){(unsigned long long)(to - from)},
+                                           .count = 1u});
     const unsigned int finding =
         EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &args->work->found, .message = &msg,
                    .lines = lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "schema-missing");
@@ -114,10 +114,10 @@ EMBED_INLINE void schema_missing(const SchemaCtx *args)
                .size = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = POOL_BYTES}), .from = '\\', .to = '/');
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &args->work->found);
     command_line_message_put(&(MessageCfg){.id = "schema.fetch-schema",
-                                     .out = &title,
-                                     .names = (const char *const[]){"place"},
-                                     .values = (const char *const[]){place},
-                                     .count = 1u});
+                                           .out = &title,
+                                           .names = (const char *const[]){"place"},
+                                           .values = (const char *const[]){place},
+                                           .count = 1u});
     char line[PATH_MAX_LEN * 3u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, "curl -fsSL --create-dirs -o '");

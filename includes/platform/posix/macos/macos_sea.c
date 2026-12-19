@@ -12,10 +12,10 @@ int sea_older_node(const SeaSystemCfg *args)
 {
     const unsigned long long version[2] = {args->major, args->minor};
     command_line_message_put(&(MessageCfg){.id = "sea.macos-needs-postject",
-                                     .out = args->err_msg,
-                                     .number_names = (const char *const[]){"major", "minor"},
-                                     .numbers = version,
-                                     .number_count = 2u});
+                                           .out = args->err_msg,
+                                           .number_names = (const char *const[]){"major", "minor"},
+                                           .numbers = version,
+                                           .number_count = 2u});
     return 0;
 }
 #endif

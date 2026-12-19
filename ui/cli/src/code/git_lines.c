@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_lines.c: the commit that last changed each line of a file as the editor has it, read from git blame's porcelain
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "git_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A path git gives from the repository's folder made the tree's: `strip` taken from its start and `add` put there
 typedef struct
@@ -89,8 +89,7 @@ EMBED_INLINE void cli_line_blamed(const GitLinesCtx *args)
                                           .at = found->commit[at].id);
         nonzero =
             id[EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = id, .at = 0ULL,
-                          .size = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}), .set = "0")] !=
-            '\0';
+                          .size = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = POOL_BYTES}), .set = "0")] != '\0';
     }
     if (found->lines < CLI_GIT_LINES)
     {
@@ -295,8 +294,7 @@ int cli_git_line_history(const CliGitLengthCfg *args)
     mmgr_line_finish(&repo_line);
     char from_tree[PATH_MAX_LEN];
     char relative[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = folder,
-               .relative_out = relative);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = folder, .relative_out = relative);
     VerbaLinea tree_line = {from_tree, sizeof(from_tree), 0ULL};
     mmgr_line_put(&tree_line, relative);
     mmgr_line_put(&tree_line, (relative[0] != '\0') ? "/" : "");
@@ -335,10 +333,10 @@ int cli_git_line_history(const CliGitLengthCfg *args)
     if (!blamed)
     {
         command_line_message_put(&(MessageCfg){.id = "git-lines.git-no-history",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){args->file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){args->file},
+                                               .count = 1u});
     }
     return blamed;
 }

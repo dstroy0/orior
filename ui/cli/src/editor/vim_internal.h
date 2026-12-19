@@ -7,8 +7,8 @@
 #ifndef VIM_INTERNAL_H
 #define VIM_INTERNAL_H
 
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/editor/view.h"
+#include "../../../../includes/pool/pool.h"
 #include "vim.h"
 
 typedef struct CliVimCtx CliVimCtx;

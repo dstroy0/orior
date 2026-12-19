@@ -95,8 +95,7 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
     {
         return;
     }
-    KeyedOrder *const records =
-        g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(KeyedOrder), g_text_owner);
+    KeyedOrder *const records = g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(KeyedOrder), g_text_owner);
     if (records == NULL)
     {
         return;
@@ -140,8 +139,8 @@ EMBED_INLINE unsigned int keyed_find(const KeyedCtx *args)
 {
     const Keyed *keyed = args->keyed;
     // Explicit cast takes the size of a key, a path's, which an unsigned int counts
-    const KeyedOrder wanted = {
-        args->hash, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES}), 0u};
+    const KeyedOrder wanted = {args->hash,
+                               (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES}), 0u};
     unsigned int low = 0u;
     unsigned int high = keyed->ordered;
     while (low < high)
@@ -185,10 +184,10 @@ EMBED_INLINE void keyed_reject(const KeyedCtx *args)
     char msg_buf[PATH_MAX_LEN + 256u];
     VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "keyed.not-stored",
-                                     .out = &line,
-                                     .names = (const char *const[]){"store", "key", "reason"},
-                                     .values = (const char *const[]){args->keyed->name, args->key, args->why},
-                                     .count = 3u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"store", "key", "reason"},
+                                           .values = (const char *const[]){args->keyed->name, args->key, args->why},
+                                           .count = 3u});
     mmgr_line_ch(&line, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = msg_buf, .length = line.at);
 }
@@ -255,11 +254,10 @@ EMBED_INLINE const CarcerMovableEntry *keyed_cell_reused(const KeyedCtx *args)
         return NULL;
     }
     KeyedEntry one = {0};
-    (void)g_platform_guard->movable_buf_read(
-        &(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
-                            .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
-                            .dst = &one,
-                            .bytes = sizeof(one)});
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = keyed->page[at / KEYED_PAGE],
+                                                                 .offset = (embed_word)(at % KEYED_PAGE) * sizeof(one),
+                                                                 .dst = &one,
+                                                                 .bytes = sizeof(one)});
     if (!one.used || (one.cell == NULL) || (one.size < args->needed))
     {
         EMBED_CALL(keyed_table.remove_at, KeyedCfg, .keyed_out = keyed, .at = at);
@@ -344,13 +342,13 @@ int keyed_append(const KeyedKeyAdjacentCfg *args)
         &(CarcerMovableCfg){.cell = place, .offset = (embed_word)(needed - 1ULL), .src = &s_zero, .bytes = 1u});
     // a key's and a second text's sizes are a path's and a URI's, far inside what an unsigned int represents
     const KeyedEntry entry = {1,
-                                 keyed_key_adjacent.hash(args),
-                                 place,
-                                 capacity,
-                                 (unsigned int)key_size,
-                                 (unsigned int)adjacent_size,
-                                 text_at,
-                                 args->size_value};
+                              keyed_key_adjacent.hash(args),
+                              place,
+                              capacity,
+                              (unsigned int)key_size,
+                              (unsigned int)adjacent_size,
+                              text_at,
+                              args->size_value};
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->keyed_out->page[(args->keyed_out->entries) / KEYED_PAGE],
                             .offset = (embed_word)((args->keyed_out->entries) % KEYED_PAGE) * sizeof(KeyedEntry),

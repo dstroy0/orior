@@ -50,9 +50,9 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
         while (going)
         {
             unsigned long long place = 0ULL;
-            const int closed = (open != NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg,
-                                                            .text = text + rest, .length_value = line.end - rest,
-                                                            .required = open, .size = 3u, .at_pointer = &place);
+            const int closed = (open != NULL) && EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest,
+                                                            .length_value = line.end - rest, .required = open,
+                                                            .size = 3u, .at_pointer = &place);
             if ((open != NULL) && !closed)
             {
                 going = 0;
@@ -76,11 +76,11 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
             unsigned long long double_at = 0ULL;
             unsigned long long single_at = 0ULL;
             const int has_double =
-                EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest,
-                           .length_value = line.end - rest, .required = "\"\"\"", .size = 3u, .at_pointer = &double_at);
+                EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest, .length_value = line.end - rest,
+                           .required = "\"\"\"", .size = 3u, .at_pointer = &double_at);
             const int has_single =
-                EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest,
-                           .length_value = line.end - rest, .required = "'''", .size = 3u, .at_pointer = &single_at);
+                EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = text + rest, .length_value = line.end - rest,
+                           .required = "'''", .size = 3u, .at_pointer = &single_at);
             if (!has_double && !has_single)
             {
                 going = 0;
@@ -185,8 +185,8 @@ int cli_fill_docstring(const CliFillTextCtx *args)
         last = after;
     }
     const char *const lead = args->text + first.start;
-    const unsigned long long comment_prefix_size = EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg,
-                                                              .text = lead, .size = first.end - first.start);
+    const unsigned long long comment_prefix_size =
+        EMBED_CALL(text_size_from_u_64s.lead, TextSizeFromU64sCfg, .text = lead, .size = first.end - first.start);
     unsigned long long opening = 0ULL;
     if (first.index == string.start)
     {

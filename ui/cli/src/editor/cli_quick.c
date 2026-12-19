@@ -12,14 +12,14 @@
 #include "../../../../includes/code/symbols.h"
 #include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/pool/pool.h"
-#include "../machine/recent.h"
+#include "../../../../includes/editor/view.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../machine/recent.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "files.h"
 #include "files_internal.h"
-#include "../../../../includes/editor/view.h"
 
 // the sentences of the rows that go nowhere, the details, and the field's sentences while the text is empty
 #define QUICK_READING command_line_message("quick.reading")
@@ -271,8 +271,8 @@ EMBED_INLINE void quick_file_row(const QuickCtx *args)
         return;
     }
     // the name starts past the last slash, at 0 where the path has none
-    const unsigned long long name = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                               .text = args->text, .at = args->length, .set = "/");
+    const unsigned long long name = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->text,
+                                               .at = args->length, .set = "/");
     const unsigned int cut = EMBED_CALL(quick_characters, QuickCtx, .text = args->text, .length = name);
     mmgr_line_put_n(&build->text, args->text, args->length);
     row->target_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->target);
@@ -400,8 +400,8 @@ static void quick_files_ranked(const EachRowsCountCfg *each)
         for (unsigned int at = 0u; (at < recents) && (at < args->max); at += 1u)
         {
             EMBED_CALL(quick_file_row, QuickCtx, .build = build, .text = recent[at],
-                       .length = cellul.len(&(CatenaFinitaCfg){.src = recent[at], .cap = PATH_MAX_LEN}),
-                       .opened = 1, .line = line, .column = column);
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = recent[at], .cap = PATH_MAX_LEN}), .opened = 1,
+                       .line = line, .column = column);
         }
         return;
     }
@@ -562,8 +562,7 @@ static void quick_commands_scored(const EachRowsCountCfg *each)
         unsigned int ran = CLI_RECENT_MAX;
         for (unsigned int recent_at = 0u; (ran == CLI_RECENT_MAX) && (recent_at < recents); recent_at += 1u)
         {
-            ran = cellul.eq(
-                      &(CatenaFinitaCfg){.src = recent[recent_at], .other = item->command, .cap = LABEL_MAX_LEN})
+            ran = cellul.eq(&(CatenaFinitaCfg){.src = recent[recent_at], .other = item->command, .cap = LABEL_MAX_LEN})
                       ? recent_at
                       : CLI_RECENT_MAX;
         }
@@ -680,10 +679,10 @@ EMBED_INLINE void quick_line(const QuickCtx *args)
         if (row != NULL)
         {
             command_line_message_put(&(MessageCfg){.id = "quick.line-asked",
-                                             .out = &build->text,
-                                             .number_names = (const char *const[]){"lines"},
-                                             .numbers = &lines,
-                                             .number_count = 1u});
+                                                   .out = &build->text,
+                                                   .number_names = (const char *const[]){"lines"},
+                                                   .numbers = &lines,
+                                                   .number_count = 1u});
             row->label_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->label);
         }
         return;
@@ -696,10 +695,10 @@ EMBED_INLINE void quick_line(const QuickCtx *args)
     const unsigned long long displayed = (numbers[0] < lines) ? numbers[0] : lines;
     const unsigned long long place[2] = {displayed, numbers[1]};
     command_line_message_put(&(MessageCfg){.id = (numbers[1] != 0ULL) ? "quick.line-go-column" : "quick.line-go",
-                                     .out = &build->text,
-                                     .number_names = (const char *const[]){"line", "column"},
-                                     .numbers = place,
-                                     .number_count = (numbers[1] != 0ULL) ? 2u : 1u});
+                                           .out = &build->text,
+                                           .number_names = (const char *const[]){"line", "column"},
+                                           .numbers = place,
+                                           .number_count = (numbers[1] != 0ULL) ? 2u : 1u});
     row->label_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->label);
     row->target = (unsigned int)build->text.at;
     mmgr_line_put(&build->text, s_quick.path);
@@ -739,13 +738,13 @@ EMBED_INLINE void quick_symbol_row(const QuickCtx *args)
     const char *const path = args->path;
     const unsigned long long line_number = args->at + 1ULL;
     command_line_message_put(&(MessageCfg){.id = args->in_tree ? "quick.symbol-place" : "quick.symbol-line",
-                                     .out = &build->text,
-                                     .names = (const char *const[]){"type", "path"},
-                                     .values = (const char *const[]){args->type_text, path},
-                                     .count = args->in_tree ? 2u : 1u,
-                                     .number_names = (const char *const[]){"line"},
-                                     .numbers = &line_number,
-                                     .number_count = 1u});
+                                           .out = &build->text,
+                                           .names = (const char *const[]){"type", "path"},
+                                           .values = (const char *const[]){args->type_text, path},
+                                           .count = args->in_tree ? 2u : 1u,
+                                           .number_names = (const char *const[]){"line"},
+                                           .numbers = &line_number,
+                                           .number_count = 1u});
     row->detail_length = EMBED_CALL(quick_written, QuickCtx, .build = build, .at = row->detail);
     row->target = (unsigned int)build->text.at;
     mmgr_line_put(&build->text, path);
@@ -846,8 +845,8 @@ EMBED_INLINE void quick_tree(const QuickCtx *args)
     mmgr_line_put_n(&typed, args->text, args->length);
     (void)mmgr_line_finish(&typed);
     QuickTreeFound found = {build, query};
-    if (EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = query,
-                   .max = args->max, .each = quick_tree_found, .context = &found))
+    if (EMBED_CALL(symbols_query_max.tree_declarations_each, SymbolsQueryMaxCfg, .query = query, .max = args->max,
+                   .each = quick_tree_found, .context = &found))
     {
         build->reading = 1;
         EMBED_CALL(quick_said, QuickCtx, .build = build, .type = CLI_QUICK_ROW_READING, .text = QUICK_READING);
@@ -1369,8 +1368,8 @@ void cli_quick_view(const CliQuickCfg *args)
 {
     const unsigned int mode = EMBED_CALL(quick_mode, QuickCtx, .now_ms = 0ULL);
     const char *const placeholder = command_line_message((mode == CLI_QUICK_EVERYWHERE) ? "quick.placeholder-everywhere"
-                                                : (mode == CLI_QUICK_COMMANDS) ? "quick.placeholder-commands"
-                                                                               : "quick.placeholder-files");
+                                                         : (mode == CLI_QUICK_COMMANDS) ? "quick.placeholder-commands"
+                                                                                        : "quick.placeholder-files");
     const unsigned long long placeholder_length =
         cellul.len(&(CatenaFinitaCfg){.src = placeholder, .cap = ERR_MSG_MAX_LEN});
     *args->view_out =

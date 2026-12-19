@@ -3,9 +3,9 @@
 // archive_zip.c: a zip read and written. The call finds its directory at its end, zip64's among them. Then it reads
 // each central record and its member's name, in UTF-8, in the reader's code page, or else in the old DOS page.
 // Also a member's bytes, stored or deflated, and checked. Last, the zip written anew with one changed member
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "archive_internal.h"
 #include "code_page.h"
 
@@ -297,10 +297,10 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     if ((record.flags & 1ULL) != 0ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "archive-zip.encrypted",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     unsigned long long mark = 0ULL;
@@ -314,10 +314,10 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     if (mark != 0x04034b50ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "archive-zip.s-own-header-broken",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes, .size = size,
@@ -331,10 +331,10 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     if ((start > size) || (record.packed > (size - start)))
     {
         command_line_message_put(&(MessageCfg){.id = "archive.ends-too-early",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     const unsigned char *const packed = bytes + start;
@@ -343,10 +343,10 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
         if (record.packed > capacity)
         {
             command_line_message_put(&(MessageCfg){.id = "archive.larger-than-impero-supports",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){name},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){name},
+                                                   .count = 1u});
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = out, .src = packed, .bytes = record.packed});
@@ -363,23 +363,24 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     }
     else
     {
-        command_line_message_put(&(MessageCfg){.id = "archive-zip.packed-method-which-impero",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"method"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(record.method)},
-                                         .number_count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "archive-zip.packed-method-which-impero",
+                          .out = err_msg,
+                          .names = (const char *const[]){"name"},
+                          .values = (const char *const[]){name},
+                          .count = 1u,
+                          .number_names = (const char *const[]){"method"},
+                          .numbers = (const unsigned long long[]){(unsigned long long)(record.method)},
+                          .number_count = 1u});
         return 0;
     }
     if (EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = out, .size = *out_size) != record.crc)
     {
         command_line_message_put(&(MessageCfg){.id = "archive-zip.checksum-not-correct",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
         return 0;
     }
     return 1;

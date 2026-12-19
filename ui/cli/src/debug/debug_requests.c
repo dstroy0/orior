@@ -72,11 +72,10 @@ EMBED_INLINE void requests_text(const DebugRequestsCtx *args)
     const char *name = args->name;
     VerbaLinea *out = args->out;
     unsigned long long length = 0ULL;
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = node, .name = name),
-                   .length_pointer = &length);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = node, .name = name),
+                                        .length_pointer = &length);
     if ((text == NULL) && (args->fallback == NULL))
     {
         mmgr_line_put(out, "null");
@@ -84,8 +83,8 @@ EMBED_INLINE void requests_text(const DebugRequestsCtx *args)
     }
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = out,
                .text_bytes = (const unsigned char *)((text != NULL) ? text : args->fallback),
-               .length = (text != NULL) ? length
-                                        : cellul.len(&(CatenaFinitaCfg){.src = args->fallback, .cap = POOL_BYTES}));
+               .length =
+                   (text != NULL) ? length : cellul.len(&(CatenaFinitaCfg){.src = args->fallback, .cap = POOL_BYTES}));
 }
 
 // a signed member of a node written, 0 where it is none
@@ -150,11 +149,10 @@ EMBED_INLINE void requests_variable(const DebugRequestsCtx *args)
                    .out = out);
     }
     mmgr_line_put(out, ",\"value\":");
-    const int has_value =
-        (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                       .object = args->one, .name = "value"),
-                    .length_pointer = NULL) != NULL);
+    const int has_value = (EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                         .json_read = json, .object = args->one, .name = "value"),
+                                      .length_pointer = NULL) != NULL);
     EMBED_CALL(requests_text, DebugRequestsCtx, .json = json, .node = args->one, .name = has_value ? "value" : "result",
                .fallback = "", .out = out);
     mmgr_line_put(out, ",\"type\":");
@@ -186,8 +184,8 @@ int debug_exceptions(const DebugJsonCfg *args)
     {
         mmgr_line_put(&answer->args.line, (at > 0u) ? "," : "");
         EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = args->json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                      .json_read = args->json, .array = on, .index = at),
+                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = args->json,
+                                      .array = on, .index = at),
                    .out = &answer->args.line, .indent = 0u, .sorted = 0);
     }
     mmgr_line_put(&answer->args.line, "]}");
@@ -209,10 +207,9 @@ int debug_exceptions(const DebugJsonCfg *args)
                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                               .json_read = args->json, .array = on, .index = one),
                            .length_pointer = NULL);
-            filter->on =
-                filter->on ||
-                ((named != NULL) &&
-                 (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = filter->filter, .cap = POOL_BYTES})));
+            filter->on = filter->on ||
+                         ((named != NULL) &&
+                          (cellul.eq(&(CatenaFinitaCfg){.src = named, .other = filter->filter, .cap = POOL_BYTES})));
         }
     }
     mmgr_line_put(args->out, "null");
@@ -266,12 +263,12 @@ int debug_threads(const DebugOutErrMsgIdStepCfg *args)
     const unsigned int threads = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                             .object = answer->root, .name = "threads");
     mmgr_line_ch(args->out, '[');
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = reply, .array = threads, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                          .array = threads, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = reply, .array = threads, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                            .array = threads, .index = at);
         mmgr_line_put(args->out, (at > 0u) ? ",{\"id\":" : "{\"id\":");
         EMBED_CALL(requests_sign, DebugRequestsCtx, .json = reply, .node = one, .name = "id", .out = args->out);
         mmgr_line_put(args->out, ",\"name\":");
@@ -304,14 +301,14 @@ int debug_stack(const DebugOutErrMsgIdThreadCfg *args)
     const unsigned int frames = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                            .object = answer->root, .name = "stackFrames");
     mmgr_line_ch(args->out, '[');
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = reply, .array = frames, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                          .array = frames, .index = at) != JSON_NONE;
          at += 1u)
     {
         mmgr_line_put(args->out, (at > 0u) ? "," : "");
         EMBED_CALL(cli_debug_out_internal.frame_write, CliDebugOutCtx, .json = reply,
-                   .frame = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                       .json_read = reply, .array = frames, .index = at),
+                   .frame = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                       .array = frames, .index = at),
                    .named = args->named, .context = args->context, .out = args->out);
     }
     mmgr_line_ch(args->out, ']');
@@ -376,12 +373,12 @@ int debug_scopes(const DebugOutErrMsgCfg *args)
     const unsigned int scopes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                            .object = answer->root, .name = "scopes");
     mmgr_line_ch(args->out, '[');
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = reply, .array = scopes, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                          .array = scopes, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = reply, .array = scopes, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                            .array = scopes, .index = at);
         mmgr_line_put(args->out, (at > 0u) ? ",{\"name\":" : "{\"name\":");
         EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "name", .fallback = "",
                    .out = args->out);
@@ -416,11 +413,11 @@ int debug_variables(const DebugOutCfg *args)
         return 0;
     }
     const Json *const reply = &answer->json;
-    const unsigned int variables = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = reply, .object = answer->root, .name = "variables");
+    const unsigned int variables = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
+                                              .object = answer->root, .name = "variables");
     mmgr_line_ch(args->out, '[');
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = reply, .array = variables, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                          .array = variables, .index = at) != JSON_NONE;
          at += 1u)
     {
         mmgr_line_put(args->out, (at > 0u) ? "," : "");
@@ -492,12 +489,12 @@ int debug_history(const DebugOutErrMsgIdCfg *args)
     const unsigned int changes = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
                                             .object = answer->root, .name = "changes");
     mmgr_line_ch(args->out, '[');
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = reply, .array = changes, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                          .array = changes, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = reply, .array = changes, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                            .array = changes, .index = at);
         unsigned long long step = 0ULL;
         (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                          .json = reply,
@@ -576,11 +573,10 @@ int debug_memory(const DebugOutErrMsgIdReferenceOffsetCfg *args)
     }
     const Json *const reply = &answer->json;
     unsigned long long length = 0ULL;
-    const char *const data =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = reply,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
-                                      .object = answer->root, .name = "data"),
-                   .length_pointer = &length);
+    const char *const data = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = reply,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = reply, .object = answer->root, .name = "data"),
+                                        .length_pointer = &length);
     unsigned long long unreadable = 0ULL;
     (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                      .json = reply,
@@ -593,8 +589,7 @@ int debug_memory(const DebugOutErrMsgIdReferenceOffsetCfg *args)
     mmgr_line_put(args->out, ",\"bytes\":[");
     // the bytes read from memory, in a cell of the max the base64 text decodes to
     const unsigned long long max = ((length / 4ULL) + 1ULL) * 3ULL;
-    unsigned char *const decoded =
-        (data != NULL) ? g_platform_guard->temporary_buf_alloc(max, g_debug_owner) : NULL;
+    unsigned char *const decoded = (data != NULL) ? g_platform_guard->temporary_buf_alloc(max, g_debug_owner) : NULL;
     const unsigned long long bytes = (decoded != NULL)
                                          ? EMBED_CALL(cli_debug_text_internal.base64, CliDebugTextCtx, .text = data,
                                                       .size = length, .out_bytes = decoded, .capacity = max)
@@ -635,15 +630,15 @@ int debug_instructions(const DebugOutErrMsgIdReferenceCfg *args)
         return 0;
     }
     const Json *const reply = &answer->json;
-    const unsigned int instructions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = reply, .object = answer->root, .name = "instructions");
+    const unsigned int instructions = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = reply,
+                                                 .object = answer->root, .name = "instructions");
     mmgr_line_ch(args->out, '[');
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = reply, .array = instructions, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                          .array = instructions, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = reply, .array = instructions, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = reply,
+                                            .array = instructions, .index = at);
         unsigned long long line = 0ULL;
         mmgr_line_put(args->out, (at > 0u) ? ",{\"address\":" : "{\"address\":");
         EMBED_CALL(requests_text, DebugRequestsCtx, .json = reply, .node = one, .name = "address", .fallback = "",

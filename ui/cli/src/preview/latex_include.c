@@ -105,8 +105,8 @@ static unsigned int include_argument(unsigned int from, unsigned int to, int bar
         range_out[1] = at;
         return at;
     }
-    const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                      .text = text, .at = at, .size = to, .set = " \t\n%{}\\");
+    const unsigned int end = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                      .at = at, .size = to, .set = " \t\n%{}\\");
     range_out[0] = at;
     range_out[1] = end;
     return end;
@@ -160,12 +160,12 @@ static unsigned int include_list_next(unsigned int at, unsigned int to, unsigned
     const char *const text = g_cli_latex.text;
     const unsigned int start = (unsigned int)EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
                                                         .text = text, .at = at, .size = to, .set = " \t\n");
-    const unsigned int comma = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                        .text = text, .at = start, .size = to, .set = ", \t\n");
+    const unsigned int comma = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                        .at = start, .size = to, .set = ", \t\n");
     name_out[0] = start;
     name_out[1] = comma;
-    const unsigned int after = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                        .text = text, .at = comma, .size = to, .set = ",");
+    const unsigned int after = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                        .at = comma, .size = to, .set = ",");
     return (after < to) ? after + 1u : to;
 }
 
@@ -330,8 +330,8 @@ static void include_read(const IncludeCtx *args)
         }
         if (text[at] == '%')
         {
-            at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
-                                          .at = at, .size = args->length, .set = "\n");
+            at = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = at,
+                                          .size = args->length, .set = "\n");
             continue;
         }
         IncludeCommand command;
@@ -417,12 +417,12 @@ static void include_join(const IncludeCtx *args)
     {
         g_cli_latex.text = text;
         g_cli_latex.length = args->length;
-        unsigned int next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                     .text = text, .at = at, .size = args->length, .set = "\\%");
+        unsigned int next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                     .at = at, .size = args->length, .set = "\\%");
         if ((next < args->length) && (text[next] == '%'))
         {
-            next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
-                                            .at = next, .size = args->length, .set = "\n");
+            next = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = next,
+                                            .size = args->length, .set = "\n");
             EMBED_CALL(include_put, IncludeCtx, .out = args->out, .at = args->at, .lines = args->lines,
                        .bytes = text + at, .count = next - at);
             at = next;

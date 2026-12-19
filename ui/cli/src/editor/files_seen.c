@@ -3,13 +3,13 @@
 // files_seen.c: what the tree lists off its trunk. That is git's list where git can read it, every file that it tracks
 // or would track, or else every file walked from the top. Also the tree's files set out flat for the length of one
 // call, sorted, in the temporary tier
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../machine/trust.h"
-#include "../../../../includes/text/text.h"
-#include "files_internal.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "../machine/trust.h"
+#include "files_internal.h"
 
 // A walk of the tree's folders. It holds those still to look in, each a cell that holds its path, and the folder it
 // looks in now. Then where each file it finds goes
@@ -83,8 +83,7 @@ static void walk_each(const EachNameIsFolderCfg *args)
         return;
     }
     char relative[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = walk->root, .path = path,
-               .relative_out = relative);
+    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = walk->root, .path = path, .relative_out = relative);
     EMBED_CALL(walk->each, EachPathLengthCfg, .context = walk->context, .path = relative,
                .length = cellul.len(&(CatenaFinitaCfg){.src = relative, .cap = POOL_BYTES}));
 }
@@ -156,8 +155,8 @@ static int git_list(const FilesSeenCtx *args)
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->root, .settings = NULL,
-                    .count = 0u, .run_result = run_result, .err_msg = &unstarted) ||
+    if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->root, .settings = NULL, .count = 0u,
+                    .run_result = run_result, .err_msg = &unstarted) ||
         (run_result->code != 0LL))
     {
         EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -222,15 +221,15 @@ int files_path_skip(const FilesGitCfg *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES});
     for (unsigned long long from = 0ULL; from < length;)
     {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = args->path, .at = from, .size = length, .set = "/");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->path,
+                                                  .at = from, .size = length, .set = "/");
         const unsigned long long size = end - from;
         for (unsigned int at = args->git ? 1u : 2u; at > 0u; at -= 1u)
         {
             const char *const skipped = s_skipped[at - 1u];
             if ((cellul.len(&(CatenaFinitaCfg){.src = skipped, .cap = NAME_MAX_LEN}) == size) &&
-                EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path + from,
-                           .other_pointer = skipped, .size = size))
+                EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->path + from, .other_pointer = skipped,
+                           .size = size))
             {
                 return 1;
             }
@@ -270,9 +269,8 @@ void files_ignored_read(const FilesRootPathsCfg *args)
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    if (EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = args->root,
-                   .settings = NULL, .count = 0u, .input = input, .length = used, .run_result = run_result,
-                   .err_msg = &unstarted) &&
+    if (EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words, .folder = args->root, .settings = NULL,
+                   .count = 0u, .input = input, .length = used, .run_result = run_result, .err_msg = &unstarted) &&
         (run_result->code == 0LL))
     {
         // git answers in the order of the ask, with the paths it ignores alone
@@ -363,7 +361,7 @@ const Files *cli_files_types_view(const FilesRootPathsCfg *args)
         bytes += (length - name) + 1ULL + ((ending != 0ULL) ? (ending + 1ULL) : 0ULL);
     }
     Files *const types = EMBED_CALL(cli_files_bytes_internal.work_alloc, CliFilesBytesCtx,
-                                       .bytes = sizeof(*types) + (count * sizeof(unsigned int)) + bytes);
+                                    .bytes = sizeof(*types) + (count * sizeof(unsigned int)) + bytes);
     if (types == NULL)
     {
         EMBED_CALL(cli_files_let_internal.let, FilesCfg, .files = files);

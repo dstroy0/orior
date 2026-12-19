@@ -12,12 +12,12 @@
 // Last, the call runs over the tree each checker that reads a tree whole.
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/machine/settings.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/servers/servers_internal.h"
 #include "../../../../includes/text/text.h"
 #include "../toolchains/checkers.h"
-#include "../../../../includes/servers/servers_internal.h"
 
 // the max runs counted
 #define CLI_SERVERS_RUNS_MAX 16384u
@@ -181,8 +181,7 @@ static void checkers_file_job(const ServersJobCfg *args)
         EMBED_CALL(cli_checkers_out.check_file, CliCheckersOutCfg, .id = one->id, .root = one->root, .path = one->path,
                    .text = text, .length = one->size, .out = &found.line, .err_msg = &err_msg);
     if (checked && mmgr_line_ok(&found.line) &&
-        EMBED_CALL(servers_key_internal.run_last, ServersKeyCtx, .key = one->key, .id = one->id,
-                   .run_u64 = one->run))
+        EMBED_CALL(servers_key_internal.run_last, ServersKeyCtx, .key = one->key, .id = one->id, .run_u64 = one->run))
     {
         EMBED_CALL(servers_size_internal.findings_store, ServersSizeCtx, .id = one->id, .found = found.cell,
                    .size = platform_text_size(&found), .always = 0, .sink = &one->sink);
@@ -270,12 +269,10 @@ static void checkers_names_put(CliServersCheckersRead *read, const char *names, 
     unsigned long long at = 0ULL;
     while (at < size)
     {
-        const unsigned long long start =
-            EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = names, .at = at, .size = size,
-                       .set = CLI_SERVERS_CHECKERS_PARTS);
-        const unsigned long long stop =
-            EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = names, .at = start,
-                       .size = size, .set = CLI_SERVERS_CHECKERS_PARTS);
+        const unsigned long long start = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = names,
+                                                    .at = at, .size = size, .set = CLI_SERVERS_CHECKERS_PARTS);
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = names,
+                                                   .at = start, .size = size, .set = CLI_SERVERS_CHECKERS_PARTS);
         checkers_named_put(read, names + start, stop - start);
         // A name starts past a part at `at`, or at `at` and takes its byte. Thus `stop` always passes `at`
         at = (stop > at) ? stop : size; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
@@ -291,8 +288,8 @@ static void checkers_own_put(CliServersCheckersRead *read)
             ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                          .object = read->reader.values[read->reader.files - 1u], .name = CLI_SERVERS_CHECKERS_KEY)
             : JSON_NONE;
-    const int list = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                .node = value, .type = CFG_JSON_ARRAY);
+    const int list = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = value,
+                                .type = CFG_JSON_ARRAY);
     unsigned int item = list ? json->node[value].first : value;
     while (item != JSON_NONE)
     {

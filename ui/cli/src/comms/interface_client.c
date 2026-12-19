@@ -5,9 +5,9 @@
 // it requests a frame at a time, and passes the region of a long body over with its frame
 #include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/rings.h"
+#include "../../../../includes/comms/interface_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../../../../includes/comms/interface_internal.h"
 
 // the bytes of an answer stored
 #define CLI_IPC_ANSWER (1u << 16u)
@@ -62,9 +62,8 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     const unsigned long long channel_end =
         ipc_field_end(&(IpcFrameCfg){.frame = args->message, .size = size, .at = 0ULL});
     const unsigned long long from_end =
-        (channel_end != 0ULL)
-            ? ipc_field_end(&(IpcFrameCfg){.frame = args->message, .size = size, .at = channel_end})
-            : 0ULL;
+        (channel_end != 0ULL) ? ipc_field_end(&(IpcFrameCfg){.frame = args->message, .size = size, .at = channel_end})
+                              : 0ULL;
     if ((from_end == 0ULL) || (from_end >= size))
     {
         return;
@@ -98,9 +97,8 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     {
         unsigned long long region_length = 0ULL;
         unsigned long long handle = 0ULL;
-        if (!EMBED_CALL(ipc_err_msg_size_internal.transfer, IpcErrMsgSizeCtx, .transfer = rest,
-                        .size = rest_size, .length_pointer = &region_length, .handle_pointer = &handle,
-                        .err_msg = &err_msg) ||
+        if (!EMBED_CALL(ipc_err_msg_size_internal.transfer, IpcErrMsgSizeCtx, .transfer = rest, .size = rest_size,
+                        .length_pointer = &region_length, .handle_pointer = &handle, .err_msg = &err_msg) ||
             !EMBED_CALL(ipc_err_msg_internal.transferred_over, IpcErrMsgCtx, .end = &args->client->end,
                         .length = region_length, .handle = handle, .has_from = 0, .from = 0u,
                         .region_out = &entry->region, .err_msg = &err_msg))
@@ -245,7 +243,7 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
 {
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                      (unsigned char *)s_clients, sizeof(s_clients[0]), &stamp);
+                                                  (unsigned char *)s_clients, sizeof(s_clients[0]), &stamp);
     IpcClient *const client = (place < IPC_CLIENTS) ? &s_clients[place] : NULL;
     if (client != NULL)
     {
@@ -268,11 +266,10 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     client->wake = (Wake)WAKE_INIT;
     memor.set(&(MemoriaCfg){.dst = &client->turnstiles, .val = 0, .bytes = sizeof(client->turnstiles)});
     // the places of the ring, this client's run of the clients' part of the rings block
-    EmbedTicketRingSlot *const slots =
-        (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg,
-                                                   .part = RINGS_INTERFACE_CLIENTS) +
-                                        ((unsigned long long)(client - s_clients) * IPC_RECV_QUEUE *
-                                         sizeof(EmbedTicketRingSlot)));
+    EmbedTicketRingSlot *const slots = (EmbedTicketRingSlot *)(void *)(EMBED_CALL(command_line_rings.part, RingsPartCfg,
+                                                                                  .part = RINGS_INTERFACE_CLIENTS) +
+                                                                       ((unsigned long long)(client - s_clients) *
+                                                                        IPC_RECV_QUEUE * sizeof(EmbedTicketRingSlot)));
     memor.set(&(MemoriaCfg){
         .dst = slots, .val = 0, .bytes = (unsigned long long)IPC_RECV_QUEUE * sizeof(EmbedTicketRingSlot)});
     EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &client->ring, slots, IPC_RECV_SHIFT);
@@ -286,14 +283,14 @@ IpcClient *ipc_join(const IpcErrMsgAddressCfg *args)
     mmgr_line_put(&request, args->key);
     mmgr_line_ch(&request, '\0');
     unsigned long long size = 0ULL;
-    int joined = EMBED_CALL(ipc_internal.connect, IpcCtx, .address_read = args->address_read,
-                            .end = &client->end, .err_msg = args->err_msg) &&
-                 EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &client->end, .bytes = request.out,
-                            .size = request.at, .region = NULL) &&
-                 (EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &client->end,
-                             .frame = client->frame, .capacity = IPC_FRAME, .size_pointer = &size,
-                             .err_msg = args->err_msg) == IPC_FRAME_READ) &&
-                 (size != 0ULL);
+    int joined =
+        EMBED_CALL(ipc_internal.connect, IpcCtx, .address_read = args->address_read, .end = &client->end,
+                   .err_msg = args->err_msg) &&
+        EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &client->end, .bytes = request.out,
+                   .size = request.at, .region = NULL) &&
+        (EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &client->end, .frame = client->frame,
+                    .capacity = IPC_FRAME, .size_pointer = &size, .err_msg = args->err_msg) == IPC_FRAME_READ) &&
+        (size != 0ULL);
     if (joined && (client->frame[0] == IPC_TYPE_REFUSED))
     {
         mmgr_line_put_n(args->err_msg, client->frame + 1, size - 1ULL);
@@ -379,8 +376,8 @@ static int cli_ipc_send_with(const IpcErrMsgCfg *args, CliIpcSendCell *cell)
     int request = 1;
     if (long_body)
     {
-        request = EMBED_CALL(ipc_err_msg_region_internal.dispatch, IpcErrMsgRegionCtx, .region = &region,
-                             .has_to = 0, .to = 0u, .out = &out, .err_msg = args->err_msg);
+        request = EMBED_CALL(ipc_err_msg_region_internal.dispatch, IpcErrMsgRegionCtx, .region = &region, .has_to = 0,
+                             .to = 0u, .out = &out, .err_msg = args->err_msg);
     }
     else
     {
@@ -432,10 +429,9 @@ int ipc_next(const IpcClientCfg *args)
     {
         return 0;
     }
-    memor.cpy(
-        &(MemoriaCfg){.dst = args->channel_out,
-                      .src = entry->channel,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = entry->channel, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = args->channel_out,
+                            .src = entry->channel,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = entry->channel, .cap = POOL_BYTES}) + 1u});
     memor.cpy(&(MemoriaCfg){.dst = args->from,
                             .src = entry->from,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = entry->from, .cap = POOL_BYTES}) + 1u});

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // link_address.c: an address of a machine, read and written. Also the programs that run a shell line there, and a line
 // that runs there, with what it wrote read back
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/runner/runner.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "link.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -58,9 +58,9 @@ EMBED_INLINE void address_trim(const LinkAddressCtx *args)
     unsigned int character = 0u;
     while (begin < length)
     {
-        const unsigned long long reserved = EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                                                       .text_bytes = (const unsigned char *)text, .length = length,
-                                                       .at = begin, .character = &character);
+        const unsigned long long reserved =
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = (const unsigned char *)text,
+                       .length = length, .at = begin, .character = &character);
         if (!EMBED_CALL(address_white, LinkAddressCtx, .character = character))
         {
             break;
@@ -72,8 +72,8 @@ EMBED_INLINE void address_trim(const LinkAddressCtx *args)
     while (at < length)
     {
         const unsigned long long reserved =
-            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg,
-                       .text_bytes = (const unsigned char *)text, .length = length, .at = at, .character = &character);
+            EMBED_CALL(json_tree_length.lossy_character, JsonTreeLengthCfg, .text_bytes = (const unsigned char *)text,
+                       .length = length, .at = at, .character = &character);
         at += reserved;
         end = EMBED_CALL(address_white, LinkAddressCtx, .character = character) ? end : at;
     }
@@ -152,10 +152,10 @@ int cli_link_address_parse(const CliLinkTextCfg *args)
         (void)mmgr_line_put_n(&address_line, trimmed, size);
         (void)mmgr_line_finish(&address_line);
         command_line_message_put(&(MessageCfg){.id = "link.address-not-valid",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"address"},
-                                         .values = (const char *const[]){address},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"address"},
+                                               .values = (const char *const[]){address},
+                                               .count = 1u});
     }
     return read;
 }
@@ -184,8 +184,7 @@ void cli_link_runs(const CliLinkAddressCfg *args)
     memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
     if (args->address->way == CLI_LINK_SSH)
     {
-        if (!EMBED_CALL(runner_variable.program_words, RunnerVariableCfg, .variable = "ORIOR_SSH",
-                        .words = words))
+        if (!EMBED_CALL(runner_variable.program_words, RunnerVariableCfg, .variable = "ORIOR_SSH", .words = words))
         {
             memor.set(&(MemoriaCfg){.dst = words, .val = 0, .bytes = sizeof(*words)});
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
@@ -228,8 +227,7 @@ void cli_link_runs(const CliLinkAddressCfg *args)
     {
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = "docker");
-        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-                   .word_text = "exec");
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = "exec");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->terminal ? "-it" : "-i");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
@@ -237,21 +235,15 @@ void cli_link_runs(const CliLinkAddressCfg *args)
     }
     else if (args->address->way == CLI_LINK_WSL)
     {
-        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-                   .word_text = "wsl");
-        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-                   .word_text = "-d");
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = "wsl");
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = "-d");
         EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                    .word_text = args->address->name);
-        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-                   .word_text = "--");
+        EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = "--");
     }
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-               .word_text = "sh");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-               .word_text = "-c");
-    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-               .word_text = args->line);
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = "sh");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = "-c");
+    EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = args->line);
 }
 
 int cli_link_remote_run(const CliLinkSizeCfg *args)
@@ -266,11 +258,11 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
     EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = args->address, .line = args->line,
                .terminal = 0, .words = &words);
     RunResult *const run_result = run_result_alloc();
-    const int started = !words.full && EMBED_CALL(words_internal.run_result_feed, WordsCtx,
-                                                  .words = words.word_text, .folder = NULL, .settings = NULL,
-                                                  .count = 0u, .input = (args->input != NULL) ? args->input : "",
-                                                  .length = (args->input != NULL) ? args->size : 0ULL,
-                                                  .run_result = run_result, .err_msg = args->err_msg);
+    const int started =
+        !words.full && EMBED_CALL(words_internal.run_result_feed, WordsCtx, .words = words.word_text, .folder = NULL,
+                                  .settings = NULL, .count = 0u, .input = (args->input != NULL) ? args->input : "",
+                                  .length = (args->input != NULL) ? args->size : 0ULL, .run_result = run_result,
+                                  .err_msg = args->err_msg);
     if (words.full)
     {
         mmgr_line_put(args->err_msg, command_line_message("link-address.line-longer-than-impero"));
@@ -293,10 +285,10 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
             EMBED_CALL(cli_link_out.machine, CliLinkOutCfg, .address = args->address, .out = &machine_line);
             (void)mmgr_line_finish(&machine_line);
             command_line_message_put(&(MessageCfg){.id = "link.machine-unreachable",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"machine"},
-                                             .values = (const char *const[]){machine},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"machine"},
+                                                   .values = (const char *const[]){machine},
+                                                   .count = 1u});
         }
     }
     if (done)

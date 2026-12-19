@@ -4,9 +4,9 @@
 // The code reads the run on to its end and does not run it again. It reports how many it wrote after each 4096 that it
 // reads on
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/servers/lsp.h"
 #include "db_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -66,8 +66,8 @@ EMBED_INLINE void export_append(const DbExportCtx *args)
     if (size > CLI_DB_EXPORT_CAPACITY)
     {
         args->export->broke = args->export->broke ||
-                              !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx,
-                                          .path = args->export->path, .bytes = args->text, .size = size, .fresh = 0);
+                              !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->export->path,
+                                          .bytes = args->text, .size = size, .fresh = 0);
         return;
     }
     memor.cpy(&(MemoriaCfg){
@@ -95,8 +95,8 @@ EMBED_INLINE void export_csv_value(const DbExportCtx *args)
     }
     EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "\"", .size = 1ULL);
     unsigned long long run = 0ULL;
-    unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
-                                       .at = 0ULL, .size = size, .set = "\"");
+    unsigned long long at = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text, .at = 0ULL,
+                                       .size = size, .set = "\"");
     while (at < size)
     {
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = text + run, .size = at - run);
@@ -147,8 +147,7 @@ static void export_line(const DbExportCtx *args)
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "}\n", .size = 2ULL);
         return;
     }
-    const int tabs =
-        (cellul.eq(&(CatenaFinitaCfg){.src = args->export->format, .other = "tsv", .cap = POOL_BYTES}));
+    const int tabs = (cellul.eq(&(CatenaFinitaCfg){.src = args->export->format, .other = "tsv", .cap = POOL_BYTES}));
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
         const char *const parting = tabs ? "\t" : ",";
@@ -205,12 +204,12 @@ static void export_results_line(const EachLineSizeCfg *args)
             continue;
         }
         unsigned long long end = at + 1ULL;
-        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->line, .at = end,
-                         .size = size, .set = "\"\\");
+        end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->line, .at = end, .size = size,
+                         .set = "\"\\");
         while ((end < size) && (args->line[end] == '\\'))
         {
-            end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->line,
-                             .at = end + 2ULL, .size = size, .set = "\"\\");
+            end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->line, .at = end + 2ULL,
+                             .size = size, .set = "\"\\");
         }
         char *const text = texts + used;
         if (!EMBED_CALL(lsp_capacity.string, LspCapacityCfg, .text = args->line + at, .length = end + 1u - at,
@@ -313,27 +312,27 @@ int cli_db_export(const CliDbOutCfg *args)
                    .message = command_line_message("db-export.cells-cannot-meet-export"));
         return 0;
     }
-    CliDbExport results_export = {args->open,
-                                  path,
-                                  args->format,
-                                  cell + values_bytes + order_bytes,
-                                  0ULL,
-                                  !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path,
-                                              .bytes = "", .size = 0ULL, .fresh = 1),
-                                  0ULL,
-                                  (unsigned int *)(void *)(cell + values_bytes),
-                                  0u,
-                                  (CliDbValue *)(void *)cell,
-                                  columns};
+    CliDbExport results_export = {
+        args->open,
+        path,
+        args->format,
+        cell + values_bytes + order_bytes,
+        0ULL,
+        !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = path, .bytes = "", .size = 0ULL, .fresh = 1),
+        0ULL,
+        (unsigned int *)(void *)(cell + values_bytes),
+        0u,
+        (CliDbValue *)(void *)cell,
+        columns};
     CliDbExport *const export = &results_export;
     EMBED_CALL(export_order, DbExportCtx, .export = export);
     if (!export->broke && (!cellul.eq(&(CatenaFinitaCfg){.src = args->format, .other = "json", .cap = POOL_BYTES})))
     {
         for (unsigned int at = 0u; at < results->column_count; at += 1u)
         {
-            export->values[at] = (CliDbValue){
-                results->columns[at].name,
-                cellul.len(&(CatenaFinitaCfg){.src = results->columns[at].name, .cap = POOL_BYTES}), 0};
+            export->values[at] =
+                (CliDbValue){results->columns[at].name,
+                             cellul.len(&(CatenaFinitaCfg){.src = results->columns[at].name, .cap = POOL_BYTES}), 0};
         }
         EMBED_CALL(export_line, DbExportCtx, .export = export, .values = export->values,
                    .count = results->column_count);
@@ -372,10 +371,10 @@ int cli_db_export(const CliDbOutCfg *args)
         char msg_buf[PATH_MAX_LEN + 64u];
         VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "db-export.file-could-not-written",
-                                         .out = &line,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = msg_buf);
         return 0;

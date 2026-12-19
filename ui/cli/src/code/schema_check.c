@@ -13,8 +13,8 @@
 // A trial's findings are those that are no note. The check goes CLI_SCHEMA_DEEPEST deep at max. It keeps the bases that
 // it reads from on a stack of pieces. It takes a piece as it goes deeper, and gives it back as it ends. A base that the
 // cells refuse reads as the one before.
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "schema_internal.h"
 
@@ -186,8 +186,7 @@ EMBED_INLINE void check_choose(const SchemaCheckCtx *args)
     unsigned int fitting = 0u;
     unsigned int nearest = JSON_NONE;
     unsigned int min = 0u;
-    for (unsigned int choice = json->node[args->choices].first; choice != JSON_NONE;
-         choice = json->node[choice].next)
+    for (unsigned int choice = json->node[args->choices].first; choice != JSON_NONE; choice = json->node[choice].next)
     {
         const unsigned int tried =
             EMBED_CALL(cli_schema_base_node_internal.trial, CliSchemaBaseNodeCtx, .work = args->work, .check = check,
@@ -212,10 +211,10 @@ EMBED_INLINE void check_choose(const SchemaCheckCtx *args)
                    .from = &from, .to = &to);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         command_line_message_put(&(MessageCfg){.id = "schema-check.value-fits-shapes-schema",
-                                         .out = &msg,
-                                         .number_names = (const char *const[]){"fitting"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(fitting)},
-                                         .number_count = 1u});
+                                               .out = &msg,
+                                               .number_names = (const char *const[]){"fitting"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(fitting)},
+                                               .number_count = 1u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = from, .to = to, .severity = CLI_BUILD_WARNING,
                          .code = "schema-one-of");
@@ -246,8 +245,7 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
                                    : single;
     int any = 0;
     int fits = 0;
-    for (unsigned int one = first; one != JSON_NONE;
-         one = (single != JSON_NONE) ? JSON_NONE : json->node[one].next)
+    for (unsigned int one = first; one != JSON_NONE; one = (single != JSON_NONE) ? JSON_NONE : json->node[one].next)
     {
         unsigned long long size = 0ULL;
         const char *const allowed = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
@@ -274,8 +272,7 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
     EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .work = args->work, .type = type,
                .size = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = POOL_BYTES}), .out = &found_line);
     int first_listing = 1;
-    for (unsigned int one = first; one != JSON_NONE;
-         one = (single != JSON_NONE) ? JSON_NONE : json->node[one].next)
+    for (unsigned int one = first; one != JSON_NONE; one = (single != JSON_NONE) ? JSON_NONE : json->node[one].next)
     {
         unsigned long long size = 0ULL;
         const char *const allowed = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
@@ -292,10 +289,10 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
     (void)mmgr_line_finish(&expected);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     command_line_message_put(&(MessageCfg){.id = "schema-check.type-incorrect",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"type", "expected"},
-                                     .values = (const char *const[]){found_text, expected_text},
-                                     .count = 2u});
+                                           .out = &msg,
+                                           .names = (const char *const[]){"type", "expected"},
+                                           .values = (const char *const[]){found_text, expected_text},
+                                           .count = 2u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = value->from, .to = value->to, .severity = CLI_BUILD_WARNING,
                      .code = "schema-type");
@@ -315,8 +312,8 @@ EMBED_INLINE void check_values_adjacent(const SchemaCheckCtx *args)
     for (unsigned int one = json->node[args->choices].first; one != JSON_NONE; one = json->node[one].next)
     {
         unsigned long long size = 0ULL;
-        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = one, .length_pointer = &size);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = one, .length_pointer = &size);
         if (text != NULL)
         {
             EMBED_CALL(cli_builds_size_adjacent.build_adjacent_offer, CliBuildsSizeAdjacentCfg, .adjacent = &adjacent,
@@ -327,11 +324,11 @@ EMBED_INLINE void check_values_adjacent(const SchemaCheckCtx *args)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         command_line_message_put(&(MessageCfg){.id = "schema-check.change-to-value",
-                                         .out = &title,
-                                         .names = (const char *const[]){"value"},
-                                         .values = (const char *const[]){adjacent.adjacent[at]},
-                                         .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
-                                         .count = 1u});
+                                               .out = &title,
+                                               .names = (const char *const[]){"value"},
+                                               .values = (const char *const[]){adjacent.adjacent[at]},
+                                               .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
+                                               .count = 1u});
         VerbaLinea quoted = {args->work->texts.check_values_adjacent_quoted,
                              sizeof(args->work->texts.check_values_adjacent_quoted), 0ULL};
         EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &quoted,
@@ -351,8 +348,8 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
     const CliSchemaNode *const value = &args->check->read->node[node];
     const unsigned int choices = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                             .json = json, .map = map, .name = "enum");
-    if ((choices != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                 .json_read = json, .node = choices, .type = CFG_JSON_ARRAY))
+    if ((choices != JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                             .node = choices, .type = CFG_JSON_ARRAY))
     {
         int any = 0;
         for (unsigned int one = json->node[choices].first; !any && (one != JSON_NONE); one = json->node[one].next)
@@ -370,10 +367,10 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
             VerbaLinea msg =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
             command_line_message_put(&(MessageCfg){.id = "schema-check.value-not-accepted",
-                                             .out = &msg,
-                                             .names = (const char *const[]){"value"},
-                                             .values = (const char *const[]){value_text},
-                                             .count = 1u});
+                                                   .out = &msg,
+                                                   .names = (const char *const[]){"value"},
+                                                   .values = (const char *const[]){value_text},
+                                                   .count = 1u});
             unsigned int displayed = 0u;
             for (unsigned int one = json->node[choices].first; (one != JSON_NONE) && (displayed < 12u);
                  one = json->node[one].next)
@@ -407,10 +404,10 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
         (void)mmgr_line_finish(&value_line);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         command_line_message_put(&(MessageCfg){.id = "schema-check.value-must-be",
-                                         .out = &msg,
-                                         .names = (const char *const[]){"value"},
-                                         .values = (const char *const[]){value_text},
-                                         .count = 1u});
+                                               .out = &msg,
+                                               .names = (const char *const[]){"value"},
+                                               .values = (const char *const[]){value_text},
+                                               .count = 1u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                          .message = &msg, .lines = args->check->lines, .from = value->from, .to = value->to,
                          .severity = CLI_BUILD_WARNING, .code = "schema-const");
@@ -434,8 +431,8 @@ EMBED_INLINE const char *check_base(const SchemaCheckCtx *args)
     size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = id, .at = size, .set = "#");
     // a base is at most a path long, which an unsigned int counts
     char *const base_at = (size < PATH_MAX_LEN) ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work,
-                                                                 .size = (unsigned int)size + 1u)
-                                                    : NULL;
+                                                             .size = (unsigned int)size + 1u)
+                                                : NULL;
     if (base_at == NULL)
     {
         return args->base;
@@ -479,9 +476,8 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
     unsigned long long size = 0ULL;
     const char *const reference = EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work,
                                              .json = json, .map = args->schema, .name = "$ref", .size_pointer = &size);
-    char *const doc = (reference != NULL)
-                          ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work, .size = PATH_MAX_LEN)
-                          : NULL;
+    char *const doc =
+        (reference != NULL) ? EMBED_CALL(bases_alloc, SchemaCheckCtx, .work = args->work, .size = PATH_MAX_LEN) : NULL;
     if (doc != NULL)
     {
         const unsigned int found =
@@ -504,13 +500,14 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
             EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = json,
                        .map = args->schema, .name = "deprecationMessage", .size_pointer = &message_size);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        command_line_message_put(&(MessageCfg){.id = "schema-check.deprecated",
-                                         .out = &msg,
-                                         .names = (const char *const[]){"from"},
-                                         .values = (const char *const[]){args->check->text + args->key_schema_key.from},
-                                         .sizes = (const unsigned long long[]){(
-                                             unsigned long long)(args->key_schema_key.to - args->key_schema_key.from)},
-                                         .count = 1u});
+        command_line_message_put(&(MessageCfg){
+            .id = "schema-check.deprecated",
+            .out = &msg,
+            .names = (const char *const[]){"from"},
+            .values = (const char *const[]){args->check->text + args->key_schema_key.from},
+            .sizes =
+                (const unsigned long long[]){(unsigned long long)(args->key_schema_key.to - args->key_schema_key.from)},
+            .count = 1u});
         if (message != NULL)
         {
             mmgr_line_put(&msg, ": ");

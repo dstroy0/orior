@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // command_line_search.c: `imp edit search`, every line in the tree's files that contains a text, written as grep
 // writes it
-#include "../editor/files.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
+#include "../editor/files.h"
 
 // the bytes that hold a search's hits, and a hit's line
 #define CLI_SEARCH_HITS_CAPACITY (32ULL << 20u)
@@ -39,8 +39,8 @@ EMBED_INLINE void search_hit_write(const CommandLineSearchCtx *args)
     static const char *const s_numbers[2] = {"line", "col"};
     for (unsigned int number = 0u; number < 2u; number += 1u)
     {
-        const unsigned int node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                             .json_read = args->hits, .object = args->hit, .name = s_numbers[number]);
+        const unsigned int node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->hits,
+                                             .object = args->hit, .name = s_numbers[number]);
         mmgr_line_ch(&line, ':');
         if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->hits, .node = node,
                        .type = CFG_JSON_NUMBER))
@@ -76,10 +76,8 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
     VerbaLinea query = {query_text, sizeof(query_text), 0ULL};
     for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        const int is_case =
-            cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--case", .cap = POOL_BYTES});
-        const int is_word =
-            cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--word", .cap = POOL_BYTES});
+        const int is_case = cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--case", .cap = POOL_BYTES});
+        const int is_word = cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--word", .cap = POOL_BYTES});
         const int is_regex =
             cellul.eq(&(CatenaFinitaCfg){.src = args->words[at], .other = "--regex", .cap = POOL_BYTES});
         const int is_shape =
@@ -111,8 +109,7 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
         return NO_CODE;
     }
     PlatformText found;
-    platform_text_begun(&found, CLI_SEARCH_HITS_CAPACITY, platform_place_g_command_line_owner,
-                        PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&found, CLI_SEARCH_HITS_CAPACITY, platform_place_g_command_line_owner, PLATFORM_TIER_TEMPORARY);
     if (found.cell == NULL)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
@@ -128,25 +125,24 @@ static int cli_console_search_with(const CommandLineWordsCountCtx *args, const C
         return WRONG;
     }
     Json hits;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &hits,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &hits, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     err_msg.at = 0ULL;
     const unsigned int list =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &hits,
-                   .text = found.cell, .size = mmgr_line_ok(&found.line) ? platform_text_size(&found) : 0ULL,
-                   .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_command_line_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &hits, .text = found.cell,
+                   .size = mmgr_line_ok(&found.line) ? platform_text_size(&found) : 0ULL, .nodes_more = 0u,
+                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_command_line_owner);
     platform_text_ended(&found);
-    const int any = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &hits,
-                               .node = list, .type = CFG_JSON_ARRAY) &&
+    const int any = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &hits, .node = list,
+                               .type = CFG_JSON_ARRAY) &&
                     (hits.node[list].count != 0u);
-    for (unsigned int hit = any ? hits.node[list].first : JSON_NONE; hit != JSON_NONE;
-         hit = hits.node[hit].next)
+    for (unsigned int hit = any ? hits.node[list].first : JSON_NONE; hit != JSON_NONE; hit = hits.node[hit].next)
     {
         EMBED_CALL(search_hit_write, CommandLineSearchCtx, .hits = &hits, .hit = hit);
     }
     g_platform_guard->buf_release(hits.node, mmgr_owner_of_buf(platform_pool_series(), hits.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&hits),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&hits), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return any ? 0 : 1;
 }
 

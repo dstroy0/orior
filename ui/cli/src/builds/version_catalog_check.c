@@ -132,11 +132,11 @@ EMBED_INLINE void check_update(const VersionCatalogCheckCtx *args)
     unsigned int finding = args->finding;
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     command_line_message_put(&(MessageCfg){.id = "maven-check.update-snapshot",
-                                     .out = &title,
-                                     .names = (const char *const[]){"coordinates"},
-                                     .values = (const char *const[]){args->coordinates},
-                                     .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
-                                     .count = 1u});
+                                           .out = &title,
+                                           .names = (const char *const[]){"coordinates"},
+                                           .values = (const char *const[]){args->coordinates},
+                                           .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
+                                           .count = 1u});
     char line[PATH_MAX_LEN + 64u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
@@ -207,10 +207,10 @@ void cli_versions_adjacent(const CliVersionCatalogSizeCtx *args)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         command_line_message_put(&(MessageCfg){.id = "version-catalog-check.change",
-                                         .out = &title,
-                                         .names = (const char *const[]){"open"},
-                                         .values = (const char *const[]){args->open},
-                                         .count = 1u});
+                                               .out = &title,
+                                               .names = (const char *const[]){"open"},
+                                               .values = (const char *const[]){args->open},
+                                               .count = 1u});
         mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
         mmgr_line_put(&title, args->close);
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found, .finding = finding,
@@ -240,10 +240,10 @@ EMBED_INLINE void check_unknown_key(const VersionCatalogCheckCtx *args)
     (void)mmgr_line_finish(&key_line);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
     command_line_message_put(&(MessageCfg){.id = "version-catalog-check.no-key",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"of", "key"},
-                                     .values = (const char *const[]){args->of, key_text},
-                                     .count = 2u});
+                                           .out = &msg,
+                                           .names = (const char *const[]){"of", "key"},
+                                           .values = (const char *const[]){args->of, key_text},
+                                           .count = 2u});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&msg, (at > 0u) ? ", `" : "`");
@@ -269,13 +269,12 @@ void cli_versions_keys(const CliVersionCatalogCheckCtx *args)
         int found = 0;
         for (unsigned int one = 0u; one < args->count; one += 1u)
         {
-            found |=
-                (cellul.len(&(CatenaFinitaCfg){.src = args->known[one], .cap = POOL_BYTES}) == field->key_size) &&
-                (memor.cmp(
-                     &(MemoriaCfg){.src = args->known[one],
-                                   .other = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
-                                                       .versions = args->versions, .at = field->key_at),
-                                   .bytes = field->key_size}) == 0);
+            found |= (cellul.len(&(CatenaFinitaCfg){.src = args->known[one], .cap = POOL_BYTES}) == field->key_size) &&
+                     (memor.cmp(&(MemoriaCfg){.src = args->known[one],
+                                              .other = EMBED_CALL(cli_version_catalog_internal.versions_text,
+                                                                  CliVersionCatalogCtx, .versions = args->versions,
+                                                                  .at = field->key_at),
+                                              .bytes = field->key_size}) == 0);
         }
         if (!found)
         {
@@ -371,11 +370,11 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         command_line_message_put(&(MessageCfg){.id = "version-catalog-check.version-ref-unknown",
-                                         .out = &msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){name},
-                                         .sizes = (const unsigned long long[]){named->text_size},
-                                         .count = 1u});
+                                               .out = &msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){name},
+                                               .sizes = (const unsigned long long[]){named->text_size},
+                                               .count = 1u});
         const unsigned int finding =
             EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                        .lines = args->check->lines, .from = named->value_from, .to = named->value_to,

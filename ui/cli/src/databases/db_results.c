@@ -4,12 +4,12 @@
 // array on a line of a file of the connection's own in orior's temporary folder. The call marks the place of every
 // 64th. Also a page of them written back out, read on from the run where the buffer does not hold them yet
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 typedef struct
 {
@@ -98,17 +98,16 @@ EMBED_INLINE int results_real(const DbResultsCtx *args)
         }
     }
     unsigned long long digits = 0ULL;
-    digits = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = at,
-                        .size = size, .classes = TEXT_DIGITS, .set = "") -
+    digits = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = at, .size = size,
+                        .classes = TEXT_DIGITS, .set = "") -
              at;
     at += digits;
     if ((at < size) && (text[at] == '.'))
     {
         at += 1ULL;
-        const unsigned long long more =
-            EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = at,
-                       .size = size, .classes = TEXT_DIGITS, .set = "") -
-            at;
+        const unsigned long long more = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text,
+                                                   .at = at, .size = size, .classes = TEXT_DIGITS, .set = "") -
+                                        at;
         at += more;
         digits += more;
     }
@@ -116,10 +115,9 @@ EMBED_INLINE int results_real(const DbResultsCtx *args)
     {
         at += ((at + 1u < size) && ((text[at + 1u] == '-') || (text[at + 1u] == '+'))) ? 2ULL : 1ULL;
         unsigned long long exponent = 0ULL;
-        const unsigned long long more =
-            EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text, .at = at,
-                       .size = size, .classes = TEXT_DIGITS, .set = "") -
-            at;
+        const unsigned long long more = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = text,
+                                                   .at = at, .size = size, .classes = TEXT_DIGITS, .set = "") -
+                                        at;
         at += more;
         exponent += more;
         digits = (exponent > 0u) ? digits : 0ULL;
@@ -199,10 +197,9 @@ static int results_row(const CliDbRowCfg *args)
             !integer && EMBED_CALL(results_real, DbResultsCtx, .text = values[at].text, .size = values[at].size);
         const char *const other_type = real ? "real" : "text";
         const char *const column_type = integer ? "integer" : other_type;
-        memor.cpy(
-            &(MemoriaCfg){.dst = column->type,
-                          .src = column_type,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = column_type, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = column->type,
+                                .src = column_type,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = column_type, .cap = POOL_BYTES}) + 1u});
         column->numeric = integer || real;
         reader->typed[at] = 1;
     }
@@ -236,8 +233,8 @@ int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args)
         EMBED_CALL(folder_internal.temp_folder, FolderCtx, .folder_out = temporary);
         EMBED_CALL(root_internal.full, JupyterRootCtx, .root = temporary, .relative = name, .joined = results->path);
     }
-    (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = results->path, .bytes = "",
-                     .size = 0ULL, .fresh = 1);
+    (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = results->path, .bytes = "", .size = 0ULL,
+                     .fresh = 1);
     CliDbResultsReader reader = {args->open, args->out, 0ULL, args->link->type == CLI_DB_LINK_LITE, {0}};
     mmgr_line_ch(args->out, '[');
     const int read = EMBED_CALL(cli_db_link_failure_internal.link_rows, CliDbLinkFailureCtx, .link = args->link,
@@ -249,8 +246,7 @@ int cli_db_results_begin(const CliDbLinkFailureDoneCtx *args)
     memor.cpy(&(MemoriaCfg){
         .dst = results->done,
         .src = results->has_done ? args->tag : "",
-        .bytes =
-            cellul.len(&(CatenaFinitaCfg){.src = results->has_done ? args->tag : "", .cap = POOL_BYTES}) + 1u});
+        .bytes = cellul.len(&(CatenaFinitaCfg){.src = results->has_done ? args->tag : "", .cap = POOL_BYTES}) + 1u});
     return read;
 }
 
@@ -300,8 +296,8 @@ void cli_db_results_lines(const CliDbContextCtx *args)
             EMBED_CALL(platform_text_at.line_at, TextAtCfg, .text = (const char *)bytes, .at = at, .size = size).stop;
         if (row >= args->start)
         {
-            EMBED_CALL(args->each_callback, EachLineSizeCfg, .context = args->context,
-                       .line = (const char *)bytes + at, .size = line_end - at);
+            EMBED_CALL(args->each_callback, EachLineSizeCfg, .context = args->context, .line = (const char *)bytes + at,
+                       .size = line_end - at);
         }
         row += 1ULL;
         at = line_end + 1ULL;

@@ -154,8 +154,8 @@ EMBED_INLINE int answer_evaluate(const RecordingAnswerCtx *args)
                                                .at = 0ULL, .size = length, .set = " \t\n\r");
     name += lead;
     length -= lead;
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = name, .at = length,
-                        .set = " \t\n\r");
+    length =
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = name, .at = length, .set = " \t\n\r");
     const unsigned int serial =
         EMBED_CALL(cli_recording_json_internal.replay_frame_get, CliRecordingJsonCtx, .json = json,
                    .id = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -198,10 +198,10 @@ EMBED_INLINE int answer_evaluate(const RecordingAnswerCtx *args)
     (void)mmgr_line_put_n(&variable_line, name, length);
     (void)mmgr_line_finish(&variable_line);
     command_line_message_put(&(MessageCfg){.id = "recording.variable-not-recorded",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){variable},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){variable},
+                                           .count = 1u});
     return 0;
 }
 
@@ -393,8 +393,8 @@ int cli_replay_answer(const CliRecordingDapCtx *args)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "orior/goto", .cap = POOL_BYTES}))
     {
         if (!EMBED_CALL(cli_recording_json_internal.replay_integer, CliRecordingJsonCtx, .json = args->json,
-                        .id = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->arguments, .name = "step"),
+                        .id = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->arguments, .name = "step"),
                         .value = &step) ||
             (step >= g_cli_replay->recording.step_count))
         {
@@ -408,9 +408,9 @@ int cli_replay_answer(const CliRecordingDapCtx *args)
         return 1;
     }
     command_line_message_put(&(MessageCfg){.id = "recording-answer.recorded-run-does-not",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"command"},
-                                     .values = (const char *const[]){args->command},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"command"},
+                                           .values = (const char *const[]){args->command},
+                                           .count = 1u});
     return 0;
 }

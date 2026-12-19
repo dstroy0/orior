@@ -4,12 +4,12 @@
 // one
 #include "templates.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../editor/files.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "../editor/files.h"
 
 int cli_templates_folder(const CliTemplatesCfg *args)
 {
@@ -100,10 +100,10 @@ EMBED_INLINE int cli_copy(const TemplatesCtx *args);
 EMBED_INLINE int cli_uncopied(const TemplatesCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = "templates.cannot-copy",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){args->path},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = (const char *const[]){args->path},
+                                           .count = 1u});
     return 0;
 }
 
@@ -220,10 +220,10 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
         command_line_message_put(&(MessageCfg){.id = "templates.not-valid-folder-name",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         return 0;
     }
     char source[PATH_MAX_LEN];
@@ -232,10 +232,10 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
         !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = source))
     {
         command_line_message_put(&(MessageCfg){.id = "templates.not-one-your-templates",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"template_name", "folder"},
-                                         .values = (const char *const[]){args->template_name, folder},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"template_name", "folder"},
+                                               .values = (const char *const[]){args->template_name, folder},
+                                               .count = 2u});
         return 0;
     }
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = args->parent, .relative = args->name, .joined = args->made);
@@ -243,10 +243,10 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
         EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->made))
     {
         command_line_message_put(&(MessageCfg){.id = "templates.already",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"made"},
-                                         .values = (const char *const[]){args->made},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"made"},
+                                               .values = (const char *const[]){args->made},
+                                               .count = 1u});
         return 0;
     }
     const int copied = EMBED_CALL(cli_copy, TemplatesCtx, .from = source, .to = args->made, .name = args->name,
@@ -302,10 +302,10 @@ int cli_templates_save(const CliTemplatesNameCfg *args)
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
         command_line_message_put(&(MessageCfg){.id = "templates.not-valid-template-name",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         return 0;
     }
     char folder[PATH_MAX_LEN];
@@ -319,14 +319,14 @@ int cli_templates_save(const CliTemplatesNameCfg *args)
         EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->made))
     {
         command_line_message_put(&(MessageCfg){.id = "templates.template-already",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         return 0;
     }
     TemplatesCopied copy = {args, 1};
-    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root,
-                     .each = templates_files_copied, .context = &copy);
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root, .each = templates_files_copied,
+                     .context = &copy);
     return copy.copied;
 }

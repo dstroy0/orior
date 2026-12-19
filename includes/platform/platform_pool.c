@@ -998,12 +998,11 @@ static int platform_array_moved(PlatformArray *array, unsigned long long room)
         char page[PLATFORM_TEXT_STAGE_BYTES];
         const unsigned long long piece =
             ((held - at) < PLATFORM_TEXT_STAGE_BYTES) ? (held - at) : PLATFORM_TEXT_STAGE_BYTES;
-        moved = g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_array_movable(array),
-                                                                       .offset = (size_t)at,
-                                                                       .dst = page,
-                                                                       .bytes = (size_t)piece}) &&
-                g_platform_guard->movable_buf_write(
-                    &(CarcerMovableCfg){.cell = cell, .offset = (size_t)at, .src = page, .bytes = (size_t)piece});
+        moved =
+            g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = platform_array_movable(array), .offset = (size_t)at, .dst = page, .bytes = (size_t)piece}) &&
+            g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = cell, .offset = (size_t)at, .src = page, .bytes = (size_t)piece});
     }
     if (moved == 0)
     {
@@ -1062,8 +1061,8 @@ int platform_array_counted(PlatformArray *array, unsigned long long count)
         }
         else
         {
-            void *const grown = platform_cell_grown(array->cell, array->count * array->element,
-                                                    room * array->element, array->place, array->tier);
+            void *const grown = platform_cell_grown(array->cell, array->count * array->element, room * array->element,
+                                                    array->place, array->tier);
             if (grown == NULL)
             {
                 return 0;
@@ -1103,7 +1102,7 @@ void *platform_array_at(const PlatformArray *array, unsigned long long at)
 {
     // Explicit cast reads the cell as its bytes, at the element
     return ((at < array->count) && (array->cell != NULL)) ? (void *)((char *)array->cell + (at * array->element))
-                                                         : NULL;
+                                                          : NULL;
 }
 
 int platform_array_read(const PlatformArray *array, unsigned long long at, void *into)

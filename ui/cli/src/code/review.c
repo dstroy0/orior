@@ -228,10 +228,10 @@ EMBED_INLINE int commit_read(const ReviewCtx *args)
     if (repo == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "git-branches.not-commit",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     char prefix[PATH_MAX_LEN];
@@ -298,8 +298,8 @@ EMBED_INLINE void tree_read(const ReviewCtx *args)
             if ((mapped.size == 0ULL) ||
                 (memor.chr(&(MemoriaCfg){.src = mapped.text, .val = '\0', .bytes = mapped.size}) == NULL))
             {
-                file->now = EMBED_CALL(files_put, ReviewCtx, .files = args->files, .text = mapped.text,
-                                       .size = mapped.size);
+                file->now =
+                    EMBED_CALL(files_put, ReviewCtx, .files = args->files, .text = mapped.text, .size = mapped.size);
                 file->now_size = mapped.size;
                 file->has_now = 1;
             }
@@ -555,8 +555,8 @@ EMBED_INLINE void line_row(const ReviewCtx *args)
     if (args->kept != NULL)
     {
         // a line's place and bytes lie inside the texts, which an unsigned int counts
-        args->kept[*args->count] = (ReviewKept){args->type,      0u, args->line, args->path_at,
-                                                side->place + (unsigned int)side->at, (unsigned int)length};
+        args->kept[*args->count] = (ReviewKept){
+            args->type, 0u, args->line, args->path_at, side->place + (unsigned int)side->at, (unsigned int)length};
     }
     *args->count += 1u;
     side->at += whole + ((newline != NULL) ? 1ULL : 0ULL);
@@ -564,9 +564,9 @@ EMBED_INLINE void line_row(const ReviewCtx *args)
 }
 
 // The rows of the piece `piece`, put after the rows where `kept` is not NULL, and counted, with the bytes of its head
-// into `texts_used`. Its head row comes first, then its lines. The lines of a piece added or taken out come alone. Those
-// of another come as the shortest edit of its two texts. Texts too far apart show each line as taken out and put in. 1,
-// or 0 where the cells cannot meet the edit
+// into `texts_used`. Its head row comes first, then its lines. The lines of a piece added or taken out come alone.
+// Those of another come as the shortest edit of its two texts. Texts too far apart show each line as taken out and put
+// in. 1, or 0 where the cells cannot meet the edit
 EMBED_INLINE int piece_rows(const ReviewCtx *args)
 {
     const CliReview *const review = &args->work->review;
@@ -579,8 +579,8 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
     if (args->kept != NULL)
     {
         // the texts cell holds the pieces' texts and then the heads, below what an unsigned int counts
-        args->kept[*args->count] = (ReviewKept){CLI_REVIEW_ROW_PIECE, how, piece->line, piece->path,
-                                                (unsigned int)*args->texts_used, (unsigned int)length};
+        args->kept[*args->count] = (ReviewKept){
+            CLI_REVIEW_ROW_PIECE, how, piece->line, piece->path, (unsigned int)*args->texts_used, (unsigned int)length};
         memor.cpy(&(MemoriaCfg){.dst = args->texts + *args->texts_used, .src = head, .bytes = length});
     }
     *args->count += 1u;
@@ -624,8 +624,8 @@ EMBED_INLINE int piece_rows(const ReviewCtx *args)
     }
     // a piece's lines are far fewer than an unsigned int counts
     found.capacity = (unsigned int)capacity;
-    const int changed = ready && EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg,
-                                            .then = &lines[0], .now = &lines[1], .each = hunk_found, .context = &found);
+    const int changed = ready && EMBED_CALL(document_out_then.line_changes, DocumentOutThenCfg, .then = &lines[0],
+                                            .now = &lines[1], .each = hunk_found, .context = &found);
     if (ready && !changed)
     {
         found.hunks = 1u;
@@ -737,13 +737,13 @@ EMBED_INLINE void sentences_written(const ReviewCtx *args)
     else
     {
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = NAME_MAX_LEN});
-        command_line_message_put(&(MessageCfg){
-            .id = "diff-view-open.commit",
-            .out = &sides,
-            .names = (const char *const[]){"commit"},
-            .values = (const char *const[]){args->id},
-            .sizes = (const unsigned long long[]){(length < REVIEW_SHORT_ID) ? length : REVIEW_SHORT_ID},
-            .count = 1u});
+        command_line_message_put(
+            &(MessageCfg){.id = "diff-view-open.commit",
+                          .out = &sides,
+                          .names = (const char *const[]){"commit"},
+                          .values = (const char *const[]){args->id},
+                          .sizes = (const unsigned long long[]){(length < REVIEW_SHORT_ID) ? length : REVIEW_SHORT_ID},
+                          .count = 1u});
         mmgr_line_put(&empty, command_line_message("diff-view-open.texts-same"));
     }
     s_open.sides[mmgr_line_ok(&sides) ? sides.at : 0ULL] = '\0';
@@ -782,10 +782,8 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
     }
     if (laid)
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_open.rows_cell,
-                                                                      .offset = 0ULL,
-                                                                      .src = kept,
-                                                                      .bytes = rows_bytes - 1ULL});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = s_open.rows_cell, .offset = 0ULL, .src = kept, .bytes = rows_bytes - 1ULL});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_open.texts_cell, .offset = 0ULL, .src = texts, .bytes = texts_bytes});
         s_open.rows = count;
@@ -799,11 +797,12 @@ EMBED_INLINE int rows_kept(const ReviewCtx *args)
 // the reason that the cells cannot meet the review, written after `err_msg`
 EMBED_INLINE void memory_refused(const ReviewCtx *args)
 {
-    command_line_message_put(&(MessageCfg){.id = "archive-path.not-enough-memory",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"what"},
-                                     .values = (const char *const[]){command_line_message("menu.git.review-structure")},
-                                     .count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = "archive-path.not-enough-memory",
+                      .out = args->err_msg,
+                      .names = (const char *const[]){"what"},
+                      .values = (const char *const[]){command_line_message("menu.git.review-structure")},
+                      .count = 1u});
 }
 
 // The review compared, its pieces ordered and its rows kept, with the bar's sentences for commit `id`. The pieces'
@@ -815,9 +814,8 @@ EMBED_INLINE int review_compared(const ReviewCtx *args)
     const unsigned long long texts_bytes = cli_review_texts_bytes(review) + 1ULL;
     unsigned int *const calls =
         (texts_bytes <= CLI_REVIEW_TEXTS_MAX)
-            ? g_platform_guard->temporary_buf_alloc(((unsigned long long)CLI_REVIEW_CALLS * sizeof(unsigned int)) +
-                                                        texts_bytes,
-                                                    g_review_owner)
+            ? g_platform_guard->temporary_buf_alloc(
+                  ((unsigned long long)CLI_REVIEW_CALLS * sizeof(unsigned int)) + texts_bytes, g_review_owner)
             : NULL;
     void *const compared =
         (calls != NULL) ? g_platform_guard->temporary_buf_alloc(cli_review_compared_bytes(), g_review_owner) : NULL;
@@ -916,11 +914,11 @@ int cli_review_row(const CliReviewRowCfg *args)
         return 0;
     }
     ReviewKept kept;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_open.rows_cell,
-                                                                 .offset = (unsigned long long)args->at *
-                                                                           sizeof(ReviewKept),
-                                                                 .dst = &kept,
-                                                                 .bytes = sizeof(kept)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_open.rows_cell,
+                            .offset = (unsigned long long)args->at * sizeof(ReviewKept),
+                            .dst = &kept,
+                            .bytes = sizeof(kept)});
     row->type = kept.type;
     row->how = kept.how;
     row->line = kept.line;
@@ -929,8 +927,8 @@ int cli_review_row(const CliReviewRowCfg *args)
     {
         const unsigned long long left = s_open.texts_bytes - kept.path;
         const unsigned long long bytes = (left < PATH_MAX_LEN) ? left : PATH_MAX_LEN;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_open.texts_cell, .offset = kept.path, .dst = row->path, .bytes = bytes});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_open.texts_cell, .offset = kept.path, .dst = row->path, .bytes = bytes});
         // the texts cell ends in a zero, and a path cut at the max ends in one here
         row->path[PATH_MAX_LEN - 1u] = '\0';
     }
@@ -938,8 +936,8 @@ int cli_review_row(const CliReviewRowCfg *args)
         (kept.length < (CLI_REVIEW_ROW_TEXT_MAX - 1u)) ? kept.length : (CLI_REVIEW_ROW_TEXT_MAX - 1u);
     if (length != 0ULL)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = s_open.texts_cell, .offset = kept.text, .dst = row->text, .bytes = length});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_open.texts_cell, .offset = kept.text, .dst = row->text, .bytes = length});
     }
     row->text[length] = '\0';
     row->length = length;

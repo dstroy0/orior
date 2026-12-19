@@ -8,11 +8,11 @@
 // menus take it to mean (menubar.c).
 #ifndef GUI_WINDOW_MENUBAR_H
 #define GUI_WINDOW_MENUBAR_H
+#include "../../../includes/command_line/commands.h"
 #include "../../../includes/menubar/menubar_calls.h"
 #include "../../../includes/window/frame.h"
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
-#include "../../../includes/command_line/commands.h"
 #include "embed_dispatch_layout.h"
 #include "thread.h"
 

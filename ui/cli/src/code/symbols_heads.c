@@ -224,8 +224,7 @@ EMBED_INLINE int cli_types_same(const SymbolsHeadsCtx *args)
             .size = left + cellul.len(&(CatenaFinitaCfg){.src = args->one + left, .cap = POOL_BYTES}), .set = " ");
         right = (unsigned int)EMBED_CALL(
             text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->other, .at = right,
-            .size = right + cellul.len(&(CatenaFinitaCfg){.src = args->other + right, .cap = POOL_BYTES}),
-            .set = " ");
+            .size = right + cellul.len(&(CatenaFinitaCfg){.src = args->other + right, .cap = POOL_BYTES}), .set = " ");
         if (args->one[left] != args->other[right])
         {
             return 0;
@@ -356,8 +355,8 @@ EMBED_INLINE void cli_head_label(const SymbolsHeadsCtx *args)
         if ((text[byte] == '\r') || (text[byte] == '\n'))
         {
             const unsigned long long broken = byte;
-            byte = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = byte,
-                              .size = to, .set = " \t\r\n");
+            byte = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = text, .at = byte, .size = to,
+                              .set = " \t\r\n");
             // a span that ends within the white space ends before its one space
             for (unsigned int param = 0u; param < args->head->params; param += 1u)
             {
@@ -418,8 +417,7 @@ EMBED_INLINE int cli_head_params(const SymbolsHeadsCtx *args)
         const char *const text = EMBED_CALL(cli_symbols_read_leaf_internal.leaf_text, CliSymbolsReadLeafCtx,
                                             .read_read = read, .leaf = at, .length_pointer = &size);
         if (((read->leaf[at].is & CLI_LEAF_DECLARES) != 0u) && (size == length) &&
-            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text, .other_pointer = args->name_text,
-                       .size = size))
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text, .other_pointer = args->name_text, .size = size))
         {
             break;
         }

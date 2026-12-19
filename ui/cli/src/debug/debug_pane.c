@@ -7,9 +7,9 @@
 //
 // Here too are the stores' cells, the status line's, and the shown view
 #include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/debug/debug_pane_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
-#include "../../../../includes/debug/debug_pane_internal.h"
 
 // the command whose keys the opening sentence names. Then the status line once the followed session ends, and the
 // bytes of a scratch that the code writes a session's answer into
@@ -34,8 +34,7 @@ typedef struct
 } DebugPaneCtx;
 
 // the views' labels, in the order of DEBUG_VIEW_FRAMES and the rest
-static const char *const s_labels[DEBUG_VIEWS] = {"debug-pane.frames", "debug-pane.variables",
-                                                      "debug-pane.console"};
+static const char *const s_labels[DEBUG_VIEWS] = {"debug-pane.frames", "debug-pane.variables", "debug-pane.console"};
 
 // the places of the ring of the events as a shift, also the max events in flight
 #define PANE_EVENTS_SHIFT 10u
@@ -138,10 +137,8 @@ unsigned int debug_pane_entry_put(const DebugDebugPaneCtx *args)
     }
     const DebugPaneEntry empty = {0};
     const unsigned int at = store->count;
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = store->entry,
-                                                                  .offset = DEBUG_PANE_ENTRY_AT(at),
-                                                                  .src = &empty,
-                                                                  .bytes = sizeof(DebugPaneEntry)});
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+        .cell = store->entry, .offset = DEBUG_PANE_ENTRY_AT(at), .src = &empty, .bytes = sizeof(DebugPaneEntry)});
     store->count += 1u;
     return at;
 }
@@ -190,8 +187,8 @@ EMBED_INLINE const char *pane_member(const DebugPaneCtx *args)
 {
     *args->length_out = 0ULL;
     return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->node, .name = args->name),
+                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->node, .name = args->name),
                       .length_pointer = args->length_out);
 }
 
@@ -199,8 +196,8 @@ EMBED_INLINE const char *pane_member(const DebugPaneCtx *args)
 EMBED_INLINE int pane_number(const DebugPaneCtx *args)
 {
     return EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = args->json,
-                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->node, .name = args->name),
+                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->node, .name = args->name),
                       .value = args->value);
 }
 
@@ -213,8 +210,8 @@ EMBED_INLINE void pane_session_text(const DebugPaneCtx *args)
         (args->session < PATH_MAX_LEN) ? args->session : (unsigned long long)(PATH_MAX_LEN - 1u);
     if ((g_debug_pane.session_texts != NULL) && (copied != 0ULL))
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = g_debug_pane.session_texts, .offset = args->size, .dst = out, .bytes = copied});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = g_debug_pane.session_texts, .offset = args->size, .dst = out, .bytes = copied});
         out[copied] = '\0';
         return;
     }
@@ -230,8 +227,8 @@ void debug_pane_running_said(const DebugDebugPaneCtx *args)
     char name[PATH_MAX_LEN];
     char tool[PATH_MAX_LEN];
     EMBED_CALL(pane_session_text, DebugPaneCtx, .size = 0ULL, .session = g_debug_pane.name_length, .body = name);
-    EMBED_CALL(pane_session_text, DebugPaneCtx, .size = g_debug_pane.tool_at,
-               .session = g_debug_pane.tool_length, .body = tool);
+    EMBED_CALL(pane_session_text, DebugPaneCtx, .size = g_debug_pane.tool_at, .session = g_debug_pane.tool_length,
+               .body = tool);
     mmgr_line_put(&line, "Running ");
     mmgr_line_put(&line, name);
     mmgr_line_put(&line, " under ");
@@ -276,8 +273,8 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
             : JSON_NONE;
     for (unsigned int at = 0u; root != JSON_NONE; at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = &json, .array = root, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = root, .index = at);
         long long id = 0LL;
         // a session's number is far inside what a signed number counts
         if ((one == JSON_NONE) ||
@@ -302,8 +299,8 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
             g_debug_pane.step_back =
                 (one != JSON_NONE) &&
                 EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx, .json = &json,
-                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = &json, .object = one, .name = "step_back"));
+                           .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                              .object = one, .name = "step_back"));
             // the three texts one after another, each with its end, laid out in a cell of this call. The code writes
             // them whole into a movable cell of their size
             const unsigned long long bytes = name_length + tool_length + language_length + 3ULL;
@@ -381,10 +378,8 @@ EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
     if (frames->count != 0u)
     {
         DebugPaneEntry top;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = frames->entry,
-                                                                     .offset = DEBUG_PANE_ENTRY_AT(0u),
-                                                                     .dst = &top,
-                                                                     .bytes = sizeof(DebugPaneEntry)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = frames->entry, .offset = DEBUG_PANE_ENTRY_AT(0u), .dst = &top, .bytes = sizeof(DebugPaneEntry)});
         mmgr_line_put(&line, ", ");
         // the code places a frame with no file by its function, with the text read into this call's bytes
         const int placed = top.second_length != 0ULL;
@@ -451,8 +446,7 @@ EMBED_INLINE void pane_exited(const DebugPaneCtx *args)
     const int named = (g_debug_pane.session_texts != NULL) && (g_debug_pane.name_length != 0ULL);
     if (named)
     {
-        EMBED_CALL(pane_session_text, DebugPaneCtx, .size = 0ULL, .session = g_debug_pane.name_length,
-                   .body = name);
+        EMBED_CALL(pane_session_text, DebugPaneCtx, .size = 0ULL, .session = g_debug_pane.name_length, .body = name);
     }
     char number[32];
     VerbaLinea number_line = {number, sizeof(number), 0ULL};
@@ -609,9 +603,8 @@ static const CarcerMovableEntry *pane_event_taken(void)
 
 void debug_pane_begin(const DebugPaneViewCfg *args)
 {
-    DebugPaneStore *const stores[5] = {&g_debug_pane.frames, &g_debug_pane.variables,
-                                          &g_debug_pane.console, &g_debug_pane.watches,
-                                          &g_debug_pane.flipped};
+    DebugPaneStore *const stores[5] = {&g_debug_pane.frames, &g_debug_pane.variables, &g_debug_pane.console,
+                                       &g_debug_pane.watches, &g_debug_pane.flipped};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = stores[at]);
@@ -623,8 +616,7 @@ void debug_pane_begin(const DebugPaneViewCfg *args)
         (void)g_platform_guard->movable_buf_release(cell, g_debug_pane_owner);
     }
     EMBED_CALL(text_typed.release, TypedCfg, .typed = &g_debug_pane.watch_typed, .owner = g_debug_pane_owner);
-    EMBED_CALL(text_typed.release, TypedCfg, .typed = &g_debug_pane.console_typed,
-               .owner = g_debug_pane_owner);
+    EMBED_CALL(text_typed.release, TypedCfg, .typed = &g_debug_pane.console_typed, .owner = g_debug_pane_owner);
     if (g_debug_pane.session_texts != NULL)
     {
         (void)g_platform_guard->movable_buf_release(g_debug_pane.session_texts, g_debug_pane_owner);
@@ -643,11 +635,12 @@ void debug_pane_begin(const DebugPaneViewCfg *args)
     const int listed = menus_named(&(MenusCfg){.name = PANE_OPENING_COMMAND, .item = &row});
     char opening[ERR_MSG_MAX_LEN];
     VerbaLinea opening_line = {opening, sizeof(opening), 0ULL};
-    command_line_message_put(&(MessageCfg){.id = "debug-pane.opening",
-                                     .out = &opening_line,
-                                     .names = (const char *const[]){"keys"},
-                                     .values = (const char *const[]){(listed && (row.keys != NULL)) ? row.keys : ""},
-                                     .count = 1u});
+    command_line_message_put(
+        &(MessageCfg){.id = "debug-pane.opening",
+                      .out = &opening_line,
+                      .names = (const char *const[]){"keys"},
+                      .values = (const char *const[]){(listed && (row.keys != NULL)) ? row.keys : ""},
+                      .count = 1u});
     EMBED_CALL(debug_pane_internal.status_set, DebugDebugPaneCtx, .text = opening,
                .length = mmgr_line_finish(&opening_line));
     EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = args->root);

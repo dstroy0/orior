@@ -16,7 +16,6 @@
 // the service, the token of a pipe's client and the security of the pipe are advapi32's
 #pragma comment(lib, "advapi32.lib")
 
-
 _Alignas(8) static const char s_serve_not_reverted[] =
     "  tessera daemon: it could not stop acting as a peer's user, and ends rather than act as that user\n";
 // The security of the pipe. SYSTEM and the pipe's owner, the daemon's own user, have every right. Every user that
@@ -55,8 +54,7 @@ static HANDLE tessera_serve_instance(const TesseraServe *serve, int first)
     return CreateNamedPipeA(serve->endpoint,
                             PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0u),
                             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                            PIPE_UNLIMITED_INSTANCES, serve->frame_bytes, serve->frame_bytes, 0u,
-                            &security);
+                            PIPE_UNLIMITED_INSTANCES, serve->frame_bytes, serve->frame_bytes, 0u, &security);
 }
 
 void tessera_serve_handed(TesseraServe *serve)
@@ -304,8 +302,7 @@ void tessera_service_told(TesseraServiceState state, unsigned long long beat_mic
         (named == SERVICE_RUNNING) ? (SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_PRESHUTDOWN) : 0u;
     // a stop that jobs hold moves its count on with each beat, and the manager waits two beats for the next
     s_serve_status.dwCheckPoint = (named == SERVICE_STOP_PENDING) ? (s_serve_status.dwCheckPoint + 1u) : 0u;
-    s_serve_status.dwWaitHint =
-        (named == SERVICE_STOP_PENDING) ? (DWORD)((2ULL * beat_microseconds) / 1000ULL) : 0u;
+    s_serve_status.dwWaitHint = (named == SERVICE_STOP_PENDING) ? (DWORD)((2ULL * beat_microseconds) / 1000ULL) : 0u;
     (void)SetServiceStatus(s_serve_service, &s_serve_status);
 }
 

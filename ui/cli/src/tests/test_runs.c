@@ -4,12 +4,12 @@
 // call reports what each process receives. The run ends once its processes do, with its coverage and its counts
 // reported
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/executables/executables.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
 #include "../machine/cores.h"
-#include "../../../../includes/executables/executables.h"
 #include "test_runs_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -165,11 +165,10 @@ EMBED_INLINE unsigned int test_seen_position(const TestRunsCtx *args)
         const unsigned int place = (unsigned int)((hash + probe) % CLI_TEST_SEEN_MAX);
         const unsigned long long name_at = args->run->seen_name[place];
         // a name stored is its process's number, the name, and a 0, from one past its place in the texts
-        if ((name_at == 0ULL) ||
-            (((unsigned char)args->run->seen_text[name_at - 1ULL] == args->worker) &&
-             EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->run->seen_text + name_at,
-                        .other_pointer = args->name, .size = args->length) &&
-             (args->run->seen_text[name_at + args->length] == '\0')))
+        if ((name_at == 0ULL) || (((unsigned char)args->run->seen_text[name_at - 1ULL] == args->worker) &&
+                                  EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = args->run->seen_text + name_at,
+                                             .other_pointer = args->name, .size = args->length) &&
+                                  (args->run->seen_text[name_at + args->length] == '\0')))
         {
             return place;
         }
@@ -553,9 +552,8 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
         return 0;
     }
     run->sink = sink;
-    memor.cpy(&(MemoriaCfg){.dst = run->root,
-                            .src = root,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){
+        .dst = run->root, .src = root, .bytes = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = POOL_BYTES}) + 1u});
     for (unsigned int at = 0u; at < python_count; at += 1u)
     {
         run->supplied[at] = EMBED_CALL(
@@ -586,10 +584,10 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     if ((run->shares > 0u) && (cargo_runs > 0u))
     {
         command_line_message_put(&(MessageCfg){.id = "test-runs.two-runners",
-                                         .out = &runner_line,
-                                         .names = (const char *const[]){"first", "second"},
-                                         .values = (const char *const[]){python_runner, "cargo test"},
-                                         .count = 2u});
+                                               .out = &runner_line,
+                                               .names = (const char *const[]){"first", "second"},
+                                               .values = (const char *const[]){python_runner, "cargo test"},
+                                               .count = 2u});
     }
     else
     {
@@ -616,10 +614,10 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     if (!going)
     {
         command_line_message_put(&(MessageCfg){.id = "test-runs.cannot-make",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"scratch"},
-                                         .values = (const char *const[]){run->scratch},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"scratch"},
+                                               .values = (const char *const[]){run->scratch},
+                                               .count = 1u});
         run->scratch[0] = '\0';
     }
     going = going && ((rust_count == 0u) ||

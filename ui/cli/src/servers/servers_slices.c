@@ -60,9 +60,8 @@ EMBED_INLINE unsigned int save_position(const ServersSaveCtx *args)
 // how many asks of the running place `one` came within the last minute, `now` the time
 EMBED_INLINE unsigned int save_requests_recent(const ServersSaveCtx *args)
 {
-    const unsigned int saved = (args->one->pending_requests < SERVERS_REQUESTS)
-                                   ? (unsigned int)args->one->pending_requests
-                                   : SERVERS_REQUESTS;
+    const unsigned int saved =
+        (args->one->pending_requests < SERVERS_REQUESTS) ? (unsigned int)args->one->pending_requests : SERVERS_REQUESTS;
     unsigned int recent = 0u;
     for (unsigned int at = 0u; at < saved; at += 1u)
     {
@@ -362,8 +361,8 @@ Lsp *servers_owner_start(const ServersPathLspCtx *args)
         char id[NAME_MAX_LEN];
         if (text != NULL)
         {
-            EMBED_CALL(servers_path_language_internal.id_get, ServersPathLanguageCtx, .spec_read = spec,
-                       .path = path, .language = language, .id_out = id);
+            EMBED_CALL(servers_path_language_internal.id_get, ServersPathLanguageCtx, .spec_read = spec, .path = path,
+                       .language = language, .id_out = id);
         }
         // a server that could not get the file gives no answer about it
         if ((server != NULL) &&

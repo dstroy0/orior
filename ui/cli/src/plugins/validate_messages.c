@@ -268,15 +268,14 @@ EMBED_INLINE int messages_any_in(const ValidateMessagesCtx *args)
     unsigned int array = args->array;
     const char *text = args->text;
     unsigned long long length = args->length;
-    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = array, .index = index) != JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = array, .index = index) != JSON_NONE;
          index += 1u)
     {
-        const char *const part =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = array, .index = index),
-                       .length_pointer = NULL);
+        const char *const part = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                               .json_read = json, .array = array, .index = index),
+                                            .length_pointer = NULL);
         if ((part != NULL) && EMBED_CALL(cli_validate_text_length_internal.contains, CliValidateTextLengthCtx,
                                          .work = args->work, .text = text, .length = length, .part = part))
         {
@@ -341,13 +340,13 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
     unsigned long long length = args->size - start;
     EMBED_CALL(messages_trim, ValidateMessagesCtx, .work = args->work, .text = args->text, .start = &start,
                .length_pointer = &length);
-    const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg,
-                                               .text = args->text, .at = start, .size = start + length, .set = "[") -
+    const unsigned long long lead = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = args->text,
+                                               .at = start, .size = start + length, .set = "[") -
                                     start;
     start += lead;
     length -= lead;
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->text + start,
-                        .at = length, .set = "]");
+    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->text + start, .at = length,
+                        .set = "]");
     *list = start;
     *list_size = length;
     return 1;
@@ -389,8 +388,8 @@ EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
         unsigned long long own = 0ULL;
         int fits = 1;
         unsigned long long end = digits_at;
-        own = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = line_buf, .at = digits_at,
-                         .size = work_line.at, .end = &end);
+        own = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = line_buf, .at = digits_at, .size = work_line.at,
+                         .end = &end);
         digits = end - digits_at;
         fits = digits <= 19ULL;
         if ((digits == 0ULL) || !fits || (own == 0ULL) || (own >= args->values[option]))
@@ -412,14 +411,14 @@ EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
         work_line.at = work_line.at - digits + value_line.at;
         mmgr_line_put(args->changed, (args->changed->at > 0ULL) ? "; " : "");
         command_line_message_put(&(MessageCfg){.id = "validate-messages.option-raised",
-                                         .out = args->changed,
-                                         .names = (const char *const[]){"option", "value"},
-                                         .values = (const char *const[]){args->names[option], value},
-                                         .sizes = (const unsigned long long[]){MESSAGE_WHOLE, value_line.at},
-                                         .count = 2u,
-                                         .number_names = (const char *const[]){"line", "own"},
-                                         .numbers = (const unsigned long long[]){args->number, own},
-                                         .number_count = 2u});
+                                               .out = args->changed,
+                                               .names = (const char *const[]){"option", "value"},
+                                               .values = (const char *const[]){args->names[option], value},
+                                               .sizes = (const unsigned long long[]){MESSAGE_WHOLE, value_line.at},
+                                               .count = 2u,
+                                               .number_names = (const char *const[]){"line", "own"},
+                                               .numbers = (const unsigned long long[]){args->number, own},
+                                               .number_count = 2u});
     }
     mmgr_line_put_n(args->out, line_buf, work_line.at);
     mmgr_line_ch(args->out, '\n');

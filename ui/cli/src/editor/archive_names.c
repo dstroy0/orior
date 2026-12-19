@@ -32,11 +32,10 @@ unsigned int cli_archive_names_page(const CliArchiveNamesCfg *args)
     {
         return 0u;
     }
-    StateEntries entries =
-        state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_editor_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_editor_owner});
     char word[CLI_CODE_PAGE_WORD_MAX];
-    const char *const value = state_entry_value(
-        &(StateEntryCfg){.entries = &entries, .key = key, .out = word, .capacity = sizeof(word)});
+    const char *const value =
+        state_entry_value(&(StateEntryCfg){.entries = &entries, .key = key, .out = word, .capacity = sizeof(word)});
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
     if ((value == NULL) || (value[0] == '\0'))
     {
@@ -54,18 +53,18 @@ int cli_archive_names_set(const CliArchiveNamesCfg *args)
     char inner[PATH_MAX_LEN];
     const char *const base = (args->path != NULL) ? args->path : "";
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = PATH_MAX_LEN});
-    const char *const slash = EMBED_CALL(text_byte.last, TextByteCfg, .text = base, .length_value = length,
-                                         .byte = '/');
+    const char *const slash =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = base, .length_value = length, .byte = '/');
     const char *const name = (slash != NULL) ? (slash + 1) : base;
     if (!EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = args->root, .path = base, .file = file,
                     .inner = inner) ||
         (inner[0] != '\0') || (EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = name) != CLI_ARCHIVE_ZIP))
     {
         command_line_message_put(&(MessageCfg){.id = "archive-path.not-archive",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){base},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){base},
+                                               .count = 1u});
         return 0;
     }
     const int named = (args->word != NULL) && (args->word[0] != '\0');
@@ -80,6 +79,6 @@ int cli_archive_names_set(const CliArchiveNamesCfg *args)
     {
         return 0;
     }
-    return state_value_save(&(StateValueCfg){
-        .folder = folder, .key = key, .value = named ? args->word : NULL, .err_msg = args->err_msg});
+    return state_value_save(
+        &(StateValueCfg){.folder = folder, .key = key, .value = named ? args->word : NULL, .err_msg = args->err_msg});
 }

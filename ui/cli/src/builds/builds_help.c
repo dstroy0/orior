@@ -10,12 +10,11 @@
 
 unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args)
 {
-    const unsigned long long count = 1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->text,
-                                                       .size = args->size, .byte = '\n');
+    const unsigned long long count =
+        1ULL + EMBED_CALL(text_size_byte.count, TextSizeByteCfg, .text = args->text, .size = args->size, .byte = '\n');
     unsigned int *const starts =
-        (count <= 0xffffffffULL)
-            ? g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned int), g_build_owner)
-            : NULL;
+        (count <= 0xffffffffULL) ? g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned int), g_build_owner)
+                                 : NULL;
     // a count no more than 0xffffffff where the call takes the cell, which an unsigned int stores
     EMBED_CALL(cli_builds_text_size.build_lines_get, CliBuildsTextSizeCfg, .text = args->text, .size = args->size,
                .starts = starts, .max = (starts != NULL) ? (unsigned int)count : 0u, .lines_out = args->lines_out);
@@ -112,8 +111,7 @@ void cli_build_findings_begin(const CliBuildsLinesCfg *args)
     *args->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
     const unsigned long long finding_bytes = (unsigned long long)CLI_BUILD_FINDINGS * sizeof(CliBuildFinding);
     const unsigned long long fix_bytes = (unsigned long long)CLI_BUILD_FIXES * sizeof(CliBuildFix);
-    char *const cell =
-        g_platform_guard->temporary_buf_alloc(finding_bytes + fix_bytes + CLI_BUILD_TEXT, g_build_owner);
+    char *const cell = g_platform_guard->temporary_buf_alloc(finding_bytes + fix_bytes + CLI_BUILD_TEXT, g_build_owner);
     if (cell == NULL)
     {
         args->found->full = 1;
@@ -317,13 +315,13 @@ EMBED_INLINE void help_fix_write(const BuildsHelpCtx *args)
         return;
     }
     const TextEdit edit = {args->fix->from, args->fix->to, args->found_read->text + args->fix->text_at,
-                              args->fix->text_size};
+                           args->fix->text_size};
     mmgr_line_put(out, ",\"edits\":[");
     EMBED_CALL(text_edits.text_edit_write, EditsCfg, .edit = &edit, .out = out);
     if (args->fix->also)
     {
         const TextEdit also = {args->fix->also_from, args->fix->also_to, args->found_read->text + args->fix->text_at,
-                                  args->fix->text_size};
+                               args->fix->text_size};
         mmgr_line_ch(out, ',');
         EMBED_CALL(text_edits.text_edit_write, EditsCfg, .edit = &also, .out = out);
     }
@@ -386,8 +384,8 @@ unsigned long long cli_build_byte_at(const CliBuildsPathCfg *args)
                                    .src = args->text + start, .val = '\n', .bytes = (embed_word)(args->size - start)})
                              : NULL;
     const unsigned long long end = (newline != NULL) ? (unsigned long long)(newline - args->text) : args->size;
-    return start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->text + start,
-                              .size = end - start, .col = args->col);
+    return start + EMBED_CALL(edits_line.text_byte_get, EditsLineCfg, .line = args->text + start, .size = end - start,
+                              .col = args->col);
 }
 
 int cli_build_word_character(const EachLetterCfg *args)
@@ -402,8 +400,8 @@ unsigned long long cli_build_run_before(const CliBuildsTextAtCfg *args)
     const char *text = args->text;
     unsigned long long at = args->at;
     unsigned long long line_start = at;
-    line_start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = line_start,
-                            .set = "\n");
+    line_start =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = line_start, .set = "\n");
     unsigned long long start = at;
     while (start > line_start)
     {
@@ -430,9 +428,9 @@ void cli_build_relative(const CliBuildsItemsCfg *args)
     {
         return;
     }
-    (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items,
-                     .label = args->value + base, .label_size = args->value_size - base, .type = args->type,
-                     .detail = args->detail, .detail_size = args->detail_size, .insert = args->value + base,
+    (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items, .label = args->value + base,
+                     .label_size = args->value_size - base, .type = args->type, .detail = args->detail,
+                     .detail_size = args->detail_size, .insert = args->value + base,
                      .insert_size = args->value_size - base, .snippet = 0);
 }
 
@@ -446,8 +444,8 @@ void cli_build_items(const CliBuildsItemsTypeCfg *args)
         {
             label -= 2u;
         }
-        (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items,
-                         .label = args->words[at], .label_size = label, .type = args->type, .detail = args->detail,
+        (void)EMBED_CALL(edits_items.completion_append, EditsItemsCfg, .items = args->items, .label = args->words[at],
+                         .label_size = label, .type = args->type, .detail = args->detail,
                          .detail_size = cellul.len(&(CatenaFinitaCfg){.src = args->detail, .cap = POOL_BYTES}),
                          .insert = args->words[at],
                          .insert_size = cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = POOL_BYTES}),
@@ -473,8 +471,8 @@ void cli_build_inside(const CliBuildsRootCfg *args)
                        .size = cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES}), .set = "/\\");
     (void)EMBED_CALL(command_line_text_from.append_swap, TextFromCfg, .out = &line, .text = rest, .from = '\\',
                      .to = '/');
-    line.at = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->out_capacity,
-                         .at = line.at, .set = "/");
+    line.at = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->out_capacity, .at = line.at,
+                         .set = "/");
     (void)mmgr_line_finish(&line);
 }
 

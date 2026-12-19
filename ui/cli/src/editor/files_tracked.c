@@ -6,8 +6,8 @@
 // cannot read, every path is
 #include "../../../../includes/code/symbols.h"
 #include "../../../../includes/pool/pool.h"
-#include "../machine/trust.h"
 #include "../../../../includes/text/text.h"
+#include "../machine/trust.h"
 #include "files_internal.h"
 
 // What git reported of one folder outside the tree that the code queried it about. That is where the folder's path
@@ -166,8 +166,7 @@ int files_track(const FilesRootPathCfg *args)
     VerbaLinea line = {folder, sizeof(folder), 0ULL};
     mmgr_line_put_n(&line, path, folder_length);
     mmgr_line_finish(&line);
-    if (EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = path) ||
-        (folder_length == 0ULL) ||
+    if (EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = path) || (folder_length == 0ULL) ||
         EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = folder))
     {
         return 1;
@@ -213,8 +212,8 @@ int files_track(const FilesRootPathCfg *args)
     RunResult *const run_result = run_result_alloc();
     char why[NAME_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    ignored = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = root, .settings = NULL,
-                         .count = 0u, .run_result = run_result, .err_msg = &unstarted) &&
+    ignored = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = root, .settings = NULL, .count = 0u,
+                         .run_result = run_result, .err_msg = &unstarted) &&
               (run_result->code == 0LL);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     EMBED_CALL(tracked_append, FilesTrackedCtx, .outside = outside, .at = read_at, .ignored_value = ignored);

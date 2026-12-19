@@ -4,13 +4,13 @@
 // and passes it to the declaration reader in its path's language. It copies each declaration's name and type beside the
 // rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text. A
 // skeleton of reddo2d reads through the read of reddo2d, and its rows are the rows of its tree
-#include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/code/symbols.h"
+#include "../../../../includes/job_ring/job_ring.h"
 
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/editor/document.h"
-#include "../editor/document_internal.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/document_internal.h"
 
 #include "../../../../includes/reddo/reddo2d/tree.h"
 
@@ -301,8 +301,8 @@ static int cli_outline_read_run(const OutlineCfg *args)
     s_outline->count = 0u;
     s_outline->used = 0u;
     s_outline_refused = 0;
-    const int read = EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
-                                .each = outline_text_read, .context = (void *)args->path);
+    const int read = EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = outline_text_read,
+                                .context = (void *)args->path);
     if (read && s_outline_refused && same_text)
     {
         // the serial stays, and the next read reads the text again

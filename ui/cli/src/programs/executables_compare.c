@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // executables_compare.c: the program that a build made, compared with the last build of the same commit. Also the
 // command that runs it, in the folder that the job names, with the variables of the tree's .env
-#include "../code/git.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/executables/executables_internal.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
+#include "../code/git.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "../../../../includes/executables/executables_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max ranges of difference reported, and the max bytes of a tree's .env read
 #define CLI_COMPARE_RANGES 3u
@@ -177,10 +177,10 @@ void executables_compare_build(const ExecutablesCfg *args)
         if (found.count == 0ULL)
         {
             command_line_message_put(&(MessageCfg){.id = "executables-compare.same-byte-byte-last",
-                                             .out = &print_line,
-                                             .names = (const char *const[]){"name", "short_commit"},
-                                             .values = (const char *const[]){name, short_commit},
-                                             .count = 2u});
+                                                   .out = &print_line,
+                                                   .names = (const char *const[]){"name", "short_commit"},
+                                                   .values = (const char *const[]){name, short_commit},
+                                                   .count = 2u});
         }
         else
         {
@@ -210,13 +210,13 @@ void executables_compare_build(const ExecutablesCfg *args)
             }
             (void)mmgr_line_finish(&ranges_line);
             command_line_message_put(&(MessageCfg){.id = "executables-compare.differs",
-                                             .out = &print_line,
-                                             .names = (const char *const[]){"name", "commit", "ranges"},
-                                             .values = (const char *const[]){name, short_commit, ranges},
-                                             .count = 3u,
-                                             .number_names = (const char *const[]){"count"},
-                                             .numbers = (const unsigned long long[]){found.count},
-                                             .number_count = 1u});
+                                                   .out = &print_line,
+                                                   .names = (const char *const[]){"name", "commit", "ranges"},
+                                                   .values = (const char *const[]){name, short_commit, ranges},
+                                                   .count = 3u,
+                                                   .number_names = (const char *const[]){"count"},
+                                                   .numbers = (const unsigned long long[]){found.count},
+                                                   .number_count = 1u});
             // MSVC's linker writes its Rich header between the DOS stub and the PE header. The search jumps from
             // each `R` to the next one
             int msvc = 0;
@@ -246,8 +246,7 @@ void executables_compare_build(const ExecutablesCfg *args)
     if (EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder_buf))
     {
         const FilePiece piece = {now, now_size};
-        EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = allowed, .pieces = &piece,
-                   .count = 1u);
+        EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = allowed, .pieces = &piece, .count = 1u);
     }
     g_platform_guard->buf_release((void *)(embed_word)now, g_executables_owner);
 }
@@ -329,8 +328,8 @@ EMBED_INLINE void cli_dot_env(const ExecutablesCompareCtx *args)
                              .size = value_length, .first = ' ', .second = '#');
             end = ((end + 1ULL) < value_length) ? end : value_length;
             const char *bare = value;
-            EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx,
-                       .text_pointer = &bare, .length_pointer = &end);
+            EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &bare,
+                       .length_pointer = &end);
             EMBED_CALL(executables_length_text_internal.scan_copy, ExecutablesLengthTextCtx, .text = bare,
                        .length = end, .out = value_buf, .capacity = sizeof(value_buf));
         }
@@ -362,15 +361,14 @@ void executables_run_command(const ExecutablesValuesCfg *args)
 {
     Command *command = args->command;
     EMBED_CALL(platform_runner.command_begin, RunnerCfg, .command = command, .program = args->file);
-    const char *const folder = EMBED_CALL(executables_key_internal.first, ExecutablesKeyCtx,
-                                          .values = args->values, .key = "folder", .fallback = "");
+    const char *const folder = EMBED_CALL(executables_key_internal.first, ExecutablesKeyCtx, .values = args->values,
+                                          .key = "folder", .fallback = "");
     char full[PATH_MAX_LEN];
     if (folder[0] == '\0')
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = full,
-                          .src = args->root,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = full,
+                                .src = args->root,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = POOL_BYTES}) + 1u});
     }
     else
     {
@@ -389,8 +387,8 @@ void executables_run_command(const ExecutablesValuesCfg *args)
     if ((env_text != NULL) &&
         EMBED_CALL(executables_name_out_folder_internal.join, ExecutablesNameOutFolderCtx, .folder = args->root,
                    .name = ".env", .out = env) &&
-        EMBED_CALL(executables_capacity_internal.text_read, ExecutablesCapacityCtx, .path = env,
-                   .bytes = env_text, .capacity = CLI_ENV_BYTES))
+        EMBED_CALL(executables_capacity_internal.text_read, ExecutablesCapacityCtx, .path = env, .bytes = env_text,
+                   .capacity = CLI_ENV_BYTES))
     {
         CliEnvCreated made = {command, args->displayed_verba_linea_pointer};
         EMBED_CALL(cli_dot_env, ExecutablesCompareCtx, .text = env_text, .each = cli_env_each, .context = &made);
@@ -409,10 +407,8 @@ void executables_run_command(const ExecutablesValuesCfg *args)
         for (unsigned int at = 0u; (path != NULL) && (at < folders.count); at += 1u)
         {
             char one[PATH_MAX_LEN];
-            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
-                                                                         .offset = (embed_word)at * PATH_MAX_LEN,
-                                                                         .dst = one,
-                                                                         .bytes = PATH_MAX_LEN});
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = folders.cell, .offset = (embed_word)at * PATH_MAX_LEN, .dst = one, .bytes = PATH_MAX_LEN});
             if (at != 0u)
             {
                 mmgr_line_ch(&joined, g_system_facts.list_separator);
@@ -470,16 +466,16 @@ void executables_run_command(const ExecutablesValuesCfg *args)
         VerbaLinea unfound = {why, sizeof(why), 0ULL};
         if ((mmgr_line_finish(&named) != 0ULL) &&
             EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = config) &&
-            EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "dotnet", .name = "dotnet",
-                       .path = dotnet, .err_msg = &unfound) &&
+            EMBED_CALL(executables_tool.program, ExecutablesToolCfg, .tool = "dotnet", .name = "dotnet", .path = dotnet,
+                       .err_msg = &unfound) &&
             EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = dotnet, .out = dotnet_folder))
         {
             mmgr_line_put(args->displayed_verba_linea_pointer,
                           (args->displayed_verba_linea_pointer->at != 0ULL) ? " " : "");
             mmgr_line_put(args->displayed_verba_linea_pointer, "DOTNET_ROOT=");
             mmgr_line_put(args->displayed_verba_linea_pointer, dotnet_folder);
-            EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command,
-                       .name = "DOTNET_ROOT", .value = dotnet_folder);
+            EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command, .name = "DOTNET_ROOT",
+                       .value = dotnet_folder);
         }
     }
     char relative[PATH_MAX_LEN];

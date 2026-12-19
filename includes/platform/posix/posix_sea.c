@@ -5,12 +5,12 @@
 // (linux/linux_sea.c, macos/macos_sea.c)
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../messages/messages.h"
-#include "../../sea/sea.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
+#include "../../sea/sea.h"
 #include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if !defined(_WIN32)
 
@@ -34,10 +34,10 @@ EMBED_INLINE void sea_print(const PosixSeaCtx *args)
 EMBED_INLINE int sea_fail(const PosixSeaCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = args->how,
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = &args->path,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = &args->path,
+                                           .count = 1u});
     return 0;
 }
 
@@ -66,10 +66,10 @@ int sea_copy(const SeaSystemCfg *args)
     VerbaLinea line = {print_line, sizeof(print_line), 0ULL};
     const unsigned long long added = data_size;
     command_line_message_put(&(MessageCfg){.id = "sea.blob-note-added",
-                                     .out = &line,
-                                     .number_names = (const char *const[]){"bytes"},
-                                     .numbers = &added,
-                                     .number_count = 1u});
+                                           .out = &line,
+                                           .number_names = (const char *const[]){"bytes"},
+                                           .numbers = &added,
+                                           .number_count = 1u});
     mmgr_line_finish(&line);
     EMBED_CALL(sea_print, PosixSeaCtx, .sink = args->sink, .text = print_line);
     // the program's head with its header table's place and count set to the new ones
@@ -86,14 +86,14 @@ int sea_copy(const SeaSystemCfg *args)
     head[0x39] = (unsigned char)(count >> 8u);
     static const unsigned char s_turned = '1';
     const FilePiece pieces[9] = {{head, 64ULL},
-                                    {program + 64, fuse - 64ULL},
-                                    {&s_turned, 1ULL},
-                                    {program + fuse + 1, size - fuse - 1ULL},
-                                    {NULL, s_note.region - size},
-                                    {s_note.table, s_note.table_size},
-                                    {NULL, s_note.note_at - s_note.region - s_note.table_size},
-                                    {s_note.head, s_note.head_size},
-                                    {args->data, data_size}};
+                                 {program + 64, fuse - 64ULL},
+                                 {&s_turned, 1ULL},
+                                 {program + fuse + 1, size - fuse - 1ULL},
+                                 {NULL, s_note.region - size},
+                                 {s_note.table, s_note.table_size},
+                                 {NULL, s_note.note_at - s_note.region - s_note.table_size},
+                                 {s_note.head, s_note.head_size},
+                                 {args->data, data_size}};
     static const unsigned char s_pad[4] = {0u, 0u, 0u, 0u};
     const FilePiece padding = {s_pad, (4ULL - (data_size % 4ULL)) % 4ULL};
     FilePiece all[10];

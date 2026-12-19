@@ -8,11 +8,11 @@
 //
 // A stop is launchctl's bootout. The daemon hears SIGTERM, admits no new job and ends once the jobs that it holds end.
 // The plist sets no limit on that wait, and the call waits until launchd holds the daemon no more
-#include "../../../tessera_service/tessera_service.h"
 #include "../../../messages/messages.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../pool/pool.h"
 #include "../../../system_calls/query_calls.h"
+#include "../../../tessera_service/tessera_service.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(__APPLE__)
 
@@ -150,10 +150,10 @@ static int macos_tessera_user_made(const TesseraServiceCfg *args)
     VerbaLinea made_line = {made, sizeof(made), 0ULL};
     const char *const account = MACOS_TESSERA_USER;
     command_line_message_put(&(MessageCfg){.id = "tessera-service.user-created",
-                                     .out = &made_line,
-                                     .names = (const char *const[]){"user"},
-                                     .values = &account,
-                                     .count = 1u});
+                                           .out = &made_line,
+                                           .names = (const char *const[]){"user"},
+                                           .values = &account,
+                                           .count = 1u});
     tessera_service_said(args, (mmgr_line_finish(&made_line) != 0ULL) ? made : account);
     const char *const group[5] = {"dscl", ".", "-create", "/Groups/" MACOS_TESSERA_USER, NULL};
     const char *const group_id[7] = {"dscl",           ".",    "-create", "/Groups/" MACOS_TESSERA_USER,
@@ -196,10 +196,10 @@ static int macos_tessera_placed(const TesseraServiceCfg *args)
     {
         const char *const named_path = daemon;
         command_line_message_put(&(MessageCfg){.id = "tessera-service.no-daemon-root",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     const char *const sockets[10] = {"install", "-d", "-m", "0755", "-o", "root", "-g", "wheel", MACOS_TESSERA_SOCKETS,
@@ -299,10 +299,10 @@ int tessera_service_raised(const TesseraServiceCfg *args)
     }
     const char *const jobs = TESSERA_SERVICE_JOBS;
     command_line_message_put(&(MessageCfg){.id = "tessera-service.jobs",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"jobs"},
-                                     .values = &jobs,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"jobs"},
+                                           .values = &jobs,
+                                           .count = 1u});
     return 0;
 }
 #endif

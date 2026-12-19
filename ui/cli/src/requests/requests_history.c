@@ -3,13 +3,13 @@
 // requests_history.c: each request's last answers, stored in orior's own folder under requests/. The SHA-256 of the
 // file's path names a folder for the file, and the SHA-256 of its key names a file for the request. The last answer
 // goes first, ten of them, each body cut to 1 MiB. Also the stored answers, read back
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../text/digest.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
-#include "requests_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "../text/digest.h"
+#include "requests_internal.h"
 
 // the max that one stored answer takes, written. Also the bytes that the code buffers the answers in before it adds
 // each piece to the file
@@ -27,8 +27,8 @@ typedef struct
 static int history_append(void *context, const char *bytes, size_t size)
 {
     CliStateWriting *const writing = context;
-    const int put = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = writing->path,
-                               .bytes = bytes, .size = size, .fresh = writing->fresh);
+    const int put = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = writing->path, .bytes = bytes,
+                               .size = size, .fresh = writing->fresh);
     writing->fresh = 0;
     return put;
 }
@@ -137,8 +137,8 @@ EMBED_INLINE int history_read(const RequestsHistoryCtx *args)
             ? cellul.span(&(CatenaFinitaCfg){.src = (const char *)*bytes, .cap = *size, .other = HISTORY_WHITE})
             : 0ULL;
     if ((*bytes != NULL) && ((at == *size) || ((*bytes)[at] != '[') ||
-                             !EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg,
-                                         .text = (const char *)*bytes, .size = *size, .out = &none)))
+                             !EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = (const char *)*bytes,
+                                         .size = *size, .out = &none)))
     {
         g_platform_guard->buf_release((void *)(embed_word)(*bytes), g_requests_owner);
         *bytes = NULL;
@@ -162,8 +162,8 @@ EMBED_INLINE int history_before(const RequestsHistoryCtx *args)
             return 1;
         }
         mmgr_line_ch(args->piece, ',');
-        if (!EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg,
-                        .text = (const char *)args->bytes_bytes + at, .size = end - at, .out = args->piece) ||
+        if (!EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = (const char *)args->bytes_bytes + at,
+                        .size = end - at, .out = args->piece) ||
             !mmgr_line_ok(args->piece))
         {
             return 0;
@@ -192,10 +192,10 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
                     .key_size = args->key_size, .file = file, .writing = writing))
     {
         command_line_message_put(&(MessageCfg){.id = "requests-history.path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){folder},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){folder},
+                                               .count = 1u});
         return 0;
     }
     const int made = EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
@@ -228,10 +228,10 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
     if (!done)
     {
         command_line_message_put(&(MessageCfg){.id = "requests-history.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"folder"},
-                                         .values = (const char *const[]){made ? file : folder},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"folder"},
+                                               .values = (const char *const[]){made ? file : folder},
+                                               .count = 1u});
     }
     return done;
 }
@@ -266,8 +266,8 @@ int cli_requests_answers(const CliRequestsTextCfg *args)
     if (EMBED_CALL(history_read, RequestsHistoryCtx, .file_read = file, .bytes_u8s = &bytes,
                    .size_pointer = &byte_count, .first = &first))
     {
-        (void)EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = (const char *)bytes,
-                         .size = byte_count, .out = args->out);
+        (void)EMBED_CALL(json_tree_text.json_compact, JsonTreeTextCfg, .text = (const char *)bytes, .size = byte_count,
+                         .out = args->out);
         g_platform_guard->buf_release((void *)(embed_word)bytes, g_requests_owner);
     }
     else

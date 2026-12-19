@@ -57,7 +57,7 @@ static void view_pair_lines(const EachTextLengthCfg *args)
         EMBED_CALL(symbols_path_text_size_state.pair, SymbolsPathTextSizeStateCfg, .path = lines->read->path,
                    .state = (lines->state[0] != '\0') ? lines->state : "root", .text = args->text, .size = args->length,
                    .at_symbol_position = (SymbolPosition){(unsigned int)(lines->line - lines->first),
-                                                             (unsigned int)lines->read->cursor.col},
+                                                          (unsigned int)lines->read->cursor.col},
                    .pair = lines->found, .bracket_pointer = &lines->bracket);
 }
 
@@ -70,8 +70,7 @@ static int view_pair_within(const ViewCtx *args)
     args->read->found = 0;
     unsigned long long low = 0ULL;
     unsigned long long high = 0ULL;
-    (void)EMBED_CALL(document_key_low.bounds, DocumentKeyLowCfg, .key = args->read->key, .low = &low,
-                     .high = &high);
+    (void)EMBED_CALL(document_key_low.bounds, DocumentKeyLowCfg, .key = args->read->key, .low = &low, .high = &high);
     const unsigned long long line = args->read->cursor.line;
     const unsigned long long reach = (line > args->reach) ? (line - args->reach) : 0ULL;
     const unsigned long long start = (reach > low) ? reach : low;
@@ -82,9 +81,8 @@ static int view_pair_within(const ViewCtx *args)
     char state[CLI_VIEW_STATE];
     state[0] = '\0';
     ViewPairLines lines = {args->read, state, first, line, {{0u, 0u}, {0u, 0u}}, 0};
-    if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->read->key, .first = first,
-                    .last = last, .state = state, .capacity = sizeof(state), .each = view_pair_lines,
-                    .context = &lines))
+    if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = args->read->key, .first = first, .last = last,
+                    .state = state, .capacity = sizeof(state), .each = view_pair_lines, .context = &lines))
     {
         return 0;
     }
@@ -411,7 +409,7 @@ EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
         // the rows go in from the frame's row `at`, the rows displayed or the sticky rows after them
         ViewFrameRow *const row = &frame->row[args->at + at];
         *row = (ViewFrameRow){line, bytes->at, 0ULL, (displayed->from != NULL) ? displayed->from[at] : 0ULL,
-                                 (displayed->skip != NULL) ? displayed->skip[at] : 0ULL};
+                              (displayed->skip != NULL) ? displayed->skip[at] : 0ULL};
         // the row's units copied out into a cell of the temporary tier and written as UTF-8
         unsigned short *const copied =
             (units != 0ULL) ? g_platform_guard->temporary_buf_alloc(units * sizeof(*copied), g_views_owner) : NULL;
@@ -526,8 +524,8 @@ EMBED_INLINE void view_frame_find(const ViewCtx *args)
         view->replace_open ? EMBED_CALL(view_query_copy, ViewCtx, .view_read = view, .replace = 1) : NULL;
     if (replace_units != NULL)
     {
-        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &replace_line,
-                   .units = replace_units, .count = view->replace_length);
+        EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &replace_line, .units = replace_units,
+                   .count = view->replace_length);
         g_platform_guard->buf_release(replace_units, g_views_owner);
     }
     frame->find.replace_open = view->replace_open;
@@ -797,8 +795,8 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     const unsigned long long frame_bytes =
         sizeof(ViewFrame) + ((displayed.count + stickies) * sizeof(ViewFrameRow)) +
         (folds.count * sizeof(ViewFrameFold)) + (matches_max * 3ULL * sizeof(unsigned long long)) +
-        (column_count * sizeof(unsigned long long)) + (others * sizeof(ViewFrameCursor)) + query_bytes +
-        replace_bytes + text_bytes;
+        (column_count * sizeof(unsigned long long)) + (others * sizeof(ViewFrameCursor)) + query_bytes + replace_bytes +
+        text_bytes;
     ViewFrame *const frame = g_platform_guard->temporary_buf_alloc(frame_bytes, g_views_owner);
     if (frame == NULL)
     {
@@ -908,10 +906,9 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     const int walked = EMBED_CALL(document_runs.runs_walk, DocumentRunsCfg, .key = view->key,
                                   .number = displayed.number, .count = displayed.count, .mirrored = 1);
     g_platform_guard->buf_release(number, g_views_owner);
-    memor.cpy(
-        &(MemoriaCfg){.dst = frame->key,
-                      .src = view->key,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = view->key, .cap = NAME_MAX_LEN - 1u}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = frame->key,
+                            .src = view->key,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = view->key, .cap = NAME_MAX_LEN - 1u}) + 1u});
     const int retained =
         walked && EMBED_CALL(view_frame_cell_written, ViewCtx, .view = view, .frame_read = frame, .bytes = frame_bytes);
     g_platform_guard->buf_release(frame, g_views_owner);

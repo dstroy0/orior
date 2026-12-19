@@ -3,10 +3,10 @@
 // dap_start.c: a debug adapter begun. It is a program started for the session, or one that listens at an address,
 // connected to. The file dap_within.c begins one that runs in impero
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/debug/dap_internal.h"
 #include "../../../../includes/machine/net.h"
 #include "../../../../includes/messages/messages.h"
-#include "../../../../includes/debug/dap_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // how long an adapter that listens at an address has to take the connection, in milliseconds
 #define CLI_DAP_CONNECTING 5000u
@@ -16,8 +16,8 @@ static int start_pipe(const SinkBytesSizeCfg *args)
 {
     const void *bytes = args->bytes;
     unsigned long long size = args->size;
-    return EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx,
-                      .pipe_handle = ((Dap *)args->sink)->spawned.in, .bytes = bytes, .size = size);
+    return EMBED_CALL(pipe_handle_internal.spawn_write, PipeHandleCtx, .pipe_handle = ((Dap *)args->sink)->spawned.in,
+                      .bytes = bytes, .size = size);
 }
 
 static int start_send(const SinkBytesSizeCfg *args)
@@ -128,9 +128,8 @@ Dap *dap_connect(const DapEndsProgramCfg *args)
         mmgr_line_put(args->err_msg, command_line_message("dap-start.no-more-debug-adapters"));
         return NULL;
     }
-    if (!EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &dap->socket,
-                    .host = args->host, .port = args->port, .milliseconds = CLI_DAP_CONNECTING,
-                    .err_msg = args->err_msg))
+    if (!EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &dap->socket, .host = args->host,
+                    .port = args->port, .milliseconds = CLI_DAP_CONNECTING, .err_msg = args->err_msg))
     {
         dap->reserved = 0;
         return NULL;

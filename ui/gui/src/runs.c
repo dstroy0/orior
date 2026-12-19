@@ -60,8 +60,8 @@ EMBED_INLINE void runs_bar_draw(const RunsCtx *args)
                .rect = EMBED_CALL(
                    raster_one.rect_intersect, RasterOneCfg,
                    .one = (Rect){args->x, pane->rect.y,
-                                    EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_RUNS_BAR),
-                                    pane->rect.height},
+                                 EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_RUNS_BAR),
+                                 pane->rect.height},
                    .other = pane->clip),
                .color = FRAME_FADED(args->color, pane->frame->side_share));
 }
@@ -128,17 +128,17 @@ static void runs_row_draw(const GuiPaneCfg *args)
         if (row.live)
         {
             const char *const label = command_line_message((row.panicked != 0ULL) ? "runs.panicked" : "runs.live");
-            right_x = EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = FACE_HEAD,
-                                 .size = GUI_RUNS_SMALL_SIZE, .text = label,
-                                 .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = LABEL_MAX_LEN}),
-                                 .color = (row.panicked != 0ULL) ? palette->error : palette->signal);
+            right_x =
+                EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = FACE_HEAD, .size = GUI_RUNS_SMALL_SIZE,
+                           .text = label, .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = LABEL_MAX_LEN}),
+                           .color = (row.panicked != 0ULL) ? palette->error : palette->signal);
         }
         else
         {
             EMBED_CALL(runs_size_write, RunsCtx, .line = &line, .bytes = row.size);
             right_x =
-                EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = FACE_CODE,
-                           .size = GUI_RUNS_SMALL_SIZE, .text = digits, .length = line.at, .color = palette->text_3);
+                EMBED_CALL(runs_text_draw_right, RunsCtx, .pane = args, .face = FACE_CODE, .size = GUI_RUNS_SMALL_SIZE,
+                           .text = digits, .length = line.at, .color = palette->text_3);
         }
         const Rect text_clip =
             EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
@@ -195,10 +195,10 @@ static void runs_row_draw(const GuiPaneCfg *args)
         if (row.size != 0ULL)
         {
             command_line_message_put(&(MessageCfg){.id = "runs.partial-record",
-                                             .out = &line,
-                                             .number_names = (const char *const[]){"count"},
-                                             .numbers = (const unsigned long long[]){row.size},
-                                             .number_count = 1u});
+                                                   .out = &line,
+                                                   .number_names = (const char *const[]){"count"},
+                                                   .numbers = (const unsigned long long[]){row.size},
+                                                   .number_count = 1u});
         }
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = FACE_HEAD,
                          .size = GUI_RUNS_SMALL_SIZE, .x_f32 = (float)detail, .text = digits, .length = line.at,

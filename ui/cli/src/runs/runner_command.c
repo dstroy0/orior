@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // runner_command.c: a step's arguments made from the given values, and its program found. Also its environment set, and
 // the line that the window shows for it, each setting before it as a shell writes it
-#include "../code/git.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/executables/executables.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/runner/runner.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/runner/runner.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../code/git.h"
 
 typedef struct
 {
@@ -71,12 +71,12 @@ EMBED_INLINE const char *cli_for_bash(const RunnerCommandCtx *args)
 EMBED_INLINE void cli_arg_each(const RunnerCommandCtx *args)
 {
     unsigned int count = 0u;
-    const unsigned int *const items = EMBED_CALL(catalog_key.values_get, CatalogKeyCfg, .values = args->values,
-                                                 .key = args->key, .count = &count);
+    const unsigned int *const items =
+        EMBED_CALL(catalog_key.values_get, CatalogKeyCfg, .values = args->values, .key = args->key, .count = &count);
     for (unsigned int each = 0u; each < count; each += 1u)
     {
-        const char *const item = EMBED_CALL(catalog_text_values.values_at, CatalogTextValuesCfg,
-                                            .values = args->values, .text_u32 = items[each]);
+        const char *const item = EMBED_CALL(catalog_text_values.values_at, CatalogTextValuesCfg, .values = args->values,
+                                            .text_u32 = items[each]);
         if (item[0] != '\0')
         {
             EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = args->words,
@@ -100,8 +100,8 @@ EMBED_INLINE int cli_arg_words_with(const RunnerCommandCtx *args, CliArgWordsCel
     cell->split.used = 0u;
     cell->split.full = 0;
     const char *const text = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = args->values, .key = args->key);
-    if (!EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = (text != NULL) ? text : "",
-                    .words = &cell->split, .err_msg = args->err_msg))
+    if (!EMBED_CALL(runner_text.shell_words, RunnerTextCfg, .text = (text != NULL) ? text : "", .words = &cell->split,
+                    .err_msg = args->err_msg))
     {
         return 0;
     }
@@ -235,8 +235,7 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
         switch (arg->type)
         {
         case ARG_LIT:
-            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
-                       .word_text = a);
+            EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words, .word_text = a);
             break;
         case ARG_VALUE:
             if (EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a) != NULL)
@@ -286,10 +285,10 @@ EMBED_INLINE int cli_step_arguments(const RunnerCommandCtx *args)
             break;
         case ARG_FLAG_BUT:
             if ((EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b) != NULL) &&
-                (!cellul.eq(
-                    &(CatenaFinitaCfg){.src = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b),
-                                       .other = c,
-                                       .cap = POOL_BYTES})))
+                (!cellul.eq(&(CatenaFinitaCfg){
+                    .src = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b),
+                    .other = c,
+                    .cap = POOL_BYTES})))
             {
                 EMBED_CALL(words_words_internal.words_append, WordsWordsCtx, .words_words_pointer = words,
                            .word_text = a);
@@ -310,8 +309,7 @@ EMBED_INLINE void cli_setting(const RunnerCommandCtx *args)
     Command *command = args->command;
     const char *name = args->name;
     const char *value = args->value;
-    EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command, .name = name,
-               .value = value);
+    EMBED_CALL(runner_command_name.command_set, RunnerCommandNameCfg, .command = command, .name = name, .value = value);
     mmgr_line_put(args->set, (args->set->at != 0ULL) ? "\n" : "");
     mmgr_line_put(args->set, name);
     mmgr_line_ch(args->set, '=');
@@ -375,10 +373,8 @@ EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
     {
         char folder[PATH_MAX_LEN];
         char found[PATH_MAX_LEN];
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
-                                                                     .offset = (embed_word)at * PATH_MAX_LEN,
-                                                                     .dst = folder,
-                                                                     .bytes = PATH_MAX_LEN});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = folders.cell, .offset = (embed_word)at * PATH_MAX_LEN, .dst = folder, .bytes = PATH_MAX_LEN});
         if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
                         .path = found))
         {
@@ -421,8 +417,7 @@ EMBED_INLINE void machine_settings(const RunnerCommandCtx *args)
             EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = catalog, .text_u32 = arg->text[3]);
         const char *const input_a = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = a);
         const char *const input_b = EMBED_CALL(cli_runner_first, RunnerCommandCtx, .values = values, .key = b);
-        const char *const raw_a =
-            EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = values, .key = a);
+        const char *const raw_a = EMBED_CALL(catalog_key.values_first, CatalogKeyCfg, .values = values, .key = a);
         if ((arg->type == ARG_ENV) && (input_a != NULL))
         {
             EMBED_CALL(cli_setting, RunnerCommandCtx, .command = command, .set = args->set, .name = a,
@@ -498,10 +493,9 @@ EMBED_INLINE void cli_displayed_word(const RunnerCommandCtx *args)
 // a text copied into `displayed_out`, sized for PATH_MAX_LEN
 EMBED_INLINE void cli_displayed_set(const RunnerCommandCtx *args)
 {
-    memor.cpy(
-        &(MemoriaCfg){.dst = args->displayed_out,
-                      .src = args->word_text,
-                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = args->displayed_out,
+                            .src = args->word_text,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->word_text, .cap = POOL_BYTES}) + 1u});
 }
 
 // the program that the step runs, found into `out`, its text `word_text`, and the name that its line shows into
@@ -509,8 +503,8 @@ EMBED_INLINE void cli_displayed_set(const RunnerCommandCtx *args)
 EMBED_INLINE int cli_step_program(const RunnerCommandCtx *args)
 {
     const char *const text = args->word_text;
-    const char *const tool_program = EMBED_CALL(catalog_text_table.at, CatalogTextCfg,
-                                                .catalog_read = args->catalog, .text_u32 = args->step->tool_program);
+    const char *const tool_program = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = args->catalog,
+                                                .text_u32 = args->step->tool_program);
     switch (args->step->program)
     {
     case PROGRAM_BASH:
@@ -547,7 +541,7 @@ EMBED_INLINE int cli_step_program(const RunnerCommandCtx *args)
         EMBED_CALL(cli_displayed_set, RunnerCommandCtx, .displayed_out = args->out, .word_text = ".");
         EMBED_CALL(cli_displayed_set, RunnerCommandCtx, .displayed_out = args->displayed_out,
                    .word_text = command_line_message(args->step->system ? "runner-command.built-program-system-path"
-                                                               : "runner-command.built-program"));
+                                                                        : "runner-command.built-program"));
         return 1;
     }
 }
@@ -654,8 +648,8 @@ static int cli_runner_command_with(const RunnerCommandCfg *args, CliRunnerComman
     }
     char program[PATH_MAX_LEN];
     char displayed_program[PATH_MAX_LEN];
-    const char *const text = EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = args->catalog,
-                                        .text_u32 = args->step->text);
+    const char *const text =
+        EMBED_CALL(catalog_text_table.at, CatalogTextCfg, .catalog_read = args->catalog, .text_u32 = args->step->text);
     if (!EMBED_CALL(cli_step_program, RunnerCommandCtx, .root = args->root, .catalog = args->catalog,
                     .step = args->step, .word_text = text, .out = program, .displayed_out = displayed_program,
                     .err_msg = args->err_msg))
@@ -707,8 +701,7 @@ static int cli_runner_command_with(const RunnerCommandCfg *args, CliRunnerComman
                .displayed = args->displayed, .first = &first);
     g_platform_guard->buf_release(set_text, g_runs_owner);
     EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = displayed_program,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = displayed_program, .cap = POOL_BYTES}),
-               .first = &first);
+               .length = cellul.len(&(CatenaFinitaCfg){.src = displayed_program, .cap = POOL_BYTES}), .first = &first);
     if ((args->step->program == PROGRAM_BASH) || (args->step->program == PROGRAM_PYTHON))
     {
         EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = text,
@@ -752,8 +745,7 @@ int runner_show(const RunnerErrMsgRootCfg *args)
     const Values *values = args->values;
     VerbaLinea *err_msg = args->err_msg;
     // the command built and the line it displays, in one cell of the temporary tier for the call
-    Command *const command =
-        g_platform_guard->temporary_buf_alloc(sizeof(*command) + COMMAND_TEXT, g_runs_owner);
+    Command *const command = g_platform_guard->temporary_buf_alloc(sizeof(*command) + COMMAND_TEXT, g_runs_owner);
     if (command == NULL)
     {
         mmgr_line_put(err_msg, command_line_message("runner-command.not-enough-memory-command"));
@@ -772,8 +764,8 @@ int runner_show(const RunnerErrMsgRootCfg *args)
         }
         VerbaLinea displayed = {displayed_text, COMMAND_TEXT, 0ULL};
         shown =
-            EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = root, .catalog = catalog,
-                       .step = step, .values = values, .command = command, .displayed = &displayed, .err_msg = err_msg);
+            EMBED_CALL(runner_command_table.command, RunnerCommandCfg, .root = root, .catalog = catalog, .step = step,
+                       .values = values, .command = command, .displayed = &displayed, .err_msg = err_msg);
         if (shown)
         {
             mmgr_line_finish(&displayed);

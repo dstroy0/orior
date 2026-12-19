@@ -5,10 +5,10 @@
 // text, passed to the CLI's merge
 #include "mergeview.h"
 
-#include "../../../includes/glass/glass.h"
-#include "../../cli/src/code/merge_view.h"
 #include "../../../includes/command_line/command_line.h"
+#include "../../../includes/glass/glass.h"
 #include "../../../includes/messages/messages.h"
+#include "../../cli/src/code/merge_view.h"
 
 typedef struct
 {
@@ -53,7 +53,7 @@ EMBED_INLINE Rect mergeview_bar(const MergeviewCtx *args)
 {
     const Rect rect = args->work->rect;
     return (Rect){rect.x, rect.y, rect.width,
-                     EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = args->work, .pixels = GUI_MERGEVIEW_BAR)};
+                  EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = args->work, .pixels = GUI_MERGEVIEW_BAR)};
 }
 
 // the body under the bar
@@ -104,8 +104,8 @@ EMBED_INLINE float mergeview_text(const MergeviewCtx *args)
 EMBED_INLINE void mergeview_fill(const MergeviewCtx *args)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect,
-                                  .other = args->work->rect),
+               .rect =
+                   EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = args->work->rect),
                .color = args->color);
 }
 
@@ -118,16 +118,15 @@ EMBED_INLINE void mergeview_button(const MergeviewCtx *args)
     EMBED_CALL(glass_button.draw, GlassButtonCfg, .raster = work->raster,
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect),
                .radius = (unsigned int)EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = work, .pixels = 4),
-               .tint = palette->button, .grain = palette->grain,
-               .lip = args->pressed ? palette->signal : palette->line,
+               .tint = palette->button, .grain = palette->grain, .lip = args->pressed ? palette->signal : palette->line,
                .lip_width = EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = work, .pixels = 1));
     const int width = EMBED_CALL(mergeview_width, MergeviewCtx, .work = work, .face = FACE_HEAD,
                                  .size = GUI_MERGEVIEW_LINE_SIZE, .text = args->text, .length = args->length);
     // the text starts on a whole pixel
     const int left = args->rect.x + ((args->rect.width - width) / 2);
     (void)EMBED_CALL(mergeview_text, MergeviewCtx, .work = work, .face = FACE_HEAD, .size = GUI_MERGEVIEW_LINE_SIZE,
-                     .x_f32 = (float)left, .text = args->text,
-                     .length = args->length, .color = args->color, .rect = args->rect, .clip = args->rect);
+                     .x_f32 = (float)left, .text = args->text, .length = args->length, .color = args->color,
+                     .rect = args->rect, .clip = args->rect);
 }
 
 // the close tool at the bar's right
@@ -155,10 +154,10 @@ EMBED_INLINE Rect mergeview_bar_button(const MergeviewCtx *args)
     for (unsigned int at = GUI_MERGEVIEW_NEXT; at >= args->action; at -= 1u)
     {
         const char *const label = command_line_message(s_labels[at - GUI_MERGEVIEW_RESOLVE]);
-        const int width = EMBED_CALL(mergeview_width, MergeviewCtx, .work = work, .face = FACE_HEAD,
-                                     .size = GUI_MERGEVIEW_LINE_SIZE, .text = label,
-                                     .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN})) +
-                          (2 * pad);
+        const int width =
+            EMBED_CALL(mergeview_width, MergeviewCtx, .work = work, .face = FACE_HEAD, .size = GUI_MERGEVIEW_LINE_SIZE,
+                       .text = label, .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN})) +
+            (2 * pad);
         button = (Rect){right - width, button.y, width, height};
         right = button.x - gap;
         if (at == GUI_MERGEVIEW_RESOLVE)
@@ -189,19 +188,19 @@ EMBED_INLINE void mergeview_bar_draw(const MergeviewCtx *args)
     if (open != 0u)
     {
         command_line_message_put(&(MessageCfg){.id = "merge-view.open-of",
-                                         .out = &line,
-                                         .number_names = (const char *const[]){"open", "count"},
-                                         .numbers = (const unsigned long long[]){open, conflicts},
-                                         .number_count = 2u});
+                                               .out = &line,
+                                               .number_names = (const char *const[]){"open", "count"},
+                                               .numbers = (const unsigned long long[]){open, conflicts},
+                                               .number_count = 2u});
     }
     else
     {
         mmgr_line_put(&line, command_line_message("merge-view.every-conflict-settled"));
     }
     const Rect resolve = EMBED_CALL(mergeview_bar_button, MergeviewCtx, .work = work, .action = GUI_MERGEVIEW_RESOLVE);
-    (void)EMBED_CALL(mergeview_text, MergeviewCtx, .work = work, .face = FACE_HEAD_BOLD,
-                     .size = GUI_MERGEVIEW_BAR_SIZE, .x_f32 = (float)(bar.x + pad), .text = said,
-                     .length = mmgr_line_ok(&line) ? line.at : 0ULL, .color = palette->text, .rect = bar,
+    (void)EMBED_CALL(mergeview_text, MergeviewCtx, .work = work, .face = FACE_HEAD_BOLD, .size = GUI_MERGEVIEW_BAR_SIZE,
+                     .x_f32 = (float)(bar.x + pad), .text = said, .length = mmgr_line_ok(&line) ? line.at : 0ULL,
+                     .color = palette->text, .rect = bar,
                      .clip = (Rect){bar.x, bar.y, resolve.x - pad - bar.x, bar.height});
     for (unsigned int action = GUI_MERGEVIEW_RESOLVE; action <= GUI_MERGEVIEW_NEXT; action += 1u)
     {
@@ -261,10 +260,10 @@ EMBED_INLINE Rect mergeview_take_rect(const MergeviewCtx *args)
     for (unsigned int at = first; at <= last; at += 1u)
     {
         const char *const label = command_line_message(s_take_labels[at]);
-        widths[at] = EMBED_CALL(mergeview_width, MergeviewCtx, .work = work, .face = FACE_HEAD,
-                                .size = GUI_MERGEVIEW_LINE_SIZE, .text = label,
-                                .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN})) +
-                     (2 * pad);
+        widths[at] =
+            EMBED_CALL(mergeview_width, MergeviewCtx, .work = work, .face = FACE_HEAD, .size = GUI_MERGEVIEW_LINE_SIZE,
+                       .text = label, .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = NAME_MAX_LEN})) +
+            (2 * pad);
         whole += widths[at] + ((at != last) ? gap : 0);
     }
     int x = middle.x + ((middle.width - whole) / 2);
@@ -279,8 +278,7 @@ EMBED_INLINE Rect mergeview_take_rect(const MergeviewCtx *args)
 EMBED_INLINE void mergeview_stripes(const MergeviewCtx *args)
 {
     const WorkCfg *const work = args->work;
-    const Rect rect =
-        EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect);
+    const Rect rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect);
     const int room = EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = work, .pixels = GUI_MERGEVIEW_STRIPE_ROOM);
     const Color color = (work->palette->warning & 0x00ffffffu) | (GUI_MERGEVIEW_STRIPES << 24u);
     for (int y = rect.y; (room > 0) && (y < rect.y + rect.height); y += 1)
@@ -289,8 +287,8 @@ EMBED_INLINE void mergeview_stripes(const MergeviewCtx *args)
         // the right
         for (int x = rect.x + ((room - ((y - rect.y) % room)) % room); x < rect.x + rect.width; x += room)
         {
-            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
-                       .rect = (Rect){x, y, 1, 1}, .color = color);
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster, .rect = (Rect){x, y, 1, 1},
+                       .color = color);
         }
     }
 }
@@ -351,8 +349,8 @@ EMBED_INLINE void mergeview_row_draw(const MergeviewCtx *args)
                          .length = row->length[2], .color = palette->note, .rect = rect, .clip = columns[2]);
         for (unsigned int action = 0u; action < GUI_MERGEVIEW_ACTIONS; action += 1u)
         {
-            const Rect button =
-                EMBED_CALL(mergeview_take_rect, MergeviewCtx, .work = work, .rect = rect, .row_read = row, .action = action);
+            const Rect button = EMBED_CALL(mergeview_take_rect, MergeviewCtx, .work = work, .rect = rect,
+                                           .row_read = row, .action = action);
             if (button.width <= 0)
             {
                 continue;
@@ -397,9 +395,9 @@ EMBED_INLINE void mergeview_caret(const MergeviewCtx *args)
     const int width = EMBED_CALL(mergeview_width, MergeviewCtx, .work = work, .face = FACE_CODE,
                                  .size = GUI_MERGEVIEW_LINE_SIZE, .text = row->text[1], .length = row->length[1]);
     EMBED_CALL(mergeview_fill, MergeviewCtx, .work = work,
-               .rect = (Rect){middle.x + gutter + width + 1, args->rect.y + 2,
-                                 EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = work, .pixels = 2),
-                                 args->rect.height - 4},
+               .rect =
+                   (Rect){middle.x + gutter + width + 1, args->rect.y + 2,
+                          EMBED_CALL(mergeview_scaled, MergeviewCtx, .work = work, .pixels = 2), args->rect.height - 4},
                .color = work->palette->signal);
 }
 
@@ -552,10 +550,9 @@ static unsigned int mergeview_press(const WorkCfg *args)
         (void)EMBED_CALL(cli_merge.path, CliMergeCfg, .path_out = path);
         if (!EMBED_CALL(cli_merge.resolve, CliMergeCfg, .err_msg = &err_msg))
         {
-            notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
-                                                         ? why
-                                                         : command_line_message("merge-view.cannot-resolve"),
-                                             .failed = 1});
+            notice_post(&(NoticesCfg){
+                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("merge-view.cannot-resolve"),
+                .failed = 1});
             return WORK_TAKEN;
         }
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_resolved_path, .src = path, .cap = sizeof(s_resolved_path)});
@@ -564,8 +561,7 @@ static unsigned int mergeview_press(const WorkCfg *args)
     }
     if ((args->index == GUI_MERGEVIEW_PREVIOUS) || (args->index == GUI_MERGEVIEW_NEXT))
     {
-        EMBED_CALL(mergeview_stepped, MergeviewCtx, .work = args,
-                   .rows = (args->index == GUI_MERGEVIEW_NEXT) ? 1 : -1);
+        EMBED_CALL(mergeview_stepped, MergeviewCtx, .work = args, .rows = (args->index == GUI_MERGEVIEW_NEXT) ? 1 : -1);
         return WORK_TAKEN;
     }
     if ((args->index >= GUI_MERGEVIEW_TAKES) && (args->index < GUI_MERGEVIEW_ROWS))

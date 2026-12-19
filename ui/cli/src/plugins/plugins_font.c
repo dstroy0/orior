@@ -7,16 +7,16 @@
 // The process owns the programs that pass. Each one takes its cell on the persistent tier. The reason is that the
 // window's glyph cache reads the program at each draw while the process runs. A load gives back the programs of the
 // load before it
-#include "../../../../includes/font/font_input.h"
 #include "../../../../includes/command_line/command_line.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/comms/comms.h"
-#include "../comms/entry.h"
-#include "../../../../includes/messages/messages.h"
-#include "../scripts/scripts.h"
+#include "../../../../includes/font/font_input.h"
 #include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
+#include "../comms/entry.h"
+#include "../scripts/scripts.h"
 
 // The message of each answer of the font program that refuses it, at the place of its answer
 static const char *const s_font_reasons[FONT_EDGE_ALONE + 1u] = {
@@ -102,16 +102,16 @@ int plugins_font_read(const PluginsFontCfg *args)
         }
         const char *const named = EMBED_CALL(cli_scripts_rights.right_name, CliScriptsRightsCfg, .right = right);
         command_line_message_put(&(MessageCfg){.id = "plugins-font.right",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id", "right"},
-                                         .values = (const char *const[]){args->id, named},
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id", "right"},
+                                               .values = (const char *const[]){args->id, named},
+                                               .count = 2u});
         return 0;
     }
     unsigned int line = 0u;
     const unsigned int read =
-        EMBED_CALL(font_program.read, FontProgramCfg, .text = args->text, .size = args->size,
-                   .owner = g_plugins_owner, .program_out = args->program_out, .line_out = &line, .kept = 1);
+        EMBED_CALL(font_program.read, FontProgramCfg, .text = args->text, .size = args->size, .owner = g_plugins_owner,
+                   .program_out = args->program_out, .line_out = &line, .kept = 1);
     if (read != FONT_READ)
     {
         EMBED_CALL(font_refused, PluginsFontCtx, .id = args->id, .reason = read, .line = line,
@@ -199,8 +199,8 @@ static void font_ids_each(const EachPluginCfg *args)
     const char *const type =
         (plugin->json != NULL)
             ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = plugin->json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                            .json_read = plugin->json, .object = plugin->root, .name = "type"),
+                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = plugin->json,
+                                            .object = plugin->root, .name = "type"),
                          .length_pointer = NULL)
             : NULL;
     if ((type == NULL) || !cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN}))
@@ -229,8 +229,7 @@ static void font_ids_each(const EachPluginCfg *args)
 EMBED_INLINE int font_loaded(const PluginsFontCtx *args)
 {
     unsigned long long bytes = 0ULL;
-    if (!EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = args->id, .err_msg = args->err_msg,
-                    .bytes_out = &bytes))
+    if (!EMBED_CALL(plugins_id.code_get, PluginsIdCfg, .id = args->id, .err_msg = args->err_msg, .bytes_out = &bytes))
     {
         return 0;
     }
@@ -243,10 +242,10 @@ EMBED_INLINE int font_loaded(const PluginsFontCtx *args)
     if (code == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-font.not-enough-memory",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     VerbaLinea out = mmgr_line_over(code, bytes + 1ULL);
@@ -268,9 +267,8 @@ EMBED_INLINE int font_loaded(const PluginsFontCtx *args)
     // a font sends the macros of text entry alone, and listens on nothing
     static const char *const s_font_send[1] = {CLI_ENTRY_GRANT};
     const int keyed = (mmgr_line_finish(&named) != 0ULL) &&
-                      EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = part,
-                                 .send_grant = s_font_send, .send_grants = 1u, .key_out = s_font_keys[args->place],
-                                 .err_msg = args->err_msg);
+                      EMBED_CALL(comms_name.comms_register, CommsNameCfg, .name = part, .send_grant = s_font_send,
+                                 .send_grants = 1u, .key_out = s_font_keys[args->place], .err_msg = args->err_msg);
     if (!keyed)
     {
         EMBED_CALL(font_program.release, FontProgramCfg, .program = &s_fonts[args->place]);
@@ -325,10 +323,10 @@ void plugins_fonts_load(const PluginsFontCfg *args)
         const unsigned long long past = ids->past;
         const unsigned long long bound = PLUGINS_FONTS;
         command_line_message_put(&(MessageCfg){.id = "plugins-font.past-bound",
-                                         .out = &err_msg,
-                                         .number_names = (const char *const[]){"count", "bound"},
-                                         .numbers = (const unsigned long long[]){past, bound},
-                                         .number_count = 2u});
+                                               .out = &err_msg,
+                                               .number_names = (const char *const[]){"count", "bound"},
+                                               .numbers = (const unsigned long long[]){past, bound},
+                                               .number_count = 2u});
         if (mmgr_line_finish(&err_msg) != 0ULL)
         {
             notice_post(&(NoticesCfg){.text = why, .failed = 1});
@@ -345,9 +343,9 @@ EMBED_INLINE void font_macro_sent(const PluginsFontCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long delivered = 0ULL;
     const int sent = mmgr_line_ok(args->body) &&
-                     EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg,
-                                .key = s_font_keys[s_input_font], .channel = args->channel, .body = args->body->out,
-                                .size = args->body->at, .delivered = &delivered, .err_msg = &err_msg);
+                     EMBED_CALL(comms_channel_err_msg.send, CommsChannelErrMsgCfg, .key = s_font_keys[s_input_font],
+                                .channel = args->channel, .body = args->body->out, .size = args->body->at,
+                                .delivered = &delivered, .err_msg = &err_msg);
     if (!sent && (mmgr_line_finish(&err_msg) != 0ULL))
     {
         notice_post(&(NoticesCfg){.text = why, .failed = 1});
@@ -417,10 +415,10 @@ int plugins_font_input_choose(const PluginsFontCfg *args)
         }
     }
     command_line_message_put(&(MessageCfg){.id = "plugins-font.no-input",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){args->name},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){args->name},
+                                           .count = 1u});
     return 0;
 }
 

@@ -5,8 +5,8 @@
 #include "../../../../includes/codecs/blake3/blake3.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../scripts/scripts.h"
 #include "../../../../includes/toolchains/toolchains.h"
+#include "../scripts/scripts.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
 #include "remote_symbols.h"
@@ -144,8 +144,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     blake3_begun(&hash);
     if (args->tree != NULL)
     {
-        blake3_taken(&hash, args->tree,
-                     cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = PATH_MAX_LEN}) + 1ULL);
+        blake3_taken(&hash, args->tree, cellul.len(&(CatenaFinitaCfg){.src = args->tree, .cap = PATH_MAX_LEN}) + 1ULL);
     }
     blake3_taken(&hash, stamp, sizeof(stamp));
     unsigned char name[BLAKE3_BYTES];
@@ -178,10 +177,10 @@ int cli_remote_host_begun(const CliRemoteCfg *args)
     if (!platform_local_listened(args->path, &s_host.listener))
     {
         command_line_message_put(&(MessageCfg){.id = "remote-host.host-cannot-listen",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     s_host.listening = 1;
@@ -215,10 +214,10 @@ static unsigned int host_session_found(const unsigned char *hello)
     char name[NAME_MAX_LEN];
     VerbaLinea named = {name, sizeof(name), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "remote-host.session-name",
-                                     .out = &named,
-                                     .number_names = (const char *const[]){"number"},
-                                     .numbers = (const unsigned long long[]){free_place},
-                                     .number_count = 1u});
+                                           .out = &named,
+                                           .number_names = (const char *const[]){"number"},
+                                           .numbers = (const unsigned long long[]){free_place},
+                                           .number_count = 1u});
     (void)mmgr_line_finish(&named);
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};

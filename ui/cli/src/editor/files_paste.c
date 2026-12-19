@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_paste.c: files and folders copied or moved into a folder of the tree, with a name that the folder already
 // contains numbered. Also a file brought from another machine, written a part at a time beside the file that it becomes
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/code/symbols.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "files_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the bytes of the paths that a paste's walk queues to go to, and the max of them. Also the max numbers that the call
 // looks for a free name under
@@ -104,9 +104,8 @@ void cli_paste_free(const CliFilesFolderCtx *args)
     const int split = (dot != NULL) && (dot != args->name_read) &&
                       (!cellul.eq(&(CatenaFinitaCfg){.src = args->name_read, .other = "..", .cap = POOL_BYTES}));
     // the dot lies in the name, at or past its start
-    const unsigned long long stem = split
-                                        ? (unsigned long long)(dot - args->name_read)
-                                        : cellul.len(&(CatenaFinitaCfg){.src = args->name_read, .cap = POOL_BYTES});
+    const unsigned long long stem = split ? (unsigned long long)(dot - args->name_read)
+                                          : cellul.len(&(CatenaFinitaCfg){.src = args->name_read, .cap = POOL_BYTES});
     char numbered[PATH_MAX_LEN];
     for (unsigned int number = 2u; number < CLI_FREE_MAX; number += 1u)
     {
@@ -120,10 +119,9 @@ void cli_paste_free(const CliFilesFolderCtx *args)
         mmgr_line_put(&line, split ? dot : "");
         if ((mmgr_line_finish(&line) != 0ULL) && !EMBED_CALL(cli_there, FilesPasteCtx, .path = numbered))
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->path_out,
-                              .src = numbered,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = numbered, .cap = POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->path_out,
+                                    .src = numbered,
+                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = numbered, .cap = POOL_BYTES}) + 1u});
             return;
         }
     }
@@ -192,10 +190,10 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
                     .each = cli_pending_name, .context_bytess = args->pending))
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"source"},
-                                         .values = (const char *const[]){args->source},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"source"},
+                                               .values = (const char *const[]){args->source},
+                                               .count = 1u});
         return 0;
     }
     for (unsigned int index = args->pending->name_count; !args->pending->full && (index > 0u); index -= 1u)
@@ -218,10 +216,10 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
     if (args->pending->full)
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.too-large-paste",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"source"},
-                                         .values = (const char *const[]){args->source},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"source"},
+                                               .values = (const char *const[]){args->source},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -247,16 +245,15 @@ int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
         const char *const pair = pending->text + pending->start[pending->count];
         char from[PATH_MAX_LEN];
         char to[PATH_MAX_LEN];
-        memor.cpy(&(MemoriaCfg){.dst = from,
-                                .src = pair,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = POOL_BYTES}) + 1u});
         memor.cpy(&(MemoriaCfg){
-            .dst = to,
-            .src = pair + cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = POOL_BYTES}) + 1,
-            .bytes = cellul.len(&(CatenaFinitaCfg){
-                         .src = pair + cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = POOL_BYTES}) + 1,
-                         .cap = POOL_BYTES}) +
-                     1u});
+            .dst = from, .src = pair, .bytes = cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(
+            &(MemoriaCfg){.dst = to,
+                          .src = pair + cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = POOL_BYTES}) + 1,
+                          .bytes = cellul.len(&(CatenaFinitaCfg){
+                                       .src = pair + cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = POOL_BYTES}) + 1,
+                                       .cap = POOL_BYTES}) +
+                                   1u});
         pending->used = pending->start[pending->count];
         const int folder = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = from);
         walked = EMBED_CALL(args->each, PasteEachCfg, .context = args->context, .source = from, .target = to,
@@ -278,10 +275,10 @@ typedef struct
 EMBED_INLINE int cli_unmoved(const FilesPasteCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = "files-paste.cannot-move",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = (const char *const[]){args->path},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = (const char *const[]){args->path},
+                                           .count = 1u});
     return 0;
 }
 
@@ -295,10 +292,10 @@ int cli_paste_begin(const CliFilesRootOutCtx *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->folder_out))
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.not-folder",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"into"},
-                                         .values = (const char *const[]){args->into},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"into"},
+                                               .values = (const char *const[]){args->into},
+                                               .count = 1u});
         return 0;
     }
     mmgr_line_ch(args->out, '[');
@@ -311,10 +308,10 @@ int cli_paste_by_name(const CliFilesErrMsgCtx *args)
                     .name = args->name))
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.no-name",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"source"},
-                                         .values = (const char *const[]){args->source},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"source"},
+                                               .values = (const char *const[]){args->source},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -330,10 +327,10 @@ static int cli_paste_copied(const PasteEachCfg *args)
     if (!made)
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.cannot-copy",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"source"},
-                                         .values = (const char *const[]){args->source},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"source"},
+                                               .values = (const char *const[]){args->source},
+                                               .count = 1u});
     }
     return made;
 }
@@ -373,20 +370,20 @@ int files_paste(const FilesPasteCfg *args)
         if (!EMBED_CALL(cli_there, FilesPasteCtx, .path = source))
         {
             command_line_message_put(&(MessageCfg){.id = "files-paste.not",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"from"},
-                                             .values = (const char *const[]){args->from[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"from"},
+                                                   .values = (const char *const[]){args->from[at]},
+                                                   .count = 1u});
             return 0;
         }
         // a folder goes into no folder inside itself
         if (EMBED_CALL(cli_paste_under, CliFilesPathFolderCtx, .path = folder, .folder = source))
         {
             command_line_message_put(&(MessageCfg){.id = "files-paste.cannot-go-inside-itself",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"from"},
-                                             .values = (const char *const[]){args->from[at]},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"from"},
+                                                   .values = (const char *const[]){args->from[at]},
+                                                   .count = 1u});
             return 0;
         }
         EMBED_CALL(cli_files_folder_internal.paste_free, CliFilesFolderCtx, .folder = folder, .name_read = name,
@@ -421,10 +418,10 @@ int files_free_in(const FilesRootErrMsgCfg *args)
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folder))
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.not-folder",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"into"},
-                                         .values = (const char *const[]){args->into},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"into"},
+                                               .values = (const char *const[]){args->into},
+                                               .count = 1u});
         return 0;
     }
     char free_path[PATH_MAX_LEN];
@@ -450,10 +447,10 @@ int files_write_part(const FilesRootPathCfg *args)
         !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = target, .out = parent))
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.no-name-2",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){args->path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){args->path},
+                                               .count = 1u});
         return 0;
     }
     // the parts go to a file beside the target, begun afresh by the part at 0
@@ -469,10 +466,10 @@ int files_write_part(const FilesRootPathCfg *args)
          !EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = part, .size_pointer = &has)))
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.cannot-read-2",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"part"},
-                                         .values = (const char *const[]){part},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"part"},
+                                               .values = (const char *const[]){part},
+                                               .count = 1u});
         return 0;
     }
     if (has != args->at)
@@ -492,10 +489,10 @@ int files_write_part(const FilesRootPathCfg *args)
                     .size = args->size, .fresh = args->at == 0ULL))
     {
         command_line_message_put(&(MessageCfg){.id = "files-paste.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"part"},
-                                         .values = (const char *const[]){part},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"part"},
+                                               .values = (const char *const[]){part},
+                                               .count = 1u});
         return 0;
     }
     if (args->last)

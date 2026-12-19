@@ -111,9 +111,8 @@ CliViewCursor *view_cursors_ordered(const ViewCtx *args)
     const unsigned int count = args->view->others_count + 1u;
     CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = args->view, .count = 2ULL * count);
     unsigned int *const order =
-        (cursors != NULL)
-            ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
-            : NULL;
+        (cursors != NULL) ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
+                          : NULL;
     if (order == NULL)
     {
         g_platform_guard->buf_release(cursors, g_views_owner);
@@ -285,8 +284,7 @@ EMBED_INLINE void view_cursors_step_record(const ViewCtx *args)
                                                          : 0u;
     const unsigned int after = view->others_count;
     const unsigned long long bytes = (unsigned long long)(before + after) * sizeof(CliViewCursor);
-    CliViewCursor *const kept =
-        (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_views_owner) : NULL;
+    CliViewCursor *const kept = (bytes != 0ULL) ? g_platform_guard->temporary_buf_alloc(bytes, g_views_owner) : NULL;
     const CarcerMovableEntry *const cell =
         (kept != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_views_owner) : NULL;
     if (cell != NULL)
@@ -324,9 +322,8 @@ int view_cursors_each(const ViewCtx *args)
     // the cursors as the run moves them, and after them the cursors as they were before it
     CliViewCursor *const cursors = EMBED_CALL(view_cursors_list, ViewCtx, .view = view, .count = 2ULL * count);
     unsigned int *const order =
-        (cursors != NULL)
-            ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
-            : NULL;
+        (cursors != NULL) ? g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(unsigned int), g_views_owner)
+                          : NULL;
     if (order == NULL)
     {
         g_platform_guard->buf_release(cursors, g_views_owner);
@@ -546,7 +543,7 @@ EMBED_INLINE int view_occurrences_found(const ViewCtx *args)
         EMBED_CALL(view_span_write, ViewCtx, .view = args->view, .from = from, .to = to, .out = &line);
         (void)mmgr_line_finish(&line);
         const DocNeedle needle = {text, 0, args->exact ? 1 : args->view->find_case,
-                                     args->exact ? 1 : args->view->find_word};
+                                  args->exact ? 1 : args->view->find_word};
         sought =
             EMBED_CALL(view_matches_find, ViewCtx, .view_read = args->view, .needle = &needle, .found = args->found);
     }
@@ -662,8 +659,7 @@ int view_occurrences_all(const ViewCtx *args)
     }
     // the view's own selection first, then every other place of its text, VIEW_CURSORS of them at max
     const unsigned long long room = ((found.count < VIEW_CURSORS) ? found.count : VIEW_CURSORS) + 1ULL;
-    CliViewCursor *const cursors =
-        g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_views_owner);
+    CliViewCursor *const cursors = g_platform_guard->temporary_buf_alloc(room * sizeof(CliViewCursor), g_views_owner);
     if (cursors != NULL)
     {
         cursors[0] = own;
@@ -718,10 +714,10 @@ int view_matches_replace(const ViewCtx *args)
     int written = 1;
     for (unsigned long long at = view->matches; written && (at > 0ULL); at -= 1ULL)
     {
-        written = EMBED_CALL(view_edit, ViewCtx, .view = view,
-                             .from = (Position){match[at - 1ULL][0], match[at - 1ULL][1]},
-                             .to = (Position){match[at - 1ULL][0], match[at - 1ULL][2]}, .text = args->text,
-                             .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
+        written =
+            EMBED_CALL(view_edit, ViewCtx, .view = view, .from = (Position){match[at - 1ULL][0], match[at - 1ULL][1]},
+                       .to = (Position){match[at - 1ULL][0], match[at - 1ULL][2]}, .text = args->text,
+                       .length = args->length, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
     }
     const ViewCarried carried = g_view_carried;
     g_view_carried = (ViewCarried){NULL, 0u, 0u, 0};

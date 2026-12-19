@@ -29,10 +29,10 @@ EMBED_INLINE int window_comments_forge_run(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_forge_comments.find, CliForgeCommentsCfg, .id = id, .comment_out = &s_comment))
     {
         command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){id},
-                                         .count = 1u});
+                                               .out = &err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){id},
+                                               .count = 1u});
         notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : id, .failed = 1});
         return 0;
     }
@@ -111,10 +111,10 @@ int window_comments_run(const GuiWindowCtx *args)
         char said[ERR_MSG_MAX_LEN];
         VerbaLinea line = {said, sizeof(said), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
-                                         .out = &line,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){id},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){id},
+                                               .count = 1u});
         notice_post(&(NoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : id, .failed = 1});
         return 0;
     }
@@ -139,8 +139,7 @@ int window_comments_run(const GuiWindowCtx *args)
         const char *const word = (args->count > 1u) ? args->words[1] : "";
         const int done = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "done");
         const int open = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "open");
-        return EMBED_CALL(cli_comments.resolve, CliCommentsCfg, .id = id,
-                          .done = done || (!open && !comment.done));
+        return EMBED_CALL(cli_comments.resolve, CliCommentsCfg, .id = id, .done = done || (!open && !comment.done));
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "comment-delete"))
     {

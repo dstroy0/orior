@@ -7,9 +7,9 @@
 //
 // Each read of a model takes its texts as cells of its own call. It does not read a POM larger than
 // CLI_MAVEN_POM_TEXT as a parent, and leaves out properties past what the model contains
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/pool/pool.h"
 #include "maven_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -554,9 +554,9 @@ void cli_maven_program(const CliMavenOutCtx *args)
             return;
         }
         const char after = at[length];
-        const int inside = EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = at, .other_pointer = args->root,
-                                      .size = length) &&
-                           ((after == '\0') || (after == '/') || (after == '\\'));
+        const int inside =
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = at, .other_pointer = args->root, .size = length) &&
+            ((after == '\0') || (after == '/') || (after == '\\'));
         if ((cellul.eq(&(CatenaFinitaCfg){.src = at, .other = args->root, .cap = POOL_BYTES})) || !inside ||
             !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = at, .out = above))
         {
@@ -564,9 +564,8 @@ void cli_maven_program(const CliMavenOutCtx *args)
             (void)mmgr_line_finish(&line);
             return;
         }
-        memor.cpy(&(MemoriaCfg){.dst = at,
-                                .src = above,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = at, .src = above, .bytes = cellul.len(&(CatenaFinitaCfg){.src = above, .cap = POOL_BYTES}) + 1u});
         mmgr_line_put(&ups, "../");
     }
 }

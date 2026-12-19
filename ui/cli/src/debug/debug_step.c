@@ -32,8 +32,8 @@ int cli_debug_lldb_command(const CliDebugSessionErrMsgCtx *args)
     unsigned long long length = 0ULL;
     const char *const result =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &answer->json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                      .json_read = &answer->json, .object = answer->root, .name = "result"),
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &answer->json,
+                                      .object = answer->root, .name = "result"),
                    .length_pointer = &length);
     const char *const result_text = (result != NULL) ? result : "";
     const unsigned long long size = (result != NULL) ? length : 0ULL;
@@ -85,10 +85,10 @@ int cli_debug_lldb_script(const CliDebugSessionErrMsgCtx *args)
                     .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_debug_lldb_script, .cap = POOL_BYTES})))
     {
         command_line_message_put(&(MessageCfg){.id = "debug-step.cannot-write-lldb-script",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"script"},
-                                         .values = (const char *const[]){script},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"script"},
+                                               .values = (const char *const[]){script},
+                                               .count = 1u});
         return 0;
     }
     char command[PATH_MAX_LEN + 64u];
@@ -173,9 +173,8 @@ EMBED_INLINE int step_send(const DebugStepCtx *args)
         return answered;
     }
     unsigned long long seq = 0ULL;
-    if (!EMBED_CALL(dap_err_msg_command.send, DapErrMsgCommandCfg, .dap = args->session->dap,
-                    .command = args->how, .arguments = args_local.out, .length = args_local.at, .seq_pointer = &seq,
-                    .err_msg = err_msg))
+    if (!EMBED_CALL(dap_err_msg_command.send, DapErrMsgCommandCfg, .dap = args->session->dap, .command = args->how,
+                    .arguments = args_local.out, .length = args_local.at, .seq_pointer = &seq, .err_msg = err_msg))
     {
         return 0;
     }
@@ -195,10 +194,10 @@ int debug_step(const DebugOutErrMsgIdThreadHowCfg *args)
     if (!known)
     {
         command_line_message_put(&(MessageCfg){.id = "debug-step.not-step",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"how"},
-                                         .values = (const char *const[]){args->how},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"how"},
+                                               .values = (const char *const[]){args->how},
+                                               .count = 1u});
         return 0;
     }
     CliDebugSession *const session =
@@ -330,8 +329,8 @@ int debug_step_across(const DebugRootOutErrMsgCfg *args)
     {
         start += 1ULL;
     }
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = POOL_BYTES, .byte = count.out[end - 1ULL]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = s_spaces, .cap = POOL_BYTES, .byte = count.out[end - 1ULL]}) != NULL))
     {
         end -= 1ULL;
     }

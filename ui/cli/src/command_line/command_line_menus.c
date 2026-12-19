@@ -3,10 +3,10 @@
 // command_line_menus.c: a menu at the command line. That is its commands, each marked where it acts in the window. Also
 // the jobs of a menu of jobs, or their subjects where it splits them. Then a job of a menu of jobs, named after its
 // subject where the menu splits them. It shows as the window shows it when the reader chooses it
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // the max groups one menu of jobs names
 #define CLI_MENU_GROUPS 64u
@@ -20,8 +20,8 @@ typedef struct
 // command_line_menu_jobs, working in `cell`
 static unsigned int cli_menu_jobs_with(const CommandLineCatalogMenuCtx *args, CliMenuJobsCell *cell)
 {
-    const unsigned int groups = EMBED_CALL(commands_menu_groups.menu_groups, CommandsMenuGroupsCfg,
-                                           .menu = args->menu, .groups = cell->groups, .capacity = CLI_MENU_GROUPS);
+    const unsigned int groups = EMBED_CALL(commands_menu_groups.menu_groups, CommandsMenuGroupsCfg, .menu = args->menu,
+                                           .groups = cell->groups, .capacity = CLI_MENU_GROUPS);
     unsigned int count = 0u;
     for (unsigned int at = 0u; (at < args->catalog->jobs) && (count < LINE_JOBS); at += 1u)
     {
@@ -135,10 +135,9 @@ static int cli_menu_lines_with(const CommandLineWordCtx *args, CliMenuLinesCell 
     EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = args->menu, .word_out = word_text);
     const unsigned int total = menu_items_count(&(MenusCfg){.menu = args->menu});
     CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = total});
-    const unsigned int items = (rows != NULL)
-                                   ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                                .menu = args->menu, .items = rows, .capacity = total)
-                                   : 0u;
+    const unsigned int items = (rows != NULL) ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
+                                                           .menu = args->menu, .items = rows, .capacity = total)
+                                              : 0u;
     char words[LABEL_MAX_LEN];
     VerbaLinea first = {words, sizeof(words), 0ULL};
     mmgr_line_put(&first, "imp ");
@@ -160,9 +159,8 @@ static int cli_menu_lines_with(const CommandLineWordCtx *args, CliMenuLinesCell 
         return NO_CODE;
     }
     const Catalog *const catalog = command_line_word_internal.catalog(args);
-    const unsigned int count =
-        EMBED_CALL(command_line_catalog_menu_internal.menu_jobs, CommandLineCatalogMenuCtx, .catalog = catalog,
-                   .menu = args->menu, .list_entries = cell->list_result);
+    const unsigned int count = EMBED_CALL(command_line_catalog_menu_internal.menu_jobs, CommandLineCatalogMenuCtx,
+                                          .catalog = catalog, .menu = args->menu, .list_entries = cell->list_result);
     EMBED_CALL(commands_menu_split.menu_split, CommandsMenuSplitCfg, .menu = args->menu, .split = split);
     if (split[0] != '\0')
     {
@@ -206,15 +204,13 @@ static int cli_menu_job_with(const CommandLineWordsCountMenuCtx *args, CliMenuJo
     static char s_root[PATH_MAX_LEN];
     char why[4096];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (!EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = s_root,
-                    .err_msg = &err_msg))
+    if (!EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = s_root, .err_msg = &err_msg))
     {
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = why,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return NO_CODE;
     }
-    const Catalog *const catalog =
-        EMBED_CALL(command_line_word_internal.catalog, CommandLineWordCtx, .root = s_root);
+    const Catalog *const catalog = EMBED_CALL(command_line_word_internal.catalog, CommandLineWordCtx, .root = s_root);
     unsigned int jobs = EMBED_CALL(command_line_catalog_menu_internal.menu_jobs, CommandLineCatalogMenuCtx,
                                    .catalog = catalog, .menu = args->menu, .list_entries = cell->list_result);
     unsigned int next = 0u;
@@ -233,8 +229,8 @@ static int cli_menu_job_with(const CommandLineWordsCountMenuCtx *args, CliMenuJo
         char subject[NAME_MAX_LEN];
         for (unsigned int at = 0u; at < jobs; at += 1u)
         {
-            EMBED_CALL(command_line_catalog_job_internal.job_subject, CommandLineCatalogJobCtx,
-                       .catalog = catalog, .job = cell->list_result[at], .subject = subject);
+            EMBED_CALL(command_line_catalog_job_internal.job_subject, CommandLineCatalogJobCtx, .catalog = catalog,
+                       .job = cell->list_result[at], .subject = subject);
             if (cellul.eq(&(CatenaFinitaCfg){.src = subject, .other = name, .cap = POOL_BYTES}))
             {
                 cell->list_result[listing_count] = cell->list_result[at];
@@ -247,14 +243,13 @@ static int cli_menu_job_with(const CommandLineWordsCountMenuCtx *args, CliMenuJo
             char title[LABEL_MAX_LEN];
             char word_text[LABEL_MAX_LEN];
             EMBED_CALL(commands_menu_title.menu_title, CommandsMenuTitleCfg, .menu = args->menu, .title = title);
-            EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = args->menu,
-                       .word_out = word_text);
+            EMBED_CALL(commands_menu_word.menu_word, CommandsMenuWordCfg, .menu = args->menu, .word_out = word_text);
             err_msg.at = 0ULL;
             command_line_message_put(&(MessageCfg){.id = "command-line-menus.no-imp-names-what",
-                                             .out = &err_msg,
-                                             .names = (const char *const[]){"title", "name", "word"},
-                                             .values = (const char *const[]){title, name, word_text},
-                                             .count = 3u});
+                                                   .out = &err_msg,
+                                                   .names = (const char *const[]){"title", "name", "word"},
+                                                   .values = (const char *const[]){title, name, word_text},
+                                                   .count = 3u});
             EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = why,
                        .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
             return NO_CODE;
@@ -276,17 +271,16 @@ static int cli_menu_job_with(const CommandLineWordsCountMenuCtx *args, CliMenuJo
                           .menu = args->menu);
     }
     err_msg.at = 0ULL;
-    const unsigned int job = EMBED_CALL(command_line_catalog_among_internal.job_by_name,
-                                        CommandLineCatalogAmongCtx, .catalog = catalog, .among = cell->list_result,
-                                        .among_count = jobs, .name = args->words[next], .err_msg = &err_msg);
+    const unsigned int job =
+        EMBED_CALL(command_line_catalog_among_internal.job_by_name, CommandLineCatalogAmongCtx, .catalog = catalog,
+                   .among = cell->list_result, .among_count = jobs, .name = args->words[next], .err_msg = &err_msg);
     if (job == CATALOG_NONE)
     {
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = why,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return NO_CODE;
     }
-    EMBED_CALL(command_line_root_internal.job_show, CommandLineRootCtx, .root = s_root, .catalog = catalog,
-               .job = job);
+    EMBED_CALL(command_line_root_internal.job_show, CommandLineRootCtx, .root = s_root, .catalog = catalog, .job = job);
     return 0;
 }
 

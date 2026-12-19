@@ -3,11 +3,11 @@
 // windows_runner.c: the bash that runs the tree's scripts on Windows. It is Git's bash, beside git itself. The bash in
 // System32 is WSL's, and it reads none of these paths
 #include "../../messages/messages.h"
-#include "../../text/text.h"
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "../../system_calls/query_calls.h"
 #include "../../runner/runner_calls.h"
+#include "../../system_calls/query_calls.h"
+#include "../../text/text.h"
 #include "../../toolchains/toolchains_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(_WIN32)
 
@@ -35,10 +35,8 @@ int runner_system_bash(const RunnerNameCfg *args)
     for (unsigned int at = 0u; at < folders.count; at += 1u)
     {
         char folder[PATH_MAX_LEN];
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
-                                                                     .offset = (embed_word)at * PATH_MAX_LEN,
-                                                                     .dst = folder,
-                                                                     .bytes = PATH_MAX_LEN});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = folders.cell, .offset = (embed_word)at * PATH_MAX_LEN, .dst = folder, .bytes = PATH_MAX_LEN});
         char git[PATH_MAX_LEN];
         if (!EMBED_CALL(runner_found_in, WindowsRunnerCtx, .under = folder, .name = "\\git.exe", .path = git))
         {

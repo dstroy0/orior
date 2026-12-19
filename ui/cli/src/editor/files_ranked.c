@@ -4,8 +4,8 @@
 // best first. A file whose name equals the typed text scores over any match, and one whose name starts with it scores
 // half that. One opened lately scores over the match itself. The rank is one pass over the sorted files into a bounded
 // list, kept in score order. A binary search finds a file's place in it, and the answer is one cell with its size
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/pool/pool.h"
 #include "files_internal.h"
 
@@ -198,8 +198,7 @@ int cli_files_ranked_find(const FilesRootRowsCfg *args)
     const unsigned long long row_bytes = (unsigned long long)count * sizeof(CliFileRanked);
     const unsigned long long place_bytes = places * sizeof(unsigned int);
     const CarcerMovableEntry *const cell =
-        (count != 0u) ? g_platform_guard->movable_buf_alloc(row_bytes + place_bytes + text, g_files_views_owner)
-                      : NULL;
+        (count != 0u) ? g_platform_guard->movable_buf_alloc(row_bytes + place_bytes + text, g_files_views_owner) : NULL;
     if ((count != 0u) && (cell == NULL))
     {
         g_platform_guard->buf_release(list_cell, g_files_views_owner);

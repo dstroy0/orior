@@ -3,13 +3,13 @@
 // servers_shapes.c: a server's answer read, and what it reports written in orior's own shapes. That is a place, a path,
 // a hover as Markdown, a completion as the editor's item, a diagnostic and a location. No request about a place reaches
 // a server that gets the tree's slices. Thus a place goes and comes back on the file's own lines
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
-#include "../text/measured.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/servers/servers_internal.h"
 #include "../../../../includes/text/text.h"
+#include "../text/measured.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "../../../../includes/servers/servers_internal.h"
 
 void servers_read_state_begin(const ServersReadStateAnswerCtx *args)
 {
@@ -79,8 +79,8 @@ int servers_request_at(const ServersPathCtx *args)
 
 unsigned long long servers_json_integer(const ServersJsonNodeOtherwiseCtx *args)
 {
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                    .node = args->node, .type = CFG_JSON_NUMBER) ||
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = args->node,
+                    .type = CFG_JSON_NUMBER) ||
         (args->json->node[args->node].length == 0ULL))
     {
         return args->otherwise;
@@ -121,8 +121,8 @@ void servers_path_write(const ServersPathErrMsgCtx *args)
 {
     char written[PATH_MAX_LEN];
     VerbaLinea displayed = {written, sizeof(written), 0ULL};
-    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->tree,
-               .path = args->path, .out = &displayed);
+    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->tree, .path = args->path,
+               .out = &displayed);
     EMBED_CALL(json_tree_length_out.json_quoted_lossy, JsonTreeLengthOutCfg, .out = args->out,
                .text_bytes = (const unsigned char *)written, .length = mmgr_line_ok(&displayed) ? displayed.at : 0ULL);
 }
@@ -137,8 +137,8 @@ void servers_markdown_get(const ServersJsonOutCtx *args)
         mmgr_line_put_n(args->out, text, size);
         return;
     }
-    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                   .node = args->contents, .type = CFG_JSON_ARRAY))
+    if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = args->contents,
+                   .type = CFG_JSON_ARRAY))
     {
         // the call leaves out a part that writes nothing, with the break before it. It measures each before it writes
         // it
@@ -150,15 +150,15 @@ void servers_markdown_get(const ServersJsonOutCtx *args)
             VerbaLinea measure;
             EMBED_CALL(cli_measured_piece.measure_begin, CliMeasuredPieceCfg, .line = &measure, .piece = piece,
                        .piece_size = sizeof(piece));
-            EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = args->json,
-                       .contents = part, .out = &measure);
+            EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = args->json, .contents = part,
+                       .out = &measure);
             if (EMBED_CALL(cli_measured_table.measure, CliMeasuredCfg, .line_read = &measure) == 0ULL)
             {
                 continue;
             }
             mmgr_line_put(args->out, written ? "\n\n" : "");
-            EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = args->json,
-                       .contents = part, .out = args->out);
+            EMBED_CALL(servers_json_out_internal.markdown_get, ServersJsonOutCtx, .json = args->json, .contents = part,
+                       .out = args->out);
             written = 1;
         }
         return;
@@ -263,8 +263,8 @@ static void cli_servers_item_get_with(const ServersJsonOneCtx *args, CliServersI
     label = (label != NULL) ? label : "";
     unsigned long long from = 0ULL;
     unsigned long long to = 0ULL;
-    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = label, .size = label_size,
-               .from_u64s = &from, .to_u64s = &to);
+    EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = label, .size = label_size, .from_u64s = &from,
+               .to_u64s = &to);
     while ((to - from >= 3ULL) &&
            (memor.cmp(&(MemoriaCfg){.src = label + from, .other = "\xe2\x80\xa2", .bytes = 3u}) == 0))
     {
@@ -282,8 +282,8 @@ static void cli_servers_item_get_with(const ServersJsonOneCtx *args, CliServersI
     if (name == NULL)
     {
         name = displayed;
-        name_size = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = displayed,
-                               .at = name_size, .size = displayed_size, .set = "( ");
+        name_size = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = displayed, .at = name_size,
+                               .size = displayed_size, .set = "( ");
     }
     unsigned long long insert_size = 0ULL;
     const char *insert = EMBED_CALL(
@@ -344,8 +344,8 @@ void servers_item_get(const ServersJsonOneCtx *args)
 
 void servers_diagnostic_get(const ServersJsonCtx *args)
 {
-    const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                          .json_read = args->json, .object = args->one, .name = "range");
+    const unsigned int range = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = args->one, .name = "range");
     const TextPosition from =
         EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
@@ -354,11 +354,11 @@ void servers_diagnostic_get(const ServersJsonCtx *args)
         EMBED_CALL(servers_json_node_otherwise_internal.place, ServersJsonNodeOtherwiseCtx, .json = args->json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                       .object = range, .name = "end"));
-    const unsigned int message = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                            .json_read = args->json, .object = args->one, .name = "message");
+    const unsigned int message = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                            .object = args->one, .name = "message");
     unsigned long long size = 0ULL;
-    const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                  .json_read = args->json, .node = message, .length_pointer = &size);
+    const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json,
+                                  .node = message, .length_pointer = &size);
     text = (text != NULL) ? text
                           : EMBED_CALL(shapes_member, ServersShapesCtx, .json = args->json, .one = message,
                                        .name = "value", .size = &size);

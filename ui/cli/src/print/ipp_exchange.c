@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ipp_exchange.c: an ipp:// address read, and a message exchanged with a printer over HTTP/1.1. The call reads its
 // answer whole as the printer sends it: by its length, in chunks, or to the end
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "ipp.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max bytes of a printer's answer, its HTTP head and its body together. Also the bytes that the call writes an
 // answer and an encoded request in, and the capacity made for each read of the answer
@@ -87,10 +87,10 @@ EMBED_INLINE int cli_port(const IppExchangeCtx *args)
 EMBED_INLINE void cli_address_long(const IppExchangeCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = "ipp-exchange.address-too-long",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"uri"},
-                                     .values = (const char *const[]){args->uri},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"uri"},
+                                           .values = (const char *const[]){args->uri},
+                                           .count = 1u});
 }
 
 int cli_ipp_address(const CliIppErrMsgCfg *args)
@@ -100,20 +100,20 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     if ((rest == NULL) && (EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipps://") != NULL))
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.takes-only-encrypted-ipp",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"uri"},
-                                         .values = (const char *const[]){args->uri},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"uri"},
+                                               .values = (const char *const[]){args->uri},
+                                               .count = 1u});
         return 0;
     }
     rest = (rest != NULL) ? rest : EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "http://");
     if (rest == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.not-ipp-address",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"uri"},
-                                         .values = (const char *const[]){args->uri},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"uri"},
+                                               .values = (const char *const[]){args->uri},
+                                               .count = 1u});
         return 0;
     }
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '/'});
@@ -125,8 +125,7 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
         EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
         return 0;
     }
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = args->path, .src = (slash != NULL) ? slash : "/", .cap = PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path, .src = (slash != NULL) ? slash : "/", .cap = PATH_MAX_LEN});
     VerbaLinea named = {args->host, PATH_MAX_LEN, 0ULL};
     *port = 631u;
     if (rest[0] == '[')
@@ -137,10 +136,10 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
         if (close == end)
         {
             command_line_message_put(&(MessageCfg){.id = "ipp-exchange.address-does-not-close",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"uri"},
-                                             .values = (const char *const[]){args->uri},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"uri"},
+                                                   .values = (const char *const[]){args->uri},
+                                                   .count = 1u});
             return 0;
         }
         mmgr_line_put_n(&named, rest + 1, (unsigned long long)(close - rest - 1));
@@ -172,10 +171,10 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     if ((colon != NULL) && !EMBED_CALL(cli_port, IppExchangeCtx, .from = colon + 1, .to = end, .port = port))
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.no-port",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"uri"},
-                                         .values = (const char *const[]){args->uri},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"uri"},
+                                               .values = (const char *const[]){args->uri},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -196,8 +195,8 @@ EMBED_INLINE unsigned long long cli_line(const IppExchangeCtx *args)
     unsigned long long at = args->at;
     unsigned long long *stop = args->stop;
     unsigned long long end = at;
-    end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)args->bytes,
-                     .at = end, .size = size, .set = "\n");
+    end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)args->bytes, .at = end,
+                     .size = size, .set = "\n");
     *stop = end;
     *stop = (at + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                              .text = (const char *)(args->bytes + at), .at = *stop - at, .set = "\r \t"));
@@ -277,12 +276,12 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
     // The host and the path each hold PATH_MAX_LEN bytes at most, and the head holds three times that. Thus the
     // head always fits
     const int sent = mmgr_line_ok(&line) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-                     EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket,
-                                .bytes = head, .size = line.at) &&
+                     EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket, .bytes = head,
+                                .size = line.at) &&
                      EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket,
                                 .bytes = body.cell, .size = body_size) &&
-                     ((size == 0ULL) || EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx,
-                                                   .sock = args->socket, .bytes = args->document, .size = size));
+                     ((size == 0ULL) || EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = args->socket,
+                                                   .bytes = args->document, .size = size));
     platform_text_ended(&body);
     return sent;
 }
@@ -316,10 +315,10 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
                         .to_bytes = args->answer_bytes + stop, .size_pointer = &chunk))
         {
             command_line_message_put(&(MessageCfg){.id = "ipp-exchange.sent-chunk-impero-cannot",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"host"},
-                                             .values = (const char *const[]){args->host},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"host"},
+                                                   .values = (const char *const[]){args->host},
+                                                   .count = 1u});
             return 0;
         }
         if (chunk == 0ULL)
@@ -367,10 +366,10 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     {
         EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &socket);
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.job-did-not-go",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"host"},
-                                         .values = (const char *const[]){host},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"host"},
+                                               .values = (const char *const[]){host},
+                                               .count = 1u});
         return 0;
     }
     unsigned long long read = 0ULL;
@@ -405,16 +404,16 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     unsigned long long code = 0ULL;
     unsigned long long digits = 0ULL;
     unsigned long long end = word_text;
-    code = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = (const char *)answer, .at = word_text,
-                      .size = stop, .end = &end);
+    code = EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = (const char *)answer, .at = word_text, .size = stop,
+                      .end = &end);
     digits = ((end - word_text) <= 5ULL) ? (end - word_text) : 0ULL;
     if ((digits == 0ULL) || (((word_text + digits) < stop) && (answer[word_text + digits] != ' ')))
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.did-not-answer-printer",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"host"},
-                                         .values = (const char *const[]){host},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"host"},
+                                               .values = (const char *const[]){host},
+                                               .count = 1u});
         mmgr_line_put_n(err_msg, (const char *)answer, stop);
         return 0;
     }
@@ -431,8 +430,8 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
             break;
         }
         unsigned long long colon = line_start;
-        colon = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)answer,
-                           .at = colon, .size = stop, .set = ":");
+        colon = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (const char *)answer, .at = colon,
+                           .size = stop, .set = ":");
         unsigned long long key_end = colon;
         key_end = (line_start + EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg,
                                            .text = (const char *)(answer + line_start), .at = key_end - line_start,
@@ -466,22 +465,22 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     if (code == 401ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.requires-user-name-accepts",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"host"},
-                                         .values = (const char *const[]){host},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"host"},
+                                               .values = (const char *const[]){host},
+                                               .count = 1u});
         return 0;
     }
     if (code != 200ULL)
     {
         command_line_message_put(&(MessageCfg){.id = "ipp-exchange.answered-http",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"host"},
-                                         .values = (const char *const[]){host},
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = (const unsigned long long[]){(unsigned long long)(code)},
-                                         .number_count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"host"},
+                                               .values = (const char *const[]){host},
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = (const unsigned long long[]){(unsigned long long)(code)},
+                                               .number_count = 1u});
         return 0;
     }
     unsigned long long body = 0ULL;

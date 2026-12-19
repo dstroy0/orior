@@ -13,14 +13,14 @@
 //
 // A press on a row closes a file's rows, or points to the file and the place of a diagnostic. The tree's check starts
 // and stops here.
-#include "../text/sort.h"
 #include "../../../../includes/servers/servers.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../text/sort.h"
 
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "../editor/files.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files.h"
 
 // the severity that counts as an error
 #define CLI_PROBLEMS_ERROR 1u
@@ -180,15 +180,13 @@ static void problems_file_built(const ProblemsCtx *args)
     for (unsigned int at = 0u; (items != NULL) && (at < head.count); at += 1u)
     {
         items[at] = (ServerStoredDiagnostic){0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->report,
-                                                                     .offset = SERVER_REPORT_ITEM_AT(at),
-                                                                     .dst = &items[at],
-                                                                     .bytes = sizeof(items[at])});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = args->report, .offset = SERVER_REPORT_ITEM_AT(at), .dst = &items[at], .bytes = sizeof(items[at])});
         char message[CLI_PROBLEMS_MESSAGE];
         const unsigned long long read = EMBED_CALL(problems_message, ProblemsCtx, .report = args->report,
                                                    .item = &items[at], .out = message, .capacity = sizeof(message));
-        const unsigned long long line = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                   .text = message, .at = 0ULL, .size = read, .set = "\n");
+        const unsigned long long line = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = message,
+                                                   .at = 0ULL, .size = read, .set = "\n");
         items[at].message_length = (line < read) ? line : items[at].message_length;
         args->file->errors += (items[at].severity == CLI_PROBLEMS_ERROR) ? 1u : 0u;
     }
@@ -207,8 +205,8 @@ static void problems_file_built(const ProblemsCtx *args)
     g_platform_guard->buf_release(items, g_servers_owner);
     char path[PATH_MAX_LEN];
     const unsigned long long length = EMBED_CALL(problems_path, ProblemsCtx, .report = args->report, .out = path);
-    args->file->name = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                                  .at = length, .set = "/\\");
+    args->file->name =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = length, .set = "/\\");
 }
 
 // whether the report `report` is of the file at `path`
@@ -578,16 +576,16 @@ static int problems_row_run(const ServersProblemsCfg *args)
         {
             (void)EMBED_CALL(problems_path, ProblemsCtx, .report = file.report, .out = s_path);
             *args->row = (ProblemRow){1,
-                                         s_path,
-                                         s_path + file.name,
-                                         (file.name != 0ULL) ? (file.name - 1ULL) : 0ULL,
-                                         head.count,
-                                         file.closed,
-                                         0u,
-                                         "",
-                                         0ULL,
-                                         0ULL,
-                                         0ULL};
+                                      s_path,
+                                      s_path + file.name,
+                                      (file.name != 0ULL) ? (file.name - 1ULL) : 0ULL,
+                                      head.count,
+                                      file.closed,
+                                      0u,
+                                      "",
+                                      0ULL,
+                                      0ULL,
+                                      0ULL};
             return 1;
         }
         if (args->at < (first + 1u + under))
@@ -603,7 +601,7 @@ static int problems_row_run(const ServersProblemsCfg *args)
                 EMBED_CALL(problems_message, ProblemsCtx, .report = file.report, .item = &item, .out = s_message,
                            .capacity = sizeof(s_message));
             *args->row = (ProblemRow){0,      s_path,         "",           0ULL, 0u, 0, item.severity, s_message,
-                                         length, item.from_line, item.from_col};
+                                      length, item.from_line, item.from_col};
             return 1;
         }
         first += 1u + under;
@@ -748,8 +746,8 @@ static void problems_files_checked(const FilesEachCfg *view)
         used += cellul.len(&(CatenaFinitaCfg){.src = text + used, .cap = PATH_MAX_LEN}) + 1ULL;
     }
     const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = args->root});
-    (void)EMBED_CALL(servers_root_sink_count.check_tree, ServersRootSinkCountCfg, .root = args->root,
-                     .files = paths, .count = files->count, .sink = &sink);
+    (void)EMBED_CALL(servers_root_sink_count.check_tree, ServersRootSinkCountCfg, .root = args->root, .files = paths,
+                     .count = files->count, .sink = &sink);
     g_platform_guard->buf_release(cell, g_servers_owner);
 }
 
@@ -765,6 +763,6 @@ void servers_problems_check(const ServersProblemsCfg *args)
         return;
     }
     ServersProblemsCfg checked = *args;
-    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root,
-                     .each = problems_files_checked, .context = &checked);
+    (void)EMBED_CALL(cli_files_root_paths.each, FilesRootPathsCfg, .root = args->root, .each = problems_files_checked,
+                     .context = &checked);
 }

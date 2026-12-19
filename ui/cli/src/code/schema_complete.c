@@ -360,8 +360,7 @@ EMBED_INLINE void complete_reference_reached(const SchemaCompleteCtx *args)
         EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = &store->json,
                    .map = args->schema, .name = "$ref", .size_pointer = &size);
     // the base that the code reads a reference in, a cell kept while the code reaches the schemas under it
-    char *const doc =
-        (reference != NULL) ? g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN, g_schema_owner) : NULL;
+    char *const doc = (reference != NULL) ? g_platform_guard->temporary_buf_alloc(PATH_MAX_LEN, g_schema_owner) : NULL;
     if (doc != NULL)
     {
         const unsigned int target =
@@ -441,8 +440,8 @@ EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
     {
         const char *const pattern = json->text + json->node[one].key;
         if (EMBED_CALL(cli_schema_text_internal.matches, CliSchemaTextCtx, .work = args->work, .pattern = pattern,
-                       .pattern_size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = POOL_BYTES}),
-                       .text = key, .size = key_size) == 1)
+                       .pattern_size = cellul.len(&(CatenaFinitaCfg){.src = pattern, .cap = POOL_BYTES}), .text = key,
+                       .size = key_size) == 1)
         {
             any = 1;
             EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = one,
@@ -451,8 +450,8 @@ EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
     }
     const unsigned int additional = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                                .json = json, .map = args->schema, .name = "additionalProperties");
-    if (!any && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                           .node = additional, .type = CFG_JSON_OBJECT))
+    if (!any && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = additional,
+                           .type = CFG_JSON_OBJECT))
     {
         EMBED_CALL(complete_schemas_at, SchemaCompleteCtx, .work = args->work, .text = args->text, .schema = additional,
                    .base = args->base, .at_u32 = args->at_u32 + 1u, .depth = args->depth + 1u);
@@ -468,8 +467,8 @@ EMBED_INLINE void complete_index_reached(const SchemaCompleteCtx *args)
                                     .map = args->schema, .name = "prefixItems");
     const unsigned int items = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                           .json = json, .map = args->schema, .name = "items");
-    if ((tuple == JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                               .json_read = json, .node = items, .type = CFG_JSON_ARRAY))
+    if ((tuple == JSON_NONE) && EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                           .node = items, .type = CFG_JSON_ARRAY))
     {
         tuple = items;
     }

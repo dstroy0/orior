@@ -15,8 +15,8 @@
 
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "scripts_internal.h"
 
@@ -639,9 +639,8 @@ static void panels_type_job(void *context)
 void cli_scripts_panels_type(const CliScriptsPanelsCfg *args)
 {
     // a control character typed, a tab or a return, is no part of the text. The call puts the bytes before the first
-    const unsigned long long size =
-        EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text, .at = 0ULL,
-                   .size = args->size, .classes = TEXT_CONTROLS, .set = "");
+    const unsigned long long size = EMBED_CALL(text_at_size_classes.to_class, TextAtSizeClassesCfg, .text = args->text,
+                                               .at = 0ULL, .size = args->size, .classes = TEXT_CONTROLS, .set = "");
     if (size == 0ULL)
     {
         return;

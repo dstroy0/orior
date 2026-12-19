@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_sign.c: SignTool signs the programs a build makes on Windows, as settings.json specifies under
 // signing.windows and signing.timestamp. The file also reads what Windows reports about a signed program's signature
-#include "../../messages/messages.h"
-#include "../../text/text.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
-#include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
-#include "../../system_calls/query_calls.h"
 #include "../../executables/executables_calls.h"
+#include "../../messages/messages.h"
+#include "../../pool/pool.h"
 #include "../../runner/runner_calls.h"
+#include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
+#include "../../text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 
@@ -66,10 +66,10 @@ int executables_sign_steps(const ExecutablesErrMsgCfg *args)
     // A certificate that ends in .pfx or .p12, in either case, names a file
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = certificate, .cap = POOL_BYTES});
     const char *const tail = certificate + ((length >= 4ULL) ? (length - 4ULL) : 0ULL);
-    const int pfx = (length >= 4ULL) && (EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .size = 4ULL,
-                                                    .one = tail, .other_pointer = ".pfx") ||
-                                         EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .size = 4ULL,
-                                                    .one = tail, .other_pointer = ".p12"));
+    const int pfx =
+        (length >= 4ULL) &&
+        (EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .size = 4ULL, .one = tail, .other_pointer = ".pfx") ||
+         EMBED_CALL(text_size_one.same_folded, TextSizeOneCfg, .size = 4ULL, .one = tail, .other_pointer = ".p12"));
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = certificate) || pfx)
     {
         EMBED_CALL(sign_both, WindowsSignCtx, .command = command, .displayed = &line, .word = "/f",
@@ -162,8 +162,8 @@ void executables_signature_print(const ExecutablesCfg *args)
                                .size = cellul.len(&(CatenaFinitaCfg){.src = stop, .cap = POOL_BYTES}), .set = "\n");
             const char *from = line;
             unsigned long long length = (unsigned long long)(stop - line);
-            EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx,
-                       .text_pointer = &from, .length_pointer = &length);
+            EMBED_CALL(executables_text_length_internal.scan_trim, ExecutablesTextLengthCtx, .text_pointer = &from,
+                       .length_pointer = &length);
             if ((length >= 14ULL) &&
                 (memor.cmp(&(MemoriaCfg){.src = from, .other = "SignTool Error", .bytes = 14u}) == 0))
             {
@@ -179,11 +179,11 @@ void executables_signature_print(const ExecutablesCfg *args)
     const char *const said = reason;
     const unsigned long long sizes[1] = {reason_length};
     command_line_message_put(&(MessageCfg){.id = "sign.windows-untrusted",
-                                     .out = &print_line,
-                                     .names = (const char *const[]){"reason"},
-                                     .values = &said,
-                                     .sizes = sizes,
-                                     .count = 1u});
+                                           .out = &print_line,
+                                           .names = (const char *const[]){"reason"},
+                                           .values = &said,
+                                           .sizes = sizes,
+                                           .count = 1u});
     mmgr_line_finish(&print_line);
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
     EMBED_CALL(executables_sign_internal.print, ExecutablesSignCtx, .sink = args->sink, .text = print_buf);

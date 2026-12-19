@@ -5,10 +5,10 @@
 // it first reads it (symbols_read.c)
 #ifndef SYMBOLS_INTERNAL_H
 #define SYMBOLS_INTERNAL_H
-#include "../editor/highlight.h"
-#include "../../../../includes/plugins/plugins.h"
-#include "embed_dispatch_layout.h"
 #include "../../../../includes/code/symbols.h"
+#include "../../../../includes/plugins/plugins.h"
+#include "../editor/highlight.h"
+#include "embed_dispatch_layout.h"
 
 typedef struct CliSymbolsPathCtx CliSymbolsPathCtx;
 typedef struct CliSymbolsReadLanguagesTextCtx CliSymbolsReadLanguagesTextCtx;

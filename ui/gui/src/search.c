@@ -111,7 +111,7 @@ EMBED_INLINE Rect search_report_rect(const SearchCtx *args)
 {
     const Rect set = EMBED_CALL(search_set_rect, SearchCtx, .pane = args->pane);
     return (Rect){args->pane->rect.x, set.y + set.height, args->pane->rect.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_SEARCH_REPORT)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_SEARCH_REPORT)};
 }
 
 // the head drawn: the choices at the field's right, each lit where on and on the line's ground where pointed. Also the
@@ -134,13 +134,12 @@ static void search_head_draw(const GuiPaneCfg *args)
                    .radius = GUI_SEARCH_OPTION_RADIUS, .color = on ? palette->signal : palette->line,
                    .inside = pointed ? palette->line : 0u);
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = option->label, .cap = 8ULL});
-        const float width =
-            EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = FACE_CODE_BOLD,
-                       .size = GUI_SEARCH_OPTION_SIZE, .text = option->label, .length = length);
-        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1,
-                         .face = FACE_CODE_BOLD, .size = GUI_SEARCH_OPTION_SIZE,
-                         .x_f32 = (float)box.x + (((float)box.width - width) / 2.0f), .text = option->label,
-                         .length = length, .color = on ? palette->signal : palette->text_2, .clip = box);
+        const float width = EMBED_CALL(gui_pane_part.text_width, GuiPanePartCfg, .pane = args, .face = FACE_CODE_BOLD,
+                                       .size = GUI_SEARCH_OPTION_SIZE, .text = option->label, .length = length);
+        (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = FACE_CODE_BOLD,
+                         .size = GUI_SEARCH_OPTION_SIZE, .x_f32 = (float)box.x + (((float)box.width - width) / 2.0f),
+                         .text = option->label, .length = length, .color = on ? palette->signal : palette->text_2,
+                         .clip = box);
     }
     // the query copied out of the search's cell for the draw
     char query[CLI_SEARCH_QUERY_MAX];

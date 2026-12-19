@@ -300,10 +300,10 @@ static void cli_db_pane_note_set_run(const CliDbPaneCtx *args)
                                     .dst = &connection,
                                     .bytes = sizeof(CliDbConnection)});
             command_line_message_put(&(MessageCfg){.id = "db-pane.not-connected",
-                                             .out = &line,
-                                             .names = (const char *const[]){"name"},
-                                             .values = (const char *const[]){connection.name},
-                                             .count = 1u});
+                                                   .out = &line,
+                                                   .names = (const char *const[]){"name"},
+                                                   .values = (const char *const[]){connection.name},
+                                                   .count = 1u});
             (void)mmgr_line_finish(&line);
             text = words;
         }
@@ -378,13 +378,12 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
                                      .count = 0u, .out = &out, .err_msg = &err_msg) &&
                           mmgr_line_ok(&out);
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int root = list_read
-                                  ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                               .json = &json, .text = listed, .size = out.at, .nodes_more = 0u,
-                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
-                                  : JSON_NONE;
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int root = list_read ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                                     .json = &json, .text = listed, .size = out.at, .nodes_more = 0u,
+                                                     .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
+                                        : JSON_NONE;
     const unsigned int count = (root != JSON_NONE) ? json.node[root].count : 0u;
     // the connections, the open one of each, the transactions and the kept trees, laid out in a cell of the read sized
     // to the list. The code then writes them once into the connections cell
@@ -393,8 +392,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
     const unsigned long long transaction_bytes = (unsigned long long)count * CLI_DB_PANE_TRANSACTION;
     const unsigned long long retained_bytes = (unsigned long long)count * sizeof(CliDbPaneTree);
     const unsigned long long bytes = connection_bytes + open_bytes + transaction_bytes + retained_bytes;
-    unsigned char *const cell =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_db_pane_owner) : NULL;
+    unsigned char *const cell = (count != 0u) ? g_platform_guard->temporary_buf_alloc(bytes, g_db_pane_owner) : NULL;
     CliDbConnection *const connection = (CliDbConnection *)(void *)cell;
     CliDbOpen **const open = (cell != NULL) ? (CliDbOpen **)(void *)(cell + connection_bytes) : NULL;
     char (*const transaction)[CLI_DB_PANE_TRANSACTION] =
@@ -408,8 +406,8 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
     unsigned int read_count = 0u;
     for (unsigned int at = 0u; (cell != NULL) && (at < count); at += 1u)
     {
-        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = &json, .array = root, .index = at);
+        const unsigned int item = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                             .array = root, .index = at);
         if (!EMBED_CALL(cli_db_connection_err_msg.connection_get, CliDbConnectionErrMsgCfg,
                         .connection_out = &connection[read_count], .err_msg = &err_msg, .json = &json,
                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
@@ -455,8 +453,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
         {
             listed_still = listed_still || (open[each] == open_before);
             if ((retained != NULL) && !moved &&
-                cellul.eq(
-                    &(CatenaFinitaCfg){.src = connection[each].name, .other = before.name, .cap = NAME_MAX_LEN}))
+                cellul.eq(&(CatenaFinitaCfg){.src = connection[each].name, .other = before.name, .cap = NAME_MAX_LEN}))
             {
                 retained[each] = retained_before;
                 moved = 1;
@@ -881,8 +878,8 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
     CliDbPaneState *const pane = &g_cli_db_pane_state;
     CliDbPaneRunning *const run = &pane->run;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
@@ -890,16 +887,14 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner);
     const unsigned int confirm = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                             .object = root, .name = "confirm");
-    const char *const reason =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = confirm, .name = "why"),
-                   .length_pointer = NULL);
-    const char *const count =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = confirm, .name = "count"),
-                   .length_pointer = NULL);
+    const char *const reason = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                             .json_read = &json, .object = confirm, .name = "why"),
+                                          .length_pointer = NULL);
+    const char *const count = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = confirm, .name = "count"),
+                                         .length_pointer = NULL);
     CliDbConnection connection;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_db_pane_state.connections_cell,
                                                                  .offset = CLI_DB_PANE_CONNECTION_AT(run->connection),
@@ -930,18 +925,18 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
         (void)mmgr_line_finish(&word_line);
         command_line_message_put(
             &(MessageCfg){.id = (count != NULL) ? "db-pane.confirm-every-row" : "db-pane.confirm-every-row-unknown",
-                             .out = &line,
-                             .names = (const char *const[]){"statement", "connection", "count"},
-                             .values = (const char *const[]){word, name, (count != NULL) ? count : ""},
-                             .count = 3u});
+                          .out = &line,
+                          .names = (const char *const[]){"statement", "connection", "count"},
+                          .values = (const char *const[]){word, name, (count != NULL) ? count : ""},
+                          .count = 3u});
     }
     else
     {
         command_line_message_put(&(MessageCfg){.id = "db-pane.confirm-protected-write",
-                                         .out = &line,
-                                         .names = (const char *const[]){"connection"},
-                                         .values = (const char *const[]){name},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"connection"},
+                                               .values = (const char *const[]){name},
+                                               .count = 1u});
     }
     (void)mmgr_line_finish(&line);
     g_platform_guard->buf_release(json.node, g_db_pane_owner);

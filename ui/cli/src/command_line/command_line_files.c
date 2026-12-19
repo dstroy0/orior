@@ -5,18 +5,18 @@
 // tool plugin for its language, with what it found and its verdict printed, or the whole report as JSON. Last,
 // `imp edit format`: each file formatted in place with its language's formatter. With --check, it names each that would
 // change
-#include "../code/git.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/command_line/command_line_internal.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/text/text.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../code/git.h"
 #include "../plugins/validate.h"
 #include "../runs/run_file.h"
-#include "../../../../includes/runner/runner.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
 #include "../toolchains/format.h"
-#include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/command_line/command_line_internal.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A command's work state, a cell taken as the command starts and given back as it ends. That is the tree that the call
 // reads a text into, a printed line, a read file, and what the call makes of it
@@ -78,8 +78,8 @@ EMBED_INLINE unsigned int files_tree(const CommandLineFilesCtx *args)
                .text_out = args->work_state->tree_text, .text_max = sizeof(args->work_state->tree_text));
     char why[256];
     VerbaLinea ignored = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
-                      .json = &args->work_state->json, .text = text, .size = size, .tokens = args->work_state->token,
+    return EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &args->work_state->json,
+                      .text = text, .size = size, .tokens = args->work_state->token,
                       .tokens_max = sizeof(args->work_state->token) / sizeof(args->work_state->token[0]),
                       .err_msg = &ignored);
 }
@@ -90,10 +90,10 @@ EMBED_INLINE void files_err(const CommandLineFilesCtx *args)
     VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
     command_line_message_put(
         &(MessageCfg){.id = args->message,
-                         .out = &line,
-                         .names = (const char *const[]){"file", "why"},
-                         .values = (const char *const[]){args->one, (args->three != NULL) ? args->three : ""},
-                         .count = 2u});
+                      .out = &line,
+                      .names = (const char *const[]){"file", "why"},
+                      .values = (const char *const[]){args->one, (args->three != NULL) ? args->three : ""},
+                      .count = 2u});
     EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->work_state->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
@@ -159,11 +159,11 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
     }
     const unsigned int tree = EMBED_CALL(files_tree, CommandLineFilesCtx, .work_state = args->work_state,
                                          .text = args->work_state->read, .size = mmgr_line_ok(&run) ? run.at : 0ULL);
-    const char *const line = EMBED_CALL(
-        json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
-        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->work_state->json,
-                           .object = tree, .name = "line"),
-        .length_pointer = NULL);
+    const char *const line =
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                      .json_read = &args->work_state->json, .object = tree, .name = "line"),
+                   .length_pointer = NULL);
     char bash[PATH_MAX_LEN];
     if ((line == NULL) || !EMBED_CALL(runner_name.bash, RunnerNameCfg, .path = bash, .err_msg = &err_msg))
     {
@@ -173,8 +173,7 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
     }
     EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
                .message = "command-line-files.command-shown", .one = line);
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
-               .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
     const PlatformSetting setting = {"PATH", cell->path};
     const char *const command[4] = {bash, "-c", line, NULL};
     long long run_result = 0LL;
@@ -271,11 +270,11 @@ static unsigned long long files_whole(double value)
 // the text member of `node` named `name`, or NULL where it has none
 EMBED_INLINE const char *files_member_text(const CommandLineFilesCtx *args)
 {
-    return EMBED_CALL(
-        json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
-        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->work_state->json,
-                           .object = args->node, .name = args->name),
-        .length_pointer = NULL);
+    return EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
+                      .node =
+                          EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                     .json_read = &args->work_state->json, .object = args->node, .name = args->name),
+                      .length_pointer = NULL);
 }
 
 // the work state's line printed on the output
@@ -324,13 +323,13 @@ EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
     // a count of errors is a whole number
     command_line_message_put(
         &(MessageCfg){.id = (errors == 1.0) ? one_error : errors_id,
-                         .out = &line,
-                         .names = (const char *const[]){"settings", "barriers"},
-                         .values = (const char *const[]){settings, barriers},
-                         .count = 2u,
-                         .number_names = (const char *const[]){"seconds", "tenths", "errors"},
-                         .numbers = (const unsigned long long[]){tenths / 10ULL, tenths % 10ULL, files_whole(errors)},
-                         .number_count = 3u});
+                      .out = &line,
+                      .names = (const char *const[]){"settings", "barriers"},
+                      .values = (const char *const[]){settings, barriers},
+                      .count = 2u,
+                      .number_names = (const char *const[]){"seconds", "tenths", "errors"},
+                      .numbers = (const unsigned long long[]){tenths / 10ULL, tenths % 10ULL, files_whole(errors)},
+                      .number_count = 3u});
     EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
 }
 
@@ -345,13 +344,12 @@ EMBED_INLINE void files_message_print(const CommandLineFilesCtx *args)
     for (;;)
     {
         const char *const end = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES, .byte = '\n'});
-        const unsigned long long size = (end != NULL)
-                                            ? (unsigned long long)(end - rest)
-                                            : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES});
+        const unsigned long long size = (end != NULL) ? (unsigned long long)(end - rest)
+                                                      : cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = POOL_BYTES});
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
-        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = rest, .size = size,
-                   .from_u64s = &from, .to_u64s = &to);
+        EMBED_CALL(text_size_from_u_64s.trim, TextSizeFromU64sCfg, .text = rest, .size = size, .from_u64s = &from,
+                   .to_u64s = &to);
         if ((to > from) && !head)
         {
             line->at = 0ULL;
@@ -437,11 +435,11 @@ EMBED_INLINE void files_report_print(const CommandLineFilesCtx *args)
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                       .json_read = &args->work_state->json, .object = args->report, .name = "passes"),
                    .type = CFG_JSON_TRUE);
-    const char *const verdict = EMBED_CALL(
-        json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
-        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->work_state->json,
-                           .object = args->report, .name = "verdict"),
-        .length_pointer = NULL);
+    const char *const verdict =
+        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->work_state->json,
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                      .json_read = &args->work_state->json, .object = args->report, .name = "verdict"),
+                   .length_pointer = NULL);
     VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
     mmgr_line_put(&line, args->file);
     mmgr_line_put(&line, passes ? ": passes: " : ": fails: ");
@@ -529,12 +527,11 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
             VerbaLinea pretty = {args->work_state->made, sizeof(args->work_state->made), 0ULL};
             if (tree != JSON_NONE)
             {
-                EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg,
-                           .json_read = &args->work_state->json, .node = tree, .out = &pretty, .indent = 2u,
-                           .sorted = 0);
+                EMBED_CALL(json_tree_node_out.json_write, JsonTreeNodeOutCfg, .json_read = &args->work_state->json,
+                           .node = tree, .out = &pretty, .indent = 2u, .sorted = 0);
             }
-            EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx,
-                       .text = args->work_state->made, .size = mmgr_line_ok(&pretty) ? pretty.at : 0ULL);
+            EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = args->work_state->made,
+                       .size = mmgr_line_ok(&pretty) ? pretty.at : 0ULL);
             continue;
         }
         EMBED_CALL(files_report_print, CommandLineFilesCtx, .work_state = args->work_state, .file = file,
@@ -592,10 +589,10 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
     if (args->check)
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-files.would-change",
-                                         .out = &line,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){file},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){file},
+                                               .count = 1u});
         EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
         return NO_CODE;
     }
@@ -607,10 +604,10 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
         return NO_CODE;
     }
     command_line_message_put(&(MessageCfg){.id = "command-line-files.formatted",
-                                     .out = &line,
-                                     .names = (const char *const[]){"file"},
-                                     .values = (const char *const[]){file},
-                                     .count = 1u});
+                                           .out = &line,
+                                           .names = (const char *const[]){"file"},
+                                           .values = (const char *const[]){file},
+                                           .count = 1u});
     EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
     return 0;
 }

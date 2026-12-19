@@ -6,14 +6,14 @@
 // system lists its processes, reads this program's path and words, and copies with raised rights in its own file
 // (linux/linux_container.c, macos/macos_container.c)
 #include "../../callback_cfg/callback_cfg.h"
+#include "../../command_line/command_line_calls.h"
 #include "../../container/container.h"
 #include "../../messages/messages.h"
 #include "../../parsers/line_read.h"
-#include "posix_systems.h"
-#include "memoria_operor/memoria_operor.h"
-#include "../../system_calls/system_calls.h"
 #include "../../system_calls/query_calls.h"
-#include "../../command_line/command_line_calls.h"
+#include "../../system_calls/system_calls.h"
+#include "memoria_operor/memoria_operor.h"
+#include "posix_systems.h"
 
 #if !defined(_WIN32)
 #include "../../text/text.h"
@@ -31,9 +31,8 @@ unsigned int platform_container_members(const IdsCtx *args)
     static unsigned int s_found[PROCESSES_MAX];
     const unsigned int all = EMBED_CALL(capacity_processes_internal.processes_list, CapacityProcessesCtx,
                                         .processes = s_all, .capacity_u32 = PROCESSES_MAX);
-    const unsigned int found =
-        EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = process_own(), .parents = s_all,
-                   .count = all, .found = s_found, .capacity = PROCESSES_MAX);
+    const unsigned int found = EMBED_CALL(container_root.descendants, ContainerRootCfg, .root = process_own(),
+                                          .parents = s_all, .count = all, .found = s_found, .capacity = PROCESSES_MAX);
     unsigned int count = 0u;
     unsigned int at = 0u;
     while ((at < found) && (count < capacity))
@@ -160,10 +159,10 @@ int platform_socket_connect(const ErrMsgCtx *args)
     {
         const char *const where[2] = {args->host, service};
         command_line_message_put(&(MessageCfg){.id = "connect.name-not-found",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"host", "port"},
-                                         .values = where,
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"host", "port"},
+                                               .values = where,
+                                               .count = 2u});
         return 0;
     }
     int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
@@ -176,10 +175,10 @@ int platform_socket_connect(const ErrMsgCtx *args)
     {
         const char *const where[2] = {args->host, service};
         command_line_message_put(&(MessageCfg){.id = "connect.refused",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"host", "port"},
-                                         .values = where,
-                                         .count = 2u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"host", "port"},
+                                               .values = where,
+                                               .count = 2u});
         return 0;
     }
     const int no_delay = 1;

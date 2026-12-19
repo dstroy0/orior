@@ -6,8 +6,8 @@
 // file finds a function's callers from its name's usages (symbols_usages.c), each grouped under the function of its
 // file that it is in. It finds its callees from the calls in its body, each grouped under its definition in effect
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
@@ -85,8 +85,8 @@ typedef struct
 EMBED_INLINE unsigned int calls_col(const SymbolsCallsCtx *args)
 {
     unsigned long long start = args->read->leaf[args->leaf].from;
-    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text,
-                       .at = start, .set = "\n");
+    start = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->read->text, .at = start,
+                       .set = "\n");
     // a line's units are below 2^32
     return (unsigned int)EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = args->read->text + start,
                                     .size = args->read->leaf[args->leaf].from - start);
@@ -260,8 +260,7 @@ EMBED_INLINE void calls_file_released(const SymbolsCallsCtx *args)
     }
     if (args->file_out->mapped && (args->file_out->text != NULL))
     {
-        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text),
-                                      g_code_owner);
+        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text), g_code_owner);
     }
     else
     {
@@ -436,8 +435,8 @@ static int cli_symbols_callers_run(const SymbolsPathContextLineCfg *args)
         const CliCallsFunction one = EMBED_CALL(calls_function_at, SymbolsCallsCtx, .file = &file, .at = at);
         const unsigned int name_line = file.read.leaf[one.name].line;
         const unsigned int name_col = EMBED_CALL(calls_col, SymbolsCallsCtx, .read = &file.read, .leaf = one.name);
-        found = (EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = args->path,
-                            .line = name_line, .col = name_col, .across = 1, .open_text = args->open_text,
+        found = (EMBED_CALL(symbols_path_context.usages, SymbolsPathContextCfg, .path = args->path, .line = name_line,
+                            .col = name_col, .across = 1, .open_text = args->open_text,
                             .open_text_context = args->open_text_context, .each_usage = calls_usage_append,
                             .context = &usages, .err_msg = args->err_msg) < 0)
                     ? -1
@@ -532,10 +531,9 @@ EMBED_INLINE void calls_callees_dispatch(const SymbolsCallsCtx *args)
         {
             const CliCallFound same =
                 EMBED_CALL(calls_found_at, SymbolsCallsCtx, .calls_read = args->calls_read, .at = other);
-            const int matches =
-                (same.line == one.line) &&
-                cellul.eq(&(CatenaFinitaCfg){
-                    .src = args->calls_read->paths.cell + same.path, .other = path, .cap = POOL_BYTES});
+            const int matches = (same.line == one.line) &&
+                                cellul.eq(&(CatenaFinitaCfg){
+                                    .src = args->calls_read->paths.cell + same.path, .other = path, .cap = POOL_BYTES});
             earlier |= matches && (other < at);
             if (matches && (count < CLI_SYMBOLS_PARAMS))
             {

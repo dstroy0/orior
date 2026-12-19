@@ -3,8 +3,8 @@
 // cargo_scan.c: a file of Rust read as the search for tests reads it, off the leaves that its grammar plugin's walk
 // saves. Its tokens are the attributes that mark a test, and the names that declare functions and modules. Also the
 // braces of regions and the ends of statements. Last, the tests and the modules that it contains
-#include "../code/symbols_internal.h"
 #include "../../../../includes/pool/pool.h"
+#include "../code/symbols_internal.h"
 #include "cargo_tests_internal.h"
 
 CliCargoScan g_cli_cargo_scan;

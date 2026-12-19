@@ -11,9 +11,9 @@
 // - Open Disassembly View writes the code of the chosen frame, or of a Python file's line with no session.
 // - Retain Value keeps a variable's value, and Compare with Retained writes it beside the value now.
 // - Break on Value Change, View Binary Data and Values Through the Run act on a variable by its name.
+#include "../../../../includes/debug/debug_pane_internal.h"
 #include "../../../../includes/messages/messages.h"
 #include "debug_internal.h"
-#include "../../../../includes/debug/debug_pane_internal.h"
 
 // the bytes of a scratch that an answer goes into, the bytes that a memory view reads, and the bytes of a row of it.
 // Then the instructions that a view of code reads, and how many come before the frame's own. Then the bytes that a
@@ -77,8 +77,7 @@ typedef struct
 EMBED_INLINE void commands_said(const CommandsCtx *args)
 {
     EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = args->text,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = DEBUG_ROW_TEXT}),
-               .type = args->type);
+               .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = DEBUG_ROW_TEXT}), .type = args->type);
     EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = "\n", .length = 1ULL, .type = args->type);
 }
 
@@ -157,9 +156,8 @@ EMBED_INLINE unsigned int commands_answer_read(const CommandsCtx *args)
 {
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                      .json = (Json *)args->json, .text = args->text, .size = args->length, .err_msg = &err_msg,
-                      .owner = g_debug_pane_owner);
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = (Json *)args->json,
+                      .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_debug_pane_owner);
 }
 
 // the string member `name` of `node` of `json` copied into `value_out` of `capacity` bytes. 1, or 0 where it has none
@@ -196,20 +194,20 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int evaluated = g_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
-                                                                                      .err_msg = &err_msg,
-                                                                                      .id = g_debug_pane.session,
-                                                                                      .frame = chosen.reference,
-                                                                                      .expression = args->name,
-                                                                                      .has_frame = framed,
-                                                                                      .context_text = "hover"});
+                                                                               .err_msg = &err_msg,
+                                                                               .id = g_debug_pane.session,
+                                                                               .frame = chosen.reference,
+                                                                               .expression = args->name,
+                                                                               .has_frame = framed,
+                                                                               .context_text = "hover"});
     Json json = {0};
     const unsigned int root =
         (evaluated && mmgr_line_ok(&out))
             ? EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
             : JSON_NONE;
-    const int valued = (root != JSON_NONE) &&
-                       EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "value",
-                                  .value_out = args->value_out, .capacity = args->capacity);
+    const int valued =
+        (root != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "value",
+                                          .value_out = args->value_out, .capacity = args->capacity);
     if (valued && (args->path != NULL) &&
         !EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = root, .name = "memory",
                     .value_out = args->path, .capacity = NAME_MAX_LEN))
@@ -240,11 +238,11 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int read =
         g_debug_pane.requests->memory(&(DebugOutErrMsgIdReferenceOffsetCfg){.out = &out,
-                                                                                   .err_msg = &err_msg,
-                                                                                   .id = g_debug_pane.session,
-                                                                                   .reference_text = args->text,
-                                                                                   .offset = 0LL,
-                                                                                   .count = COMMANDS_MEMORY_BYTES});
+                                                                            .err_msg = &err_msg,
+                                                                            .id = g_debug_pane.session,
+                                                                            .reference_text = args->text,
+                                                                            .offset = 0LL,
+                                                                            .count = COMMANDS_MEMORY_BYTES});
     Json json = {0};
     const unsigned int root =
         (read && mmgr_line_ok(&out))
@@ -262,7 +260,7 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     char text[DEBUG_ROW_TEXT];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     for (; (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                  .json_read = &json, .array = bytes, .index = at) != JSON_NONE);
+                                              .json_read = &json, .array = bytes, .index = at) != JSON_NONE);
          at += 1u)
     {
         if ((at % COMMANDS_ROW_BYTES) == 0u)
@@ -276,8 +274,8 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
         unsigned long long value = 0ULL;
         (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                          .json = &json,
-                         .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = &json, .array = bytes, .index = at),
+                         .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = bytes, .index = at),
                          .value_u64s = &value);
         mmgr_line_ch(&line, ' ');
         mmgr_line_hex(&line, value & 0xffULL, 2u);
@@ -320,23 +318,23 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
         unsigned long long length = 0ULL;
         const char *const name =
             EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &json, .array = root, .index = 0u),
+                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                          .array = root, .index = 0u),
                        .length_pointer = &length);
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put_n(&line, name, length);
         (void)mmgr_line_finish(&line);
         EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_CONSOLE);
-        listed = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
-                            .array = root, .index = 1u);
+        listed = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json, .array = root,
+                            .index = 1u);
     }
     unsigned int at = 0u;
     for (; (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                  .json_read = &json, .array = listed, .index = at) != JSON_NONE);
+                                              .json_read = &json, .array = listed, .index = at) != JSON_NONE);
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = &json, .array = listed, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = listed, .index = at);
         char address[NAME_MAX_LEN];
         char instruction[NAME_MAX_LEN * 4u];
         if (!EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = one, .name = "address",
@@ -374,30 +372,27 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // the stack read again for the place each frame runs at, which the rows do not keep
-    const int stacked =
-        g_debug_pane.has_thread &&
-        g_debug_pane.requests->stack(&(DebugOutErrMsgIdThreadCfg){.out = &out,
-                                                                         .err_msg = &err_msg,
-                                                                         .id = g_debug_pane.session,
-                                                                         .thread = g_debug_pane.thread,
-                                                                         .named = debug_pane_path_written,
-                                                                         .context = args->root}) &&
-        mmgr_line_ok(&out);
+    const int stacked = g_debug_pane.has_thread &&
+                        g_debug_pane.requests->stack(&(DebugOutErrMsgIdThreadCfg){.out = &out,
+                                                                                  .err_msg = &err_msg,
+                                                                                  .id = g_debug_pane.session,
+                                                                                  .thread = g_debug_pane.thread,
+                                                                                  .named = debug_pane_path_written,
+                                                                                  .context = args->root}) &&
+                        mmgr_line_ok(&out);
     Json json = {0};
     const unsigned int root =
         stacked ? EMBED_CALL(commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
                 : JSON_NONE;
-    const unsigned int frame = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = &json, .array = root, .index = args->at);
+    const unsigned int frame = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                          .array = root, .index = args->at);
     char path[PATH_MAX_LEN];
     char place[NAME_MAX_LEN];
     long long line = 0LL;
-    const int pathed =
-        (frame != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = frame,
-                                               .name = "path", .value_out = path, .capacity = sizeof(path));
-    const int placed =
-        (frame != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = frame, .name = "ip",
-                                               .value_out = place, .capacity = sizeof(place));
+    const int pathed = (frame != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = frame,
+                                                          .name = "path", .value_out = path, .capacity = sizeof(path));
+    const int placed = (frame != JSON_NONE) && EMBED_CALL(commands_member, CommandsCtx, .json = &json, .node = frame,
+                                                          .name = "ip", .value_out = place, .capacity = sizeof(place));
     (void)EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = &json,
                      .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                         .object = frame, .name = "line"),
@@ -413,22 +408,22 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     if (python)
     {
         // a frame's line counts from 1, and the bytecode's from 0
-        answered = g_debug_pane.requests->bytecode(
-            &(DebugRootOutCfg){.root = args->root,
-                                  .out = &out,
-                                  .err_msg = &err_msg,
-                                  .path = path,
-                                  .line = (line > 0LL) ? (unsigned int)(line - 1LL) : 0u});
+        answered =
+            g_debug_pane.requests->bytecode(&(DebugRootOutCfg){.root = args->root,
+                                                               .out = &out,
+                                                               .err_msg = &err_msg,
+                                                               .path = path,
+                                                               .line = (line > 0LL) ? (unsigned int)(line - 1LL) : 0u});
     }
     else if (placed)
     {
-        answered = g_debug_pane.requests->instructions(
-            &(DebugOutErrMsgIdReferenceCfg){.out = &out,
-                                               .err_msg = &err_msg,
-                                               .id = g_debug_pane.session,
-                                               .reference_text = place,
-                                               .offset = -COMMANDS_INSTRUCTIONS_BEFORE,
-                                               .count_i64 = COMMANDS_INSTRUCTIONS});
+        answered =
+            g_debug_pane.requests->instructions(&(DebugOutErrMsgIdReferenceCfg){.out = &out,
+                                                                                .err_msg = &err_msg,
+                                                                                .id = g_debug_pane.session,
+                                                                                .reference_text = place,
+                                                                                .offset = -COMMANDS_INSTRUCTIONS_BEFORE,
+                                                                                .count_i64 = COMMANDS_INSTRUCTIONS});
     }
     const int written = answered && mmgr_line_ok(&out) &&
                         EMBED_CALL(commands_code_written, CommandsCtx, .text = scratch, .length = out.at);
@@ -521,9 +516,8 @@ EMBED_INLINE void commands_exceptions_written(const CommandsCtx *args)
 EMBED_INLINE int commands_exception(const CommandsCtx *args)
 {
     unsigned int at = 0u;
-    while (
-        (at < s_commands.exceptions) &&
-        !cellul.eq(&(CatenaFinitaCfg){.src = s_commands.exception[at], .other = args->name, .cap = NAME_MAX_LEN}))
+    while ((at < s_commands.exceptions) &&
+           !cellul.eq(&(CatenaFinitaCfg){.src = s_commands.exception[at], .other = args->name, .cap = NAME_MAX_LEN}))
     {
         at += 1u;
     }
@@ -535,8 +529,7 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
             return EMBED_CALL(commands_refused, CommandsCtx,
                               .text = command_line_message("debug-pane-commands.set-exceptions-full"));
         }
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = s_commands.exception[at], .src = args->name, .cap = NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_commands.exception[at], .src = args->name, .cap = NAME_MAX_LEN});
         s_commands.exceptions = at + 1u;
     }
     else if (!args->on && (at < s_commands.exceptions))
@@ -549,11 +542,11 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
     char text[DEBUG_ROW_TEXT];
     VerbaLinea said = {text, sizeof(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = (args->on) ? "debug-pane-commands.session-stops"
-                                                      : "debug-pane-commands.session-does-not-stop",
-                                     .out = &said,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){args->name},
-                                     .count = 1u});
+                                                            : "debug-pane-commands.session-does-not-stop",
+                                           .out = &said,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){args->name},
+                                           .count = 1u});
     (void)mmgr_line_finish(&said);
     if (!g_debug_pane.has_session)
     {
@@ -634,10 +627,10 @@ EMBED_INLINE int commands_stepping(const CommandsCtx *args)
         }
         (void)mmgr_line_finish(&skips_line);
         command_line_message_put(&(MessageCfg){.id = "debug-pane-commands.step-skips",
-                                         .out = &said,
-                                         .names = (const char *const[]){"patterns"},
-                                         .values = (const char *const[]){skips},
-                                         .count = 1u});
+                                               .out = &said,
+                                               .names = (const char *const[]){"patterns"},
+                                               .values = (const char *const[]){skips},
+                                               .count = 1u});
     }
     mmgr_line_put(&said, command_line_message("debug-pane-commands.next-start"));
     (void)mmgr_line_finish(&said);
@@ -692,14 +685,14 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
         return EMBED_CALL(commands_refused, CommandsCtx,
                           .text = command_line_message("debug-pane-commands.no-value-name-retained"));
     }
-    const int same = cellul.eq(
-        &(CatenaFinitaCfg){.src = value, .other = s_commands.retained[kept].value, .cap = DEBUG_ROW_TEXT});
-    command_line_message_put(&(MessageCfg){.id = same ? "debug-pane-commands.value-same-as-retained"
-                                                : "debug-pane-commands.value-and-retained",
-                                     .out = &said,
-                                     .names = (const char *const[]){"name", "value", "retained"},
-                                     .values = (const char *const[]){words[0], value, s_commands.retained[kept].value},
-                                     .count = 3u});
+    const int same =
+        cellul.eq(&(CatenaFinitaCfg){.src = value, .other = s_commands.retained[kept].value, .cap = DEBUG_ROW_TEXT});
+    command_line_message_put(&(MessageCfg){
+        .id = same ? "debug-pane-commands.value-same-as-retained" : "debug-pane-commands.value-and-retained",
+        .out = &said,
+        .names = (const char *const[]){"name", "value", "retained"},
+        .values = (const char *const[]){words[0], value, s_commands.retained[kept].value},
+        .count = 3u});
     (void)mmgr_line_finish(&said);
     EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_RESULT);
     return 1;
@@ -709,8 +702,7 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
 EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
 {
     long long holder = 0LL;
-    if (EMBED_CALL(commands_variable, CommandsCtx, .name = args->name, .reference_out = &holder) ==
-        DEBUG_PANE_NO_ENTRY)
+    if (EMBED_CALL(commands_variable, CommandsCtx, .name = args->name, .reference_out = &holder) == DEBUG_PANE_NO_ENTRY)
     {
         return EMBED_CALL(commands_refused, CommandsCtx,
                           .text = command_line_message("debug-pane-commands.no-variable-name-shows"));
@@ -720,11 +712,11 @@ EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!g_debug_pane.requests->watch_data(&(DebugOutCfg){.out = &out,
-                                                                 .err_msg = &err_msg,
-                                                                 .id = g_debug_pane.session,
-                                                                 .reference = holder,
-                                                                 .name = args->name,
-                                                                 .has_reference = 1}))
+                                                          .err_msg = &err_msg,
+                                                          .id = g_debug_pane.session,
+                                                          .reference = holder,
+                                                          .name = args->name,
+                                                          .has_reference = 1}))
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
                           .text = command_line_message("debug-pane-commands.adapter-cannot-watch"));
@@ -732,10 +724,10 @@ EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
     char text[DEBUG_ROW_TEXT];
     VerbaLinea said = {text, sizeof(text), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "debug-pane-commands.program-stops-where-changes",
-                                     .out = &said,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){args->name},
-                                     .count = 1u});
+                                           .out = &said,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){args->name},
+                                           .count = 1u});
     (void)mmgr_line_finish(&said);
     EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_CONSOLE);
     return 1;
@@ -756,14 +748,13 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int answered =
-        g_debug_pane.requests->history(&(DebugOutErrMsgIdCfg){.out = &out,
-                                                                     .err_msg = &err_msg,
-                                                                     .id = g_debug_pane.session,
-                                                                     .named = debug_pane_path_written,
-                                                                     .context = args->root,
-                                                                     .frame = chosen.reference,
-                                                                     .name = args->name});
+    const int answered = g_debug_pane.requests->history(&(DebugOutErrMsgIdCfg){.out = &out,
+                                                                               .err_msg = &err_msg,
+                                                                               .id = g_debug_pane.session,
+                                                                               .named = debug_pane_path_written,
+                                                                               .context = args->root,
+                                                                               .frame = chosen.reference,
+                                                                               .name = args->name});
     Json json = {0};
     const unsigned int root =
         (answered && mmgr_line_ok(&out))
@@ -771,11 +762,11 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
             : JSON_NONE;
     unsigned int at = 0u;
     for (; (root != JSON_NONE) && (EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                  .json_read = &json, .array = root, .index = at) != JSON_NONE);
+                                              .json_read = &json, .array = root, .index = at) != JSON_NONE);
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = &json, .array = root, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                            .array = root, .index = at);
         long long step = 0LL;
         long long line = 0LL;
         (void)EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = &json,
@@ -912,11 +903,11 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         // the count is a count of bytes over 0
         if (!g_debug_pane.requests->watch_data(&(DebugOutCfg){.out = &out,
-                                                                     .err_msg = &err_msg,
-                                                                     .id = g_debug_pane.session,
-                                                                     .name = first,
-                                                                     .has_bytes = 1,
-                                                                     .bytes = (unsigned long long)bytes}))
+                                                              .err_msg = &err_msg,
+                                                              .id = g_debug_pane.session,
+                                                              .name = first,
+                                                              .has_bytes = 1,
+                                                              .bytes = (unsigned long long)bytes}))
         {
             return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
                               .text = command_line_message("debug-pane-commands.adapter-cannot-watch"));

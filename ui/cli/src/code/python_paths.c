@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // python_paths.c: a Python script read line by line for what it puts on `sys.path`
 // name in the tree counted, the max used first
-#include "../editor/files_internal.h"
 #include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
 #include "purpose_lines.h"
 #include "python_paths_internal.h"
 
@@ -126,8 +126,7 @@ EMBED_INLINE void cli_logical_lines(const PythonPathsCtx *args)
         CliSpan raw = {text + at, end - at};
         raw.length -= bounds.stop - bounds.cut;
         at = end + 1ULL;
-        const CliSpan code = {raw.at,
-                              EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = raw, .text = " #")};
+        const CliSpan code = {raw.at, EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = raw, .text = " #")};
         const CliSpan trimmed_line =
             EMBED_CALL(cli_trimmed_get, PythonPathsCtx, .py = args->py, .span = code, .character = '\\');
         if ((args->py->lines.used + trimmed_line.length + 1ULL) > args->py->lines.text_max)
@@ -306,8 +305,7 @@ EMBED_INLINE void cli_calls_read(const PythonPathsCtx *args)
         {
             continue;
         }
-        const unsigned long long skip =
-            at + cellul.len(&(CatenaFinitaCfg){.src = s_leads[lead], .cap = POOL_BYTES});
+        const unsigned long long skip = at + cellul.len(&(CatenaFinitaCfg){.src = s_leads[lead], .cap = POOL_BYTES});
         const CliSpan inner = {args->code.at + skip, args->code.length - skip};
         const unsigned long long end =
             EMBED_CALL(cli_found_last, PythonPathsCtx, .py = args->py, .span = inner, .text = ")");
@@ -371,10 +369,9 @@ EMBED_INLINE void cli_set_read(const PythonPathsCtx *args)
         return;
     }
     const CliSpan whole = {args->code.at, equals};
-    const CliSpan target =
-        EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
-                   .span = (CliSpan){
-                       whole.at, EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = whole, .text = ":")});
+    const CliSpan target = EMBED_CALL(
+        cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
+        .span = (CliSpan){whole.at, EMBED_CALL(on_find, PythonPathsCtx, .py = args->py, .span = whole, .text = ":")});
     const CliSpan value = {args->code.at + equals + 1u, args->code.length - equals - 1ULL};
     if (EMBED_CALL(cli_starts, PythonPathsCtx, .py = args->py, .span = value, .text = "=") || (target.length == 0ULL) ||
         !EMBED_CALL(cli_wordy_all, PythonPathsCtx, .py = args->py, .span = target))

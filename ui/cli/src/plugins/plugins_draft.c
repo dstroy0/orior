@@ -3,10 +3,10 @@
 // plugins_draft.c: the plugin a few answers request: made from nothing, or from a plugin to start from with what the
 // answers name changed
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "../../../../includes/plugins/plugins.h"
 
 // the max bytes of a pattern that the draft makes. The next two are the nodes and bytes of the texts a draft
 // makes, apart from the copies of its answers and its start plugin. A new plugin and grammar are among those texts
@@ -46,11 +46,10 @@ EMBED_INLINE unsigned long long machine_answer(const PluginsDraftCtx *args)
     const Json *json = args->json_read;
     const char *name = args->name;
     unsigned long long length = 0ULL;
-    const char *const text =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = args->spec, .name = name),
-                   .length_pointer = &length);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = json, .object = args->spec, .name = name),
+                                        .length_pointer = &length);
     const char *from = (text != NULL) ? text : "";
     const char *to = from + length;
     from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
@@ -75,8 +74,8 @@ EMBED_INLINE unsigned int cli_words(const PluginsDraftCtx *args)
          item != JSON_NONE; item = json->node[item].next)
     {
         unsigned long long length = 0ULL;
-        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = item, .length_pointer = &length);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = item, .length_pointer = &length);
         const char *from = (text != NULL) ? text : "";
         const char *to = from + length;
         from += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
@@ -98,8 +97,8 @@ EMBED_INLINE unsigned int cli_words(const PluginsDraftCtx *args)
         if (!seen)
         {
             EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = words,
-                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init,
-                                           JsonTreeTextLengthTypeCfg, .json = json, .text = from, .length = size));
+                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                           .json = json, .text = from, .length = size));
         }
     }
     return words;
@@ -109,8 +108,8 @@ EMBED_INLINE unsigned int cli_words(const PluginsDraftCtx *args)
 EMBED_INLINE void cli_on_escape(const PluginsDraftCtx *args)
 {
     const char *text = args->text;
-    EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = args->line, .text = text,
-               .set = "\\^$.|?*+()[]{}/", .mark = '\\');
+    EMBED_CALL(text_size_set.append_mark, TextSizeSetCfg, .out = args->line, .text = text, .set = "\\^$.|?*+()[]{}/",
+               .mark = '\\');
 }
 
 // a string node of the line's text, the line let go
@@ -143,8 +142,7 @@ EMBED_INLINE unsigned int cli_array(const PluginsDraftCtx *args)
     }
     if (args->extra != JSON_NONE)
     {
-        EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = array,
-                   .value = args->extra);
+        EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = array, .value = args->extra);
     }
     return array;
 }
@@ -155,8 +153,7 @@ EMBED_INLINE unsigned int cli_rule(const PluginsDraftCtx *args)
     Json *json = args->json;
     const unsigned int rule =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
-    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = rule,
-               .value = args->pattern);
+    EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = rule, .value = args->pattern);
     EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = rule,
                .value = EMBED_CALL(cli_text_init, PluginsDraftCtx, .json = json, .text = args->token));
     if (args->next != NULL)
@@ -194,8 +191,7 @@ EMBED_INLINE unsigned int cli_grammar_get(const PluginsDraftCtx *args)
                        .value = EMBED_CALL(cli_text_init, PluginsDraftCtx, .json = json, .text = s_lists[at][2]));
         }
     }
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = cases,
-               .name = "@default",
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = cases, .name = "@default",
                .value = EMBED_CALL(cli_text_init, PluginsDraftCtx, .json = json, .text = "identifier"));
     const unsigned int root =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
@@ -207,8 +203,8 @@ EMBED_INLINE unsigned int cli_grammar_get(const PluginsDraftCtx *args)
     EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = root, .value = include);
     const unsigned int picked =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = picked,
-               .name = "cases", .value = cases);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = picked, .name = "cases",
+               .value = cases);
     const unsigned int named =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
     EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = json, .array = named,
@@ -225,8 +221,8 @@ EMBED_INLINE unsigned int cli_grammar_get(const PluginsDraftCtx *args)
     unsigned int index = 0u;
     for (unsigned int quote = json->node[args->quotes].first; quote != JSON_NONE; quote = json->node[quote].next)
     {
-        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = quote, .length_pointer = NULL);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = quote, .length_pointer = NULL);
         VerbaLinea named_state = {state, sizeof(state), 0ULL};
         mmgr_line_put(&named_state, "string");
         mmgr_line_decimal(&named_state, index, 1u);
@@ -292,16 +288,14 @@ EMBED_INLINE unsigned int cli_grammar_get(const PluginsDraftCtx *args)
                                    .token = "", .next = NULL));
     const unsigned int block = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                           .object = args->spec, .name = "blockComment");
-    const char *const open =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                                      .array = block, .index = 0u),
-                   .length_pointer = NULL);
-    const char *const close =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                   .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
-                                      .array = block, .index = 1u),
-                   .length_pointer = NULL);
+    const char *const open = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                           .json_read = json, .array = block, .index = 0u),
+                                        .length_pointer = NULL);
+    const char *const close = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                         .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                            .json_read = json, .array = block, .index = 1u),
+                                         .length_pointer = NULL);
     if (EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = block,
                    .type = CFG_JSON_ARRAY) &&
         (json->node[block].count == 2u) && (open != NULL) && (close != NULL))
@@ -349,8 +343,8 @@ EMBED_INLINE unsigned int cli_grammar_get(const PluginsDraftCtx *args)
     }
     const unsigned int ordered =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT);
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = ordered,
-               .name = "root", .value = root);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = ordered, .name = "root",
+               .value = root);
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = ordered,
                .name = "whitespace", .value = whitespace);
     for (unsigned int each = json->node[tokenizer].first; each != JSON_NONE;)
@@ -385,8 +379,7 @@ EMBED_INLINE unsigned int cli_comments_get(const PluginsDraftCtx *args)
         (json->node[block].count == 2u))
     {
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = comments,
-                   .name = "block",
-                   .value = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = block));
+                   .name = "block", .value = EMBED_CALL(json_tree.json_copy, JsonTreeCfg, .json = json, .node = block));
     }
     return comments;
 }
@@ -406,11 +399,10 @@ static void cli_template_each(const EachPluginCfg *args)
     CliTemplate *const template_of = (CliTemplate *)args->context;
     template_of->seen = 1;
     // the copy comes from the tree the plugins module keeps for the plugin, and the call does not read the text again
-    template_of->found =
-        ((args->plugin->json != NULL) && (args->plugin->root != JSON_NONE))
-            ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .node = args->plugin->root,
-                         .to = template_of->json, .from = args->plugin->json)
-            : JSON_NONE;
+    template_of->found = ((args->plugin->json != NULL) && (args->plugin->root != JSON_NONE))
+                             ? EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .node = args->plugin->root,
+                                          .to = template_of->json, .from = args->plugin->json)
+                             : JSON_NONE;
 }
 
 // The work state the plugin of `id` takes, the last found of that id: its tokens and its bytes
@@ -436,8 +428,8 @@ unsigned int plugins_draft_tree(const PluginsErrMsgJsonSpecCfg *args)
 {
     unsigned int nodes = 0u;
     unsigned long long text = 0ULL;
-    EMBED_CALL(json_tree_node_nodes.json_extent, JsonTreeNodeNodesCfg, .json_read = args->json,
-               .node = args->spec, .nodes_pointer = &nodes, .text_u64s = &text);
+    EMBED_CALL(json_tree_node_nodes.json_extent, JsonTreeNodeNodesCfg, .json_read = args->json, .node = args->spec,
+               .nodes_pointer = &nodes, .text_u64s = &text);
     char from[NAME_MAX_LEN];
     CliTemplateCapacity work_state = {from, 0u, 0ULL};
     if (EMBED_CALL(machine_answer, PluginsDraftCtx, .json_read = args->json, .spec = args->spec, .name = "from",
@@ -466,8 +458,8 @@ EMBED_INLINE unsigned int cli_extensions_read(const PluginsDraftCtx *args)
     Json *const json = args->json;
     const unsigned int extensions =
         EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY);
-    const unsigned int extensions_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                    .json_read = json, .object = args->spec, .name = "extensions");
+    const unsigned int extensions_node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                    .object = args->spec, .name = "extensions");
     for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
                                         .node = extensions_node, .type = CFG_JSON_ARRAY)
                                  ? json->node[extensions_node].first
@@ -475,8 +467,8 @@ EMBED_INLINE unsigned int cli_extensions_read(const PluginsDraftCtx *args)
          item != JSON_NONE; item = json->node[item].next)
     {
         unsigned long long size = 0ULL;
-        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = item, .length_pointer = &size);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = item, .length_pointer = &size);
         const char *at = (text != NULL) ? text : "";
         const char *end = at + size;
         at += EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = at, .at = 0ULL,
@@ -524,12 +516,10 @@ EMBED_INLINE void cli_draft_new(const PluginsDraftCtx *args)
                                    .quotes = args->quotes));
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = args->plugin,
                .name = "hovers",
-               .value =
-                   EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT));
+               .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_OBJECT));
     EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = args->plugin,
                .name = "snippets",
-               .value =
-                   EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY));
+               .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = json, .type = CFG_JSON_ARRAY));
 }
 
 // each member of the plugin started from, at `template_node`, set on `plugin` where `plugin` has none of its name
@@ -541,11 +531,11 @@ EMBED_INLINE void cli_members_merged(const PluginsDraftCtx *args)
     {
         const unsigned int next = json->node[member].next;
         const char *const key = json->text + json->node[member].key;
-        if (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                       .object = args->plugin, .name = key) == JSON_NONE)
+        if (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = args->plugin,
+                       .name = key) == JSON_NONE)
         {
-            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json,
-                       .object = args->plugin, .name = key, .value = member);
+            EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = args->plugin,
+                       .name = key, .value = member);
         }
         member = next;
     }
@@ -574,9 +564,8 @@ EMBED_INLINE void cli_grammar_lists(const PluginsDraftCtx *args)
         {
             continue;
         }
-        const int words =
-            (at == 0u) && (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                      .object = grammar, .name = "words") != JSON_NONE);
+        const int words = (at == 0u) && (EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                    .object = grammar, .name = "words") != JSON_NONE);
         EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = json, .object = grammar,
                    .name = words ? "words" : s_lists[at], .value = list);
     }
@@ -589,26 +578,26 @@ EMBED_INLINE int cli_draft_from_template(const PluginsDraftCtx *args)
 {
     Json *const json = args->json;
     CliTemplate template_of = {args->from, json, JSON_NONE, 0};
-    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->from,
-                     .each = cli_template_each, .context = &template_of);
+    (void)EMBED_CALL(plugins_settings_of_table.of, PluginsSettingsOfCfg, .id = args->from, .each = cli_template_each,
+                     .context = &template_of);
     if (!template_of.seen || (template_of.found == JSON_NONE))
     {
         command_line_message_put(&(MessageCfg){.id = template_of.seen ? "plugins-draft.plugin-has-no-settings"
-                                                                : "plugins-draft.template-plugin-not-found",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"plugin"},
-                                         .values = (const char *const[]){args->from},
-                                         .count = 1u});
+                                                                      : "plugins-draft.template-plugin-not-found",
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"plugin"},
+                                               .values = (const char *const[]){args->from},
+                                               .count = 1u});
         return 0;
     }
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                    .node = template_of.found, .type = CFG_JSON_OBJECT))
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = template_of.found,
+                    .type = CFG_JSON_OBJECT))
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-draft.plugin-not-object",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"from"},
-                                         .values = (const char *const[]){args->from},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"from"},
+                                               .values = (const char *const[]){args->from},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_members_merged, PluginsDraftCtx, .json = json, .plugin = args->plugin,
@@ -647,13 +636,13 @@ unsigned int plugins_draft(const PluginsErrMsgJsonSpecTypeCfg *args)
                .out = supplied, .capacity = sizeof(supplied));
     const char *const raw_name =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json_out,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                      .json_read = args->json_out, .object = args->spec, .name = "name"),
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
+                                      .object = args->spec, .name = "name"),
                    .length_pointer = NULL);
     const char *const raw_id =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = args->json_out,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                      .json_read = args->json_out, .object = args->spec, .name = "id"),
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json_out,
+                                      .object = args->spec, .name = "id"),
                    .length_pointer = NULL);
     const char *const named_text = (raw_name != NULL) ? raw_name : "";
     const char *const id_text = (raw_id != NULL) ? raw_id : "";

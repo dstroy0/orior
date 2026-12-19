@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_jupyter.c: a Jupyter kernel on Windows. Its data is under APPDATA and PROGRAMDATA, and an environment's
 // python is at the environment's top. An event the kernel inherits interrupts it, and its own children end before it
-#include "../../messages/messages.h"
-#include "../../system_calls/system_calls.h"
-#include "../../system_calls/query_calls.h"
 #include "../../jupyter/jupyter_calls.h"
+#include "../../messages/messages.h"
+#include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
 
 #if defined(_WIN32)
 
@@ -17,8 +17,8 @@ unsigned int jupyter_reader_folders(const JupyterSystemCtx *args)
     {
         return args->count;
     }
-    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
-                      .count = args->count, .folder = home, .name = "jupyter");
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders, .count = args->count,
+                      .folder = home, .name = "jupyter");
 }
 
 unsigned int jupyter_shared_folders(const JupyterSystemCtx *args)
@@ -29,8 +29,8 @@ unsigned int jupyter_shared_folders(const JupyterSystemCtx *args)
     {
         return args->count;
     }
-    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
-                      .count = args->count, .folder = shared, .name = "jupyter");
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders, .count = args->count,
+                      .folder = shared, .name = "jupyter");
 }
 
 void jupyter_status(const JupyterSystemCtx *args)
@@ -40,10 +40,10 @@ void jupyter_status(const JupyterSystemCtx *args)
     mmgr_line_decimal_signed(&code_line, args->code);
     const char *const shown = (mmgr_line_finish(&code_line) != 0ULL) ? code : "";
     command_line_message_put(&(MessageCfg){.id = "jupyter.exit-code",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"code"},
-                                     .values = &shown,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"code"},
+                                           .values = &shown,
+                                           .count = 1u});
 }
 
 const char *jupyter_env_python(void)

@@ -168,8 +168,8 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     if ((scope == CLI_XML_NONE) ||
         !EMBED_CALL(cli_maven_xml_out_internal.xml_text, CliMavenXmlOutCtx, .xml = xml, .of = scope, .out = &value) ||
         !mmgr_line_ok(&value) ||
-        EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = value_text, .length_value = value.at,
-                   .required = "${", .size = 2u, .at_pointer = &found))
+        EMBED_CALL(text_size_at.find, TextSizeAtCfg, .text = value_text, .length_value = value.at, .required = "${",
+                   .size = 2u, .at_pointer = &found))
     {
         return;
     }
@@ -184,11 +184,11 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
     const CliXmlElement *const element = &xml->element[scope];
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     command_line_message_put(&(MessageCfg){.id = "maven-dependencies.scope-invalid",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"value"},
-                                     .values = (const char *const[]){value_text},
-                                     .sizes = (const unsigned long long[]){value.at},
-                                     .count = 1u});
+                                           .out = &msg,
+                                           .names = (const char *const[]){"value"},
+                                           .values = (const char *const[]){value_text},
+                                           .sizes = (const unsigned long long[]){value.at},
+                                           .count = 1u});
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         mmgr_line_put(&msg, (at > 0u) ? ", `" : "`");
@@ -213,11 +213,11 @@ EMBED_INLINE void dependencies_scope(const MavenDependenciesCtx *args)
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
         command_line_message_put(
             &(MessageCfg){.id = "gradle-check.change-2",
-                             .out = &title,
-                             .names = (const char *const[]){"adjacent"},
-                             .values = (const char *const[]){adjacent.adjacent[at]},
-                             .sizes = (const unsigned long long[]){(unsigned long long)(adjacent.adjacent_size[at])},
-                             .count = 1u});
+                          .out = &title,
+                          .names = (const char *const[]){"adjacent"},
+                          .values = (const char *const[]){adjacent.adjacent[at]},
+                          .sizes = (const unsigned long long[]){(unsigned long long)(adjacent.adjacent_size[at])},
+                          .count = 1u});
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found, .finding = finding,
                    .title = &title, .lines = args->check->lines, .from = element->inner_from, .to = element->inner_to,
                    .text = adjacent.adjacent[at], .size = adjacent.adjacent_size[at]);
@@ -304,11 +304,11 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
             command_line_message_put(&(MessageCfg){.id = "maven-dependencies.no-version-no-dependencymanagement",
-                                             .out = &msg,
-                                             .names = (const char *const[]){"key"},
-                                             .values = (const char *const[]){key_text},
-                                             .sizes = (const unsigned long long[]){(unsigned long long)(key.at)},
-                                             .count = 1u});
+                                                   .out = &msg,
+                                                   .names = (const char *const[]){"key"},
+                                                   .values = (const char *const[]){key_text},
+                                                   .sizes = (const unsigned long long[]){(unsigned long long)(key.at)},
+                                                   .count = 1u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = element->from, .to = element->to,
                              .severity = CLI_BUILD_WARNING, .code = "pom-version");
@@ -329,11 +329,11 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
     mmgr_line_put_n(&coordinates, version_text, version.at);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
     command_line_message_put(&(MessageCfg){.id = "maven-dependencies.snapshot-whose-newest-build",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"coordinates"},
-                                     .values = (const char *const[]){coordinates_text},
-                                     .sizes = (const unsigned long long[]){(unsigned long long)(coordinates.at)},
-                                     .count = 1u});
+                                           .out = &msg,
+                                           .names = (const char *const[]){"coordinates"},
+                                           .values = (const char *const[]){coordinates_text},
+                                           .sizes = (const unsigned long long[]){(unsigned long long)(coordinates.at)},
+                                           .count = 1u});
     const unsigned int finding = EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found,
                                             .message = &msg, .lines = check->lines, .from = at->inner_from,
                                             .to = at->inner_to, .severity = CLI_BUILD_NOTE, .code = "snapshot");

@@ -34,15 +34,14 @@ static void remote_cell_released(const CarcerMovableEntry *cell)
 // the name `key` put in the store `keyed`, with the `size` bytes of `bytes` as its text: 1, or 0 where it does not fit
 static int remote_keyed_put(Keyed *keyed, const char *key, const unsigned char *bytes, unsigned long long size)
 {
-    return EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = keyed, .key = key,
-                      .adjacent_value = "", .text = (const char *)bytes, .size_value = size);
+    return EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = keyed, .key = key, .adjacent_value = "",
+                      .text = (const char *)bytes, .size_value = size);
 }
 
 // 1 where the store `keyed` holds the name `key`
 static int remote_holds(const Keyed *keyed, const char *key)
 {
-    return EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = keyed, .key = key) !=
-           KEYED_NONE;
+    return EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = keyed, .key = key) != KEYED_NONE;
 }
 
 void remote_payloads_begun(CliRemoteLink *link)
@@ -218,8 +217,8 @@ void remote_piece_taken(CliRemoteLink *link, const unsigned char *body, unsigned
     if ((at == 0ULL) && (whole <= CLI_REMOTE_PAYLOAD_MAX) && (packed <= zstd_encode_bound(whole)))
     {
         remote_cell_released(in->cell);
-        *in = (CliRemoteIncoming){
-            g_platform_guard->movable_buf_alloc(packed, g_remote_owner), packed, 0ULL, whole, {0}};
+        *in =
+            (CliRemoteIncoming){g_platform_guard->movable_buf_alloc(packed, g_remote_owner), packed, 0ULL, whole, {0}};
         memor.cpy(&(MemoriaCfg){.dst = in->name, .src = body, .bytes = CLI_REMOTE_NAME});
     }
     if ((in->cell == NULL) || (at != in->got) || ((at + piece) > in->packed))

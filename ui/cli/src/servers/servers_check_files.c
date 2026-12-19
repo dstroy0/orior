@@ -4,10 +4,10 @@
 // goes in the queue for it, at max SERVERS_LARGEST bytes of a file. The call starts its server where it is not
 // running. It tells a server that checks its projects as a whole to check them once, unless the tree's own code stays
 // off. A check of the projects as a whole builds them and runs the tree's own code
-#include "../../../../includes/pool/pool.h"
-#include "../machine/trust.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers_internal.h"
+#include "../machine/trust.h"
 
 // the max files of one batch queued, and the max languages it is of
 #define CLI_SERVERS_BATCH (1u << 16u)
@@ -48,8 +48,7 @@ EMBED_INLINE unsigned int check_files_language(const ServersCheckFilesCtx *args)
     const ServersSink *sink = args->sink;
     for (unsigned int at = 0u; at < args->batch->languages; at += 1u)
     {
-        if (cellul.eq(
-                &(CatenaFinitaCfg){.src = args->batch->language[at].id, .other = args->id, .cap = POOL_BYTES}))
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->batch->language[at].id, .other = args->id, .cap = POOL_BYTES}))
         {
             return at;
         }
@@ -65,11 +64,11 @@ EMBED_INLINE unsigned int check_files_language(const ServersCheckFilesCtx *args)
     one->reported = 0;
     char quiet[1024];
     VerbaLinea err_msg = {quiet, sizeof(quiet), 0ULL};
-    one->server = EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = args->id,
-                             .spec = &one->spec)
-                      ? EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = root,
-                                   .language = args->id, .sink = sink, .spec = &one->spec, .err_msg = &err_msg)
-                      : NULL;
+    one->server =
+        EMBED_CALL(servers_language_internal.spec_for, ServersLanguageCtx, .language = args->id, .spec = &one->spec)
+            ? EMBED_CALL(servers_language_internal.server, ServersLanguageCtx, .root = root, .language = args->id,
+                         .sink = sink, .spec = &one->spec, .err_msg = &err_msg)
+            : NULL;
     one->served = (one->server != NULL);
     args->batch->languages += 1u;
     return args->batch->languages - 1u;
@@ -83,13 +82,12 @@ unsigned int servers_check_files(const ServersServersFilesCtx *args)
     unsigned long long text_bytes = 1ULL;
     for (unsigned int file = 0u; file < args->count; file += 1u)
     {
-        text_bytes +=
-            root_length + cellul.len(&(CatenaFinitaCfg){.src = args->files[file], .cap = POOL_BYTES}) + 2ULL;
+        text_bytes += root_length + cellul.len(&(CatenaFinitaCfg){.src = args->files[file], .cap = POOL_BYTES}) + 2ULL;
     }
     CliServersBatch *const batch = g_platform_guard->temporary_buf_alloc(sizeof(*batch), g_servers_check_owner);
     char *const text = g_platform_guard->temporary_buf_alloc(text_bytes, g_servers_check_owner);
-    const char **const paths = g_platform_guard->temporary_buf_alloc(((unsigned long long)max + 1ULL) * sizeof(*paths),
-                                                                     g_servers_check_owner);
+    const char **const paths =
+        g_platform_guard->temporary_buf_alloc(((unsigned long long)max + 1ULL) * sizeof(*paths), g_servers_check_owner);
     ServersWaiting *const waiting_on = g_platform_guard->temporary_buf_alloc(
         ((unsigned long long)max + 1ULL) * sizeof(*waiting_on), g_servers_check_owner);
     if ((batch == NULL) || (text == NULL) || (paths == NULL) || (waiting_on == NULL))

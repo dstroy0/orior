@@ -93,8 +93,8 @@ static int cli_zmtp_frame_read(const ZmtpCtx *args)
     else
     {
         unsigned char length = 0u;
-        if (!EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket,
-                        .bytes_out = &length, .size = 1ULL))
+        if (!EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = args->socket, .bytes_out = &length,
+                        .size = 1ULL))
         {
             return 0;
         }
@@ -157,10 +157,10 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
         (void)mmgr_line_put_n(&mechanism_line, (const char *)&theirs[12], length);
         (void)mmgr_line_finish(&mechanism_line);
         command_line_message_put(&(MessageCfg){.id = "zmtp.mechanism-unsupported",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"mechanism"},
-                                         .values = (const char *const[]){mechanism},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"mechanism"},
+                                               .values = (const char *const[]){mechanism},
+                                               .count = 1u});
         return 0;
     }
     unsigned char ready[64];
@@ -211,8 +211,8 @@ int zmtp_connect(const ZmtpSocketHostCfg *args)
     {
         const unsigned char subscribe = 1u;
         const ZmtpFrame frame = {&subscribe, 1ULL};
-        return EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = args->socket_out,
-                          .frames = &frame, .count = 1u);
+        return EMBED_CALL(zmtp_frames_count.send, ZmtpFramesCountCfg, .socket = args->socket_out, .frames = &frame,
+                          .count = 1u);
     }
     return 1;
 }

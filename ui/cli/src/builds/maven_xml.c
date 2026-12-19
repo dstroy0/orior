@@ -15,8 +15,8 @@ static const char *const s_skip_close[4] = {"-->", "]]>", "?>", ">"};
 
 int cli_xml_name_character(const CliMavenCtx *args)
 {
-    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = args->character) ||
-           (args->character == '_') || (args->character == ':') || (args->character == '.') || (args->character == '-');
+    return EMBED_CALL(text_table.alphanumeric, TextCfg, .character = args->character) || (args->character == '_') ||
+           (args->character == ':') || (args->character == '.') || (args->character == '-');
 }
 
 typedef struct
@@ -233,8 +233,7 @@ void cli_xml_parse(const CliMavenXmlTextCtx *args)
         }
         if (skip < 4u)
         {
-            const unsigned long long open =
-                cellul.len(&(CatenaFinitaCfg){.src = s_skip_open[skip], .cap = POOL_BYTES});
+            const unsigned long long open = cellul.len(&(CatenaFinitaCfg){.src = s_skip_open[skip], .cap = POOL_BYTES});
             const unsigned long long close =
                 cellul.len(&(CatenaFinitaCfg){.src = s_skip_close[skip], .cap = POOL_BYTES});
             unsigned long long end = 0ULL;
@@ -317,11 +316,11 @@ void cli_xml_error_write(const CliMavenXmlErrorCtx *args)
         const CliXmlElement *const element = &args->xml->element[args->error->element];
         command_line_message_put(
             &(MessageCfg){.id = "maven-xml.not-closed-2",
-                             .out = args->out,
-                             .names = (const char *const[]){"from"},
-                             .values = (const char *const[]){args->xml->text + element->from},
-                             .sizes = (const unsigned long long[]){(unsigned long long)(element->to - element->from)},
-                             .count = 1u});
+                          .out = args->out,
+                          .names = (const char *const[]){"from"},
+                          .values = (const char *const[]){args->xml->text + element->from},
+                          .sizes = (const unsigned long long[]){(unsigned long long)(element->to - element->from)},
+                          .count = 1u});
     }
     else
     {
@@ -382,10 +381,8 @@ int cli_xml_text(const CliMavenXmlOutCtx *args)
                .size = element->inner_to - element->inner_from, .from_u64s = &from, .to_u64s = &to);
     const char *raw = args->xml->text + element->inner_from + from;
     unsigned long long size = to - from;
-    if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = raw, .size = size,
-                   .prefix = "<![CDATA[") &&
-        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = raw + 9u, .size = size - 9u,
-                   .suffix = "]]>"))
+    if (EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = raw, .size = size, .prefix = "<![CDATA[") &&
+        EMBED_CALL(text_size_suffix.ends, TextSizeSuffixCfg, .text = raw + 9u, .size = size - 9u, .suffix = "]]>"))
     {
         raw += 9u;
         size -= 12u;

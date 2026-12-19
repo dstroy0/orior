@@ -160,8 +160,8 @@ static int views_given(unsigned int kind, const char *path, const void *field, u
 static const char *views_path_of(const char *key)
 {
     const size_t head = sizeof(VIEW_KEY_HEAD) - 1u;
-    return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = key, .cap = PATH_MAX_LEN + head,
-                      .other = VIEW_KEY_HEAD, .other_cap = head)
+    return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = key, .cap = PATH_MAX_LEN + head, .other = VIEW_KEY_HEAD,
+                      .other_cap = head)
                ? key + head
                : NULL;
 }
@@ -459,8 +459,7 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
             (void)g_platform_guard->movable_buf_write(
                 &(CarcerMovableCfg){.cell = report, .offset = 0ULL, .src = field, .bytes = field_size});
         }
-        const ServersSink sink =
-            servers_problems_sink(&(ServersProblemsCfg){.root = command_line_root()});
+        const ServersSink sink = servers_problems_sink(&(ServersProblemsCfg){.root = command_line_root()});
         int taken = 0;
         EMBED_CALL(sink.diagnostics, ServerDiagnosticsCfg, .context = sink.context, .path = path, .item = NULL,
                    .count = 0u, .report = report, .taken = &taken);
@@ -554,8 +553,7 @@ void cli_remote_far_queued(CliRemoteLink *link, unsigned int channel, const unsi
     // The report in a movable cell of its own after its head, pushed under the next ticket from the server's thread.
     // The server waits while the place of its ticket holds the ticket of one lap before
     const RemoteViewFarHead head = {link, channel, size};
-    const CarcerMovableEntry *const message =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + size, g_remote_owner);
+    const CarcerMovableEntry *const message = g_platform_guard->movable_buf_alloc(sizeof(head) + size, g_remote_owner);
     if (message == NULL)
     {
         return;
@@ -628,8 +626,7 @@ static void views_far_moved(void)
 static void views_far_reported(const ServerDiagnosticsCfg *args)
 {
     const unsigned long long report_size = (args->report != NULL) ? views_report_size(args->report) : 0ULL;
-    const unsigned long long path_bytes =
-        cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}) + 1ULL;
     const unsigned long long size = 1ULL + path_bytes + report_size;
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(size, g_remote_owner);
     if (bytes == NULL)
@@ -687,8 +684,7 @@ static void views_served(CliRemoteLink *link, const char *root, const char *path
                          int opening)
 {
     char language[NAME_MAX_LEN];
-    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                    .id_out = language))
+    if (!EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path, .id_out = language))
     {
         return;
     }
@@ -771,22 +767,22 @@ static void views_input_applied(const char *key, const unsigned char *field, uns
     }
     // each number goes back to the width of its own field, as the near end sent it
     const ViewInput input = {.type = (unsigned int)numbers[0],
-                                .name = (numbers[1] != 0ULL) ? name : NULL,
-                                .text = (text_bytes != 0ULL) ? (name + name_bytes) : NULL,
-                                .length = text_bytes,
-                                .pointer = (unsigned int)numbers[2],
-                                .row = numbers[3],
-                                .column = numbers[4],
-                                .clicks = (unsigned int)numbers[5],
-                                .shift = (int)(long long)numbers[6],
-                                .top = numbers[7],
-                                .rows = (unsigned int)numbers[8],
-                                .columns = (unsigned int)numbers[9],
-                                .gutter = (int)(long long)numbers[10],
-                                .wheel_rows = (long long)numbers[11],
-                                .from = {numbers[12], numbers[13]},
-                                .to = {numbers[14], numbers[15]},
-                                .alt = (int)(long long)numbers[17]};
+                             .name = (numbers[1] != 0ULL) ? name : NULL,
+                             .text = (text_bytes != 0ULL) ? (name + name_bytes) : NULL,
+                             .length = text_bytes,
+                             .pointer = (unsigned int)numbers[2],
+                             .row = numbers[3],
+                             .column = numbers[4],
+                             .clicks = (unsigned int)numbers[5],
+                             .shift = (int)(long long)numbers[6],
+                             .top = numbers[7],
+                             .rows = (unsigned int)numbers[8],
+                             .columns = (unsigned int)numbers[9],
+                             .gutter = (int)(long long)numbers[10],
+                             .wheel_rows = (long long)numbers[11],
+                             .from = {numbers[12], numbers[13]},
+                             .to = {numbers[14], numbers[15]},
+                             .alt = (int)(long long)numbers[17]};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &input, .err_msg = &err_msg);

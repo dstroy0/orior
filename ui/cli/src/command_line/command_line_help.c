@@ -4,11 +4,11 @@
 // window marked. Its usage goes in a left column, and what it does wraps beside it. Also the keys of every command that
 // has some, by menu. Then the words that can follow a menu: its commands and its jobs or their subjects. Last, the
 // completion script for bash, zsh, fish or PowerShell, which queries impero itself for the words after the first
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/command_line/commands.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 
 // What the call makes the help into: the widest usage that the left column takes, and where the call writes the help
 typedef struct
@@ -151,8 +151,7 @@ EMBED_INLINE void help_row(const CommandLineHelpCtx *args)
     }
     CliHelpLines lines = {alone ? NULL : args->usage, args->made->pad, args->made->out, 0u};
     EMBED_CALL(command_line_text_each_internal.help_wrap, CommandLineTextEachCtx, .text = args->desc,
-               .width = HELP_WIDTH - args->made->pad - 4ULL, .indent = 0ULL, .each = help_adjacent,
-               .context = &lines);
+               .width = HELP_WIDTH - args->made->pad - 4ULL, .indent = 0ULL, .each = help_adjacent, .context = &lines);
 }
 
 // What one call of help_rows works in, a cell of the temporary tier that the call takes and gives back
@@ -197,8 +196,8 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
             EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = usage_text, .desc = desc_buf);
         }
         items_release(&(MenusCfg){.items = rows});
-        const unsigned int groups = EMBED_CALL(commands_menu_groups.menu_groups, CommandsMenuGroupsCfg,
-                                               .menu = menu, .groups = cell->groups, .capacity = CLI_HELP_GROUPS);
+        const unsigned int groups = EMBED_CALL(commands_menu_groups.menu_groups, CommandsMenuGroupsCfg, .menu = menu,
+                                               .groups = cell->groups, .capacity = CLI_HELP_GROUPS);
         if (groups > 0u)
         {
             char split[LABEL_MAX_LEN];
@@ -224,10 +223,10 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
             (void)mmgr_line_finish(&named_line);
             VerbaLinea desc = {desc_buf, sizeof(desc_buf), 0ULL};
             command_line_message_put(&(MessageCfg){.id = "command-line-help.group-jobs",
-                                             .out = &desc,
-                                             .names = (const char *const[]){"groups"},
-                                             .values = (const char *const[]){named},
-                                             .count = 1u});
+                                                   .out = &desc,
+                                                   .names = (const char *const[]){"groups"},
+                                                   .values = (const char *const[]){named},
+                                                   .count = 1u});
             (void)mmgr_line_finish(&desc);
             EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = usage_text, .desc = desc_buf);
         }
@@ -338,17 +337,15 @@ static void cli_next_words_with(const CommandLineNamedCtx *args, CliNextWordsCel
 {
     const char *named = args->named;
     unsigned int menu = 0u;
-    if (!EMBED_CALL(commands_word.menu_by_name, CommandsWordCfg, .word_text = args->menu_word,
-                    .menu_pointer = &menu))
+    if (!EMBED_CALL(commands_word.menu_by_name, CommandsWordCfg, .word_text = args->menu_word, .menu_pointer = &menu))
     {
         return;
     }
     const unsigned int total = menu_items_count(&(MenusCfg){.menu = menu});
     CommandLineItem *const rows = command_line_items_alloc(&(MenusCfg){.count = total});
-    const unsigned int items = (rows != NULL)
-                                   ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
-                                                .menu = menu, .items = rows, .capacity = total)
-                                   : 0u;
+    const unsigned int items = (rows != NULL) ? EMBED_CALL(commands_menu_capacity.menu_items, CommandsMenuCapacityCfg,
+                                                           .menu = menu, .items = rows, .capacity = total)
+                                              : 0u;
     for (unsigned int at = 0u; at < items; at += 1u)
     {
         EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = rows[at].command);
@@ -367,9 +364,8 @@ static void cli_next_words_with(const CommandLineNamedCtx *args, CliNextWordsCel
     }
     const Catalog *const catalog =
         EMBED_CALL(command_line_word_internal.catalog, CommandLineWordCtx, .root = root_text);
-    const unsigned int count =
-        EMBED_CALL(command_line_catalog_menu_internal.menu_jobs, CommandLineCatalogMenuCtx, .catalog = catalog,
-                   .menu = menu, .list_entries = cell->list_result);
+    const unsigned int count = EMBED_CALL(command_line_catalog_menu_internal.menu_jobs, CommandLineCatalogMenuCtx,
+                                          .catalog = catalog, .menu = menu, .list_entries = cell->list_result);
     char split[LABEL_MAX_LEN];
     EMBED_CALL(commands_menu_split.menu_split, CommandsMenuSplitCfg, .menu = menu, .split = split);
     char subject[NAME_MAX_LEN];
@@ -484,9 +480,9 @@ int command_line_completions(const CommandLineOutErrMsgShellCtx *args)
         return 1;
     }
     command_line_message_put(&(MessageCfg){.id = "command-line-help.impero-no-completions-bash",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"shell"},
-                                     .values = (const char *const[]){args->shell},
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"shell"},
+                                           .values = (const char *const[]){args->shell},
+                                           .count = 1u});
     return 0;
 }

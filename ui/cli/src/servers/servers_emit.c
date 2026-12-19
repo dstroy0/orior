@@ -4,13 +4,13 @@
 // tool gives a file, and what each Python class's family sets. Also a file's diagnostics passed on whole. First come
 // its server's, less its reports of an attribute that a class's family sets and of a name that a build tool gives it.
 // Then come each checker's, the checkers in the order of their ids
-#include "../builds/builds.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/pool/pool.h"
-#include "embed_types.h"
 #include "../../../../includes/servers/servers_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../builds/builds.h"
+#include "embed_types.h"
 
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -90,8 +90,7 @@ void servers_uri_get(const ServersPathUriCtx *args)
 {
     const char *path = args->path;
     char *uri = args->uri_out;
-    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = path, .uri_out = uri,
-               .capacity = PATH_MAX_LEN);
+    EMBED_CALL(lsp_capacity_path.uri_get, LspCapacityPathCfg, .path = path, .uri_out = uri, .capacity = PATH_MAX_LEN);
 }
 
 void servers_key_get(const ServersPathKeyCtx *args)
@@ -134,9 +133,9 @@ void servers_tree_path(const ServersPathErrMsgCtx *args)
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(mount)});
         const embed_word base = cellul.len(&(CatenaFinitaCfg){.src = mount.path, .cap = PATH_MAX_LEN});
-        mounted = EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = integer, .other_pointer = mount.path,
-                             .size = base) &&
-                  ((integer[base] == '\0') || (integer[base] == '/') || (integer[base] == '\\'));
+        mounted =
+            EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = integer, .other_pointer = mount.path, .size = base) &&
+            ((integer[base] == '\0') || (integer[base] == '/') || (integer[base] == '\\'));
     }
     if (!under && !mounted)
     {
@@ -180,14 +179,13 @@ EMBED_INLINE const char *emit_message_get(const ServersEmitCtx *args)
     const Json *json = args->json;
     const unsigned int message = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = args->item, .name = "message");
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = message, .length_pointer = args->size_pointer);
-    return (text != NULL)
-               ? text
-               : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                            .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = message, .name = "value"),
-                            .length_pointer = args->size_pointer);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = message, .length_pointer = args->size_pointer);
+    return (text != NULL) ? text
+                          : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                          .json_read = json, .object = message, .name = "value"),
+                                       .length_pointer = args->size_pointer);
 }
 
 // the bytes of a text stored as an entry that the code reads at a time, as it looks through the text's lines
@@ -262,8 +260,8 @@ int servers_attribute_get(const ServersLengthCtx *args)
     *name_size = 0ULL;
     *name_size = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = (*name), .at = *name_size,
                             .size = rest, .set = "\"");
-    if ((*name_size == rest) || !EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg,
-                                            .text = *name + *name_size, .size = rest - *name_size, .prefix = s_middle))
+    if ((*name_size == rest) || !EMBED_CALL(text_size_prefix.starts, TextSizePrefixCfg, .text = *name + *name_size,
+                                            .size = rest - *name_size, .prefix = s_middle))
     {
         return 0;
     }
@@ -298,8 +296,8 @@ EMBED_INLINE int emit_supplied_run(const ServersEmitCtx *args)
     unsigned long long name_size = 0ULL;
     const char *class_name = NULL;
     unsigned long long class_size = 0ULL;
-    if (!EMBED_CALL(servers_length_internal.attribute_get, ServersLengthCtx, .message = message,
-                    .length = length, .name_pointer = &name, .name_size = &name_size, .class_name = &class_name,
+    if (!EMBED_CALL(servers_length_internal.attribute_get, ServersLengthCtx, .message = message, .length = length,
+                    .name_pointer = &name, .name_size = &name_size, .class_name = &class_name,
                     .class_size = &class_size))
     {
         return 0;
@@ -445,8 +443,8 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
                .size = build_size, .each = emit_name_append, .context = &supplied);
     g_platform_guard->buf_release((void *)(embed_word)build, g_servers_owner);
     const int integer = mmgr_line_ok(&supplied);
-    const int put = EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_input,
-                               .key = key, .adjacent_value = "", .text = integer ? supplied.out : "",
+    const int put = EMBED_CALL(keyed_key_adjacent.put, KeyedKeyAdjacentCfg, .keyed_out = &g_servers_input, .key = key,
+                               .adjacent_value = "", .text = integer ? supplied.out : "",
                                .size_value = integer ? supplied.at : 0ULL);
     g_platform_guard->buf_release(joined, g_servers_owner);
     const unsigned int placed =
@@ -489,8 +487,8 @@ EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
 // the diagnostics in the array `array` of `json`: its count, 0 where it is no array
 EMBED_INLINE unsigned int emit_array_count(const ServersEmitCtx *args)
 {
-    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                      .node = args->array, .type = CFG_JSON_ARRAY)
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = args->array,
+                      .type = CFG_JSON_ARRAY)
                ? args->json->node[args->array].count
                : 0u;
 }
@@ -507,8 +505,8 @@ EMBED_INLINE void emit_items_position_run(const ServersEmitCtx *args)
     KeyedEntry names = {0, 0u, NULL, 0ULL, 0u, 0u, 0ULL, 0ULL};
     if (args->filtered)
     {
-        const unsigned int place = EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg,
-                                              .keyed = &g_servers_supplied, .key = key);
+        const unsigned int place =
+            EMBED_CALL(keyed_key_adjacent.find, KeyedKeyAdjacentCfg, .keyed = &g_servers_supplied, .key = key);
         if (place != KEYED_NONE)
         {
             supplied = (KeyedEntry){0};
@@ -624,8 +622,8 @@ char *servers_published_alloc(const ServersPathSizeCtx *args)
 {
     char key[PATH_MAX_LEN];
     EMBED_CALL(servers_path_key_internal.key_get, ServersPathKeyCtx, .path = args->path, .key_out = key);
-    EmitPublished published = {key, EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .key = key),
-                               args->owner, NULL, 0ULL};
+    EmitPublished published = {key, EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .key = key), args->owner,
+                               NULL, 0ULL};
     servers_stores_run(emit_published_job, &published);
     *args->mapped_size = (published.copy != NULL) ? published.size : 0ULL;
     return published.copy;
@@ -689,8 +687,8 @@ void servers_emit_file(const ServersSinkKeyCtx *args)
     const unsigned int hash = EMBED_CALL(keyed_key_adjacent.hash, KeyedKeyAdjacentCfg, .key = args->key);
     char displayed[PATH_MAX_LEN];
     VerbaLinea where = {displayed, sizeof(displayed), 0ULL};
-    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->sink->tree,
-               .path = path, .out = &where);
+    EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->sink->tree, .path = path,
+               .out = &where);
     const unsigned long long displayed_length = mmgr_line_finish(&where);
     // the file's stored texts, the server's and the checkers', copied out in a job. Also the nodes and bytes of the
     // tree that the code reads them into. That is a node for each token and the bytes of each text, as a tree read
@@ -705,8 +703,8 @@ void servers_emit_file(const ServersSinkKeyCtx *args)
     const unsigned long long bytes = copied.bytes;
     // the texts decoded once into one tree of the report's own, each read added to its end
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     CfgJsonToken *const scanned = (tokens_max != 0u)
                                       ? g_platform_guard->temporary_buf_alloc(
                                             (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_servers_owner)
@@ -721,8 +719,8 @@ void servers_emit_file(const ServersSinkKeyCtx *args)
         char quiet[256];
         VerbaLinea ignored = {quiet, sizeof(quiet), 0ULL};
         roots[store] = (tokens[store] != 0u)
-                           ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg,
-                                        .json = &json, .text = stored[store], .size = sizes[store], .tokens = scanned,
+                           ? EMBED_CALL(json_tree_text_size_tokens.json_read, JsonTreeTextSizeTokensCfg, .json = &json,
+                                        .text = stored[store], .size = sizes[store], .tokens = scanned,
                                         .tokens_max = tokens[store], .err_msg = &ignored)
                            : JSON_NONE;
     }
@@ -748,8 +746,8 @@ void servers_emit_file(const ServersSinkKeyCtx *args)
     }
     // the diagnostics the tree contains at max: the server's and each checker's array
     unsigned int max = EMBED_CALL(emit_array_count, ServersEmitCtx, .json = &json, .array = roots[0]);
-    const unsigned int first_checker = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                  .json_read = &json, .node = roots[1], .type = CFG_JSON_OBJECT)
+    const unsigned int first_checker = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
+                                                  .node = roots[1], .type = CFG_JSON_OBJECT)
                                            ? json.node[roots[1]].first
                                            : JSON_NONE;
     for (unsigned int id = first_checker; id != JSON_NONE; id = json.node[id].next)
@@ -757,8 +755,8 @@ void servers_emit_file(const ServersSinkKeyCtx *args)
         max += EMBED_CALL(emit_array_count, ServersEmitCtx, .json = &json, .array = id);
     }
     // the diagnostics positioned in a cell of this call, their messages in the tree's texts
-    ServerDiagnostic *const items = g_platform_guard->temporary_buf_alloc(
-        (unsigned long long)max * sizeof(ServerDiagnostic), g_servers_owner);
+    ServerDiagnostic *const items =
+        g_platform_guard->temporary_buf_alloc((unsigned long long)max * sizeof(ServerDiagnostic), g_servers_owner);
     unsigned int positioned = 0u;
     if (items != NULL)
     {
@@ -790,13 +788,11 @@ void servers_emit_file(const ServersSinkKeyCtx *args)
         unsigned long long message_at = messages_at;
         for (unsigned int at = 0u; at < positioned; at += 1u)
         {
-            const ServerStoredDiagnostic diagnostic = {
-                items[at].from_line, items[at].from_col, items[at].to_line,       items[at].to_col,
-                items[at].severity,  message_at,         items[at].message_length};
-            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = report,
-                                                                          .offset = SERVER_REPORT_ITEM_AT(at),
-                                                                          .src = &diagnostic,
-                                                                          .bytes = sizeof(diagnostic)});
+            const ServerStoredDiagnostic diagnostic = {items[at].from_line,     items[at].from_col, items[at].to_line,
+                                                       items[at].to_col,        items[at].severity, message_at,
+                                                       items[at].message_length};
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                .cell = report, .offset = SERVER_REPORT_ITEM_AT(at), .src = &diagnostic, .bytes = sizeof(diagnostic)});
             const char zero = '\0';
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                 .cell = report, .offset = message_at, .src = items[at].message, .bytes = items[at].message_length});
@@ -819,8 +815,8 @@ void servers_emit_file(const ServersSinkKeyCtx *args)
     if (json.node != NULL)
     {
         g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-                   .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+        EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+                   .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
 }
 
@@ -896,8 +892,7 @@ void servers_emit_reporting_attributes(const ServersSinkKeyCtx *args)
     {
         const char *const key = reporting + at;
         const char *const uri = key + cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}) + 1u;
-        EMBED_CALL(servers_sink_key_internal.emit_file, ServersSinkKeyCtx, .key = key, .uri = uri,
-                   .sink = args->sink);
+        EMBED_CALL(servers_sink_key_internal.emit_file, ServersSinkKeyCtx, .key = key, .uri = uri, .sink = args->sink);
         at += cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}) + 1u +
               cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = POOL_BYTES}) + 1u;
     }

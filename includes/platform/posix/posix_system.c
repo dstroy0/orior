@@ -4,12 +4,12 @@
 // /dev/urandom. The folder that TMPDIR or XDG_RUNTIME_DIR names, else one of the user's own, and the tables that their
 // facts share. An event that a started process inherits is Windows' alone. The boot time, the log in of the user, the
 // folders of the fonts and the facts are the system's (linux/linux_system.c, macos/macos_system.c)
-#include "../../system_calls/system_calls.h"
-#include "../../text/text.h"
-#include "posix_systems.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
 #include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
+#include "../../text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "posix_systems.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"
@@ -71,8 +71,7 @@ void platform_temp_folder(const FolderCtx *args)
         // a folder of this reader's own, since in a folder every user writes in another user can set a name first
         char home[PATH_MAX_LEN];
         VerbaLinea line = {args->folder_out, PATH_MAX_LEN, 0ULL};
-        mmgr_line_put(&line,
-                      EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home) ? home : ".");
+        mmgr_line_put(&line, EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = home) ? home : ".");
         mmgr_line_put(&line, "/temp");
         if ((mmgr_line_finish(&line) == 0ULL) ||
             !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->folder_out) ||

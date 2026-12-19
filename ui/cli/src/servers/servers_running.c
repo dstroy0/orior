@@ -87,8 +87,7 @@ static unsigned int cli_servers_list_run(const ServersCfg *args)
         mmgr_line_put(&named, program);
         (void)mmgr_line_finish(&named);
         // a process id fits the 32 bits the system gives it
-        args->servers[count].pid =
-            (unsigned int)EMBED_CALL(lsp_size_type.pid, LspSizeTypeCfg, .lsp_read = one->lsp);
+        args->servers[count].pid = (unsigned int)EMBED_CALL(lsp_size_type.pid, LspSizeTypeCfg, .lsp_read = one->lsp);
         count += 1u;
     }
     return count;

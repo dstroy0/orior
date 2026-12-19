@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_sync_import.c: what the sync holds here, compared with orior's own folder. The call takes it in as the
 // reader chooses, and saves each file that it writes over. Also an import undone
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "settings_sync_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the max keys a settings comparison reads
 #define CLI_SETTINGS_SYNC_KEYS 4096u
@@ -64,8 +64,8 @@ EMBED_INLINE void cli_keys_get(const SettingsSyncImportCtx *args)
         {
             const char *const key = json->text + json->node[member].key;
             unsigned int at = 0u;
-            while ((at < s_alloc.keys) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg,
-                                                      .one = s_alloc.key[at], .other_pointer = key) < 0))
+            while ((at < s_alloc.keys) &&
+                   (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = s_alloc.key[at], .other_pointer = key) < 0))
             {
                 at += 1u;
             }
@@ -90,11 +90,10 @@ EMBED_INLINE void cli_keys_get(const SettingsSyncImportCtx *args)
 EMBED_INLINE void cli_value_write(const SettingsSyncImportCtx *args)
 {
     VerbaLinea *out = args->out;
-    const unsigned long long line_capacity = EMBED_CALL(json_tree_node_out.json_write_capacity,
-                                                        JsonTreeNodeOutCfg, .json_read = &s_alloc.work_state.json);
-    char *const line_cell = (args->value != JSON_NONE)
-                                ? g_platform_guard->temporary_buf_alloc(line_capacity, g_machine_owner)
-                                : NULL;
+    const unsigned long long line_capacity =
+        EMBED_CALL(json_tree_node_out.json_write_capacity, JsonTreeNodeOutCfg, .json_read = &s_alloc.work_state.json);
+    char *const line_cell =
+        (args->value != JSON_NONE) ? g_platform_guard->temporary_buf_alloc(line_capacity, g_machine_owner) : NULL;
     VerbaLinea line = mmgr_line_over(line_cell, line_capacity);
     if (line_cell == NULL)
     {
@@ -288,10 +287,10 @@ EMBED_INLINE int cli_write_on_to(const SettingsSyncImportCtx *args)
                     .bytes = args->text, .size = size))
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"to"},
-                                         .values = (const char *const[]){args->to},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"to"},
+                                               .values = (const char *const[]){args->to},
+                                               .count = 1u});
         return 0;
     }
     return 1;
@@ -346,8 +345,8 @@ EMBED_INLINE int cli_settings_alloc(const SettingsSyncImportCtx *args)
         }
         else
         {
-            EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = json,
-                       .object = ours_index, .name = args->keys[at]);
+            EMBED_CALL(json_tree_object_name.json_remove, JsonTreeObjectNameCfg, .json = json, .object = ours_index,
+                       .name = args->keys[at]);
         }
     }
     EMBED_CALL(cli_settings_sync_capacity_object_internal.settings_write, CliSettingsSyncWorkStateObjectCtx,
@@ -431,10 +430,10 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
     if (cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = PATH_MAX_LEN}) == PATH_MAX_LEN)
     {
         command_line_message_put(&(MessageCfg){.id = "settings-sync-import.source-path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"from"},
-                                         .values = (const char *const[]){args->from},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"from"},
+                                               .values = (const char *const[]){args->from},
+                                               .count = 1u});
         return 0;
     }
     PlatformText written;

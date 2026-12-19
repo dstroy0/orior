@@ -4,8 +4,8 @@
 // or to a printer at an ipp:// address
 #include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "ipp.h"
 #include "print.h"
 
@@ -96,8 +96,8 @@ static void print_laid_job(void *context)
                    .listing_pointer = &listing, .err_msg = laying->err_msg))
     {
         if (!EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = laying->json,
-                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = laying->json, .object = laying->root, .name = "layout"),
+                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = laying->json,
+                                           .object = laying->root, .name = "layout"),
                         .layout_out = laying->layout, .err_msg = laying->err_msg))
         {
             cli_print_release();
@@ -132,8 +132,8 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     EMBED_CALL(print_text_json, PrintTextCtx, .print = args, .out = &json_line);
     const unsigned long long json_length = mmgr_line_finish(&json_line);
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int root = (json_length != 0ULL)
                                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = json_text, .size = json_length, .nodes_more = 0u,
@@ -167,10 +167,10 @@ int cli_print_document(const CliPrintTextOutCfg *args)
         if (!printed)
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"path"},
-                                             .values = (const char *const[]){args->path},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"path"},
+                                                   .values = (const char *const[]){args->path},
+                                                   .count = 1u});
         }
     }
     if (args->pages_out != NULL)

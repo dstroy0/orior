@@ -9,11 +9,11 @@
 // it does.
 #include "../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../includes/command_line/command_line.h"
-#include "../../../includes/pool/pool.h"
-#include "../../cli/src/machine/overseer.h"
 #include "../../../includes/messages/messages.h"
-#include "../../cli/src/scripts/scripts.h"
+#include "../../../includes/pool/pool.h"
 #include "../../../includes/window/system.h"
+#include "../../cli/src/machine/overseer.h"
+#include "../../cli/src/scripts/scripts.h"
 #include "thread.h"
 
 // the window's size where the store has none, in the system's pixels
@@ -179,18 +179,18 @@ static void main_motion(void *context)
 static void main_preferences_open(const MainCtx *args)
 {
     static const SystemEvents s_events = {main_sized,
-                                             main_input,
-                                             main_preferences_nothing,
-                                             main_preferences_closing,
-                                             main_hit,
-                                             main_preferences_displayed,
-                                             main_preferences_nothing};
+                                          main_input,
+                                          main_preferences_nothing,
+                                          main_preferences_closing,
+                                          main_hit,
+                                          main_preferences_displayed,
+                                          main_preferences_nothing};
     WindowPosition over;
     EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = s_system, .position_out = &over);
     const unsigned int height = (args->order->height < over.height) ? args->order->height : over.height;
     // a window's sides are far inside what an int represents
     const WindowPosition place = {over.x + (((int)over.width - (int)args->order->width) / 2),
-                                     over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
+                                  over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     s_preferences = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = s_system,
@@ -214,12 +214,12 @@ static void main_preferences_open(const MainCtx *args)
 static void main_dialog_open(const MainCtx *args)
 {
     static const SystemEvents s_events = {main_sized,
-                                             main_input,
-                                             main_preferences_nothing,
-                                             main_dialog_closing,
-                                             main_hit,
-                                             main_preferences_displayed,
-                                             main_preferences_nothing};
+                                          main_input,
+                                          main_preferences_nothing,
+                                          main_dialog_closing,
+                                          main_hit,
+                                          main_preferences_displayed,
+                                          main_preferences_nothing};
     System *const owner =
         ((args->order->owner == VIEW_PREFERENCES) && (s_preferences != NULL)) ? s_preferences : s_system;
     WindowPosition over;
@@ -228,12 +228,12 @@ static void main_dialog_open(const MainCtx *args)
     const unsigned int height = (args->order->height < over.height) ? args->order->height : over.height;
     // a window's sides are far inside what an int represents
     const WindowPosition place = {over.x + (((int)over.width - (int)width) / 2),
-                                     over.y + (((int)over.height - (int)height) / 2), width, height, 0};
+                                  over.y + (((int)over.height - (int)height) / 2), width, height, 0};
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
-    s_dialog = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = owner,
-                          .place = &place, .title = "orior", .events = &s_events, .context = (void *)&s_dialog_surface,
-                          .err_msg = &why, .modal = 1);
+    s_dialog = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = owner, .place = &place,
+                          .title = "orior", .events = &s_events, .context = (void *)&s_dialog_surface, .err_msg = &why,
+                          .modal = 1);
     if (s_dialog == NULL)
     {
         const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = VIEW_DIALOG};
@@ -253,18 +253,18 @@ static void main_dialog_open(const MainCtx *args)
 static void main_floated_open(const MainCtx *args)
 {
     static const SystemEvents s_events = {main_sized,
-                                             main_input,
-                                             main_preferences_nothing,
-                                             main_floated_closing,
-                                             main_hit,
-                                             main_preferences_displayed,
-                                             main_preferences_nothing};
+                                          main_input,
+                                          main_preferences_nothing,
+                                          main_floated_closing,
+                                          main_hit,
+                                          main_preferences_displayed,
+                                          main_preferences_nothing};
     WindowPosition over;
     EMBED_CALL(window_system_position.place, SystemPositionCfg, .system_read = s_system, .position_out = &over);
     const unsigned int height = (args->order->height < over.height) ? args->order->height : over.height;
     // a window's sides are far inside what an int represents
     const WindowPosition place = {over.x + (int)over.width - (int)args->order->width,
-                                     over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
+                                  over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     s_floated =
@@ -381,8 +381,8 @@ static void main_woken(void *context)
             EMBED_CALL(main_pointer_put, MainCtx, .order = &order);
             break;
         case CLI_VIEW_ORDER_ICON:
-            EMBED_CALL(system_title_icon.icon, SystemTitleIconCfg, .system = s_system,
-                       .title_icon = &order.raster, .taskbar_icon = &order.raster_large);
+            EMBED_CALL(system_title_icon.icon, SystemTitleIconCfg, .system = s_system, .title_icon = &order.raster,
+                       .taskbar_icon = &order.raster_large);
             break;
         default:
             break;
@@ -432,8 +432,7 @@ int program_main(int word_count, char **words)
         return 1;
     }
     WindowArea areas[MONITORS];
-    const unsigned int count =
-        EMBED_CALL(system_areas.areas, SystemAreasCfg, .areas = areas, .max = MONITORS);
+    const unsigned int count = EMBED_CALL(system_areas.areas, SystemAreasCfg, .areas = areas, .max = MONITORS);
     WindowPosition place;
     if (!cli_view_place_saved(
             &(CliViewThreadCfg){.root = command_line_root(), .areas = areas, .count = count, .place = &place}))
@@ -448,7 +447,7 @@ int program_main(int word_count, char **words)
         }
     }
     static const SystemEvents s_events = {main_sized, main_input,     main_woken, main_closing,
-                                             main_hit,   main_displayed, main_motion};
+                                          main_hit,   main_displayed, main_motion};
     s_system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = "orior",
                           .events = &s_events, .context = (void *)&s_main_surface, .err_msg = &why);
     if (s_system == NULL)
@@ -462,8 +461,7 @@ int program_main(int word_count, char **words)
     main_motion(NULL);
     // the pads read for the game of the preview, which takes them while it has the focus. A system with no pads gives
     // none, and the editor goes on
-    (void)EMBED_CALL(system_gamepads.pads, SystemPadsCfg, .system = s_system, .on = 1,
-                     .owner = g_pads_owner);
+    (void)EMBED_CALL(system_gamepads.pads, SystemPadsCfg, .system = s_system, .on = 1, .owner = g_pads_owner);
     // the orders written before the window was, whose wakes went nowhere
     main_woken(NULL);
     // the call keeps the record here, to give it back after the loop. A close of the window inside the loop lets go of

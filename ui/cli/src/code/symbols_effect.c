@@ -5,13 +5,13 @@
 // reads each condition off its leaves. It puts in the walk's cells every define, undefine and declaration of the name
 // that it meets in an active region. The roles that their grammar's tokens name tell the directives, a define's
 // parameters and the file that an include names. Nothing here reads a language's text
-#include "../builds/compile_db.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
-#include "../text/sift.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../builds/compile_db.h"
+#include "../text/sift.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
@@ -201,10 +201,9 @@ static void cli_effect_intersect(const SymbolsEffectCtx *args)
                          .text = args->met->name, .length = args->met->name_length)
             : JSON_NONE;
     const unsigned int valued =
-        (named != JSON_NONE)
-            ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
-                         .text = args->met->value, .length = args->met->value_length)
-            : JSON_NONE;
+        (named != JSON_NONE) ? EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx,
+                                          .effect = effect, .text = args->met->value, .length = args->met->value_length)
+                             : JSON_NONE;
     if (valued == JSON_NONE)
     {
         effect->refused = 1;
@@ -257,8 +256,8 @@ EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
     unsigned long long length = 0ULL;
     while (at < whole)
     {
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = args->path, .at = at, .size = whole, .set = "/");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->path,
+                                                  .at = at, .size = whole, .set = "/");
         const unsigned long long size = end - at;
         if ((size == 2ULL) && (memor.cmp(&(MemoriaCfg){.src = args->path + at, .other = "..", .bytes = 2u}) == 0))
         {
@@ -266,8 +265,8 @@ EMBED_INLINE int cli_effect_path_init(const SymbolsEffectCtx *args)
             {
                 return 0;
             }
-            length = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->out,
-                                .at = length, .set = "/");
+            length = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->out, .at = length,
+                                .set = "/");
             length -= (length > 0ULL) ? 1ULL : 0ULL;
         }
         else if ((size != 0ULL) && !((size == 1ULL) && (args->path[at] == '.')) &&
@@ -762,10 +761,9 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     const char *const mark = grammar.directive_mark;
     const char *const continued = grammar.directive_continued;
     const unsigned long long mark_length = cellul.len(&(CatenaFinitaCfg){.src = mark, .cap = LANGUAGE_MARK_MAX});
-    CliEffectSiftHit hit = {&sifted,   mark_length,
-                            1,         0u,
-                            0u,        0u,
-                            continued, cellul.len(&(CatenaFinitaCfg){.src = continued, .cap = LANGUAGE_MARK_MAX})};
+    CliEffectSiftHit hit = {
+        &sifted, mark_length, 1,         0u,
+        0u,      0u,          continued, cellul.len(&(CatenaFinitaCfg){.src = continued, .cap = LANGUAGE_MARK_MAX})};
     if (leaved && (mark_length != 0ULL))
     {
         (void)EMBED_CALL(cli_sift_length.find_all, CliSiftLengthCfg, .text = (const unsigned char *)text,
@@ -909,10 +907,10 @@ EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
     const char *path = args->path;
     CliEffectBranch *branch = args->branch;
     branch->needles = 0u;
-    branch->declared = args->effect->slicing
-                           ? g_platform_guard->temporary_buf_alloc(CLI_EFFECT_DECLARED_MAX * sizeof(CliEffectDeclared),
-                                                                   g_code_owner)
-                           : NULL;
+    branch->declared =
+        args->effect->slicing
+            ? g_platform_guard->temporary_buf_alloc(CLI_EFFECT_DECLARED_MAX * sizeof(CliEffectDeclared), g_code_owner)
+            : NULL;
     branch->declareds = 0u;
     branch->declared_capacity = (branch->declared != NULL) ? CLI_EFFECT_DECLARED_MAX : 0u;
     if (args->effect->noted != NULL)
@@ -995,9 +993,9 @@ static void cli_effect_declaring(const DeclaredCfg *args)
     }
     const unsigned int named = EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx,
                                           .effect = effect, .text = args->name, .length = length);
-    const unsigned int typed = EMBED_CALL(
-        cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect, .text = args->type,
-        .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}));
+    const unsigned int typed =
+        EMBED_CALL(cli_symbols_text_length_internal.effect_append, CliSymbolsTextLengthCtx, .effect = effect,
+                   .text = args->type, .length = cellul.len(&(CatenaFinitaCfg){.src = args->type, .cap = POOL_BYTES}));
     if ((named != JSON_NONE) && (typed != JSON_NONE))
     {
         // a name a grammar's token covers is below 2^32 bytes
@@ -1306,8 +1304,7 @@ EMBED_INLINE void cli_effect_noted_line(const SymbolsEffectCtx *args)
                                             .read_read = read, .leaf = leaf, .length_pointer = &length);
         if (((read->leaf[leaf].is & CLI_LEAF_NAME) == 0u) ||
             ((read->leaf[leaf].is & (CLI_LEAF_COMMENT | CLI_LEAF_STRING)) != 0u) || (length != effect->length) ||
-            !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text, .other_pointer = effect->name,
-                        .size = length))
+            !EMBED_CALL(text_size_one.same, TextSizeOneCfg, .one = text, .other_pointer = effect->name, .size = length))
         {
             continue;
         }

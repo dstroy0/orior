@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // catalog_lists.c: the catalog's lists and texts, each in a cell of its size, counted to the catalog's owner. That is a
 // folder's entries in order, and a list's capacity made as it fills. The call gives each back
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/text/text.h"
 #include "catalog_internal.h"
 
 // What a folder's walk includes: its entries, what it includes of them, and the count of those it includes
@@ -54,8 +54,7 @@ static void cli_entry_each(const EachNameIsFolderCfg *args)
     while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = entries->name[place - 1u],
                                        .other_pointer = name) > 0))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = entries->name[place], .bytes = NAME_MAX_LEN, .src = entries->name[place - 1u]});
+        memor.cpy(&(MemoriaCfg){.dst = entries->name[place], .bytes = NAME_MAX_LEN, .src = entries->name[place - 1u]});
         place -= 1u;
     }
     memor.cpy(&(MemoriaCfg){.dst = entries->name[place],

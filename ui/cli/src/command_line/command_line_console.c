@@ -7,25 +7,25 @@
 //
 // Also the tree's jobs listed, shown and run, and its tests and its bridge listed. Then the words of `imp protocol`,
 // sent to a window open on the tree, or run here. Last, a word that names a file of the tree
-#include "../comms/sessions.h"
+#include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/deploy/devcontainer.h"
-#include "../editor/files.h"
 #include "../../../../includes/install/install.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/machine/reach.h"
 #include "../../../../includes/machine/report.h"
-#include "../../../../includes/tessera_service/tessera_service.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/runner/runner.h"
+#include "../../../../includes/tessera_service/tessera_service.h"
+#include "../../../../includes/text/text.h"
+#include "../comms/sessions.h"
+#include "../editor/files.h"
 #include "../programs/disasm_verify.h"
 #include "../remote/remote.h"
 #include "../runs/protocol.h"
-#include "../../../../includes/runner/runner.h"
-#include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_internal.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // What one call works in: its scratch texts, a cell of the temporary tier that each entry takes and gives back. Also
 // whether the command got to no part of the console
@@ -73,10 +73,10 @@ EMBED_INLINE int console_auto_report(const CommandLineConsoleCtx *args)
     {
         VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "command-line-console.neither-nor-off",
-                                         .out = &line,
-                                         .names = (const char *const[]){"word"},
-                                         .values = (const char *const[]){args->word_text},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"word"},
+                                               .values = (const char *const[]){args->word_text},
+                                               .count = 1u});
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         return WRONG;
@@ -104,8 +104,8 @@ EMBED_INLINE int console_report_page_with(const CommandLineConsoleCtx *args, Cli
     const char *named = args->named;
     char title_text[1u << 12u];
     VerbaLinea title = {title_text, sizeof(title_text), 0ULL};
-    const int known = (args->count > 0u) && EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg,
-                                                       .category = args->words[0]);
+    const int known = (args->count > 0u) &&
+                      EMBED_CALL(report_category_text.category_know, ReportCategoryTextCfg, .category = args->words[0]);
     for (unsigned int at = known ? 1u : 0u; at < args->count; at += 1u)
     {
         mmgr_line_put(&title, (title.at > 0ULL) ? " " : "");
@@ -114,8 +114,8 @@ EMBED_INLINE int console_report_page_with(const CommandLineConsoleCtx *args, Cli
     (void)mmgr_line_finish(&title);
     char root_text[PATH_MAX_LEN];
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-    const int has_root = EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named,
-                                    .root = root_text, .err_msg = &err_msg);
+    const int has_root = EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named, .root = root_text,
+                                    .err_msg = &err_msg);
     const Report supplied = {known ? args->words[0] : "unknown", title_text, "", "", ""};
     VerbaLinea url = {cell->url, sizeof(cell->url), 0ULL};
     EMBED_CALL(report_root_out.page, ReportRootOutCfg, .report = &supplied, .root = has_root ? root_text : NULL,
@@ -134,8 +134,7 @@ EMBED_INLINE int console_report_page_with(const CommandLineConsoleCtx *args, Cli
 // `imp help report-issue [category] [title]`: the bug report page opened, with what the caller gave filled in
 EMBED_INLINE int console_report_page(const CommandLineConsoleCtx *args)
 {
-    CliConsoleReportPageCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
+    CliConsoleReportPageCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
     if (cell == NULL)
     {
         return NO_CODE;
@@ -199,8 +198,7 @@ EMBED_INLINE int console_dev_container_with(const CommandLineConsoleCtx *args, C
 // address written
 EMBED_INLINE int console_dev_container(const CommandLineConsoleCtx *args)
 {
-    CliConsoleDevContainerCell *const cell =
-        g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
+    CliConsoleDevContainerCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
     if (cell == NULL)
     {
         return NO_CODE;
@@ -216,8 +214,7 @@ EMBED_INLINE int console_dev_container(const CommandLineConsoleCtx *args)
 static void console_protocol_line(const EachLineSizeCfg *args)
 {
     const char *text = args->line;
-    EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = text,
-               .size = args->size);
+    EMBED_CALL(command_line_text_size_internal.out_line, CommandLineTextSizeCtx, .text = text, .size = args->size);
 }
 
 // What one call of console_protocol works in, a cell of the temporary tier that the call takes and gives back
@@ -342,8 +339,7 @@ EMBED_INLINE int console_install(const CommandLineConsoleCtx *args)
 {
     InstallOptions options;
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-    const int uninstall =
-        cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "uninstall", .cap = POOL_BYTES});
+    const int uninstall = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "uninstall", .cap = POOL_BYTES});
     int done = EMBED_CALL(install_install.options, InstallCfg, .words = args->words, .count = args->count,
                           .options = &options, .err_msg = &err_msg);
     if (done)
@@ -370,16 +366,16 @@ EMBED_INLINE int console_tessera(const CommandLineConsoleCtx *args)
     if ((args->count != 1u) || (args->word_text == NULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-console.tessera-takes-one",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"jobs"},
-                                         .values = (const char *const[]){TESSERA_SERVICE_JOBS},
-                                         .count = 1u});
+                                               .out = &err_msg,
+                                               .names = (const char *const[]){"jobs"},
+                                               .values = (const char *const[]){TESSERA_SERVICE_JOBS},
+                                               .count = 1u});
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
         return WRONG;
     }
     const int done =
-        EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = args->named,
-                   .root = args->scratch->root, .err_msg = &err_msg) &&
+        EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = args->named, .root = args->scratch->root,
+                   .err_msg = &err_msg) &&
         EMBED_CALL(tessera_service.asked, TesseraServiceCfg, .job = args->word_text, .root = args->scratch->root,
                    .say = console_install_said, .context = NULL, .err_msg = &err_msg);
     if (!done)
@@ -422,8 +418,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "search", .cap = POOL_BYTES}))
     {
-        *code = EMBED_CALL(command_line_words_count_internal.console_search, CommandLineWordsCountCtx,
-                           .named = named, .words = words, .count = count);
+        *code = EMBED_CALL(command_line_words_count_internal.console_search, CommandLineWordsCountCtx, .named = named,
+                           .words = words, .count = count);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "plugins", .cap = POOL_BYTES}))
     {
@@ -431,8 +427,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "new-plugin", .cap = POOL_BYTES}))
     {
-        *code = EMBED_CALL(command_line_words_count_internal.new_plugin, CommandLineWordsCountCtx,
-                           .words = words, .count = count);
+        *code = EMBED_CALL(command_line_words_count_internal.new_plugin, CommandLineWordsCountCtx, .words = words,
+                           .count = count);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "user-css", .cap = POOL_BYTES}))
     {
@@ -440,8 +436,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "toolchains", .cap = POOL_BYTES}))
     {
-        *code = EMBED_CALL(command_line_words_count_internal.toolchains_words, CommandLineWordsCountCtx,
-                           .words = words, .count = count);
+        *code = EMBED_CALL(command_line_words_count_internal.toolchains_words, CommandLineWordsCountCtx, .words = words,
+                           .count = count);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "install", .cap = POOL_BYTES}) ||
              cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "uninstall", .cap = POOL_BYTES}))
@@ -456,8 +452,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "clone", .cap = POOL_BYTES}))
     {
-        *code = EMBED_CALL(command_line_words_count_internal.clone_words, CommandLineWordsCountCtx,
-                           .words = words, .count = count);
+        *code = EMBED_CALL(command_line_words_count_internal.clone_words, CommandLineWordsCountCtx, .words = words,
+                           .count = count);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "dev-container", .cap = POOL_BYTES}))
     {
@@ -465,19 +461,18 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "format", .cap = POOL_BYTES}))
     {
-        *code = EMBED_CALL(command_line_words_count_internal.format_files, CommandLineWordsCountCtx,
-                           .words = words, .count = count);
+        *code = EMBED_CALL(command_line_words_count_internal.format_files, CommandLineWordsCountCtx, .words = words,
+                           .count = count);
     }
-    else if (cellul.eq(
-                 &(CatenaFinitaCfg){.src = args->command, .other = "run-without-debugging", .cap = POOL_BYTES}))
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "run-without-debugging", .cap = POOL_BYTES}))
     {
-        *code = EMBED_CALL(command_line_words_count_internal.run_file_words, CommandLineWordsCountCtx,
-                           .named = named, .words = words, .count = count);
+        *code = EMBED_CALL(command_line_words_count_internal.run_file_words, CommandLineWordsCountCtx, .named = named,
+                           .words = words, .count = count);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "validate", .cap = POOL_BYTES}))
     {
-        *code = EMBED_CALL(command_line_words_count_internal.validate_files, CommandLineWordsCountCtx,
-                           .words = words, .count = count);
+        *code = EMBED_CALL(command_line_words_count_internal.validate_files, CommandLineWordsCountCtx, .words = words,
+                           .count = count);
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "disasm-verify", .cap = POOL_BYTES}))
     {
@@ -495,8 +490,7 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
              cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-serve", .cap = POOL_BYTES}))
     {
         VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-        const int host =
-            cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = POOL_BYTES});
+        const int host = cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "remote-host", .cap = POOL_BYTES});
         const char *const tree = (count > 0u) ? words[0] : NULL;
         const int ran = host ? EMBED_CALL(cli_remote_host_table.run, CliRemoteCfg, .tree = tree, .err_msg = &err_msg)
                              : EMBED_CALL(cli_remote_host_table.serve, CliRemoteCfg, .tree = tree, .err_msg = &err_msg);
@@ -556,8 +550,8 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "pull", .cap = POOL_BYTES}))
     {
         VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-        const int found = (named != NULL) ? EMBED_CALL(command_line_named.tree, CommandLineNamedCfg,
-                                                       .named = named, .root = root_text, .err_msg = &err_msg)
+        const int found = (named != NULL) ? EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named,
+                                                       .root = root_text, .err_msg = &err_msg)
                                           : EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = root_text);
         if (!found)
         {
@@ -606,12 +600,12 @@ EMBED_INLINE int console_setting_value(const CommandLineConsoleCtx *args)
         {
             VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
             command_line_message_put(&(MessageCfg){.id = "command-line-console.neither-nor-off-2",
-                                             .out = &line,
-                                             .names = (const char *const[]){"words"},
-                                             .values = (const char *const[]){args->words[0]},
-                                             .count = 1u});
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx,
-                       .text = args->scratch->line, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+                                                   .out = &line,
+                                                   .names = (const char *const[]){"words"},
+                                                   .values = (const char *const[]){args->words[0]},
+                                                   .count = 1u});
+            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->line,
+                       .size = mmgr_line_ok(&line) ? line.at : 0ULL);
             return 0;
         }
         mmgr_line_put(value, on ? "true" : "false");
@@ -652,13 +646,11 @@ static int cli_console_setting_in_cell(const CommandLineWordsCountCtx *args, Cli
     const char *const key = args->command;
     if (args->count == 0u)
     {
-        StateEntries entries =
-            state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_command_line_owner});
+        StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_command_line_owner});
         // the text read out of the entries' cell into a cell of this call
         const unsigned long long size = state_entry_size(&(StateEntryCfg){.entries = &entries, .key = key});
-        char *const located_text = (size != STATE_NONE)
-                                       ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner)
-                                       : NULL;
+        char *const located_text =
+            (size != STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_command_line_owner) : NULL;
         const char *const located =
             (located_text != NULL) ? state_entry_value(&(StateEntryCfg){
                                          .entries = &entries, .key = key, .out = located_text, .capacity = size + 1ULL})
@@ -678,8 +670,7 @@ static int cli_console_setting_in_cell(const CommandLineWordsCountCtx *args, Cli
         return WRONG;
     }
     VerbaLinea err_msg = {scratch->err_buf, sizeof(scratch->err_buf), 0ULL};
-    if (!state_value_save(
-            &(StateValueCfg){.folder = folder, .key = key, .value = scratch->line, .err_msg = &err_msg}))
+    if (!state_value_save(&(StateValueCfg){.folder = folder, .key = key, .value = scratch->line, .err_msg = &err_msg}))
     {
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
         return WRONG;
@@ -723,8 +714,7 @@ static int cli_console_setting_with(const CommandLineWordsCountCtx *args, CliCon
 
 int command_line_console_setting(const CommandLineWordsCountCtx *args)
 {
-    CliConsoleScratch *const scratch =
-        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
+    CliConsoleScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
     if (scratch == NULL)
     {
         return NO_CODE;
@@ -785,10 +775,10 @@ static int cli_console_with(const CommandLineWordsCountCtx *args, CliConsoleScra
     {
         VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "at-terminal.no-part-imp",
-                                         .out = &line,
-                                         .names = (const char *const[]){"command"},
-                                         .values = (const char *const[]){args->command},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"command"},
+                                               .values = (const char *const[]){args->command},
+                                               .count = 1u});
         EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         scratch->none = 1;
@@ -798,10 +788,10 @@ static int cli_console_with(const CommandLineWordsCountCtx *args, CliConsoleScra
     {
         VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
         command_line_message_put(&(MessageCfg){.id = "command-line-console.needs-job-imp-run",
-                                         .out = &line,
-                                         .names = (const char *const[]){"command"},
-                                         .values = (const char *const[]){args->command},
-                                         .count = 1u});
+                                               .out = &line,
+                                               .names = (const char *const[]){"command"},
+                                               .values = (const char *const[]){args->command},
+                                               .count = 1u});
         // The command here is start or show, and its message stays far below the line's room. The coverage report drops
         // the arm of a line past it
         EMBED_CALL(command_line_text_size_internal.err_line, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
@@ -812,8 +802,8 @@ static int cli_console_with(const CommandLineWordsCountCtx *args, CliConsoleScra
         EMBED_CALL(command_line_word_internal.catalog, CommandLineWordCtx, .root = scratch->root);
     err_msg.at = 0ULL;
     const unsigned int job =
-        EMBED_CALL(command_line_catalog_among_internal.job_by_name, CommandLineCatalogAmongCtx,
-                   .catalog = catalog, .among = NULL, .among_count = 0u, .name = first, .err_msg = &err_msg);
+        EMBED_CALL(command_line_catalog_among_internal.job_by_name, CommandLineCatalogAmongCtx, .catalog = catalog,
+                   .among = NULL, .among_count = 0u, .name = first, .err_msg = &err_msg);
     if (job == CATALOG_NONE)
     {
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
@@ -821,18 +811,17 @@ static int cli_console_with(const CommandLineWordsCountCtx *args, CliConsoleScra
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "show", .cap = POOL_BYTES}))
     {
-        EMBED_CALL(command_line_root_internal.job_show, CommandLineRootCtx, .root = scratch->root,
-                   .catalog = catalog, .job = job);
+        EMBED_CALL(command_line_root_internal.job_show, CommandLineRootCtx, .root = scratch->root, .catalog = catalog,
+                   .job = job);
         return 0;
     }
-    return EMBED_CALL(command_line_root_internal.job_run, CommandLineRootCtx, .root = scratch->root,
-                      .catalog = catalog, .job = job, .words = args->words + 1, .count = args->count - 1u);
+    return EMBED_CALL(command_line_root_internal.job_run, CommandLineRootCtx, .root = scratch->root, .catalog = catalog,
+                      .job = job, .words = args->words + 1, .count = args->count - 1u);
 }
 
 int command_line_console(const CommandLineWordsCountCtx *args)
 {
-    CliConsoleScratch *const scratch =
-        g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
+    CliConsoleScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_command_line_owner);
     if (scratch == NULL)
     {
         return NO_CODE;
@@ -868,8 +857,8 @@ int command_line_file_word(const CommandLineOutCtx *args)
     for (unsigned int part = 0u; part < 2u; part += 1u)
     {
         embed_word colon = path;
-        colon = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg,
-                                       .text = args->word_text, .at = colon, .set = ":");
+        colon = (embed_word)EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->word_text,
+                                       .at = colon, .set = ":");
         int digits = (colon > 0u) && (colon < path);
         {
             embed_word at = colon;
@@ -915,10 +904,10 @@ int command_line_file_word(const CommandLineOutCtx *args)
         (!separated && (full[root] != '/') && (full[root] != '\\') && (full[root] != '\0')))
     {
         command_line_message_put(&(MessageCfg){.id = "command-line-console.not-project",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"full", "root"},
-                                         .values = (const char *const[]){full, root_text},
-                                         .count = 2u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"full", "root"},
+                                               .values = (const char *const[]){full, root_text},
+                                               .count = 2u});
         return 0;
     }
     const char *inner = full + root;

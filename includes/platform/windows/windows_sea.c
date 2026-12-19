@@ -4,11 +4,11 @@
 // the resource NODE_SEA_BLOB after node's signature comes off
 #include "../../callback_cfg/callback_cfg.h"
 #include "../../messages/messages.h"
-#include "../../sea/sea.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
-#include "../../system_calls/system_calls.h"
+#include "../../sea/sea.h"
 #include "../../system_calls/query_calls.h"
+#include "../../system_calls/system_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(_WIN32)
 
@@ -32,10 +32,10 @@ EMBED_INLINE void sea_print(const WindowsSeaCtx *args)
 EMBED_INLINE int sea_fail(const WindowsSeaCtx *args)
 {
     command_line_message_put(&(MessageCfg){.id = args->how,
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"path"},
-                                     .values = &args->path,
-                                     .count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"path"},
+                                           .values = &args->path,
+                                           .count = 1u});
     return 0;
 }
 
@@ -61,8 +61,8 @@ int sea_copy(const SeaSystemCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     unsigned long long entry = 0ULL;
     unsigned long long length = size;
-    const int cut = EMBED_CALL(sea_err_msg_program.signature, SeaErrMsgProgramCfg, .program = program,
-                               .size = size, .entry = &entry, .length = &length, .err_msg = err_msg);
+    const int cut = EMBED_CALL(sea_err_msg_program.signature, SeaErrMsgProgramCfg, .program = program, .size = size,
+                               .entry = &entry, .length = &length, .err_msg = err_msg);
     if (cut < 0)
     {
         return 0;
@@ -72,16 +72,16 @@ int sea_copy(const SeaSystemCfg *args)
         EMBED_CALL(sea_print, WindowsSeaCtx, .sink = args->sink, .text = command_line_message("sea.signature-removed"));
     }
     const FilePiece unsigned_pieces[3] = {{program, (cut > 0) ? entry : length},
-                                             {NULL, (cut > 0) ? 8ULL : 0ULL},
-                                             {program + entry + 8ULL, (cut > 0) ? (length - entry - 8ULL) : 0ULL}};
+                                          {NULL, (cut > 0) ? 8ULL : 0ULL},
+                                          {program + entry + 8ULL, (cut > 0) ? (length - entry - 8ULL) : 0ULL}};
     if (!EMBED_CALL(path_count_internal.file_pieces_write, PathCountCtx, .path = args->output,
                     .pieces = unsigned_pieces, .count = 3u))
     {
         return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = "files.not-written",
                           .err_msg = err_msg);
     }
-    if (!EMBED_CALL(path_err_msg_internal.resource_add, PathErrMsgCtx, .path = args->output,
-                    .name = "NODE_SEA_BLOB", .data = data, .size = args->data_size, .err_msg = err_msg))
+    if (!EMBED_CALL(path_err_msg_internal.resource_add, PathErrMsgCtx, .path = args->output, .name = "NODE_SEA_BLOB",
+                    .data = data, .size = args->data_size, .err_msg = err_msg))
     {
         return 0;
     }
@@ -89,10 +89,10 @@ int sea_copy(const SeaSystemCfg *args)
     VerbaLinea line = {print_line, sizeof(print_line), 0ULL};
     const unsigned long long added = args->data_size;
     command_line_message_put(&(MessageCfg){.id = "sea.blob-added",
-                                     .out = &line,
-                                     .number_names = (const char *const[]){"bytes"},
-                                     .numbers = &added,
-                                     .number_count = 1u});
+                                           .out = &line,
+                                           .number_names = (const char *const[]){"bytes"},
+                                           .numbers = &added,
+                                           .number_count = 1u});
     mmgr_line_finish(&line);
     EMBED_CALL(sea_print, WindowsSeaCtx, .sink = args->sink, .text = print_line);
     unsigned long long created_size = 0ULL;

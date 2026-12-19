@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // trust.c: the reader's answers stored by folder, in trust.json in orior's home
-#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/text/text.h"
 #include "trust_internal.h"
 
@@ -80,8 +80,8 @@ EMBED_INLINE void cli_key(const TrustCtx *args)
     }
     mmgr_line_finish(&line);
     unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = POOL_BYTES});
-    length = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->key, .at = length,
-                        .set = "/");
+    length =
+        EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = args->key, .at = length, .set = "/");
     args->key[length] = '\0';
 }
 
@@ -104,15 +104,15 @@ EMBED_INLINE void machine_state_read(const TrustCtx *args)
     char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = json, .path = path,
-                   .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_machine_owner);
-    const int object = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                                  .node = root, .type = CFG_JSON_OBJECT);
-    *trusted = object ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                   .object = root, .name = "trusted")
+        EMBED_CALL(json_tree_err_msg.json_file_alloc, JsonTreeErrMsgCfg, .json = json, .path = path, .nodes_more = 0u,
+                   .text_more = 0ULL, .err_msg = &err_msg, .owner = g_machine_owner);
+    const int object = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = root,
+                                  .type = CFG_JSON_OBJECT);
+    *trusted = object ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = root,
+                                   .name = "trusted")
                       : JSON_NONE;
-    *refused = object ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                   .object = root, .name = "refused")
+    *refused = object ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = root,
+                                   .name = "refused")
                       : JSON_NONE;
     *trusted = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = *trusted,
                           .type = CFG_JSON_ARRAY)
@@ -129,8 +129,8 @@ EMBED_INLINE unsigned long long cli_nearest(const TrustCtx *args)
 {
     const Json *json = args->json_read;
     unsigned long long nearest = 0ULL;
-    for (unsigned int item = (args->list != JSON_NONE) ? json->node[args->list].first : JSON_NONE;
-         item != JSON_NONE; item = json->node[item].next)
+    for (unsigned int item = (args->list != JSON_NONE) ? json->node[args->list].first : JSON_NONE; item != JSON_NONE;
+         item = json->node[item].next)
     {
         const char *const folder = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                               .json_read = json, .node = item, .length_pointer = NULL);
@@ -158,8 +158,8 @@ static int cli_trust_answer_in_run(const CliTrustTreeCfg *args)
     const unsigned long long by_refused =
         EMBED_CALL(cli_nearest, TrustCtx, .json_read = &json, .list = no, .tree = key);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     *trusted = by_trusted > by_refused;
     return (by_trusted != 0ULL) || (by_refused != 0ULL);
 }
@@ -223,14 +223,13 @@ EMBED_INLINE void cli_list_write(const TrustCtx *args)
 {
     const Json *json = args->json_read;
     int first = 1;
-    for (unsigned int item = (args->list != JSON_NONE) ? json->node[args->list].first : JSON_NONE;
-         item != JSON_NONE; item = json->node[item].next)
+    for (unsigned int item = (args->list != JSON_NONE) ? json->node[args->list].first : JSON_NONE; item != JSON_NONE;
+         item = json->node[item].next)
     {
         unsigned long long length = 0ULL;
         const char *const folder = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                               .json_read = json, .node = item, .length_pointer = &length);
-        if ((folder == NULL) ||
-            cellul.eq(&(CatenaFinitaCfg){.src = folder, .other = args->tree, .cap = PATH_MAX_LEN}))
+        if ((folder == NULL) || cellul.eq(&(CatenaFinitaCfg){.src = folder, .other = args->tree, .cap = PATH_MAX_LEN}))
         {
             continue;
         }
@@ -292,10 +291,10 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
     if (!written)
     {
         command_line_message_put(&(MessageCfg){.id = "trust.cannot-write-answers",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
     }
     g_platform_guard->buf_release(cell, g_machine_owner);
     return written;

@@ -8,28 +8,28 @@
 // The call notes a batch that the watch takes among the tree's runs, and walks it into the tree's branches. It passes
 // it to the servers on the watch's own thread, which takes the next batch once they finish. A file that git leaves out,
 // as it does a build's output, shows in the tree, and the check passes over it.
-#include "../text/sort.h"
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../text/sort.h"
 
-#include "../code/git.h"
 #include "../../../../includes/code/symbols.h"
-#include "../comms/link.h"
 #include "../../../../includes/debug/debug.h"
-#include "../editor/files.h"
-#include "../editor/watch.h"
-#include "../machine/host.h"
 #include "../../../../includes/machine/reach.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../remote/remote_mode.h"
-#include "../runs/qry.h"
-#include "../scripts/scripts.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/servers/servers.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
+#include "../code/git.h"
+#include "../comms/link.h"
+#include "../editor/files.h"
+#include "../editor/watch.h"
+#include "../machine/host.h"
+#include "../remote/remote_mode.h"
+#include "../runs/qry.h"
+#include "../scripts/scripts.h"
 #include "embed_atomic.h"
-#include "../../../../includes/pool/pool.h"
 
 // The window's command line: what the words came to, whether a tree is open, and its path. Then whether the tree is a
 // far host's, in the remote mode. The window's thread writes the outcome before it starts another thread. It writes
@@ -119,8 +119,7 @@ static void window_watch_take(const CliWatchBatchCfg *args)
     for (unsigned int at = 0u; at < files; at += 1u)
     {
         char written[PATH_MAX_LEN];
-        (void)EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = args->files, .index = at,
-                         .path_out = written);
+        (void)EMBED_CALL(cli_files_view_read.at, FilesViewCfg, .view = args->files, .index = at, .path_out = written);
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = written, .cap = PATH_MAX_LEN});
         EMBED_CALL(cli_qry_path_root.run_write, CliQryPathRootCfg, .root = root, .path = written, .length = length);
         text_bytes += length + 1ULL;
@@ -158,8 +157,7 @@ static void window_watch_take(const CliWatchBatchCfg *args)
     }
     if (unique > 0u)
     {
-        EMBED_CALL(symbols_root.tree_branches_walk, SymbolsRootCfg, .root = root, .paths = path,
-                   .count = unique);
+        EMBED_CALL(symbols_root.tree_branches_walk, SymbolsRootCfg, .root = root, .paths = path, .count = unique);
         EMBED_CALL(servers_root_sink_count.change, ServersRootSinkCountCfg, .root = root, .files = path,
                    .count = unique);
     }
@@ -329,10 +327,9 @@ const char *command_line_tree_name(void)
     {
         return "";
     }
-    return s_window.root +
-           EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = s_window.root,
-                      .at = cellul.len(&(CatenaFinitaCfg){.src = s_window.root, .cap = PATH_MAX_LEN}),
-                      .set = "/\\");
+    return s_window.root + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = s_window.root,
+                                      .at = cellul.len(&(CatenaFinitaCfg){.src = s_window.root, .cap = PATH_MAX_LEN}),
+                                      .set = "/\\");
 }
 
 const Outcome *command_line_launched(void)

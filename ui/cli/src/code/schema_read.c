@@ -74,10 +74,10 @@ EMBED_INLINE void read_error(const SchemaReadCtx *args)
     (void)mmgr_line_finish(&name_line);
     VerbaLinea err_msg = {args->work->texts.read_error_err_buf, sizeof(args->work->texts.read_error_err_buf), 0ULL};
     command_line_message_put(&(MessageCfg){.id = args->message,
-                                     .out = &err_msg,
-                                     .names = (const char *const[]){"name"},
-                                     .values = (const char *const[]){name},
-                                     .count = 1u});
+                                           .out = &err_msg,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){name},
+                                           .count = 1u});
     const unsigned int at = mmgr_line_ok(&err_msg)
                                 ? EMBED_CALL(read_store, SchemaReadCtx, .work = args->work, .read = read,
                                              .bytes = args->work->texts.read_error_err_buf, .size = err_msg.at)

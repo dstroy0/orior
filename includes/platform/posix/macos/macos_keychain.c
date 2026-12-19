@@ -2,20 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // macos_keychain.c: the keychain on macOS, the login keychain through `security`, which takes the secret as a word
 // (../posix_systems.h)
-#include "../posix_systems.h"
 #include "../../../system_calls/system_calls.h"
+#include "../posix_systems.h"
 
 #if defined(__APPLE__)
 
 const char g_keychain_program[] = "keychain.program-macos";
 
-int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result,
-                               VerbaLinea *err_buf)
+int keychain_store_started(const char *named, const ErrMsgServiceCtx *args, RunResult *run_result, VerbaLinea *err_buf)
 {
     const char *const words[10] = {"security", "add-generic-password", "-U", "-s",         named,
                                    "-a",       args->account,          "-w", args->secret, NULL};
-    return EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                      .count = 0u, .run_result = run_result, .err_msg = err_buf);
+    return EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
+                      .run_result = run_result, .err_msg = err_buf);
 }
 
 void keychain_lookup_words(const char **words, const char *named, const char *account)

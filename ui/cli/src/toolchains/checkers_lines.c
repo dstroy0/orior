@@ -24,8 +24,7 @@ EMBED_INLINE void cli_trim(const CheckersLinesCtx *args)
 {
     const char **at = args->at;
     unsigned long long *length = args->length;
-    const unsigned long long leading =
-        cellul.span(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = TEXT_WHITE});
+    const unsigned long long leading = cellul.span(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = TEXT_WHITE});
     *at += leading;
     *length -= leading;
     *length -= cellul.span_last(&(CatenaFinitaCfg){.src = *at, .cap = *length, .other = TEXT_WHITE});

@@ -15,8 +15,8 @@ int platform_file_pick(const PathCapacityCtx *args)
     args->path_out[0] = '\0';
     RunResult *const run_result = run_result_alloc();
     // a reader who cancels ends osascript with an error
-    int chosen = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL,
-                            .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
+    int chosen = EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = NULL, .settings = NULL, .count = 0u,
+                            .run_result = run_result, .err_msg = &err_msg) &&
                  (run_result->code == 0LL) && (run_result->out_size > 0ULL);
     unsigned long long end = chosen ? run_result->out_size : 0ULL;
     end = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = run_result->out, .at = end,

@@ -7,8 +7,8 @@
 #include "plugin_panels.h"
 
 #include "../../../includes/command_line/command_line_base.h"
-#include "../../cli/src/scripts/scripts.h"
 #include "../../../includes/text/text.h"
+#include "../../cli/src/scripts/scripts.h"
 
 _Static_assert(GUI_PLUGIN_PANELS_CHOOSE + CLI_SCRIPTS_PANELS <= GUI_PLUGIN_PANELS_TAB,
                "the panels' choices come before the tabs");
@@ -59,9 +59,9 @@ EMBED_INLINE Rect plugin_panels_cell_rect(const PluginPanelsPartCtx *args)
     // the place is under the count, far inside an int
     const int place = (int)args->place;
     return (Rect){rect.x + (place * share),
-                     EMBED_CALL(plugin_panels_line_y, PluginPanelsPartCtx, .pane = args->pane, .line = args->line),
-                     (args->place + 1u == args->count) ? rect.width - (place * share) : share,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(plugin_panels_line_y, PluginPanelsPartCtx, .pane = args->pane, .line = args->line),
+                  (args->place + 1u == args->count) ? rect.width - (place * share) : share,
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_PANE_CHOICE)};
 }
 
 static unsigned int plugin_panels_rows(const GuiPaneCfg *args)
@@ -297,8 +297,8 @@ static void plugin_panels_row_draw(const GuiPaneCfg *args)
         const int dot = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_DOT);
         const Color dot_color = row.failed ? palette->error : palette->signal;
         EMBED_CALL(gui_pane_field.box_draw, GuiPaneFieldCfg, .pane = args,
-                   .rect = (Rect){x, rect.y + ((rect.height - dot) / 2), dot, dot},
-                   .radius = GUI_PLUGIN_PANELS_DOT / 2, .color = dot_color, .inside = dot_color);
+                   .rect = (Rect){x, rect.y + ((rect.height - dot) / 2), dot, dot}, .radius = GUI_PLUGIN_PANELS_DOT / 2,
+                   .color = dot_color, .inside = dot_color);
         x += dot + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_DOT_GAP);
         name_color = palette->text;
         status_color = palette->text_2;

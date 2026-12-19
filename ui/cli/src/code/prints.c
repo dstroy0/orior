@@ -3,10 +3,10 @@
 // prints.c: the lines that a change added that print as a print for a task does. The call reads them from git's diff of
 // each repository of the tree, and from the files new to git
 #include "prints.h"
-#include "../../../../includes/pool/pool.h"
-#include "../editor/files_internal.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
 #include "git.h"
 
 // A print found: its path and text in the texts, its line from 0, and its text's bytes
@@ -88,9 +88,9 @@ int cli_prints_line(const CliPrintsPathCfg *args)
 {
     // the extension after the path's last dot, in lower case
     char extension[NAME_MAX_LEN];
-    const char *const dot = EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = args->path,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
+    const char *const dot =
+        EMBED_CALL(text_byte.last, TextByteCfg, .text = args->path,
+                   .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}), .byte = '.');
     (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .out_capacity = extension,
                      .capacity = sizeof(extension), .text = (dot != NULL) ? (dot + 1) : "");
     // the line with the whitespace at its start left off

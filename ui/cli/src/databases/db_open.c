@@ -123,7 +123,7 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
     CliDbOpen *open = NULL;
     embed_word stamp = 0u;
     const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+                                                  (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
     if (place < CLI_DB_OPENS)
     {
         open = &s_places[place];

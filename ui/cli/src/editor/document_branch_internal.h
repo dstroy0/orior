@@ -4,11 +4,11 @@
 // state that two files read, and the calls that one file makes into another (document_branch.c)
 #ifndef CLI_DOCUMENT_BRANCH_INTERNAL_H
 #define CLI_DOCUMENT_BRANCH_INTERNAL_H
-#include "../../../../includes/code/symbols.h"
-#include "../code/symbols_internal.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../code/symbols_internal.h"
 #include "document_internal.h"
 #include "highlight.h"
 #include "pages.h"

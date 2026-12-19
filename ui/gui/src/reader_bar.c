@@ -37,10 +37,10 @@ Rect gui_reader_bar_button(const GuiReaderBarCfg *args)
         x += item.line ? line : (side + gap);
     }
     // the button's own item: a line has no button, and a row that does not show has none
-    const int shown = (frame->reader_bar.height > 0) &&
-                      EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = args->at, .item = &item,
-                                 .icon_out = &icon) &&
-                      !item.line;
+    const int shown =
+        (frame->reader_bar.height > 0) &&
+        EMBED_CALL(reader_menus.toolbar_item, ReaderMenusCfg, .at = args->at, .item = &item, .icon_out = &icon) &&
+        !item.line;
     return shown ? (Rect){x, y, side, side} : (Rect){x, y, 0, 0};
 }
 
@@ -73,10 +73,9 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
     const unsigned int icon_side = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                             .pixels = GUI_READER_BAR_ICON, .scale = scale);
     const RasterMask *const mask_bits =
-        (args->icon[0] != '\0')
-            ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = drawn->icons, .name = args->icon, .size = icon_side,
-                         .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS)
-            : NULL;
+        (args->icon[0] != '\0') ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = drawn->icons, .name = args->icon,
+                                             .size = icon_side, .stroke = ICON_STROKE * (float)icon_side / ICON_UNITS)
+                                : NULL;
     if (mask_bits != NULL)
     {
         // the icon's side is far inside what an int represents
@@ -96,8 +95,8 @@ EMBED_INLINE void reader_bar_face_draw(const ReaderBarCtx *args)
     const int baseline =
         EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = drawn->glyphs, .face = FACE_HEAD_BOLD,
                    .size = size, .top = args->button.y, .pixel_height = args->button.height);
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster,
-                     .glyphs = drawn->glyphs, .face = FACE_HEAD_BOLD, .size = size,
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = drawn->raster, .glyphs = drawn->glyphs,
+                     .face = FACE_HEAD_BOLD, .size = size,
                      .x_f32 = (float)args->button.x + (((float)args->button.width - measured) / 2.0f), .y = baseline,
                      .text = character, .length = 1ULL, .color = args->color, .clip = drawn->frame->reader_bar);
 }
@@ -113,8 +112,8 @@ void gui_reader_bar_draw(const GuiReaderBarCfg *args)
     const int one = EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 1, .scale = scale);
     const int line_room =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_LINE, .scale = scale);
-    const unsigned int radius = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4,
-                                                         .scale = scale);
+    const unsigned int radius =
+        (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = 4, .scale = scale);
     const unsigned int count = EMBED_CALL(reader_menus.toolbar_count, ReaderMenusCfg, .at = 0u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -131,9 +130,8 @@ void gui_reader_bar_draw(const GuiReaderBarCfg *args)
             const int side =
                 EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_READER_BAR_BUTTON, .scale = scale);
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-                       .rect = (Rect){button.x + (line_room / 2), frame->reader_bar.y +
-                                                                         ((frame->reader_bar.height - side) / 2),
-                                         one, side},
+                       .rect = (Rect){button.x + (line_room / 2),
+                                      frame->reader_bar.y + ((frame->reader_bar.height - side) / 2), one, side},
                        .color = args->palette->line);
             continue;
         }

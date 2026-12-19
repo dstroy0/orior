@@ -133,8 +133,8 @@ unsigned int *branch_line_record(const DocumentBranchCtx *args)
                             .dst = args->length_out,
                             .bytes = sizeof(*args->length_out)});
     return (place != DOC_NO_RUNS) ? EMBED_CALL(branch_record_alloc, DocumentBranchCtx, .one_read = args->one_read,
-                                                   .place = place, .work = args->work)
-                                      : NULL;
+                                               .place = place, .work = args->work)
+                                  : NULL;
 }
 
 // `bytes` of zeros written from `at` of the movable cell `cell`, a block at a time
@@ -420,8 +420,7 @@ void branch_units_utf8(const DocumentBranchCtx *args)
             character = 0x10000u + ((character - 0xd800u) << 10u) + (unit[place + 1ULL] - 0xdc00u);
             place += 1ULL;
         }
-        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = args->out,
-                   .character = character);
+        EMBED_CALL(line_character_internal.utf8_append, LineLetterCtx, .line = args->out, .character = character);
         place += 1ULL;
     }
 }
@@ -436,11 +435,10 @@ void branch_line_append(const DocumentBranchCtx *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = args->lines->lengths, .offset = line * sizeof(count), .dst = &count, .bytes = sizeof(count)});
     unsigned short *const unit =
-        (count == 0ULL) ? NULL
-        : (args->work != NULL)
-            ? EMBED_CALL(branch_work_room, DocumentBranchCtx, .work = args->work,
-                         .at_u64 = count * sizeof(unsigned short))
-            : g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned short), g_editor_owner);
+        (count == 0ULL)        ? NULL
+        : (args->work != NULL) ? EMBED_CALL(branch_work_room, DocumentBranchCtx, .work = args->work,
+                                            .at_u64 = count * sizeof(unsigned short))
+                               : g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned short), g_editor_owner);
     if (unit == NULL)
     {
         return;

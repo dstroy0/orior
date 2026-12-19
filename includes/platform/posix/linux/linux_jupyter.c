@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_jupyter.c: the reader's Jupyter data on Linux, under XDG's data folder, or under ~/.local/share where XDG
 // names none
-#include "../../../system_calls/system_calls.h"
-#include "../../../system_calls/query_calls.h"
 #include "../../../jupyter/jupyter_calls.h"
+#include "../../../system_calls/query_calls.h"
+#include "../../../system_calls/system_calls.h"
 
 #if defined(__linux__)
 
@@ -26,7 +26,7 @@ unsigned int jupyter_reader_folders(const JupyterSystemCtx *args)
     char local[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = ".local", .joined = local);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = local, .relative = "share", .joined = under);
-    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders,
-                      .count = args->count, .folder = under, .name = "jupyter");
+    return EMBED_CALL(jupyter_system.folder_append, JupyterSystemCtx, .folders = args->folders, .count = args->count,
+                      .folder = under, .name = "jupyter");
 }
 #endif

@@ -3,10 +3,10 @@
 // debug_processes.c: the processes of the machine a session can attach to, by their names, this one and the system's
 // idle process left out
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // A process listed: its number, and where its name and its line start in the text
 typedef struct
@@ -118,16 +118,14 @@ static void processes_sort(const DebugProcessesCtx *args)
 
 void debug_processes(const DebugOutErrMsgIdStepCfg *args)
 {
-    CliDebugListing listing = {NULL, 0u, CLI_DEBUG_PROCESSES, NULL, 1ULL, CLI_DEBUG_PROCESS_TEXT, process_own(),
-                               NULL};
-    listing.process = g_platform_guard->temporary_buf_alloc(CLI_DEBUG_PROCESSES * sizeof(CliDebugProcess),
-                                                            g_debug_processes_owner);
+    CliDebugListing listing = {NULL, 0u, CLI_DEBUG_PROCESSES, NULL, 1ULL, CLI_DEBUG_PROCESS_TEXT, process_own(), NULL};
+    listing.process =
+        g_platform_guard->temporary_buf_alloc(CLI_DEBUG_PROCESSES * sizeof(CliDebugProcess), g_debug_processes_owner);
     listing.text = g_platform_guard->temporary_buf_alloc(CLI_DEBUG_PROCESS_TEXT, g_debug_processes_owner);
     if ((listing.process != NULL) && (listing.text != NULL))
     {
         listing.text[0] = '\0';
-        EMBED_CALL(context_internal.processes_each, ContextCtx, .each_callback = processes_list,
-                   .context = &listing);
+        EMBED_CALL(context_internal.processes_each, ContextCtx, .each_callback = processes_list, .context = &listing);
         listing.sorted = g_platform_guard->temporary_buf_alloc(
             ((unsigned long long)listing.count + 1ULL) * sizeof(CliDebugProcess), g_debug_processes_owner);
     }

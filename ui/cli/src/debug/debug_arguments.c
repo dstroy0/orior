@@ -17,8 +17,8 @@ static const char s_spaces[] = " \t\n\r\f\v";
 int cli_debug_sign(const CliDebugJsonNodeCtx *args)
 {
     long long *value = args->value;
-    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = args->node, .type = CFG_JSON_NUMBER)
+    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = args->node, .type = CFG_JSON_NUMBER)
                                  ? args->json->text + args->json->node[args->node].text
                                  : NULL;
     const unsigned long long length = (text != NULL) ? args->json->node[args->node].length : 0ULL;
@@ -57,8 +57,8 @@ int cli_debug_sign(const CliDebugJsonNodeCtx *args)
 int cli_debug_unsigned(const CliDebugJsonNodeValueU64sCtx *args)
 {
     unsigned long long *value = args->value_u64s;
-    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = args->node, .type = CFG_JSON_NUMBER)
+    const char *const text = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = args->node, .type = CFG_JSON_NUMBER)
                                  ? args->json->text + args->json->node[args->node].text
                                  : NULL;
     const unsigned long long length = (text != NULL) ? args->json->node[args->node].length : 0ULL;
@@ -80,8 +80,8 @@ int cli_debug_unsigned(const CliDebugJsonNodeValueU64sCtx *args)
 
 int cli_debug_true(const CliDebugJsonNodeCtx *args)
 {
-    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                      .node = args->node, .type = CFG_JSON_TRUE);
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = args->node,
+                      .type = CFG_JSON_TRUE);
 }
 
 const char *cli_debug_text(const CliDebugJsonNodeFallbackCtx *args)
@@ -228,8 +228,7 @@ EMBED_INLINE char *arguments_string_fill(const DebugArgumentsCtx *args)
         mmgr_line_put(&marked, args->names[one]);
         mmgr_line_ch(&marked, '}');
         const unsigned long long mark_size = marked.at;
-        const unsigned long long with_size =
-            cellul.len(&(CatenaFinitaCfg){.src = args->withs[one], .cap = POOL_BYTES});
+        const unsigned long long with_size = cellul.len(&(CatenaFinitaCfg){.src = args->withs[one], .cap = POOL_BYTES});
         const unsigned long long marks = EMBED_CALL(arguments_marks_counted, DebugArgumentsCtx, .text = was,
                                                     .size_value = at_end, .mark = mark, .mark_size = mark_size);
         // the pass's text: the marks' bytes out, their replacements in, and the end's 0
@@ -291,8 +290,8 @@ static unsigned int arguments_fill(const DebugArgumentsCtx *args)
                    .type = CFG_JSON_STRING))
     {
         unsigned long long length = 0ULL;
-        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                            .json_read = json, .node = from, .length_pointer = &length);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = from, .length_pointer = &length);
         unsigned long long size = 0ULL;
         char *const filled =
             EMBED_CALL(arguments_string_fill, DebugArgumentsCtx, .text = text, .length = length, .names = args->names,
@@ -353,8 +352,7 @@ static unsigned int arguments_fill(const DebugArgumentsCtx *args)
     }
     return (from == JSON_NONE)
                ? EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = to, .type = CFG_JSON_NULL)
-               : EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = to, .from = json,
-                            .node = from);
+               : EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = to, .from = json, .node = from);
 }
 
 unsigned int cli_debug_fill(const CliDebugJsonCtx *args)
@@ -376,8 +374,8 @@ EMBED_INLINE const char *arguments_trim(const DebugArgumentsCtx *args)
     {
         start += 1ULL;
     }
-    while ((end > start) && (cellul.chr(&(CatenaFinitaCfg){
-                                 .src = s_spaces, .cap = POOL_BYTES, .byte = args->text[end - 1ULL]}) != NULL))
+    while ((end > start) &&
+           (cellul.chr(&(CatenaFinitaCfg){.src = s_spaces, .cap = POOL_BYTES, .byte = args->text[end - 1ULL]}) != NULL))
     {
         end -= 1ULL;
     }
@@ -391,32 +389,31 @@ EMBED_INLINE int arguments_names_path(const DebugArgumentsCtx *args)
     int marked = 0;
     int dotted = 1;
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = POOL_BYTES});
-    marked = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->one, .at = 0ULL,
-                        .size = size, .set = "/\\*.") < size;
+    marked = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = args->one, .at = 0ULL, .size = size,
+                        .set = "/\\*.") < size;
     dotted = EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->one, .at = 0ULL,
-                        .size = size, .classes = TEXT_CHARACTERS | TEXT_DIGITS | TEXT_END_ASCII,
-                        .set = "_.") == size;
+                        .size = size, .classes = TEXT_CHARACTERS | TEXT_DIGITS | TEXT_END_ASCII, .set = "_.") == size;
     return marked && !dotted;
 }
 
 void cli_debug_step_arguments(const CliDebugJsonLanguageCtx *args)
 {
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->to,
-                    .node = args->arguments, .type = CFG_JSON_OBJECT))
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->to, .node = args->arguments,
+                    .type = CFG_JSON_OBJECT))
     {
         return;
     }
-    const unsigned int skip = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                         .json_read = args->json, .object = args->stepping, .name = "skip");
-    const unsigned int ours_index = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = args->json, .object = args->stepping, .name = "mine_only");
+    const unsigned int skip = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                         .object = args->stepping, .name = "skip");
+    const unsigned int ours_index = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                               .object = args->stepping, .name = "mine_only");
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "python", .cap = POOL_BYTES}))
     {
         const int ours_only =
             (ours_index == JSON_NONE) || EMBED_CALL(cli_debug_json_node_internal.debug_true, CliDebugJsonNodeCtx,
-                                                        .json = args->json, .node = ours_index);
-        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to,
-                   .object = args->arguments, .name = "justMyCode",
+                                                    .json = args->json, .node = ours_index);
+        EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = args->arguments,
+                   .name = "justMyCode",
                    .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to,
                                        .type = ours_only ? CFG_JSON_TRUE : CFG_JSON_FALSE));
         const unsigned int rules =
@@ -442,15 +439,13 @@ void cli_debug_step_arguments(const CliDebugJsonLanguageCtx *args)
                 EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to, .type = CFG_JSON_OBJECT);
             EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = rule,
                        .name = EMBED_CALL(arguments_names_path, DebugArgumentsCtx, .one = one) ? "path" : "module",
-                       .value =
-                           EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
-                                      .json = args->to, .text = trimmed, .length = length));
+                       .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
+                                           .json = args->to, .text = trimmed, .length = length));
             EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = rule,
                        .name = "include",
                        .value = EMBED_CALL(json_tree_type.json_init, JsonTreeTypeCfg, .json = args->to,
                                            .type = CFG_JSON_FALSE));
-            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->to, .array = rules,
-                       .value = rule);
+            EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->to, .array = rules, .value = rule);
             count += 1u;
         }
         if (count > 0u)
@@ -471,11 +466,11 @@ void cli_debug_step_arguments(const CliDebugJsonLanguageCtx *args)
         unsigned long long length = 0ULL;
         const char *const trimmed =
             EMBED_CALL(arguments_trim, DebugArgumentsCtx,
-                       .text = EMBED_CALL(
-                           cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = args->json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = args->json, .array = skip, .index = at),
-                           .fallback = ""),
+                       .text = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
+                                          .json = args->json,
+                                          .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                             .json_read = args->json, .array = skip, .index = at),
+                                          .fallback = ""),
                        .length_pointer = &length);
         if (length > 0ULL)
         {
@@ -498,8 +493,8 @@ void cli_debug_step_arguments(const CliDebugJsonLanguageCtx *args)
     EMBED_CALL(json_tree_array.json_append, JsonTreeArrayCfg, .json = args->to, .array = commands,
                .value = EMBED_CALL(json_tree_text_length_type.json_string_init, JsonTreeTextLengthTypeCfg,
                                    .json = args->to, .text = joined.out, .length = joined.at));
-    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to,
-               .object = args->arguments, .name = "initCommands", .value = commands);
+    EMBED_CALL(json_tree_object_name.json_set, JsonTreeObjectNameCfg, .json = args->to, .object = args->arguments,
+               .name = "initCommands", .value = commands);
 }
 
 void cli_debug_breakpoints_write(const CliDebugSessionCtx *args)
@@ -517,8 +512,8 @@ void cli_debug_breakpoints_write(const CliDebugSessionCtx *args)
         unsigned long long line = 0ULL;
         (void)EMBED_CALL(cli_debug_json_node_value_u_64s_internal.debug_unsigned, CliDebugJsonNodeValueU64sCtx,
                          .json = args->json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                            .json_read = args->json, .object = one, .name = "line"),
+                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                            .object = one, .name = "line"),
                          .value_u64s = &line);
         mmgr_line_put(args->out, (at > 0u) ? ",{\"line\":" : "{\"line\":");
         mmgr_line_decimal(args->out, (line & 0xffffffffULL) + 1ULL, 1u);

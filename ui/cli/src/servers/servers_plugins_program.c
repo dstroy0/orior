@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_plugins_program.c: what a plugin's server starts as. That is the program that its toolchain finds, and the
 // arguments and options that it starts with. In each, `{folder}` is the folder that holds the program
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/servers/servers_internal.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
 
 // the program that a plugin's server starts as, found by its toolchain where `server` names one, into `program`. The
 // folder that holds it goes into `folder`, each sized for PATH_MAX_LEN. 1, or 0 with why
@@ -55,14 +55,14 @@ int servers_plugin_program(const ServersErrMsgJsonCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const char *const names[1] = {name};
     if ((tool == JSON_NONE) || (found.folder[0] == '\0') ||
-        !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder, .names = names,
-                    .count = 1u, .path = args->program))
+        !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder, .names = names, .count = 1u,
+                    .path = args->program))
     {
         command_line_message_put(&(MessageCfg){.id = "servers-plugins-program.not-found-file-toolchains",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"name", "toolchain"},
-                                         .values = (const char *const[]){name, toolchain},
-                                         .count = 2u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"name", "toolchain"},
+                                               .values = (const char *const[]){name, toolchain},
+                                               .count = 2u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->folder_out, .src = found.folder, .bytes = PATH_MAX_LEN});
@@ -99,10 +99,10 @@ void servers_plugin_folder_append(const ServersTextCtx *args)
 // the arguments of `server` put into `words`, each `{folder}` in one written as `folder`
 void servers_plugin_args(const ServersJsonServerCtx *args)
 {
-    const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                              .json_read = args->json, .object = args->server_u32, .name = "args");
-    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                        .json_read = args->json, .node = arguments, .type = CFG_JSON_ARRAY)
+    const unsigned int arguments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                              .object = args->server_u32, .name = "args");
+    for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                        .node = arguments, .type = CFG_JSON_ARRAY)
                                  ? args->json->node[arguments].first
                                  : JSON_NONE;
          item != JSON_NONE; item = args->json->node[item].next)

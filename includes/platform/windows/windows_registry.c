@@ -3,11 +3,11 @@
 // windows_registry.c: the PATH as the registry stores it now, the system's and the reader's. The calls read and set
 // a variable of the reader's own as text whose %NAME% parts expand. They tell every open program that the environment
 // changed
-#include "../../system_calls/system_calls.h"
 #include "../../messages/messages.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -75,10 +75,10 @@ int command_line_registry_set_user_value(const ErrMsgNameCtx *args)
     if ((units == 0) || (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, wide_name, NAME_MAX_LEN) == 0))
     {
         command_line_message_put(&(MessageCfg){.id = "registry.name-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = &args->name,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = &args->name,
+                                               .count = 1u});
         return 0;
     }
     HKEY opened = NULL;
@@ -88,10 +88,10 @@ int command_line_registry_set_user_value(const ErrMsgNameCtx *args)
         // a registry error is a small number above 0
         const unsigned long long code = (unsigned long long)result;
         command_line_message_put(&(MessageCfg){.id = "registry.environment-not-opened",
-                                         .out = args->err_msg,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &code,
+                                               .number_count = 1u});
         return 0;
     }
     // the units written count the closing zero, and each is two bytes
@@ -102,13 +102,13 @@ int command_line_registry_set_user_value(const ErrMsgNameCtx *args)
         // a registry error is a small number above 0
         const unsigned long long shown = (unsigned long long)result;
         command_line_message_put(&(MessageCfg){.id = "registry.not-written",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = &args->name,
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &shown,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = &args->name,
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &shown,
+                                               .number_count = 1u});
         return 0;
     }
     return 1;
@@ -133,10 +133,9 @@ void command_line_registry_expand(const OutCtx *args)
             : 0;
     if (converted == 0)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->out,
-                          .src = args->text,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->out,
+                                .src = args->text,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});
     }
 }
 #endif

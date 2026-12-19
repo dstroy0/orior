@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_curl_line.c: the curl line that sends the request at a line of a file, for bash and the shells that read
 // quotes as it does. Each part is on a line of its own, and the call writes the whole as a JSON string
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "requests_internal.h"
 
 typedef struct

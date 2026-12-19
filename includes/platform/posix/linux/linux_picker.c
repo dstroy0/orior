@@ -6,12 +6,12 @@
 #if defined(__linux__)
 // sockets, poll and getuid are POSIX, outside strict C11
 #endif
-#include "../../../system_calls/system_calls.h"
-#include "../../../text/text.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../../pool/pool.h"
 #include "../../../system_calls/query_calls.h"
+#include "../../../system_calls/system_calls.h"
+#include "../../../text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
@@ -534,8 +534,7 @@ static int dbus_connect(void)
             mmgr_line_put_n(&named, from,
                             (embed_word)EMBED_CALL(
                                 text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = from, .at = 0ULL,
-                                .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}),
-                                .set = ",;"));
+                                .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = POOL_BYTES}), .set = ",;"));
         }
     }
     if (named.at == 0ULL)

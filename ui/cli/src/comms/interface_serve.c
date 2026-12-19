@@ -9,8 +9,8 @@
 #include "../../../../includes/command_line/rings.h"
 #include "../../../../includes/comms/comms_internal.h"
 
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/container/container.h"
+#include "../../../../includes/messages/messages.h"
 
 IpcServed g_ipc_served = {0};
 
@@ -171,8 +171,8 @@ EMBED_INLINE int serve_send(const InterfaceServeCtx *args)
     const int sent =
         EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end, .bytes_read = length,
                    .size = sizeof(length), .region = inline_body ? NULL : &args->entry->region) &&
-        EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end,
-                   .bytes_read = prefix.out, .size = prefix.at, .region = NULL) &&
+        EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end, .bytes_read = prefix.out,
+                   .size = prefix.at, .region = NULL) &&
         (!inline_body || EMBED_CALL(ipc_end_size_internal.write, IpcEndSizeCtx, .end = &args->joined->end,
                                     .bytes_read = body, .size = args->entry->size, .region = NULL));
     if (sent && !inline_body)
@@ -216,8 +216,8 @@ static void serve_drain(void *context)
         if (EMBED_ATOMIC_LOAD(&joined->answer_waits) != 0u)
         {
             if ((EMBED_ATOMIC_LOAD(&joined->sending) != 0u) &&
-                !EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &joined->end,
-                            .bytes = joined->answer, .size = joined->answer_size, .region = NULL))
+                !EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &joined->end, .bytes = joined->answer,
+                            .size = joined->answer_size, .region = NULL))
             {
                 EMBED_CALL(serve_end_broken, InterfaceServeCtx, .joined = joined);
             }
@@ -275,10 +275,10 @@ EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
     if (!EMBED_CALL(comms_key_process.process_get, CommsKeyProcessCfg, .key = key, .process_pointer = &supplied))
     {
         command_line_message_put(&(MessageCfg){.id = "interface-serve.key-given-no-process",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = &err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = args->joined, .why = err_msg.out,
                          .size = err_msg.at);
         return 0;
@@ -287,17 +287,17 @@ EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
     Process *const parents =
         EMBED_CALL(container_container.processes_alloc, ContainerCfg, .owner = g_ipc_owner, .count_pointer = &count);
     const int under =
-        args->joined->has_peer && ((args->joined->peer == supplied) ||
-                                   EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = supplied,
-                                              .id = args->joined->peer, .parents = parents, .count = count));
+        args->joined->has_peer &&
+        ((args->joined->peer == supplied) || EMBED_CALL(container_root_id.under, ContainerRootIdCfg, .root = supplied,
+                                                        .id = args->joined->peer, .parents = parents, .count = count));
     g_platform_guard->buf_release(parents, g_ipc_owner);
     if (!under)
     {
         command_line_message_put(&(MessageCfg){.id = "interface-serve.key-given-another-process",
-                                         .out = &err_msg,
-                                         .names = (const char *const[]){"name"},
-                                         .values = (const char *const[]){args->name},
-                                         .count = 1u});
+                                               .out = &err_msg,
+                                               .names = (const char *const[]){"name"},
+                                               .values = (const char *const[]){args->name},
+                                               .count = 1u});
         (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = args->joined, .why = err_msg.out,
                          .size = err_msg.at);
     }
@@ -318,9 +318,8 @@ static void serve_read(void *context)
     unsigned long long size = 0ULL;
     PlatformPoolPass pass;
     int held = 0;
-    if ((EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &joined->end,
-                    .frame = joined->frame, .capacity = IPC_FRAME, .size_pointer = &size,
-                    .err_msg = &err_msg) == IPC_FRAME_READ) &&
+    if ((EMBED_CALL(ipc_err_msg_end_internal.frame_read, IpcErrMsgEndCtx, .end = &joined->end, .frame = joined->frame,
+                    .capacity = IPC_FRAME, .size_pointer = &size, .err_msg = &err_msg) == IPC_FRAME_READ) &&
         platform_pool_pass_entered(&pass))
     {
         held = 1;
@@ -393,11 +392,10 @@ static void serve_accept(void *context)
         // stand fixed outside the pool, one set for each place, where they punch no hole in the persistent tier. The
         // grant of a place's place guards its set
         static IpcJoined s_places[IPC_JOINED];
-        static char s_bytes[IPC_JOINED]
-                           [IPC_FRAME + (IPC_ENTRIES * IPC_ENTRY_BODY) + IPC_SERVE_ANSWER];
+        static char s_bytes[IPC_JOINED][IPC_FRAME + (IPC_ENTRIES * IPC_ENTRY_BODY) + IPC_SERVE_ANSWER];
         embed_word stamp = 0u;
         const unsigned int place = ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
-                                                          (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
+                                                      (unsigned char *)s_places, sizeof(s_places[0]), &stamp);
         IpcJoined *const joined = (place < IPC_JOINED) ? &s_places[place] : NULL;
         if (joined != NULL)
         {
@@ -409,8 +407,7 @@ static void serve_accept(void *context)
             joined->frame = s_bytes[place];
             for (unsigned int at = 0u; at < IPC_ENTRIES; at += 1u)
             {
-                joined->entries[at].body =
-                    joined->frame + IPC_FRAME + ((unsigned long long)at * IPC_ENTRY_BODY);
+                joined->entries[at].body = joined->frame + IPC_FRAME + ((unsigned long long)at * IPC_ENTRY_BODY);
             }
             memor.set(&(MemoriaCfg){.dst = &joined->turnstiles, .val = 0, .bytes = sizeof(joined->turnstiles)});
             // the positions of the ring: the run of this place in the joined part of the rings block
@@ -432,8 +429,8 @@ static void serve_accept(void *context)
             VerbaLinea full_line = {full, sizeof(full), 0ULL};
             mmgr_line_ch(&full_line, IPC_TYPE_REFUSED);
             mmgr_line_put(&full_line, command_line_message("interface-serve.process-limit"));
-            (void)EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &end, .bytes = full,
-                             .size = full_line.at, .region = NULL);
+            (void)EMBED_CALL(ipc_end_internal.frame_write, IpcEndCtx, .end = &end, .bytes = full, .size = full_line.at,
+                             .region = NULL);
             EMBED_CALL(ipc_internal.close, IpcCtx, .end = &end);
             continue;
         }
@@ -483,10 +480,10 @@ static int cli_ipc_open_run(const IpcAddressCfg *args)
         return 0;
     }
     g_ipc_served.open = 1;
-    memor.cpy(&(MemoriaCfg){
-        .dst = args->address,
-        .src = g_ipc_served.address,
-        .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_ipc_served.address, .cap = POOL_BYTES}) + 1u});
+    memor.cpy(
+        &(MemoriaCfg){.dst = args->address,
+                      .src = g_ipc_served.address,
+                      .bytes = cellul.len(&(CatenaFinitaCfg){.src = g_ipc_served.address, .cap = POOL_BYTES}) + 1u});
     return 1;
 }
 
@@ -520,9 +517,8 @@ int comms_ipc_listen_request(const IpcServeChannelCfg *args)
         mmgr_line_put(err_msg, command_line_message("interface-serve.process-listens-max-32"));
         return 0;
     }
-    if (!EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = args->joined->key, .channel = channel,
-                    .queued = 1, .recv = serve_recv, .context = args->joined, .listener = &listener,
-                    .err_msg = err_msg))
+    if (!EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = args->joined->key, .channel = channel, .queued = 1,
+                    .recv = serve_recv, .context = args->joined, .listener = &listener, .err_msg = err_msg))
     {
         return 0;
     }

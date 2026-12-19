@@ -4,13 +4,13 @@
 // stopped the read, and a section that it has no place for, with the sections near its name. Also each alias's form and
 // accessor. Then each library, plugin and bundle in its form, against the versions and libraries that the catalog
 // contains. A catalog belongs to the build above its `gradle` folder
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "builds_internal.h"
 #include "embed_types.h"
 #include "version_catalog_internal.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
 // the sections that a catalog contains, and the keys of a library's and a plugin's tables. Also the first words of a
 // library's alias that name the catalog's other sections
@@ -104,8 +104,7 @@ EMBED_INLINE void entries_library(const VersionCatalogEntriesCtx *args)
         const char *const text = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                             .versions = args->versions, .at = args->entry->text_at);
         unsigned long long last = args->entry->text_size;
-        last = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = last,
-                          .set = ":");
+        last = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = text, .at = last, .set = ":");
         if (!EMBED_CALL(entries_parts, VersionCatalogEntriesCtx, .versions = args->versions, .text = text,
                         .size = args->entry->text_size, .count = 3u))
         {
@@ -300,12 +299,12 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
             command_line_message_put(
                 &(MessageCfg){.id = "version-catalog-entries.accessor-alias-above",
-                                 .out = &msg,
-                                 .names = (const char *const[]){"alias", "named"},
-                                 .values = (const char *const[]){alias, named},
-                                 .sizes = (const unsigned long long[]){(unsigned long long)(args->entry->key_size),
-                                                                       (unsigned long long)(line.at)},
-                                 .count = 2u});
+                              .out = &msg,
+                              .names = (const char *const[]){"alias", "named"},
+                              .values = (const char *const[]){alias, named},
+                              .sizes = (const unsigned long long[]){(unsigned long long)(args->entry->key_size),
+                                                                    (unsigned long long)(line.at)},
+                              .count = 2u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = args->entry->from, .to = args->entry->to,
                              .severity = CLI_BUILD_ERROR, .code = "catalog-alias");
@@ -334,8 +333,7 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
     const char *const dot = memor.chr(&(MemoriaCfg){.src = named, .val = '.', .bytes = line.at});
     const unsigned long long head = (dot != NULL) ? (unsigned long long)(dot - named) : line.at;
     for (unsigned int at = 0u;
-         (cellul.eq(&(CatenaFinitaCfg){.src = args->section, .other = "libraries", .cap = POOL_BYTES})) &&
-         (at < 6u);
+         (cellul.eq(&(CatenaFinitaCfg){.src = args->section, .other = "libraries", .cap = POOL_BYTES})) && (at < 6u);
          at += 1u)
     {
         if ((cellul.len(&(CatenaFinitaCfg){.src = s_reserved[at], .cap = POOL_BYTES}) == head) &&
@@ -440,8 +438,8 @@ static void cli_versions_check_with(const CliVersionCatalogTextCtx *args, CliVer
         unsigned int type = 5u;
         for (unsigned int one = 0u; one < 5u; one += 1u)
         {
-            type = (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_sections[one], .cap = POOL_BYTES})) ? one
-                                                                                                                 : type;
+            type =
+                (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = s_sections[one], .cap = POOL_BYTES})) ? one : type;
         }
         if (type == 5u)
         {

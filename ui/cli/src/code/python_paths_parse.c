@@ -4,8 +4,8 @@
 // strings, whole numbers, tuples and lists, attributes, calls, indexes and slices, `/` and `+`. The call passes over a
 // keyword argument's name
 #include "../../../../includes/regexp/regexp.h"
-#include "../editor/files_internal.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/files_internal.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "python_paths_internal.h"

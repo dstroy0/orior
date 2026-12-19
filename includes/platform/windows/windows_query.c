@@ -4,11 +4,11 @@
 // file's time, make a path full, and use the terminal. They also give the host compiler and the engine's objects of a
 // link
 #include "../../callback_cfg/callback_cfg.h"
-#include "../../text/text.h"
-#include "../../system_calls/query_calls.h"
-#include "memoria_operor/memoria_operor.h"
-#include "cellularum_laboro/cellularum_laboro.h"
 #include "../../pool/pool.h"
+#include "../../system_calls/query_calls.h"
+#include "../../text/text.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -359,9 +359,9 @@ void query_nvcc_host(const QueryNvccCtx *args)
         return;
     }
     // the folder cl is in, nvcc's host compiler. The byte found is in `cl`, which this call owns and writes
-    char *const slash = (char *)EMBED_CALL(
-        text_byte.last, TextByteCfg, .text = cl,
-        .length_value = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = POOL_BYTES}), .byte = '\\');
+    char *const slash =
+        (char *)EMBED_CALL(text_byte.last, TextByteCfg, .text = cl,
+                           .length_value = cellul.len(&(CatenaFinitaCfg){.src = cl, .cap = POOL_BYTES}), .byte = '\\');
     if (slash == NULL)
     {
         return;

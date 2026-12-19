@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_binary.c: the program that runs a Rust test, built as cargo test builds it, for a debugger to start it. The
 // call reads it from Cargo's own words of the artifacts it made
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/executables/executables.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "cargo_report.h"
@@ -35,15 +35,14 @@ EMBED_INLINE int binary_is(const CargoBinaryCtx *args)
     int is_lib = 0;
     int is_bin = 0;
     int is_test = 0;
-    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = args->types, .index = index) != JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = args->types, .index = index) != JSON_NONE;
          index += 1u)
     {
-        const char *const type =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = args->types, .index = index),
-                       .length_pointer = NULL);
+        const char *const type = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                               .json_read = json, .array = args->types, .index = index),
+                                            .length_pointer = NULL);
         if (type == NULL)
         {
             continue;
@@ -76,47 +75,43 @@ EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
 {
     unsigned long long size = args->size;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
-    const unsigned int message =
-        (size <= CLI_CARGO_LINE_TEXT)
-            ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                         .text = args->line, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &unread,
-                         .owner = g_tests_owner)
-            : JSON_NONE;
-    const char *const reason =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = message, .name = "reason"),
-                   .length_pointer = NULL);
+    const unsigned int message = (size <= CLI_CARGO_LINE_TEXT)
+                                     ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
+                                                  .json = &json, .text = args->line, .size = size, .nodes_more = 0u,
+                                                  .text_more = 0ULL, .err_msg = &unread, .owner = g_tests_owner)
+                                     : JSON_NONE;
+    const char *const reason = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                          .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                             .json_read = &json, .object = message, .name = "reason"),
+                                          .length_pointer = NULL);
     const unsigned int test = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                          .object = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                               .json_read = &json, .object = message, .name = "profile"),
                                          .name = "test");
     const unsigned int target = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                            .object = message, .name = "target");
-    const char *const name =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = target, .name = "name"),
-                   .length_pointer = NULL);
+    const char *const name = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                        .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                           .json_read = &json, .object = target, .name = "name"),
+                                        .length_pointer = NULL);
     const char *const executable =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
                    .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
                                       .object = message, .name = "executable"),
                    .length_pointer = NULL);
-    const int named =
-        (reason != NULL) &&
-        (cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "compiler-artifact", .cap = POOL_BYTES})) &&
-        EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = test,
-                   .type = CFG_JSON_TRUE) &&
-        (executable != NULL) &&
-        EMBED_CALL(binary_is, CargoBinaryCtx, .target = &args->one->target, .json = &json,
-                   .types = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                       .object = target, .name = "type"),
-                   .name = (name != NULL) ? name : "");
+    const int named = (reason != NULL) &&
+                      (cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "compiler-artifact", .cap = POOL_BYTES})) &&
+                      EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = test,
+                                 .type = CFG_JSON_TRUE) &&
+                      (executable != NULL) &&
+                      EMBED_CALL(binary_is, CargoBinaryCtx, .target = &args->one->target, .json = &json,
+                                 .types = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                     .json_read = &json, .object = target, .name = "type"),
+                                 .name = (name != NULL) ? name : "");
     // the room of the program is a path's, and Cargo writes the path of a deep tree past it
     const unsigned long long length =
         named ? cellul.len(&(CatenaFinitaCfg){.src = executable, .cap = PATH_MAX_LEN}) : 0ULL;
@@ -126,8 +121,8 @@ EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = args->program, .src = executable, .bytes = length + 1u});
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return fits ? 1 : (named ? -1 : 0);
 }
 
@@ -196,8 +191,7 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
     words[count] = "--manifest-path";
     words[count + 1u] = manifest;
     words[count + 2u] = NULL;
-    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path,
-               .size = sizeof(cell->path));
+    EMBED_CALL(toolchains_count_path.run_path, ToolchainsCountPathCfg, .path = cell->path, .size = sizeof(cell->path));
     const PlatformSetting settings[1] = {{"PATH", cell->path}};
     RunResult *const run_result = run_result_alloc();
     if (!EMBED_CALL(words_internal.run, WordsCtx, .words = words, .folder = args->package, .settings = settings,
@@ -212,10 +206,10 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
     if (read < 0)
     {
         command_line_message_put(&(MessageCfg){.id = "cargo-binary.program-path-too-long",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->one->test.id},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->one->test.id},
+                                               .count = 1u});
     }
     else if (!built)
     {
@@ -233,10 +227,10 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
         else
         {
             command_line_message_put(&(MessageCfg){.id = "cargo-binary.cargo-test-built-no",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"id"},
-                                             .values = (const char *const[]){args->one->test.id},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"id"},
+                                                   .values = (const char *const[]){args->one->test.id},
+                                                   .count = 1u});
         }
     }
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
@@ -284,18 +278,18 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
     if (one == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "cargo-binary.not-rust-test-project",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
     }
     else if (full_length == PATH_MAX_LEN)
     {
         command_line_message_put(&(MessageCfg){.id = "cargo-binary.test-name-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
     }
     else
     {

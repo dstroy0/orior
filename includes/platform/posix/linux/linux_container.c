@@ -9,15 +9,15 @@
 #include "../../../callback_cfg/callback_cfg.h"
 #include "../../../container/container.h"
 #include "../../../messages/messages.h"
-#include "../../../text/text.h"
 #include "../../../parsers/line_read.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
+#include "../../../system_calls/system_calls.h"
+#include "../../../text/text.h"
 #include "../posix_systems.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/system_calls.h"
-#include "../../../system_calls/query_calls.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
@@ -182,10 +182,10 @@ int command_line_raised_platform(const ErrMsgFromCtx *args)
     {
         const char *const named_path = args->to;
         command_line_message_put(&(MessageCfg){.id = "elevate.pkexec-not-written",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     return 1;

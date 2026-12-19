@@ -9,11 +9,11 @@
 //
 // The shape is the Containers pane's (containers_pane.c)
 #include "forge_comments.h"
-#include "../../../../includes/messages/messages.h"
-#include "../../../../includes/text/text.h"
 #include "../../../../includes/command_line/command_line.h"
 #include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../text/sort.h"
 
 // the max time of a run of gh, and the places of the ring of the reports as a shift
@@ -103,8 +103,8 @@ typedef struct
 // the member `name` of the object `node`, JSON_NONE where it is none
 EMBED_INLINE unsigned int forge_comments_member(const ForgeCommentsCtx *args)
 {
-    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                      .object = args->node, .name = args->name);
+    return EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json, .object = args->node,
+                      .name = args->name);
 }
 
 // The string member `name` of the object `node` into `text_out` of `capacity` bytes, with its length. A member that is
@@ -139,8 +139,8 @@ EMBED_INLINE unsigned long long forge_comments_number(const ForgeCommentsCtx *ar
     {
         return 0ULL;
     }
-    return EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = json->text + json->node[member].text,
-                      .at = 0ULL, .size = json->node[member].length, .end = NULL);
+    return EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = json->text + json->node[member].text, .at = 0ULL,
+                      .size = json->node[member].length, .end = NULL);
 }
 
 // The order of two comments by their ids: the shorter id first, then by bytes. An id is a letter and a decimal count.
@@ -222,10 +222,10 @@ EMBED_INLINE int forge_comments_gh(const ForgeCommentsCtx *args)
                     .milliseconds_u64 = FORGE_COMMENTS_WAIT_MS, .run_result = run_result, .err_msg = &unstarted))
     {
         command_line_message_put(&(MessageCfg){.id = "report-file.did-not-start",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"words"},
-                                         .values = (const char *const[]){"gh"},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"words"},
+                                               .values = (const char *const[]){"gh"},
+                                               .count = 1u});
         return 0;
     }
     if (run_result->code == 0LL)
@@ -236,8 +236,8 @@ EMBED_INLINE int forge_comments_gh(const ForgeCommentsCtx *args)
     const unsigned long long size = (run_result->err != NULL) ? run_result->err_size : 0ULL;
     const unsigned long long from = EMBED_CALL(text_at_size_classes.end_any, TextAtSizeClassesCfg, .text = err,
                                                .at = 0ULL, .size = size, .set = TEXT_WHITE);
-    const unsigned long long to = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = err,
-                                             .at = from, .size = size, .set = "\r\n");
+    const unsigned long long to = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = err, .at = from,
+                                             .size = size, .set = "\r\n");
     mmgr_line_put_n(args->err_msg, err + from, to - from);
     if (to == from)
     {
@@ -289,8 +289,8 @@ EMBED_INLINE unsigned int forge_comments_of(const ForgeCommentsCtx *args)
                    .node = EMBED_CALL(forge_comments_member, ForgeCommentsCtx, .json = args->json, .node = args->node,
                                       .name = "comments"),
                    .name = "nodes");
-    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
-                      .node = comments, .type = CFG_JSON_ARRAY)
+    return EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json, .node = comments,
+                      .type = CFG_JSON_ARRAY)
                ? comments
                : JSON_NONE;
 }
@@ -308,8 +308,8 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
     Json json = {0};
     VerbaLinea err_msg = {run->report.why, sizeof(run->report.why), 0ULL};
     const unsigned int root =
-        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                   .text = args->text, .size = args->size, .err_msg = &err_msg, .owner = g_forge_comments_owner);
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = args->text,
+                   .size = args->size, .err_msg = &err_msg, .owner = g_forge_comments_owner);
     int read = root != JSON_NONE;
     // data.repository.pullRequests.nodes, then its first pull request and the nodes of its review threads
     static const char *const s_way[] = {"data", "repository", "pullRequests", "nodes"};
@@ -318,14 +318,14 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
     {
         node = EMBED_CALL(forge_comments_member, ForgeCommentsCtx, .json = &json, .node = node, .name = s_way[at]);
     }
-    const unsigned int pull = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                         .json_read = &json, .array = node, .index = 0u);
+    const unsigned int pull = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
+                                         .array = node, .index = 0u);
     const unsigned int threads = EMBED_CALL(forge_comments_member, ForgeCommentsCtx, .json = &json,
                                             .node = EMBED_CALL(forge_comments_member, ForgeCommentsCtx, .json = &json,
                                                                .node = pull, .name = "reviewThreads"),
                                             .name = "nodes");
-    const int listed = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
-                                  .node = threads, .type = CFG_JSON_ARRAY);
+    const int listed = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = threads,
+                                  .type = CFG_JSON_ARRAY);
     unsigned int count = 0u;
     for (unsigned int thread = listed ? json.node[threads].first : JSON_NONE; thread != JSON_NONE;
          thread = json.node[thread].next)
@@ -342,8 +342,8 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
          thread = json.node[thread].next)
     {
         const unsigned int comments = EMBED_CALL(forge_comments_of, ForgeCommentsCtx, .json = &json, .node = thread);
-        for (unsigned int one = (comments != JSON_NONE) ? json.node[comments].first : JSON_NONE;
-             one != JSON_NONE; one = json.node[one].next)
+        for (unsigned int one = (comments != JSON_NONE) ? json.node[comments].first : JSON_NONE; one != JSON_NONE;
+             one = json.node[one].next)
         {
             CliForgeComment *const comment = &records[run->report.count];
             if (EMBED_CALL(forge_comments_made, ForgeCommentsCtx, .json = &json, .node = one, .at = thread,
@@ -367,8 +367,7 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
                                .count = run->report.count,
                                .size = sizeof(CliForgeComment),
                                .order = forge_comments_order});
-        run->cell =
-            g_platform_guard->movable_buf_alloc(FORGE_COMMENTS_AT(run->report.count), g_forge_comments_owner);
+        run->cell = g_platform_guard->movable_buf_alloc(FORGE_COMMENTS_AT(run->report.count), g_forge_comments_owner);
         read = run->cell != NULL;
         for (unsigned int at = 0u; read && (at < run->report.count); at += 1u)
         {
@@ -556,8 +555,7 @@ EMBED_INLINE int forge_comments_start(const ForgeCommentsCtx *args)
         return 0;
     }
     const char *const root = (args->root != NULL) ? args->root : command_line_root();
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_forge.root, .src = (root != NULL) ? root : "", .cap = PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_forge.root, .src = (root != NULL) ? root : "", .cap = PATH_MAX_LEN});
     s_forge.once = 1;
     ForgeCommentsRun *const run = &s_forge.run;
     run->act = args->act;
@@ -633,10 +631,10 @@ int cli_forge_comments_step(const CliForgeCommentsCfg *args)
         mmgr_line_decimal(&line, s_report.refused_line, 1u);
         (void)mmgr_line_finish(&line);
         command_line_message_put(&(MessageCfg){.id = "definitions.too-long",
-                                         .out = &why,
-                                         .names = (const char *const[]){"path", "line"},
-                                         .values = (const char *const[]){s_report.refused_path, line_text},
-                                         .count = 2u});
+                                               .out = &why,
+                                               .names = (const char *const[]){"path", "line"},
+                                               .values = (const char *const[]){s_report.refused_path, line_text},
+                                               .count = 2u});
     }
     *args->length_out = why.at;
     (void)mmgr_line_finish(&why);
@@ -678,10 +676,10 @@ EMBED_INLINE int forge_comments_acted(const ForgeCommentsCtx *args)
     if (!EMBED_CALL(forge_comments_found, ForgeCommentsCtx, .id = args->id, .comment = &s_comment))
     {
         command_line_message_put(&(MessageCfg){.id = "review-comments.no-comment",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
         return 0;
     }
     // a resolve acts on the comment's thread, and a delete on the comment

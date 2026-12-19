@@ -4,13 +4,13 @@
 // are the projects that it gets, and what a tree adds whose code runs or stays off. Its environment is the PATH that
 // every step runs with. Also clangd given the build's database and its compilers, and Visual Studio's environment where
 // one is cl
-#include "../builds/compile_db.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/pool/pool.h"
-#include "../machine/trust.h"
-#include "../../../../includes/toolchains/toolchains.h"
-#include "../../../../includes/servers/servers_internal.h"
 #include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/servers/servers_internal.h"
+#include "../../../../includes/toolchains/toolchains.h"
+#include "../builds/compile_db.h"
+#include "../machine/trust.h"
 
 #include "../../../../includes/messages/messages.h"
 #include "../../../../includes/text/text.h"
@@ -100,8 +100,7 @@ void servers_projects_in(const ServersRootOutCtx *args)
     // the projects in order, each by where it starts among those found
     const unsigned int count = mmgr_line_ok(&projects.found.line) ? projects.count : 0u;
     const char **const found =
-        (count != 0u) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*found), g_servers_launch_owner)
-                      : NULL;
+        (count != 0u) ? g_platform_guard->temporary_buf_alloc(count * sizeof(*found), g_servers_launch_owner) : NULL;
     const unsigned int list_entries = (found != NULL) ? count : 0u;
     const char *path = projects.found.cell;
     for (unsigned int at = 0u; at < list_entries; at += 1u)
@@ -113,8 +112,8 @@ void servers_projects_in(const ServersRootOutCtx *args)
     {
         const char *const swap = found[at];
         unsigned int place = at;
-        while ((place > 0u) && (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = found[place - 1u],
-                                           .other_pointer = swap) > 0))
+        while ((place > 0u) &&
+               (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = found[place - 1u], .other_pointer = swap) > 0))
         {
             found[place] = found[place - 1u];
             place -= 1u;
@@ -159,8 +158,8 @@ EMBED_INLINE void launch_options(const ServersLaunchCtx *args)
     if (args->spec->projects[0] != '\0')
     {
         mmgr_line_put(out, "\"linkedProjects\":");
-        EMBED_CALL(servers_root_out_internal.projects_in, ServersRootOutCtx, .root = root,
-                   .name = args->spec->projects, .out = out);
+        EMBED_CALL(servers_root_out_internal.projects_in, ServersRootOutCtx, .root = root, .name = args->spec->projects,
+                   .out = out);
         members = 1;
     }
     if (adds)
@@ -204,8 +203,7 @@ Lsp *servers_launch(const ServersRootCtx *args)
         unsigned int count = 0u;
         char (*const folders)[PATH_MAX_LEN] = toolchains_path_allocated(&count, g_servers_launch_owner);
         EMBED_CALL(toolchains_json.find, ToolchainsJsonCfg, .json = &manifest_json, .tool = tool,
-                   .path_callback = (const char (*)[PATH_MAX_LEN])folders, .count = count,
-                   .found = &launching->found);
+                   .path_callback = (const char (*)[PATH_MAX_LEN])folders, .count = count, .found = &launching->found);
         g_platform_guard->buf_release(folders, g_servers_launch_owner);
     }
     g_platform_guard->buf_release(manifest_json.node, mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
@@ -214,10 +212,10 @@ Lsp *servers_launch(const ServersRootCtx *args)
     if (launching == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-launch.not-enough-memory-start",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"program"},
-                                         .values = (const char *const[]){args->spec_read->program},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"program"},
+                                               .values = (const char *const[]){args->spec_read->program},
+                                               .count = 1u});
         return NULL;
     }
     char program[PATH_MAX_LEN];
@@ -228,10 +226,10 @@ Lsp *servers_launch(const ServersRootCtx *args)
     {
         command_line_message_put(
             &(MessageCfg){.id = "servers-launch.not-found-use-file",
-                             .out = err_msg,
-                             .names = (const char *const[]){"program", "name"},
-                             .values = (const char *const[]){args->spec_read->program, args->spec_read->name},
-                             .count = 2u});
+                          .out = err_msg,
+                          .names = (const char *const[]){"program", "name"},
+                          .values = (const char *const[]){args->spec_read->program, args->spec_read->name},
+                          .count = 2u});
         g_platform_guard->buf_release(launching, g_servers_launch_owner);
         return NULL;
     }
@@ -342,8 +340,8 @@ Lsp *servers_launch(const ServersRootCtx *args)
                          .count = words->count, .root = root, .options = options.cell,
                          .length = platform_text_size(&options), .settings = setting, .setting_count = settings,
                          .recv = servers_recv, .context = server_sink, .overseen = args->spec_read->tool,
-                         .methods = g_servers_methods, .method_count = SERVERS_METHODS,
-                         .more = &launching->more, .err_msg = &reason)
+                         .methods = g_servers_methods, .method_count = SERVERS_METHODS, .more = &launching->more,
+                         .err_msg = &reason)
             : NULL;
     g_platform_guard->buf_release(vs_path, g_servers_launch_owner);
     g_platform_guard->buf_release(setting, g_servers_launch_owner);
@@ -352,19 +350,19 @@ Lsp *servers_launch(const ServersRootCtx *args)
     if (server == NULL)
     {
         command_line_message_put(&(MessageCfg){.id = "servers-launch.did-not-start",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"program"},
-                                         .values = (const char *const[]){args->spec_read->program},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"program"},
+                                               .values = (const char *const[]){args->spec_read->program},
+                                               .count = 1u});
         if (args->spec_read->setup[0] != '\0')
         {
             mmgr_line_put(err_msg, " (");
             mmgr_line_put_n(err_msg, why, reason.at);
             command_line_message_put(&(MessageCfg){.id = "servers-launch.installs",
-                                             .out = err_msg,
-                                             .names = (const char *const[]){"setup"},
-                                             .values = (const char *const[]){args->spec_read->setup},
-                                             .count = 1u});
+                                                   .out = err_msg,
+                                                   .names = (const char *const[]){"setup"},
+                                                   .values = (const char *const[]){args->spec_read->setup},
+                                                   .count = 1u});
         }
         else
         {

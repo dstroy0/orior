@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_tool.c: the tool plugins, those that come with orior and the reader's, each read from its plugin.json as
 // serde reads a Tool. The call passes over a plugin of type "tool" that is not one. Of two of one id, the later stays
-#include "embed_types.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "embed_types.h"
 #include "validate_internal.h"
 
 #include "../../../../includes/text/text.h"
@@ -72,11 +72,11 @@ EMBED_INLINE int tool_string(const ValidateToolCtx *args)
     unsigned int object = args->object;
     const char *name = args->name;
     const char **value = args->value;
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = object, .name = name);
+    const unsigned int member =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object, .name = name);
     *value = (member == JSON_NONE) ? ""
-                                       : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                                    .json_read = json, .node = member, .length_pointer = NULL);
+                                   : EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
+                                                .json_read = json, .node = member, .length_pointer = NULL);
     return (member == JSON_NONE) ? !args->needed : (*value != NULL);
 }
 
@@ -88,8 +88,8 @@ EMBED_INLINE int tool_strings(const ValidateToolCtx *args)
     unsigned int object = args->object;
     const char *name = args->name;
     unsigned int *array = args->array_pointer;
-    *array = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object,
-                        .name = name);
+    *array =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object, .name = name);
     if (*array == JSON_NONE)
     {
         return !args->needed;
@@ -99,13 +99,13 @@ EMBED_INLINE int tool_strings(const ValidateToolCtx *args)
     {
         return 0;
     }
-    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = *array, .index = index) != JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = *array, .index = index) != JSON_NONE;
          index += 1u)
     {
         if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                           .json_read = json, .array = *array, .index = index),
+                        .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                           .array = *array, .index = index),
                         .type = CFG_JSON_STRING))
         {
             return 0;
@@ -122,8 +122,8 @@ EMBED_INLINE int tool_count(const ValidateToolCtx *args)
     unsigned int object = args->object;
     const char *name = args->name;
     unsigned long long *value = args->value_u64s;
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = object, .name = name);
+    const unsigned int member =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object, .name = name);
     if (member == JSON_NONE)
     {
         *value = (args->fallback != NULL) ? *args->fallback : 0ULL;
@@ -161,12 +161,12 @@ EMBED_INLINE int tool_barriers(const ValidateToolCtx *args)
     const Json *json = args->json;
     unsigned int array = args->array;
     args->tool->barrier_count = 0u;
-    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = array, .index = index) != JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = array, .index = index) != JSON_NONE;
          index += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = array, .index = index);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = array, .index = index);
         if ((args->tool->barrier_count == CLI_VALIDATE_BARRIERS) ||
             !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = one,
                         .type = CFG_JSON_OBJECT))
@@ -206,12 +206,12 @@ EMBED_INLINE int tool_flags(const ValidateToolCtx *args)
     const Json *json = args->json;
     unsigned int array = args->array;
     args->tool->flag_count = 0u;
-    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = array, .index = index) != JSON_NONE;
+    for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = array, .index = index) != JSON_NONE;
          index += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = array, .index = index);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = array, .index = index);
         CliFlag *const flag = &args->tool->flags[args->tool->flag_count];
         unsigned long long severity = 0ULL;
         if ((args->tool->flag_count == CLI_VALIDATE_FLAGS) ||
@@ -237,8 +237,8 @@ EMBED_INLINE int tool_audit(const ValidateToolCtx *args)
 {
     const Json *json = args->json;
     args->tool->audited =
-        (args->audit != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                      .json_read = json, .node = args->audit, .type = CFG_JSON_NULL);
+        (args->audit != JSON_NONE) && !EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                                  .node = args->audit, .type = CFG_JSON_NULL);
     args->tool->declarations = JSON_NONE;
     args->tool->trusted = JSON_NONE;
     args->tool->gaps = JSON_NONE;
@@ -270,8 +270,8 @@ EMBED_INLINE int tool_audit(const ValidateToolCtx *args)
     {
         return 1;
     }
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
-                    .node = args->tool->explains, .type = CFG_JSON_OBJECT))
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = args->tool->explains,
+                    .type = CFG_JSON_OBJECT))
     {
         return 0;
     }
@@ -330,12 +330,12 @@ EMBED_INLINE int tool_read(const ValidateToolCtx *args)
                       .name = "inProject", .needed = 0, .array_pointer = &args->tool->in_project) &&
            EMBED_CALL(tool_count, ValidateToolCtx, .work = args->work, .json = json, .object = run, .name = "patience",
                       .fallback = &s_patience, .max = ~0ULL, .value_u64s = &args->tool->patience) &&
-           ((barriers == JSON_NONE) || EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                      .json_read = json, .node = barriers, .type = CFG_JSON_ARRAY)) &&
+           ((barriers == JSON_NONE) || EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                                  .node = barriers, .type = CFG_JSON_ARRAY)) &&
            EMBED_CALL(tool_barriers, ValidateToolCtx, .work = args->work, .json = json, .array = barriers,
                       .tool = args->tool) &&
-           ((flags == JSON_NONE) || EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg,
-                                                   .json_read = json, .node = flags, .type = CFG_JSON_ARRAY)) &&
+           ((flags == JSON_NONE) || EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json,
+                                               .node = flags, .type = CFG_JSON_ARRAY)) &&
            EMBED_CALL(tool_flags, ValidateToolCtx, .work = args->work, .json = json, .array = flags,
                       .tool = args->tool) &&
            EMBED_CALL(tool_audit, ValidateToolCtx, .work = args->work, .json = json,
@@ -365,9 +365,9 @@ static void tool_look(const EachPluginCfg *args)
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     // the copy comes from the tree the plugins module keeps for the plugin, and the call does not read the text again
     const Json *const retained = args->plugin->json;
-    const int readable = (retained != NULL) && (args->plugin->root != JSON_NONE) &&
-                         EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = args->plugin->text,
-                                    .size = args->plugin->size);
+    const int readable =
+        (retained != NULL) && (args->plugin->root != JSON_NONE) &&
+        EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = args->plugin->text, .size = args->plugin->size);
     const unsigned int root =
         (readable && EMBED_CALL(json_tree_nodes_max.json_reserve, JsonTreeNodesMaxCfg, .json = json,
                                 .nodes_max = retained->nodes, .text_max = retained->used, .owner = g_plugins_owner))
@@ -391,9 +391,8 @@ static void tool_look(const EachPluginCfg *args)
     {
         at += 1u;
     }
-    if ((at == look->count) &&
-        ((look->count == CLI_VALIDATE_TOOLS) ||
-         (cellul.len(&(CatenaFinitaCfg){.src = tool->id, .cap = POOL_BYTES}) >= NAME_MAX_LEN)))
+    if ((at == look->count) && ((look->count == CLI_VALIDATE_TOOLS) ||
+                                (cellul.len(&(CatenaFinitaCfg){.src = tool->id, .cap = POOL_BYTES}) >= NAME_MAX_LEN)))
     {
         return;
     }
@@ -405,11 +404,10 @@ static void tool_look(const EachPluginCfg *args)
         look->count += 1u;
     }
     look->positions[at] = place;
-    look->checks[at] =
-        (look->language != NULL) &&
-        EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = work, .json = json,
-                   .array = tool->languages, .text = look->language,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = look->language, .cap = POOL_BYTES}));
+    look->checks[at] = (look->language != NULL) &&
+                       EMBED_CALL(cli_validate_json_internal.in_array, CliValidateJsonCtx, .work = work, .json = json,
+                                  .array = tool->languages, .text = look->language,
+                                  .length = cellul.len(&(CatenaFinitaCfg){.src = look->language, .cap = POOL_BYTES}));
 }
 
 // every tool plugin looked over, each id's last recorded, in the look of the work of the call
@@ -436,17 +434,16 @@ int cli_validate_tool_for(const CliValidateCfg *args)
     for (unsigned int at = 0u; at < work->look.count; at += 1u)
     {
         if (work->look.checks[at] &&
-            ((min == NULL) || (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = work->look.ids[at],
-                                          .other_pointer = min) < 0)))
+            ((min == NULL) ||
+             (EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = work->look.ids[at], .other_pointer = min) < 0)))
         {
             min = work->look.ids[at];
         }
     }
     if (min != NULL)
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->id,
-                                .src = min,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = min, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){
+            .dst = args->id, .src = min, .bytes = cellul.len(&(CatenaFinitaCfg){.src = min, .cap = POOL_BYTES}) + 1u});
     }
     g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&work->json),

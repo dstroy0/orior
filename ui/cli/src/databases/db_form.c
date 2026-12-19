@@ -337,9 +337,8 @@ EMBED_INLINE void form_saved(const DbFormCtx *args)
                    .size = NAME_MAX_LEN);
         EMBED_CALL(field_copied, DbFormCtx, .at = CLI_DB_FORM_SSH, .dst = connection.ssh, .size = NAME_MAX_LEN);
         char port[FORM_FIELD_MAX];
-        const unsigned long long port_length =
-            EMBED_CALL(text_typed.copy, TypedCfg, .typed = &form->field[CLI_DB_FORM_PORT], .dst = port,
-                       .capacity = sizeof(port));
+        const unsigned long long port_length = EMBED_CALL(
+            text_typed.copy, TypedCfg, .typed = &form->field[CLI_DB_FORM_PORT], .dst = port, .capacity = sizeof(port));
         unsigned int value = 0u;
         for (unsigned long long at = 0ULL; at < port_length; at += 1ULL)
         {

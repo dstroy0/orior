@@ -10,12 +10,12 @@
 #include "../../../callback_cfg/callback_cfg.h"
 #include "../../../container/container.h"
 #include "../../../messages/messages.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
+#include "../../../system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "../posix_systems.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/system_calls.h"
-#include "../../../system_calls/query_calls.h"
 
 #if defined(__APPLE__)
 #include "../posix_kernel.h"
@@ -70,8 +70,8 @@ static void macos_raised_word(VerbaLinea *script, const char *word)
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = POOL_BYTES});
     for (unsigned long long at = 0ULL; at < whole;)
     {
-        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                   .text = word, .at = at, .size = whole, .set = "'\"\\");
+        const unsigned long long stop = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = word,
+                                                   .at = at, .size = whole, .set = "'\"\\");
         mmgr_line_put_n(script, word + at, (embed_word)(stop - at));
         if (stop < whole)
         {
@@ -171,10 +171,10 @@ int command_line_raised_platform(const ErrMsgFromCtx *args)
     {
         const char *const named_path = args->to;
         command_line_message_put(&(MessageCfg){.id = "elevate.authorization-not-written",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &named_path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &named_path,
+                                               .count = 1u});
         return 0;
     }
     return 1;

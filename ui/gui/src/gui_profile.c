@@ -4,8 +4,8 @@
 // lays out each from what the Profile pane module answers, and composes nothing here
 #include "profile.h"
 
-#include "../../cli/src/debug/profile_pane.h"
 #include "../../../includes/messages/messages.h"
+#include "../../cli/src/debug/profile_pane.h"
 
 typedef struct
 {
@@ -21,7 +21,7 @@ EMBED_INLINE Rect profile_head_rect(const ProfileCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
     return (Rect){pane->rect.x, pane->rect.y, pane->rect.width,
-                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+                  EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
 }
 
 EMBED_INLINE Rect profile_stop_rect(const ProfileCtx *args)

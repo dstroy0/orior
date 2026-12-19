@@ -7,11 +7,11 @@
 //
 // A call with no `out` writes nothing, and puts the bytes that the code takes into `bytes_out`. A caller counts the
 // code first, takes one cell at that count, then reads the code into it
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
+#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/text/text.h"
 
 // the max files a plugin's `main` names
 #define CLI_PLUGINS_MAINS 32u
@@ -52,18 +52,17 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
     unsigned long long size = args->size;
     CliCodeMains *mains = args->mains;
     Json json;
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json,
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                         .json = &json, .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL,
-                                         .err_msg = &err_msg, .owner = g_plugins_owner);
+    const unsigned int root =
+        EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json, .text = text,
+                   .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_plugins_owner);
     mains->mains = 0u;
-    const unsigned int main = (root != JSON_NONE)
-                                  ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = &json, .object = root, .name = "main")
-                                  : JSON_NONE;
+    const unsigned int main = (root != JSON_NONE) ? EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                               .json_read = &json, .object = root, .name = "main")
+                                                  : JSON_NONE;
     for (unsigned int item = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json,
                                         .node = main, .type = CFG_JSON_ARRAY)
                                  ? json.node[main].first
@@ -75,25 +74,23 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
         // the call records a name that is no string as empty, and refuses it as no file of the folder's
         EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains, .name = (name != NULL) ? name : "");
     }
-    const char *const one = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                       .json_read = &json, .node = main, .length_pointer = NULL);
+    const char *const one = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                       .node = main, .length_pointer = NULL);
     const char *const type =
-        (root != JSON_NONE)
-            ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                            .object = root, .name = "type"),
-                         .length_pointer = NULL)
-            : NULL;
-    const int font =
-        (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN});
+        (root != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = root, .name = "type"),
+                                         .length_pointer = NULL)
+                            : NULL;
+    const int font = (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "font", .cap = NAME_MAX_LEN});
     if (mains->mains == 0u)
     {
         EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains,
                    .name = (one != NULL) ? one : (font ? "font.pen" : "plugin.js"));
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json),
-               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = (&json), .node_json_node_pointer = NULL,
+               .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return root != JSON_NONE;
 }
 
@@ -126,8 +123,8 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
     unsigned long long file_size = 0ULL;
-    const int sized = (mmgr_line_finish(&line) != 0ULL) && EMBED_CALL(path_size_internal.file_size, PathSizeCtx,
-                                                                      .path = file, .size_pointer = &file_size);
+    const int sized = (mmgr_line_finish(&line) != 0ULL) &&
+                      EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = file, .size_pointer = &file_size);
     if ((args->out == NULL) && sized)
     {
         *args->bytes_out += file_size;
@@ -142,10 +139,10 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
     if (size == QRY_MEMBER_UNREAD)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"file"},
-                                         .values = (const char *const[]){file},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"file"},
+                                               .values = (const char *const[]){file},
+                                               .count = 1u});
         return 0;
     }
     args->out->at += size;
@@ -166,10 +163,10 @@ static int cli_plugins_code_in_with(const PluginsIdCfg *args, CliPluginsCodeInCe
     if (!done)
     {
         command_line_message_put(&(MessageCfg){.id = "plugins-code.plugin-json-does-not",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"id"},
-                                         .values = (const char *const[]){args->id},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"id"},
+                                               .values = (const char *const[]){args->id},
+                                               .count = 1u});
     }
     for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)
     {
@@ -177,10 +174,10 @@ static int cli_plugins_code_in_with(const PluginsIdCfg *args, CliPluginsCodeInCe
         if (!done)
         {
             command_line_message_put(&(MessageCfg){.id = "plugins-code.names-which-not-file",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"id", "main"},
-                                             .values = (const char *const[]){args->id, cell->mains.main[at]},
-                                             .count = 2u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"id", "main"},
+                                                   .values = (const char *const[]){args->id, cell->mains.main[at]},
+                                                   .count = 2u});
         }
     }
     for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)

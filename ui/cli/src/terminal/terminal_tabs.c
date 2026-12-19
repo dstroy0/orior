@@ -24,17 +24,17 @@
 // window ends. The place is whether the panel is open, the tab displayed and the one beside it, the height, and each
 // tab's number and folder. The terminal reads it back as the window starts.
 #include "../../../../includes/terminal/terminal_tabs.h"
+#include "../../../../includes/command_line/command_line_base_calls.h"
 #include "../../../../includes/messages/messages.h"
 #include "embed_types.h"
-#include "../../../../includes/command_line/command_line_base_calls.h"
 
-#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/command_line/rings.h"
-#include "../editor/pages.h"
 #include "../../../../includes/editor/view.h"
 #include "../../../../includes/machine/state.h"
 #include "../../../../includes/plugins/plugins.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../editor/pages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "keys.h"
 
@@ -291,8 +291,7 @@ EMBED_INLINE int terminal_settings(const TerminalCtx *args)
     {
         return 0;
     }
-    StateEntries entries =
-        state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_terminal_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = home, .owner = g_terminal_owner});
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const char *const folder = state_entry_value(&(StateEntryCfg){
@@ -383,15 +382,15 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = tab->path, .size_pointer = &size))
     {
-        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = "",
-                         .size = 0ULL, .fresh = 1);
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = "", .size = 0ULL,
+                         .fresh = 1);
         size = 0ULL;
     }
     unsigned long long empty = EMBED_CALL(terminal_file_empty_tail, TerminalCtx, .path = tab->path, .size = size);
     if ((size != 0ULL) && (empty == 0ULL))
     {
-        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = "\n",
-                         .size = 1ULL, .fresh = 0);
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = "\n", .size = 1ULL,
+                         .fresh = 0);
         empty = 1ULL;
     }
     const unsigned int rows = tab->xterm.rows;
@@ -402,8 +401,8 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     for (unsigned long long left = (rows > empty) ? (rows - empty) : 0ULL; left > 0ULL;)
     {
         const unsigned long long run = (left < sizeof(ends)) ? left : sizeof(ends);
-        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = ends,
-                         .size = run, .fresh = 0);
+        (void)EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = tab->path, .bytes = ends, .size = run,
+                         .fresh = 0);
         left -= run;
     }
     VerbaLinea key = {tab->key, sizeof(tab->key), 0ULL};
@@ -443,17 +442,14 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
     // the text colored by the xterm grammar plugin, as a file is by its language's
     char grammar[NAME_MAX_LEN];
     grammar[0] = '\0';
-    if (!EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "xterm", .key = grammar,
-                    .err_msg = &err_msg))
+    if (!EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "xterm", .key = grammar, .err_msg = &err_msg))
     {
         grammar[0] = '\0';
     }
-    (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = tab->key,
-                     .grammar = grammar);
+    (void)EMBED_CALL(document_key_grammar.colored_by, DocumentKeyGrammarCfg, .key = tab->key, .grammar = grammar);
     const ViewInput sized = {.type = VIEW_SIZE, .rows = rows, .columns = tab->xterm.columns};
     err_msg.at = 0ULL;
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &sized,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &sized, .err_msg = &err_msg);
     EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = history);
 }
 
@@ -471,8 +467,8 @@ EMBED_INLINE void terminal_written_through(const TerminalCtx *args)
     }
     // GCOVR_EXCL_STOP
     const int follows = EMBED_CALL(terminal_follows, TerminalCtx, .tab = tab);
-    const unsigned long long dropped = EMBED_CALL(terminal_xterm_retain.trim, TerminalXtermRetainCfg,
-                                                  .xterm = &tab->xterm, .retain = tab->retain);
+    const unsigned long long dropped =
+        EMBED_CALL(terminal_xterm_retain.trim, TerminalXtermRetainCfg, .xterm = &tab->xterm, .retain = tab->retain);
     if ((dropped != 0ULL) && follows)
     {
         EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = tab->xterm.base);
@@ -576,8 +572,7 @@ EMBED_INLINE int terminal_copy(const TerminalCtx *args)
     Position cursor = {0ULL, 0ULL};
     Position anchor = {0ULL, 0ULL};
     if ((tab == NULL) || !tab->stored ||
-        !EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = tab->key, .cursor = &cursor,
-                    .anchor = &anchor) ||
+        !EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = tab->key, .cursor = &cursor, .anchor = &anchor) ||
         ((cursor.line == anchor.line) && (cursor.col == anchor.col)))
     {
         return 0;
@@ -587,17 +582,15 @@ EMBED_INLINE int terminal_copy(const TerminalCtx *args)
     const Position to = forward ? cursor : anchor;
     const TerminalCopied span = {from, to};
     char state[8];
-    if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = tab->key, .first = from.line,
-                    .last = to.line, .state = state, .capacity = sizeof(state), .each = terminal_copied,
-                    .context = (void *)&span))
+    if (!EMBED_CALL(document_key.lines_each, DocumentKeyCfg, .key = tab->key, .first = from.line, .last = to.line,
+                    .state = state, .capacity = sizeof(state), .each = terminal_copied, .context = (void *)&span))
     {
         return 0;
     }
     const ViewInput placed = {.type = VIEW_POSITION, .row = cursor.line, .column = cursor.col};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &placed,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &placed, .err_msg = &err_msg);
     terminal_dirty();
     return 1;
 }
@@ -649,15 +642,14 @@ EMBED_INLINE void terminal_fit(const TerminalCtx *args)
         EMBED_CALL(terminal_store, TerminalCtx, .tab = tab);
     }
     else if (((tab->xterm.columns != columns) || (tab->xterm.rows != rows)) &&
-             EMBED_CALL(terminal_xterm_size.resize, TerminalXtermSizeCfg, .xterm = &tab->xterm,
-                        .columns = columns, .rows = rows))
+             EMBED_CALL(terminal_xterm_size.resize, TerminalXtermSizeCfg, .xterm = &tab->xterm, .columns = columns,
+                        .rows = rows))
     {
         EMBED_CALL(terminal_shell.resize, TerminalShellCfg, .shell = &tab->shell, .xterm = &tab->xterm);
         const ViewInput sized = {.type = VIEW_SIZE, .rows = rows, .columns = columns};
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &sized,
-                         .err_msg = &err_msg);
+        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &sized, .err_msg = &err_msg);
         if (follows)
         {
             EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = tab->xterm.base);
@@ -912,8 +904,7 @@ EMBED_INLINE void terminal_send(const TerminalCtx *args)
 EMBED_INLINE void terminal_paste(const TerminalCtx *args)
 {
     const int at = terminal_target();
-    char *const text =
-        (at >= 0) ? g_platform_guard->temporary_buf_alloc(TERMINAL_PASTE_MAX, g_terminal_owner) : NULL;
+    char *const text = (at >= 0) ? g_platform_guard->temporary_buf_alloc(TERMINAL_PASTE_MAX, g_terminal_owner) : NULL;
     if (text == NULL)
     {
         return;
@@ -1239,8 +1230,8 @@ int terminal_tabs_command(const TerminalTabsCfg *args)
 
 // The command IDs of the panel's menu: Copy, Paste, a line, Clear, New Terminal, Split Terminal and Close. An empty
 // ID is the line. The catalog row of each ID gives its label, keys, needs and checks
-static const char *const s_terminal_menu[TERMINAL_MENU_ROWS] = {
-    "terminal-copy", "terminal-paste", "", "clear", "new", "split", "terminal-close"};
+static const char *const s_terminal_menu[TERMINAL_MENU_ROWS] = {"terminal-copy", "terminal-paste", "", "clear", "new",
+                                                                "split",         "terminal-close"};
 
 // the command ID of Copy, which Ctrl+C runs while the pane holds chosen text
 #define TERMINAL_COPY_COMMAND "terminal-copy"
@@ -1386,20 +1377,19 @@ EMBED_INLINE void terminal_point(const TerminalCtx *args)
                                              .xterm_read = &tab->xterm, .line = line, .count = &count);
     // a pane's column is far inside what an unsigned int counts
     const unsigned long long column =
-        (units != NULL) ? EMBED_CALL(terminal_xterm_column_unit, TerminalXtermUnitsCfg, .units = units,
-                                     .count = count, .column = (unsigned int)args->column)
+        (units != NULL) ? EMBED_CALL(terminal_xterm_column_unit, TerminalXtermUnitsCfg, .units = units, .count = count,
+                                     .column = (unsigned int)args->column)
                         : args->column;
     g_platform_guard->buf_release(units, g_terminal_owner);
     const ViewInput pointed = {.type = VIEW_POINTER,
-                                  .pointer = args->pointer,
-                                  .row = args->row,
-                                  .column = column,
-                                  .clicks = args->clicks,
-                                  .shift = args->shift};
+                               .pointer = args->pointer,
+                               .row = args->row,
+                               .column = column,
+                               .clicks = args->clicks,
+                               .shift = args->shift};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &pointed,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &pointed, .err_msg = &err_msg);
     terminal_dirty();
 }
 
@@ -1457,12 +1447,10 @@ void terminal_tabs_press(const TerminalTabsPressCfg *args)
         }
         break;
     case TERMINAL_HIT_NEW:
-        (void)terminal_tabs_command(
-            &(TerminalTabsCfg){.name = TERMINAL_NEW_COMMAND, .words = NULL, .count = 0u});
+        (void)terminal_tabs_command(&(TerminalTabsCfg){.name = TERMINAL_NEW_COMMAND, .words = NULL, .count = 0u});
         break;
     case TERMINAL_HIT_SPLIT:
-        (void)terminal_tabs_command(
-            &(TerminalTabsCfg){.name = TERMINAL_SPLIT_COMMAND, .words = NULL, .count = 0u});
+        (void)terminal_tabs_command(&(TerminalTabsCfg){.name = TERMINAL_SPLIT_COMMAND, .words = NULL, .count = 0u});
         break;
     default:
         s_terminal.keys = 0;
@@ -1500,8 +1488,7 @@ void terminal_tabs_wheel(const TerminalTabsCfg *args)
     const ViewInput wheeled = {.type = VIEW_WHEEL, .wheel_rows = args->notches, .top = tab->xterm.base};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &wheeled,
-                     .err_msg = &err_msg);
+    (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = tab->key, .input = &wheeled, .err_msg = &err_msg);
     terminal_dirty();
 }
 
@@ -1603,8 +1590,7 @@ int terminal_tabs_step(void)
     for (unsigned int at = 0u; at < s_terminal.closings; at += 1u)
     {
         TerminalTab *const tab = s_terminal.closing[at];
-        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &tab->shell, .xterm = NULL,
-                         .now_ms = now_ms);
+        (void)EMBED_CALL(terminal_shell.drain, TerminalShellCfg, .shell = &tab->shell, .xterm = NULL, .now_ms = now_ms);
         if (tab->shell.state == TERMINAL_SHELL_RUNNING)
         {
             s_terminal.closing[left] = tab;
@@ -1644,12 +1630,12 @@ unsigned long long terminal_tabs_next_ms(void)
 TerminalPanel terminal_tabs_panel(void)
 {
     const TerminalPanel panel = {s_terminal.open,
-                                    s_terminal.keys,
-                                    s_terminal.height,
-                                    s_terminal.tabs,
-                                    s_terminal.displayed,
-                                    s_terminal.beside,
-                                    (s_terminal.beside >= 0) ? 2u : ((s_terminal.displayed >= 0) ? 1u : 0u)};
+                                 s_terminal.keys,
+                                 s_terminal.height,
+                                 s_terminal.tabs,
+                                 s_terminal.displayed,
+                                 s_terminal.beside,
+                                 (s_terminal.beside >= 0) ? 2u : ((s_terminal.displayed >= 0) ? 1u : 0u)};
     return panel;
 }
 
@@ -1663,13 +1649,13 @@ int terminal_tabs_view(const TerminalTabsCfg *args)
     const TerminalTab *const tab = s_terminal.tab[at];
     const TerminalXterm *const xterm = &tab->xterm;
     *args->out = (TerminalView){.key = tab->stored ? tab->key : NULL,
-                                   .xterm_line = xterm->base,
-                                   .columns = tab->sized ? xterm->columns : 0u,
-                                   .rows = tab->sized ? xterm->rows : 0u,
-                                   .cursor_x = xterm->cursor.x,
-                                   .cursor_y = xterm->cursor.y,
-                                   .cursor_displayed = xterm->cursor_displayed,
-                                   .focused = at == s_terminal.focused};
+                                .xterm_line = xterm->base,
+                                .columns = tab->sized ? xterm->columns : 0u,
+                                .rows = tab->sized ? xterm->rows : 0u,
+                                .cursor_x = xterm->cursor.x,
+                                .cursor_y = xterm->cursor.y,
+                                .cursor_displayed = xterm->cursor_displayed,
+                                .focused = at == s_terminal.focused};
     return 1;
 }
 
@@ -1753,8 +1739,8 @@ void terminal_tabs_restore(const TerminalTabsCfg *args)
     {
         const unsigned long long number =
             EMBED_CALL(terminal_number_read, TerminalCtx, .bytes = place, .size = size, .read_at = &at);
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = place, .at = at, .size = size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = place,
+                                                  .at = at, .size = size, .set = "\n");
         int taken = (number == 0ULL) || (number > 0xFFFFULL);
         for (unsigned int tab = 0u; tab < s_terminal.tabs; tab += 1u)
         {
@@ -1827,8 +1813,7 @@ void terminal_tabs_end(void)
     while ((s_terminal.closings != 0u) && (clock_milliseconds() < (now_ms + TERMINAL_END_MS)))
     {
         (void)terminal_tabs_step();
-        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause,
-                         .milliseconds_u64 = TERMINAL_LOOK_MS);
+        (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = TERMINAL_LOOK_MS);
     }
     s_terminal =
         (TerminalModel){.displayed = -1, .beside = -1, .focused = -1, .choosing = -1, .height = TERMINAL_HEIGHT};

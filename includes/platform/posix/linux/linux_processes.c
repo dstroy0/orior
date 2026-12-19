@@ -7,12 +7,12 @@
 // O_CLOEXEC is POSIX, outside strict C11
 #endif
 #include "../../../callback_cfg/callback_cfg.h"
+#include "../../../json_tree/json_tree_calls.h"
+#include "../../../pool/pool.h"
+#include "../../../system_calls/query_calls.h"
+#include "../../../system_calls/system_calls.h"
 #include "../../../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../../pool/pool.h"
-#include "../../../system_calls/system_calls.h"
-#include "../../../system_calls/query_calls.h"
-#include "../../../json_tree/json_tree_calls.h"
 
 #if defined(__linux__)
 #include "../posix_kernel.h"
@@ -73,8 +73,8 @@ static void processes_entry(const EachNameIsFolderCfg *args)
     int number = args->is_folder && (args->name[0] != '\0') &&
                  (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES}) <= 10u);
     const unsigned long long digits = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    number = number && (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->name,
-                                   .at = 0ULL, .size = digits, .classes = TEXT_DIGITS, .set = "") == digits);
+    number = number && (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = args->name, .at = 0ULL,
+                                   .size = digits, .classes = TEXT_DIGITS, .set = "") == digits);
     pid = number ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = args->name, .at = 0ULL, .size = digits,
                               .end = NULL)
                  : 0ULL;
@@ -162,8 +162,8 @@ EMBED_INLINE int processes_proc_read(const PosixProcessesCtx *args)
     mmgr_line_decimal(&named, args->pid, 1u);
     mmgr_line_put(&named, args->file);
     (void)mmgr_line_finish(&named);
-    const long long size = EMBED_CALL(processes_read, PosixProcessesCtx, .path = path, .out = args->out,
-                                      .capacity = PROCESS_TEXT - 1u);
+    const long long size =
+        EMBED_CALL(processes_read, PosixProcessesCtx, .path = path, .out = args->out, .capacity = PROCESS_TEXT - 1u);
     // a size read is below the capacity, which an unsigned long long counts
     args->out[(size > 0LL) ? (unsigned long long)size : 0ULL] = '\0';
     return size >= 0LL;
@@ -191,9 +191,9 @@ EMBED_INLINE unsigned long long processes_processor_us(const char *stat)
             field += 1u;
             if ((field == 14u) || (field == 15u))
             {
-                ticks += EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 1, .at = 0ULL,
-                                    .size = cellul.len(&(CatenaFinitaCfg){.src = at + 1, .cap = POOL_BYTES}),
-                                    .end = NULL);
+                ticks +=
+                    EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = at + 1, .at = 0ULL,
+                               .size = cellul.len(&(CatenaFinitaCfg){.src = at + 1, .cap = POOL_BYTES}), .end = NULL);
             }
         }
     }

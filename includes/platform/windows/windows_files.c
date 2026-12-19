@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_files.c: the command line's file sizes, moves and writes, and the wall clock on Windows
-#include "../../system_calls/system_calls.h"
 #include "../../messages/messages.h"
+#include "../../pool/pool.h"
+#include "../../system_calls/system_calls.h"
 #include "../../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "../../pool/pool.h"
+#include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -69,20 +69,19 @@ void command_line_system_reason(const ErrorCtx *args)
     char reason[512];
     DWORD size = FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, args->error, 0u,
                                 reason, sizeof(reason), NULL);
-    size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = reason, .at = size,
-                      .set = "\r\n ");
+    size = EMBED_CALL(text_at_size_classes.back_end, TextAtSizeClassesCfg, .text = reason, .at = size, .set = "\r\n ");
     const unsigned long long sizes[1] = {size};
     const char *const said = reason;
     const unsigned long long code = args->error;
     command_line_message_put(&(MessageCfg){.id = (size > 0u) ? "system.reason" : "system.reason-none",
-                                     .out = args->err_msg,
-                                     .names = (const char *const[]){"reason"},
-                                     .values = &said,
-                                     .sizes = sizes,
-                                     .count = 1u,
-                                     .number_names = (const char *const[]){"code"},
-                                     .numbers = &code,
-                                     .number_count = 1u});
+                                           .out = args->err_msg,
+                                           .names = (const char *const[]){"reason"},
+                                           .values = &said,
+                                           .sizes = sizes,
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"code"},
+                                           .numbers = &code,
+                                           .number_count = 1u});
 }
 
 typedef struct
@@ -151,10 +150,10 @@ int platform_resource_add(const PathErrMsgCtx *args)
         (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, named, NAME_MAX_LEN) == 0))
     {
         command_line_message_put(&(MessageCfg){.id = "files.path-too-long",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &args->path,
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &args->path,
+                                               .count = 1u});
         return 0;
     }
     if (args->size > 0xffffffffULL)
@@ -167,13 +166,13 @@ int platform_resource_add(const PathErrMsgCtx *args)
     {
         const unsigned long long code = GetLastError();
         command_line_message_put(&(MessageCfg){.id = "files.windows-error",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &args->path,
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &args->path,
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &code,
+                                               .number_count = 1u});
         return 0;
     }
     // the blob's size is below 4 GB, as checked above, which a DWORD counts; the RCDATA type's number is for a
@@ -184,26 +183,26 @@ int platform_resource_add(const PathErrMsgCtx *args)
         EndUpdateResourceW(update, TRUE);
         const unsigned long long code = error;
         command_line_message_put(&(MessageCfg){.id = "files.windows-error",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &args->path,
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &args->path,
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &code,
+                                               .number_count = 1u});
         return 0;
     }
     if (!EndUpdateResourceW(update, FALSE))
     {
         const unsigned long long code = GetLastError();
         command_line_message_put(&(MessageCfg){.id = "files.windows-error",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = &args->path,
-                                         .count = 1u,
-                                         .number_names = (const char *const[]){"code"},
-                                         .numbers = &code,
-                                         .number_count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = &args->path,
+                                               .count = 1u,
+                                               .number_names = (const char *const[]){"code"},
+                                               .numbers = &code,
+                                               .number_count = 1u});
         return 0;
     }
     return 1;

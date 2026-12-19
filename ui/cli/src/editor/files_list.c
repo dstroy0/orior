@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_list.c: a folder's entries, less what the explorer's patterns hide. Each has a mark where the tree's ignore
 // files leave it out. Also an archive, and a folder within one, that lists what the archive contains
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/command_line/commands.h"
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
-#include "../remote/remote_tree.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
+#include "../remote/remote_tree.h"
 #include "archive.h"
 #include "files_internal.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // the max entries a folder lists
 #define CLI_LIST_MAX 65536u
@@ -268,13 +268,11 @@ static void cli_listing_each(const EachNameIsFolderCfg *args)
     int ignored = 0;
     if (list_entries->git)
     {
-        ignored = args->is_folder
-                      ? !EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = path)
-                      : !EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = path);
+        ignored = args->is_folder ? !EMBED_CALL(symbols_path_name.tree_has_folder, SymbolsPathNameCfg, .path = path)
+                                  : !EMBED_CALL(symbols_path_name.tree_has_file, SymbolsPathNameCfg, .path = path);
     }
-    else if (args->is_folder &&
-             ((cellul.eq(&(CatenaFinitaCfg){.src = name, .other = ".git", .cap = POOL_BYTES})) ||
-              (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "target", .cap = POOL_BYTES}))))
+    else if (args->is_folder && ((cellul.eq(&(CatenaFinitaCfg){.src = name, .other = ".git", .cap = POOL_BYTES})) ||
+                                 (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "target", .cap = POOL_BYTES}))))
     {
         return;
     }
@@ -290,8 +288,8 @@ static void files_remote_child(void *context, const char *name, const char *path
 {
     // Explicit cast reads the context as the listing of the call
     CliListing *const listing = (CliListing *)context;
-    EMBED_CALL(entry_append, FilesListCtx, .listing = listing, .name = name, .path = path, .dir = folder,
-               .ignored = 0, .archive = 0, .raw = NULL);
+    EMBED_CALL(entry_append, FilesListCtx, .listing = listing, .name = name, .path = path, .dir = folder, .ignored = 0,
+               .archive = 0, .raw = NULL);
 }
 
 // the listing `listing` given back, and the folders that hold its files with it
@@ -389,10 +387,10 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     if (!read)
     {
         command_line_message_put(&(MessageCfg){.id = "files-list.cannot-read",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"dir"},
-                                         .values = (const char *const[]){args->dir},
-                                         .count = 1u});
+                                               .out = err_msg,
+                                               .names = (const char *const[]){"dir"},
+                                               .values = (const char *const[]){args->dir},
+                                               .count = 1u});
         list_release(listing);
         return NULL;
     }
@@ -402,10 +400,8 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     for (unsigned int at = 0u; (args->dir[0] == '\0') && (at < mounts.count); at += 1u)
     {
         Mount mount;
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = mounts.cell,
-                                                                     .offset = (embed_word)at * sizeof(Mount),
-                                                                     .dst = &mount,
-                                                                     .bytes = sizeof(Mount)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = mounts.cell, .offset = (embed_word)at * sizeof(Mount), .dst = &mount, .bytes = sizeof(Mount)});
         char mounted[NAME_MAX_LEN + 1u];
         VerbaLinea line = {mounted, sizeof(mounted), 0ULL};
         mmgr_line_ch(&line, '@');
@@ -425,8 +421,8 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
 
 int cli_files_entries_each(const CliFilesEntriesCfg *args)
 {
-    CliFileEntries *const entries = cli_files_entries_alloc(&(CliFilesEntriesCfg){
-        .root = args->root, .dir = args->dir, .owner = g_editor_owner, .err_msg = args->err_msg});
+    CliFileEntries *const entries = cli_files_entries_alloc(
+        &(CliFilesEntriesCfg){.root = args->root, .dir = args->dir, .owner = g_editor_owner, .err_msg = args->err_msg});
     if (entries == NULL)
     {
         return 0;
@@ -440,8 +436,7 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
                       cellul.len(&(CatenaFinitaCfg){.src = entries->entry[at].path, .cap = PATH_MAX_LEN}) + 2ULL;
     }
     const CarcerMovableEntry *const cell =
-        (entries->count != 0u) ? g_platform_guard->movable_buf_alloc(rows_bytes + text_bytes, g_editor_owner)
-                               : NULL;
+        (entries->count != 0u) ? g_platform_guard->movable_buf_alloc(rows_bytes + text_bytes, g_editor_owner) : NULL;
     if ((entries->count != 0u) && (cell == NULL))
     {
         g_platform_guard->buf_release(entries, g_editor_owner);
@@ -452,10 +447,8 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
     for (unsigned int at = 0u; at < entries->count; at += 1u)
     {
         const CliFileEntry *const entry = &entries->entry[at];
-        const unsigned long long name =
-            cellul.len(&(CatenaFinitaCfg){.src = entry->name, .cap = PATH_MAX_LEN}) + 1ULL;
-        const unsigned long long path =
-            cellul.len(&(CatenaFinitaCfg){.src = entry->path, .cap = PATH_MAX_LEN}) + 1ULL;
+        const unsigned long long name = cellul.len(&(CatenaFinitaCfg){.src = entry->name, .cap = PATH_MAX_LEN}) + 1ULL;
+        const unsigned long long path = cellul.len(&(CatenaFinitaCfg){.src = entry->path, .cap = PATH_MAX_LEN}) + 1ULL;
         const CliFileListed listed = {used, used + name, entry->dir, entry->ignored};
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = cell, .offset = (unsigned long long)at * sizeof(listed), .src = &listed, .bytes = sizeof(listed)});

@@ -4,18 +4,18 @@
 // programs. Every other thread gives the link a message on the outbound ring. It joins the far host again where a
 // connection ends (remote_mode.h)
 #include "remote_mode.h"
-#include "../comms/link.h"
+#include "../../../../includes/command_line/command_line_base.h"
 #include "../../../../includes/messages/messages.h"
+#include "../comms/link.h"
 #include "remote_programs.h"
 #include "remote_symbols.h"
 #include "remote_tree.h"
 #include "remote_views.h"
-#include "../../../../includes/command_line/command_line_base.h"
 
 // The mode: whether it runs, what it joins and the way it joins it, its link, and its ssh. Over docker, wsl or this
 // machine, the program of the way carries the link on its pipes, and `piped_ended` is 1 once a pipe ended. Then the
-// moment of its next join, its thread, and whether that thread lives. The mode's thread alone reads and writes the link,
-// the ssh and the program while it runs
+// moment of its next join, its thread, and whether that thread lives. The mode's thread alone reads and writes the
+// link, the ssh and the program while it runs
 static struct
 {
     embed_atomic_u32 running;

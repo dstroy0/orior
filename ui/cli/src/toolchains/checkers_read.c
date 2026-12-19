@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // checkers_read.c: the findings that a checker wrote, read as the protocol's diagnostics, by file. That is a finding a
 // line, or the JSON of ruff, ESLint and ShellCheck
-#include "../../../../includes/pool/pool.h"
-#include "../../../../includes/messages/messages.h"
 #include "../../../../includes/json_tree/json_tree.h"
+#include "../../../../includes/messages/messages.h"
+#include "../../../../includes/pool/pool.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "checkers_internal.h"
@@ -70,10 +70,9 @@ unsigned int cli_checkers_file(const CliCheckersPathCtx *args)
     }
     if (!args->first)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->findings->path[args->findings->files],
-                          .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->findings->path[args->findings->files],
+                                .src = args->path,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = POOL_BYTES}) + 1u});
         memor.cpy(&(MemoriaCfg){.dst = args->findings->key[args->findings->files],
                                 .src = key,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = POOL_BYTES}) + 1u});
@@ -194,8 +193,8 @@ EMBED_INLINE unsigned long long cli_span_is_whole_word(const CheckersReadCtx *ar
     unsigned int node = args->node;
     const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                            .json_read = &args->read->json, .object = node, .name = args->key);
-    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->read->json,
-                    .node = member, .type = CFG_JSON_NUMBER))
+    if (!EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &args->read->json, .node = member,
+                    .type = CFG_JSON_NUMBER))
     {
         return args->otherwise;
     }
@@ -221,8 +220,8 @@ EMBED_INLINE const char *cli_text(const CheckersReadCtx *args)
     unsigned long long *length = args->length;
     const char *const text =
         EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &args->read->json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                      .json_read = &args->read->json, .object = node, .name = args->key),
+                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &args->read->json,
+                                      .object = node, .name = args->key),
                    .length_pointer = length);
     if (text == NULL)
     {
@@ -237,9 +236,9 @@ EMBED_INLINE unsigned int cli_json_get(const CheckersReadCtx *args)
     unsigned long long size = args->size;
     char why[NAME_MAX_LEN];
     VerbaLinea unread = {why, sizeof(why), 0ULL};
-    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                      .json = &args->read->json, .text = args->out, .size = size, .nodes_more = 0u, .text_more = 0ULL,
-                      .err_msg = &unread, .owner = g_toolchains_owner);
+    return EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &args->read->json,
+                      .text = args->out, .size = size, .nodes_more = 0u, .text_more = 0ULL, .err_msg = &unread,
+                      .owner = g_toolchains_owner);
 }
 
 // a place in ruff's findings, its row and column counted from one, written counted from zero as `{"line", "col"}`
@@ -263,14 +262,14 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
     const Json *const json = &args->read->json;
     const unsigned int root =
         EMBED_CALL(cli_json_get, CheckersReadCtx, .read = args->read, .out = out, .size = args->size);
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = root, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = root, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = root, .index = at);
-        const unsigned int location = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = json, .object = one, .name = "location");
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = root, .index = at);
+        const unsigned int location = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                 .object = one, .name = "location");
         const unsigned int end = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                             .object = one, .name = "end_location");
         const unsigned int fix = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
@@ -297,17 +296,17 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
                                                          .json_read = json, .array = edits, .index = edit);
                 mmgr_line_put(&fixes, (edit != 0u) ? ",{\"from\":" : "{\"from\":");
                 EMBED_CALL(cli_position_write, CheckersReadCtx, .read = args->read, .out_verba_linea_pointer = &fixes,
-                           .place = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = one_edit, .name = "location"));
+                           .place = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = one_edit, .name = "location"));
                 mmgr_line_put(&fixes, ",\"to\":");
                 EMBED_CALL(cli_position_write, CheckersReadCtx, .read = args->read, .out_verba_linea_pointer = &fixes,
-                           .place = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                               .json_read = json, .object = one_edit, .name = "end_location"));
+                           .place = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                               .object = one_edit, .name = "end_location"));
                 const char *const content = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one_edit,
                                                        .key = "content", .otherwise_text = "", .length = &length);
                 mmgr_line_put(&fixes, ",\"text\":");
-                EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &fixes,
-                           .text = content, .length = length);
+                EMBED_CALL(json_tree_text_length.json_quote, JsonTreeTextLengthCfg, .out = &fixes, .text = content,
+                           .length = length);
                 mmgr_line_ch(&fixes, '}');
             }
             mmgr_line_put(&fixes, "]}]");
@@ -351,17 +350,17 @@ EMBED_INLINE void cli_eslint_read(const CheckersReadCtx *args)
 {
     const Json *const json = &args->read->json;
     const unsigned int root = cli_json_get(args);
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = root, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = root, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int file = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                             .json_read = json, .array = root, .index = at);
+        const unsigned int file = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                             .array = root, .index = at);
         unsigned long long name_length = 0ULL;
         const char *const name = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = file,
                                             .key = "filePath", .otherwise_text = "-", .length = &name_length);
-        const unsigned int messages = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                 .json_read = json, .object = file, .name = "messages");
+        const unsigned int messages = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
+                                                 .object = file, .name = "messages");
         for (unsigned int index = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
                                                  .json_read = json, .array = messages, .index = index) != JSON_NONE;
              index += 1u)
@@ -408,12 +407,12 @@ EMBED_INLINE void cli_shellcheck_read(const CheckersReadCtx *args)
     const Json *const json = &args->read->json;
     const unsigned int comments = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
                                              .object = cli_json_get(args), .name = "comments");
-    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = comments, .index = at) != JSON_NONE;
+    for (unsigned int at = 0u; EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                          .array = comments, .index = at) != JSON_NONE;
          at += 1u)
     {
-        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                            .json_read = json, .array = comments, .index = at);
+        const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                            .array = comments, .index = at);
         unsigned long long length = 0ULL;
         const char *const level = EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = one, .key = "level",
                                              .otherwise_text = "", .length = &length);
