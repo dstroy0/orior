@@ -1,13 +1,15 @@
 import Arith.MinMax
 import Arith.RootWhole
 import Arith.Scale
+import Arith.Integer
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
-`Round.lean`, `RoundEven.lean` and `Scale.lean` holds under its hypotheses. This file gives witnesses: values where
-all the hypotheses of a theorem hold at the same time. So no theorem holds only because no value meets its hypotheses.
+`Round.lean`, `RoundEven.lean`, `Scale.lean` and `Integer.lean` holds under its hypotheses. This file gives witnesses:
+values where all the hypotheses of a theorem hold at the same time. So no theorem holds only because no value meets its
+hypotheses.
 
 The witnesses of `round_exact` are its ends: the least subnormal, the greatest finite double, and 1. The witnesses of
 `whole_value` are one double in each branch of `arith_whole`: 0.5 below the point, 2.5 with the point inside the
@@ -272,6 +274,33 @@ theorem ldexpDown_witness :
   refine ⟨one_facts.1, ?_, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
   rw [one_facts.2.2.1, pow2_zero]
   simp [signOf]
+
+/-! ## The whole values as integers of 64 bits -/
+
+/-- The floor, the ceiling and the nearest whole value of the bits of 1 are each 1. -/
+theorem one_whole : (binary64.value one).floor = 1 ∧ -((-binary64.value one).floor) = 1 ∧
+    nearest (binary64.value one) (binary64.truncate one) = 1 := by
+  have one_int : binary64.value one = ((1 : Int) : Rat) := by
+    rw [one_facts.2.2.1]
+    rfl
+  have t1 := Integer.truncate_int one 1 one_int
+  rw [t1, one_int, ← Rat.intCast_neg, Rat.floor_intCast, Rat.floor_intCast]
+  refine ⟨rfl, rfl, ?_⟩
+  unfold nearest
+  have below : (-1 / 2 : Rat) < 0 := (Rat.div_lt_iff (by decide)).mpr (by rw [Rat.zero_mul]; decide)
+  rw [Rat.sub_self, ite_eq_right (Rat.not_le.mpr RoundEven.half_pos), ite_eq_right (Rat.not_le.mpr below)]
+
+/-- `floorWhole_value`, `ceilWhole_value` and `roundWhole_value` take finite bits below `2 ^ 64`, whose whole value
+lies from `-2 ^ 63` to below `2 ^ 63`. The bits of 1 meet them, with each whole value 1. -/
+theorem whole_int_witness :
+    one < 2 ^ 64 ∧ binary64.finite one = true ∧
+      (-(2 ^ 63) ≤ (binary64.value one).floor ∧ (binary64.value one).floor < 2 ^ 63) ∧
+      (-(2 ^ 63) ≤ -((-binary64.value one).floor) ∧ -((-binary64.value one).floor) < 2 ^ 63) ∧
+      (-(2 ^ 63) ≤ nearest (binary64.value one) (binary64.truncate one) ∧
+        nearest (binary64.value one) (binary64.truncate one) < 2 ^ 63) := by
+  obtain ⟨f1, c1, r1⟩ := one_whole
+  rw [f1, c1, r1]
+  exact ⟨one_facts.2.2.2, one_facts.1, by decide, by decide, by decide⟩
 
 /-! ## The least, the greatest and the clamp -/
 

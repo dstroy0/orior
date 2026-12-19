@@ -10,4 +10,5 @@ import Arith.RootWhole
 import Arith.Round
 import Arith.RoundEven
 import Arith.Scale
+import Arith.Integer
 import Arith.Hypotheses
