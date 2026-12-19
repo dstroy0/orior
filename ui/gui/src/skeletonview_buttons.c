@@ -97,15 +97,19 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
     // Graph and of the Dopesheet, at the height of the controls
     const Rect last = laid->controls[GUI_SKELETONVIEW_CONTROLS - 1u];
     const int side = last.height;
+    // while Sync is on, the Dopesheet hides its lock and its filter button
+    const int unlocked =
+        (args->shown->tab == CLI_SKELETON_EDITOR_DOPESHEET) && args->shown->sheet_settings[CLI_SKELETON_SETTING_SYNC];
+    const int lock = unlocked ? 0 : side;
     int place = last.x + last.width + (2 * pad);
-    laid->locking[0] = (Rect){place, last.y, side, side};
-    place += side;
+    laid->locking[0] = (Rect){place, last.y, lock, lock};
+    place += lock;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOCK_WORDS; at += 1u)
     {
-        const int width = (side > 0) ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+        const int width = (lock > 0) ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
                                                   .text = gui_skeletonview_lock_words[at])
                                      : 0;
-        laid->locking[at + 1u] = (Rect){place, last.y, width, side};
+        laid->locking[at + 1u] = (Rect){place, last.y, width, lock};
         place += width;
     }
     // Current follows the lock in the bar of the Dopesheet alone, and the frame on show follows it

@@ -314,8 +314,8 @@ void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     editor->graph_rows = 0u;
     editor->graph_key_count = 0u;
     editor->graph_point_count = 0u;
-    const unsigned int animation =
-        (editor->tab == CLI_SKELETON_EDITOR_GRAPH) ? skeleton_editor_animation_found(skeleton) : REDDO2D_NONE;
+    const int graph = (editor->tab == CLI_SKELETON_EDITOR_GRAPH) || skeleton_editor_synced();
+    const unsigned int animation = graph ? skeleton_editor_animation_found(skeleton) : REDDO2D_NONE;
     if (animation == REDDO2D_NONE)
     {
         return;
@@ -406,6 +406,12 @@ static void graph_text_read(const EachTextLengthCfg *args)
 void skeleton_editor_graph_read(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
+    // while Sync is on, the read of the Dopesheet makes the Graph first, and then its own rows
+    if (skeleton_editor_synced())
+    {
+        skeleton_editor_sheet_read();
+        return;
+    }
     editor->graph_rows = 0u;
     editor->graph_key_count = 0u;
     editor->graph_point_count = 0u;
@@ -420,8 +426,9 @@ void skeleton_editor_graph_read(void)
 int skeleton_editor_graph_followed(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    if ((editor->tab != CLI_SKELETON_EDITOR_GRAPH) || (editor->span.frames == 0u) ||
-        editor->locked[CLI_SKELETON_EDITOR_GRAPH] || (skeleton_editor_cursor_line() == editor->graph_line))
+    const int graph = (editor->tab == CLI_SKELETON_EDITOR_GRAPH) || skeleton_editor_synced();
+    if (!graph || (editor->span.frames == 0u) || editor->locked[CLI_SKELETON_EDITOR_GRAPH] ||
+        (skeleton_editor_cursor_line() == editor->graph_line))
     {
         return 0;
     }

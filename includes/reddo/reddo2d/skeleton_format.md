@@ -553,9 +553,14 @@ selected keys of the timeline of its tool on that bone. Each of those keys takes
 of a key. Keys of 0, 50 and 85 with a turn of 15 become 15, 65 and 100. One undo takes back the drag. Where no
 selected key is on that timeline, the drag is a change that no key holds, as with Adjust off.
 
-The view settings of the Dopesheet are Toolbar and Rows, and each starts on. With Toolbar off, the Dopesheet shows no
-bar and no strip at its foot, and its rows take that room. With Rows off, it shows no names, and its keys take the
-whole width.
+The view settings of the Dopesheet are Toolbar, Rows and Sync. Toolbar and Rows start on, and Sync starts off. With
+Toolbar off, the Dopesheet shows no bar and no strip at its foot, and its rows take that room. With Rows off, it shows
+no names, and its keys take the whole width.
+
+With Sync on, the foot shows the Graph in its top half and the Dopesheet in the half under it. The Dopesheet shows the
+rows of the curves on show in the Graph alone, and it shows no lock and no filter button. A zoom or a pan of either
+view moves the frames of each, and so a frame stands at one place across the two. Rows then hides the names of each
+half. A press or a turn of the wheel in a half puts its view on show for the keys. Sync off gives back the tabs.
 
 The gear at the foot of the strip of r2d opens and closes the floating Preferences, and the gear is lit while they are
 open. They float over the editor, at the top right of the viewport at first. A press on a view setting turns it on or

@@ -167,13 +167,15 @@ int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
     const int read = skeleton_sheet_read();
     const int advanced = skeleton_editor_advanced(args->now_ms);
     const int followed = skeleton_editor_sheet_followed();
-    const int graphed = skeleton_editor_graph_followed();
+    // the Dopesheet follows the cursor first, and while Sync is on, its read makes the Graph too
     const int tracked = skeleton_editor_sheet_tracked();
+    const int graphed = skeleton_editor_graph_followed();
     return read | advanced | followed | graphed | tracked;
 }
 
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
 {
+    skeleton_editor_sync_viewed();
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);

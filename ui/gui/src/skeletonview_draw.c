@@ -421,10 +421,34 @@ void skeletonview_drawn(const WorkCfg *args)
         EMBED_CALL(skeletonview_sheet_rows_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid,
                    .lit = lit);
     }
+    // while Sync is on, the other view draws in the other half of the foot
+    CliSkeletonEditorShown other = shown;
+    SkeletonviewLaid other_laid = laid;
+    const int synced = !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.other);
+    if (synced)
+    {
+        EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &shown, .shown_out = &other,
+                   .laid_out = &other_laid);
+        EMBED_CALL(skeletonview_sheet_draw, SkeletonviewCtx, .work = args, .shown = &other, .laid = &other_laid);
+        if (other.tab == CLI_SKELETON_EDITOR_GRAPH)
+        {
+            EMBED_CALL(skeletonview_graph_draw, SkeletonviewCtx, .work = args, .shown = &other, .laid = &other_laid,
+                       .lit = lit);
+        }
+        else
+        {
+            EMBED_CALL(skeletonview_sheet_rows_draw, SkeletonviewCtx, .work = args, .shown = &other,
+                       .laid = &other_laid, .lit = lit);
+        }
+    }
     EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.sheet))
     {
         EMBED_CALL(skeletonview_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    }
+    if (synced)
+    {
+        EMBED_CALL(skeletonview_filter_draw, SkeletonviewCtx, .work = args, .shown = &other, .laid = &other_laid);
     }
     EMBED_CALL(skeletonview_preferences_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }

@@ -440,7 +440,8 @@ int cli_skeleton_sheet_panned(const CliSkeletonEditorCfg *args);
 // playback
 void cli_skeleton_sheet_current_turned(const CliSkeletonEditorCfg *args);
 // The view setting `at` of the Dopesheet turned on or off, CLI_SKELETON_SETTING_*. With Toolbar off, the Dopesheet
-// shows no bar and no strip at its foot. With Rows off, it shows no names, and its keys take the whole width
+// shows no bar and no strip at its foot. With Rows off, it shows no names, and its keys take the whole width. With
+// Sync on, the foot shows the Graph over the Dopesheet, and the Dopesheet shows the curves on show in the Graph alone
 void cli_skeleton_sheet_setting_turned(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);

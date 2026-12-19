@@ -141,8 +141,15 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     const int sheet = (args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE)
                           ? ((rect.height > (2 * tall)) ? tall : (rect.height / 2))
                           : 0;
-    laid->sheet = (Rect){rect.x, rect.y + rect.height - sheet, left, sheet};
-    laid->bar = (Rect){rect.x, laid->sheet.y - bar, left, bar};
+    const int top = rect.y + rect.height - sheet;
+    // while Sync is on, the Graph takes the top half of the foot and the Dopesheet the half under it
+    const int synced = (sheet != 0) && args->shown->sheet_settings[CLI_SKELETON_SETTING_SYNC];
+    const int upper = synced ? (sheet / 2) : sheet;
+    const Rect halves[2] = {{rect.x, top + upper, left, sheet - upper}, {rect.x, top, left, upper}};
+    const int graph = args->shown->tab == CLI_SKELETON_EDITOR_GRAPH;
+    laid->sheet = synced ? halves[graph] : (Rect){rect.x, top, left, sheet};
+    laid->other = synced ? halves[!graph] : (Rect){0, 0, 0, 0};
+    laid->bar = (Rect){rect.x, top - bar, left, bar};
     laid->viewport = (Rect){rect.x, rect.y, left, rect.height - sheet - bar};
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -159,11 +166,42 @@ void skeletonview_read(const SkeletonviewCtx *args)
                .laid_out = args->laid_out);
 }
 
-static int skeletonview_hit(const WorkCfg *args)
+void skeletonview_other_read(const SkeletonviewCtx *args)
+{
+    *args->shown_out = *args->shown;
+    args->shown_out->tab =
+        (args->shown->tab == CLI_SKELETON_EDITOR_GRAPH) ? CLI_SKELETON_EDITOR_DOPESHEET : CLI_SKELETON_EDITOR_GRAPH;
+    EMBED_CALL(skeletonview_laid, SkeletonviewCtx, .work = args->work, .shown = args->shown_out,
+               .laid_out = args->laid_out);
+}
+
+void skeletonview_half_taken(const SkeletonviewCtx *args)
 {
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
-    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args->work, .shown_out = &shown, .laid_out = &laid);
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.other, .x = args->work->x,
+                   .y = args->work->y))
+    {
+        EMBED_CALL(cli_skeleton_graph.tabbed, CliSkeletonEditorCfg,
+                   .at = (shown.tab == CLI_SKELETON_EDITOR_GRAPH) ? CLI_SKELETON_EDITOR_DOPESHEET
+                                                                  : CLI_SKELETON_EDITOR_GRAPH);
+    }
+}
+
+static int skeletonview_hit(const WorkCfg *args)
+{
+    CliSkeletonEditorShown read;
+    SkeletonviewLaid read_laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &read, .laid_out = &read_laid);
+    // while Sync is on, the half of the other view finds its own parts
+    CliSkeletonEditorShown shown = read;
+    SkeletonviewLaid laid = read_laid;
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = read_laid.other, .x = args->x, .y = args->y))
+    {
+        EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &read, .shown_out = &shown,
+                   .laid_out = &laid);
+    }
     // the Preferences stand over each other part, and the open menu of the filters over the rest
     if (EMBED_CALL(skeletonview_preferences_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
@@ -255,6 +293,7 @@ EMBED_INLINE SkeletonviewPlace skeletonview_place(const SkeletonviewCtx *args)
 // setup mode begins its drag. The Dopesheet takes each press on its rows and its ruler
 static unsigned int skeletonview_press(const WorkCfg *args)
 {
+    EMBED_CALL(skeletonview_half_taken, SkeletonviewCtx, .work = args);
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
@@ -366,6 +405,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
 // Dopesheet scrolls them. The view takes the wheel elsewhere and does nothing
 static unsigned int skeletonview_wheel(const WorkCfg *args)
 {
+    EMBED_CALL(skeletonview_half_taken, SkeletonviewCtx, .work = args);
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
@@ -431,6 +471,7 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
         EMBED_CALL(cli_skeleton_filter.turned, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
+    EMBED_CALL(skeletonview_half_taken, SkeletonviewCtx, .work = args);
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);

@@ -7,7 +7,8 @@
 //
 // Unlocked, the Dopesheet shows the record of the selection alone, or each record with no selection. Lock keeps the
 // record on show while the selection changes. The filters of the Dopesheet leave out each key of a timeline whose
-// curves the mask leaves out (skeleton_editor_filter.c). Shift and Offset of its bar each turn on or off here
+// curves the mask leaves out (skeleton_editor_filter.c). While Sync is on, it shows the keys of the curves on show in
+// the Graph alone (skeleton_editor_sync.c). Shift and Offset of its bar each turn on or off here
 #include "skeleton_editor_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -82,7 +83,8 @@ void skeleton_editor_sheet_target_found(const Reddo2dSkeleton *skeleton)
 int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline)
 {
     const Reddo2dDopesheetRow row = {REDDO2D_DOPESHEET_TIMELINE, target, timeline, 0u, 0u, 0u, 0u};
-    const int shown = (s_sheet_target == REDDO2D_NONE) || (target == s_sheet_target);
+    const int shown =
+        ((s_sheet_target == REDDO2D_NONE) || (target == s_sheet_target)) && skeleton_editor_sync_kept(target, timeline);
     return shown && (skeleton_editor_filter_passed(skeleton, &row, 0u, CLI_SKELETON_EDITOR_DOPESHEET) ||
                      skeleton_editor_filter_passed(skeleton, &row, 1u, CLI_SKELETON_EDITOR_DOPESHEET));
 }
@@ -109,7 +111,8 @@ int skeleton_editor_sheet_tracked(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned long long line = skeleton_editor_cursor_line();
-    if ((editor->tab != CLI_SKELETON_EDITOR_DOPESHEET) || (editor->span.frames == 0u) || (line == editor->sheet_line))
+    const int sheet = (editor->tab == CLI_SKELETON_EDITOR_DOPESHEET) || skeleton_editor_synced();
+    if (!sheet || (editor->span.frames == 0u) || (line == editor->sheet_line))
     {
         return 0;
     }

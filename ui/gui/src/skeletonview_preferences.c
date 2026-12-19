@@ -13,7 +13,7 @@ static const char s_preferences_title[] = "Preferences";
 static const char s_preferences_section[] = "Dopesheet";
 
 // the words of the settings, as Spine names them, in the order of CLI_SKELETON_SETTING_*
-static const char *const s_preferences_words[GUI_SKELETONVIEW_PREFERENCE_ROWS] = {"Toolbar", "Rows"};
+static const char *const s_preferences_words[GUI_SKELETONVIEW_PREFERENCE_ROWS] = {"Toolbar", "Rows", "Sync"};
 
 void skeletonview_preferences_laid(const SkeletonviewCtx *args)
 {

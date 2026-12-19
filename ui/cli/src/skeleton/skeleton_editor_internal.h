@@ -149,6 +149,7 @@ typedef struct
     unsigned int sheet_first_held;
     int sheet_current;
     unsigned int sheet_turned;
+    float synced_plot[2];
     int field_open;
     unsigned int field;
     char field_text[CLI_SKELETON_FIELD_BYTES];
@@ -320,6 +321,18 @@ void skeleton_editor_sheet_current_kept(void);
 // 1 where the view setting `at` of the Dopesheet is on, CLI_SKELETON_SETTING_*. The editor keeps the settings that
 // differ from their first state (skeleton_editor_sheet_view.c)
 int skeleton_editor_setting_on(unsigned int at);
+// While Sync is on, the columns of the Dopesheet and the frames of the plot of the Graph agree. A change of the plot
+// since the last call moves the columns, and then the plot takes the columns (skeleton_editor_sheet_view.c)
+void skeleton_editor_sync_viewed(void);
+// 1 where Sync of the Dopesheet is on (skeleton_editor_sync.c)
+int skeleton_editor_synced(void);
+// The table of the curves on show in the Graph, made from its rows and sorted once (skeleton_editor_sync.c)
+void skeleton_editor_sync_found(const Reddo2dSkeleton *skeleton);
+// 1 where the Graph shows a curve of the timeline `timeline` of the record at `target`, or where Sync is off
+// (skeleton_editor_sync.c)
+int skeleton_editor_sync_kept(unsigned int target, unsigned int timeline);
+// the order of two words of 64 bits, -1, 0 or 1 (skeleton_editor_sheet.c)
+int skeleton_editor_word_order(const void *left, const void *right);
 // The ends of the loop range into `start_out` and `end_out`, and 1 where it has both and the start is before the end.
 // Else 0, with the first frame and the last (skeleton_editor_fields.c)
 int skeleton_editor_loop_range(unsigned int *start_out, unsigned int *end_out);

@@ -85,7 +85,7 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
 }
 
 // the order of two marks of keys, from the lower mark
-static int sheet_mark_order(const void *left, const void *right)
+int skeleton_editor_word_order(const void *left, const void *right)
 {
     const unsigned long long one = *(const unsigned long long *)left;
     const unsigned long long other = *(const unsigned long long *)right;
@@ -127,7 +127,7 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
     if (spare != NULL)
     {
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = editor->marks, .bytes = sizeof(unsigned long long),
-                         .scratch = spare, .count = marks, .order = sheet_mark_order);
+                         .scratch = spare, .count = marks, .order = skeleton_editor_word_order);
         g_platform_guard->buf_release(spare, g_skeleton_owner);
     }
     editor->mark_count = ((marks > 1u) && (spare == NULL)) ? 0u : marks;
@@ -140,6 +140,7 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
     skeleton_editor_graph_made(skeleton);
+    skeleton_editor_sync_found(skeleton);
     const unsigned int animation = skeleton_editor_animation_found(skeleton);
     if (animation == REDDO2D_NONE)
     {

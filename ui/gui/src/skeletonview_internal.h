@@ -72,7 +72,10 @@ extern const char *const gui_skeletonview_loop_words[GUI_SKELETONVIEW_LOOP_WORDS
 //
 // The tabs of the foot follow, then Frame and Auto of the Graph. Frame and Auto are empty where the Graph is not on
 // show. The Graph takes the ruler, the names and the room of the keys of the Dopesheet. Last come the strip at the foot
-// of the Graph and its curve buttons, each empty where the Graph is not on show
+// of the Graph and its curve buttons, each empty where the Graph is not on show.
+//
+// While Sync is on, `sheet` holds the half of the foot of the tab on show. `other` holds the half of the other view,
+// and it is empty while Sync is off
 typedef struct
 {
     Rect bar;
@@ -85,6 +88,7 @@ typedef struct
     unsigned int first;
     Rect modes[GUI_SKELETONVIEW_MODES];
     Rect sheet;
+    Rect other;
     Rect controls[GUI_SKELETONVIEW_CONTROLS];
     Rect head;
     Rect ruler;
@@ -400,6 +404,11 @@ float skeletonview_favor_place(const SkeletonviewCtx *args);
 
 // what the model shows into `shown_out`, and the view laid out from it (skeletonview.c)
 void skeletonview_read(const SkeletonviewCtx *args);
+// `shown` with the other tab into `shown_out`, and the view laid out from it. While Sync is on, its foot is the other
+// half (skeletonview.c)
+void skeletonview_other_read(const SkeletonviewCtx *args);
+// While Sync is on, a press or a wheel in the other half of the foot puts its tab on show first (skeletonview.c)
+void skeletonview_half_taken(const SkeletonviewCtx *args);
 // the view drawn (skeletonview_draw.c)
 void skeletonview_drawn(const WorkCfg *args);
 // The parts of the Dopesheet laid out in `laid_out` from its rectangle and the frames that `shown` gives

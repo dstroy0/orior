@@ -1696,6 +1696,46 @@ static void preferences_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
 }
 
+// Sync of the Dopesheet. The foot shows the Graph in its top half and the Dopesheet under it, and the lock stands in
+// the Graph alone. The columns of the Dopesheet follow the frames of the plot. A press in the Graph puts its tab on
+// show. With the dot of each curve off, the Dopesheet shows no key. Sync off gives back the tabs
+static void sync_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    const Rect rect = frame->editor;
+    const int middle = rect.y + rect.height - (GUI_SKELETONVIEW_SHEET_HEIGHT / 2);
+    (void)EMBED_CALL(cli_skeleton_graph.tabbed, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_DOPESHEET);
+    const unsigned int keys = shown_read().key_count;
+    EMBED_CALL(cli_skeleton_sheet.setting_turned, CliSkeletonEditorCfg, .at = CLI_SKELETON_SETTING_SYNC);
+    const CliSkeletonEditorShown synced = shown_read();
+    int lock_x = 0;
+    int lock_y = 0;
+    int frame_x = 0;
+    int frame_y = 0;
+    const int locked = part_found(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING, &lock_x, &lock_y);
+    const int framed = part_found(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING, &frame_x, &frame_y);
+    cli_check(synced.sheet_settings[CLI_SKELETON_SETTING_SYNC] && (synced.graph_rows > 0u) &&
+                  (synced.key_count == keys) && locked && (lock_y < middle) && framed && (frame_y < middle),
+              "Sync shows the Graph over the Dopesheet, with the lock in the Graph alone");
+    cli_check((synced.sheet_from == synced.plot[0] + 0.5f) && (synced.sheet_across == synced.plot[2]),
+              "the columns of the Dopesheet follow the frames of the plot");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_PLOTTING, .x = frame_x, .y = frame_y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().tab == CLI_SKELETON_EDITOR_GRAPH, "a press in the Graph half puts the Graph on show");
+    // the rows of the Graph are the rows of the editor, and so the check reads the dot before the second press
+    EMBED_CALL(cli_skeleton_graph.dotted, CliSkeletonEditorCfg, .at = 0u);
+    const unsigned int dot = shown_read().graph[0].shown;
+    const unsigned int hidden = shown_read().key_count;
+    EMBED_CALL(cli_skeleton_graph.dotted, CliSkeletonEditorCfg, .at = 0u);
+    cli_check((dot == 0u) && (hidden == 0u) && (shown_read().key_count == keys),
+              "with the dot of each curve off, the Dopesheet shows no key, and the dots on show them again");
+    EMBED_CALL(cli_skeleton_sheet.setting_turned, CliSkeletonEditorCfg, .at = CLI_SKELETON_SETTING_SYNC);
+    (void)EMBED_CALL(cli_skeleton_graph.tabbed, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_DOPESHEET);
+    cli_check(!shown_read().sheet_settings[CLI_SKELETON_SETTING_SYNC] && (shown_read().graph_rows == 0u) &&
+                  (shown_read().key_count == keys),
+              "Sync off gives back the tabs and each key");
+}
+
 // `text` typed into the view, one byte
 static int field_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
 {
@@ -1913,6 +1953,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     sheet_fields_checked(work, frame, glyphs, key);
     sheet_settings_checked(work, frame, glyphs);
     preferences_checked(work, frame, glyphs);
+    sync_checked(work, frame, glyphs);
 }
 
 // A loop made by a key of 0 at the frame 4. Ctrl and Alt in a drag of the key at 0 move it a frame inside the loop. A

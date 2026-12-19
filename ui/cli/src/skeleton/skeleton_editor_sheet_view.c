@@ -5,7 +5,8 @@
 // Column c of the view holds the frame c.
 //
 // The wheel over the ruler zooms the columns round the pointer. A right drag pans the columns left and right, and the
-// rows up and down. While Current is on, the columns follow the frame on show in a playback
+// rows up and down. While Current is on, the columns follow the frame on show in a playback. While Sync is on, the
+// frames of the plot of the Graph follow the columns. A zoom or a pan of the plot moves the columns
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/arith/arith.h"
@@ -115,6 +116,34 @@ void cli_skeleton_sheet_setting_turned(const CliSkeletonEditorCfg *args)
     {
         g_skeleton_editor.sheet_turned ^= 1u << args->at;
     }
+    // Sync changes the rows of the Dopesheet and whether the Graph has rows
+    if (args->at == CLI_SKELETON_SETTING_SYNC)
+    {
+        skeleton_editor_sheet_read();
+    }
+}
+
+void skeleton_editor_sync_viewed(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if (!skeleton_editor_synced() || (editor->plot[2] <= 0.0f))
+    {
+        return;
+    }
+    // where nothing moved the plot, it holds the copies of the last call. An exact compare thus finds a move
+    const int moved = (editor->plot[0] != editor->synced_plot[0]) || (editor->plot[2] != editor->synced_plot[1]);
+    const float whole = sheet_whole(editor);
+    const float asked = arith_min_f32(arith_max_f32(editor->plot[2], SHEET_LEAST), whole);
+    editor->sheet_view[0] = moved ? sheet_from_kept(editor, editor->plot[0] + 0.5f, asked) : editor->sheet_view[0];
+    editor->sheet_view[1] = moved ? ((asked < whole) ? asked : 0.0f) : editor->sheet_view[1];
+    float from = 0.0f;
+    float across = 0.0f;
+    skeleton_editor_sheet_viewed(&from, &across);
+    // a frame of the plot stands in the middle of its column
+    editor->plot[0] = from - 0.5f;
+    editor->plot[2] = across;
+    editor->synced_plot[0] = editor->plot[0];
+    editor->synced_plot[1] = editor->plot[2];
 }
 
 int skeleton_editor_setting_on(unsigned int at)

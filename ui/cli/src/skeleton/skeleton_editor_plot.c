@@ -98,7 +98,11 @@ void cli_skeleton_graph_tabbed(const CliSkeletonEditorCfg *args)
 {
     g_skeleton_editor.tab =
         (args->at == CLI_SKELETON_EDITOR_GRAPH) ? CLI_SKELETON_EDITOR_GRAPH : CLI_SKELETON_EDITOR_DOPESHEET;
-    skeleton_editor_graph_read();
+    // while Sync is on, the foot holds each view, and a change of the tab changes no rows
+    if (!skeleton_editor_synced())
+    {
+        skeleton_editor_graph_read();
+    }
 }
 
 void cli_skeleton_graph_dotted(const CliSkeletonEditorCfg *args)
@@ -129,6 +133,11 @@ void cli_skeleton_graph_dotted(const CliSkeletonEditorCfg *args)
     if (editor->graph_auto)
     {
         skeleton_editor_graph_fitted(0);
+    }
+    // while Sync is on, the rows of the Dopesheet follow the curves on show
+    if (skeleton_editor_synced())
+    {
+        skeleton_editor_sheet_read();
     }
 }
 
