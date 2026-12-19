@@ -71,7 +71,32 @@ void skeletonview_preview_laid(const SkeletonviewCtx *args)
     const unsigned int tracks = preview_tracks_shown(preview);
     // the rows of the track buttons are 3 at most
     const int track_rows = (int)(tracks / PREVIEW_TRACKS_ACROSS);
-    const int control_rows = track_rows + (int)CLI_SKELETON_PREVIEW_SLIDERS + 1;
+    const int inner = width - (2 * pad);
+    const int column = (inner - gap) / 2;
+    // Each switch takes the width of its word, and a switch that passes the column goes to the next row. Track 0 shows
+    // no Hold Previous or Additive
+    const int upper = preview->track != 0u;
+    int switch_x[CLI_SKELETON_PREVIEW_SWITCHES];
+    int switch_row[CLI_SKELETON_PREVIEW_SWITCHES];
+    int switch_width[CLI_SKELETON_PREVIEW_SWITCHES];
+    int edge = 0;
+    int switch_rows = 1;
+    for (unsigned int at = 0u; at < CLI_SKELETON_PREVIEW_SWITCHES; at += 1u)
+    {
+        const int shows = (at == CLI_SKELETON_PREVIEW_REPEAT) || upper;
+        const int word =
+            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_preview_switches[at]);
+        const int across = shows ? ((word < column) ? word : column) : 0;
+        const int wraps = (edge != 0) && ((edge + gap + across) > column);
+        switch_rows += wraps;
+        edge = wraps ? 0 : edge;
+        const int start = (edge != 0) ? (edge + gap) : 0;
+        switch_x[at] = start;
+        switch_row[at] = switch_rows - 1;
+        switch_width[at] = across;
+        edge = shows ? (start + across) : edge;
+    }
+    const int control_rows = track_rows + (int)CLI_SKELETON_PREVIEW_SLIDERS + switch_rows;
     const int list_rows = (int)GUI_SKELETONVIEW_PREVIEW_ROWS;
     const int rows = (control_rows > list_rows) ? control_rows : list_rows;
     const int height = (2 * pad) + high + gap + framed + gap + (rows * high);
@@ -82,13 +107,11 @@ void skeletonview_preview_laid(const SkeletonviewCtx *args)
     const int foot = view.y + view.height - height;
     const int x = (wanted_x > right) ? right : ((wanted_x < view.x) ? view.x : wanted_x);
     const int y = (wanted_y > foot) ? foot : ((wanted_y < view.y) ? view.y : wanted_y);
-    const int inner = width - (2 * pad);
     parts[0] = (Rect){x, y, width, height};
     parts[1] = (Rect){x + pad, y + pad, inner - high, high};
     parts[2] = (Rect){x + width - pad - high, y + pad, high, high};
     parts[GUI_SKELETONVIEW_PREVIEW_FRAME] = (Rect){x + pad, y + pad + high + gap, inner, framed};
     const int lower = y + pad + high + gap + framed + gap;
-    const int column = (inner - gap) / 2;
     const int controls = x + pad + column + gap;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_PREVIEW_ROWS; at += 1u)
     {
@@ -105,8 +128,6 @@ void skeletonview_preview_laid(const SkeletonviewCtx *args)
             (Rect){controls + (across * (button + gap)), lower + (down * high), button, high};
     }
     const int sliders = lower + (track_rows * high);
-    // Track 0 shows no Alpha, Hold Previous or Additive
-    const int upper = preview->track != 0u;
     for (unsigned int at = 0u; at < CLI_SKELETON_PREVIEW_SLIDERS; at += 1u)
     {
         const int shows = (at != CLI_SKELETON_PREVIEW_ALPHA) || upper;
@@ -115,13 +136,12 @@ void skeletonview_preview_laid(const SkeletonviewCtx *args)
             shows ? (Rect){controls, sliders + ((int)at * high), column, high} : (Rect){0, 0, 0, 0};
     }
     const int switches = sliders + ((int)CLI_SKELETON_PREVIEW_SLIDERS * high);
-    const int third = (column - (2 * gap)) / 3;
     for (unsigned int at = 0u; at < CLI_SKELETON_PREVIEW_SWITCHES; at += 1u)
     {
-        const int shows = (at == CLI_SKELETON_PREVIEW_REPEAT) || upper;
-        // a switch is one of 3, far inside an int
         parts[GUI_SKELETONVIEW_PREVIEW_SWITCHES + at] =
-            shows ? (Rect){controls + ((int)at * (third + gap)), switches, third, high} : (Rect){0, 0, 0, 0};
+            (switch_width[at] > 0)
+                ? (Rect){controls + switch_x[at], switches + (switch_row[at] * high), switch_width[at], high}
+                : (Rect){0, 0, 0, 0};
     }
 }
 
@@ -141,12 +161,20 @@ int skeletonview_preview_hit(const SkeletonviewCtx *args)
     return 0;
 }
 
-// the place of the slider `at` under the pointer, from 0 to the most of the slider
+// The width of the knob of a slider whose row is `pixels` high
+static int preview_knob(int pixels)
+{
+    return (pixels / 3) + 1;
+}
+
+// The place of the slider `at` under the pointer, from 0 to the most of the slider. The knob stays inside the line.
+// Thus the place starts a half knob in from the left end, and stops a half knob in from the right end
 static float preview_slider_place(const SkeletonviewCtx *args)
 {
     const Rect rect = args->laid->preview_parts[GUI_SKELETONVIEW_PREVIEW_SLIDERS + args->at];
-    const int start = rect.x + (rect.width / 2);
-    const int across = rect.width - (rect.width / 2);
+    const int knob = preview_knob(rect.height);
+    const int start = rect.x + (rect.width / 2) + (knob / 2);
+    const int across = rect.width - (rect.width / 2) - knob;
     // a place in the view is a few thousand pixels, far inside a float
     const float share = (float)(args->work->x - start) / (float)((across > 0) ? across : 1);
     return arith_clamp_f32(share, 0.0f, 1.0f) * s_preview_most[args->at];
@@ -309,9 +337,9 @@ static void preview_slider_draw(const SkeletonviewCtx *args)
     const int middle = track.y + (track.height / 2);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){track.x, middle, track.width, 1},
                .color = palette->line);
-    const int knob = (track.height / 3) + 1;
-    // the share of the value is from 0 to 1, and its place is inside the track
-    const int center = track.x + (int)((value / s_preview_most[args->at]) * (float)track.width);
+    const int knob = preview_knob(track.height);
+    // the share of the value is from 0 to 1, and the knob is inside the track
+    const int center = track.x + (knob / 2) + (int)((value / s_preview_most[args->at]) * (float)(track.width - knob));
     const int held = preview->slider == (args->at + 1u);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){center - (knob / 2), track.y + (track.height / 4), knob, track.height / 2},
