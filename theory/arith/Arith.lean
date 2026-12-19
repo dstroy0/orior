@@ -29,4 +29,5 @@ import Arith.LogFamily
 import Arith.PowBound
 import Arith.ExpFamily
 import Arith.TrigBound
+import Arith.AtanBound
 import Arith.Hypotheses

@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.TrigBound
+import Arith.AtanBound
 
 /-!
 # arith, the tests of the hypotheses
@@ -11,8 +11,8 @@ import Arith.TrigBound
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
 `Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
-`Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean`, `PowBound.lean`, `ExpFamily.lean` and
-`TrigBound.lean` holds under its hypotheses.
+`Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean`, `PowBound.lean`, `ExpFamily.lean`,
+`TrigBound.lean` and `AtanBound.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -978,5 +978,35 @@ theorem reduce_witness :
       |(0 : ℝ) - 0 / 1| ≤ |(0 : ℝ) / 1| * (1 / 2 ^ 53) + 0) := by
   intro h
   refine ⟨⟨le_refl _, by norm_num [h], ?_⟩, ?_⟩ <;> norm_num
+
+/-! ## The arc tangent -/
+
+/-- The bits of 0 meet the hypotheses of `atan_bound`, `atanSize_bound`, `atanUnit_bound` and `atan_arc`. With the
+bits of 1 as the sum, they meet those of `arc_close`. -/
+theorem atan_witness :
+    zero < 2 ^ 64 ∧ binary64.finite zero = true ∧ -(1 / 2 ^ 60) ≤ (binary64.value zero : ℝ) ∧
+      (binary64.value zero : ℝ) ≤ 1 + 1 / 2 ^ 40 ∧ |(binary64.value zero : ℝ)| ≤ 4143 / 10000 ∧
+      binary64.finite one = true ∧
+      |(binary64.value one : ℝ) - AtanBound.atanSum ((binary64.value zero : ℝ) * (binary64.value zero : ℝ))| ≤
+        8 / 2 ^ 53 ∧
+      |AtanBound.atanSum ((binary64.value zero : ℝ) * (binary64.value zero : ℝ))| ≤ 2 := by
+  obtain ⟨zf, zv, zb⟩ := zero_facts false
+  obtain ⟨onef, -, onev, -⟩ := one_facts
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv, onev]
+  refine ⟨zb, zf, by norm_num, by norm_num, by norm_num, onef, ?_, ?_⟩ <;> norm_num [AtanBound.atanSum]
+
+/-- `R = 1 / 2`, with `d = R - 1`, `e = R + 1` and `η = 0`, meets the hypotheses of `fold_real`. The reals 0 meet
+those of `horner_narrow` with the bits of 0. -/
+theorem fold_witness :
+    (4142 / 10000 : ℝ) ≤ 1 / 2 ∧ (1 / 2 : ℝ) ≤ 1 + 1 / 2 ^ 40 ∧ (0 : ℝ) ≤ 1 / 2 ^ 60 ∧
+      |(-1 / 2 : ℝ) - (1 / 2 - 1)| ≤ |(1 / 2 : ℝ) - 1| * (1 / 2 ^ 53) + 0 ∧
+      |(3 / 2 : ℝ) - (1 / 2 + 1)| ≤ |(1 / 2 : ℝ) + 1| * (1 / 2 ^ 53) + 0 ∧
+      |(0 : ℝ)| ≤ 1 / 5 ∧ |(binary64.value zero : ℝ) - 0| ≤ 1 / 2 ^ 53 ∧ |(0 : ℝ)| ≤ 2 ∧
+      |(binary64.value zero : ℝ) - 0| ≤ 8 / 2 ^ 53 ∧ |(0 : ℝ)| ≤ 1 := by
+  obtain ⟨-, zv, -⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv]
+  norm_num
 
 end Arith.Hypotheses
