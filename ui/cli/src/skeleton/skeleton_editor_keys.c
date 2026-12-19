@@ -117,6 +117,8 @@ unsigned long long cli_skeleton_sheet_keyed(const CliSkeletonEditorCfg *args)
     const unsigned int line = key->line;
     editor->anchor = keys_row_found(args->at);
     const unsigned int frame = key->frame;
+    // a press on a key outside the selection ends the kept boxes
+    editor->sheet_box_count = ((args->adds != 0) || skeleton_editor_key_selected(line)) ? editor->sheet_box_count : 0u;
     skeleton_editor_line_chosen(line, args->adds);
     (void)cli_skeleton_sheet_framed(&(CliSkeletonEditorCfg){.at = frame});
     return line;
@@ -160,6 +162,7 @@ void cli_skeleton_sheet_all(const CliSkeletonEditorCfg *args)
         editor->selection[at] = editor->keys[first + at].line;
     }
     editor->selections = count;
+    editor->sheet_box_count = 0u;
     skeleton_editor_selection_sorted();
 }
 
@@ -171,6 +174,11 @@ void cli_skeleton_sheet_boxed(const CliSkeletonEditorCfg *args)
                .bytes = (size_t)editor->selections * sizeof(unsigned int));
     editor->bases = editor->selections;
     editor->boxing = 1;
+    // a box without Ctrl takes the place of the kept boxes
+    editor->sheet_box_count = (args->adds != 0) ? editor->sheet_box_count : 0u;
+    editor->box_moved = 0;
+    editor->box_ends[0] = 3.0e38f;
+    editor->box_ends[1] = -3.0e38f;
     editor->box[0] = args->place;
     editor->box[1] = args->row_place;
     editor->box[2] = args->place;
@@ -178,13 +186,17 @@ void cli_skeleton_sheet_boxed(const CliSkeletonEditorCfg *args)
     skeleton_editor_selection_sorted();
 }
 
-// The box moved to the frame `place` and the row `row_place`. The selection is the selection at the start of the box,
-// and each key whose frame and row the box holds
-static void keys_box_swept(float place, float row_place)
+// The box moved to the frame `place` and the row `row_place` at `now_ms`. The selection is the selection at the start
+// of the box, and each key whose frame and row the box holds. The box keeps the frames of the first and the last key
+// that it holds
+static void keys_box_swept(float place, float row_place, unsigned long long now_ms)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     editor->box[2] = place;
     editor->box[3] = row_place;
+    editor->box_moved_ms = now_ms;
+    editor->box_moved = 1;
+    float ends[2] = {3.0e38f, -3.0e38f};
     const float left = (editor->box[0] < place) ? editor->box[0] : place;
     const float right = (editor->box[0] < place) ? place : editor->box[0];
     const float top = (editor->box[1] < row_place) ? editor->box[1] : row_place;
@@ -200,12 +212,16 @@ static void keys_box_swept(float place, float row_place)
             const CliSkeletonSheetKey *const key = &editor->keys[at];
             // a frame of an animation is far inside the places of a float
             const int inside = crossed && (left <= (float)key->frame) && ((float)key->frame <= right);
+            ends[0] = (inside && ((float)key->frame < ends[0])) ? (float)key->frame : ends[0];
+            ends[1] = (inside && ((float)key->frame > ends[1])) ? (float)key->frame : ends[1];
             const int chosen = inside || skeleton_editor_line_held(editor->base, editor->bases, key->line);
             // each key adds its line once at most, and the keys fit the selection
             editor->selection[editor->selections] = key->line;
             editor->selections += (unsigned int)chosen;
         }
     }
+    editor->box_ends[0] = ends[0];
+    editor->box_ends[1] = ends[1];
     skeleton_editor_selection_sorted();
 }
 
@@ -393,9 +409,13 @@ int cli_skeleton_sheet_held(const CliSkeletonEditorCfg *args)
 int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args)
 {
     SkeletonKeysTake *const take = &s_keys_take;
+    if (skeleton_editor_box_edge_held())
+    {
+        return skeleton_editor_box_edge_moved(args->place, args->free);
+    }
     if (g_skeleton_editor.boxing)
     {
-        keys_box_swept(args->place, args->row_place);
+        keys_box_swept(args->place, args->row_place, args->now_ms);
         return 0;
     }
     if (!take->held)
@@ -428,6 +448,8 @@ int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args)
     take->offsets = written ? offsets : take->offsets;
     take->shift = written ? shift : take->shift;
     take->written = take->written || written;
+    // a move of the keys ends the kept boxes
+    g_skeleton_editor.sheet_box_count = written ? 0u : g_skeleton_editor.sheet_box_count;
     return written;
 }
 
@@ -446,13 +468,17 @@ int cli_skeleton_sheet_deleted(const CliSkeletonEditorCfg *args)
     }
     const int written = skeleton_editor_keys_written(REDDO2D_DOPESHEET_DELETED, 0.0, VIEW_DRAG_NONE);
     editor->selections = written ? 0u : editor->selections;
+    editor->sheet_box_count = written ? 0u : editor->sheet_box_count;
     skeleton_editor_selection_sorted();
     return written;
 }
 
-void skeleton_editor_keys_released(void)
+void skeleton_editor_keys_released(unsigned long long now_ms)
 {
+    skeleton_editor_box_kept(now_ms);
+    skeleton_editor_box_edge_released();
     s_keys_take.held = 0;
     s_keys_take.written = 0;
     g_skeleton_editor.boxing = 0;
+    g_skeleton_editor.box_moved = 0;
 }

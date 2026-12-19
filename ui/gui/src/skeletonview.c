@@ -50,76 +50,6 @@ EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
     laid->box = (Rect){room.x + ((room.width - width) / 2), room.y + ((room.height - height) / 2), width, height};
 }
 
-// The words of the toolbar and of the mode switch laid out in a row. In animate mode a square key button follows each
-// tool, and Auto Key follows the axes. The controls of the playback are squares in a row at the left of the
-// Dopesheet. Each of those is empty in setup mode
-EMBED_INLINE void skeletonview_rows_laid(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    SkeletonviewLaid *const laid = args->laid_out;
-    const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
-    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
-    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GAP);
-    const int high = bar - (2 * gap);
-    const int animate = args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE;
-    const int button = animate ? high : 0;
-    int x = laid->bar.x + pad;
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
-    {
-        const int width =
-            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_words[at]);
-        laid->words[at] = (Rect){x, laid->bar.y + gap, width, high};
-        x += width;
-        const int tool = at < GUI_SKELETONVIEW_TOOLS;
-        if (tool)
-        {
-            laid->keying[at] = (Rect){x, laid->bar.y + gap, button, button};
-            x += button;
-        }
-        // the axes stand apart from the tools by a word's padding more
-        x += gap + ((at + 1u == GUI_SKELETONVIEW_TOOLS) ? (2 * pad) : 0);
-    }
-    const int automatic =
-        animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_auto) : 0;
-    laid->automatic = (Rect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
-    x = laid->viewport.x + pad;
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_MODES; at += 1u)
-    {
-        const int width =
-            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_modes[at]);
-        laid->modes[at] = (Rect){x, laid->viewport.y + gap, width, high};
-        x += width;
-    }
-    // the controls of the playback stand in the bar of the Dopesheet, which Toolbar hides
-    const int side = ((laid->sheet.height != 0) && (laid->head.height != 0)) ? high : 0;
-    x = laid->sheet.x + pad;
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CONTROLS; at += 1u)
-    {
-        laid->controls[at] = (Rect){x, laid->sheet.y + gap, side, side};
-        x += side + gap;
-    }
-    // the tabs stand at the right of the strip of the controls, and Frame and Auto of the Graph before them
-    const int graph = (side != 0) && (args->shown->tab == CLI_SKELETON_EDITOR_GRAPH);
-    x = laid->sheet.x + laid->sheet.width - pad;
-    for (unsigned int at = GUI_SKELETONVIEW_TABS; at > 0u; at -= 1u)
-    {
-        const int width = (side != 0) ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                                   .text = gui_skeletonview_tabs[at - 1u])
-                                      : 0;
-        x -= width;
-        laid->tabs[at - 1u] = (Rect){x, laid->sheet.y + gap, width, side};
-    }
-    x -= 2 * pad;
-    for (unsigned int at = GUI_SKELETONVIEW_PLOT_WORDS; at > 0u; at -= 1u)
-    {
-        const int width = graph ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                             .text = gui_skeletonview_plot_words[at - 1u])
-                                : 0;
-        x -= width;
-        laid->plotting[at - 1u] = (Rect){x, laid->sheet.y + gap, width, graph ? side : 0};
-    }
-}
-
 // The view laid out from the rectangle of the work, the zoom and what the model shows. The tree takes the right, the
 // Dopesheet takes the foot in animate mode, and the toolbar stands over it
 EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
@@ -383,6 +313,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = shown.tree[row].line);
         return WORK_CURSOR;
     }
+    // a double press anywhere in the viewport ends the selection of a bone
+    if ((args->index == GUI_SKELETONVIEW_VIEWPORT) && (args->clicks >= 2u))
+    {
+        return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args);
+    }
     if ((args->index != GUI_SKELETONVIEW_VIEWPORT) ||
         EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.box))
     {
@@ -483,7 +418,7 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
 static void skeletonview_released(const WorkCfg *args)
 {
     (void)args;
-    EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 
 const WorkTable gui_skeletonview_table = {

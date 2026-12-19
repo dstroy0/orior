@@ -142,6 +142,8 @@
 #define GUI_SKELETONVIEW_PLOT_KEYS 0x800000u
 #define GUI_SKELETONVIEW_PLOT_HANDLES 0x900000u
 #define GUI_SKELETONVIEW_FILTER 0xa00000u
+// the edges of the kept boxes of the Dopesheet, 2 for each box, the left one first
+#define GUI_SKELETONVIEW_BOX_EDGES 0xb00000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
 // Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of

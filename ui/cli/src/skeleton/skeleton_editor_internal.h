@@ -107,6 +107,11 @@ typedef struct
     unsigned int anchor;
     int boxing;
     float box[4];
+    float box_ends[2];
+    unsigned long long box_moved_ms;
+    int box_moved;
+    float sheet_boxes[CLI_SKELETON_SHEET_BOXES][4];
+    unsigned int sheet_box_count;
     Reddo2dPoseValues changes[REDDO2D_BONES];
     unsigned int changed[REDDO2D_BONES];
     unsigned int change_count;
@@ -393,7 +398,16 @@ void skeleton_editor_curve_released(void);
 // 1 where a drag of the keys of the Graph holds, else 0 (skeleton_editor_curve.c)
 int skeleton_editor_curve_held(void);
 // the drag of the keys and the box of the Dopesheet ended (skeleton_editor_keys.c)
-void skeleton_editor_keys_released(void);
+void skeleton_editor_keys_released(unsigned long long now_ms);
+// The box of the drag kept where its release at `now_ms` comes a pause after its last move (skeleton_editor_box.c)
+void skeleton_editor_box_kept(unsigned long long now_ms);
+// 1 while a drag of an edge of a kept box holds (skeleton_editor_box.c)
+int skeleton_editor_box_edge_held(void);
+// The selected keys scaled by the edge of the drag at the frame `place`, by whole frames unless `free`. 1 where the
+// text changed (skeleton_editor_box.c)
+int skeleton_editor_box_edge_moved(float place, int free);
+// the drag of an edge ended, and each kept box scaled as the keys were (skeleton_editor_box.c)
+void skeleton_editor_box_edge_released(void);
 // The keys of the tools whose bits `tools` holds for each bone, at the frame on show, written into the body of the
 // active animation. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the tools into `tools`. The
 // values are those of the pose at that frame, with its changes. `drag` is the step of undo of the replace. 1 where

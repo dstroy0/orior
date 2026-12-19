@@ -246,7 +246,9 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .preferences_placed = g_skeleton_editor.preferences_placed,
         .preferences_place = {g_skeleton_editor.preferences_place[0], g_skeleton_editor.preferences_place[1]},
         .preferences_held = g_skeleton_editor.preferences_held,
-        .preferences_grip = {g_skeleton_editor.preferences_grip[0], g_skeleton_editor.preferences_grip[1]}};
+        .preferences_grip = {g_skeleton_editor.preferences_grip[0], g_skeleton_editor.preferences_grip[1]},
+        .sheet_boxes = &g_skeleton_editor.sheet_boxes[0][0],
+        .sheet_box_count = g_skeleton_editor.sheet_box_count};
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 

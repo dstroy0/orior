@@ -40,6 +40,73 @@ const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS] = {
     "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
     "Average (frame)", "Average (all)", "Default", "Setup",  "Store"};
 
+void skeletonview_rows_laid(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    SkeletonviewLaid *const laid = args->laid_out;
+    const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
+    const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GAP);
+    const int high = bar - (2 * gap);
+    const int animate = args->shown->mode == CLI_SKELETON_EDITOR_ANIMATE;
+    const int button = animate ? high : 0;
+    int x = laid->bar.x + pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_WORDS; at += 1u)
+    {
+        const int width =
+            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_words[at]);
+        laid->words[at] = (Rect){x, laid->bar.y + gap, width, high};
+        x += width;
+        const int tool = at < GUI_SKELETONVIEW_TOOLS;
+        if (tool)
+        {
+            laid->keying[at] = (Rect){x, laid->bar.y + gap, button, button};
+            x += button;
+        }
+        // the axes stand apart from the tools by a word's padding more
+        x += gap + ((at + 1u == GUI_SKELETONVIEW_TOOLS) ? (2 * pad) : 0);
+    }
+    const int automatic =
+        animate ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_auto) : 0;
+    laid->automatic = (Rect){x + (2 * pad), laid->bar.y + gap, automatic, animate ? high : 0};
+    x = laid->viewport.x + pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_MODES; at += 1u)
+    {
+        const int width =
+            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = gui_skeletonview_modes[at]);
+        laid->modes[at] = (Rect){x, laid->viewport.y + gap, width, high};
+        x += width;
+    }
+    // the controls of the playback stand in the bar of the Dopesheet, which Toolbar hides
+    const int side = ((laid->sheet.height != 0) && (laid->head.height != 0)) ? high : 0;
+    x = laid->sheet.x + pad;
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_CONTROLS; at += 1u)
+    {
+        laid->controls[at] = (Rect){x, laid->sheet.y + gap, side, side};
+        x += side + gap;
+    }
+    // the tabs stand at the right of the strip of the controls, and Frame and Auto of the Graph before them
+    const int graph = (side != 0) && (args->shown->tab == CLI_SKELETON_EDITOR_GRAPH);
+    x = laid->sheet.x + laid->sheet.width - pad;
+    for (unsigned int at = GUI_SKELETONVIEW_TABS; at > 0u; at -= 1u)
+    {
+        const int width = (side != 0) ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                                   .text = gui_skeletonview_tabs[at - 1u])
+                                      : 0;
+        x -= width;
+        laid->tabs[at - 1u] = (Rect){x, laid->sheet.y + gap, width, side};
+    }
+    x -= 2 * pad;
+    for (unsigned int at = GUI_SKELETONVIEW_PLOT_WORDS; at > 0u; at -= 1u)
+    {
+        const int width = graph ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                             .text = gui_skeletonview_plot_words[at - 1u])
+                                : 0;
+        x -= width;
+        laid->plotting[at - 1u] = (Rect){x, laid->sheet.y + gap, width, graph ? side : 0};
+    }
+}
+
 void skeletonview_strip_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;

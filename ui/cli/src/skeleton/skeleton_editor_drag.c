@@ -189,13 +189,12 @@ int cli_skeleton_editor_dragged(const CliSkeletonEditorCfg *args)
 
 void cli_skeleton_editor_released(const CliSkeletonEditorCfg *args)
 {
-    (void)args;
     s_skeleton_drag.held = 0;
     s_skeleton_drag.written = 0;
     g_skeleton_editor.plot_hold = 0;
     g_skeleton_editor.sheet_hold = 0;
     g_skeleton_editor.preferences_held = 0;
-    skeleton_editor_keys_released();
+    skeleton_editor_keys_released(args->now_ms);
     skeleton_editor_curve_released();
     skeleton_editor_favor_released();
 }

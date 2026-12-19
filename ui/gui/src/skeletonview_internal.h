@@ -360,9 +360,20 @@ EMBED_INLINE SkeletonviewPlotPlace skeletonview_plot_place(const SkeletonviewCtx
                                    box[1] + (((float)(plot.y + plot.height - args->y) / down) * box[3])};
 }
 
+// The words of the toolbar and of the mode switch laid out in a row. In animate mode a square key button follows each
+// tool, and Auto Key follows the axes. The controls of the playback are squares in a row at the left of the
+// Dopesheet. Each of those is empty in setup mode (skeletonview_buttons.c)
+void skeletonview_rows_laid(const SkeletonviewCtx *args);
 // The buttons of the strip at the foot of the Graph laid out in `laid_out`, from the left of the strip. Each is empty
 // where the strip is not on show (skeletonview_buttons.c)
 void skeletonview_strip_laid(const SkeletonviewCtx *args);
+// 1 where `work` is on an edge of a kept box of the Dopesheet, with the edge put (skeletonview_boxes.c)
+int skeletonview_boxes_hit(const SkeletonviewCtx *args);
+// the kept boxes of the Dopesheet drawn, each with a bar at its left and its right edge (skeletonview_boxes.c)
+void skeletonview_boxes_draw(const SkeletonviewCtx *args);
+// The selection of a bone ended, as Space, Escape and a double press in the viewport of Spine end it. The cursor of the
+// text goes to the statement of the active animation, or to the first line in setup mode (skeletonview_keys.c)
+unsigned int skeletonview_deselected(const SkeletonviewCtx *args);
 // The press of `work` on a button of the strip of the Graph given to the editor. A press on another part gives
 // WORK_PASSED (skeletonview_buttons.c)
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args);

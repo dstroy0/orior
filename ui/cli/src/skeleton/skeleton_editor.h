@@ -120,6 +120,9 @@ typedef struct
 #define CLI_SKELETON_SETTINGS 3u
 #define CLI_SKELETON_SETTINGS_FIRST 0x3u
 
+// the kept boxes of the Dopesheet at most
+#define CLI_SKELETON_SHEET_BOXES 8u
+
 // The fields of the bar of the Dopesheet: the frame on show, then the ends of the loop range, Loop Start and End of
 // Spine. Then their count, and the bytes of the text of a field with its end
 #define CLI_SKELETON_FIELD_FRAME 0u
@@ -291,7 +294,10 @@ typedef struct
 //
 // The floating Preferences come last. First comes whether they are open, then whether a drag placed them. Then come
 // their place from the top left of the view in pixels, and whether a drag of their title holds them. Last comes the
-// place of the press in the pane
+// place of the press in the pane.
+//
+// The kept boxes of the Dopesheet end the record, 4 numbers for each, and their count. A kept box holds the frame of
+// its first key, its first row, the frame of its last key, and the row after its last
 typedef struct
 {
     const char *key;
@@ -361,6 +367,8 @@ typedef struct
     float preferences_place[2];
     int preferences_held;
     float preferences_grip[2];
+    const float *sheet_boxes;
+    unsigned int sheet_box_count;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -443,6 +451,9 @@ void cli_skeleton_sheet_current_turned(const CliSkeletonEditorCfg *args);
 // shows no bar and no strip at its foot. With Rows off, it shows no names, and its keys take the whole width. With
 // Sync on, the foot shows the Graph over the Dopesheet, and the Dopesheet shows the curves on show in the Graph alone
 void cli_skeleton_sheet_setting_turned(const CliSkeletonEditorCfg *args);
+// A drag of the edge `at` of the kept boxes begun, 2 for each box and 1 for the right edge, with the press at the
+// frame `place`. 1, or 0 for a box of one frame or no selection (skeleton_editor_box.c)
+int cli_skeleton_sheet_edged(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
 // the tool `tool` and the axes `axes` picked
@@ -562,10 +573,11 @@ typedef struct
     int (*panned)(const CliSkeletonEditorCfg *args);
     void (*current_turned)(const CliSkeletonEditorCfg *args);
     void (*setting_turned)(const CliSkeletonEditorCfg *args);
+    int (*edged)(const CliSkeletonEditorCfg *args);
 } CliSkeletonSheetNs;
 EMBED_TABLE_LAYOUT(CliSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
-                   shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, current_turned,
-                   setting_turned);
+                   shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, current_turned, setting_turned,
+                   edged);
 EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .framed = cli_skeleton_sheet_framed,
     .expanded = cli_skeleton_sheet_expanded,
@@ -584,6 +596,7 @@ EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .panned = cli_skeleton_sheet_panned,
     .current_turned = cli_skeleton_sheet_current_turned,
     .setting_turned = cli_skeleton_sheet_setting_turned,
+    .edged = cli_skeleton_sheet_edged,
 };
 
 // Auto Key turned on where it is off, and off where it is on

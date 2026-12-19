@@ -1736,6 +1736,114 @@ static void sync_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
               "Sync off gives back the tabs and each key");
 }
 
+// The box of the Dopesheet released at `now_ms`, after a drag from the frame `from` of the row 0. The drag goes to the
+// frame `to` of the row 4, and it moves last at `moved_ms`. Ctrl holds where `adds`
+static void sheet_boxed(float from, float to, int adds, unsigned long long moved_ms, unsigned long long now_ms)
+{
+    EMBED_CALL(cli_skeleton_sheet.boxed, CliSkeletonEditorCfg, .place = from, .row_place = 0.0f, .adds = adds);
+    (void)EMBED_CALL(cli_skeleton_sheet.swept, CliSkeletonEditorCfg, .place = to, .row_place = 4.0f,
+                     .now_ms = moved_ms);
+    EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .now_ms = now_ms);
+}
+
+// The box of Spine in the Dopesheet, round the keys at the frames 0 and 2. A quick release keeps no box, and a pause
+// keeps it round its keys. Ctrl keeps a second box, and a box without Ctrl takes their place. A drag of the right edge
+// by two frames scales the keys from the left edge, and the box scales with them. One undo takes back the scale
+static void sheet_box_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    (void)EMBED_CALL(cli_skeleton_graph.tabbed, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_DOPESHEET);
+    sheet_boxed(-0.4f, 2.4f, 0, 1000ULL, 1010ULL);
+    const unsigned int quick = shown_read().sheet_box_count;
+    sheet_boxed(-0.4f, 2.4f, 0, 2000ULL, 2400ULL);
+    const CliSkeletonEditorShown kept = shown_read();
+    cli_check((quick == 0u) && (kept.sheet_box_count == 1u) && (kept.sheet_boxes[0] == 0.0f) &&
+                  (kept.sheet_boxes[2] == 2.0f),
+              "a quick release keeps no box, and a pause keeps the box round its keys");
+    sheet_boxed(1.6f, 2.4f, 1, 3000ULL, 3400ULL);
+    const unsigned int added = shown_read().sheet_box_count;
+    sheet_boxed(-0.4f, 2.4f, 0, 4000ULL, 4400ULL);
+    int edge_x = 0;
+    int edge_y = 0;
+    cli_check((added == 2u) && (shown_read().sheet_box_count == 1u) &&
+                  part_found(work, frame, glyphs, GUI_SKELETONVIEW_BOX_EDGES + 1u, &edge_x, &edge_y),
+              "Ctrl keeps a second box, a box without Ctrl takes their place, and its right edge stands in the view");
+    const int edged = EMBED_CALL(cli_skeleton_sheet.edged, CliSkeletonEditorCfg, .at = 1u, .place = 2.0f);
+    const int written = EMBED_CALL(cli_skeleton_sheet.swept, CliSkeletonEditorCfg, .place = 4.0f, .row_place = 1.0f);
+    EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .now_ms = 5000ULL);
+    cli_check(edged && written && view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 2\nroot.rotate(deg 180)\n") &&
+                  (shown_read().sheet_boxes[0] == 0.0f) && (shown_read().sheet_boxes[2] == 4.0f),
+              "a drag of the right edge scales the keys from the left edge, and the box with them");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the scale of the box");
+}
+
+// Space, Escape and a double press in the viewport each end the selection of the bone. The cursor goes from the
+// statement of the bone to the statement of the active animation
+static void deselect_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    const unsigned long long animation = (shown.span != NULL) ? (unsigned long long)shown.span->line : 0ULL;
+    int view_x = 0;
+    int view_y = 0;
+    const int found = part_found(work, frame, glyphs, GUI_SKELETONVIEW_VIEWPORT, &view_x, &view_y);
+    unsigned int answers[3] = {0u, 0u, 0u};
+    unsigned long long lines[3] = {0ULL, 0ULL, 0ULL};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        cursor_stepped(key, 5ULL);
+        // an answer of the work host is one of the small WORK_* numbers, and so it fits an unsigned int
+        answers[at] = (unsigned int)((at < 2u) ? key_typed(work, frame, glyphs, (at == 0u) ? "Space" : "Escape")
+                                               : key_pressed(work, frame, glyphs, GUI_SKELETONVIEW_VIEWPORT, view_x,
+                                                             view_y, 0u, 2u));
+        EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+        Position cursor = {0ULL, 0ULL};
+        lines[at] = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor)
+                        ? (cursor.line + 1ULL)
+                        : 0ULL;
+    }
+    cli_check(found && (animation != 0ULL) && (answers[0] == WORK_CURSOR) && (answers[1] == WORK_CURSOR) &&
+                  (answers[2] == WORK_CURSOR) && (lines[0] == animation) && (lines[1] == animation) &&
+                  (lines[2] == animation),
+              "Space, Escape and a double press in the viewport put the cursor on the statement of the animation");
+}
+
+// The box and the deselect checked, then the cursor, the selected keys and the frame on show put back as they were. The
+// numbers of the keys change with the rows on show, and so the keys go back by their lines
+static void box_deselect_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const CliSkeletonEditorShown before = shown_read();
+    const unsigned int at = before.at;
+    unsigned int lines[CLI_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int selections = 0u;
+    for (unsigned int index = 0u; index < before.key_count; index += 1u)
+    {
+        lines[selections] = before.keys[index].line;
+        // a selected flag is 1 or 0
+        selections += (unsigned int)(before.keys[index].selected != 0u);
+    }
+    Position cursor = {0ULL, 0ULL};
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    sheet_box_checked(work, frame, glyphs, key);
+    deselect_checked(work, frame, glyphs, key);
+    cursor_stepped(key, cursor.line);
+    // a box with no sweep empties the selection and keeps no box
+    EMBED_CALL(cli_skeleton_sheet.boxed, CliSkeletonEditorCfg, .place = -1.0f, .row_place = 0.0f, .adds = 0);
+    EMBED_CALL(cli_skeleton_editor.released, CliSkeletonEditorCfg, .now_ms = 0ULL);
+    const CliSkeletonEditorShown after = shown_read();
+    for (unsigned int index = 0u; index < after.key_count; index += 1u)
+    {
+        unsigned int held = 0u;
+        for (unsigned int kept = 0u; kept < selections; kept += 1u)
+        {
+            held |= (unsigned int)(lines[kept] == after.keys[index].line);
+        }
+        if ((held != 0u) && (after.keys[index].selected == 0u))
+        {
+            (void)EMBED_CALL(cli_skeleton_sheet.keyed, CliSkeletonEditorCfg, .at = index, .adds = 1);
+        }
+    }
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = at);
+}
+
 // `text` typed into the view, one byte
 static int field_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
 {
@@ -1954,6 +2062,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     sheet_settings_checked(work, frame, glyphs);
     preferences_checked(work, frame, glyphs);
     sync_checked(work, frame, glyphs);
+    box_deselect_checked(work, frame, glyphs, key);
 }
 
 // A loop made by a key of 0 at the frame 4. Ctrl and Alt in a drag of the key at 0 move it a frame inside the loop. A

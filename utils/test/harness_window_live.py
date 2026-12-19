@@ -108,14 +108,26 @@ def cmd_rest(a):
     return shots_written(a.id, a.shot) if a.shot else 0
 
 
+def pressed_held(a):
+    """The press dragged to --to, where the button stays down for --rest seconds before the release."""
+    found = harness_window.window_of(a.id)
+    if not found:
+        return 1
+    win = harness_window.screen()
+    win.pointer_sent(found[1], a.x, a.y, True, False, [(a.to[0], a.to[1])], a.button)
+    time.sleep(a.rest)
+    win.pointer_sent(found[1], a.to[0], a.to[1], False, True, (), a.button)
+    return 0
+
+
 def cmd_press(a):
     if a.after and rested(a.id, a.after, a.seed, a.settle):
         return 1
     if hand_moved(a.id, a.x, a.y, a.seed + 2):
         return 1
     time.sleep(a.hover)
-    code = harness_window.cmd_click(argparse.Namespace(x=a.x, y=a.y, to=a.to, via=None, count=1, button=a.button, hold=(),
-                                                       id=a.id, title=""))
+    code = pressed_held(a) if (a.rest > 0.0) and a.to else harness_window.cmd_click(
+        argparse.Namespace(x=a.x, y=a.y, to=a.to, via=None, count=1, button=a.button, hold=(), id=a.id, title=""))
     if code or not a.shot:
         return code
     time.sleep(a.settle)
@@ -258,6 +270,7 @@ def register(window):
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.add_argument("--seed", type=int, default=1, help="the seed of the hand's paths")
     p.add_argument("--hover", type=float, default=1.0, help="the seconds that the pointer waits on the place before the press")
+    p.add_argument("--rest", type=float, default=0.0, help="the seconds that the button stays down at --to before the release")
     p.add_argument("--settle", type=float, default=2.0, help="the seconds of a rest, and the seconds after the press before the shot")
     p.add_argument("--shot", default="", help="the whole window pictured after the press, to build/harness/NAME.png and NAME_half.png")
     p.set_defaults(fn=cmd_press)

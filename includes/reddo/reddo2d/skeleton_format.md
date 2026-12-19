@@ -389,7 +389,14 @@ wheel scrolls the rows.
 A press with Ctrl adds a key to the selection, or takes it out of the selection. Ctrl+A selects each key of the row of
 the last press on a key. Where the selection holds each of them, Ctrl+A selects each key on show. A drag in empty room
 draws a box, and the box selects each key whose frame and row it holds. With Ctrl the box adds its keys to the
-selection.
+selection. With Ctrl held before the press, a drag that starts on a key draws a box too.
+
+A quick release leaves no box. A pause before the release keeps the box round the keys that it holds. Ctrl keeps the
+boxes before it, and a box without Ctrl takes their place. A drag of an edge of a kept box scales the selected keys in
+time from its other edge. The keys move by whole frames, or with the pointer with Shift. A press on a key outside the
+selection, Ctrl+A, a delete and a move of the keys end the kept boxes.
+
+Space, Escape and a double press in the viewport end the selection of a bone, and the Dopesheet then shows each row.
 
 A drag of a selected key moves each selected key by whole frames, no earlier than 0. With Shift the keys move with the
 pointer, and their times take four places after the point. Ctrl and Shift at the start of the drag copy the keys, and

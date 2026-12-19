@@ -2,14 +2,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_keys.c: the keys and the typed text of the skeleton editor, with the hotkeys of Spine. A key that edits
 // a text does nothing over the view, and the text under the view stays as it is. An open field of the bar takes each
-// key and each typed text first
+// key and each typed text first. Space and Escape end the selection of a bone, and the Dopesheet then shows each row
 #include "skeletonview_internal.h"
+
+unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
+{
+    (void)args;
+    CliSkeletonEditorShown shown;
+    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    // the statement of an animation selects no record
+    const int animated =
+        (shown.mode == CLI_SKELETON_EDITOR_ANIMATE) && (shown.span != NULL) && (shown.span->line != 0u);
+    EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key,
+               .line = animated ? (unsigned long long)shown.span->line : 1ULL);
+    return WORK_CURSOR;
+}
 
 unsigned int skeletonview_key(const WorkCfg *args)
 {
     if (EMBED_CALL(cli_skeleton_field.key, CliSkeletonEditorCfg, .name = args->name))
     {
         return WORK_TAKEN;
+    }
+    const int deselects = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Space", .cap = 16ULL}) ||
+                          cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL});
+    if (deselects)
+    {
+        return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args);
     }
     const int removes = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Delete", .cap = 16ULL}) ||
                         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
@@ -50,8 +69,8 @@ unsigned int skeletonview_key(const WorkCfg *args)
         }
         return WORK_TAKEN;
     }
-    static const char *const s_edits[6] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab", "Escape"};
-    for (unsigned int at = 0u; at < 6u; at += 1u)
+    static const char *const s_edits[5] = {"Backspace", "Delete", "Enter", "Tab", "Shift+Tab"};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_edits[at], .cap = 16ULL}))
         {

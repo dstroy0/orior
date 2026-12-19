@@ -129,6 +129,11 @@ int skeletonview_sheet_hit(const SkeletonviewCtx *args)
     {
         *work->index_out = EMBED_CALL(sheet_key_at, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid,
                                       .at = row, .x = work->x);
+        // a key takes the press first, and an edge of a kept box takes it in the room between the keys
+        if (*work->index_out == GUI_SKELETONVIEW_SHEET)
+        {
+            (void)EMBED_CALL(skeletonview_boxes_hit, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
+        }
         return 1;
     }
     const int mark = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_INDENT) +
@@ -183,6 +188,14 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
     const CliSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
     const unsigned int index = work->index;
+    const SheetPlace place =
+        EMBED_CALL(sheet_place, SkeletonviewCtx, .shown = shown, .laid = laid, .x = work->x, .y = work->y);
+    if ((index >= GUI_SKELETONVIEW_BOX_EDGES) && (index < GUI_SKELETONVIEW_BOX_EDGES + (2u * CLI_SKELETON_SHEET_BOXES)))
+    {
+        (void)EMBED_CALL(cli_skeleton_sheet.edged, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_BOX_EDGES,
+                         .place = place.frame);
+        return WORK_TAKEN;
+    }
     if ((index < GUI_SKELETONVIEW_SHEET) || (index >= GUI_SKELETONVIEW_KEYS + shown->key_count))
     {
         return WORK_PASSED;
@@ -199,8 +212,6 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
     }
     const int control = (work->mods & MOD_CONTROL) != 0u;
     const int shift = (work->mods & MOD_SHIFT) != 0u;
-    const SheetPlace place =
-        EMBED_CALL(sheet_place, SkeletonviewCtx, .shown = shown, .laid = laid, .x = work->x, .y = work->y);
     if ((index >= GUI_SKELETONVIEW_KEYS) && (work->clicks >= 2u))
     {
         return EMBED_CALL(cli_skeleton_sheet.deleted, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_KEYS)
@@ -215,6 +226,12 @@ unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args)
         {
             (void)EMBED_CALL(cli_skeleton_sheet.held, CliSkeletonEditorCfg, .place = place.frame,
                              .copies = control && shift);
+        }
+        else
+        {
+            // Ctrl before a drag begins a box on top of the key, and it keeps the selection
+            EMBED_CALL(cli_skeleton_sheet.boxed, CliSkeletonEditorCfg, .place = place.frame, .row_place = place.row,
+                       .adds = 1);
         }
         EMBED_CALL(sheet_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
         return WORK_CURSOR;
@@ -241,10 +258,10 @@ unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args)
     const WorkCfg *const work = args->work;
     const SheetPlace place =
         EMBED_CALL(sheet_place, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .x = work->x, .y = work->y);
-    const int written =
-        EMBED_CALL(cli_skeleton_sheet.swept, CliSkeletonEditorCfg, .place = place.frame, .row_place = place.row,
-                   .free = (work->mods & MOD_SHIFT) != 0u, .carries = (work->mods & (MOD_ALT | MOD_CONTROL)) == MOD_ALT,
-                   .offsets = (work->mods & (MOD_ALT | MOD_CONTROL)) == (MOD_ALT | MOD_CONTROL));
+    const int written = EMBED_CALL(
+        cli_skeleton_sheet.swept, CliSkeletonEditorCfg, .place = place.frame, .row_place = place.row,
+        .free = (work->mods & MOD_SHIFT) != 0u, .carries = (work->mods & (MOD_ALT | MOD_CONTROL)) == MOD_ALT,
+        .offsets = (work->mods & (MOD_ALT | MOD_CONTROL)) == (MOD_ALT | MOD_CONTROL), .now_ms = clock_milliseconds());
     // the window takes the view anew after a move of a box. Thus it draws the box again
     return written ? WORK_EDITED : (args->shown->boxing ? WORK_CURSOR : WORK_PASSED);
 }
@@ -436,4 +453,5 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
     {
         EMBED_CALL(sheet_box_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     }
+    EMBED_CALL(skeletonview_boxes_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
 }
