@@ -11,14 +11,15 @@ import ExactTypes.Transform
 import ExactTypes.Divide
 import ExactTypes.Gcd
 import ExactTypes.Decimal
+import ExactTypes.Hash
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
-`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean` and `Decimal.lean`
-holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same
-time. Thus no theorem holds only because no value meets its hypotheses.
+`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean` and
+`Hash.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold
+at the same time. Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -854,5 +855,63 @@ theorem decimal_witness :
       (Decimal.fromMeasured 2 true measuredText 3 (zero 2) (zero 2) false).2.1.int = -1500 ∧
       (Decimal.fromMeasured 2 true measuredText 3 (zero 2) (zero 2) false).2.2.1.int = 30 :=
   ⟨by decide, by decide, by decide, by unfold Decimal.ReadFits; decide, by decide, by decide, by decide⟩
+
+/-! ## The hash and the agreement -/
+
+/-- `valid_eq` and `hash_eq` take two `valid` integers at one width that denote one integer. 5 with itself at a
+width of 2 limbs meets them. -/
+theorem hash_witness : (fromI64 2 5#64).valid 2 ∧ (fromI64 2 5#64).int = (fromI64 2 5#64).int :=
+  ⟨multiply_witness.2.1, rfl⟩
+
+/-- The positions 5, 7 and 5 at a width of 2 limbs. -/
+def agreePositions : List Exact := [fromI64 2 5#64, fromI64 2 7#64, fromI64 2 5#64]
+
+/-- The value 1 at each of the three entries. -/
+def agreeValues : List (BitVec 64) := [1#64, 1#64, 1#64]
+
+/-- The lag 2 at a width of 2 limbs. -/
+def agreeLag : Exact := fromI64 2 2#64
+
+/-- The places of `agreePositions` in the order of their hashes. The hash of 5 is below the hash of 7, and the two
+places of 5 keep the order of their entries. -/
+def agreeSorted : List Hash.Place :=
+  [⟨0xADFDAC1853873813#64, 0⟩, ⟨0xADFDAC1853873813#64, 2⟩, ⟨0xBF50A2185D573569#64, 1⟩]
+
+/-- Each position of `agreePositions` is `valid` at a width of 2 limbs. -/
+theorem agree_valid : ∀ i, i < agreePositions.length → (Hash.posAt agreePositions i).valid 2
+  | 0, _ => (fromI64_spec 2 5#64 width_witness).1
+  | 1, _ => (fromI64_spec 2 7#64 width_witness).1
+  | 2, _ => (fromI64_spec 2 5#64 width_witness).1
+  | _ + 3, h => absurd h (by simp [agreePositions])
+
+/-- `moveBy_spec`, `scanHit_iff`, `markAll_eq`, `secondHit_eq`, `agreementUsing_spec` and `agreement_spec` take
+`valid` positions, a `valid` lag and an `equal` that agrees with the integers. The last four take places that meet
+the contract of `memor.sort`. `agreePositions`, `agreeLag`, `orior_exact_equal` and `agreeSorted` meet them. The
+agreement at the lag 2 is then 1: the entry 2 at 5 finds 7 at the entry 1 with the same value. -/
+theorem agreement_witness :
+    Hash.EqualOn 2 (equal 2) ∧ (∀ i, i < agreePositions.length → (Hash.posAt agreePositions i).valid 2) ∧
+      agreeLag.valid 2 ∧ Hash.Sorted (Hash.places agreePositions) agreeSorted ∧ 0 < agreePositions.length ∧
+      Hash.agreement 2 1000 true true agreePositions agreeValues agreeLag agreeSorted = 1 :=
+  ⟨Hash.equal_on 2, agree_valid, (fromI64_spec 2 2#64 width_witness).1, by unfold Hash.Sorted; decide, by decide,
+    by decide⟩
+
+/-- `markRun_append` takes a run of one hash and a tail of other hashes. `markGroups_eq`, `sorted_at` and
+`placeFirst_spec` take places in the order of their hashes, with a fuel past the count. `placeAt_eq` takes an index
+below the count. `agreeSorted` meets them. -/
+theorem place_order_witness :
+    (∀ q ∈ ([⟨0xADFDAC1853873813#64, 0⟩] : List Hash.Place), q.hash = 0xADFDAC1853873813#64) ∧
+      (∀ q ∈ ([⟨0xBF50A2185D573569#64, 1⟩] : List Hash.Place), q.hash ≠ 0xADFDAC1853873813#64) ∧
+      agreeSorted.Pairwise (fun a b => a.hash.toNat ≤ b.hash.toNat) ∧ agreeSorted.length ≤ 3 ∧ 0 ≤ 3 ∧ 2 < 3 := by
+  decide
+
+/-- `placeWalk_finds` takes a place that the walk takes, with the hash of the run from the start of the walk up to
+it. In `agreeSorted` with no marks, the place of 7 at the index 2 meets it, with the walk from 2. -/
+theorem agree_walk_witness :
+    Hash.Target (equal 2) agreePositions agreeSorted (fromI64 2 7#64) 2 ∧
+      ∀ i, 2 ≤ i → i ≤ 2 → (Hash.placeAt agreeSorted i).hash = 0xBF50A2185D573569#64 :=
+  ⟨by unfold Hash.Target; decide, fun i a b => by
+    have : i = 2 := by omega
+    subst this
+    decide⟩
 
 end ExactTypes.Hypotheses

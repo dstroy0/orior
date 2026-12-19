@@ -11,4 +11,5 @@ import ExactTypes.Transform
 import ExactTypes.Divide
 import ExactTypes.Gcd
 import ExactTypes.Decimal
+import ExactTypes.Hash
 import ExactTypes.Hypotheses
