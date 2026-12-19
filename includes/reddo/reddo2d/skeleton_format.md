@@ -544,6 +544,10 @@ Where its key at 0 moves away, a new key goes at 0. The new key and the last key
 loop at its end, and thus the loop stays whole. A selected key of another timeline moves as in a drag. Offset in a
 second drag starts from the keys as they are, and a key at 0 that it made stays.
 
+Shift and Offset in the bar of the Dopesheet turn each on or off, and each is lit while it is on. While Shift is on,
+each drag of keys in the Dopesheet carries the keys after them, as Alt does. While Offset is on, each drag moves the
+keys inside the loop, as Ctrl and Alt do. Offset goes before Shift.
+
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
 Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first

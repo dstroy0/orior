@@ -223,7 +223,9 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .locked = g_skeleton_editor.locked[skeleton_editor_foot()],
         .filter = skeleton_editor_filter_mask(skeleton_editor_foot()),
         .filtering = g_skeleton_editor.filtering[skeleton_editor_foot()],
-        .filter_open = g_skeleton_editor.filter_open};
+        .filter_open = g_skeleton_editor.filter_open,
+        .sheet_shift = g_skeleton_editor.sheet_shift,
+        .sheet_offset = g_skeleton_editor.sheet_offset};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

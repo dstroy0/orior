@@ -263,6 +263,13 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
     {
         return;
     }
+    // Shift and Offset are lit, 1 or 0, while each is on
+    const int toggles[GUI_SKELETONVIEW_SHIFT_WORDS] = {shown->sheet_shift, shown->sheet_offset};
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_SHIFT_WORDS; at += 1u)
+    {
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->shifting[at],
+                   .text = gui_skeletonview_shift_words[at], .lit = (unsigned long long)(toggles[at] != 0));
+    }
     // the lock is lit, 1 or 0, and shut while it holds
     const Rect *const locking = laid->locking;
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = locking[0],

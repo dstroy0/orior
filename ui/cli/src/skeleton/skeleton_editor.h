@@ -262,8 +262,8 @@ typedef struct
 // CLI_SKELETON_FAVOR_*, and its place, -1 at its left end and 1 at its right end. Then comes whether a drag holds it.
 // Then comes whether Lock of Spine holds the records of the view on show at the foot.
 //
-// The filters of that view end the record. First come the bits of CLI_SKELETON_FILTER_* in the mask. Then come
-// whether the filters are on and whether their menu is open
+// The filters of that view follow. First come the bits of CLI_SKELETON_FILTER_* in the mask. Then come whether the
+// filters are on and whether their menu is open. Last come whether Shift and Offset of the Dopesheet are on
 typedef struct
 {
     const char *key;
@@ -315,6 +315,8 @@ typedef struct
     unsigned int filter;
     int filtering;
     int filter_open;
+    int sheet_shift;
+    int sheet_offset;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -373,6 +375,11 @@ int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args);
 // The selected keys deleted from the text as one step of undo. Where `at` is a key of the Dopesheet, the delete
 // takes it alone. 1 where the text changed
 int cli_skeleton_sheet_deleted(const CliSkeletonEditorCfg *args);
+// Shift of Spine turned on or off. While it is on, each move of keys carries the keys after them, as Alt does
+void cli_skeleton_sheet_shift_turned(const CliSkeletonEditorCfg *args);
+// Offset of Spine turned on or off. While it is on, each move of keys moves them inside the loop, as Ctrl and Alt do.
+// Offset goes before Shift
+void cli_skeleton_sheet_offset_turned(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
 // the tool `tool` and the axes `axes` picked
@@ -481,8 +488,11 @@ typedef struct
     void (*boxed)(const CliSkeletonEditorCfg *args);
     int (*swept)(const CliSkeletonEditorCfg *args);
     int (*deleted)(const CliSkeletonEditorCfg *args);
+    void (*shift_turned)(const CliSkeletonEditorCfg *args);
+    void (*offset_turned)(const CliSkeletonEditorCfg *args);
 } CliSkeletonSheetNs;
-EMBED_TABLE_LAYOUT(CliSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted);
+EMBED_TABLE_LAYOUT(CliSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
+                   shift_turned, offset_turned);
 EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .framed = cli_skeleton_sheet_framed,
     .expanded = cli_skeleton_sheet_expanded,
@@ -493,6 +503,8 @@ EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .boxed = cli_skeleton_sheet_boxed,
     .swept = cli_skeleton_sheet_swept,
     .deleted = cli_skeleton_sheet_deleted,
+    .shift_turned = cli_skeleton_sheet_shift_turned,
+    .offset_turned = cli_skeleton_sheet_offset_turned,
 };
 
 // Auto Key turned on where it is off, and off where it is on

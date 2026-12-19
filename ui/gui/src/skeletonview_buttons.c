@@ -8,7 +8,8 @@
 // and a press steps to the next mode, or to the mode before with Shift. The slider and the heart of Spine follow.
 //
 // Lock, Refresh and Select of Spine stand in the bar of the Graph and of the Dopesheet, after the controls of the
-// playback. Each acts on the view on show
+// playback. Each acts on the view on show. Shift and Offset of the Dopesheet stand before the tabs, each lit while it
+// is on
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -25,6 +26,8 @@ const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS] =
 const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS] = {"Store", "Swap"};
 // the words after the lock, as Spine names them
 const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select", "Key shown"};
+// the toggles of the bar of the Dopesheet, as Spine names them
+const char *const gui_skeletonview_shift_words[GUI_SKELETONVIEW_SHIFT_WORDS] = {"Shift", "Offset"};
 // the modes of the Favor slider, as Spine names them, in the order of CLI_SKELETON_FAVOR_*
 const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS] = {
     "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
@@ -95,6 +98,17 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
                                      : 0;
         laid->locking[at + 1u] = (Rect){place, last.y, width, side};
         place += width;
+    }
+    // Shift and Offset end a gap before the tabs, in the bar of the Dopesheet alone
+    const int sheet = (side > 0) && (args->shown->tab == CLI_SKELETON_EDITOR_DOPESHEET);
+    place = laid->tabs[0].x - (2 * pad);
+    for (unsigned int at = GUI_SKELETONVIEW_SHIFT_WORDS; at > 0u; at -= 1u)
+    {
+        const int width = sheet ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                             .text = gui_skeletonview_shift_words[at - 1u])
+                                : 0;
+        place -= width;
+        laid->shifting[at - 1u] = (Rect){place, last.y, width, sheet ? side : 0};
     }
 }
 
@@ -217,6 +231,16 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
     if (store == 1u)
     {
         return EMBED_CALL(cli_skeleton_graph.swapped, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+    }
+    if (index == GUI_SKELETONVIEW_SHIFTING)
+    {
+        EMBED_CALL(cli_skeleton_sheet.shift_turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if (index == GUI_SKELETONVIEW_SHIFTING + 1u)
+    {
+        EMBED_CALL(cli_skeleton_sheet.offset_turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
     }
     return EMBED_CALL(skeletonview_favor_press, SkeletonviewCtx, .work = args->work);
 }

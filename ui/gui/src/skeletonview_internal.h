@@ -52,6 +52,7 @@ extern const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WOR
 extern const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS];
 extern const char *const gui_skeletonview_filter_words[GUI_SKELETONVIEW_FILTER_WORDS];
 extern const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS];
+extern const char *const gui_skeletonview_shift_words[GUI_SKELETONVIEW_SHIFT_WORDS];
 
 // The view laid out: the toolbar at the foot, each of its words, and the viewport over it. Then the box of the frame
 // in the viewport and the pixels of one unit of the pose. The box is empty where nothing shows a frame. Then come the
@@ -100,6 +101,7 @@ typedef struct
     Rect favoring[3];
     Rect locking[GUI_SKELETONVIEW_LOCK_WORDS + 1u];
     Rect filtering;
+    Rect shifting[GUI_SKELETONVIEW_SHIFT_WORDS];
     Rect menu;
     Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];
 } SkeletonviewLaid;

@@ -380,12 +380,14 @@ int cli_skeleton_sheet_swept(const CliSkeletonEditorCfg *args)
     const double frames = (double)(args->place - take->place);
     const double whole = (double)(long long)(frames + ((frames < 0.0) ? -0.5 : 0.5));
     const double moved = ((args->free != 0) ? frames : whole) / take->fps;
-    // Ctrl and Alt in a move are Offset of Spine, which moves keys before 0 to the end of the loop
-    const int offsets = (args->offsets != 0) && (take->copies == 0);
+    // Offset of Spine moves keys before 0 to the end of the loop. Ctrl and Alt in a move or Offset in the bar turn it
+    // on, and it goes before Shift
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const int offsets = ((args->offsets != 0) || (editor->sheet_offset != 0)) && (take->copies == 0);
     const double shift = (offsets || ((take->least + moved) >= 0.0)) ? moved : -take->least;
     const unsigned int write = (take->copies != 0) ? REDDO2D_DOPESHEET_COPIED : REDDO2D_DOPESHEET_MOVED;
-    // Alt in a move carries the keys after the selection, as Shift of Spine does
-    const int carries = (args->carries != 0) && (take->copies == 0);
+    // Shift in the bar or Alt in a move carries the keys after the selection, as Shift of Spine does
+    const int carries = ((args->carries != 0) || (editor->sheet_shift != 0)) && !offsets && (take->copies == 0);
     const int turned = (carries != take->carries) || (offsets != take->offsets);
     if ((shift == take->shift) && !turned)
     {

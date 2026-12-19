@@ -1633,6 +1633,32 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\n"),
               "Alt let go in the drag puts the keys after the moved key back");
     cli_check(undone(work, frame, glyphs, key), "one undo takes back the move with Shift");
+    unsigned int toggles = 0u;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                             .glyphs = glyphs, .x = x, .y = sheet_y + GUI_SKELETONVIEW_GAP + 1) -
+                                  GUI_SKELETONVIEW_SHIFTING;
+        // each toggle found sets its bit
+        toggles |= (part < GUI_SKELETONVIEW_SHIFT_WORDS) ? (1u << part) : 0u;
+    }
+    cli_check((toggles == 3u) && (pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING) == (int)WORK_TAKEN) &&
+                  shown_read().sheet_shift &&
+                  (key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
+                  (moved_to(work, frame, glyphs, middle_x, row_y, 0u) == WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1.5\nroot.rotate(deg 180)\n"),
+              "the bar holds Shift and Offset, and with Shift on a drag carries the keys after the moved key");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the move with Shift on");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING + 1u) == (int)WORK_TAKEN) &&
+                  shown_read().sheet_offset &&
+                  (key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
+                  (moved_to(work, frame, glyphs, middle_x, row_y, 0u) == WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\n"),
+              "with Offset on as well, Offset goes before Shift, and keys of no loop move as a move gives them");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the move with Offset on");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING + 1u);
+    cli_check(!shown_read().sheet_shift && !shown_read().sheet_offset, "a second press turns Shift and Offset off");
     offset_checked(work, frame, glyphs, key, first, row_y);
     cli_check((key_pressed(work, frame, glyphs, first, start_x, row_y, 0u, 1u) == (int)WORK_CURSOR) &&
                   (moved_to(work, frame, glyphs, middle_x - 3, row_y, MOD_SHIFT) == WORK_EDITED) &&

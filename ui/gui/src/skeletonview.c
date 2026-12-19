@@ -181,7 +181,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[15] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[16] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -195,8 +195,9 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.storing, GUI_SKELETONVIEW_STORE_WORDS, GUI_SKELETONVIEW_STORING},
                    {laid.favoring, 3u, GUI_SKELETONVIEW_FAVORING},
                    {laid.locking, GUI_SKELETONVIEW_LOCK_WORDS + 1u, GUI_SKELETONVIEW_LOCKING},
-                   {&laid.filtering, 1u, GUI_SKELETONVIEW_FILTERING}};
-    for (unsigned int part = 0u; part < 15u; part += 1u)
+                   {&laid.filtering, 1u, GUI_SKELETONVIEW_FILTERING},
+                   {laid.shifting, GUI_SKELETONVIEW_SHIFT_WORDS, GUI_SKELETONVIEW_SHIFTING}};
+    for (unsigned int part = 0u; part < 16u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {

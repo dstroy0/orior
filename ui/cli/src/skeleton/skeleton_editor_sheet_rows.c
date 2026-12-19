@@ -7,7 +7,7 @@
 //
 // Unlocked, the Dopesheet shows the record of the selection alone, or each record with no selection. Lock keeps the
 // record on show while the selection changes. The filters of the Dopesheet leave out each key of a timeline whose
-// curves the mask leaves out (skeleton_editor_filter.c)
+// curves the mask leaves out (skeleton_editor_filter.c). Shift and Offset of its bar each turn on or off here
 #include "skeleton_editor_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -84,6 +84,18 @@ int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, unsigned int
     const int shown = (s_sheet_target == REDDO2D_NONE) || (target == s_sheet_target);
     return shown && (skeleton_editor_filter_passed(skeleton, &row, 0u, CLI_SKELETON_EDITOR_DOPESHEET) ||
                      skeleton_editor_filter_passed(skeleton, &row, 1u, CLI_SKELETON_EDITOR_DOPESHEET));
+}
+
+void cli_skeleton_sheet_shift_turned(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    g_skeleton_editor.sheet_shift = !g_skeleton_editor.sheet_shift;
+}
+
+void cli_skeleton_sheet_offset_turned(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    g_skeleton_editor.sheet_offset = !g_skeleton_editor.sheet_offset;
 }
 
 int skeleton_editor_sheet_tracked(void)

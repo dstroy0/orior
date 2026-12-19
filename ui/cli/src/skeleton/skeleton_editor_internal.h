@@ -57,12 +57,14 @@ typedef struct
 // show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Lock of Spine keeps that
 // name. `locked` is 1 for each view at the foot while its lock holds.
 //
-// `graph_anchor` is the row of the curve of the last press on a key or a handle of the Graph. The filters of each view at the foot follow: the bits that their mask
-// leaves out, and whether they are on. Then comes whether their menu is open (skeleton_editor_filter.c).
+// `graph_anchor` is the row of the curve of the last press on a key or a handle of the Graph. The filters of each view
+// at the foot follow: the bits that their mask leaves out, and whether they are on. Then comes whether their menu is
+// open (skeleton_editor_filter.c).
 //
 // The records of the Dopesheet follow: the line of the cursor at their last read, from 1, and the whole name of the
 // record on show. Then comes the whole name of the record of the selection. Each name is empty for no record
-// (skeleton_editor_sheet_rows.c).
+// (skeleton_editor_sheet_rows.c). Last come whether Shift of Spine is on, and whether Offset is on
+// (skeleton_editor_keys.c).
 //
 // Then come the curves whose dot is on, each as the whole name of its record and its mark, and their count. A mark
 // is the timeline and the place of the curve in one number. Then come the box of the plot and whether Auto is on
@@ -136,6 +138,8 @@ typedef struct
     unsigned long long sheet_line;
     char sheet_record[REDDO2D_CHAIN_BYTES];
     char sheet_selected[REDDO2D_CHAIN_BYTES];
+    int sheet_shift;
+    int sheet_offset;
     char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[CLI_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;
