@@ -8,7 +8,8 @@
 // - the outward pair of a quotient, l / r less and more 1, for signed l and r;
 // - the two's complement wrap and narrow, and a bit of a signed value;
 // - [v > w], [v == w], [v == v] and the larger of the two by select;
-// - v 2^s for a signed v below 2^23 in size and s below 2^8, against orior_exact_from_i64 and orior_exact_shift_left.
+// - v 2^s for a signed v below 2^23 in size and s below 2^8, against orior_exact_from_i64 and orior_exact_shift_left;
+// - on the host, the fold of known constants: the program knows a value only below 2^62 in size.
 // The test is one job on the device's tessera daemon.
 #include "../../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../../includes/exact_types/integers/exact_record/exact_record.h"
@@ -556,6 +557,28 @@ static void record_exact_ends_case(RecordResults *results)
                  "orior_exact_shift_left: 1 by the width less 1 is the top bit, by the width a refusal, 0 stays 0");
 }
 
+// The fold of known constants, on the host. The xor of 5 and 3 is the known constant 6. The xor of -1 and 2^62 - 1 is
+// -2^62, which is not below 2^62 in size. It is thus a step and not a known value. Its absolute value and the sum of
+// that with itself are then steps too
+static void record_fold_case(RecordResults *results)
+{
+    ExactRecordProgram program;
+    exact_record_open(&program);
+    const unsigned int small = exact_record_step(&program, ENGINE_RECORD_XOR, exact_record_constant(&program, 5ULL),
+                                                 exact_record_constant(&program, 3ULL), 0u);
+    const unsigned int edge = exact_record_step(&program, ENGINE_RECORD_XOR, exact_record_signed(&program, -1LL),
+                                                exact_record_constant(&program, 0x3FFFFFFFFFFFFFFFULL), 0u);
+    const unsigned int size = exact_record_absolute(&program, edge);
+    const unsigned int twice = exact_record_sum(&program, size, size);
+    long long value = 0LL;
+    const int small_known = exact_record_known(&program, small, &value) && (value == 6LL);
+    const int edge_known = exact_record_known(&program, edge, &value) || exact_record_known(&program, size, &value) ||
+                           exact_record_known(&program, twice, &value);
+    record_check(results, small_known && !edge_known && (program.failed == 0),
+                 "the fold: 5 xor 3 is the known 6, and -1 xor (2^62 - 1), its absolute value and their sum are steps");
+    exact_record_close(&program);
+}
+
 // the cases that run on the device
 static void record_device_cases(RecordResults *results)
 {
@@ -598,6 +621,7 @@ int program_main(int count, char **arguments)
         record_device_cases(&results);
     }
     record_exact_ends_case(&results);
+    record_fold_case(&results);
     sim_job_release(&job);
     sim_flush(&job);
     record_check(&results, (admitted != 0) && (job.failures == 0ULL),

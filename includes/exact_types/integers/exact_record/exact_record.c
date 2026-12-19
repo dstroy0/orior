@@ -200,7 +200,8 @@ unsigned int exact_record_step(ExactRecordProgram *program, EngineRecordOperatio
     const int left_known = (two || one) && exact_record_known(program, left, &a);
     const int right_known = two && exact_record_known(program, right, &b);
     long long value = 0LL;
-    if ((left_known && (one || right_known)) && exact_record_value(operation, a, b, right, &value))
+    if ((left_known && (one || right_known)) && exact_record_value(operation, a, b, right, &value) &&
+        exact_record_small(value))
     {
         return exact_record_fold(program, value);
     }

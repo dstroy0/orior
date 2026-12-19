@@ -15,8 +15,8 @@
 // The width of a register is the bound that keymath finds at imprint. Wrap and narrow give a value its own width where
 // the caller knows the bound.
 //
-// A step whose operands are all known constants, each below 2^62 in size, is the constant that it gives. The program
-// writes that constant and no step for the operation.
+// A step whose operands and value are all known constants, each below 2^62 in size, is the constant that it gives.
+// The program writes that constant and no step for the operation.
 // A sum with 0, a product with 1 or 0 and a quotient by 1 give their other operand or 0. A value that each lane shares
 // alike, such as an exponent that the program sets, costs no step.
 
