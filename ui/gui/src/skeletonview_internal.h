@@ -89,6 +89,7 @@ typedef struct
     Rect names;
     Rect keys;
     float step;
+    float from;
     Rect keying[GUI_SKELETONVIEW_TOOLS];
     Rect automatic;
     Rect tabs[GUI_SKELETONVIEW_TABS];
@@ -104,6 +105,7 @@ typedef struct
     Rect filtering;
     Rect shifting[GUI_SKELETONVIEW_SHIFT_WORDS];
     Rect clipping[GUI_SKELETONVIEW_CLIP_WORDS];
+    Rect current;
     Rect menu;
     Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];
 } SkeletonviewLaid;
@@ -371,6 +373,19 @@ int skeletonview_sheet_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_sheet_press(const SkeletonviewCtx *args);
 // the wheel over the rows of the Dopesheet scrolls them. 1, or 0 where the place is outside them (skeletonview_sheet.c)
 int skeletonview_sheet_wheel(const SkeletonviewCtx *args);
+// The middle of the column of the frame `at` of the ruler of the Dopesheet, in pixels. It lies outside the ruler where
+// the column is not on show (skeletonview_sheet_view.c)
+int skeletonview_sheet_frame_x(const SkeletonviewCtx *args);
+// the column of the Dopesheet under the place `x`, with its fraction (skeletonview_sheet_view.c)
+float skeletonview_sheet_column(const SkeletonviewCtx *args);
+// A press of the right button on the ruler, the names or the keys of the Dopesheet holds them for a pan. WORK_PASSED
+// elsewhere (skeletonview_sheet_view.c)
+unsigned int skeletonview_sheet_right_press(const SkeletonviewCtx *args);
+// The pointer of `work` pans the Dopesheet of the hold. 1, or 0 with no hold (skeletonview_sheet_view.c)
+int skeletonview_sheet_dragged(const SkeletonviewCtx *args);
+// The ruler of the Dopesheet: a tick at each frame on show where the columns have room for it. The number of each frame
+// at a step of the ruler stands over its tick (skeletonview_sheet_view.c)
+void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args);
 // A move of the pointer while a press on the Dopesheet holds: a drag of keys or of a box. WORK_EDITED where the
 // text changed, WORK_CURSOR where the box moved, and else WORK_PASSED (skeletonview_sheet.c)
 unsigned int skeletonview_sheet_swept(const SkeletonviewCtx *args);

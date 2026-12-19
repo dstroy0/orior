@@ -1463,6 +1463,79 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *g
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The columns of the Dopesheet of the animation turn, 3 of them. The wheel over the ruler zooms them round the pointer,
+// and a right drag pans them and the rows. While Current is on, the columns follow the frame on show in a playback
+static void sheet_view_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const Rect rect = frame->editor;
+    const int ruler_x = rect.x + GUI_SKELETONVIEW_NAMES_WIDTH;
+    const int width = rect.width - GUI_SKELETONVIEW_TREE - GUI_SKELETONVIEW_NAMES_WIDTH;
+    const int sheet_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT;
+    const int ruler_y = sheet_y + GUI_SKELETONVIEW_BAR + 2;
+    const int row_y = sheet_y + GUI_SKELETONVIEW_BAR + (2 * GUI_SKELETONVIEW_ROW) + (GUI_SKELETONVIEW_ROW / 2);
+    cli_check((shown_read().sheet_from == 0.0f) && (shown_read().sheet_across == 3.0f),
+              "the Dopesheet shows each frame and the end of the last at first");
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .x = ruler_x + width - 1, .y = ruler_y, .rows = -10);
+    const float from = shown_read().sheet_from;
+    // the middle of the column of frame 2 is a few hundred pixels from the ruler, far inside an int
+    const int key_x = ruler_x + (int)((2.5f - from) * ((float)width / 2.0f));
+    cli_check((shown_read().sheet_across == 2.0f) && (from > 0.9f) && (from < 1.0f) &&
+                  (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = key_x,
+                              .y = row_y) == GUI_SKELETONVIEW_KEYS + shown_read().sheet[1].first + 1u),
+              "the wheel over the ruler zooms in round the pointer to 2 columns, and the keys move with the columns");
+    const int middle_x = ruler_x + (width / 2);
+    cli_check((EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .index = GUI_SKELETONVIEW_SHEET, .x = middle_x, .y = row_y) == WORK_TAKEN) &&
+                  (EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                              .x = middle_x + (width / 2), .y = row_y - GUI_SKELETONVIEW_ROW) == WORK_TAKEN) &&
+                  (shown_read().sheet_from == 0.0f) && (shown_read().sheet_first == 1u),
+              "a right drag pans the columns to the first frame and the rows up by one row");
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = middle_x,
+                     .y = row_y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const float panned = shown_read().sheet_from;
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = ruler_x,
+                     .y = row_y);
+    cli_check((panned == from) && (shown_read().sheet_first == 0u) && (shown_read().sheet_from == from),
+              "a drag back puts the columns and the rows back, and a move after the release pans nothing");
+    const int bar_y = sheet_y + GUI_SKELETONVIEW_GAP + 1;
+    int found = 0;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        found |= EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x,
+                            .y = bar_y) == GUI_SKELETONVIEW_CURRENT;
+    }
+    cli_check(found && (pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURRENT) == (int)WORK_TAKEN) &&
+                  shown_read().sheet_current,
+              "Current stands in the bar of the Dopesheet, and a press turns it on");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_LOOP);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
+    cli_check(stepped_at(key, EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key)) &&
+                  (shown_read().at == 0u) && (shown_read().sheet_from == 0.0f),
+              "with Current on, the columns follow the frame on show in a playback");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURRENT);
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_SHEET, .x = middle_x, .y = row_y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .x = middle_x - (width / 2), .y = row_y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const float kept = shown_read().sheet_from;
+    (void)stepped_at(key, EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key));
+    (void)stepped_at(key, EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = key));
+    cli_check(!shown_read().sheet_current && (shown_read().at == 0u) && (kept > 0.9f) &&
+                  (shown_read().sheet_from == kept),
+              "with Current off, the columns stay in a playback");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_LOOP);
+    (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = ruler_x,
+                     .y = ruler_y, .rows = 10);
+    cli_check((shown_read().sheet_from == 0.0f) && (shown_read().sheet_across == 3.0f),
+              "the wheel down over the ruler zooms out no further than each frame");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -1582,6 +1655,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
               "a press on the tab Dopesheet shows the Dopesheet again");
     sheet_rows_checked(work, frame, glyphs, key);
     clip_buttons_checked(work, frame, glyphs, key);
+    sheet_view_checked(work, frame, glyphs, key);
 }
 
 // whether the key `at` of the row of the bone root stands selected

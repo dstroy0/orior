@@ -92,8 +92,8 @@
 // From GUI_SKELETONVIEW_SNAPPING on, the axes buttons Left/right and Up/down, then Snapping. From
 // GUI_SKELETONVIEW_HANDLING on, the handle modes Value and Shape, then Store and Swap from GUI_SKELETONVIEW_STORING
 // on. From GUI_SKELETONVIEW_SHIFTING on, Shift and Offset of the Dopesheet, and from GUI_SKELETONVIEW_CLIPPING on, its
-// clipboard buttons. From GUI_SKELETONVIEW_ROWS on, the row of the tree whose index is the number less
-// GUI_SKELETONVIEW_ROWS.
+// clipboard buttons. GUI_SKELETONVIEW_CURRENT is its Current. From GUI_SKELETONVIEW_ROWS on, the row of the tree whose
+// index is the number less GUI_SKELETONVIEW_ROWS.
 //
 // GUI_SKELETONVIEW_SHEET is the empty room of the Dopesheet, and GUI_SKELETONVIEW_RULER is its ruler. From
 // GUI_SKELETONVIEW_NAMES on, the name of the row of the Dopesheet whose index is the number less
@@ -123,6 +123,7 @@
 #define GUI_SKELETONVIEW_FILTERING 51u
 #define GUI_SKELETONVIEW_SHIFTING 52u
 #define GUI_SKELETONVIEW_CLIPPING 56u
+#define GUI_SKELETONVIEW_CURRENT 60u
 #define GUI_SKELETONVIEW_ROWS 96u
 #define GUI_SKELETONVIEW_SHEET 0x100000u
 #define GUI_SKELETONVIEW_RULER 0x100001u
@@ -167,7 +168,8 @@ _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVI
                    (GUI_SKELETONVIEW_STORING + GUI_SKELETONVIEW_STORE_WORDS <= GUI_SKELETONVIEW_ROWS) &&
                    (GUI_SKELETONVIEW_FILTERING < GUI_SKELETONVIEW_SHIFTING) &&
                    (GUI_SKELETONVIEW_SHIFTING + GUI_SKELETONVIEW_SHIFT_WORDS <= GUI_SKELETONVIEW_CLIPPING) &&
-                   (GUI_SKELETONVIEW_CLIPPING + GUI_SKELETONVIEW_CLIP_WORDS <= GUI_SKELETONVIEW_ROWS),
+                   (GUI_SKELETONVIEW_CLIPPING + GUI_SKELETONVIEW_CLIP_WORDS <= GUI_SKELETONVIEW_CURRENT) &&
+                   (GUI_SKELETONVIEW_CURRENT < GUI_SKELETONVIEW_ROWS),
                "the numbers of each part of the view stand apart");
 
 // the skeleton editor's table of the work host

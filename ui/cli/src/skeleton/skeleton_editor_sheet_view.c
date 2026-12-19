@@ -1,0 +1,110 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_editor_sheet_view.c: the frames of the Dopesheet on show, as Spine navigates them. The view holds the
+// column at its left edge and the count of columns across it. A count of 0 fits each frame and the end of the last.
+// Column c of the view holds the frame c.
+//
+// The wheel over the ruler zooms the columns round the pointer. A right drag pans the columns left and right, and the
+// rows up and down. While Current is on, the columns follow the frame on show in a playback
+#include "skeleton_editor_internal.h"
+
+#include "../../../../includes/arith/arith.h"
+
+// The zoom of one turn of the wheel, and the most turns that one call takes. Then the fewest columns across the view
+#define SHEET_ZOOM 1.1f
+#define SHEET_TURNS 64
+#define SHEET_LEAST 2.0f
+
+// the columns of each frame and the end of the last
+static float sheet_whole(const SkeletonEditor *editor)
+{
+    // the frames of an animation are a few thousand at most, far inside the places of a float
+    return (float)(editor->span.frames + 1u);
+}
+
+// the columns across the view: its count, or each column where the count is 0 or more than each column
+static float sheet_across(const SkeletonEditor *editor)
+{
+    const float whole = sheet_whole(editor);
+    const float across = editor->sheet_view[1];
+    return ((across > 0.0f) && (across < whole)) ? across : whole;
+}
+
+// the column `from` kept so that the view shows no column before 0 or past the end of the last frame
+static float sheet_from_kept(const SkeletonEditor *editor, float from, float across)
+{
+    const float most = arith_max_f32(sheet_whole(editor) - across, 0.0f);
+    return arith_min_f32(arith_max_f32(from, 0.0f), most);
+}
+
+void skeleton_editor_sheet_viewed(float *from_out, float *across_out)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const float across = sheet_across(editor);
+    *from_out = sheet_from_kept(editor, editor->sheet_view[0], across);
+    *across_out = across;
+}
+
+void skeleton_editor_sheet_current_kept(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    float from = 0.0f;
+    float across = 0.0f;
+    skeleton_editor_sheet_viewed(&from, &across);
+    // a frame of an animation is a few thousand at most, far inside the places of a float
+    const float at = (float)editor->at;
+    const int outside = (at < from) || (at + 1.0f > from + across);
+    editor->sheet_view[0] = (editor->sheet_current && outside) ? sheet_from_kept(editor, at, across) : from;
+}
+
+void cli_skeleton_sheet_zoomed(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    float from = 0.0f;
+    float had = 0.0f;
+    skeleton_editor_sheet_viewed(&from, &had);
+    const int turns =
+        (args->rows < -SHEET_TURNS) ? -SHEET_TURNS : ((args->rows > SHEET_TURNS) ? SHEET_TURNS : args->rows);
+    const float whole = sheet_whole(editor);
+    // a turn down zooms out, and so it puts more columns across the view
+    const float asked = had * arith_pow_f32(SHEET_ZOOM, (float)turns);
+    const float across = arith_min_f32(arith_max_f32(asked, SHEET_LEAST), whole);
+    // the column under the pointer stays under it
+    const float moved = args->x - ((args->x - from) * (across / had));
+    editor->sheet_view[0] = sheet_from_kept(editor, moved, across);
+    editor->sheet_view[1] = (across < whole) ? across : 0.0f;
+}
+
+void cli_skeleton_sheet_pan_held(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    skeleton_editor_sheet_viewed(&editor->sheet_held[0], &editor->sheet_held[1]);
+    editor->sheet_pressed[0] = args->x;
+    editor->sheet_pressed[1] = args->y;
+    editor->sheet_first_held = editor->sheet_first;
+    editor->sheet_hold = 1;
+}
+
+int cli_skeleton_sheet_panned(const CliSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if (!editor->sheet_hold)
+    {
+        return 0;
+    }
+    const float from = editor->sheet_held[0] - ((args->x - editor->sheet_pressed[0]) * editor->sheet_held[1]);
+    editor->sheet_view[0] = sheet_from_kept(editor, from, editor->sheet_held[1]);
+    // a move of the pointer is a few hundred rows at most, far inside an int
+    const int rows = (int)arith_round_f32(args->y - editor->sheet_pressed[1]);
+    const long long first = (long long)editor->sheet_first_held - (long long)rows;
+    // the first row lies between 0 and the last row, inside an unsigned int
+    EMBED_CALL(cli_skeleton_sheet.scrolled, CliSkeletonEditorCfg, .at = (first < 0LL) ? 0u : (unsigned int)first);
+    return 1;
+}
+
+void cli_skeleton_sheet_current_turned(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    editor->sheet_current = !editor->sheet_current;
+}

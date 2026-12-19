@@ -9,7 +9,8 @@
 //
 // Lock, Refresh and Select of Spine stand in the bar of the Graph and of the Dopesheet, after the controls of the
 // playback. Each acts on the view on show. Shift and Offset of the Dopesheet stand before the tabs, each lit while it
-// is on. The clipboard buttons Copy, Cut, Delete and Paste stand before them
+// is on. The clipboard buttons Copy, Cut, Delete and Paste stand before them. Current follows the lock, and is lit
+// while it is on
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -101,8 +102,13 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
         laid->locking[at + 1u] = (Rect){place, last.y, width, side};
         place += width;
     }
-    // Shift and Offset end a gap before the tabs, in the bar of the Dopesheet alone
+    // Current follows the lock in the bar of the Dopesheet alone, and the frame on show follows it
     const int sheet = (side > 0) && (args->shown->tab == CLI_SKELETON_EDITOR_DOPESHEET);
+    laid->current =
+        (Rect){place + (2 * pad), last.y,
+               sheet ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = "Current") : 0,
+               sheet ? side : 0};
+    // Shift and Offset end a gap before the tabs, in the bar of the Dopesheet alone
     place = laid->tabs[0].x - (2 * pad);
     for (unsigned int at = GUI_SKELETONVIEW_SHIFT_WORDS; at > 0u; at -= 1u)
     {
@@ -263,6 +269,11 @@ unsigned int skeletonview_strip_press(const SkeletonviewCtx *args)
 // The press of `work` on Copy, Cut, Delete or Paste of the bar of the Dopesheet. WORK_PASSED for another part
 static unsigned int skeletonview_clip_press(const SkeletonviewCtx *args)
 {
+    if (args->work->index == GUI_SKELETONVIEW_CURRENT)
+    {
+        EMBED_CALL(cli_skeleton_sheet.current_turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
     const unsigned int clip = args->work->index - GUI_SKELETONVIEW_CLIPPING;
     if (clip == 0u)
     {

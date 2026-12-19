@@ -553,6 +553,13 @@ Ctrl+V pastes the keys at the frame on show, and each keeps its time from the fi
 timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
 key at its time has another curve, the pasted key takes a curve of its own.
 
+The wheel over the ruler of the Dopesheet zooms its frames round the pointer. The view shows 2 frames at least, and at
+most each frame and the end of the last. The wheel over the rows scrolls them. A right drag pans the frames left and
+right and the rows up and down, as Spine pans them.
+
+Current in the bar is lit while it is on. While it is on, the frames
+follow the frame on show in a playback. Where that frame leaves the view, it goes to its left edge.
+
 Copy, Cut, Delete and Paste in the bar of the Dopesheet do as Ctrl+C, Ctrl+X, Delete and Ctrl+V do. A paste puts a
 key of the transform of a bone onto the bone of the selection, as Spine does. It puts a key of the attachment or the
 color of a `slot` onto the `slot` of the selection. Each other key stays on its own record, and so does a key where

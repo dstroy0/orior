@@ -141,6 +141,12 @@ typedef struct
     unsigned int sheet_selected_kind;
     int sheet_shift;
     int sheet_offset;
+    float sheet_view[2];
+    int sheet_hold;
+    float sheet_held[2];
+    float sheet_pressed[2];
+    unsigned int sheet_first_held;
+    int sheet_current;
     char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[CLI_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;
@@ -292,6 +298,12 @@ void skeleton_editor_plot_swept(float frame, float value);
 // The place of the key of the take `take` whose statement is at `line` from 1, REDDO2D_NONE where none is. The keys
 // of a take stand in the order of their lines, and a binary search finds one (skeleton_editor_curve.c)
 unsigned int skeleton_editor_entry_found(const SkeletonKeysTake *take, unsigned int line);
+// The column at the left edge of the Dopesheet and the count of columns across it, each kept inside the frames of the
+// animation (skeleton_editor_sheet_view.c)
+void skeleton_editor_sheet_viewed(float *from_out, float *across_out);
+// The columns of the Dopesheet moved so that the frame on show stands at its left edge where it stands outside them.
+// Only while Current is on (skeleton_editor_sheet_view.c)
+void skeleton_editor_sheet_current_kept(void);
 // 1 where a drag of the Favor slider holds, else 0 (skeleton_editor_favor.c)
 int skeleton_editor_favor_held(void);
 // the drag of the Favor slider ended, with the slider at its place (skeleton_editor_favor.c)

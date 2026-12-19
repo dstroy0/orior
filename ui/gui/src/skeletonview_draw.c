@@ -285,8 +285,10 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
                    .text = gui_skeletonview_lock_words[at], .lit = 0ULL);
     }
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
-    // the frame on show and the name of the animation follow the last word of the lock
-    const Rect last = locking[GUI_SKELETONVIEW_LOCK_WORDS];
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->current, .text = "Current",
+               .lit = (unsigned long long)(shown->sheet_current != 0));
+    // the frame on show and the name of the animation follow Current, or the last word of the lock
+    const Rect last = (laid->current.width > 0) ? laid->current : locking[GUI_SKELETONVIEW_LOCK_WORDS];
     char number[24];
     VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
     mmgr_line_decimal(&line, shown->at, 1u);

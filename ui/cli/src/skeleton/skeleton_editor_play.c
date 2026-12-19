@@ -38,6 +38,7 @@ static void play_stepped(int way)
     const unsigned int next = forward ? (editor->at + 1u) : (editor->at - 1u);
     editor->playing = (at_end && !editor->loop) ? 0 : editor->playing;
     editor->at = at_end ? (editor->loop ? round : end) : next;
+    skeleton_editor_sheet_current_kept();
     skeleton_editor_frame_read();
 }
 

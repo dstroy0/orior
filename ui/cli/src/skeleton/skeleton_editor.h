@@ -263,7 +263,10 @@ typedef struct
 // Then comes whether Lock of Spine holds the records of the view on show at the foot.
 //
 // The filters of that view follow. First come the bits of CLI_SKELETON_FILTER_* in the mask. Then come whether the
-// filters are on and whether their menu is open. Last come whether Shift and Offset of the Dopesheet are on
+// filters are on and whether their menu is open. Then come whether Shift and Offset of the Dopesheet are on.
+//
+// Last come the column at the left edge of the Dopesheet, the count of columns across it, and whether Current is on.
+// Column c holds the frame c
 typedef struct
 {
     const char *key;
@@ -317,6 +320,9 @@ typedef struct
     int filter_open;
     int sheet_shift;
     int sheet_offset;
+    float sheet_from;
+    float sheet_across;
+    int sheet_current;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -380,6 +386,18 @@ void cli_skeleton_sheet_shift_turned(const CliSkeletonEditorCfg *args);
 // Offset of Spine turned on or off. While it is on, each move of keys moves them inside the loop, as Ctrl and Alt do.
 // Offset goes before Shift
 void cli_skeleton_sheet_offset_turned(const CliSkeletonEditorCfg *args);
+// The columns of the Dopesheet zoomed by `rows` turns of the wheel round the column `x`. A turn down zooms out, and the
+// view shows each frame at most
+void cli_skeleton_sheet_zoomed(const CliSkeletonEditorCfg *args);
+// A press of the right button begins a hold of the Dopesheet. `x` is the place across the ruler as a share of it, and
+// `y` the place down the rows in rows. The hold ends at the release of the editor (cli_skeleton_editor.released)
+void cli_skeleton_sheet_pan_held(const CliSkeletonEditorCfg *args);
+// The Dopesheet of the hold moved with the pointer to the place `x`, `y`, as the right drag of Spine pans it. The
+// columns move left and right, and the rows by whole rows up and down. 1, or 0 with no hold
+int cli_skeleton_sheet_panned(const CliSkeletonEditorCfg *args);
+// Current of Spine turned on or off. While it is on, the columns of the Dopesheet follow the frame on show in a
+// playback
+void cli_skeleton_sheet_current_turned(const CliSkeletonEditorCfg *args);
 // what the viewport shows, into `shown_out`
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
 // the tool `tool` and the axes `axes` picked
@@ -490,9 +508,13 @@ typedef struct
     int (*deleted)(const CliSkeletonEditorCfg *args);
     void (*shift_turned)(const CliSkeletonEditorCfg *args);
     void (*offset_turned)(const CliSkeletonEditorCfg *args);
+    void (*zoomed)(const CliSkeletonEditorCfg *args);
+    void (*pan_held)(const CliSkeletonEditorCfg *args);
+    int (*panned)(const CliSkeletonEditorCfg *args);
+    void (*current_turned)(const CliSkeletonEditorCfg *args);
 } CliSkeletonSheetNs;
 EMBED_TABLE_LAYOUT(CliSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
-                   shift_turned, offset_turned);
+                   shift_turned, offset_turned, zoomed, pan_held, panned, current_turned);
 EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .framed = cli_skeleton_sheet_framed,
     .expanded = cli_skeleton_sheet_expanded,
@@ -505,6 +527,10 @@ EMBED_TABLE_STORAGE CliSkeletonSheetNs cli_skeleton_sheet EMBED_UNUSED = {
     .deleted = cli_skeleton_sheet_deleted,
     .shift_turned = cli_skeleton_sheet_shift_turned,
     .offset_turned = cli_skeleton_sheet_offset_turned,
+    .zoomed = cli_skeleton_sheet_zoomed,
+    .pan_held = cli_skeleton_sheet_pan_held,
+    .panned = cli_skeleton_sheet_panned,
+    .current_turned = cli_skeleton_sheet_current_turned,
 };
 
 // Auto Key turned on where it is off, and off where it is on

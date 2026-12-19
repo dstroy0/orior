@@ -225,7 +225,9 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .filtering = g_skeleton_editor.filtering[skeleton_editor_foot()],
         .filter_open = g_skeleton_editor.filter_open,
         .sheet_shift = g_skeleton_editor.sheet_shift,
-        .sheet_offset = g_skeleton_editor.sheet_offset};
+        .sheet_offset = g_skeleton_editor.sheet_offset,
+        .sheet_current = g_skeleton_editor.sheet_current};
+    skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

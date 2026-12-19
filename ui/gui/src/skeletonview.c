@@ -181,7 +181,7 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[17] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[18] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
                    {&laid.automatic, 1u, GUI_SKELETONVIEW_AUTO},
@@ -197,8 +197,9 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.locking, GUI_SKELETONVIEW_LOCK_WORDS + 1u, GUI_SKELETONVIEW_LOCKING},
                    {&laid.filtering, 1u, GUI_SKELETONVIEW_FILTERING},
                    {laid.shifting, GUI_SKELETONVIEW_SHIFT_WORDS, GUI_SKELETONVIEW_SHIFTING},
-                   {laid.clipping, GUI_SKELETONVIEW_CLIP_WORDS, GUI_SKELETONVIEW_CLIPPING}};
-    for (unsigned int part = 0u; part < 17u; part += 1u)
+                   {laid.clipping, GUI_SKELETONVIEW_CLIP_WORDS, GUI_SKELETONVIEW_CLIPPING},
+                   {&laid.current, 1u, GUI_SKELETONVIEW_CURRENT}};
+    for (unsigned int part = 0u; part < 18u; part += 1u)
     {
         for (unsigned int at = 0u; at < parts[part].count; at += 1u)
         {
@@ -376,7 +377,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     CliSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    if (EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
+    if (EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return WORK_TAKEN;
     }
@@ -403,7 +405,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
 }
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
-// filter button it turns the filters on or off. Elsewhere the view passes it
+// Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off.
+// Elsewhere the view passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     if (args->index == GUI_SKELETONVIEW_FILTERING)
@@ -416,7 +419,7 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
     return (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
                ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = args, .laid = &laid)
-               : WORK_PASSED;
+               : EMBED_CALL(skeletonview_sheet_right_press, SkeletonviewCtx, .work = args, .laid = &laid);
 }
 
 static void skeletonview_released(const WorkCfg *args)
