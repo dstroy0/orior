@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py arith: the Lean theory of includes/arith, built, and its model compared with the C bit for bit.
 
+    harness.py arith fetch      the packages of theory/arith fetched, and Mathlib's built files with them.
+
     harness.py arith prove      theory/arith built with lake, with no proof open and no axiom of its own.
 
     harness.py arith match      match_values.c and the Lean model on the same inputs, compared line by line.
@@ -51,6 +53,22 @@ def open_proofs():
                 if OPEN_WORDS.search(code):
                     places.append("%s:%d" % (os.path.relpath(path, ROOT).replace("\\", "/"), number))
     return places
+
+
+def cmd_fetch(a):
+    """The packages of theory/arith, fetched at the revisions of its lakefile. Mathlib's built files come with them."""
+    # Mathlib's cache of built files stays in the repo's build directory.
+    environment = dict(os.environ, MATHLIB_CACHE_DIR=os.path.join(ROOT, "build", "mathlib_cache"))
+    updated = subprocess.run(["lake", "update"], cwd=THEORY, env=environment)
+    if updated.returncode != 0:
+        print("arith fetch: lake update failed")
+        return 1
+    cached = subprocess.run(["lake", "exe", "cache", "get"], cwd=THEORY, env=environment)
+    if cached.returncode != 0:
+        print("arith fetch: the cache of Mathlib did not come")
+        return 1
+    print("arith fetch: the packages are in place")
+    return 0
 
 
 def cmd_prove(a):
@@ -138,6 +156,8 @@ def register(sub):
     """The arith group's commands added to harness.py's subparsers."""
     group = sub.add_parser("arith", help="the Lean theory of includes/arith, built and held to the C")
     arith = group.add_subparsers(dest="command", required=True)
+    p = arith.add_parser("fetch", help="the packages of theory/arith fetched, and Mathlib's built files with them")
+    p.set_defaults(fn=cmd_fetch)
     p = arith.add_parser("prove", help="theory/arith built with lake, with no proof open and no axiom of its own")
     p.set_defaults(fn=cmd_prove)
     p = arith.add_parser("match", help="match_values.c and the Lean model on the same inputs, compared line by line")

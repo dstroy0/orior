@@ -3,13 +3,14 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.Remainder
+import Arith.Real
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
-`Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean` and `F32.lean` holds under its hypotheses.
+`Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
+`Product.lean`, `Remainder.lean`, `Relative.lean` and `Real.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -474,6 +475,29 @@ theorem remainder32_witness : binary32.finite one32 = true ∧ binary32.value on
     (1 : Int).natAbs + (1 : Int).natAbs < 2 ^ 24 ∧ -149 ≤ (0 : Int) ∧ (0 : Int) ≤ 104 := by
   refine ⟨by decide, ?_, by decide, by decide, by decide⟩
   rw [one_unit, one32_value]
+
+/-! ## The relative error of a rounding -/
+
+/-- The size of 1 is 1. -/
+theorem magnitude_one : Near.magnitude 1 = 1 := by unfold Near.magnitude; exact ite_eq_right (by decide)
+
+/-- `quantum_normal` and `rel_round` take a rational from `2 ^ -1022` to the greatest finite double in size. 1 is one.
+`mul_rel`, `add_rel`, `sub_rel` and `div_rel` take finite bits whose exact result is such a rational, and `sub_rel`
+its second bits below `2 ^ 64`. 1 by 1, 1 and 0, and 1 by 1 meet them, with a divisor other than 0. -/
+theorem relative_witness : pow2 (-1022) ≤ Near.magnitude 1 ∧ Near.magnitude 1 ≤ Near.greatest ∧
+    binary64.value one * binary64.value one = 1 ∧ binary64.value one + binary64.value (binary64.zero false) = 1 ∧
+    binary64.value one - binary64.value (binary64.zero false) = 1 ∧ binary64.value one / binary64.value one = 1 ∧
+    binary64.value one ≠ 0 ∧ binary64.finite (binary64.zero false) = true ∧ binary64.zero false < 2 ^ 64 := by
+  obtain ⟨zf, zv, zb⟩ := zero_facts false
+  rw [magnitude_one, one_facts.2.2.1, zv]
+  refine ⟨?_, one_le_greatest, Rat.mul_one 1, Rat.add_zero 1, sub_zero 1, div_one 1, by decide, zf, zb⟩
+  rw [← pow2_zero]
+  exact pow2_le_pow2 (by decide)
+
+/-- `rel_real` takes a value within the size of `q` times `2 ^ -53` of `q` on each side. 1 for each is one. -/
+theorem rel_real_witness : pow2 53 * ((1 : Rat) - 1) ≤ Near.magnitude 1 := by
+  rw [magnitude_one, Rat.sub_self, Rat.mul_zero]
+  decide
 
 /-- `step` takes a step whose value is that of `round` of an integer at a power. The bits of 1 are `round` of 1, and
 1 is 1 times `2 ^ 0` at the power 0. -/

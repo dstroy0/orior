@@ -17,4 +17,6 @@ import Arith.Near
 import Arith.Split
 import Arith.Product
 import Arith.Remainder
+import Arith.Relative
+import Arith.Real
 import Arith.Hypotheses
