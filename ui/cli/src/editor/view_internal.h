@@ -4,25 +4,25 @@
 // also holds the state that two files read, and the calls that one file makes into another (view.c)
 #ifndef CLI_VIEW_INTERNAL_H
 #define CLI_VIEW_INTERNAL_H
-#include "../../../../includes/regexp/regexp.h"
-#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/code/symbols.h"
 #include "../../../../includes/command_line/command_line.h"
+#include "../../../../includes/command_line/command_line_base.h"
+#include "../../../../includes/editor/view.h"
 #include "../../../../includes/job_ring/job_ring.h"
-#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/plugins/plugins.h"
-#include "../remote/remote_views.h"
+#include "../../../../includes/pool/pool.h"
+#include "../../../../includes/regexp/regexp.h"
 #include "../../../../includes/servers/servers_internal.h"
 #include "../../../../includes/text/edits.h"
-#include "../../../../includes/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
+#include "../remote/remote_views.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "document_internal.h"
 #include "editorconfig.h"
 #include "embed_types.h"
 #include "pages.h"
-#include "../../../../includes/editor/view.h"
 #include "view_edits.h"
 #include "vim.h"
 
@@ -478,6 +478,7 @@ extern int g_view_past_ends;
 extern int g_view_comments_hidden;
 extern int g_view_word_wrap;
 extern const ViewWatcher *g_view_watcher;
+extern const ViewWatcher *g_view_replaces_watcher;
 extern unsigned long long g_view_fill_columns;
 extern ViewCarried g_view_carried;
 

@@ -1,11 +1,14 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py package: the install bundle of a target, impero and tabvla with the license texts in one archive.
-    harness.py package                    the host's target built and bundled
-    harness.py package --target T         the target T, as ui/cli/build.sh names one
-    harness.py package --no-build         the programs as they are in build/cli/<target>, nothing built
-The bundle is build/package/orior-<version>-<target>/ with imp, tab, LICENSE, LICENSES/ and INSTALL.txt, and beside it
-the archive of that folder: a .zip for a Windows target, a .tar.gz for every other. Unpacked anywhere, `imp file
+"""harness.py package: the install bundle of a target. That is impero, tabvla and r2d with the license texts in one
+archive.
+
+- `harness.py package`: the host's target built and bundled.
+- `harness.py package --target T`: the target T, as ui/cli/build.sh names one.
+- `harness.py package --no-build`: the programs as they are in build/cli/<target>, with no build.
+
+The bundle is build/package/orior-<version>-<target>/ with imp, tab, r2d, LICENSE, LICENSES/ and INSTALL.txt. Beside
+it is the archive of that folder: a .zip for a Windows target, a .tar.gz for every other. Unpacked anywhere, `imp file
 install` in the folder installs it; `imp file uninstall` takes it out again.
 """
 import os
@@ -43,26 +46,30 @@ def version():
     return found.group(1) if found else "0"
 
 
+R2D_BUILD = "ui/r2d/build.sh"
+
+
 def program_names():
-    """The two programs' file names, cli's then gui's, from bin_names.tsv."""
+    """The programs' file names from bin_names.tsv: cli's, gui's, then the names of the programs that tab starts from
+    its own folder."""
     names = {}
     with open(os.path.join(ROOT, "bin_names.tsv"), encoding="utf-8") as table:
         for line in table:
             parts = line.rstrip("\n").split("\t")
             if len(parts) > 1:
                 names[parts[0]] = parts[1]
-    return names["cli"], names["gui"]
+    return names["cli"], names["gui"], (names["r2d"],)
 
 
-def libraries_resolved(into, cli_name, gui_name):
+def libraries_resolved(into, programs):
     """Every shared library the installed programs load found on this system, read with ldd on Linux and otool on
-    macOS, each program's libraries printed: 1, or 0 with the ones not found printed."""
+    macOS. Each program's libraries printed: 1, or 0 with the ones not found printed."""
     reader = ["otool", "-L"] if sys.platform == "darwin" else ["ldd"]
     if shutil.which(reader[0]) is None:
         print("%s is not on this system: the libraries are not read" % reader[0], flush=True)
         return 1
     whole = 1
-    for program in (cli_name, gui_name):
+    for program in programs:
         path = os.path.join(into, program)
         if not os.path.isfile(path):
             continue
@@ -82,11 +89,11 @@ def libraries_resolved(into, cli_name, gui_name):
     return whole
 
 
-def install_checked(bundle, cli_name, gui_name, suffix, windows):
-    """The bundle installed into build/package/check_install with every question answered on the command line, the
-    install folder read for what the install says it places, and the install taken out again: 0, or 1 with what is
-    missing printed. The uninstall on Windows removes the folder a moment after its program ends; the folder is
-    therefore read again for a few seconds."""
+def install_checked(bundle, cli_name, gui_name, companions, suffix, windows):
+    """The bundle installed into build/package/check_install with every question answered on the command line. Then
+    the install folder read for what the install says it places, and the install taken out again. 0, or 1 with what
+    the install left out. The uninstall on Windows removes the folder a moment after its program ends. The check
+    therefore reads the folder again for a few seconds."""
     import time
 
     into = os.path.join(ROOT, "build", "package", "check_install")
@@ -103,15 +110,14 @@ def install_checked(bundle, cli_name, gui_name, suffix, windows):
         print("the install ended with %d" % installed.returncode, flush=True)
         return 1
     expected = [cli_name + suffix, "LICENSE", os.path.join("LICENSES", "AGPL-3.0-or-later.txt"), "install.tsv"]
-    if os.path.isfile(os.path.join(bundle, gui_name + suffix)):
-        expected.append(gui_name + suffix)
+    expected += [one + suffix for one in (gui_name,) + companions if os.path.isfile(os.path.join(bundle, one + suffix))]
     if windows:
         expected.append(os.path.join("bin", cli_name + ".cmd"))
     missing = [one for one in expected if not os.path.isfile(os.path.join(into, one))]
     if missing:
         print("the install left out: " + ", ".join(missing), flush=True)
         return 1
-    if not windows and not libraries_resolved(into, cli_name, gui_name):
+    if not windows and not libraries_resolved(into, (cli_name, gui_name) + companions):
         return 1
     if not os.path.isdir(env["ORIOR_HOME"]):
         print("the install made no %s" % env["ORIOR_HOME"], flush=True)
@@ -146,16 +152,19 @@ def cmd_package(a):
         if code != 0:
             print("the build ended with %d" % code, flush=True)
             return code
-        # the window is not built for every system; a bundle without it installs the command line alone
+        # the window does not build for every system; a bundle without it installs the command line alone
         if harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, "window", target]) != 0:
             print("the window did not build for %s: the bundle carries the command line alone" % target, flush=True)
+        # r2d links the window's archive; a bundle without it has no skeleton editor, and tab says so when asked
+        elif harness_cli.streamed([harness_cli.bash(), R2D_BUILD, target]) != 0:
+            print("r2d did not build for %s: the bundle carries no skeleton editor" % target, flush=True)
     built = os.path.join(ROOT, "build", "cli", target)
-    cli_name, gui_name = program_names()
+    cli_name, gui_name, companions = program_names()
     name = "orior-%s-%s" % (version(), target)
     bundle = os.path.join(ROOT, "build", "package", name)
     shutil.rmtree(bundle, ignore_errors=True)
     os.makedirs(bundle)
-    for program in (cli_name, gui_name):
+    for program in (cli_name, gui_name) + companions:
         source = os.path.join(built, program + suffix)
         if not os.path.isfile(source):
             if program == cli_name:
@@ -180,7 +189,7 @@ def cmd_package(a):
             out.add(bundle, arcname=name)
     print("%s: %d bytes" % (os.path.relpath(archive, ROOT), os.path.getsize(archive)), flush=True)
     if a.check:
-        return install_checked(bundle, cli_name, gui_name, suffix, windows)
+        return install_checked(bundle, cli_name, gui_name, companions, suffix, windows)
     return 0
 
 

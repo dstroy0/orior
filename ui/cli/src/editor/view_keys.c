@@ -539,8 +539,8 @@ static int view_selection_grow(const ViewCtx *args)
         args->view->grown[args->view->grown_count][1] = args->view->anchor;
         args->view->grown_count += 1u;
         args->view->anchor = (Position){span.from.line, span.from.col};
-        EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = (Position){span.to.line, span.to.col},
-                   .extend = 1, .saved = 0);
+        EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = (Position){span.to.line, span.to.col}, .extend = 1,
+                   .saved = 0);
         args->view->grown_cursor = args->view->cursor;
         args->view->grown_anchor = args->view->anchor;
     }
@@ -1170,8 +1170,7 @@ EMBED_INLINE int view_pasted(const ViewCtx *args)
         return 0;
     }
     VerbaLinea put = {made->put, bytes + 1ULL, 0ULL};
-    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &put, .units = units,
-               .count = count);
+    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &put, .units = units, .count = count);
     clipboard_units_close(&(ClipboardUnitsCtx){.count = 0ULL});
     made->append_length = mmgr_line_finish(&put);
     return EMBED_CALL(view_edit_cell_write, ViewCtx, .view = view, .made = made, .type = CLI_VIEW_TYPE_NONE,
@@ -1295,8 +1294,7 @@ EMBED_INLINE int view_pasted_each(const ViewCtx *args)
         return 0;
     }
     VerbaLinea put = {text, bytes + 1ULL, 0ULL};
-    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &put, .units = units,
-               .count = count);
+    EMBED_CALL(document_units_count.units_utf8, DocumentUnitsCountCfg, .out = &put, .units = units, .count = count);
     clipboard_units_close(&(ClipboardUnitsCtx){.count = 0ULL});
     const unsigned long long length = mmgr_line_finish(&put);
     unsigned long long used = length;
@@ -1486,9 +1484,9 @@ EMBED_INLINE void view_point(const ViewCtx *args)
     const unsigned long long down =
         EMBED_CALL(view_down, ViewCtx, .view_read = args->view, .line = args->view->top, .count = args->input->row);
     const Position place = EMBED_CALL(view_wrapping, ViewCtx, .view_read = args->view)
-                                  ? EMBED_CALL(view_point_wrapped, ViewCtx, .view = args->view, .input = args->input)
-                                  : (Position){down, EMBED_CALL(view_col_at, ViewCtx, .view = args->view,
-                                                                   .line = down, .cell = args->input->column)};
+                               ? EMBED_CALL(view_point_wrapped, ViewCtx, .view = args->view, .input = args->input)
+                               : (Position){down, EMBED_CALL(view_col_at, ViewCtx, .view = args->view, .line = down,
+                                                             .cell = args->input->column)};
     const unsigned long long line = place.line;
     if (args->input->pointer == VIEW_POINTER_UP)
     {
@@ -1519,9 +1517,9 @@ EMBED_INLINE void view_point(const ViewCtx *args)
             EMBED_CALL(view_down, ViewCtx, .view_read = args->view, .line = line, .count = 1ULL);
         args->view->anchor = (Position){line, 0ULL};
         EMBED_CALL(view_move, ViewCtx, .view = args->view,
-                   .place = (below > line) ? (Position){below, 0ULL}
-                                           : (Position){line, EMBED_CALL(view_length, ViewCtx, .view = args->view,
-                                                                            .line = line)},
+                   .place = (below > line)
+                                ? (Position){below, 0ULL}
+                                : (Position){line, EMBED_CALL(view_length, ViewCtx, .view = args->view, .line = line)},
                    .extend = 1, .saved = 0);
         return;
     }
@@ -1817,10 +1815,14 @@ int view_input_taken(const ViewCtx *args)
         const unsigned int drag = args->input->drag;
         const unsigned int type = (drag == VIEW_DRAG_MOVED)   ? CLI_VIEW_TYPE_DRAGGED
                                   : (drag == VIEW_DRAG_BEGUN) ? CLI_VIEW_TYPE_DRAG
-                                                                  : CLI_VIEW_TYPE_NONE;
+                                                              : CLI_VIEW_TYPE_NONE;
         reserved = EMBED_CALL(view_edit, ViewCtx, .view = view, .from = args->input->from, .to = args->input->to,
                               .text = args->input->text, .length = args->input->length, .type = type,
                               .err_msg = args->err_msg);
+        if (reserved && (g_view_replaces_watcher != NULL) && (g_view_replaces_watcher->replaced != NULL))
+        {
+            g_view_replaces_watcher->replaced(view->key, args->input);
+        }
         break;
     }
     case VIEW_CURSOR: {

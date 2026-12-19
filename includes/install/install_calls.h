@@ -9,10 +9,11 @@
 
 typedef struct InstallCfg InstallCfg;
 
-// the programs that an install places, in the order of the options' switches, and the record that the install leaves in
-// its folder. Also the folder of the shims on Windows and of the links elsewhere. Last, the setting that the install
-// writes a default for
+// the programs that an install places, in the order of the options' switches. Then the programs that tab starts from
+// its own folder, which take no name on the PATH. Then the record that the install leaves in its folder. Also the
+// folder of the shims on Windows and of the links elsewhere. Last, the setting that the install writes a default for
 #define INSTALL_PROGRAMS 2u
+#define INSTALL_COMPANIONS 1u
 #define INSTALL_RECORD "install.tsv"
 #define INSTALL_SHIMS "bin"
 #define INSTALL_LINKS ".local/bin"

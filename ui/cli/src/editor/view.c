@@ -35,8 +35,9 @@ int g_view_past_ends = 0;
 int g_view_comments_hidden = 0;
 // whether a line wider than the view takes more than one row
 int g_view_word_wrap = 0;
-// what watches the views, NULL for none
+// what watches the views, NULL for none. Then what watches their replaces, NULL for none
 const ViewWatcher *g_view_watcher;
+const ViewWatcher *g_view_replaces_watcher;
 
 // A view's lists live in movable cells, which the mover sorts down. A read copies a record by value, and a write puts
 // it back. `count` records of `size` bytes copied from `cell` into a temporary cell, NULL where there are none or no
@@ -295,8 +296,8 @@ EMBED_INLINE unsigned int view_character_get(const ViewCtx *args)
     const Json *json = args->json;
     unsigned int node = args->node;
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = node, .length_pointer = &length);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = node, .length_pointer = &length);
     unsigned long long consumed = 0ULL;
     return ((text != NULL) && (length != 0ULL)) ? EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text,
                                                              .size = length, .at = 0ULL, .length = &consumed)
@@ -310,8 +311,8 @@ EMBED_INLINE void view_comment_read(const ViewCtx *args)
     const Json *json = args->json;
     unsigned int node = args->node;
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = node, .length_pointer = &length);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = node, .length_pointer = &length);
     VerbaLinea line = {args->mark, args->capacity, 0ULL};
     mmgr_line_put_n(&line, (text != NULL) ? text : "", (text != NULL) ? length : 0ULL);
     if (mmgr_line_finish(&line) == 0ULL)
@@ -342,11 +343,10 @@ EMBED_INLINE void view_pairs_read(const ViewCtx *args)
     for (unsigned int at = 0u; (at < json->node[args->node].count) && (view->pairs < CLI_VIEW_PAIRS); at += 1u)
     {
         unsigned long long length = 0ULL;
-        const char *const text =
-            EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
-                       .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                          .json_read = json, .array = args->node, .index = at),
-                       .length_pointer = &length);
+        const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                            .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                               .json_read = json, .array = args->node, .index = at),
+                                            .length_pointer = &length);
         unsigned long long consumed = 0ULL;
         const unsigned int open = ((text != NULL) && (length != 0ULL))
                                       ? EMBED_CALL(platform_text_at.character, TextAtCfg, .text = text, .size = length,
@@ -375,8 +375,8 @@ EMBED_INLINE void view_table_read(const ViewCtx *args)
     view->table_quote = 0u;
     const char *const path = view->path;
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN});
-    const unsigned long long name = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                                               .at = length, .set = "/\\");
+    const unsigned long long name =
+        EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = length, .set = "/\\");
     const unsigned long long dot =
         EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path, .at = length, .set = ".");
     if ((dot <= name) || (dot >= length))
@@ -384,10 +384,10 @@ EMBED_INLINE void view_table_read(const ViewCtx *args)
         return;
     }
     char extension[NAME_MAX_LEN];
-    (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .text = path + dot,
-                     .out_capacity = extension, .capacity = sizeof(extension));
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                           .json_read = args->json, .object = args->node, .name = extension);
+    (void)EMBED_CALL(text_out_capacity.lowered_into, TextOutCapacityCfg, .text = path + dot, .out_capacity = extension,
+                     .capacity = sizeof(extension));
+    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                           .object = args->node, .name = extension);
     unsigned long long characters = 0ULL;
     const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
                                         .json_read = args->json, .node = member, .length_pointer = &characters);
@@ -406,8 +406,8 @@ EMBED_INLINE void view_table_read(const ViewCtx *args)
 // the node of the view's plugin's tree that the dotted key `key` reaches, JSON_NONE where it reaches none
 EMBED_INLINE unsigned int view_setting(const Plugin *plugin, const char *key)
 {
-    return EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = plugin->json,
-                      .node = plugin->root, .key = key);
+    return EMBED_CALL(plugins_setting_table.setting, PluginsSettingCfg, .json = plugin->json, .node = plugin->root,
+                      .key = key);
 }
 
 // The pairs, quotes and pattern of the plugin read into the view, from the settings the plugins module keeps for it.
@@ -442,8 +442,8 @@ static void view_plugin_read(const EachPluginCfg *args)
         {
             const unsigned int quote =
                 EMBED_CALL(view_character_get, ViewCtx, .json = json,
-                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                              .json_read = json, .array = quotes, .index = at));
+                           .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = json,
+                                              .array = quotes, .index = at));
             if (quote != 0u)
             {
                 view->quote[view->quotes] = quote;
@@ -459,8 +459,8 @@ static void view_plugin_read(const EachPluginCfg *args)
     }
     VerbaLinea pattern = {view->indent_after, sizeof(view->indent_after), 0ULL};
     unsigned long long length = 0ULL;
-    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
-                                        .json_read = json, .node = after, .length_pointer = &length);
+    const char *const text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
+                                        .node = after, .length_pointer = &length);
     if (text != NULL)
     {
         mmgr_line_put_n(&pattern, text, length);
@@ -479,8 +479,8 @@ static void view_plugin_read(const EachPluginCfg *args)
 EMBED_INLINE void view_language_read(const ViewCtx *args)
 {
     char id[NAME_MAX_LEN];
-    const int named = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
-                                 .path = args->view->path, .id_out = id);
+    const int named = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = args->view->path,
+                                 .id_out = id);
     if (named)
     {
         CliViewPluginNeedle needle = {id, args->view};
@@ -591,6 +591,11 @@ int view_open(const ViewCfg *args)
 void view_watch(const ViewAtCfg *args)
 {
     g_view_watcher = args->watcher;
+}
+
+void view_replaces_watch(const ViewAtCfg *args)
+{
+    g_view_replaces_watcher = args->watcher;
 }
 
 // On the view thread: every answer the pair workers pushed popped and its cell given back (view_pair_answers_taken)
@@ -757,10 +762,9 @@ static const char *cli_view_name_at_run(const ViewAtCfg *args)
     {
         return NULL;
     }
-    return args->path_out +
-           EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path_out,
-                      .at = cellul.len(&(CatenaFinitaCfg){.src = args->path_out, .cap = PATH_MAX_LEN}),
-                      .set = "/\\");
+    return args->path_out + EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = args->path_out,
+                                       .at = cellul.len(&(CatenaFinitaCfg){.src = args->path_out, .cap = PATH_MAX_LEN}),
+                                       .set = "/\\");
 }
 
 // One call of view_name_at as a job of the views: its arguments, and its result as the job ends

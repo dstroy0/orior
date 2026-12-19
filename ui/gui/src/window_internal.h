@@ -5,6 +5,24 @@
 #ifndef GUI_WINDOW_INTERNAL_H
 #define GUI_WINDOW_INTERNAL_H
 #include "../../../includes/arith/arith.h"
+#include "../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../includes/command_line/command_line.h"
+#include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/command_line/reader_menus.h"
+#include "../../../includes/comms/comms.h"
+#include "../../../includes/debug/debug_pane.h"
+#include "../../../includes/editor/document.h"
+#include "../../../includes/install/install.h"
+#include "../../../includes/json_tree/json_tree.h"
+#include "../../../includes/machine/reach.h"
+#include "../../../includes/machine/report.h"
+#include "../../../includes/machine/settings.h"
+#include "../../../includes/machine/state.h"
+#include "../../../includes/messages/messages.h"
+#include "../../../includes/plugins/plugins.h"
+#include "../../../includes/pool/pool.h"
+#include "../../../includes/runner/job_runs.h"
+#include "../../../includes/text/text.h"
 #include "../../../includes/window/controls.h"
 #include "../../../includes/window/top_menu.h"
 #include "../../cli/src/builds/builds.h"
@@ -18,48 +36,30 @@
 #include "../../cli/src/code/references.h"
 #include "../../cli/src/code/review.h"
 #include "../../cli/src/code/review_comments.h"
-#include "../../../includes/callback_cfg/callback_cfg.h"
-#include "../../../includes/command_line/command_line_base.h"
 #include "../../cli/src/command_line/command_job.h"
-#include "../../../includes/command_line/command_line.h"
-#include "../../../includes/pool/pool.h"
-#include "../../../includes/command_line/reader_menus.h"
-#include "../../../includes/comms/comms.h"
 #include "../../cli/src/comms/link.h"
 #include "../../cli/src/comms/macro.h"
 #include "../../cli/src/comms/sessions.h"
 #include "../../cli/src/databases/db_grid.h"
 #include "../../cli/src/databases/db_pane.h"
 #include "../../cli/src/debug/breakpoints.h"
-#include "../../../includes/debug/debug_pane.h"
 #include "../../cli/src/debug/profile_pane.h"
 #include "../../cli/src/deploy/containers_pane.h"
 #include "../../cli/src/editor/bookmarks.h"
-#include "../../../includes/editor/document.h"
 #include "../../cli/src/editor/files.h"
 #include "../../cli/src/editor/history.h"
 #include "../../cli/src/editor/marks.h"
 #include "../../cli/src/editor/view_edits.h"
 #include "../../cli/src/editor/view_tidy.h"
-#include "../../../includes/install/install.h"
 #include "../../cli/src/machine/overseer.h"
-#include "../../../includes/machine/reach.h"
-#include "../../../includes/machine/report.h"
-#include "../../../includes/machine/settings.h"
 #include "../../cli/src/machine/settings_sync.h"
-#include "../../../includes/machine/state.h"
 #include "../../cli/src/machine/trust.h"
-#include "../../../includes/messages/messages.h"
-#include "../../../includes/plugins/plugins.h"
 #include "../../cli/src/plugins/templates.h"
 #include "../../cli/src/preview/preview.h"
 #include "../../cli/src/remote/remote_views.h"
-#include "../../../includes/runner/job_runs.h"
 #include "../../cli/src/runs/qry.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "../../cli/src/tests/testing.h"
-#include "../../../includes/json_tree/json_tree.h"
-#include "../../../includes/text/text.h"
 #include "../../cli/src/toolchains/format.h"
 #include "change_peek.h"
 #include "changes.h"
@@ -385,14 +385,12 @@ int window_notebook_put(const GuiWindowCtx *args);
 int window_tab_changed(const GuiWindowCtx *args);
 void window_notebook_closed(const GuiWindowCtx *args);
 void window_notebook_follow(const GuiWindowCtx *args);
-// The skeleton editor of a tab (window_skeleton.c). First the tab under `key` open as a skeleton where `on` is 1, and
-// back to its text where it is 0: 1, or 0 with a notice. Then the editor of the tab under `key` closed as its tab
-// closes. Then the editor's step and the view that follows the tab on display. Last, the time of the next frame of the
-// play of the skeleton editor on show, 0 where none plays
+// The tabs open in r2d (window_skeleton.c). First the tab under `key` open in r2d where `on` is 1, and back to its text
+// where it is 0: 1, or 0 with a notice. Then the r2d of the tab under `key` ended as its tab closes. Last, each link
+// followed: the edits of r2d applied, and the text sent to r2d where it changed
 int window_skeleton_set(const GuiWindowCtx *args);
 void window_skeleton_closed(const GuiWindowCtx *args);
 void window_skeleton_follow(const GuiWindowCtx *args);
-unsigned long long window_skeleton_due_ms(void);
 int window_print_run(const GuiWindowCtx *args);
 // Export as PDF for the displayed TeX file, its PDF beside it (window_runs.c). 1 where `name` is the command
 int window_export_run(const GuiWindowCtx *args);

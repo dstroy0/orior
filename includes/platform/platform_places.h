@@ -106,6 +106,7 @@
     owner_(g_watch_folders_owner, "cli_watch_folders")               \
     owner_(g_xml_owner, "cli_xml")                                   \
     owner_(g_game_owner, "game")                                         \
+    owner_(g_r2d_owner, "r2d")                                       \
     owner_(g_base_owner, "gui_base")                                 \
     owner_(g_owner, "gui")                                           \
     owner_(g_framebuffer_owner, "frame_buffer_framebuffer")                   \

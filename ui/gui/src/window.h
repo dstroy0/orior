@@ -6,7 +6,6 @@
 // the module it is for (window.c and the window_*.c files)
 #ifndef GUI_WINDOW_H
 #define GUI_WINDOW_H
-#include "../../../includes/window/window_calls.h"
 #include "../../../includes/window/base.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/busy.h"
@@ -17,6 +16,7 @@
 #include "../../../includes/window/pointer.h"
 #include "../../../includes/window/side_menu.h"
 #include "../../../includes/window/tip.h"
+#include "../../../includes/window/window_calls.h"
 #include "../../../includes/window/wordmark.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "editor.h"
@@ -533,7 +533,7 @@ void gui_window_tick(const GuiWindowCfg *args);
 unsigned long long gui_window_timeout_ms(const GuiWindowInputCfg *args);
 // The deadlines the window waits on, each one's name for the telemetry, and the place of the one that set the last
 // wait. It is GUI_WINDOW_WAKES where none did
-#define GUI_WINDOW_WAKES 28u
+#define GUI_WINDOW_WAKES 27u
 extern const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES];
 unsigned int gui_window_timeout_source(void);
 // The frame laid out for the claim's movement at `time_ms`. While a slide runs, it takes the stage of that moment, and

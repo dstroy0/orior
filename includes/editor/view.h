@@ -329,12 +329,16 @@ typedef struct
 } ViewDrawn;
 
 // What watches the views. It gets each frame a view lays out, and each view opened under `key` on the file at `path`
-// from the tree's top, empty for none. It also gets each view about to close, while it still is open
+// from the tree's top, empty for none. It also gets each view about to close, while it still is open.
+//
+// The watcher of the replaces gets each VIEW_REPLACE that the view under `key` writes, after the write. The call comes
+// on the thread that holds the claim of the views, and it must not call the views
 typedef struct ViewWatcher
 {
     void (*drawn)(const ViewDrawn *drawn);
     void (*opened)(const char *key, const char *path);
     void (*closing)(const char *key);
+    void (*replaced)(const char *key, const ViewInput *input);
 } ViewWatcher;
 
 // The groups of the tabs. A tab's group is a name of VIEW_GROUP bytes at most with its end, empty for none
@@ -355,6 +359,9 @@ void editor_view_move(const ViewAtCfg *args);
 
 // the views watched by `watcher` from here on, NULL for none
 void view_watch(const ViewAtCfg *args);
+// the replaces of the views watched by `watcher` from here on, NULL for none. It is a second watcher beside the one of
+// view_watch, and only its `replaced` call comes
+void view_replaces_watch(const ViewAtCfg *args);
 // The views open in the order they opened, which are the files open as the window's tabs. A view opened with no path
 // is a pane's own and in no tab. First, how many there are. Then the key of the one at `at` into `key_out`, sized for
 // NAME_MAX_LEN. Its file's path from the tree's top goes into `path_out`, sized for PATH_MAX_LEN. Each returns
@@ -414,12 +421,11 @@ void view_fill_set(const ViewAtCfg *args);
 // one on display first. It goes into orior's folder under a key of the tree `root`'s own. The views it names open
 // again from `entries`
 #define VIEW_FILE_WAITS (-2)
-int view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns,
-                       const Position *place, VerbaLinea *err_msg);
+int view_file_open(const char *root, const char *path, unsigned int rows, unsigned int columns, const Position *place,
+                   VerbaLinea *err_msg);
 void view_file_close(const ViewAtCfg *args);
 void view_session_save(const ViewAtCfg *args);
-void view_session_restore(const char *root, const StateEntries *entries, unsigned int rows,
-                              unsigned int columns);
+void view_session_restore(const char *root, const StateEntries *entries, unsigned int rows, unsigned int columns);
 // `input` taken by the view under `key`: 1, or 0 with why given where no view is open under the key or an edit fails
 int editor_view_input(const ViewInputCfg *args);
 // the line at the top of the view under `key`, 0 where no view is open under it

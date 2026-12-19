@@ -1,0 +1,207 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// main.c: the entry of r2d. Its one word is the path of a .skeleton from the top of the tree. Its settings name the
+// top of the tree and the link to tab. It opens a view of the file and the skeleton editor on that view.
+//
+// It takes the block, the glyphs and the raster at the size of the largest monitor. Then it opens the window at three
+// quarters of that monitor, joins the link, and runs the window until it closes. As the window closes, it lets the link
+// go and gives each part back. The shape copies the game compositor (includes/reddo/reddo2d/game_compositor/main.c)
+#include "../gui/src/faces.h"
+#include "../gui/src/pages.h"
+#include "r2d.h"
+
+R2d g_r2d;
+
+void r2d_said(const R2dCfg *args)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = ERR_MSG_MAX_LEN);
+    EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = args->text, .length = length);
+}
+
+// The refusal `why` said after the path of the file, with the end of a line. The answer is 1, the exit of a refusal
+static int r2d_refused(const R2d *r2d, const char *why)
+{
+    char text[PATH_MAX_LEN + ERR_MSG_MAX_LEN];
+    VerbaLinea said = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&said, "r2d: ");
+    mmgr_line_put(&said, (r2d->relative != NULL) ? r2d->relative : "");
+    mmgr_line_put(&said, ": ");
+    mmgr_line_put(&said, why);
+    mmgr_line_ch(&said, '\n');
+    (void)mmgr_line_finish(&said);
+    EMBED_CALL(r2d_said, R2dCfg, .text = text);
+    return 1;
+}
+
+// The setting `name` read into `value`, sized for `capacity`. 1, or 0 where the setting is not there or is empty
+static int r2d_setting_read(const char *name, char *value, size_t capacity)
+{
+    return EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = name, .value_out = value,
+                      .capacity = capacity) &&
+           (value[0] != '\0');
+}
+
+// The word and the settings of r2d read into `r2d`: the path of the file, the top of the tree, and the link. The
+// whole path of the file goes into the state too. 1, or 0 where one of them does not read
+static int r2d_words_read(R2d *r2d, int word_count, char **words)
+{
+    char number[32];
+    r2d->relative = (word_count == 2) ? words[1] : NULL;
+    const int read = (r2d->relative != NULL) && r2d_setting_read(R2D_SETTING_ROOT, r2d->root, sizeof(r2d->root)) &&
+                     r2d_setting_read(R2D_SETTING_ADDRESS, r2d->address, sizeof(r2d->address)) &&
+                     r2d_setting_read(R2D_SETTING_KEY, r2d->key, sizeof(r2d->key)) &&
+                     r2d_setting_read(R2D_SETTING_LINK, number, sizeof(number));
+    if (!read)
+    {
+        return 0;
+    }
+    unsigned long long end = 0ULL;
+    const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = number, .cap = sizeof(number));
+    const unsigned long long link =
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = number, .at = 0ULL, .size = size, .end = &end);
+    if ((end != size) || (link >= R2D_LINKS))
+    {
+        return 0;
+    }
+    // the number of the link is below R2D_LINKS, as tested
+    r2d->link = (unsigned int)link;
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = r2d->relative, .joined = r2d->path);
+    return EMBED_CALL(r2d_channel_named, R2dChannelCfg, .channel_out = r2d->channel_edits, .link = r2d->link,
+                      .tail = R2D_CHANNEL_EDITS) &&
+           EMBED_CALL(r2d_channel_named, R2dChannelCfg, .channel_out = r2d->channel_text, .link = r2d->link,
+                      .tail = R2D_CHANNEL_TEXT);
+}
+
+// The view of the file opened, its key read, and the skeleton editor opened on it. 1, or 0 with the reason said
+static int r2d_view_opened(R2d *r2d)
+{
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    r2d->view_place = view_file_open(r2d->root, r2d->relative, 40u, 120u, NULL, &why);
+    // the place of a view is not negative where the open took the file
+    if ((r2d->view_place < 0) ||
+        !editor_view_key(&(ViewAtCfg){.at = (unsigned int)r2d->view_place, .key_out = r2d->view_key}))
+    {
+        (void)mmgr_line_finish(&why);
+        r2d->view_place = -1;
+        return r2d_refused(r2d, (reason[0] != '\0') ? reason : "the view does not open") == 0;
+    }
+    if (!EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = r2d->view_key))
+    {
+        return r2d_refused(r2d, "the skeleton editor does not open") == 0;
+    }
+    return 1;
+}
+
+// The parts of the window taken at the size of the largest monitor: the block, the glyphs, the icons, the colors and
+// the raster. 1, or 0 with the reason said
+static int r2d_parts_taken(R2d *r2d)
+{
+    EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &r2d->monitor_width, .height = &r2d->monitor_height);
+    if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = r2d->monitor_width,
+                    .height = r2d->monitor_height))
+    {
+        return r2d_refused(r2d, "the block of the monitor is not there") == 0;
+    }
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &r2d->glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        return r2d_refused(r2d, reason) == 0;
+    }
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
+    r2d->palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    if (!EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &r2d->raster, .width = r2d->monitor_width,
+                    .height = r2d->monitor_height))
+    {
+        return r2d_refused(r2d, "the raster of the monitor is not there") == 0;
+    }
+    return 1;
+}
+
+// The window opened at three quarters of the largest monitor, at its middle, titled with the name of the file. The
+// skeleton view opens in its frame. 1, or 0 with the reason said
+static int r2d_window_opened(R2d *r2d)
+{
+    const unsigned int width = (r2d->monitor_width * 3u) / 4u;
+    const unsigned int height = (r2d->monitor_height * 3u) / 4u;
+    // a window at three quarters of a monitor has sides far below the range of an int
+    const WindowPosition place = {(int)((r2d->monitor_width - width) / 2u), (int)((r2d->monitor_height - height) / 2u),
+                                  width, height, 0};
+    const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->path, .cap = PATH_MAX_LEN);
+    const unsigned long long name = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = r2d->path,
+                                               .at = size, .size = size, .set = "/\\");
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    r2d->system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place,
+                             .title = r2d->path + name, .events = &g_r2d_events, .context = r2d, .err_msg = &why);
+    if (r2d->system == NULL)
+    {
+        (void)mmgr_line_finish(&why);
+        return r2d_refused(r2d, reason) == 0;
+    }
+    EMBED_CALL(system_table.act, SystemCfg, .system = r2d->system, .act = ACT_DECORATED);
+    EMBED_CALL(window_work.init, WorkCfg, .work = &r2d->work);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &r2d->work, .table = &gui_skeletonview_table, .frame = &r2d->frame);
+    return 1;
+}
+
+// The window run until it closes, with the pacer beside it. The pacer stops after the window
+static void r2d_run(R2d *r2d)
+{
+    const int paced = platform_worker_started(&r2d->pacer, r2d_paced, r2d);
+    EMBED_CALL(system_table.run, SystemCfg, .system = r2d->system);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->playing, .value = 2u);
+    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->playing});
+    if (paced)
+    {
+        platform_worker_joined(&r2d->pacer);
+    }
+}
+
+// Each part given back that the start took, in the opposite order
+static void r2d_given(R2d *r2d)
+{
+    if (r2d->system != NULL)
+    {
+        if (r2d->work.open != NULL)
+        {
+            EMBED_CALL(window_work.close, WorkCfg, .work = &r2d->work, .frame = &r2d->frame);
+        }
+        EMBED_CALL(system_table.free, SystemCfg, .system = r2d->system);
+    }
+    if (r2d->view_place >= 0)
+    {
+        EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = r2d->view_key);
+        // the place of the view is not negative, as tested
+        view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
+    }
+    r2d->raster.pixels = NULL;
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &r2d->glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
+}
+
+int program_main(int word_count, char **words)
+{
+    R2d *const r2d = &g_r2d;
+    r2d->view_place = -1;
+    if (!r2d_words_read(r2d, word_count, words))
+    {
+        EMBED_CALL(r2d_said, R2dCfg, .text = "r2d <skeleton>, started by tab with the settings of its link\n");
+        return 2;
+    }
+    (void)pool_made(POOL_BYTES);
+    int exit = 1;
+    if (r2d_view_opened(r2d) && r2d_parts_taken(r2d) && r2d_window_opened(r2d))
+    {
+        if (EMBED_CALL(r2d_link_joined, R2dCfg, .r2d = r2d))
+        {
+            r2d_run(r2d);
+            EMBED_CALL(r2d_link_left, R2dCfg, .r2d = r2d);
+            exit = 0;
+        }
+    }
+    r2d_given(r2d);
+    return exit;
+}

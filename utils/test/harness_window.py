@@ -142,9 +142,10 @@ def windows_ended():
     return len(running)
 
 
-def window_placed(process_id, display):
+def window_placed(process_id, display, titled=True):
     """The process's window waited for and moved onto the display's working area. It stays above every other window
-    there, the telemetry's windows too. True once it is there."""
+    there, the telemetry's windows too. The window of a started tab has its own title; with `titled` 0 the place
+    takes any title, as r2d's title is the name of its file. True once it is there."""
     win = screen()
     display = display or display_numbered(1)
     areas = win.displays()
@@ -156,7 +157,7 @@ def window_placed(process_id, display):
     for _ in range(PLACE_TRIES):
         time.sleep(PLACE_POLL_S)
         handle, title = win.main_window(process_id)
-        if not handle or title not in titles_wanted:
+        if not handle or (titled and title not in titles_wanted):
             continue
         rect = win.window_rect(handle)
         centre_x = (rect[0] + rect[2]) // 2
@@ -205,7 +206,7 @@ def cmd_start(a):
         process_id = a.id
     else:
         process_id = window_started().pid
-    placed = window_placed(process_id, a.display)
+    placed = window_placed(process_id, a.display, titled=not a.id)
     if placed and a.telemetry:
         telemetry_on()
     return 0 if placed else 1
@@ -380,7 +381,8 @@ def cmd_click(a):
     if not found:
         return 1
     process_id, handle, _ = found
-    moved =[(a.to[0], a.to[1])] if a.to else []
+    via = [(a.via[at], a.via[at + 1]) for at in range(0, len(a.via or []) - 1, 2)]
+    moved = via + ([(a.to[0], a.to[1])] if a.to else [])
     for _ in range(a.count):
         win.pointer_sent(handle, a.x, a.y, True, True, moved, a.button, a.hold)
     print("window %d pressed the %s button %d times at %d,%d%s" % (process_id, a.button, a.count, a.x, a.y,
@@ -1674,7 +1676,7 @@ def register(sub):
 
     p = window.add_parser("start", help="one window alone, placed on the display; or the process --id placed")
     p.add_argument("--display", default=DISPLAY, help="the display's device name")
-    p.add_argument("--id", type=int, default=0, help="place this process's window instead of starting one")
+    p.add_argument("--id", type=int, default=0, help="place this process's window, of any title, instead of starting one, and put it on top")
     p.add_argument("--telemetry", action="store_true", help="the window's telemetry lines written to build/harness/window_errors.txt from the start")
     p.set_defaults(fn=cmd_start)
 
@@ -1734,6 +1736,7 @@ def register(sub):
     p.add_argument("x", type=int)
     p.add_argument("y", type=int)
     p.add_argument("--to", type=int, nargs=2, metavar=("X", "Y"), help="where the press is dragged to before the release")
+    p.add_argument("--via", type=int, nargs="+", metavar="XY", help="the places x y the drag goes through before --to, in order")
     p.add_argument("--count", type=int, default=1, help="how many presses in a row, two for a word, three for a line")
     p.add_argument("--button", choices=("left", "right", "middle"), default="left", help="the button pressed")
     p.add_argument("--hold", nargs="+", default=(), choices=("Shift", "Mod", "Ctrl", "Alt"), help="the modifiers held down through the click, as Shift for a click that extends a selection")

@@ -4,14 +4,15 @@
 // and accepted, and the programs and the license texts copied. Also imp and tab put on the PATH where neither name is
 // in use, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform
 // file, windows_install.c and posix_install.c
+#include "../machine/state.h"
 #include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "../toolchains/toolchains_internal.h"
 #include "install_internal.h"
-#include "../machine/state.h"
 
 const char *const g_install_names[INSTALL_PROGRAMS] = {"imp", "tab"};
+const char *const g_install_companions[INSTALL_COMPANIONS] = {"r2d"};
 
 // the max bytes of a license text displayed, of the record read, and of a text the install builds to say
 #define INSTALL_LICENSE_BYTES (1u << 18u)
@@ -160,10 +161,10 @@ int install_options(const InstallCfg *args)
         else if ((given[0] == '-') || (options->folder[0] != '\0'))
         {
             command_line_message_put(&(MessageCfg){.id = "install.not-install-option-folder",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"given"},
-                                             .values = (const char *const[]){given},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"given"},
+                                                   .values = (const char *const[]){given},
+                                                   .count = 1u});
             return 0;
         }
         else
@@ -280,10 +281,10 @@ EMBED_INLINE int install_copied(InstallCtx *args)
     if (!same && !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->into))
     {
         command_line_message_put(&(MessageCfg){.id = "install.could-not-made",
-                                         .out = args->cfg->err_msg,
-                                         .names = (const char *const[]){"into"},
-                                         .values = (const char *const[]){args->into},
-                                         .count = 1u});
+                                               .out = args->cfg->err_msg,
+                                               .names = (const char *const[]){"into"},
+                                               .values = (const char *const[]){args->into},
+                                               .count = 1u});
         return 0;
     }
     for (unsigned int at = 0u; at < INSTALL_PROGRAMS; at += 1u)
@@ -303,10 +304,10 @@ EMBED_INLINE int install_copied(InstallCtx *args)
             if (at == 0u)
             {
                 command_line_message_put(&(MessageCfg){.id = "install.not-install-runs-folder",
-                                                 .out = args->cfg->err_msg,
-                                                 .names = (const char *const[]){"from"},
-                                                 .values = (const char *const[]){from},
-                                                 .count = 1u});
+                                                       .out = args->cfg->err_msg,
+                                                       .names = (const char *const[]){"from"},
+                                                       .values = (const char *const[]){from},
+                                                       .count = 1u});
                 return 0;
             }
             EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.window-program-absent");
@@ -315,26 +316,57 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         if (!same && !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to))
         {
             command_line_message_put(&(MessageCfg){.id = "deploy-send.cannot-write",
-                                             .out = args->cfg->err_msg,
-                                             .names = (const char *const[]){"to"},
-                                             .values = (const char *const[]){to},
-                                             .count = 1u});
+                                                   .out = args->cfg->err_msg,
+                                                   .names = (const char *const[]){"to"},
+                                                   .values = (const char *const[]){to},
+                                                   .count = 1u});
             return 0;
         }
         // the copy carries the bytes alone: the system makes the program runnable by its owner
         if (!same && !EMBED_CALL(install_system.runnable, InstallCtx, .path = to))
         {
             command_line_message_put(&(MessageCfg){.id = "install.could-not-made-run",
-                                             .out = args->cfg->err_msg,
-                                             .names = (const char *const[]){"to"},
-                                             .values = (const char *const[]){to},
-                                             .count = 1u});
+                                                   .out = args->cfg->err_msg,
+                                                   .names = (const char *const[]){"to"},
+                                                   .values = (const char *const[]){to},
+                                                   .count = 1u});
             return 0;
         }
     }
     if (same)
     {
         return 1;
+    }
+    // Each program that tab starts goes beside tab and becomes runnable. The install skips an absent one, and tab says
+    // so when it cannot start it
+    for (unsigned int at = 0u; at < INSTALL_COMPANIONS; at += 1u)
+    {
+        char file[64];
+        char from[PATH_MAX_LEN];
+        char to[PATH_MAX_LEN];
+        VerbaLinea file_line = {file, sizeof(file), 0ULL};
+        VerbaLinea from_line = {from, sizeof(from), 0ULL};
+        VerbaLinea to_line = {to, sizeof(to), 0ULL};
+        mmgr_line_put(&file_line, g_install_companions[at]);
+        mmgr_line_put(&file_line, g_system_facts.program_end);
+        (void)mmgr_line_finish(&file_line);
+        EMBED_CALL(install_joined, InstallCtx, .line = &from_line, .folder = args->folder, .name = file);
+        EMBED_CALL(install_joined, InstallCtx, .line = &to_line, .folder = args->into, .name = file);
+        if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = from))
+        {
+            continue;
+        }
+        const int copied = EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to);
+        if (!copied || !EMBED_CALL(install_system.runnable, InstallCtx, .path = to))
+        {
+            command_line_message_put(
+                &(MessageCfg){.id = copied ? "install.could-not-made-run" : "deploy-send.cannot-write",
+                              .out = args->cfg->err_msg,
+                              .names = (const char *const[]){"to"},
+                              .values = (const char *const[]){to},
+                              .count = 1u});
+            return 0;
+        }
     }
     char from[PATH_MAX_LEN];
     char to[PATH_MAX_LEN];
@@ -397,15 +429,14 @@ EMBED_INLINE int install_placed(InstallCtx *args)
         int on_path = 0;
         for (unsigned int at = 0u; !on_path && (at < count); at += 1u)
         {
-            on_path =
-                EMBED_CALL(install_same_folder, InstallCtx, .folder = g_toolchains_path[at], .other = answers);
+            on_path = EMBED_CALL(install_same_folder, InstallCtx, .folder = g_toolchains_path[at], .other = answers);
         }
         if (!on_path)
         {
             char folder[PATH_MAX_LEN];
             memor.cpy(&(MemoriaCfg){.dst = folder, .src = answers, .bytes = sizeof(folder)});
-            whole = EMBED_CALL(toolchains_err_msg_folder.path_folder_add, ToolchainsErrMsgFolderCfg,
-                               .folder = folder, .err_msg = args->cfg->err_msg);
+            whole = EMBED_CALL(toolchains_err_msg_folder.path_folder_add, ToolchainsErrMsgFolderCfg, .folder = folder,
+                               .err_msg = args->cfg->err_msg);
             if (whole)
             {
                 EMBED_CALL(install_recorded, InstallCtx, .record = args->record, .text = "path", .other = answers);
@@ -432,18 +463,18 @@ EMBED_INLINE int install_defaults(const InstallCtx *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = home))
     {
         command_line_message_put(&(MessageCfg){.id = "install.could-not-made-2",
-                                         .out = args->cfg->err_msg,
-                                         .names = (const char *const[]){"home"},
-                                         .values = (const char *const[]){home},
-                                         .count = 1u});
+                                               .out = args->cfg->err_msg,
+                                               .names = (const char *const[]){"home"},
+                                               .values = (const char *const[]){home},
+                                               .count = 1u});
         return 0;
     }
     if (args->cfg->options->checks_host[0] != '\0')
     {
         if (!state_value_save(&(StateValueCfg){.folder = home,
-                                                      .key = INSTALL_CHECKS_HOST_KEY,
-                                                      .value = args->cfg->options->checks_host,
-                                                      .err_msg = args->cfg->err_msg}))
+                                               .key = INSTALL_CHECKS_HOST_KEY,
+                                               .value = args->cfg->options->checks_host,
+                                               .err_msg = args->cfg->err_msg}))
         {
             return 0;
         }
@@ -511,10 +542,10 @@ int install_install_run(const InstallCfg *args)
                     .size = size))
     {
         command_line_message_put(&(MessageCfg){.id = "deploy-tar.cannot-write",
-                                         .out = args->err_msg,
-                                         .names = (const char *const[]){"path"},
-                                         .values = (const char *const[]){path},
-                                         .count = 1u});
+                                               .out = args->err_msg,
+                                               .names = (const char *const[]){"path"},
+                                               .values = (const char *const[]){path},
+                                               .count = 1u});
         return 0;
     }
     EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.done");
@@ -566,12 +597,12 @@ int uninstall_run(const InstallCfg *args)
     for (unsigned long long at = 0ULL; at <= size;)
     {
         // the line from `at` to its newline, or to the record's end, and its type before its tab
-        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = s_record, .at = at, .size = size, .set = "\n");
+        const unsigned long long end = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = s_record,
+                                                  .at = at, .size = size, .set = "\n");
         s_record[end] = '\0';
         const char *const from = s_record + at;
-        const unsigned long long tab = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg,
-                                                  .text = s_record, .at = at, .size = end, .set = "\t");
+        const unsigned long long tab = EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = s_record,
+                                                  .at = at, .size = end, .set = "\t");
         at = end + 1ULL;
         if (tab < end)
         {
@@ -619,10 +650,10 @@ int uninstall_run(const InstallCfg *args)
     char question[PATH_MAX_LEN + 64u];
     VerbaLinea question_line = {question, sizeof(question), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "install.ask-remove-folder",
-                                     .out = &question_line,
-                                     .names = (const char *const[]){"folder"},
-                                     .values = (const char *const[]){into},
-                                     .count = 1u});
+                                           .out = &question_line,
+                                           .names = (const char *const[]){"folder"},
+                                           .values = (const char *const[]){into},
+                                           .count = 1u});
     (void)mmgr_line_finish(&question_line);
     if (args->options->yes || args->asked(args->context, question))
     {
@@ -638,10 +669,10 @@ int uninstall_run(const InstallCfg *args)
             if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = into))
             {
                 command_line_message_put(&(MessageCfg){.id = "install.cannot-remove-all",
-                                                 .out = args->err_msg,
-                                                 .names = (const char *const[]){"into"},
-                                                 .values = (const char *const[]){into},
-                                                 .count = 1u});
+                                                       .out = args->err_msg,
+                                                       .names = (const char *const[]){"into"},
+                                                       .values = (const char *const[]){into},
+                                                       .count = 1u});
                 return 0;
             }
             EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.removed",
@@ -659,20 +690,20 @@ int uninstall_run(const InstallCfg *args)
     }
     VerbaLinea files_line = {question, sizeof(question), 0ULL};
     command_line_message_put(&(MessageCfg){.id = "install.remove-folder-question",
-                                     .out = &files_line,
-                                     .names = (const char *const[]){"folder"},
-                                     .values = (const char *const[]){files},
-                                     .count = 1u});
+                                           .out = &files_line,
+                                           .names = (const char *const[]){"folder"},
+                                           .values = (const char *const[]){files},
+                                           .count = 1u});
     (void)mmgr_line_finish(&files_line);
     if (args->options->yes || args->asked(args->context, question))
     {
         if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = files))
         {
             command_line_message_put(&(MessageCfg){.id = "install.cannot-remove-all-2",
-                                             .out = args->err_msg,
-                                             .names = (const char *const[]){"files"},
-                                             .values = (const char *const[]){files},
-                                             .count = 1u});
+                                                   .out = args->err_msg,
+                                                   .names = (const char *const[]){"files"},
+                                                   .values = (const char *const[]){files},
+                                                   .count = 1u});
             return 0;
         }
         EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.removed",

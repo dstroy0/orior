@@ -7,9 +7,9 @@
 // The window's own state is what moves on the screen, and the side_menu's displayed tool. Also whether the editor
 // takes the keys, and the settings that it draws with. Last, the rows' scroll offsets, and the marks that the
 // pointer leaves on them
+#include "../../../includes/messages/messages.h"
 #include "../../../includes/window/lights.h"
 #include "../../cli/src/editor/definitions.h"
-#include "../../../includes/messages/messages.h"
 #include "../../cli/src/servers/sheets.h"
 #include "definitions.h"
 #include "window_internal.h"
@@ -46,12 +46,10 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
         return 0;
     }
     // the themes' cell lasts until the window ends; with none the window refuses the theme commands
-    (void)EMBED_CALL(gui_themes_owner.init, GuiThemesOwnerCfg, .themes = &args->window->themes,
-                     .owner = g_view_owner);
+    (void)EMBED_CALL(gui_themes_owner.init, GuiThemesOwnerCfg, .themes = &args->window->themes, .owner = g_view_owner);
     // the reader's plugins folder kept open as one of the program's own files until the window ends
     plugins_watch_start();
-    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &args->window->palette_own,
-               .scheme = SCHEME_DARK);
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &args->window->palette_own, .scheme = SCHEME_DARK);
     args->window->palette = &args->window->palette_own.colors;
     EMBED_CALL(gui_preferences_size.init, GuiPreferencesSizeCfg, .preferences = &args->window->preferences);
     args->window->preference_values.zoom_step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
@@ -425,8 +423,8 @@ EMBED_INLINE unsigned int window_columns(const GuiWindowCtx *args)
 {
     const unsigned int size = (unsigned int)EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg,
                                                        .pixels = GUI_CODE_SIZE, .scale = args->window->frame.scale);
-    const float cell = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                  .glyphs = &args->window->glyphs, .size = size);
+    const float cell =
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = &args->window->glyphs, .size = size);
     const int gutter =
         EMBED_CALL(gui_editor_position_cell.gutter, GuiEditorPositionCellCfg, .editor_read = &args->window->editor,
                    .cell = cell, .scale = args->window->frame.scale);
@@ -584,8 +582,8 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
     int sized = 0;
     // the floated terminal's screens are in its own window's frame
     const WindowFrame *const frame = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window)
-                                      ? &window->floated_frame
-                                      : &window->frame;
+                                         ? &window->floated_frame
+                                         : &window->frame;
     for (unsigned int view = 0u; view < 2u; view += 1u)
     {
         unsigned int columns = 0u;
@@ -634,8 +632,8 @@ void window_pane_read_event(const GuiWindowCtx *args)
         {
             continue;
         }
-        EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = tables[at], .event = args->event,
-                   .root = command_line_root(), .key = key, .path = path);
+        EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = tables[at], .event = args->event, .root = command_line_root(),
+                   .key = key, .path = path);
     }
     // the view displayed or saved: its changes against the last commit, which the gutter marks, and its crumbs at the
     // cursor
@@ -669,8 +667,8 @@ void window_scroll_units(const GuiWindowCtx *args)
                                                        .pixels = GUI_CODE_SIZE, .scale = window->frame.scale);
     *args->line_out =
         EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = GUI_CODE_LINE, .scale = window->frame.scale);
-    *args->cell_out = EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg,
-                                 .glyphs = (Glyphs *)&window->glyphs, .size = size);
+    *args->cell_out =
+        EMBED_CALL(glyphs_face_character.cell, GlyphsFaceLetterCfg, .glyphs = (Glyphs *)&window->glyphs, .size = size);
 }
 
 // The scroll put where the frame the view passed on is, where the view moved on its own. A key, find or the map moved
@@ -713,8 +711,7 @@ void window_token_each(const PluginColorCfg *args)
                    .length = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = GUI_PREFERENCES_TEXT}),
                    .current = own->colors.editor_text, .color_pointer = &color))
     {
-        EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = own, .name = args->name,
-                   .color = color);
+        EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = own, .name = args->name, .color = color);
     }
 }
 
@@ -766,10 +763,9 @@ void window_beside_take(const GuiWindowCtx *args)
     displayed_key[0] = '\0';
     if (shown != NULL)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = displayed_key,
-                          .src = shown,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = shown, .cap = NAME_MAX_LEN - 1u}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = displayed_key,
+                                .src = shown,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = shown, .cap = NAME_MAX_LEN - 1u}) + 1u});
     }
     const char *const key =
         (window->frame.split.width > 0) ? EMBED_CALL(window_beside_key, GuiWindowCtx, .window = window) : NULL;
@@ -842,8 +838,7 @@ void window_split_follow(const GuiWindowCtx *args)
                        (beside == window->split_displayed_seen);
     window->split_displayed_seen = displayed;
     window->split_beside_seen = beside;
-    const int open =
-        (window->frame.split_mode != FRAME_SPLIT_OFF) ? window->frame.split_mode : FRAME_SPLIT_RIGHT;
+    const int open = (window->frame.split_mode != FRAME_SPLIT_OFF) ? window->frame.split_mode : FRAME_SPLIT_RIGHT;
     const int mode = (beside >= 0) ? open : FRAME_SPLIT_OFF;
     const int second = (beside >= 0) && (traded ? !window->frame.split_second : window->frame.split_second);
     if ((mode != window->frame.split_mode) || (second != window->frame.split_second))
@@ -876,8 +871,8 @@ void window_split_move(const GuiWindowCtx *args)
         EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
         return;
     }
-    EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame,
-               .displayed = window->frame.split_mode, .second = !window->frame.split_second);
+    EMBED_CALL(frame_displayed.split, FrameDisplayedCfg, .frame = &window->frame, .displayed = window->frame.split_mode,
+               .second = !window->frame.split_second);
     EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
     EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 0, .on = 0);
 }
@@ -914,8 +909,7 @@ void window_view_take(const GuiWindowCtx *args)
         const ViewInput sized = {.type = VIEW_SIZE, .rows = window->rows, .columns = window->columns};
         if (key != NULL)
         {
-            (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized,
-                             .err_msg = &err_msg);
+            (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &sized, .err_msg = &err_msg);
         }
     }
     if (key != NULL)
@@ -939,8 +933,8 @@ void window_view_take(const GuiWindowCtx *args)
                               .src = key,
                               .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
         }
-        window->editor.names_count = (key != NULL) ? EMBED_CALL(document_names.count, DocumentNamesCfg,
-                                                                .key = key, .serial = &window->editor.names_serial)
+        window->editor.names_count = (key != NULL) ? EMBED_CALL(document_names.count, DocumentNamesCfg, .key = key,
+                                                                .serial = &window->editor.names_serial)
                                                    : 0u;
     }
     if (args->edited || recolored || !window->minimap.lines || (key == NULL))
@@ -959,10 +953,9 @@ void window_view_take(const GuiWindowCtx *args)
     window->colors_key[0] = '\0';
     if (key != NULL)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = window->colors_key,
-                          .src = key,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = window->colors_key,
+                                .src = key,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = NAME_MAX_LEN - 1u}) + 1u});
     }
     window->recolored = recolored;
     // the map's lines follow the view: a frame that moved the map's first row takes the lines it now is for
@@ -1019,7 +1012,7 @@ EMBED_INLINE void window_scroll_damage(const GuiWindowCtx *args)
     WindowWindow *const window = args->window;
     const WindowFrame *const frame = &window->frame;
     const Rect area = {frame->editor.x, frame->editor.y, frame->editor.width + frame->editor_bar.width,
-                          frame->editor.height + frame->editor_bar_across.height};
+                       frame->editor.height + frame->editor_bar_across.height};
     EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = area);
     EMBED_CALL(window_damage_add, GuiWindowCtx, .window = window, .caret = frame->map);
 }
@@ -1180,8 +1173,7 @@ EMBED_INLINE void window_scroll_step(const GuiWindowCtx *args)
         if (left != window->scroll_left_sent)
         {
             const ViewInput slid = {.type = VIEW_SLIDE, .column = left};
-            (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &slid,
-                             .err_msg = &err_msg);
+            (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &slid, .err_msg = &err_msg);
         }
         const unsigned long long top_after = editor_view_top(&(ViewAtCfg){.key = key});
         window->scroll_top_sent = top_after;
@@ -1279,8 +1271,7 @@ static void window_autohide_layout_called(const GuiWindowAutohideCfg *args)
     args->window->pending = 1;
     // The claim's slides, the side pane's and the terminal panel's arrival run through the stages. Each stage's frame
     // takes its place with all of them at its moment
-    if (EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &args->window->claim,
-                   .time_ms = args->time_ms) ||
+    if (EMBED_CALL(autohide.moving, AutohideCfg, .autohide_read = &args->window->claim, .time_ms = args->time_ms) ||
         (EMBED_CALL(window_sides.slide_end_ms, SidesCfg, .sides_read = &args->window->sides,
                     .time_ms = args->time_ms) != 0ULL) ||
         (EMBED_CALL(window_docks.arrive_end_ms, DocksCfg, .docks_read = &args->window->docks,
@@ -1376,15 +1367,15 @@ int window_over_parts(const GuiWindowCtx *args)
     const unsigned int displayed = args->window_read->claim.displayed;
     // the wordmark's eye shows with the bar and with the side_menu: the pointer on it works on either
     const int on_wordmark = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                                       .rect = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg,
-                                                          .frame = frame, .now_ms = clock_milliseconds()),
+                                       .rect = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = frame,
+                                                          .now_ms = clock_milliseconds()),
                                        .x = x, .y = y);
     if (displayed == AUTOHIDE_TOP)
     {
         return on_wordmark ||
                EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                          .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                             .one = frame->top_menu_band, .other = frame->top_menu),
+                          .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = frame->top_menu_band,
+                                             .other = frame->top_menu),
                           .x = x, .y = y) ||
                EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->controls_pane, .x = x, .y = y);
     }
@@ -1405,8 +1396,8 @@ int window_over_parts(const GuiWindowCtx *args)
         // the side_menu, and the side pane while it is: the pointer works in the pane as it works on the side_menu
         return on_wordmark ||
                EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
-                          .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                             .one = frame->side_menu_band, .other = frame->side_menu),
+                          .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = frame->side_menu_band,
+                                             .other = frame->side_menu),
                           .x = x, .y = y) ||
                (frame->side_displayed &&
                 EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->side, .x = x, .y = y));
@@ -1567,8 +1558,8 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
                    .raster = &args->window->framebuffer.raster[FRAMEBUFFER_BACKGROUND],
                    .raster_next = &args->window->framebuffer.raster[FRAMEBUFFER_BACKGROUND_NEXT], .width = width,
                    .height = height, .scale = scale, .palette = args->window->palette);
-    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &args->window->frame, .width = width,
-               .height = height, .scale = scale);
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &args->window->frame, .width = width, .height = height,
+               .scale = scale);
     EMBED_CALL(frame_displayed.side, FrameDisplayedCfg, .frame = &args->window->frame,
                .displayed = EMBED_CALL(window_side_show, GuiWindowCtx, .window_read = args->window),
                .away = EMBED_CALL(window_sides.away, SidesCfg, .sides_read = &args->window->sides,
@@ -1593,7 +1584,7 @@ int gui_window_icon(const GuiWindowIconCfg *args)
     // the eye's line at the size, no thinner than a pixel
     const float stroke = LOGO_STROKE * (float)size / LOGO_SIDE;
     const RasterMask *const logo = EMBED_CALL(window_icons.icon, IconsCfg, .icons = &args->window->icons, .name = "eye",
-                                           .size = size, .stroke = (stroke < 1.0f) ? 1.0f : stroke);
+                                              .size = size, .stroke = (stroke < 1.0f) ? 1.0f : stroke);
     if ((logo == NULL) || (logo->cover == NULL) ||
         !EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = args->icon, .width = size, .height = size,
                     .part = BLOCK_ICONS, .segment = args->segment))
@@ -1614,8 +1605,7 @@ void window_motion_layout(const GuiWindowCtx *args)
                .still = args->window->motion_still, .now_ms = clock_milliseconds());
     EMBED_CALL(wordmark_still_table.still, WordmarkStillCfg, .wordmark = &args->window->wordmark,
                .still = args->window->motion_still);
-    EMBED_CALL(busy_still_table.still, BusyStillCfg, .busy = &args->window->busy,
-               .still = args->window->motion_still);
+    EMBED_CALL(busy_still_table.still, BusyStillCfg, .busy = &args->window->busy, .still = args->window->motion_still);
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &args->window->background_fill,
                .paused = args->window->motion_still || args->window->off_screen || args->window->lattice_frozen,
                .now_ms = clock_milliseconds());
@@ -1785,12 +1775,11 @@ static void window_tick_called(const GuiWindowCfg *args)
                                        args->window->dialog_pending;
     }
     // the busy circle as it comes or goes owes a frame whole, and so does the tip as its rest ends
-    args->window->pending = EMBED_CALL(busy_running.tick, BusyRunningCfg, .busy = &args->window->busy,
-                                       .now_ms = clock_milliseconds()) ||
-                            args->window->pending;
     args->window->pending =
-        EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &args->window->tip, .time_ms = now_ms) ||
+        EMBED_CALL(busy_running.tick, BusyRunningCfg, .busy = &args->window->busy, .now_ms = clock_milliseconds()) ||
         args->window->pending;
+    args->window->pending =
+        EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &args->window->tip, .time_ms = now_ms) || args->window->pending;
     // The caret where its ink changed, and the circle where its stage changed. Where nothing else owes a frame, each
     // pays it alone as it draws again, and a frame owed after this tick still pays whole. No caret shows while the
     // view does not draw. A caret under the circle owes the frame whole, as neither knows where the other lies
@@ -1803,8 +1792,8 @@ static void window_tick_called(const GuiWindowCfg *args)
     const int crossed =
         args->window->busy.under_saved && args->window->editor.caret_saved &&
         !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                       .one = args->window->busy.under_rect, .other = args->window->editor.caret_rect));
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window->busy.under_rect,
+                                       .other = args->window->editor.caret_rect));
     const int alone = !args->window->pending && !moving && !crossed;
     // the carets of the other cursors blink with the view's own, and the frame draws them whole
     const int others = (args->window->editor.frame != NULL) && (args->window->editor.frame->others != 0u);
@@ -1826,15 +1815,15 @@ int window_caret_cover(const GuiWindowCtx *args)
 {
     if ((args->window_read->hover.panel != NULL) &&
         !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                       .one = args->window_read->hover.rect, .other = args->caret)))
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window_read->hover.rect,
+                                       .other = args->caret)))
     {
         return 1;
     }
     if ((args->window_read->suggest.panel != NULL) &&
         !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg,
-                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                       .one = args->window_read->suggest.rect, .other = args->caret)))
+                    .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->window_read->suggest.rect,
+                                       .other = args->caret)))
     {
         return 1;
     }
@@ -1895,8 +1884,7 @@ static Rect window_busy_draw_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
     window->busy_alone = 0;
-    return EMBED_CALL(busy_frame.redrawn, BusyFrameCfg, .now_ms = clock_milliseconds(),
-                      .busy = &window->busy,
+    return EMBED_CALL(busy_frame.redrawn, BusyFrameCfg, .now_ms = clock_milliseconds(), .busy = &window->busy,
                       .raster = (window->displayed != NULL) ? window->displayed : window->raster);
 }
 
@@ -1914,7 +1902,7 @@ static unsigned int s_timeout_source = GUI_WINDOW_WAKES;
 const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES] = {
     "autohide", "scroll", "slide",    "ground",  "preferences", "dialog",   "wordmark", "caret", "sides",
     "busy",     "panels", "terminal", "notices", "menus",       "runs",     "search",   "git",   "preview",
-    "comms",    "debug",  "profile",  "tip",     "bead",        "overseer", "glide",    "quick", "grid", "skeleton",
+    "comms",    "debug",  "profile",  "tip",     "bead",        "overseer", "glide",    "quick", "grid",
 };
 
 unsigned int gui_window_timeout_source(void)
@@ -1949,16 +1937,15 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
          (EMBED_CALL(window_docks.arrive_end_ms, DocksCfg, .docks_read = &window->docks, .time_ms = now_ms) != 0ULL))
             ? now_ms + GUI_STAGE_MS
             : 0ULL,
-        EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
-                   .background_fill = &window->background_fill, .now_ms = clock_milliseconds()),
+        EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg, .background_fill = &window->background_fill,
+                   .now_ms = clock_milliseconds()),
         window->preferences.displayed
             ? EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
                          .background_fill = &window->preferences_ground, .now_ms = clock_milliseconds())
             : 0ULL,
-        window->dialog.displayed
-            ? EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
-                         .background_fill = &window->dialog_ground, .now_ms = clock_milliseconds())
-            : 0ULL,
+        window->dialog.displayed ? EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
+                                              .background_fill = &window->dialog_ground, .now_ms = clock_milliseconds())
+                                 : 0ULL,
         EMBED_CALL(wordmark_reads.next_deadline_ms, WordmarkReadCfg, .wordmark_read = &window->wordmark,
                    .now_ms = clock_milliseconds()),
         EMBED_CALL(window_caret_deadline_ms, GuiWindowCtx, .window_read = window),
@@ -2002,8 +1989,6 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         EMBED_CALL(cli_quick.deadline_ms, CliQuickCfg, .at = 0u),
         // the Database tool's grid reads the rows the view reaches
         EMBED_CALL(cli_db_grid_step.deadline_ms, CliDbGridStepCfg, .now_ms = now_ms),
-        // the next frame of the play of the skeleton editor on show
-        window_skeleton_due_ms(),
     };
     _Static_assert((sizeof(deadlines) / sizeof(deadlines[0])) == GUI_WINDOW_WAKES,
                    "each deadline of the window needs its name in g_gui_window_wake_names");
