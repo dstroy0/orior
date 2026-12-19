@@ -328,6 +328,13 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args);
 // The press of `work` on a button of the strip of the Graph given to the editor. A press on another part gives
 // WORK_PASSED (skeletonview_buttons.c)
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args);
+// Delete and Backspace delete the selected keys of the Dopesheet. Ctrl+A selects the keys of the Dopesheet, or of the
+// Graph where it is on show. Ctrl+Shift+L is Key shown. Ctrl+C, Ctrl+X and Ctrl+V are Copy, Cut and Paste of the
+// keys. Escape stays over the view, and each other key passes on (skeletonview_keys.c)
+unsigned int skeletonview_key(const WorkCfg *args);
+// K keys each change that no key holds, as the hotkey of Spine does. The view takes other typed text and does
+// nothing (skeletonview_keys.c)
+unsigned int skeletonview_text_typed(const WorkCfg *args);
 // The curve of the row `at` of the Graph in `color`, with the curve outside its keys as Repeat shows it
 // (skeletonview_repeat.c)
 void skeletonview_repeat_draw(const SkeletonviewCtx *args);

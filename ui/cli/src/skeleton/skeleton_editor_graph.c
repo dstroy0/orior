@@ -23,8 +23,7 @@
 // the mark of the curve `value_` of the timeline `timeline_`
 #define GRAPH_MARK(timeline_, value_) (((timeline_) << 8u) | (value_))
 
-// the line of the cursor of the view on show, from 1, and 0 where it has none
-static unsigned long long graph_cursor_line(void)
+unsigned long long skeleton_editor_cursor_line(void)
 {
     Position cursor = {0ULL, 0ULL};
     return EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = g_skeleton_editor.key, .cursor = &cursor)
@@ -36,25 +35,7 @@ static unsigned long long graph_cursor_line(void)
 // `line`. REDDO2D_NONE where none is
 static unsigned int graph_target(const Reddo2dSkeleton *skeleton, unsigned int animation, unsigned long long line)
 {
-    unsigned int found = REDDO2D_NONE;
-    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
-    {
-        found = ((unsigned long long)skeleton->bones[at].line == line)
-                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_BONE, at)
-                    : found;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
-    {
-        found = ((unsigned long long)skeleton->slots[at].line == line)
-                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, at)
-                    : found;
-    }
-    for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
-    {
-        found = ((unsigned long long)skeleton->constraints[at].line == line)
-                    ? REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at)
-                    : found;
-    }
+    unsigned int found = skeleton_editor_statement_found(skeleton, line);
     const Reddo2dAnimation *const held = &skeleton->animations[animation];
     for (unsigned int at = 0u; at < held->keys; at += 1u)
     {
@@ -281,7 +262,7 @@ static unsigned int graph_rows_put(const GraphCurve *curve, const Reddo2dDopeshe
             curve->out};
         for (unsigned int value = 0u; value < curves; value += 1u)
         {
-            if (skeleton_editor_filter_passed(curve->skeleton, sheet, value))
+            if (skeleton_editor_filter_passed(curve->skeleton, sheet, value, CLI_SKELETON_EDITOR_GRAPH))
             {
                 graph_curve_put(&put, value, curves);
             }
@@ -339,13 +320,14 @@ void skeleton_editor_graph_made(const Reddo2dSkeleton *skeleton)
     {
         return;
     }
-    editor->graph_line = graph_cursor_line();
+    editor->graph_line = skeleton_editor_cursor_line();
     // a lock keeps the record of its name, and each bone where no thing has the name now
     const unsigned int kept = (editor->graph_each || (editor->graph_record[0] == '\0'))
                                   ? REDDO2D_NONE
                                   : EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
                                                .name = editor->graph_record);
-    const unsigned int target = editor->graph_locked ? kept : graph_target(skeleton, animation, editor->graph_line);
+    const unsigned int target =
+        editor->locked[CLI_SKELETON_EDITOR_GRAPH] ? kept : graph_target(skeleton, animation, editor->graph_line);
     // the places of the bones are in the order of their index, and so sorted
     unsigned int places[REDDO2D_BONES];
     const unsigned int bones = (skeleton->count.bones < REDDO2D_BONES) ? skeleton->count.bones : REDDO2D_BONES;
@@ -427,7 +409,7 @@ void skeleton_editor_graph_read(void)
     editor->graph_rows = 0u;
     editor->graph_key_count = 0u;
     editor->graph_point_count = 0u;
-    editor->graph_line = graph_cursor_line();
+    editor->graph_line = skeleton_editor_cursor_line();
     if ((editor->tab == CLI_SKELETON_EDITOR_GRAPH) && (editor->span.frames != 0u))
     {
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = graph_text_read,
@@ -438,8 +420,8 @@ void skeleton_editor_graph_read(void)
 int skeleton_editor_graph_followed(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    if ((editor->tab != CLI_SKELETON_EDITOR_GRAPH) || (editor->span.frames == 0u) || editor->graph_locked ||
-        (graph_cursor_line() == editor->graph_line))
+    if ((editor->tab != CLI_SKELETON_EDITOR_GRAPH) || (editor->span.frames == 0u) ||
+        editor->locked[CLI_SKELETON_EDITOR_GRAPH] || (skeleton_editor_cursor_line() == editor->graph_line))
     {
         return 0;
     }

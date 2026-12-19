@@ -147,6 +147,7 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     }
     unsigned int places[CLI_SKELETON_EDITOR_EXPANDED];
     const unsigned int expansions = sheet_places_found(skeleton, places);
+    skeleton_editor_sheet_target_found(skeleton);
     Reddo2dDopesheetRow *const rows = g_platform_guard->temporary_buf_alloc(
         (size_t)CLI_SKELETON_EDITOR_SHEET_ROWS * sizeof(Reddo2dDopesheetRow), g_skeleton_owner);
     Reddo2dDopesheetKey *const keys = g_platform_guard->temporary_buf_alloc(
@@ -155,11 +156,11 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     unsigned int keys_count = 0u;
     if ((rows != NULL) && (keys != NULL))
     {
-        (void)EMBED_CALL(reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .animation = animation,
-                         .expanded = places, .expansions = expansions, .rows_out = rows,
-                         .rows_room = CLI_SKELETON_EDITOR_SHEET_ROWS, .keys_out = keys,
-                         .keys_room = CLI_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
-                         .keys_count_out = &keys_count, .owner = g_skeleton_owner);
+        (void)EMBED_CALL(
+            reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .animation = animation,
+            .expanded = places, .expansions = expansions, .rows_out = rows, .rows_room = CLI_SKELETON_EDITOR_SHEET_ROWS,
+            .keys_out = keys, .keys_room = CLI_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
+            .keys_count_out = &keys_count, .owner = g_skeleton_owner, .key_kept = skeleton_editor_sheet_key_kept);
         sheet_rows_put(skeleton, animation, rows, rows_count, keys, keys_count);
         sheet_marks_put(skeleton, animation);
     }
@@ -258,8 +259,7 @@ static unsigned int sheet_selected_place(unsigned int count, unsigned long long 
     return low;
 }
 
-// 1 where a key of the names of the editor has its statement at `line`, from a binary search, else 0
-static int sheet_line_named(unsigned int line)
+int skeleton_editor_line_named(unsigned int line)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int low = 0u;
@@ -296,8 +296,8 @@ static void sheet_selected_found(unsigned int count, unsigned int names)
         editor->selection[kept] = s_sheet_selected[at].line;
         // A selected key with no name after the edit adds its line, or nothing. The count of keys must stay, and a key
         // must stand at the line
-        kept +=
-            (unsigned int)(same && (s_sheet_selected[at].found == 0u) && sheet_line_named(s_sheet_selected[at].line));
+        kept += (unsigned int)(same && (s_sheet_selected[at].found == 0u) &&
+                               skeleton_editor_line_named(s_sheet_selected[at].line));
     }
     editor->selections = kept;
     skeleton_editor_selection_sorted();

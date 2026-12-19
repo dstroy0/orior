@@ -1,8 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_filter.c: the filters of the Graph, as Spine has them. Each curve has the bit of its filter, or no
+// skeleton_editor_filter.c: the filters of the Graph and of the Dopesheet, as Spine has them. Each view at the foot
+// has its own mask, and the menu and the buttons act on the view on show. Each curve has the bit of its filter, or no
 // bit, and then it shows at all times. While the filters are on, the Graph shows a curve only where the mask holds its
-// bit. Current tool adds the bits of the bone transform of the tool of the main toolbar. A press on a filter picks it
+// bit. The Dopesheet shows the keys of a timeline where the mask holds the bit of one of its curves.
+//
+// Current tool adds the bits of the bone transform of the tool of the main toolbar. A press on a filter picks it
 // alone, and with Ctrl or Shift it turns the filter in the mask. Reset puts each filter in the mask.
 //
 // The editor keeps the bits that the mask leaves out, so that the mask of a new editor holds each filter
@@ -90,9 +93,10 @@ static const unsigned int s_filter_tool[4] = {FILTER_BIT(ROTATE), FILTER_BIT(TRA
                                               FILTER_BIT(SCALE_X) | FILTER_BIT(SCALE_Y),
                                               FILTER_BIT(SHEAR_X) | FILTER_BIT(SHEAR_Y)};
 
-unsigned int skeleton_editor_filter_mask(void)
+unsigned int skeleton_editor_filter_mask(unsigned int foot)
 {
-    return CLI_SKELETON_FILTER_ALL & ~g_skeleton_editor.graph_filter_out;
+    // the view at the foot is 0 or 1, and the mask keeps it inside the table
+    return CLI_SKELETON_FILTER_ALL & ~g_skeleton_editor.filter_out[foot & 1u];
 }
 
 unsigned int cli_skeleton_filter_bits(const CliSkeletonEditorCfg *args)
@@ -100,7 +104,8 @@ unsigned int cli_skeleton_filter_bits(const CliSkeletonEditorCfg *args)
     return (args->at < CLI_SKELETON_FILTERS) ? s_filter_bits[args->at] : 0u;
 }
 
-int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *sheet, unsigned int value)
+int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *sheet, unsigned int value,
+                                  unsigned int foot)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int timeline = (sheet->timeline < FILTER_TIMELINES) ? sheet->timeline : REDDO2D_TIMELINE_INHERIT;
@@ -111,22 +116,22 @@ int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2d
     const unsigned int mix = constraint ? s_filter_mix[skeleton->constraints[index].kind & 3u] : 0u;
     const unsigned int bit =
         (timeline == REDDO2D_TIMELINE_MIX) ? mix : s_filter_curve[timeline][(unsigned int)(value != 0u)];
-    const unsigned int mask = skeleton_editor_filter_mask();
+    const unsigned int mask = skeleton_editor_filter_mask(foot);
     // a tool is less than 4, and the mask keeps it inside the table
     const unsigned int tool = ((mask & FILTER_BIT(TOOL)) != 0u) ? s_filter_tool[editor->tool & 3u] : 0u;
-    return !editor->graph_filtering || (bit == 0u) || ((bit & (mask | tool)) != 0u);
+    return !editor->filtering[foot & 1u] || (bit == 0u) || ((bit & (mask | tool)) != 0u);
 }
 
 void cli_skeleton_filter_opened(const CliSkeletonEditorCfg *args)
 {
     (void)args;
-    g_skeleton_editor.graph_filter_open = !g_skeleton_editor.graph_filter_open;
+    g_skeleton_editor.filter_open = !g_skeleton_editor.filter_open;
 }
 
 void cli_skeleton_filter_closed(const CliSkeletonEditorCfg *args)
 {
     (void)args;
-    g_skeleton_editor.graph_filter_open = 0;
+    g_skeleton_editor.filter_open = 0;
 }
 
 void cli_skeleton_filter_picked(const CliSkeletonEditorCfg *args)
@@ -138,23 +143,25 @@ void cli_skeleton_filter_picked(const CliSkeletonEditorCfg *args)
         return;
     }
     // Ctrl or Shift turns the filter: it leaves where the mask holds each of its bits, and else it joins
-    const unsigned int mask = skeleton_editor_filter_mask();
+    const unsigned int foot = skeleton_editor_foot();
+    const unsigned int mask = skeleton_editor_filter_mask(foot);
     const unsigned int whole = ((mask & bits) == bits) ? (mask & ~bits) : (mask | bits);
-    editor->graph_filter_out = CLI_SKELETON_FILTER_ALL & ~(args->adds ? whole : bits);
-    editor->graph_filtering = 1;
-    skeleton_editor_graph_read();
+    editor->filter_out[foot] = CLI_SKELETON_FILTER_ALL & ~(args->adds ? whole : bits);
+    editor->filtering[foot] = 1;
+    skeleton_editor_foot_read();
 }
 
 void cli_skeleton_filter_turned(const CliSkeletonEditorCfg *args)
 {
     (void)args;
-    g_skeleton_editor.graph_filtering = !g_skeleton_editor.graph_filtering;
-    skeleton_editor_graph_read();
+    const unsigned int foot = skeleton_editor_foot();
+    g_skeleton_editor.filtering[foot] = !g_skeleton_editor.filtering[foot];
+    skeleton_editor_foot_read();
 }
 
 void cli_skeleton_filter_reset(const CliSkeletonEditorCfg *args)
 {
     (void)args;
-    g_skeleton_editor.graph_filter_out = 0u;
-    skeleton_editor_graph_read();
+    g_skeleton_editor.filter_out[skeleton_editor_foot()] = 0u;
+    skeleton_editor_foot_read();
 }

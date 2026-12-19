@@ -160,20 +160,11 @@ EMBED_INLINE void skeletonview_favor_draw(const SkeletonviewCtx *args)
                .color = shown->graph_favoring ? palette->text : palette->text_2);
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = favoring[2], .text = "heart",
                .lit = 0ULL);
-    // the lock is lit, 1 or 0, and shut while it holds
-    const Rect *const locking = args->laid->locking;
-    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = locking[0],
-               .text = shown->graph_locked ? "lock" : "unlock", .lit = (unsigned long long)(shown->graph_locked != 0));
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOCK_WORDS; at += 1u)
-    {
-        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = locking[at + 1u],
-                   .text = gui_skeletonview_lock_words[at], .lit = 0ULL);
-    }
 }
 
 // The Dopesheet drawn in animate mode: its ground and the line over it, then each control of the playback. A control
-// that plays, and the loop where it is on, stand on the hover's ground. Then come the frame on show and the name of the
-// active animation. The rows and the keys under them draw in skeletonview_sheet.c
+// that plays, and the loop where it is on, stand on the hover's ground. Then come the lock and its words, the frame on
+// show and the name of the active animation. The rows and the keys under them draw in skeletonview_sheet.c
 EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -272,8 +263,18 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
     {
         return;
     }
+    // the lock is lit, 1 or 0, and shut while it holds
+    const Rect *const locking = laid->locking;
+    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = locking[0],
+               .text = shown->locked ? "lock" : "unlock", .lit = (unsigned long long)(shown->locked != 0));
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOCK_WORDS; at += 1u)
+    {
+        EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = locking[at + 1u],
+                   .text = gui_skeletonview_lock_words[at], .lit = 0ULL);
+    }
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
-    const Rect last = laid->controls[GUI_SKELETONVIEW_CONTROLS - 1u];
+    // the frame on show and the name of the animation follow the last word of the lock
+    const Rect last = locking[GUI_SKELETONVIEW_LOCK_WORDS];
     char number[24];
     VerbaLinea line = {number, sizeof(number), 0u, NULL, NULL, 0u};
     mmgr_line_decimal(&line, shown->at, 1u);
@@ -357,7 +358,7 @@ void skeletonview_drawn(const WorkCfg *args)
                    .lit = lit);
     }
     EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
-    if (graph)
+    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.sheet))
     {
         EMBED_CALL(skeletonview_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     }

@@ -453,6 +453,16 @@ A press on a filter shows its curves alone, and Ctrl or Shift adds the filter or
 bone transform of the tool of the main toolbar. Reset puts back each filter. Filter in the menu, or a right press on
 the button, turns the filters on or off. The button shows red while a filter leaves curves out.
 
+The bar of the Dopesheet holds the same lock, Refresh, Select, Key shown and filter button, and each acts on the
+Dopesheet. The cursor on the statement of a bone, a `slot` or a constraint selects that record, as a press on a bone
+selects it in Spine. The cursor on the statement of an animation selects no record. A cursor on a key or another line
+keeps the selection.
+
+Unlocked, the Dopesheet shows the record of the selection alone, or each record with no selection. Lock keeps the
+record on show while the selection changes. Refresh shows the record of the selection, and the lock stays. The filters
+of the Dopesheet stay apart from those of the Graph. The Dopesheet shows the keys of a timeline where its mask holds a
+filter of one of its curves. The overview shows the keys of the records on show.
+
 Repeat of Spine is the loop of the playback. With the loop off, the Graph shows the setup pose at the left of the first
 key. The value of the last key stands at the right of the last key. With the loop on, the animation starts again after its
 last frame, and its curves stand dim before and after it. Where the first and the last keys have one value and are

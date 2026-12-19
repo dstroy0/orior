@@ -1076,11 +1076,10 @@ static void filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
     view_input(key, &on_bone);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     const unsigned int all = shown_read().graph_rows;
-    cli_check((button_x >= 0) && (all == 3u) && !shown_read().graph_filtering &&
-                  (shown_read().graph_filter == CLI_SKELETON_FILTER_ALL),
+    cli_check((button_x >= 0) && (all == 3u) && !shown_read().filtering &&
+                  (shown_read().filter == CLI_SKELETON_FILTER_ALL),
               "the bar holds the filter button, and the filters start off with each filter in the mask");
-    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTERING) == (int)WORK_TAKEN) &&
-                  shown_read().graph_filter_open,
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTERING) == (int)WORK_TAKEN) && shown_read().filter_open,
               "a press on the filter button opens its menu");
     // the first column of the menu stands over the button
     unsigned int found = 0u;
@@ -1099,35 +1098,34 @@ static void filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
     cli_check((found & column) == column, "the menu holds the words of the first column of the menu of Spine");
     const unsigned int scale = (1u << CLI_SKELETON_FILTER_SCALE_X) | (1u << CLI_SKELETON_FILTER_SCALE_Y);
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTER_SCALE) == (int)WORK_TAKEN) &&
-                  shown_read().graph_filtering && (shown_read().graph_filter == scale) &&
-                  (shown_read().graph_rows == all - 1u),
+                  shown_read().filtering && (shown_read().filter == scale) && (shown_read().graph_rows == all - 1u),
               "a press on Scale picks it alone, and the Graph leaves out the rotate curve");
     cli_check((pressed_with(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTER_ROTATE, MOD_CONTROL) ==
                (int)WORK_TAKEN) &&
-                  (shown_read().graph_filter == (scale | (1u << CLI_SKELETON_FILTER_ROTATE))) &&
+                  (shown_read().filter == (scale | (1u << CLI_SKELETON_FILTER_ROTATE))) &&
                   (shown_read().graph_rows == all),
               "Ctrl adds Rotate to the mask, and the rotate curve shows again");
     cli_check((pressed_with(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTER_ROTATE, MOD_SHIFT) ==
                (int)WORK_TAKEN) &&
-                  (shown_read().graph_filter == scale) && (shown_read().graph_rows == all - 1u),
+                  (shown_read().filter == scale) && (shown_read().graph_rows == all - 1u),
               "Shift takes Rotate out of the mask again");
     cli_check((EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                           .index = GUI_SKELETONVIEW_FILTERING) == WORK_TAKEN) &&
-                  !shown_read().graph_filtering && (shown_read().graph_rows == all),
+                  !shown_read().filtering && (shown_read().graph_rows == all),
               "a right press on the filter button turns the filters off");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTERS) == (int)WORK_TAKEN) &&
-                  shown_read().graph_filtering && (shown_read().graph_rows == all - 1u),
+                  shown_read().filtering && (shown_read().graph_rows == all - 1u),
               "Filter in the menu turns the filters on again");
     const unsigned int tool = shown_read().tool;
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTER_TOOL) == (int)WORK_TAKEN) &&
                   (shown_read().graph_rows == ((tool == REDDO2D_TOOL_ROTATE) ? all : (all - 1u))),
               "Current tool shows the curves of the bone transform of the tool alone");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTERS + 1u) == (int)WORK_TAKEN) &&
-                  (shown_read().graph_filter == CLI_SKELETON_FILTER_ALL) && (shown_read().graph_rows == all),
+                  (shown_read().filter == CLI_SKELETON_FILTER_ALL) && (shown_read().graph_rows == all),
               "Reset puts each filter in the mask");
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTERS);
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + 1u) == (int)WORK_TAKEN) &&
-                  !shown_read().graph_filter_open && !shown_read().graph_filtering,
+                  !shown_read().filter_open && !shown_read().filtering,
               "a press outside the menu closes it, and the press goes on");
 }
 
@@ -1152,15 +1150,15 @@ static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     const ViewInput on_head = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
     view_input(key, &on_bone);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
-    cli_check((found == 15u) && !shown_read().graph_locked && (shown_read().graph_rows == 3u),
+    cli_check((found == 15u) && !shown_read().locked && (shown_read().graph_rows == 3u),
               "the bar holds Lock, Refresh, Select and Key shown, and the Graph shows the bone of the cursor");
-    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && shown_read().graph_locked,
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && shown_read().locked,
               "a press on the lock locks the Graph");
     view_input(key, &on_slot);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     cli_check(shown_read().graph_rows == 3u, "the lock keeps the bone while the cursor is on the slot");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
-                  (shown_read().graph_rows == 1u) && shown_read().graph_locked,
+                  (shown_read().graph_rows == 1u) && shown_read().locked,
               "Refresh shows the slot of the cursor, which has no keys, and the lock stays");
     view_input(key, &on_bone);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
@@ -1177,8 +1175,8 @@ static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 5ULL),
               "Select puts the cursor on the statement of the bone on show");
-    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) &&
-                  !shown_read().graph_locked && (shown_read().graph_rows == 3u),
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && !shown_read().locked &&
+                  (shown_read().graph_rows == 3u),
               "a second press on the lock unlocks the Graph, which follows the cursor on the bone");
 }
 
@@ -1314,6 +1312,105 @@ static void repeat_checked(Raster *raster, Work *work, const WindowFrame *frame,
               "Auto fits the plot again");
 }
 
+// the cursor of the text on the line `row` from 0, and one step of the editor after it
+static void cursor_stepped(const char *key, unsigned long long row)
+{
+    const ViewInput placed = {.type = VIEW_POSITION, .row = row, .column = 0ULL};
+    view_input(key, &placed);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+}
+
+// 1 where the Dopesheet shows `count` records, the first of them of the whole name `first`
+static int sheet_records_shown(unsigned int count, const char *first)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    unsigned int records = 0u;
+    const char *name = "";
+    for (unsigned int row = shown.sheet_rows; row > 0u; row -= 1u)
+    {
+        const int record = shown.sheet[row - 1u].kind == REDDO2D_DOPESHEET_RECORD;
+        name = record ? shown.sheet[row - 1u].record : name;
+        records += (unsigned int)record;
+    }
+    return (records == count) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = first, .cap = 64ULL});
+}
+
+// The Dopesheet with a key of the slot root.body at time 1. Its bar holds Lock, Refresh, Select, Key shown and the
+// filter button. With no selection it shows each record. The cursor on the statement of the bone selects it, and the
+// Dopesheet shows the bone alone.
+//
+// A cursor on a key keeps the bone. The lock keeps the bone while the cursor moves to
+// the slot, and Refresh shows the slot. The statement of the animation selects no record.
+//
+// The filters of the Dopesheet stay apart from those of the Graph. One undo takes back the key of the slot
+static void sheet_rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const Rect rect = frame->editor;
+    const int bar_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT + GUI_SKELETONVIEW_GAP + 1;
+    unsigned int found = 0u;
+    for (int x = rect.x; x < rect.x + rect.width; x += 1)
+    {
+        const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
+                                              .glyphs = glyphs, .x = x, .y = bar_y);
+        const unsigned int part = index - GUI_SKELETONVIEW_LOCKING;
+        // each part found sets its bit, and the filter button sets the bit after them
+        found |= (part < 4u) ? (1u << part) : 0u;
+        found |= (index == GUI_SKELETONVIEW_FILTERING) ? 16u : 0u;
+    }
+    cursor_stepped(key, 12ULL);
+    static const char s_attached[] = "root.body.attachment(square)\n";
+    const ViewInput attached = {.type = VIEW_REPLACE,
+                                .text = s_attached,
+                                .length = sizeof(s_attached) - 1u,
+                                .from = {16ULL, 0ULL},
+                                .to = {16ULL, 0ULL}};
+    view_input(key, &attached);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check((found == 31u) && view_holds(key, "time 1\nroot.body.attachment(square)\nroot.rotate(deg 180)\nend\n") &&
+                  sheet_records_shown(2u, "root"),
+              "the bar of the Dopesheet holds Lock, Refresh, Select, Key shown and the filter, and each record shows");
+    cursor_stepped(key, 5ULL);
+    cli_check(sheet_records_shown(1u, "root"), "the cursor on the statement of the bone shows the bone alone");
+    cursor_stepped(key, 14ULL);
+    cli_check(sheet_records_shown(1u, "root"), "a cursor on a key keeps the bone");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && shown_read().locked,
+              "a press on the lock locks the Dopesheet");
+    cursor_stepped(key, 6ULL);
+    cli_check(sheet_records_shown(1u, "root"), "the lock keeps the bone while the cursor is on the slot");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
+                  sheet_records_shown(1u, "root.body") && shown_read().locked,
+              "Refresh shows the slot of the selection, and the lock stays");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && !shown_read().locked &&
+                  sheet_records_shown(1u, "root.body"),
+              "a second press on the lock unlocks the Dopesheet, which follows the slot of the selection");
+    cursor_stepped(key, 12ULL);
+    cli_check(sheet_records_shown(2u, "root"), "the statement of the animation selects no record, and each shows");
+    Position cursor = {0ULL, 0ULL};
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 2u) == (int)WORK_CURSOR) &&
+                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+                  (cursor.line == 5ULL),
+              "Select puts the cursor on the statement of the first record on show");
+    cursor_stepped(key, 12ULL);
+    const unsigned int rotate = 1u << CLI_SKELETON_FILTER_ROTATE;
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTERING) == (int)WORK_TAKEN) && shown_read().filter_open,
+              "a press on the filter button of the Dopesheet opens its menu");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTER_ROTATE) == (int)WORK_TAKEN) &&
+                  shown_read().filtering && (shown_read().filter == rotate) && sheet_records_shown(1u, "root"),
+              "a press on Rotate picks it alone, and the Dopesheet leaves out the key of the slot");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_GRAPH) == (int)WORK_TAKEN) &&
+                  !shown_read().filter_open && !shown_read().filtering &&
+                  (shown_read().filter == CLI_SKELETON_FILTER_ALL),
+              "the Graph keeps its own filters");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_DOPESHEET);
+    cli_check(shown_read().filtering && (shown_read().filter == rotate) &&
+                  (EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                              .index = GUI_SKELETONVIEW_FILTERING) == WORK_TAKEN) &&
+                  !shown_read().filtering && sheet_records_shown(2u, "root"),
+              "the Dopesheet keeps its filters, and a right press turns them off");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_FILTER + CLI_SKELETON_FILTERS + 1u);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the key of the slot");
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -1431,6 +1528,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_TAB + CLI_SKELETON_EDITOR_DOPESHEET) == (int)WORK_TAKEN) &&
                   (shown_read().tab == CLI_SKELETON_EDITOR_DOPESHEET),
               "a press on the tab Dopesheet shows the Dopesheet again");
+    sheet_rows_checked(work, frame, glyphs, key);
 }
 
 // whether the key `at` of the row of the bone root stands selected

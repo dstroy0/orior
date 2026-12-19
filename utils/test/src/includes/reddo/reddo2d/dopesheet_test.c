@@ -91,6 +91,13 @@ static unsigned int made(Reddo2dDopesheetRow *rows, unsigned int rows_room, Redd
                       .owner = g_view_owner);
 }
 
+// 1 for a key of the rotate of hero, and 0 for each other key
+static int rotate_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline)
+{
+    (void)skeleton;
+    return (target == ((REDDO2D_SKELETON_BONE << 24u) | 0u)) && (timeline == REDDO2D_TIMELINE_ROTATE);
+}
+
 static void dopesheet_checked(void)
 {
     Reddo2dDopesheetRow rows[8];
@@ -122,6 +129,14 @@ static void dopesheet_checked(void)
     cli_check((made(rows, 2u, keys, NULL, 0u, &rows_count, &keys_count) == REDDO2D_TABLE_FULL) && (rows_count == 2u) &&
                   rows_match(rows, s_collapsed, 2u),
               "a table with too little room holds the rows that fit, and says so");
+    static const DopesheetRequired s_kept[2] = {{REDDO2D_DOPESHEET_OVERVIEW, "walk", 2u, 7u},
+                                                {REDDO2D_DOPESHEET_RECORD, "hero", 2u, 3u}};
+    cli_check((EMBED_CALL(reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                          .rows_out = rows, .rows_room = 8u, .keys_out = keys, .keys_room = 16u,
+                          .rows_count_out = &rows_count, .keys_count_out = &keys_count, .owner = g_view_owner,
+                          .key_kept = rotate_kept) == REDDO2D_READ) &&
+                  (rows_count == 2u) && (keys_count == 4u) && rows_match(rows, s_kept, 2u),
+              "the test of the keys leaves out each key that it does not keep, and each record with none");
 }
 
 // The bodies that the writes must give. The first is the second key of hero moved 0.1 seconds on. The second is the

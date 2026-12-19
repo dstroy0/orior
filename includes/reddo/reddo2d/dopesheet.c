@@ -171,28 +171,33 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
-    const unsigned int count = animation->keys;
+    const unsigned int all = animation->keys;
     *args->rows_count_out = 0u;
     *args->keys_count_out = 0u;
     // the cell holds the sorted keys and the room of the sort
-    DopesheetOrder *const orders = (count != 0u)
+    DopesheetOrder *const orders = (all != 0u)
                                        ? (DopesheetOrder *)g_platform_guard->temporary_buf_alloc(
-                                             2ULL * (unsigned long long)count * sizeof(DopesheetOrder), args->owner)
+                                             2ULL * (unsigned long long)all * sizeof(DopesheetOrder), args->owner)
                                        : NULL;
-    if ((count != 0u) && (orders == NULL))
+    if ((all != 0u) && (orders == NULL))
     {
         return REDDO2D_NO_CELL;
     }
-    for (unsigned int at = 0u; at < count; at += 1u)
+    // each key goes in, and the count moves past the keys that show
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < all; at += 1u)
     {
         const unsigned int place = animation->first_key + at;
         const Reddo2dKey *const key = &skeleton->keys[place];
-        orders[at] = (DopesheetOrder){key->target, key->timeline, dopesheet_frame(key->time, skeleton->fps), place};
+        orders[count] = (DopesheetOrder){key->target, key->timeline, dopesheet_frame(key->time, skeleton->fps), place};
+        const int kept = (args->key_kept == NULL) || args->key_kept(skeleton, key->target, key->timeline);
+        // a key that shows adds 1, and another adds 0
+        count += (unsigned int)(kept != 0);
     }
     if (count > 1u)
     {
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = orders, .bytes = sizeof(DopesheetOrder),
-                         .scratch = orders + count, .count = count, .order = dopesheet_order);
+                         .scratch = orders + all, .count = count, .order = dopesheet_order);
     }
     DopesheetWalk walk = {skeleton, orders, args->rows_out, args->rows_room, 0u, args->keys_out, args->keys_room,
                           0u,       0};

@@ -165,7 +165,8 @@ int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
     const int advanced = skeleton_editor_advanced(args->now_ms);
     const int followed = skeleton_editor_sheet_followed();
     const int graphed = skeleton_editor_graph_followed();
-    return read | advanced | followed | graphed;
+    const int tracked = skeleton_editor_sheet_tracked();
+    return read | advanced | followed | graphed | tracked;
 }
 
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
@@ -219,10 +220,10 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .graph_favor_mode = skeleton_editor_favor_mode(),
         .graph_favor = skeleton_editor_favor_place(),
         .graph_favoring = skeleton_editor_favor_held(),
-        .graph_locked = g_skeleton_editor.graph_locked,
-        .graph_filter = skeleton_editor_filter_mask(),
-        .graph_filtering = g_skeleton_editor.graph_filtering,
-        .graph_filter_open = g_skeleton_editor.graph_filter_open};
+        .locked = g_skeleton_editor.locked[skeleton_editor_foot()],
+        .filter = skeleton_editor_filter_mask(skeleton_editor_foot()),
+        .filtering = g_skeleton_editor.filtering[skeleton_editor_foot()],
+        .filter_open = g_skeleton_editor.filter_open};
 }
 
 void cli_skeleton_editor_picked(const CliSkeletonEditorCfg *args)

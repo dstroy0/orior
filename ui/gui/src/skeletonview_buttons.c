@@ -7,7 +7,8 @@
 // The Favor slider stands in the bar at the top of the Graph, before Frame and Auto. Its mode button shows its mode,
 // and a press steps to the next mode, or to the mode before with Shift. The slider and the heart of Spine follow.
 //
-// Lock, Refresh and Select of Spine stand in the same bar, after the controls of the playback
+// Lock, Refresh and Select of Spine stand in the bar of the Graph and of the Dopesheet, after the controls of the
+// playback. Each acts on the view on show
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
@@ -80,17 +81,19 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
     laid->favoring[2] = (Rect){heart, frame.y, tall, tall};
     laid->favoring[1] = (Rect){heart - pad - slider, frame.y, slider, tall};
     laid->favoring[0] = (Rect){heart - (2 * pad) - slider - widest, frame.y, widest, tall};
-    // the lock is a square after the controls of the playback, and its words follow
+    // The lock is a square after the controls of the playback, and its words follow. They stand in the bar of the
+    // Graph and of the Dopesheet, at the height of the controls
     const Rect last = laid->controls[GUI_SKELETONVIEW_CONTROLS - 1u];
+    const int side = last.height;
     int place = last.x + last.width + (2 * pad);
-    laid->locking[0] = (Rect){place, frame.y, tall, tall};
-    place += tall;
+    laid->locking[0] = (Rect){place, last.y, side, side};
+    place += side;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOCK_WORDS; at += 1u)
     {
-        const int width = footed ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                              .text = gui_skeletonview_lock_words[at])
-                                 : 0;
-        laid->locking[at + 1u] = (Rect){place, frame.y, width, tall};
+        const int width = (side > 0) ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
+                                                  .text = gui_skeletonview_lock_words[at])
+                                     : 0;
+        laid->locking[at + 1u] = (Rect){place, last.y, width, side};
         place += width;
     }
 }

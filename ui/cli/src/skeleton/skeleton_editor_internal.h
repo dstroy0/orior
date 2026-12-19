@@ -55,9 +55,14 @@ typedef struct
 //
 // Then comes the line of the cursor at the last read of the rows, from 1. The whole name of the record that the rows
 // show follows. That name is empty, with `graph_each` 1, where the rows show each bone. Lock of Spine keeps that
-// name, and `graph_locked` is 1 while it holds. `graph_anchor` is the row of the curve of the last press on a key
-// or a handle of the Graph. The filters follow: the bits that their mask leaves out, whether they
-// are on, and whether their menu is open (skeleton_editor_filter.c).
+// name. `locked` is 1 for each view at the foot while its lock holds.
+//
+// `graph_anchor` is the row of the curve of the last press on a key or a handle of the Graph. The filters of each view at the foot follow: the bits that their mask
+// leaves out, and whether they are on. Then comes whether their menu is open (skeleton_editor_filter.c).
+//
+// The records of the Dopesheet follow: the line of the cursor at their last read, from 1, and the whole name of the
+// record on show. Then comes the whole name of the record of the selection. Each name is empty for no record
+// (skeleton_editor_sheet_rows.c).
 //
 // Then come the curves whose dot is on, each as the whole name of its record and its mark, and their count. A mark
 // is the timeline and the place of the curve in one number. Then come the box of the plot and whether Auto is on
@@ -123,11 +128,14 @@ typedef struct
     unsigned long long graph_line;
     char graph_record[REDDO2D_CHAIN_BYTES];
     int graph_each;
-    int graph_locked;
+    int locked[CLI_SKELETON_EDITOR_FOOT];
     unsigned int graph_anchor;
-    unsigned int graph_filter_out;
-    int graph_filtering;
-    int graph_filter_open;
+    unsigned int filter_out[CLI_SKELETON_EDITOR_FOOT];
+    int filtering[CLI_SKELETON_EDITOR_FOOT];
+    int filter_open;
+    unsigned long long sheet_line;
+    char sheet_record[REDDO2D_CHAIN_BYTES];
+    char sheet_selected[REDDO2D_CHAIN_BYTES];
     char shown_records[CLI_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[CLI_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;
@@ -183,6 +191,26 @@ void skeleton_editor_sheet_read(void);
 // The rows of the Dopesheet read again where the text of the view on show changed since their last read. 1 where this
 // call read them again (skeleton_editor_sheet.c)
 int skeleton_editor_sheet_followed(void);
+// 1 where a key of the active animation has its statement at `line`, from a binary search (skeleton_editor_sheet.c)
+int skeleton_editor_line_named(unsigned int line);
+// the line of the cursor of the view on show, from 1, and 0 where it has none (skeleton_editor_graph.c)
+unsigned long long skeleton_editor_cursor_line(void);
+// The place of the bone, `slot` or constraint of `skeleton` whose statement is at `line`. REDDO2D_NONE where no
+// record has its statement there (skeleton_editor_sheet_rows.c)
+unsigned int skeleton_editor_statement_found(const Reddo2dSkeleton *skeleton, unsigned long long line);
+// The selection and the record on show of the Dopesheet found from the cursor of the text in `skeleton`, before the
+// read of its rows (skeleton_editor_sheet_rows.c)
+void skeleton_editor_sheet_target_found(const Reddo2dSkeleton *skeleton);
+// 1 where the Dopesheet shows the keys of the timeline `timeline` of the record at the place `target`. The record
+// shows, and the filters of the Dopesheet show at least one curve of the timeline (skeleton_editor_sheet_rows.c)
+int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline);
+// The rows of the Dopesheet read again where the cursor moved to another line that holds no key, while the Dopesheet
+// is on show. 1 where this call read them again (skeleton_editor_sheet_rows.c)
+int skeleton_editor_sheet_tracked(void);
+// the view on show at the foot, CLI_SKELETON_EDITOR_DOPESHEET or CLI_SKELETON_EDITOR_GRAPH (skeleton_editor_rows.c)
+unsigned int skeleton_editor_foot(void);
+// the rows of the view on show at the foot read again from the text (skeleton_editor_rows.c)
+void skeleton_editor_foot_read(void);
 // the place in the animations of `skeleton` of the active animation, REDDO2D_NONE where the text has none of its name
 // (skeleton_editor_sheet.c)
 unsigned int skeleton_editor_animation_found(const Reddo2dSkeleton *skeleton);
@@ -357,11 +385,13 @@ float skeleton_editor_rise_snapped(const CliSkeletonEditorCfg *args, float rise,
 // where `lengths` is 0 (skeleton_editor_snap.c)
 double skeleton_editor_handle_reached(const float *key, const float *origin, const float *pressed, int lengths,
                                       float *pointer);
-// the mask of the filters of the Graph, the bits of CLI_SKELETON_FILTER_* (skeleton_editor_filter.c)
-unsigned int skeleton_editor_filter_mask(void);
-// 1 where the filters of the Graph show the curve `value` of the row of a timeline `sheet` (skeleton_editor_filter.c)
-int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *sheet,
-                                  unsigned int value);
+// The mask of the filters of the view `foot` at the foot, the bits of CLI_SKELETON_FILTER_*
+// (skeleton_editor_filter.c)
+unsigned int skeleton_editor_filter_mask(unsigned int foot);
+// 1 where the filters of the view `foot` at the foot show the curve `value` of the row of a timeline `sheet`
+// (skeleton_editor_filter.c)
+int skeleton_editor_filter_passed(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *sheet, unsigned int value,
+                                  unsigned int foot);
 // The dot of the curve row `row` set where `set` is 1, and else cleared. A set past the room of the dots leaves it
 // clear (skeleton_editor_graph.c)
 void skeleton_editor_graph_dot_put(const CliSkeletonGraphRow *row, int set);

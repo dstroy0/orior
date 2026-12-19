@@ -50,7 +50,7 @@ void skeletonview_filter_laid(const SkeletonviewCtx *args)
     {
         laid->filters[at] = (Rect){0, 0, 0, 0};
     }
-    if (!args->shown->graph_filter_open || (lock.height <= 0))
+    if (!args->shown->filter_open || (lock.height <= 0))
     {
         return;
     }
@@ -132,13 +132,13 @@ void skeletonview_filter_draw(const SkeletonviewCtx *args)
     const CliSkeletonEditorShown *const shown = args->shown;
     const SkeletonviewLaid *const laid = args->laid;
     // a filter is on where the filters are on and the mask leaves a filter out
-    const int on = shown->graph_filtering && (shown->graph_filter != CLI_SKELETON_FILTER_ALL);
+    const int on = shown->filtering && (shown->filter != CLI_SKELETON_FILTER_ALL);
     if (on)
     {
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->filtering, .color = palette->error);
     }
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = laid->filtering, .text = "filter",
-               .lit = (unsigned long long)(shown->graph_filter_open != 0));
+               .lit = (unsigned long long)(shown->filter_open != 0));
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid->menu))
     {
         return;
@@ -156,8 +156,8 @@ void skeletonview_filter_draw(const SkeletonviewCtx *args)
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_FILTER_WORDS; at += 1u)
     {
         const unsigned int bits = EMBED_CALL(cli_skeleton_filter.bits, CliSkeletonEditorCfg, .at = at);
-        const int lit = (at < CLI_SKELETON_FILTERS) ? ((shown->graph_filter & bits) == bits)
-                                                    : ((at == CLI_SKELETON_FILTERS) && shown->graph_filtering);
+        const int lit = (at < CLI_SKELETON_FILTERS) ? ((shown->filter & bits) == bits)
+                                                    : ((at == CLI_SKELETON_FILTERS) && shown->filtering);
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->filters[at],
                    .text = gui_skeletonview_filter_words[at], .lit = (unsigned long long)(lit != 0));
     }
