@@ -16,6 +16,11 @@
 #define FILTER_TIMELINES (REDDO2D_TIMELINE_EVENT + 1u)
 
 _Static_assert(CLI_SKELETON_FILTERS <= 32u, "the bits of the filters must fit in one unsigned int");
+_Static_assert((REDDO2D_TOOL_ROTATE == 0u) && (REDDO2D_TOOL_TRANSLATE == 1u) && (REDDO2D_TOOL_SCALE == 2u) &&
+                   (REDDO2D_TOOL_SHEAR == 3u) && (REDDO2D_CONSTRAINT_IK == 0u) &&
+                   (REDDO2D_CONSTRAINT_TRANSFORM == 1u) && (REDDO2D_CONSTRAINT_PATH == 2u) &&
+                   (REDDO2D_CONSTRAINT_PHYSICS == 3u),
+               "the tables of the tools and of the kinds of constraint keep their order");
 
 // The bits of each filter of the menu. Translate, Scale and Shear hold the bits of their X and of their Y
 static const unsigned int s_filter_bits[CLI_SKELETON_FILTERS] = {

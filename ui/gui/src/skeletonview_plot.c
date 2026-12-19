@@ -105,6 +105,11 @@ int skeletonview_plot_hit(const SkeletonviewCtx *args)
         }
     }
     found = (found != none) ? found : handle;
+    const int before = EMBED_CALL(
+        glass_raster_rect.rect_holds, RasterRectCfg,
+        .rect = EMBED_CALL(skeletonview_before_rect, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid),
+        .x = work->x, .y = work->y);
+    found = ((found == none) && before) ? GUI_SKELETONVIEW_PLOT_BEFORE : found;
     found = (found != none) ? found : plot_edge_found(args, reach);
     if (found == none)
     {
@@ -140,6 +145,11 @@ unsigned int skeletonview_plot_press(const SkeletonviewCtx *args)
                          .at = (index - GUI_SKELETONVIEW_PLOT_HANDLES) / 2u,
                          .handle = (index - GUI_SKELETONVIEW_PLOT_HANDLES) % 2u, .x = place.frame, .y = place.value,
                          .separates = (work->mods & MOD_ALT) != 0u);
+        return WORK_TAKEN;
+    }
+    if (index == GUI_SKELETONVIEW_PLOT_BEFORE)
+    {
+        EMBED_CALL(cli_skeleton_graph.before, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
     if ((index == GUI_SKELETONVIEW_PLOT_EDGES) || (index == GUI_SKELETONVIEW_PLOT_EDGES + 1u))

@@ -523,6 +523,9 @@ void cli_skeleton_graph_dotted(const CliSkeletonEditorCfg *args);
 void cli_skeleton_graph_framed(const CliSkeletonEditorCfg *args);
 // Auto turned on where it is off, and off where it is on. Auto fits the plot to the curves at each read
 void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args);
+// The arrow under frame 0 of the Graph: the plot moves a quarter of its frames to the right, so that more room
+// stands before frame 0. Auto goes off
+void cli_skeleton_graph_before(const CliSkeletonEditorCfg *args);
 // The axis `at` of a drag of keys turned on where it is off, and off where it is on. The axis is
 // CLI_SKELETON_GRAPH_LEFT_RIGHT or CLI_SKELETON_GRAPH_UP_DOWN, as the axes buttons of Spine. One axis stays on at least
 void cli_skeleton_graph_axis_turned(const CliSkeletonEditorCfg *args);
@@ -620,6 +623,7 @@ typedef struct
     void (*dotted)(const CliSkeletonEditorCfg *args);
     void (*framed)(const CliSkeletonEditorCfg *args);
     void (*automatic)(const CliSkeletonEditorCfg *args);
+    void (*before)(const CliSkeletonEditorCfg *args);
     void (*axis_turned)(const CliSkeletonEditorCfg *args);
     void (*snapping_turned)(const CliSkeletonEditorCfg *args);
     void (*handle_moded)(const CliSkeletonEditorCfg *args);
@@ -639,14 +643,15 @@ typedef struct
     int (*curved)(const CliSkeletonEditorCfg *args);
     int (*shaped)(const CliSkeletonEditorCfg *args);
 } CliSkeletonGraphNs;
-EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, axis_turned, snapping_turned, handle_moded,
-                   stored, swapped, zoomed, scrolled, held, panned, stretched, keyed, grabbed, boxed, moved, handled,
-                   edged, curved, shaped);
+EMBED_TABLE_LAYOUT(CliSkeletonGraphNs, tabbed, dotted, framed, automatic, before, axis_turned, snapping_turned,
+                   handle_moded, stored, swapped, zoomed, scrolled, held, panned, stretched, keyed, grabbed, boxed,
+                   moved, handled, edged, curved, shaped);
 EMBED_TABLE_STORAGE CliSkeletonGraphNs cli_skeleton_graph EMBED_UNUSED = {
     .tabbed = cli_skeleton_graph_tabbed,
     .dotted = cli_skeleton_graph_dotted,
     .framed = cli_skeleton_graph_framed,
     .automatic = cli_skeleton_graph_automatic,
+    .before = cli_skeleton_graph_before,
     .axis_turned = cli_skeleton_graph_axis_turned,
     .snapping_turned = cli_skeleton_graph_snapping_turned,
     .handle_moded = cli_skeleton_graph_handle_moded,

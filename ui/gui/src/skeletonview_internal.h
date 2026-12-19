@@ -22,7 +22,8 @@ _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKEL
                    (GUI_SKELETONVIEW_DOTS + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_CURVES) &&
                    (GUI_SKELETONVIEW_CURVES + CLI_SKELETON_GRAPH_ROWS <= GUI_SKELETONVIEW_PLOT) &&
                    (GUI_SKELETONVIEW_PLOT_RULER < GUI_SKELETONVIEW_PLOT_EDGES) &&
-                   (GUI_SKELETONVIEW_PLOT_EDGES + 2u <= GUI_SKELETONVIEW_PLOT_KEYS) &&
+                   (GUI_SKELETONVIEW_PLOT_EDGES + 2u <= GUI_SKELETONVIEW_PLOT_BEFORE) &&
+                   (GUI_SKELETONVIEW_PLOT_BEFORE < GUI_SKELETONVIEW_PLOT_KEYS) &&
                    (GUI_SKELETONVIEW_PLOT_KEYS + CLI_SKELETON_GRAPH_KEYS <= GUI_SKELETONVIEW_PLOT_HANDLES),
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
 _Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u),
@@ -123,6 +124,8 @@ typedef struct
     unsigned long long lit;
     const char *key;
     unsigned long long line;
+    const float *from;
+    const float *to;
 } SkeletonviewCtx;
 
 // `pixels` of the page at the frame's scale
@@ -259,6 +262,48 @@ EMBED_INLINE int skeletonview_plot_y(const SkeletonviewCtx *args)
     return (int)arith_round_f32(arith_min_f32(arith_max_f32(y, -SKELETONVIEW_PLOT_FAR), SKELETONVIEW_PLOT_FAR));
 }
 
+// the line from the frame and value `from` to `to` of the plot of the Graph, in `color`, clipped to the plot
+EMBED_INLINE void skeletonview_plot_line_draw(const SkeletonviewCtx *args)
+{
+    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->work->raster,
+               .x0 = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
+                                .place = args->from[0]),
+               .y0 = EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
+                                .place = args->from[1]),
+               .x1 = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
+                                .place = args->to[0]),
+               .y1 = EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
+                                .place = args->to[1]),
+               .color = args->color, .clip = args->laid->keys);
+}
+
+// A square of `pixels` pixels in the middle of the frame and the value `to` of the plot of the Graph, in `color`
+EMBED_INLINE void skeletonview_plot_square_draw(const SkeletonviewCtx *args)
+{
+    const int x = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
+                             .place = args->to[0]);
+    const int y = EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
+                             .place = args->to[1]);
+    const int side = args->pixels;
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
+                                  .one = (Rect){x - (side / 2), y - (side / 2), side, side}, .other = args->laid->keys),
+               .color = args->color);
+}
+
+// The arrow under frame 0 of the plot of the Graph: a square at the foot of the plot, at the right of frame 0. It
+// is empty where it does not stand inside the plot
+EMBED_INLINE Rect skeletonview_before_rect(const SkeletonviewCtx *args)
+{
+    const Rect plot = args->laid->keys;
+    const int side =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = (int)GUI_SKELETONVIEW_ICON);
+    const int x =
+        EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .place = 0.0f) + 1;
+    const int inside = (x >= plot.x) && (x + side <= plot.x + plot.width) && (plot.height > side);
+    return inside ? (Rect){x, plot.y + plot.height - side, side, side} : (Rect){0, 0, 0, 0};
+}
+
 // the frame of the plot of the Graph at the place `x`, and the value at the place `y`
 typedef struct
 {
@@ -283,6 +328,9 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args);
 // The press of `work` on a button of the strip of the Graph given to the editor. A press on another part gives
 // WORK_PASSED (skeletonview_buttons.c)
 unsigned int skeletonview_strip_press(const SkeletonviewCtx *args);
+// The curve of the row `at` of the Graph in `color`, with the curve outside its keys as Repeat shows it
+// (skeletonview_repeat.c)
+void skeletonview_repeat_draw(const SkeletonviewCtx *args);
 // The filter button laid before the lock, and the menu of the filters over the viewport while it is open. The lock
 // moves after the button (skeletonview_filter.c)
 void skeletonview_filter_laid(const SkeletonviewCtx *args);

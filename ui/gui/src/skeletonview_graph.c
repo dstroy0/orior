@@ -264,36 +264,8 @@ EMBED_INLINE void graph_ruler_draw(const SkeletonviewCtx *args)
     }
 }
 
-// the line from the frame and value `from` to `to` of the plot, in `color`, clipped to the plot
-EMBED_INLINE void graph_line_draw(const SkeletonviewCtx *args, const float *from, const float *to)
-{
-    EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->work->raster,
-               .x0 = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
-                                .place = from[0]),
-               .y0 = EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
-                                .place = from[1]),
-               .x1 = EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
-                                .place = to[0]),
-               .y1 = EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid,
-                                .place = to[1]),
-               .color = args->color, .clip = args->laid->keys);
-}
-
-// A square of `side` pixels in the middle of the frame and the value `at` of the plot, in `color`
-EMBED_INLINE void graph_square_draw(const SkeletonviewCtx *args, const float *at, int side)
-{
-    const int x =
-        EMBED_CALL(skeletonview_plot_x, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .place = at[0]);
-    const int y =
-        EMBED_CALL(skeletonview_plot_y, SkeletonviewCtx, .shown = args->shown, .laid = args->laid, .place = at[1]);
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->work->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg,
-                                  .one = (Rect){x - (side / 2), y - (side / 2), side, side}, .other = args->laid->keys),
-               .color = args->color);
-}
-
-// The curve of the row `at`: the line through its points in its color, then the handles of each bezier key, then
-// each key
+// The curve of the row `at`: the line through its points in its color, with the curve outside its keys
+// (skeletonview_repeat.c). Then come the handles of each bezier key, then each key
 EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -308,16 +280,11 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
         const CliSkeletonGraphPoint *const point = &shown->graph_stored[row->stored_first + at];
         const float from[2] = {point[-1].frame, point[-1].value};
         const float to[2] = {point->frame, point->value};
-        graph_line_draw(&dim, from, to);
+        EMBED_CALL(skeletonview_plot_line_draw, SkeletonviewCtx, .work = dim.work, .shown = dim.shown, .laid = dim.laid,
+                   .color = dim.color, .from = from, .to = to);
     }
-    const SkeletonviewCtx drawn = {.work = work, .shown = shown, .laid = args->laid, .color = color};
-    for (unsigned int at = 1u; at < row->points; at += 1u)
-    {
-        const CliSkeletonGraphPoint *const point = &shown->graph_points[row->first_point + at];
-        const float from[2] = {point[-1].frame, point[-1].value};
-        const float to[2] = {point->frame, point->value};
-        graph_line_draw(&drawn, from, to);
-    }
+    EMBED_CALL(skeletonview_repeat_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = args->laid,
+               .at = args->at, .color = color);
     const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_KEY);
     const SkeletonviewCtx handle = {.work = work, .shown = shown, .laid = args->laid, .color = palette->text_2};
     for (unsigned int at = 0u; at < row->keys; at += 1u)
@@ -329,10 +296,14 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
         }
         const float here[2] = {key->frame, key->value};
         const float there[2] = {key[1].frame, key[1].value};
-        graph_line_draw(&handle, here, &key->handles[0]);
-        graph_line_draw(&handle, there, &key->handles[2]);
-        graph_square_draw(&handle, &key->handles[0], side / 2);
-        graph_square_draw(&handle, &key->handles[2], side / 2);
+        EMBED_CALL(skeletonview_plot_line_draw, SkeletonviewCtx, .work = handle.work, .shown = handle.shown,
+                   .laid = handle.laid, .color = handle.color, .from = here, .to = &key->handles[0]);
+        EMBED_CALL(skeletonview_plot_line_draw, SkeletonviewCtx, .work = handle.work, .shown = handle.shown,
+                   .laid = handle.laid, .color = handle.color, .from = there, .to = &key->handles[2]);
+        EMBED_CALL(skeletonview_plot_square_draw, SkeletonviewCtx, .work = handle.work, .shown = handle.shown,
+                   .laid = handle.laid, .color = handle.color, .to = &key->handles[0], .pixels = side / 2);
+        EMBED_CALL(skeletonview_plot_square_draw, SkeletonviewCtx, .work = handle.work, .shown = handle.shown,
+                   .laid = handle.laid, .color = handle.color, .to = &key->handles[2], .pixels = side / 2);
     }
     for (unsigned int at = 0u; at < row->keys; at += 1u)
     {
@@ -342,7 +313,8 @@ EMBED_INLINE void graph_curve_draw(const SkeletonviewCtx *args)
                                         .shown = shown,
                                         .laid = args->laid,
                                         .color = (key->selected != 0u) ? palette->signal : palette->text};
-        graph_square_draw(&square, here, side);
+        EMBED_CALL(skeletonview_plot_square_draw, SkeletonviewCtx, .work = square.work, .shown = square.shown,
+                   .laid = square.laid, .color = square.color, .to = here, .pixels = side);
     }
 }
 
@@ -395,6 +367,10 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
             EMBED_CALL(graph_curve_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at);
         }
     }
+    EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work,
+               .rect =
+                   EMBED_CALL(skeletonview_before_rect, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid),
+               .text = "first", .lit = 0ULL);
     const int bottom = laid->names.y + laid->names.height;
     Rect rect = {laid->names.x, laid->names.y, laid->names.width, laid->row};
     for (unsigned int at = shown->graph_first; (at < shown->graph_rows) && (rect.y < bottom); at += 1u)

@@ -1139,6 +1139,86 @@ static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
               "a second press on the lock unlocks the Graph, which follows the cursor on the bone");
 }
 
+// the most rows of the plot that a check keeps
+#define PLOT_ROWS 512
+
+// the pixels of the column `x` of `plot` kept in `kept`, PLOT_ROWS at most
+static void plot_column_kept(const Raster *raster, Rect plot, int x, Color *kept)
+{
+    for (int row = 0; (row < plot.height) && (row < PLOT_ROWS); row += 1)
+    {
+        kept[row] = pixel_at(raster, x, plot.y + row);
+    }
+}
+
+// the count of the rows of the column `x` of `plot` that are not `kept` and that neither form holds in `color`
+static int plot_column_changed(const Raster *raster, Rect plot, int x, const Color *kept, Color color)
+{
+    int changed = 0;
+    for (int row = 0; (row < plot.height) && (row < PLOT_ROWS); row += 1)
+    {
+        const Color now = pixel_at(raster, x, plot.y + row);
+        changed += (now != kept[row]) && (now != color) && (kept[row] != color);
+    }
+    return changed;
+}
+
+// Repeat, the loop of the playback, and the arrow under frame 0. The animation has 2 frames, and its keys are 0 at
+// frame 0 and 180 at frame 2. With the loop off, the setup pose 0 holds before frame 0 and 180 holds after frame 2.
+// With the loop on, the curve stands dim before and after the animation, in a color that blends with the ground. The
+// arrow moves the plot to the right
+static void repeat_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    const Rect plot = plot_placed(frame);
+    const int looped = shown_read().loop;
+    if (looped)
+    {
+        (void)EMBED_CALL(cli_skeleton_editor.played, CliSkeletonEditorCfg, .control = CLI_SKELETON_EDITOR_LOOP);
+    }
+    const float after[2] = {2.1f, 180.0f};
+    const float before[2] = {-0.1f, 0.0f};
+    int place[4] = {0};
+    plot_point(plot, after, &place[0], &place[1]);
+    plot_point(plot, before, &place[2], &place[3]);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((shown_read().span->frames == 2u) && column_holds(raster, place[0], place[1], palette->link) &&
+                  column_holds(raster, place[2], place[3], palette->link),
+              "with the loop off, the setup pose holds before the first key and the last value after the last key");
+    static Color kept[2][PLOT_ROWS];
+    plot_column_kept(raster, plot, place[0], kept[0]);
+    plot_column_kept(raster, plot, place[2], kept[1]);
+    (void)EMBED_CALL(cli_skeleton_editor.played, CliSkeletonEditorCfg, .control = CLI_SKELETON_EDITOR_LOOP);
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(shown_read().loop && (plot_column_changed(raster, plot, place[0], kept[0], palette->link) > 0) &&
+                  (plot_column_changed(raster, plot, place[2], kept[1], palette->link) > 0) &&
+                  !column_holds(raster, place[0], place[1], palette->link),
+              "with the loop on, the curve stands dim before and after the animation");
+    if (!looped)
+    {
+        (void)EMBED_CALL(cli_skeleton_editor.played, CliSkeletonEditorCfg, .control = CLI_SKELETON_EDITOR_LOOP);
+    }
+    const float zero[2] = {0.0f, 0.0f};
+    int zero_x = 0;
+    int zero_y = 0;
+    plot_point(plot, zero, &zero_x, &zero_y);
+    const int side = (int)GUI_SKELETONVIEW_ICON;
+    const CliSkeletonEditorShown shown = shown_read();
+    cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
+                          .x = zero_x + 1 + (side / 2),
+                          .y = plot.y + plot.height - (side / 2)) == GUI_SKELETONVIEW_PLOT_BEFORE) &&
+                  (pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOT_BEFORE) == (int)WORK_TAKEN) &&
+                  near(shown_read().plot[0], shown.plot[0] - (shown.plot[2] / 4.0f)) && !shown_read().graph_auto,
+              "the arrow under frame 0 moves the plot a quarter of its frames to the right, and Auto goes off");
+    // Auto on fits the plot to its curves again
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    if (!shown.graph_auto)
+    {
+        (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_PLOTTING + 1u);
+    }
+    cli_check(near(shown_read().plot[0], shown.plot[0]) && (shown_read().graph_auto == shown.graph_auto),
+              "Auto fits the plot again");
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -1183,6 +1263,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   (pixel_at(raster, start_x, plot.y + 2) == palette->signal),
               "the curve is a line in the link color, the selected key is in the signal color, and the frame on show "
               "is a line");
+    repeat_checked(raster, work, frame, glyphs, palette);
     cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = middle_x,
                           .y = middle_y) == GUI_SKELETONVIEW_PLOT) &&
                   (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,

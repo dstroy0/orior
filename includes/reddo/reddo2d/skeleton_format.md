@@ -451,6 +451,11 @@ A press on a filter shows its curves alone, and Ctrl or Shift adds the filter or
 bone transform of the tool of the main toolbar. Reset puts back each filter. Filter in the menu, or a right press on
 the button, turns the filters on or off. The button shows red while a filter leaves curves out.
 
+Repeat of Spine is the loop of the playback. With the loop off, the Graph shows the setup pose at the left of the first
+key. The value of the last key stands at the right of the last key. With the loop on, the animation starts again after its
+last frame, and its curves stand dim before and after it. Where the first and the last keys have one value and are
+bezier keys, each shows the handle of the other. The arrow under frame 0 adds room before frame 0, and Auto goes off.
+
 The Favor slider of the Graph moves the selected keys, and each drag is one step of undo. Its middle keeps the values
 of the keys, and a place past an end goes further. Its modes are those of Spine:
 

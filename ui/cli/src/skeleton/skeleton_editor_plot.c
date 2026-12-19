@@ -138,6 +138,15 @@ void cli_skeleton_graph_framed(const CliSkeletonEditorCfg *args)
     skeleton_editor_graph_fitted(1);
 }
 
+void cli_skeleton_graph_before(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    // a quarter of the frames on show more stands before frame 0, and Auto goes off so that no fit takes it away
+    editor->plot[0] -= editor->plot[2] * 0.25f;
+    editor->graph_auto = 0;
+}
+
 void cli_skeleton_graph_automatic(const CliSkeletonEditorCfg *args)
 {
     (void)args;
