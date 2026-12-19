@@ -13,3 +13,4 @@ import NoiseCatalog.Formulas.Points
 import NoiseCatalog.Arto
 import NoiseCatalog.Efficacy
 import NoiseCatalog.Hypotheses
+import NoiseCatalog.Tower
