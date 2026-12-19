@@ -5379,7 +5379,7 @@ The EM movie does not code on the device:
 \end{longtable}
 }
 
-The device pool is one cuMemAlloc of -M less the staging region. The card holds 8 GB. Above that, WDDM pages the pool to system memory, and the commit reaches about twice -M.
+\texttt{entry\_\allowbreak{}memory\_\allowbreak{}budget} declares the pool of the device at -M less the staging region. \texttt{platform\_\allowbreak{}device\_\allowbreak{}storage\_\allowbreak{}taken} takes that pool from the system one time. MMgr takes each cell of the device from it. -M also bounds the host pool, which holds the staging region. The commit thus counts two pools of about -M each, and it reaches about twice -M. A guess, untested: past the 8 GB of the card, the system backs the pool of the device with its own memory.
 
 The sieve on the device takes the depth piece in 104.9 s, and no term pays. The crystal of kcr takes 4,904,246 bytes:
 

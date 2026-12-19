@@ -3698,8 +3698,10 @@ The EM movie does not code on the device:
 | 24 GiB | a commit of 48.4 GB and a working set of 29.7 GB, with no output in 21 min, then a stop |
 | 32 GiB | the TIFF reader does not read the file |
 
-The device pool is one cuMemAlloc of -M less the staging region. The card holds 8 GB. Above that, WDDM pages the pool to
-system memory, and the commit reaches about twice -M.
+`entry_memory_budget` declares the pool of the device at -M less the staging region. `platform_device_storage_taken`
+takes that pool from the system one time. MMgr takes each cell of the device from it. -M also bounds the host
+pool, which holds the staging region. The commit thus counts two pools of about -M each, and it reaches about twice
+-M. A guess, untested: past the 8 GB of the card, the system backs the pool of the device with its own memory.
 
 The sieve on the device takes the depth piece in 104.9 s, and no term pays. The crystal of kcr takes 4,904,246 bytes:
 
