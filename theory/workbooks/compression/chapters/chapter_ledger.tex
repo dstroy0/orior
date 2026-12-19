@@ -6026,3 +6026,60 @@ The zero map and the runs have one order-0 bound to 3,925 bytes. The zeros thus 
 The idr0054A entry (R6) does not hold on EM. On the 27 u1 channels of idr0054A the least form takes 65,048,333 bytes against 136,218,101 for arto's crystals. On the EM movie it takes 274,176,496 against 275,384,423.
 
 Status: measured. The split wins by 1,207,927 bytes, and the choice of a form goes to the user.
+
+\section{\texorpdfstring{The priced byte parse and the counted price over 71 sets (host)}{The priced byte parse and the counted price over 71 sets (host)}}
+
+The device session gave kcr's byte form a priced parse (main e2b68625d). On that build, arto -N ran over the 71 sets of the Pi, one at a time. The baseline is the sieve of 19 December under -P size, with the parse before. Each run exits 0, and each restore gives every sample back. No set grows.
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.0962\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1339\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1339\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1334\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1334\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1229\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1232\linewidth-2\tabcolsep\relax}}
+\toprule
+sets & start, before & start, priced & end, before & end, priced & end, change & ms, before & ms, priced \\
+\midrule
+\endhead
+40 camera raws & 440,796,376 & 429,082,351 & 384,825,086 & 384,790,170 & -34,916 & 5,775,300 & 6,949,320 \\
+31 earlier sets & 707,948,467 & 698,066,720 & 688,460,732 & 686,772,993 & -1,687,739 & 12,372,450 & 14,643,560 \\
+\bottomrule
+\end{longtable}
+}
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2137\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1745\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1741\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1403\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1487\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1487\linewidth-2\tabcolsep\relax}}
+\toprule
+set & end, before & end, priced & change & ms, before & ms, priced \\
+\midrule
+\endhead
+hst\_\allowbreak{}acs & 48,503,411 & 47,694,467 & -808,944 & 981,220 & 718,160 \\
+adv\_\allowbreak{}palette & 1,376,090 & 1,068,890 & -307,200 & 41,510 & 49,710 \\
+ccd\_\allowbreak{}dark & 111,969,648 & 111,721,747 & -247,901 & 2,146,300 & 2,899,350 \\
+ccd\_\allowbreak{}light & 25,739,924 & 25,511,233 & -228,691 & 487,870 & 605,490 \\
+adv\_\allowbreak{}labels & 114,801 & 68,741 & -46,060 & 51,270 & 38,420 \\
+adv\_\allowbreak{}tile & 220,227 & 177,851 & -42,376 & 68,470 & 68,540 \\
+HUAWEI VOG-L29 & 5,037,384 & 5,002,468 & -34,916 & 99,470 & 125,730 \\
+OBXXXX1A\_\allowbreak{}2frame & 53,396 & 46,829 & -6,567 & 11,690 & 6,200 \\
+\bottomrule
+\end{longtable}
+}
+
+The 71 sets end 1,722,655 bytes lower for 3,445,130 ms more. On the camera raws the start falls by 11,714,025 bytes, and the end by 34,916 alone. The ranks at each site already take what the byte form now takes, as under the four forms. On hst\_\allowbreak{}acs the sieve runs faster, since its least form changes.
+
+The counted price. The device session then priced each crystal of the sieve by its count alone (main 545a533f0). A price no longer writes its code. Four sets ran again on main 3a80204a0, which holds that change:
+
+{\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2314\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1814\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1439\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1439\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1497\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1497\linewidth-2\tabcolsep\relax}}
+\toprule
+set & report & ms, written & ms, counted & peak kB, written & peak kB, counted \\
+\midrule
+\endhead
+adv\_\allowbreak{}palette & the same line for line & 49,710 & 49,830 & 85,792 & 65,296 \\
+OBXXXX1A\_\allowbreak{}2frame & the same line for line & 6,200 & 6,200 & 24,672 & 21,616 \\
+hst\_\allowbreak{}acs & the same line for line & 718,160 & 712,700 & 941,088 & 642,592 \\
+HUAWEI VOG-L29 & the same line for line & 125,730 & 126,240 & 158,736 & 139,792 \\
+\bottomrule
+\end{longtable}
+}
+
+Status: measured. The reports lie in \textasciitilde{}/compress\_\allowbreak{}bench/sensors/run\_\allowbreak{}kcrparse and memfix\_\allowbreak{}check, and in \textasciitilde{}/compress\_\allowbreak{}bench/noise\_\allowbreak{}catalog/run\_\allowbreak{}kcrparse31.

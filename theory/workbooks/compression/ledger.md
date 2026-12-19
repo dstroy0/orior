@@ -4218,3 +4218,42 @@ The idr0054A entry (R6) does not hold on EM. On the 27 u1 channels of idr0054A t
 against 136,218,101 for arto's crystals. On the EM movie it takes 274,176,496 against 275,384,423.
 
 Status: measured. The split wins by 1,207,927 bytes, and the choice of a form goes to the user.
+
+## The priced byte parse and the counted price over 71 sets (host)
+
+The device session gave kcr's byte form a priced parse (main e2b68625d). On that build, arto -N ran over the 71 sets of
+the Pi, one at a time. The baseline is the sieve of 19 December under -P size, with the parse before. Each run exits 0,
+and each restore gives every sample back. No set grows.
+
+| sets | start, before | start, priced | end, before | end, priced | end, change | ms, before | ms, priced |
+|---|---|---|---|---|---|---|---|
+| 40 camera raws | 440,796,376 | 429,082,351 | 384,825,086 | 384,790,170 | -34,916 | 5,775,300 | 6,949,320 |
+| 31 earlier sets | 707,948,467 | 698,066,720 | 688,460,732 | 686,772,993 | -1,687,739 | 12,372,450 | 14,643,560 |
+
+| set | end, before | end, priced | change | ms, before | ms, priced |
+|---|---|---|---|---|---|
+| hst_acs | 48,503,411 | 47,694,467 | -808,944 | 981,220 | 718,160 |
+| adv_palette | 1,376,090 | 1,068,890 | -307,200 | 41,510 | 49,710 |
+| ccd_dark | 111,969,648 | 111,721,747 | -247,901 | 2,146,300 | 2,899,350 |
+| ccd_light | 25,739,924 | 25,511,233 | -228,691 | 487,870 | 605,490 |
+| adv_labels | 114,801 | 68,741 | -46,060 | 51,270 | 38,420 |
+| adv_tile | 220,227 | 177,851 | -42,376 | 68,470 | 68,540 |
+| HUAWEI VOG-L29 | 5,037,384 | 5,002,468 | -34,916 | 99,470 | 125,730 |
+| OBXXXX1A_2frame | 53,396 | 46,829 | -6,567 | 11,690 | 6,200 |
+
+The 71 sets end 1,722,655 bytes lower for 3,445,130 ms more. On the camera raws the start falls by 11,714,025 bytes,
+and the end by 34,916 alone. The ranks at each site already take what the byte form now takes, as under the four
+forms. On hst_acs the sieve runs faster, since its least form changes.
+
+The counted price. The device session then priced each crystal of the sieve by its count alone (main 545a533f0). A
+price no longer writes its code. Four sets ran again on main 3a80204a0, which holds that change:
+
+| set | report | ms, written | ms, counted | peak kB, written | peak kB, counted |
+|---|---|---|---|---|---|
+| adv_palette | the same line for line | 49,710 | 49,830 | 85,792 | 65,296 |
+| OBXXXX1A_2frame | the same line for line | 6,200 | 6,200 | 24,672 | 21,616 |
+| hst_acs | the same line for line | 718,160 | 712,700 | 941,088 | 642,592 |
+| HUAWEI VOG-L29 | the same line for line | 125,730 | 126,240 | 158,736 | 139,792 |
+
+Status: measured. The reports lie in ~/compress_bench/sensors/run_kcrparse and memfix_check, and in
+~/compress_bench/noise_catalog/run_kcrparse31.
