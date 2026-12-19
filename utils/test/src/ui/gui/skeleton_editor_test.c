@@ -1536,6 +1536,51 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// The middle of the frame `at` of the ruler, in the columns that the editor shows
+static int sheet_column_x(const WindowFrame *frame, unsigned int at)
+{
+    const Rect rect = frame->editor;
+    const CliSkeletonEditorShown shown = shown_read();
+    const int x = rect.x + GUI_SKELETONVIEW_NAMES_WIDTH;
+    const int width = rect.width - GUI_SKELETONVIEW_TREE - GUI_SKELETONVIEW_NAMES_WIDTH;
+    const float across = (shown.sheet_across > 0.0f) ? shown.sheet_across : 1.0f;
+    // a place of the ruler is a few thousand pixels, far inside a float and an int
+    return x + (int)((((float)at + 0.5f) - shown.sheet_from) * ((float)width / across));
+}
+
+// Offset in the loop range from the frame 0 to the frame 3, whose keys hold 0. A drag of the key at the frame 2 by
+// two frames goes past the end of the range, and comes back in at the frame 1. The key at the frame 4 is outside the
+// range and stays. One undo takes back the drag
+static void offset_range_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const Rect rect = frame->editor;
+    const int sheet_y = rect.y + rect.height - GUI_SKELETONVIEW_SHEET_HEIGHT;
+    const int row_y = sheet_y + GUI_SKELETONVIEW_BAR + (2 * GUI_SKELETONVIEW_ROW) + (GUI_SKELETONVIEW_ROW / 2);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 3u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING + 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING + 1u);
+    // the keys of the bone root are at the frames 0, 2, 3 and 4, and the second is at the frame 2
+    const unsigned int middle = GUI_SKELETONVIEW_KEYS + shown_read().sheet[1].first + 1u;
+    cli_check(
+        (shown_read().loop_ends[0] == 0u) && (shown_read().loop_ends[1] == 3u) && shown_read().sheet_offset &&
+            (key_pressed(work, frame, glyphs, middle, sheet_column_x(frame, 2u), row_y, 0u, 1u) == (int)WORK_CURSOR) &&
+            (moved_to(work, frame, glyphs, sheet_column_x(frame, 4u), row_y, 0u) == WORK_EDITED) &&
+            view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 0.5\nroot.rotate(deg 180)\ntime 1.5\n"
+                            "root.rotate(deg 0)\ntime 2\nroot.rotate(deg 90)\nend\n"),
+        "Offset in the loop range brings a key past its end back in at its start");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(view_holds(key, "time 1\nroot.rotate(deg 180)\ntime 1.5\nroot.rotate(deg 0)\ntime 2\n"),
+              "one undo takes back the drag with Offset in the loop range");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_SHIFTING + 1u);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOOPING + 1u);
+}
+
 // `text` typed into the view, one byte
 static int field_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
 {
@@ -1543,13 +1588,13 @@ static int field_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, con
                       .length = 1ULL);
 }
 
-// The fields of the bar of the Dopesheet, with a key at 2 seconds that gives the animation turn 4 frames. The store
-// bakes the text with the key, and the first text again after the undo. The frame
-// field shows a typed frame. Loop Start and End set the ends of the loop range, and a playback with Repeat stays inside
-// it. A box sets an end, and an empty box clears it
+// The fields of the bar of the Dopesheet, with keys at 1.5 and 2 seconds that give the animation turn 4 frames. The
+// store bakes the text with the key, and the first text again after the undo. The frame field shows a typed frame. Loop
+// Start and End set the ends of the loop range, and a playback with Repeat stays inside it. A box sets an end, and an
+// empty box clears it
 static void sheet_fields_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    static const char s_later[] = "time 2\nroot.rotate(deg 90)\n";
+    static const char s_later[] = "time 1.5\nroot.rotate(deg 0)\ntime 2\nroot.rotate(deg 90)\n";
     const ViewInput later = {.type = VIEW_REPLACE,
                              .text = s_later,
                              .length = sizeof(s_later) - 1u,
@@ -1623,7 +1668,8 @@ static void sheet_fields_checked(Work *work, const WindowFrame *frame, Glyphs *g
               "a typed box sets its end, an empty box clears it, and a second press of Loop Start clears its end");
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_PLAY);
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_CONTROL + CLI_SKELETON_EDITOR_LOOP);
-    cli_check(undone(work, frame, glyphs, key), "one undo takes back the key at 2 seconds");
+    offset_range_checked(work, frame, glyphs, key);
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the keys at 1.5 and 2 seconds");
     baked("skel/dot.skeleton", s_square, 3ULL);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
@@ -1752,7 +1798,6 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     sheet_fields_checked(work, frame, glyphs, key);
 }
 
-// whether the key `at` of the row of the bone root stands selected
 // A loop made by a key of 0 at the frame 4. Ctrl and Alt in a drag of the key at 0 move it a frame inside the loop. A
 // key at 0 and the last key take 60, the value of the loop at its end. Ctrl and Alt let go put the keys back, as a
 // move gives them. One undo takes back the drag, and one more the new key

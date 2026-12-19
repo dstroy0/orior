@@ -235,12 +235,13 @@ int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args);
 // time of each key goes into its record, and a write with no shift puts them into the body. The `length` bytes at
 // `text_out` are the bytes of the take, and new lines go after them inside `text_room` bytes.
 //
-// The loop of the animation goes from 0 to the time of the last key of the take. A timeline loops where its first
-// key is at 0 and its last key at the end of the loop, with the same values. A selected key of such a timeline moves
-// inside the loop, and comes back in at the other end where it passes one. Its last key stays.
+// The loop goes from `loop_from` to `loop_to` seconds, the loop range. Where `loop_to` is not past `loop_from`, it goes
+// from 0 to the time of the last key of the take. A timeline loops where it has a key at each end of the loop, with
+// the same values. A selected key of such a timeline inside the loop moves inside it, and comes back in at the other
+// end where it passes one. The key at the end stays, and each key outside the loop stays.
 //
-// Where its key at 0 moves away, a copy of that key goes at 0. That copy and the last key take the value of the loop
-// at its end. A selected key of another timeline moves no earlier than 0, as a move gives it.
+// Where its key at the start moves away, a copy of that key goes at the start. That copy and the key at the end take
+// the value of the loop at its end. A selected key of another timeline moves no earlier than 0, as a move gives it.
 //
 // The count of the keys goes into `entries_count_out`, and the new length into `length_out`. The sort takes a cell
 // from `owner`, and gives it back. The answer is 1, or 0 where the keys, the text or the cell have no room
@@ -295,6 +296,8 @@ struct Reddo2dDopesheetCfg
     const Reddo2dDopesheetEntry *pasted;
     int (*key_kept)(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline);
     const char *record;
+    double loop_from;
+    double loop_to;
 };
 
 typedef struct

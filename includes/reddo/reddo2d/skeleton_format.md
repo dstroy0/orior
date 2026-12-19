@@ -535,17 +535,17 @@ Alt in a drag of keys is Shift of Spine: the keys after the moved keys move with
 moved key changes, and its keys after its first moved key move. They keep their values and stay out of the
 selection. Alt let go in the drag puts them back. In the Graph, Alt with Shift or Ctrl does not carry them.
 
-Ctrl and Alt in a drag of keys are Offset of Spine. The loop of the animation goes from 0 to its last key. A
-timeline loops where its first key is at 0 and its last key at the end of the loop, with the same values. Its
-selected keys move inside the loop, and a key that passes an end comes back in at the other end. Its last key
-stays.
+Ctrl and Alt in a drag of keys are Offset of Spine. The loop is the loop range where it has both ends. Else it goes
+from 0 to the last key of the animation. A timeline loops where it has a key at each end of the loop, with the same
+values. Its selected keys inside the loop move inside it, and a key that passes an end comes back in at the other
+end. Its key at the end stays, and its keys outside the loop stay.
 
-Where its key at 0 moves away, a new key goes at 0. The new key and the last key take the value of the
-loop at its end, and thus the loop stays whole. A selected key of another timeline moves as in a drag. Offset in a
-second drag starts from the keys as they are, and a key at 0 that it made stays.
+Where its key at the start moves away, a new key goes at the start. The new key and the key at the end take the value
+of the loop at its end, and thus the loop stays whole. A selected key of another timeline moves as in a drag. Offset in a
+second drag starts from the keys as they are, and a key at the start that it made stays.
 
-Shift and Offset in the strip at the foot of the Dopesheet turn each on or off, and each is lit while it is on. While Shift is on,
-each drag of keys in the Dopesheet carries the keys after them, as Alt does. While Offset is on, each drag moves the
+Shift and Offset in the strip at the foot of the Dopesheet turn each on or off, and each is lit while it is on.
+While Shift is on, each drag of keys in the Dopesheet carries the keys after them, as Alt does. While Offset is on, each drag moves the
 keys inside the loop, as Ctrl and Alt do. Offset goes before Shift.
 
 Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
