@@ -336,9 +336,15 @@ theorem one32_value : binary32.value one32 = 1 := by
   simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul]
   rw [← pow2_natCast, pow2_mul_neg]
 
-/-- `widen_value`, `floorF32_value` and `ceilF32_value` take finite float bits. The bits of 2.5, and of 1, are such
-bits. -/
+/-- `widen_value`, `floorF32_value`, `ceilF32_value`, `roundF32_value` and `absF32_value` take finite float bits.
+`lt32_finite`, `minF32_value`, `maxF32_value`, `minF32_finite` and `maxF32_finite` take two. The bits of 2.5, and of
+1, are such bits. -/
 theorem f32_witness : binary32.finite twoAndHalf32 = true ∧ binary32.finite one32 = true := by decide
+
+/-- `clampF32_between` takes finite float bits, with `least` at most `most`. The float bits of 1 as the value and as
+each bound meet them all. -/
+theorem clamp32_witness : binary32.finite one32 = true ∧ binary32.value one32 ≤ binary32.value one32 :=
+  ⟨by decide, Rat.le_refl⟩
 
 /-- `narrow_exact` takes finite double bits of a value that a float holds. The double bits of 1 are such bits, the
 significand 1 at the power 0. -/
@@ -355,8 +361,9 @@ theorem int_holds_witness :
       (-(2 ^ 23) ≤ ((2 ^ 23) : Int) ∧ ((2 ^ 23) : Int) ≤ 2 ^ 23) := by
   decide
 
-/-- `floor_holds` takes a significand below `2 ^ 24` at a power from -149. The significand 1 at the power 0 is one
-on the branch of a whole value, and 5 at the power -1, the value 2.5, on the branch below `2 ^ 23`. -/
+/-- `floor_holds` and `round_holds` take a significand below `2 ^ 24` at a power from -149. The significand 1 at the
+power 0 is one on the branch of a whole value, and 5 at the power -1, the value 2.5, on the branch below `2 ^ 23`.
+`round_holds` takes the whole part toward 0 as its `T`, and that part exists for each value. -/
 theorem floor_holds_witness :
     (1 < 2 ^ 24 ∧ -149 ≤ (0 : Int) ∧ ((Nat.log2 1 : Nat) : Int) + 0 ≤ 127 ∧ 0 ≤ (0 : Int)) ∧
       (5 < 2 ^ 24 ∧ -149 ≤ (-1 : Int) ∧ ((Nat.log2 5 : Nat) : Int) + -1 ≤ 127 ∧ (-1 : Int) < 0) := by

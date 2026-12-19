@@ -1,5 +1,6 @@
 import Arith.Exact32
 import Arith.Integer
+import Arith.RoundEven
 
 /-!
 # arith, the float forms
@@ -14,6 +15,11 @@ back to a float. This file shows each step exact where the theorems of the doubl
 - `int_holds`, `floor_holds`. An integer from `-2 ^ 23` to `2 ^ 23`, and the floor of a value that a float holds, are
   values that a float holds.
 - `floorF32_value`, `ceilF32_value`. `arith_floor_f32` and `arith_ceil_f32` give the floor and the ceiling.
+- `round_holds`, `roundF32_value`. The nearest whole value of a value that a float holds is one too, and
+  `arith_round_f32` gives it, with a tie away from 0.
+- `absF32_value`. `arith_abs_f32` gives the magnitude.
+- `lt32_finite`, `minF32_value`, `maxF32_value`, `minF32_finite`, `maxF32_finite`, `clampF32_between`. The least, the
+  greatest and the clamp of floats, in the shape of `MinMax.lean`.
 - `floorWholeF32_value`, `ceilWholeF32_value`, `roundWholeF32_value`. The whole values of a float as integers of 64
   bits, in the range of `long long`.
 -/
@@ -266,6 +272,169 @@ theorem ceilF32_value (x : Nat) (fin : binary32.finite x = true) :
     top'
   unfold Functions.ceilF32
   exact ⟨nfin, by rw [nval, cval], nbound⟩
+
+/-- The nearest whole value of a value that a float holds, with a tie away from 0, is a value that a float holds.
+Where the power is at least 0, the value is whole and is its own nearest whole value. Where the power lies below 0,
+the nearest whole value lies from `-2 ^ 23` to `2 ^ 23`. -/
+theorem round_holds (s : Bool) (m : Nat) (e : Int) (hm : m < 2 ^ 24) (he : -149 ≤ e)
+    (top : (m.log2 : Int) + e ≤ 127) (T : Int)
+    (hT : T = if signOf s * (m : Rat) * pow2 e < 0 then -((-(signOf s * (m : Rat) * pow2 e)).floor)
+      else (signOf s * (m : Rat) * pow2 e).floor) :
+    ∃ (s' : Bool) (m' : Nat) (e' : Int),
+      ((Round.nearest (signOf s * (m : Rat) * pow2 e) T : Int) : Rat) = signOf s' * (m' : Rat) * pow2 e' ∧
+      m' < 2 ^ 24 ∧ -149 ≤ e' ∧ (m'.log2 : Int) + e' ≤ 127 := by
+  have below : (-1 / 2 : Rat) < 0 := (Rat.div_lt_iff (by decide)).mpr (by rw [Rat.zero_mul]; decide)
+  by_cases big : 0 ≤ e
+  · obtain ⟨n, hn⟩ : ∃ n : Nat, (n : Int) = e := ⟨e.toNat, by omega⟩
+    obtain ⟨z, hz⟩ : ∃ z : Int, signOf s * (m : Rat) * pow2 e = (z : Rat) := by
+      refine ⟨if s then -((m * 2 ^ n : Nat) : Int) else ((m * 2 ^ n : Nat) : Int), ?_⟩
+      rw [← hn, pow2_natCast]
+      cases s
+      · simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul, Rat.intCast_natCast, Rat.natCast_mul]
+      · simp only [signOf, ↓reduceIte, Rat.intCast_neg, Rat.intCast_natCast, Rat.natCast_mul]
+        grind
+    have Tz : T = z := by
+      rw [hT, hz]
+      split
+      · rw [← Rat.intCast_neg, Rat.floor_intCast, Int.neg_neg]
+      · rw [Rat.floor_intCast]
+    have nz : Round.nearest (signOf s * (m : Rat) * pow2 e) T = z := by
+      unfold Round.nearest
+      rw [hz, Tz, Rat.sub_self, ite_eq_right (Rat.not_le.mpr RoundEven.half_pos), ite_eq_right (Rat.not_le.mpr below)]
+    refine ⟨s, m, e, ?_, hm, he, top⟩
+    rw [nz, ← hz]
+  · have m_lt : (m : Rat) < ((2 ^ 24 : Nat) : Rat) := Rat.natCast_lt_natCast.mpr hm
+    have small : (m : Rat) * pow2 e < pow2 23 := by
+      have step : (m : Rat) * pow2 e ≤ (m : Rat) * pow2 (-1) :=
+        Rat.mul_le_mul_of_nonneg_left (pow2_le_pow2 (by omega)) (Rat.natCast_nonneg)
+      have top_lt : (m : Rat) * pow2 (-1) < pow2 24 * pow2 (-1) := by
+        rw [show (24 : Int) = ((24 : Nat) : Int) from rfl, pow2_natCast]
+        exact Rat.mul_lt_mul_of_pos_right m_lt (pow2_pos _)
+      have join : pow2 24 * pow2 (-1) = pow2 23 := by rw [← pow2_add]; rfl
+      rw [join] at top_lt
+      exact rat_lt_of_le_of_lt step top_lt
+    have nonneg : 0 ≤ (m : Rat) * pow2 e := Rat.mul_nonneg Rat.natCast_nonneg (Rat.le_of_lt (pow2_pos e))
+    obtain ⟨lo, hi⟩ := signed_bound s ((m : Rat) * pow2 e) (pow2 23) nonneg small
+    rw [← Rat.mul_assoc] at lo hi
+    have near := (Round.round_nearest (signOf s * (m : Rat) * pow2 e) T hT).1
+    generalize signOf s * (m : Rat) * pow2 e = q at lo hi near ⊢
+    generalize Round.nearest q T = N at near ⊢
+    have p23 : pow2 23 = (((2 ^ 23 : Nat) : Int) : Rat) := by
+      rw [show (23 : Int) = ((23 : Nat) : Int) from rfl, pow2_natCast, Rat.intCast_natCast]
+    rw [p23] at lo hi
+    obtain ⟨n1, n2⟩ := near
+    have two : (1 / 2 : Rat) + 1 / 2 = 1 := by grind
+    have pos := RoundEven.half_pos
+    generalize (1 / 2 : Rat) = h at two pos n1 n2
+    have up : (N : Rat) < (((2 ^ 23 : Nat) : Int) : Rat) + 1 := by grind
+    have dn : -((((2 ^ 23 : Nat) : Int)) : Rat) < (N : Rat) + 1 := by grind
+    rw [← Rat.intCast_one, ← Rat.intCast_add, Rat.intCast_lt_intCast] at up
+    rw [← Rat.intCast_neg, ← Rat.intCast_one, ← Rat.intCast_add, Rat.intCast_lt_intCast] at dn
+    obtain ⟨hv, hm', he', top'⟩ := int_holds N (by omega) (by omega)
+    exact ⟨_, _, _, hv, hm', he', top'⟩
+
+/-- `arith_round_f32` of finite float bits gives finite float bits that hold the nearest whole value, with a tie away
+from 0. -/
+theorem roundF32_value (x : Nat) (fin : binary32.finite x = true) :
+    binary32.finite (roundF32 x) = true ∧
+      binary32.value (roundF32 x) = ((Round.nearest (binary32.value x) (binary64.truncate (widen x)) : Int) : Rat) ∧
+      roundF32 x < 2 ^ 32 := by
+  obtain ⟨wfin, wval, wbound⟩ := widen_value x fin
+  obtain ⟨rfin, rval⟩ := Round.round_value (widen x) wbound wfin
+  rw [wval] at rval
+  have hT : binary64.truncate (widen x) = if binary32.value x < 0 then -((-binary32.value x).floor)
+      else (binary32.value x).floor := by
+    unfold Format.truncate
+    simp only [wval]
+  obtain ⟨hm, hlow, hhigh, -⟩ := parts32 x fin
+  have L : (binary32.significand x).log2 < 24 := by
+    rcases Nat.eq_zero_or_pos (binary32.significand x) with h | h
+    · rw [h]
+      decide
+    · exact (Nat.log2_lt (by omega)).mpr hm
+  rw [value32] at hT
+  obtain ⟨s', m', e', hv, hm', he', top'⟩ := round_holds (binary32.sign x) (binary32.significand x)
+    (binary32.scale x) hm hlow (by omega) (binary64.truncate (widen x)) hT
+  rw [← value32] at hv
+  obtain ⟨nfin, nval, nbound⟩ := narrow_exact (round (widen x)) rfin s' m' e' (by rw [rval, hv]) hm' he' top'
+  unfold Functions.roundF32
+  exact ⟨nfin, by rw [nval, rval], nbound⟩
+
+/-- `arith_abs_f32` of finite float bits gives finite float bits that hold the magnitude of the value. -/
+theorem absF32_value (x : Nat) (fin : binary32.finite x = true) :
+    binary32.finite (absF32 x) = true ∧
+      binary32.value (absF32 x) = (if binary32.value x < 0 then -binary32.value x else binary32.value x) ∧
+      absF32 x < 2 ^ 32 := by
+  obtain ⟨wfin, wval, wbound⟩ := widen_value x fin
+  obtain ⟨afin, -, aval⟩ := RoundEven.abs_value (widen x) wbound wfin
+  rw [wval] at aval
+  obtain ⟨hm, hlow, hhigh, -⟩ := parts32 x fin
+  have L : (binary32.significand x).log2 < 24 := by
+    rcases Nat.eq_zero_or_pos (binary32.significand x) with h | h
+    · rw [h]
+      decide
+    · exact (Nat.log2_lt (by omega)).mpr hm
+  have nonneg : 0 ≤ ((binary32.significand x : Nat) : Rat) * pow2 (binary32.scale x) :=
+    Rat.mul_nonneg Rat.natCast_nonneg (Rat.le_of_lt (pow2_pos _))
+  have magnitude : (if binary32.value x < 0 then -binary32.value x else binary32.value x) =
+      signOf false * ((binary32.significand x : Nat) : Rat) * pow2 (binary32.scale x) := by
+    rw [value32, Rat.mul_assoc, Rat.mul_assoc]
+    generalize ((binary32.significand x : Nat) : Rat) * pow2 (binary32.scale x) = M at nonneg ⊢
+    cases binary32.sign x <;> simp only [signOf, Bool.false_eq_true, ↓reduceIte] <;> split <;> grind
+  obtain ⟨nfin, nval, nbound⟩ := narrow_exact (Functions.abs (widen x)) afin false (binary32.significand x)
+    (binary32.scale x) (by rw [aval, magnitude]) hm hlow (by omega)
+  unfold Functions.absF32
+  exact ⟨nfin, by rw [nval, aval], nbound⟩
+
+/-- On finite float bits, `lt` of `binary32` compares the two values. -/
+theorem lt32_finite (x y : Nat) (hx : binary32.finite x = true) (hy : binary32.finite y = true) :
+    binary32.lt x y = decide (binary32.value x < binary32.value y) := by
+  obtain ⟨xn, xi⟩ := not_special binary32 x hx
+  obtain ⟨yn, yi⟩ := not_special binary32 y hy
+  unfold Format.lt
+  simp only [xn, yn, xi, yi, Bool.false_eq_true, or_self, ↓reduceIte]
+
+/-- `arith_min_f32` and `arith_max_f32` of finite float bits give the least and the greatest of the two values. -/
+theorem minF32_value (a b : Nat) (ha : binary32.finite a = true) (hb : binary32.finite b = true) :
+    binary32.value (minF32 a b) = if binary32.value b < binary32.value a then binary32.value b
+      else binary32.value a := by
+  unfold minF32
+  rw [lt32_finite b a hb ha]
+  by_cases h : binary32.value b < binary32.value a <;> simp [h]
+
+theorem maxF32_value (a b : Nat) (ha : binary32.finite a = true) (hb : binary32.finite b = true) :
+    binary32.value (maxF32 a b) = if binary32.value a < binary32.value b then binary32.value b
+      else binary32.value a := by
+  unfold maxF32 Format.gt
+  rw [lt32_finite a b ha hb]
+  by_cases h : binary32.value a < binary32.value b <;> simp [h]
+
+/-- `arith_min_f32` and `arith_max_f32` of finite float bits give finite float bits: one of the two they take. -/
+theorem minF32_finite (a b : Nat) (ha : binary32.finite a = true) (hb : binary32.finite b = true) :
+    binary32.finite (minF32 a b) = true := by
+  unfold minF32
+  split <;> assumption
+
+theorem maxF32_finite (a b : Nat) (ha : binary32.finite a = true) (hb : binary32.finite b = true) :
+    binary32.finite (maxF32 a b) = true := by
+  unfold maxF32
+  split <;> assumption
+
+/-- On finite float values with `least` at most `most`, `arith_clamp_f32` lies from `least` to `most`. Where the value
+lies there already, the clamp is the value. -/
+theorem clampF32_between (v least most : Nat) (hv : binary32.finite v = true) (hl : binary32.finite least = true)
+    (hm : binary32.finite most = true) (order : binary32.value least ≤ binary32.value most) :
+    binary32.value least ≤ binary32.value (clampF32 v least most) ∧
+      binary32.value (clampF32 v least most) ≤ binary32.value most ∧
+      (binary32.value least ≤ binary32.value v → binary32.value v ≤ binary32.value most →
+        binary32.value (clampF32 v least most) = binary32.value v) := by
+  unfold clampF32
+  have inner := maxF32_value v least hv hl
+  have outer := minF32_value (maxF32 v least) most (maxF32_finite v least hv hl) hm
+  rw [outer, inner]
+  by_cases h1 : binary32.value v < binary32.value least <;>
+    by_cases h2 : binary32.value most < binary32.value least <;>
+    by_cases h3 : binary32.value most < binary32.value v <;> simp only [h1, h2, h3, ↓reduceIte] <;> grind
 
 /-- `arith_floor_whole_f32` and `arith_ceil_whole_f32` of finite float bits give the floor and the ceiling of the
 value, where each lies in the range of `long long`. -/
