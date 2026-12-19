@@ -705,4 +705,79 @@ theorem divide_exact_witness :
     ((-1 : Int) = -1 ∨ (-1 : Int) = 1) ∧ 2 * 2 < 7 ∧ (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
   ⟨by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
 
+/-! ## The gcd -/
+
+/-- `side_low` and `side_high` take factors of opposite signs and parts from 0 up to `S`. Factors of 0 with `S` = 1
+meet them, with a first sum of 0 for `side_low` and of -1 for `side_high`. -/
+theorem side_witness : (0 : Int) ≤ 0 ∧ (0 : Int) ≤ 0 + 0 ∧ (0 : Int) ≤ 1 ∧ (-1 : Int) + 0 ≤ -1 ∧ (1 : Int) ≤ 1 := by
+  decide
+
+/-- `lehmer_of`, `lehmer_start`, `wordStep_spec`, `reach_lt`, `wordSteps_spec` and `wordStep_fits` take a state of
+the word loop that meets `Lehmer`. The heads `2 ^ 31` and `2 ^ 31 - 1`, with `S` = 1 and no bits below, meet them.
+The word loop takes a step there. -/
+theorem lehmer_witness :
+    Lehmer (2 ^ 31) (2 ^ 31 - 1) (2 ^ 31) (2 ^ 31 - 1) ⟨1, 0, 0, 1, 2 ^ 31, 2 ^ 31 - 1⟩ ∧
+      wordGo ⟨1, 0, 0, 1, 2 ^ 31, 2 ^ 31 - 1⟩ = true ∧ (2 ^ 31 : Int) < 2 ^ 32 ∧ (2 ^ 31 - 1 : Int) ≤ 2 ^ 31 ∧
+      (2 ^ 31 : Int) = 1 * 2 ^ 31 + 0 ∧ (2 ^ 31 - 1 : Int) = 1 * (2 ^ 31 - 1) + 0 :=
+  ⟨lehmer_start _ _ _ _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide), by decide, by decide,
+    by decide, by decide, by decide⟩
+
+/-- `two_digits` takes a part below 32, and `window_value` a magnitude below `2 ^ (32 * used)`. 5 at one used limb
+meets them. `scaleChain_value` and `factor_word` take a factor and a carry below `2 ^ 32` in size. -/
+theorem window_witness :
+    5 < 32 ∧ value [5#32] < 2 ^ (32 * 1) ∧ (3#64).toNat < 2 ^ 32 ∧ (1#64).toNat < 2 ^ 32 ∧ -2 ^ 32 < (3 : Int) ∧
+      (3 : Int) < 2 ^ 32 := by decide
+
+/-- `combine_value` takes factors below `2 ^ 32` in size, not both negative, and a combination in `count + 1` limbs.
+3 times `[1]` less 2 times `[1]` meets it. `fill_facts` takes writes of `count + 1` limbs and a buffer below its
+range. `[5]` into `[0, 0]` with the range 0 meets it. -/
+theorem combine_witness :
+    1 ≤ [1#32].length ∧ (0 : Int) ≤ 3 ∧ (0 : Int) ≤ 3 * (value ([1#32].take 1) : Int) + -2 * value ([1#32].take 1) ∧
+      3 * (value ([1#32].take 1) : Int) + -2 * value ([1#32].take 1) < ((2 ^ (32 * (1 + 1)) : Nat) : Int) ∧
+      [5#32].length = 0 + 1 ∧ 0 + 1 ≤ [0#32, 0#32].length ∧ 0 ≤ [0#32, 0#32].length ∧
+      value [0#32, 0#32] < 2 ^ (32 * 0) := by decide
+
+/-- `gcd_unimodular` takes cofactors of determinant 1 or -1, and the rows `(1, 0)` and `(0, 1)` meet it.
+`wordEuclid_spec` takes fuel past the smaller word. -/
+theorem unimodular_witness :
+    ((6 : Nat) : Int) = 1 * 6 + 0 * 4 ∧ ((4 : Nat) : Int) = 0 * 6 + 1 * 4 ∧
+      ((1 : Int) * 1 - 0 * 0 = 1 ∨ (1 : Int) * 1 - 0 * 0 = -1) ∧ (4#64).toNat < 5 := by decide
+
+/-- `used_value`, `used_low` and `used_three` take a magnitude of `n` limbs, and `used_low` used limbs above 0.
+`[5, 0]` at 2 limbs meets them. -/
+theorem used_limbs_witness : [5#32, 0#32].length = 2 ∧ 0 < usedAt [5#32, 0#32] 2 := by decide
+
+/-- The pair 6 and 4 at a width of 2 limbs meets `Pair`, with buffers of 0 and full ranges. `divideStep_spec` and
+`gcdLoop_spec` take it with a division at that width. -/
+theorem pair_witness :
+    Pair 2 2 [6#32, 0#32, 0#32] [4#32, 0#32, 0#32] [0#32, 0#32, 0#32] [0#32, 0#32, 0#32] 3 3 3 3 ∧
+      0 < value [4#32, 0#32, 0#32] ∧ value [4#32, 0#32, 0#32] < 5 ∧
+      Divides 2 (magnitudeDivide 2 false 0 true
+        (newtonDivide (ladderProduct 0 (fun _ _ => none) 4 2 true) (fun _ => true))) :=
+  ⟨⟨by decide, by decide, by decide, by decide, by decide, by decide⟩, by decide, by decide, divides_witness false⟩
+
+/-- `combineStep_spec` takes a pair with more than two used limbs in the smaller, where the word loop takes a step.
+`2 ^ 95` and `(2 ^ 31 - 1) * 2 ^ 64` at a width of 3 limbs meet it. -/
+theorem combine_step_witness :
+    Pair 3 (2 ^ 64) [0#32, 0#32, 0x80000000#32, 0#32] [0#32, 0#32, 0x7FFFFFFF#32, 0#32] (List.replicate 4 0#32)
+        (List.replicate 4 0#32) 4 4 4 4 ∧
+      2 < usedAt [0#32, 0#32, 0x7FFFFFFF#32, 0#32] (3 + 1) ∧
+      ¬(pairHeads [0#32, 0#32, 0x80000000#32, 0#32] [0#32, 0#32, 0x7FFFFFFF#32, 0#32] (3 + 1)).secondU = 0 :=
+  ⟨⟨by decide, by decide, by decide, by decide, by decide, by decide⟩, by decide, by decide⟩
+
+/-- `gcdTail_spec` takes the end of the outer loop. 6 and 4 at a width of 2 limbs meet it, with the gcd 2. -/
+theorem tail_witness :
+    1 ≤ 2 ∧ [6#32, 0#32, 0#32].length = 2 + 1 ∧ [4#32, 0#32, 0#32].length = 2 + 1 ∧
+      value [4#32, 0#32, 0#32] ≤ value [6#32, 0#32, 0#32] ∧ value [6#32, 0#32, 0#32] < 2 ^ (32 * 2) ∧
+      Nat.gcd (value [6#32, 0#32, 0#32]) (value [4#32, 0#32, 0#32]) = 2 ∧ usedAt [4#32, 0#32, 0#32] (2 + 1) ≤ 2 := by
+  decide
+
+/-- `wordLimbs_value` takes a width of 1 or more and a word below it, and `joinWord_value` a magnitude below `2 ^ 64`.
+`natAbs_valid`, `gcdPair_spec`, `gcdExact_spec` and `gcd_spec` take two `valid` integers at a width of 1 or more. 5
+and -3 at a width of 2 limbs meet them. -/
+theorem gcd_witness :
+    1 ≤ 2 ∧ (6#64).toNat < 2 ^ (32 * 2) ∧ value [6#32] < 2 ^ 64 ∧ 2 * 2 + 3 ≤ 2 ^ 56 ∧ 4 ≤ 4 ∧
+      (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
+  ⟨by decide, by decide, by decide, by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
+
 end ExactTypes.Hypotheses
