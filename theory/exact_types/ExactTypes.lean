@@ -3,4 +3,5 @@ import ExactTypes.Limbs
 import ExactTypes.Integer
 import ExactTypes.Shift
 import ExactTypes.Product
+import ExactTypes.Karatsuba
 import ExactTypes.Hypotheses

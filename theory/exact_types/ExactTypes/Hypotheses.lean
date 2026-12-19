@@ -3,13 +3,14 @@ import ExactTypes.Limbs
 import ExactTypes.Integer
 import ExactTypes.Shift
 import ExactTypes.Product
+import ExactTypes.Karatsuba
 
 /-!
 # exact_types, the tests of the hypotheses
 
-Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean` and `Product.lean` holds under its hypotheses.
-This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds
-only because no value meets its hypotheses.
+Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean` and `Karatsuba.lean` holds under
+its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no
+theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -17,7 +18,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 
 namespace ExactTypes.Hypotheses
 
-open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product
+open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba
 
 /-! ## The population count -/
 
@@ -149,5 +150,43 @@ theorem past_witness : [1#32].length ≤ 1 := by decide
 /-- `carry_step`, `carryRun_value` and `borrowRun_value` take a carry or a borrow of 0 or 1, and `step_witness` gives
 each. `accumulate_value` and `deduct_value` take a shorter side. One limb against two limbs meets each. -/
 theorem accumulate_witness : [1#32].length ≤ [1#32, 2#32].length := by decide
+
+/-! ## Karatsuba and the slices -/
+
+/-- `value_cut`, `value_take_add` and `halfSum_value` take a cut inside the limbs, with the low half at most the high
+half. `value_take_small` also takes a magnitude below `2 ^ (32 * k)`. The cut 1 in 3 limbs meets each. -/
+theorem cut_witness :
+    1 ≤ [1#32, 2#32, 0#32].length ∧ 2 * 1 ≤ [1#32, 2#32, 0#32].length ∧ value [1#32, 0#32] < 2 ^ (32 * 1) := by
+  decide
+
+/-- `carry_zero` takes a sum below `p`, and `borrow_zero` takes a part at most `x` and a difference below `p`. -/
+theorem carry_witness : 3 + 4 * 0 = 3 ∧ 3 < 4 ∧ 1 + 2 = 3 + 4 * 0 ∧ 1 < 4 ∧ 2 ≤ 3 := by decide
+
+/-- `mul_lt_pows` takes two numbers below their bounds. -/
+theorem pows_witness : 2 < 3 ∧ 4 < 5 := by decide
+
+/-- `karatsuba_value`, `slicesRun_value` and `ordered_value` take a `mult` that gives each product.
+`longProduct_multiplies` gives that `longProduct` is one. `karatsuba_value` also takes two sides of a count of 2 or
+more. -/
+theorem karatsuba_witness :
+    Multiplies longProduct ∧ [1#32, 2#32].length = 2 ∧ [3#32, 4#32].length = 2 ∧ 2 ≤ 2 ∧ 2 * 2 < 2 ^ 64 :=
+  ⟨longProduct_multiplies, by decide, by decide, by decide, by decide⟩
+
+/-- `slicesRun_value` takes a result of the full count. The result holds the first `start` limbs of the left side
+times the right side, and the steps reach the end of the left side. Three left limbs and two right limbs meet it from
+0. -/
+theorem slices_witness :
+    [1#32, 2#32, 3#32].length + [4#32, 5#32].length < 2 ^ 64 ∧
+      (List.replicate 5 0#32).length = [1#32, 2#32, 3#32].length + [4#32, 5#32].length ∧
+      value (List.replicate 5 0#32) = value ([1#32, 2#32, 3#32].take 0) * value [4#32, 5#32] ∧
+      [1#32, 2#32, 3#32].length ≤ 0 + 3 * [4#32, 5#32].length := by
+  decide
+
+/-- `ordered_value`, `productIn_value` and `productIn_fuel` take a threshold of 4 or more, as the C asserts.
+`ORIOR_EXACT_KARATSUBA_LIMBS` is 32 by default. -/
+theorem threshold_witness : 4 ≤ 32 := by decide
+
+/-- `value_inj` takes two magnitudes of one count and one value. A magnitude meets it with itself. -/
+theorem inj_witness : [1#32, 2#32].length = [1#32, 2#32].length ∧ value [1#32, 2#32] = value [1#32, 2#32] := by decide
 
 end ExactTypes.Hypotheses
