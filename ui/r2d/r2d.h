@@ -32,6 +32,7 @@
 #include "../../includes/window/input_event.h"
 #include "../../includes/window/palette.h"
 #include "../../includes/window/system.h"
+#include "../../includes/window/tip.h"
 #include "../../includes/window/work.h"
 #include "../cli/src/servers/sheets.h"
 #include "../cli/src/skeleton/skeleton_editor.h"
@@ -71,8 +72,8 @@
 // file, its key and its place among the views.
 //
 // Then the window: the largest monitor, the system window and its title, its rasters and the raster that it draws
-// into, and its frame. Then the glyphs, the icons and the colors. Then the chrome, and whether the window owes a frame.
-// Then the host
+// into, and its frame. Then the glyphs, the icons and the colors. Then the chrome, the tip of the tool that the pointer
+// rests on, and whether the window owes a frame. Then the host
 // of the skeleton view and what holds it, and what the editor showed at the last frame. Then the count of presses in a
 // row, with the time and place of the last press. Then the serial of the text last baked, and the count of the bakes.
 //
@@ -104,6 +105,7 @@ typedef struct
     Icons icons;
     const Palette *palette;
     GuiChrome chrome;
+    Tip tip;
     int owed;
     Work work;
     unsigned int held;
@@ -178,15 +180,19 @@ int r2d_chrome_sized(const R2dCfg *args);
 int r2d_chrome_pressed(const R2dCfg *args);
 // The release `input`: the beads spring back, and a control pressed and let go over itself acts (r2d_chrome.c)
 void r2d_chrome_released(const R2dCfg *args);
-// a move of the pointer to the place of `input`, or the pointer gone from the window where `input` is NULL. The
-// window then owes a frame where the chrome moved (r2d_chrome.c)
+// A move of the pointer to the place of `input`, or the pointer gone from the window where `input` is NULL. The tip
+// follows the tool of the strip that the pointer is on, as the tip of tab does (ui/gui/src/window_input.c). The window
+// then owes a frame where the chrome moved or a tip went (r2d_chrome.c)
 void r2d_chrome_moved(const R2dCfg *args);
-// The chrome's tick. The window owes a frame where the chrome moved or the lattice painted (r2d_chrome.c)
+// the tip gone, as a press or a key takes it. The window owes a frame where a tip showed (r2d_chrome.c)
+void r2d_chrome_tip_cleared(const R2dCfg *args);
+// The chrome's tick. The window owes a frame where the chrome moved, the lattice painted or the rest of a tip ended
+// (r2d_chrome.c)
 void r2d_chrome_ticked(const R2dCfg *args);
 // the base of the frame under the view, then the corners of the panes (r2d_chrome.c)
 void r2d_chrome_ground(const R2dCfg *args);
 // The parts over the view: the outline, and the strip with the tools of the editor's state lit. Then the bar, the
-// controls, the status bar, and the eye (r2d_chrome.c)
+// controls, the status bar, and the eye. Last the tip, over every part (r2d_chrome.c)
 void r2d_chrome_parts(const R2dCfg *args);
 // where the place of `input` is on the window, one of HIT_* (r2d_chrome.c)
 unsigned int r2d_chrome_hit(const R2dCfg *args);

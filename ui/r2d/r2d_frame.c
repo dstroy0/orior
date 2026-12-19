@@ -158,13 +158,18 @@ static void r2d_key_passed(R2d *r2d, const char *name)
 }
 
 // An input of the window: to the chrome, then to the skeleton view where the chrome does not take it. Then the frame
-// drawn again. A move goes to the chrome and to the view that holds the pointer
+// drawn again. A move goes to the chrome and to the view that holds the pointer. A press or a key takes the tip away
 static void r2d_input(const EachInputCfg *args)
 {
     // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
     const Input *const input = args->input;
     r2d->owed = 1;
+    // a press or a key takes the tip away, as in tab (ui/gui/src/window_input.c)
+    if ((input->type == INPUT_DOWN) || (input->type == INPUT_KEY))
+    {
+        EMBED_CALL(r2d_chrome_tip_cleared, R2dCfg, .r2d = r2d);
+    }
     if (input->type == INPUT_DOWN)
     {
         if ((r2d->held != R2D_HELD_NONE) || !EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = input))

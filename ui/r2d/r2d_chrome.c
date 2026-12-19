@@ -9,7 +9,8 @@
 // and the tool of that view is lit. Play starts and stops the play, and its tool is lit while the animation plays.
 // Preferences, at the foot of the strip, opens and closes the floating Preferences of the editor.
 //
-// The status bar shows the active animation and its frame
+// A rest on a tool shows the label of its command in a tip at the right of the tool. The status bar shows the active
+// animation and its frame
 #include "../../includes/window/lights.h"
 #include "r2d.h"
 
@@ -124,6 +125,7 @@ int r2d_chrome_begun(const R2dCfg *args)
     EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &r2d->chrome.wordmark);
     r2d->frame.single_view = 1;
     r2d->frame.top_menu_tools_count = 0u;
+    EMBED_CALL(window_tip.init, TipCfg, .tip = &r2d->tip);
     g_window_woken = r2d_ground_painted;
     menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled});
     return 1;
@@ -294,11 +296,43 @@ void r2d_chrome_released(const R2dCfg *args)
     EMBED_CALL(system_table.act, SystemCfg, .system = r2d->system, .act = act);
 }
 
+void r2d_chrome_tip_cleared(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    r2d->owed =
+        EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &r2d->tip, .label = NULL, .time_ms = clock_milliseconds()) ||
+        r2d->owed;
+}
+
+// The tip for the pointer at x, y. A tool of the strip shows the label and the keys of its command at the right of its
+// button. A tool of tab does the same (ui/gui/src/window_input.c). No tip shows elsewhere
+static void r2d_tip_pointed(R2d *r2d, int x, int y)
+{
+    const char *label = NULL;
+    const char *keys = NULL;
+    Rect anchor = {x, y, 1, 1};
+    unsigned int at = 0u;
+    if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
+                   .frame = &r2d->frame, .x = x, .y = y, .at_pointer = &at) &&
+        (at < R2D_TOOLS))
+    {
+        CommandLineItem item;
+        label = command_line_message(s_r2d_tools[at].label);
+        keys = menus_named(&(MenusCfg){.name = s_r2d_tools[at].command, .item = &item}) ? item.keys : "";
+        anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &r2d->chrome.side_menu,
+                            .frame = &r2d->frame, .at = at);
+    }
+    r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &r2d->tip, .label = label, .keys = keys,
+                           .anchor = anchor, .beside = 1, .time_ms = clock_milliseconds()) ||
+                r2d->owed;
+}
+
 void r2d_chrome_moved(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     if (args->input == NULL)
     {
+        EMBED_CALL(r2d_chrome_tip_cleared, R2dCfg, .r2d = r2d);
         EMBED_CALL(gui_chrome.leave, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
                    .time_ms = clock_milliseconds());
         r2d->owed = 1;
@@ -309,6 +343,7 @@ void r2d_chrome_moved(const R2dCfg *args)
                    .menubar = NULL, .glyphs = &r2d->glyphs, .menu_open = 0, .x = args->input->x, .y = args->input->y,
                    .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
+    r2d_tip_pointed(r2d, args->input->x, args->input->y);
 }
 
 void r2d_chrome_ticked(const R2dCfg *args)
@@ -325,6 +360,7 @@ void r2d_chrome_ticked(const R2dCfg *args)
                    .icons = &r2d->icons, .palette = r2d->palette, .menubar = NULL, .buttons_more_read = NULL,
                    .menu_open = 0, .time_ms = clock_milliseconds());
     r2d->owed = ((bits & GUI_CHROME_OWED) != 0u) || r2d->owed;
+    r2d->owed = EMBED_CALL(tip_time.tick, TipTimeCfg, .tip = &r2d->tip, .time_ms = clock_milliseconds()) || r2d->owed;
 }
 
 void r2d_chrome_ground(const R2dCfg *args)
@@ -365,6 +401,10 @@ void r2d_chrome_parts(const R2dCfg *args)
     EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
                .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
                .time_ms = now_ms);
+    // the frame's size is pixels, well inside an int
+    EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &r2d->tip, .raster = r2d->raster, .glyphs = &r2d->glyphs,
+               .palette = r2d->palette, .bounds = (Rect){0, 0, (int)r2d->frame.width, (int)r2d->frame.height},
+               .scale = r2d->frame.scale);
 }
 
 embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
@@ -379,7 +419,8 @@ embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
     unsigned long long deadlines[GUI_CHROME_WAKES];
     EMBED_CALL(gui_chrome.deadlines, GuiChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
                .deadlines_out = deadlines, .time_ms = now_ms);
-    unsigned long long next_ms = 0ULL;
+    // the end of the rest of a tip is a deadline beside those of the chrome
+    unsigned long long next_ms = EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &r2d->tip);
     for (unsigned int at = 0u; at < GUI_CHROME_WAKES; at += 1u)
     {
         if ((deadlines[at] != 0ULL) && ((next_ms == 0ULL) || (deadlines[at] < next_ms)))
