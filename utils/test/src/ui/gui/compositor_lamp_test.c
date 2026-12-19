@@ -5,8 +5,11 @@
 // an additive style adds light that the color does not scale. A mask scales the light of its style.
 //
 // A spot lights its disc and not past it. A freeform lamp is whole inside its polygon and fades over its band. A sprite
-// lamp takes the color of its cookie. Overlaps add or blend. A caster blocks the light behind its back edges. Its own
-// shape stays lit until it shadows itself.
+// lamp takes the color of its cookie. Overlaps add or blend.
+//
+// A caster blocks the light behind it, and the passes of Unity's Shadow2D shader decide which pixels take the shadow.
+// The renderer of a caster without self shadows stays lit, and the renderer of a caster with self shadows is dark.
+// Shadows join by their greatest.
 //
 // A normal map turned from a lamp takes less of it. A volume lights empty space. A lamp set the same again draws
 // nothing, and a surface with no lamp draws its layers unlit again
@@ -26,6 +29,7 @@ static const embed_u32 s_image[4] = {0xff404040u, 0xff404040u, 0xff404040u, 0xff
 static const embed_u32 s_flat[4] = {COMPOSITOR_FLAT, COMPOSITOR_FLAT, COMPOSITOR_FLAT, COMPOSITOR_FLAT};
 static const embed_u32 s_black[4] = {0xff000000u, 0xff000000u, 0xff000000u, 0xff000000u};
 static const embed_u32 s_red[4] = {0xffff0000u, 0xffff0000u, 0xffff0000u, 0xffff0000u};
+static const embed_u32 s_half[4] = {0x80202020u, 0x80202020u, 0x80202020u, 0x80202020u};
 
 // the dirty tiles of surface 0 made into the check's raster
 static embed_u32 composed(void)
@@ -139,7 +143,9 @@ static void placed_checked(void)
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 2u,
                              .pixels = s_black, .width = 2u, .height = 2u) &&
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 3u,
-                             .pixels = s_red, .width = 2u, .height = 2u),
+                             .pixels = s_red, .width = 2u, .height = 2u) &&
+                  EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 4u,
+                             .pixels = s_half, .width = 2u, .height = 2u),
               "the compositor with lamps is placed, a surface opens, and the images are named");
     CompositorLamp lamp = global_lamp(0u, 1.0f);
     lamp.kind = COMPOSITOR_LAMP_KINDS;
@@ -236,17 +242,25 @@ static void shapes_checked(void)
               "a sprite lamp takes the color of its cookie over its box");
 }
 
+// the caster edges of the surface set to the `count` edges at `edges`: the answer of the call
+static int casters_set(const CompositorEdge *edges, embed_u32 count)
+{
+    return EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                      .edges = edges, .count = count);
+}
+
 static void casters_checked(void)
 {
     filled(TEST_GRAY);
     CompositorLamp lamp = spot_lamp(8.5f, 32.5f, 80.0f);
     lamp.falloff_strength = 0.0f;
     lamp.shadow_strength = 1.0f;
-    // a box from 24 to 32 across and 24 to 40 down, its outside at the right of each edge's way
-    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u},
-                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u},
-                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 0u},
-                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u}};
+    // A box from 24 to 32 across and 24 to 40 down, its outside at the right of each edge's way. It casts, and its
+    // shape fills the planes, as the mesh of a caster with no renderer does
+    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u},
+                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u},
+                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u}};
     cli_check(lamps_set(&lamp, 1u, NULL, 0u) &&
                   EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
                              .edges = box, .count = 4u) &&
@@ -263,8 +277,18 @@ static void casters_checked(void)
                          .edges = self, .count = 4u) &&
                   (composed() == 1u) && (at_raster(28u, 32u) == 0xff000000u),
               "a caster with self shadows shadows its own shape");
+    CompositorEdge still[4];
+    for (embed_u32 at = 0u; at < 4u; at += 1u)
+    {
+        still[at] = box[at];
+        still[at].cast = 0u;
+    }
+    cli_check(EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                         .edges = still, .count = 4u) &&
+                  (composed() == 1u) && (red_at(48u, 32u) > 0u),
+              "a caster that does not cast lets the light fall behind it");
     lamp.shadow_strength = 0.5f;
-    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(48u, 32u) > 0u) &&
+    cli_check(casters_set(box, 4u) && lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(48u, 32u) > 0u) &&
                   (red_at(48u, 32u) < red_at(48u, 8u)),
               "a shadow strength of a half lets half the light through");
     lamp.shadow_strength = 1.0f;
@@ -282,17 +306,13 @@ static void casters_checked(void)
               "with no caster the light falls behind the box again");
 }
 
-// the caster edges of the surface set to the `count` edges at `edges`: the answer of the call
-static int casters_set(const CompositorEdge *edges, embed_u32 count)
-{
-    return EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
-                      .edges = edges, .count = count);
-}
-
 // A caster that bends: a U, open at the top, from 24 to 32 across and 24 to 40 down. Its outside is at the right of
-// each edge's way. The lamp at the left shines through the left arm onto the right arm. Each edge names its shape, and
-// so the whole shape stays lit, as Unity keeps a caster's sprite lit without self shadows. Then the right side of a box
-// goes in two edges. They meet on the way from the lamp to the center of a pixel behind the box
+// each edge's way. The lamp at the left shines through the left arm onto the right arm. The shape fills the stencil,
+// and so the whole shape stays lit, as Unity keeps a caster's sprite lit without self shadows. The gap between the arms
+// is not in the shape, and the left arm shadows it.
+//
+// Then the right side of a box goes in two edges. They meet on the way from the lamp to the center of a pixel behind
+// the box
 static void outlines_checked(void)
 {
     filled(TEST_GRAY);
@@ -306,19 +326,20 @@ static void outlines_checked(void)
     CompositorEdge cup[8];
     for (embed_u32 at = 0u; at < 8u; at += 1u)
     {
-        cup[at] =
-            (CompositorEdge){cup_ends[at][0], cup_ends[at][1], cup_ends[at][2], cup_ends[at][3], TEST_ALL, 0u, 0u, 8u};
+        cup[at] = (CompositorEdge){
+            cup_ends[at][0], cup_ends[at][1], cup_ends[at][2], cup_ends[at][3], TEST_ALL, 1u, 0u, 1u, 0u, 8u};
     }
     cli_check(lamps_set(&lamp, 1u, NULL, 0u) && casters_set(cup, 8u) && (composed() == 1u) &&
-                  (at_raster(48u, 32u) == 0xff000000u) && (red_at(31u, 32u) > 0u),
-              "a caster that bends shadows what is behind it and keeps its whole shape lit");
+                  (at_raster(48u, 32u) == 0xff000000u) && (red_at(31u, 32u) > 0u) &&
+                  (at_raster(28u, 30u) == 0xff000000u),
+              "a caster that bends shadows what is behind it and its gap, and keeps its whole shape lit");
     cup[7].first = 4u;
     cli_check(!casters_set(cup, 8u), "an edge whose shape runs past the edges given is refused");
-    const CompositorEdge split[5] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
-                                     {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
-                                     {32.0f, 40.0f, 32.0f, 32.5f, TEST_ALL, 0u, 0u, 5u},
-                                     {32.0f, 32.5f, 32.0f, 24.0f, TEST_ALL, 0u, 0u, 5u},
-                                     {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u, 0u, 5u}};
+    const CompositorEdge split[5] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                     {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                     {32.0f, 40.0f, 32.0f, 32.5f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                     {32.0f, 32.5f, 32.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                     {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u}};
     cli_check(casters_set(split, 5u) && (composed() == 1u) && (at_raster(48u, 32u) == 0xff000000u),
               "a hard shadow has no line of light where two edges of a shape meet");
     cli_check(casters_set(NULL, 0u), "the casters go");
@@ -340,24 +361,110 @@ static void penumbras_checked(void)
     cli_check(lamps_set(&lamp, 1u, NULL, 0u) && casters_set(NULL, 0u) && (composed() == 1u),
               "the lamp of the soft shadows lights the surface");
     const embed_u32 open = red_at(23u, 23u);
-    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u, 0u, 4u},
-                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u, 0u, 4u},
-                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 0u, 0u, 4u},
-                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u, 0u, 4u}};
+    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u}};
     cli_check(casters_set(box, 4u) && (composed() == 1u) && (red_at(23u, 23u) == open) &&
                   (at_raster(48u, 11u) == 0xff000000u),
               "a soft shadow starts at the corner of its caster and keeps its core to the edge of the hard shadow");
     lamp.x = 8.5f;
     lamp.y = 20.5f;
-    const CompositorEdge cut[5] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
-                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 0u, 0u, 5u},
-                                   {32.0f, 40.0f, 32.0f, 30.0f, TEST_ALL, 0u, 0u, 5u},
-                                   {32.0f, 30.0f, 28.0f, 24.0f, TEST_ALL, 0u, 0u, 5u},
-                                   {28.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 0u, 0u, 5u}};
+    const CompositorEdge cut[5] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                   {32.0f, 40.0f, 32.0f, 30.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                   {32.0f, 30.0f, 28.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u},
+                                   {28.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 5u}};
     cli_check(lamps_set(&lamp, 1u, NULL, 0u) && casters_set(cut, 5u) && (composed() == 1u) &&
                   (at_raster(31u, 28u) == 0xff000000u),
               "a soft shadow lets no light through where two edges that face away from the lamp meet");
     cli_check(casters_set(NULL, 0u), "the casters of the soft shadows go");
+}
+
+// The content layer recorded as a gray fill of the whole surface and the image `image`, 2 by 2, at `x`, `y`. The image
+// has the shadow role `shadow` and the cutoff `cutoff`
+static int role_recorded(embed_u32 image, embed_i32 x, embed_i32 y, embed_u32 shadow, embed_u32 cutoff)
+{
+    EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = COMPOSITOR_CONTENT);
+    const int filled_in =
+        EMBED_CALL(compositor_compositor_record.fill, CompositorFillCfg, .compositor = &s_compositor, .surface = 0u,
+                   .layer = COMPOSITOR_CONTENT, .x = 0, .y = 0, .width = COMPOSITOR_FIXED(TEST_WIDTH),
+                   .height = COMPOSITOR_FIXED(TEST_HEIGHT), .color = TEST_GRAY);
+    const int recorded =
+        EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor, .surface = 0u,
+                   .layer = COMPOSITOR_CONTENT, .x = COMPOSITOR_FIXED(x), .y = COMPOSITOR_FIXED(y), .image = image,
+                   .width = 2u, .height = 2u, .light = COMPOSITOR_LIGHT_NONE, .shadow = shadow, .cutoff = cutoff);
+    (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT);
+    return filled_in && recorded;
+}
+
+// The passes of Unity's Shadow2D shader, with the lamp at the left of a box caster with no fill. A command behind the
+// box at 44, 30 takes the shadow, unless it is the renderer of a caster without self shadows. A self command is dark
+// in the open light too. The shadow of a caster with self shadows does not fall on the stencil. A cutoff above the
+// alpha of an unshadowed command leaves its pixels in the shadow. A cutoff at its alpha or below takes them out, less
+// the share that the unshadow plane does not cover
+static void roles_checked(void)
+{
+    CompositorLamp lamp = spot_lamp(8.5f, 32.5f, 80.0f);
+    lamp.falloff_strength = 0.0f;
+    lamp.shadow_strength = 1.0f;
+    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u}};
+    cli_check(role_recorded(0u, 44, 30, COMPOSITOR_SHADOW_TAKES, 0u) && lamps_set(&lamp, 1u, NULL, 0u) &&
+                  casters_set(box, 4u) && (composed() == 1u) && (at_raster(44u, 30u) == 0xff000000u),
+              "a command that is no caster's renderer takes the shadow");
+    cli_check(role_recorded(0u, 44, 30, COMPOSITOR_SHADOW_UNSHADOWED, 26u) && casters_set(NULL, 0u) &&
+                  (composed() == 1u) && (red_at(44u, 30u) > 0u),
+              "the renderer of a caster draws in the light of the lamp with no casters");
+    const embed_u32 open = red_at(44u, 30u);
+    cli_check(casters_set(box, 4u) && (composed() == 1u) && (red_at(44u, 30u) == open) &&
+                  (at_raster(48u, 32u) == 0xff000000u),
+              "the renderer of a caster without self shadows stays lit in the shadow, and the fill beside it does not");
+    cli_check(role_recorded(0u, 44, 8, COMPOSITOR_SHADOW_SELF, 26u) && (composed() == 1u) &&
+                  (at_raster(44u, 8u) == 0xff000000u) && (red_at(48u, 8u) > 0u),
+              "the renderer of a caster with self shadows is dark in the open light");
+    CompositorEdge self[4];
+    for (embed_u32 at = 0u; at < 4u; at += 1u)
+    {
+        self[at] = box[at];
+        self[at].self = 1u;
+    }
+    cli_check(role_recorded(0u, 44, 30, COMPOSITOR_SHADOW_UNSHADOWED, 26u) && casters_set(self, 4u) &&
+                  (composed() == 1u) && (red_at(44u, 30u) == open),
+              "the shadow of a caster with self shadows does not fall on the stencil");
+    cli_check(role_recorded(4u, 44, 30, COMPOSITOR_SHADOW_UNSHADOWED, 0x90u) && casters_set(box, 4u) &&
+                  (composed() == 1u) && (at_raster(44u, 30u) == 0xff000000u),
+              "a cutoff above the alpha of an unshadowed command leaves its pixels in the shadow");
+    cli_check(role_recorded(4u, 44, 30, COMPOSITOR_SHADOW_UNSHADOWED, 0x40u) && (composed() == 1u) &&
+                  (red_at(44u, 30u) > 0u) && (red_at(44u, 30u) < open),
+              "a cutoff at the alpha of an unshadowed command lets through the light that its cover holds back");
+    cli_check(!EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor,
+                          .surface = 0u, .layer = COMPOSITOR_CONTENT, .image = 0u, .width = 2u, .height = 2u,
+                          .shadow = COMPOSITOR_SHADOW_SELF + 1u) &&
+                  !EMBED_CALL(compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = &s_compositor,
+                              .surface = 0u, .layer = COMPOSITOR_CONTENT, .cutoff = 256u),
+              "a region or a capsule refuses a shadow role or a cutoff past its table");
+    cli_check(casters_set(NULL, 0u), "the casters of the roles go");
+}
+
+// Two edges with no shape, one above and one below the way from the lamp to the pixel at 48, 32. The pixel lies in
+// the fin of each, at about 0.6 of a shadow. The shadows join by their greatest, and so some light comes through
+static void greatest_checked(void)
+{
+    filled(TEST_GRAY);
+    CompositorLamp lamp = spot_lamp(8.5f, 32.5f, 80.0f);
+    lamp.falloff_strength = 0.0f;
+    lamp.shadow_strength = 1.0f;
+    lamp.shadow_softness = 1.0f;
+    const CompositorEdge pair[2] = {{24.0f, 31.0f, 24.0f, 22.0f, TEST_ALL, 1u, 0u, 0u, 0u, 0u},
+                                    {24.0f, 43.0f, 24.0f, 34.0f, TEST_ALL, 1u, 0u, 0u, 0u, 0u}};
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && casters_set(pair, 2u) && (composed() == 1u) && (red_at(48u, 32u) > 0u),
+              "the shadows of two casters join by their greatest, not by their sum");
+    cli_check(casters_set(NULL, 0u), "the casters of the greatest go");
 }
 
 static void normals_checked(void)
@@ -404,6 +511,8 @@ int program_main(int word_count, char **words)
     casters_checked();
     outlines_checked();
     penumbras_checked();
+    roles_checked();
+    greatest_checked();
     normals_checked();
     volumes_checked();
     return cli_on_check();

@@ -369,7 +369,28 @@ static void lights_checked(void)
     cli_check((layer->shown_count == 2u) && (layer->shown[0].normals == (s_scene.bases + 1u)) &&
                   (layer->shown[0].mask == 0u),
               "a region on a lit layer reads the normal map of its page, and a page with no mask reads none");
+    const CompositorEdge *const edge = s_compositor.surface[0].edge;
+    cli_check((edge[0].cast == 1u) && (edge[0].self == 0u) && (edge[0].fills == 0u) && (edge[4].cast == 1u) &&
+                  (edge[4].fills == 0u),
+              "each edge casts, and the shape of a caster that draws its sprite does not fill the planes");
+    const embed_u32 room_layers = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR) |
+                                  (1u << REDDO2D_LAYER_INSTANCES) | (1u << REDDO2D_LAYER_FRONT);
+    cli_check((layer->shown[0].shadow == COMPOSITOR_SHADOW_TAKES) &&
+                  (layer->shown[1].shadow == COMPOSITOR_SHADOW_UNSHADOWED) && (layer->shown[1].cutoff == 26u) &&
+                  (layer->shown[1].caster_layers == room_layers),
+              "the sprite of a caster is its renderer on each layer of the room, with the cutoff of Unity, and a "
+              "sprite of no caster takes the shadow");
+    const CompositorLayer *const ground = &s_compositor.surface[0].layer[s_scene.layer_place[0][1]];
+    const CompositorLayer *const sky = &s_compositor.surface[0].layer[s_scene.layer_place[0][0]];
+    cli_check((ground->shown_count != 0u) && (ground->shown[0].shadow == COMPOSITOR_SHADOW_UNSHADOWED) &&
+                  (sky->shown_count != 0u) && (sky->shown[0].shadow == COMPOSITOR_SHADOW_TAKES),
+              "a tile with the flag shadow is the renderer of a caster, and an image layer takes the shadow");
     const unsigned int hero = row_of("hero");
+    s_world.flags[hero] &= ~REDDO2D_VISIBLE;
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((edge[0].fills == 1u) && (edge[3].fills == 1u) && (layer->shown_count == 1u),
+              "the shape of a caster that draws no sprite fills the planes in place of its renderer");
+    s_world.flags[hero] |= REDDO2D_VISIBLE;
     s_world.image_xscale[hero] = REDDO2D_FIXED(-1);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check(near(lamp[2].x, 10.0f) && near(lamp[2].facing_x, -1.0f),

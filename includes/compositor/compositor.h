@@ -157,6 +157,20 @@ typedef struct
 // The points of a freeform lamp at most
 #define COMPOSITOR_LAMP_POINTS 64u
 
+// The part of a command in the shadows of the lamps, as the passes of Unity's Shadow2D shader give it. A command that
+// takes shadows is no caster's renderer. An unshadowed command is the renderer of a caster without self shadows, and a
+// self command the renderer of a caster with self shadows. Each layer that a lamp lights holds three planes under each
+// lamp with shadows:
+//   - the self plane, the greatest cover of the self commands at each pixel.
+//   - the stencil, 1 where an unshadowed command has an alpha of its cutoff or more, and more than 0.
+//   - the unshadow plane, the sum of the cover of the unshadowed commands, 1 at most.
+// The planes cover every command of the layer, of each role. Off the stencil, the shadow is the greatest of the self
+// plane and the shadows that each caster projects. On the stencil, it is the greatest of the self plane and the
+// shadows of the casters without self shadows, times 1 less the unshadow plane
+#define COMPOSITOR_SHADOW_TAKES 0u
+#define COMPOSITOR_SHADOW_UNSHADOWED 1u
+#define COMPOSITOR_SHADOW_SELF 2u
+
 // A lamp over a surface, a 2D light of Unity. All places and sides are in the pixels of the surface, with y down.
 //
 // It holds its kind, the bits of the layers that it lights, its blend style and how it joins the lamps before it. Its
@@ -231,12 +245,13 @@ typedef struct
 } CompositorStyle;
 
 // An edge of a shadow caster, from x0, y0 to x1, y1 in the pixels of the surface. The outside of the caster is at the
-// right of the way from the first end to the second, as the screen shows it. It casts onto the layers of `layers`.
-// Where `self` is 0, only the edges that face away from a lamp cast, and the caster's own shape stays lit.
+// right of the way from the first end to the second, as the screen shows it. It acts on the layers of `layers`. Where
+// `cast` is 1, the edge projects a shadow away from each lamp, from either of its faces. Where `self` is 1, its caster
+// has self shadows, and its shadow does not fall on the stencil.
 //
 // The shape of the edge is the closed outline of the `count` edges from the edge `first` of the edges given. A count
-// of 0 names no shape. Where `self` is 0, the edge casts nothing inside its shape. Thus a caster that bends does not
-// shadow its own parts, as Unity keeps a caster's sprite lit without self shadows
+// of 0 names no shape. Where `fills` is 1, the shape is the renderer of a caster with no command. Its inside then goes
+// into the planes of each layer of `layers`, as a self command or an unshadowed command of full cover goes
 typedef struct
 {
     float x0;
@@ -244,7 +259,9 @@ typedef struct
     float x1;
     float y1;
     embed_u32 layers;
+    embed_u32 cast;
     embed_u32 self;
+    embed_u32 fills;
     embed_u32 first;
     embed_u32 count;
 } CompositorEdge;
@@ -281,7 +298,12 @@ typedef struct
 //
 // A capsule holds the box that it covers in its place and its size, and its radius in `count`, in 16.16. Its line
 // goes from the top of the box to the bottom, each end the radius and half a pixel in from the edges. The bit
-// COMPOSITOR_FLIP_ACROSS of its flip puts the top end at the right
+// COMPOSITOR_FLIP_ACROSS of its flip puts the top end at the right.
+//
+// A region and a capsule hold more on a layer that a lamp lights. `rendering` holds the bits of their rendering
+// layers, 0 for each layer. `unlit` is 1 where the lamps do not light them. `shadow` is their part in the shadows, a
+// code of COMPOSITOR_SHADOW_*. `cutoff` is the least alpha of the stencil of an unshadowed command, from 0 to 255.
+// `caster_layers` holds the bits of the layers whose planes the command goes into, 0 for its own layer alone
 typedef struct
 {
     embed_u32 type;
@@ -304,8 +326,13 @@ typedef struct
     embed_u8 flip;
     embed_u16 normals;
     embed_u32 mask;
+    embed_u32 rendering;
+    embed_u8 shadow;
+    embed_u8 unlit;
+    embed_u8 cutoff;
+    embed_u8 caster_layers;
 } CompositorCommand;
-_Static_assert(sizeof(CompositorCommand) == 60u, "a command is 60 bytes on every target, with no padding");
+_Static_assert(sizeof(CompositorCommand) == 68u, "a command is 68 bytes on every target, with no padding");
 
 // A glyph of a run: its pen on the baseline in 16.16, and its entry in the atlas, baked at the place its x falls on
 typedef struct
@@ -456,8 +483,9 @@ typedef struct
 // run, a byte of coverage to a byte for each band. Then is the stamp that each compose moves on.
 //
 // Last is the work of a lit tile, all surfaces share it. It holds a tile of one command's pixels and a tile of normals,
-// four floats a pixel. It holds the light of each blend style over the tile, three floats a pixel. It holds the lamps
-// and the edges that reach the tile
+// four floats a pixel. It holds the light of each blend style over the tile, three floats a pixel. It holds the self
+// plane, the stencil and the unshadow plane of the tile, three floats a pixel. It holds the lamps and the edges that
+// reach the tile
 typedef struct
 {
     CompositorLimitsCfg limits;
@@ -479,6 +507,7 @@ typedef struct
     embed_u32 *lamp_pixels;
     float *lamp_normals;
     float *lamp_field;
+    float *lamp_planes;
     embed_u32 *lamp_reaching;
     embed_u32 *edge_reaching;
 } Compositor;
@@ -510,13 +539,19 @@ int compositor_put(const CompositorPutCfg *args);
 // says, and blends by `mode`. Where `lit` is 1, the image `normals` is its normal map, and the lights of the surface
 // light it through that map. Where `masked` is 1, the image `mask` is its mask for the blend styles of the lamps.
 //
+// `shadow`, `cutoff` and `caster_layers` are its part in the shadows, as the command holds them.
+//
 // The result is 1, or 0 as for a fill. It is 0 where the handle names no image. It is 0 where the rectangle passes the
 // image or a side of 65535. It is 0 for a mode or a flip past its table. It is 0 where a region is lit and `normals`
-// names no image of the size of `image`, and the same for a mask
+// names no image of the size of `image`, and the same for a mask. It is 0 for a shadow role past its table, a cutoff
+// past 255, or a layer past the layers
 int compositor_region(const CompositorRegionCfg *args);
 // The line from x0, y0 to x1, y1 with round ends `radius` from it, all in 16.16, recorded in `color`. A pixel takes the
 // share of the color that the distance from its middle to the edge gives, from 0 to 1. A line of no length is a disc.
-// The result is 1, or 0 as for a fill. It is 0 where the radius is below 0, or the box passes 32767 pixels
+// `shadow`, `cutoff` and `caster_layers` are as for a region.
+//
+// The result is 1, or 0 as for a fill. It is 0 where the radius is below 0, or the box passes 32767 pixels. It is 0
+// for a shadow part that a region refuses
 int compositor_capsule(const CompositorCapsuleCfg *args);
 // `count` pixels of the capsule from `from_x`, `from_y` to `to_x`, `to_y` with the radius `radius` into `pixels`. The
 // middle of the first pixel is at x, y, and the next pixels go across. Each pixel is `color` times its share. The call
@@ -688,6 +723,9 @@ struct CompositorRegionCfg
     embed_u32 normals;
     int masked;
     embed_u32 mask;
+    embed_u32 shadow;
+    embed_u32 cutoff;
+    embed_u32 caster_layers;
 };
 
 struct CompositorCapsuleCfg
@@ -701,6 +739,9 @@ struct CompositorCapsuleCfg
     embed_i32 y1;
     embed_i32 radius;
     embed_u32 color;
+    embed_u32 shadow;
+    embed_u32 cutoff;
+    embed_u32 caster_layers;
 };
 
 struct CompositorCapsuleRowCfg

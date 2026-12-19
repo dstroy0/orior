@@ -5,10 +5,11 @@
 //
 // First, the normal of each pixel. Each command of the layer goes alone into a clear work tile. Its coverage blends its
 // normal over the normal under it. A region with a normal map gives the normal of its texel, and each other command
-// gives the flat normal.
+// gives the flat normal. Then, for a lamp of the tile with shadows, the casters make the self plane, the stencil and
+// the unshadow plane of the tile.
 //
 // Second, the light of each blend style over the tile. Each lamp gives its color and its share at each pixel. The
-// normal and the casters scale that color. Then the lamp joins the lamps before it by its overlap.
+// normal and the shadow scale that color. Then the lamp joins the lamps before it by its overlap.
 //
 // Third, the color. Each command goes alone into the clear work tile again. Each pixel of it takes the light of the
 // styles, scaled by its mask, as the combine of Unity gives it. The pixel then goes over the target. A glyph run goes
@@ -83,6 +84,13 @@ typedef struct
 EMBED_INLINE float lamp_saturate(float value)
 {
     return (value < 0.0f) ? 0.0f : ((value > 1.0f) ? 1.0f : value);
+}
+
+// the place of the pixel `column`, `row` of the tile in the work tiles
+EMBED_INLINE embed_u32 lamp_place(const LampTile *tile, embed_i32 column, embed_i32 row)
+{
+    // the pixel lies in the tile. Thus neither step is negative
+    return ((embed_u32)(row - tile->rect.y) * COMPOSITOR_TILE) + (embed_u32)(column - tile->rect.x);
 }
 
 // The power of the falloff curve of Unity for `strength`, 0 to 1. The curve is the share to the power ln(1 - b) /
@@ -160,8 +168,8 @@ static int lamp_same(const CompositorLamp *one, const CompositorLamp *other)
 static int lamp_edge_same(const CompositorEdge *one, const CompositorEdge *other)
 {
     return (one->x0 == other->x0) && (one->y0 == other->y0) && (one->x1 == other->x1) && (one->y1 == other->y1) &&
-           (one->layers == other->layers) && (one->self == other->self) && (one->first == other->first) &&
-           (one->count == other->count);
+           (one->layers == other->layers) && (one->cast == other->cast) && (one->self == other->self) &&
+           (one->fills == other->fills) && (one->first == other->first) && (one->count == other->count);
 }
 
 // 1 where the edge at `at` of the `count` edges given names a shape among them that holds it, or names no shape
@@ -430,7 +438,8 @@ static LampWay lamp_way_turned(float way_x, float way_y, float sine, float cosin
 }
 
 // 1 where the edge `edge` can shadow some pixel of the box `left` to `right`, `top` to `bottom`, from the lamp at
-// `light_x`, `light_y`. The test is safe: it keeps an edge that shadows no pixel at times, but it never drops one that
+// `light_x`, `light_y`. Each face of an edge casts, as Unity draws the shadow with no cull. An edge on the line of the
+// light casts nothing. The test is safe: it keeps an edge that shadows no pixel at times, but it never drops one that
 // shadows a pixel
 static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge, float light_x, float light_y,
                              float soft_cosine)
@@ -439,12 +448,6 @@ static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge,
     const float edge_y = edge->y1 - edge->y0;
     const float light_side = lamp_cross(edge_x, edge_y, light_x - edge->x0, light_y - edge->y0);
     if (light_side == 0.0f)
-    {
-        return 0;
-    }
-    // Without self shadows, an edge with the light on its outside casts nothing. The outside is at the right of the
-    // way from the first end to the second, with y down, and there the cross is positive
-    if (!edge->self && (light_side > 0.0f))
     {
         return 0;
     }
@@ -540,34 +543,87 @@ static int lamp_within(const CompositorSurface *surface, const CompositorEdge *e
     return inside;
 }
 
-// The shadow at the place `x`, `y` from the edges that reach the tile, 0 to 1. Each edge gives a hard shadow, the
-// product of its two sides, where the place lies behind the edge from the light. Each end of the edge gives a fin of
-// the soft shadow, and the edge gives the most of the three. The shadows of the edges add, to 1 at most. The hard
-// shadows of the edges of one caster meet with no line of light, and the fins fall outside them. The falloff curve of
-// the shadow then shapes the sum.
+// The inside of the shape of `edge` put into the planes of the tile at full cover. A shape with self shadows fills the
+// self plane. Another shape sets the stencil and fills the unshadow plane. The test covers the box of the shape in the
+// tile, and a pixel is inside where its center is
+static void lamp_shape_fill(const LampTile *tile, const CompositorEdge *edge)
+{
+    const CompositorEdge *const side = &tile->surface->edge[edge->first];
+    float left = side->x0;
+    float top = side->y0;
+    float right = side->x0;
+    float bottom = side->y0;
+    for (embed_u32 at = 0u; at < edge->count; at += 1u)
+    {
+        left = (side[at].x1 < left) ? side[at].x1 : left;
+        top = (side[at].y1 < top) ? side[at].y1 : top;
+        right = (side[at].x1 > right) ? side[at].x1 : right;
+        bottom = (side[at].y1 > bottom) ? side[at].y1 : bottom;
+    }
+    const float tile_right = (float)(tile->rect.x + tile->rect.width);
+    const float tile_bottom = (float)(tile->rect.y + tile->rect.height);
+    left = (left < (float)tile->rect.x) ? (float)tile->rect.x : left;
+    top = (top < (float)tile->rect.y) ? (float)tile->rect.y : top;
+    right = (right > tile_right) ? tile_right : right;
+    bottom = (bottom > tile_bottom) ? tile_bottom : bottom;
+    if ((right <= left) || (bottom <= top))
+    {
+        return;
+    }
+    // the box lies inside the tile, far inside an int
+    const embed_i32 from_x = (embed_i32)arith_floor_whole_f32(left);
+    const embed_i32 from_y = (embed_i32)arith_floor_whole_f32(top);
+    const embed_i32 to_x = (embed_i32)arith_ceil_whole_f32(right);
+    const embed_i32 to_y = (embed_i32)arith_ceil_whole_f32(bottom);
+    float *const planes = tile->compositor->lamp_planes;
+    for (embed_i32 row = from_y; row < to_y; row += 1)
+    {
+        for (embed_i32 column = from_x; column < to_x; column += 1)
+        {
+            if (!lamp_within(tile->surface, edge, (float)column + 0.5f, (float)row + 0.5f))
+            {
+                continue;
+            }
+            float *const plane = planes + ((embed_u64)lamp_place(tile, column, row) * 3u);
+            plane[0] = edge->self ? 1.0f : plane[0];
+            plane[1] = edge->self ? plane[1] : 1.0f;
+            plane[2] = edge->self ? plane[2] : 1.0f;
+        }
+    }
+}
+
+// The shadow at the place `x`, `y`, the pixel `place` of the tile, from 0 to 1, as Unity's APPLY_SHADOWS gives it.
+// Each edge that reaches the tile gives a hard shadow, the product of its two sides, where the place is behind it.
+// Each end of the edge gives a fin of the soft shadow, and the edge gives the most of the three.
+// The edges join by their greatest, and the hard shadows of the edges of one caster meet with no line of light. The
+// falloff curve of the shadow then shapes the greatest.
 //
-// An edge without self shadows casts nothing inside its own shape. The edges of a shape come in a run, and so
-// lamp_within tests the place once for each shape that would shadow it
-static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, float y)
+// Off the stencil, the shadow is the greatest of the self plane and the shadow of every edge. On the stencil, the
+// edges of casters with self shadows give nothing. There the shadow of the other edges takes 1 less the unshadow
+// plane, and the self plane joins it by the greatest
+static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, float y, embed_u32 place)
 {
     const CompositorLamp *const lamp = terms->lamp;
     const embed_u32 *const reaching = tile->compositor->edge_reaching;
+    const float *const plane = tile->compositor->lamp_planes + ((embed_u64)place * 3u);
+    const int stencil = plane[1] > 0.0f;
     const float way_x = x - lamp->x;
     const float way_y = y - lamp->y;
     const float length = arith_root_f32((way_x * way_x) + (way_y * way_y));
     if (length < LAMP_NEAR)
     {
-        return 0.0f;
+        return plane[0];
     }
     const float unit_x = way_x / length;
     const float unit_y = way_y / length;
     float shadow = 0.0f;
-    // the shape tested last, its first edge plus 1 or 0 for none, and whether the place lies inside it
-    embed_u64 tested = 0ULL;
-    int within = 0;
     for (embed_u32 at = 0u; (at < terms->edges) && (shadow < 1.0f); at += 1u)
     {
         const CompositorEdge *const edge = &tile->surface->edge[reaching[at]];
+        if (stencil && edge->self)
+        {
+            continue;
+        }
         const float edge_x = edge->x1 - edge->x0;
         const float edge_y = edge->y1 - edge->y0;
         const float light_side = lamp_cross(edge_x, edge_y, lamp->x - edge->x0, lamp->y - edge->y0);
@@ -596,15 +652,76 @@ static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, 
         const float second_fin = lamp_fin(terms, edge->x1, edge->y1, second_unit_x, second_unit_y, x, y);
         const float fin = (first_fin > second_fin) ? first_fin : second_fin;
         const float cast = hard ? 1.0f : fin;
-        const int owned = !edge->self && (edge->count != 0u) && (cast > 0.0f);
-        if (owned && (tested != ((embed_u64)edge->first + 1ULL)))
-        {
-            tested = (embed_u64)edge->first + 1ULL;
-            within = lamp_within(tile->surface, edge, x, y);
-        }
-        shadow += (owned && within) ? 0.0f : cast;
+        shadow = (cast > shadow) ? cast : shadow;
     }
-    return lamp_curve((shadow > 1.0f) ? 1.0f : shadow, terms->shadow_power);
+    const float curved = lamp_curve(shadow, terms->shadow_power);
+    const float projected = stencil ? (curved * (1.0f - plane[2])) : curved;
+    return (plane[0] > projected) ? plane[0] : projected;
+}
+
+// The planes of the tile for the lit layer of `tile`, as the caster passes of Unity's Shadow2D shader make them. Each
+// command of a role on any layer whose caster layers hold the lit layer draws alone into the clear work tile. A self
+// command puts its cover in the self plane by the greatest. An unshadowed command sets the stencil where its alpha is
+// its cutoff or more, and adds its cover to the unshadow plane. Then each shape that fills goes into the planes whole,
+// as its role gives. The work tile is clear after each command
+static void lamp_planes_make(const LampTile *tile)
+{
+    Compositor *const compositor = tile->compositor;
+    const CompositorSurface *const surface = tile->surface;
+    embed_u32 *const pixels = compositor->lamp_pixels;
+    float *const planes = compositor->lamp_planes;
+    __builtin_memset(planes, 0, COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
+    for (embed_u32 layer = 0u; layer < COMPOSITOR_LAYERS; layer += 1u)
+    {
+        const CompositorLayer *const read = &surface->layer[layer];
+        for (embed_u32 at = 0u; at < read->shown_count; at += 1u)
+        {
+            const CompositorCommand *const command = &read->shown[at];
+            const embed_u32 targets = (command->caster_layers != 0u) ? command->caster_layers : (1u << layer);
+            CompositorRect part = {0, 0, 0, 0};
+            if ((command->shadow == COMPOSITOR_SHADOW_TAKES) || (command->type == COMPOSITOR_GLYPH_RUN) ||
+                (((targets >> tile->layer_index) & 1u) == 0u) ||
+                !compositor_part_draw(&(CompositorPartCfg){.compositor = compositor,
+                                                           .surface_read = surface,
+                                                           .layer_read = read,
+                                                           .command = command,
+                                                           .target = pixels,
+                                                           .stride = COMPOSITOR_TILE,
+                                                           .rect = tile->rect,
+                                                           .lamps = 1,
+                                                           .part_out = &part}))
+            {
+                continue;
+            }
+            for (embed_i32 row = part.y; row < (part.y + part.height); row += 1)
+            {
+                for (embed_i32 column = part.x; column < (part.x + part.width); column += 1)
+                {
+                    const embed_u32 place = lamp_place(tile, column, row);
+                    const embed_u32 alpha = pixels[place] >> 24u;
+                    pixels[place] = 0u;
+                    float *const plane = planes + ((embed_u64)place * 3u);
+                    const float cover = (float)alpha * LAMP_BYTE;
+                    if (command->shadow == COMPOSITOR_SHADOW_SELF)
+                    {
+                        plane[0] = (cover > plane[0]) ? cover : plane[0];
+                        continue;
+                    }
+                    plane[1] = ((alpha != 0u) && (alpha >= command->cutoff)) ? 1.0f : plane[1];
+                    plane[2] = lamp_saturate(plane[2] + cover);
+                }
+            }
+        }
+    }
+    for (embed_u32 at = 0u; at < surface->edges; at += 1u)
+    {
+        const CompositorEdge *const edge = &surface->edge[at];
+        if (edge->fills && (edge->count != 0u) && (edge->first == at) &&
+            (((edge->layers >> tile->layer_index) & 1u) != 0u))
+        {
+            lamp_shape_fill(tile, edge);
+        }
+    }
 }
 
 // 1 where the place `x`, `y` lies inside the polygon of the freeform lamp, by the rule of an odd count of crossings
@@ -778,7 +895,7 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
     for (embed_u32 at = 0u; at < tile->surface->edges; at += 1u)
     {
         const CompositorEdge *const edge = &tile->surface->edge[at];
-        if ((((edge->layers >> tile->layer_index) & 1u) != 0u) &&
+        if (edge->cast && (((edge->layers >> tile->layer_index) & 1u) != 0u) &&
             lamp_edge_reaches(terms, edge, lamp->x, lamp->y, soft_cosine))
         {
             reaching[terms->edges] = at;
@@ -786,13 +903,6 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
         }
     }
     return 1;
-}
-
-// the place of the pixel `column`, `row` of the tile in the work tiles
-EMBED_INLINE embed_u32 lamp_place(const LampTile *tile, embed_i32 column, embed_i32 row)
-{
-    // the pixel lies in the tile. Thus neither step is negative
-    return ((embed_u32)(row - tile->rect.y) * COMPOSITOR_TILE) + (embed_u32)(column - tile->rect.x);
 }
 
 // The texel of the image `image` under the pixel `column`, `row` of the region `command`, after its flips. The image
@@ -912,7 +1022,7 @@ static void lamp_field_add(const LampTile *tile, const LampTerms *terms)
     const CompositorLamp *const lamp = terms->lamp;
     float *const field = tile->compositor->lamp_field + ((embed_u64)lamp->style * COMPOSITOR_TILE_PIXELS * 3u);
     const int facing = (lamp->normals != COMPOSITOR_NORMALS_OFF) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL);
-    const int shadowed = (lamp->shadow_strength > 0.0f) && (terms->edges != 0u);
+    const int shadowed = (lamp->shadow_strength > 0.0f) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL);
     for (embed_i32 row = terms->top; row <= terms->bottom; row += 1)
     {
         for (embed_i32 column = terms->left; column <= terms->right; column += 1)
@@ -933,7 +1043,7 @@ static void lamp_field_add(const LampTile *tile, const LampTerms *terms)
             }
             if (shadowed)
             {
-                scale *= 1.0f - (lamp_saturate(lamp->shadow_strength) * lamp_shadow(tile, terms, x, y));
+                scale *= 1.0f - (lamp_saturate(lamp->shadow_strength) * lamp_shadow(tile, terms, x, y, place));
             }
             float *const at_field = field + ((embed_u64)place * 3u);
             const float red = terms->red * light.red * scale;
@@ -1076,7 +1186,7 @@ static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
 {
     const CompositorLamp *const lamp = terms->lamp;
     const float volume = lamp_saturate(lamp->volume) * 255.0f;
-    const int shadowed = (lamp->volume_shadow > 0.0f) && (terms->edges != 0u);
+    const int shadowed = (lamp->volume_shadow > 0.0f) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL);
     for (embed_i32 row = terms->top; row <= terms->bottom; row += 1)
     {
         // the row lies inside the tile and the target: it is not negative
@@ -1093,7 +1203,8 @@ static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
             float scale = light.share * volume;
             if (shadowed)
             {
-                scale *= 1.0f - (lamp_saturate(lamp->volume_shadow) * lamp_shadow(tile, terms, x, y));
+                scale *= 1.0f - (lamp_saturate(lamp->volume_shadow) *
+                                 lamp_shadow(tile, terms, x, y, lamp_place(tile, column, row)));
             }
             const float add[3] = {terms->red * light.red * scale, terms->green * light.green * scale,
                                   terms->blue * light.blue * scale};
@@ -1138,6 +1249,7 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
     embed_u32 used = 0u;
     embed_u32 reached = 0u;
     int normals = 0;
+    int shadows = 0;
     for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
     {
         const CompositorLamp *const lamp = &surface->lamp[at];
@@ -1156,8 +1268,15 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
         compositor->lamp_reaching[reached] = at;
         reached += 1u;
         normals |= (lamp->normals != COMPOSITOR_NORMALS_OFF) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL);
+        shadows |= (lamp->kind != COMPOSITOR_LAMP_GLOBAL) &&
+                   ((lamp->shadow_strength > 0.0f) || ((lamp->volume > 0.0f) && (lamp->volume_shadow > 0.0f)));
     }
     __builtin_memset(compositor->lamp_pixels, 0, COMPOSITOR_TILE_PIXELS * sizeof(embed_u32));
+    // the planes of the shadows serve each lamp of the tile, and the volumes on an empty layer too
+    if (shadows)
+    {
+        lamp_planes_make(&tile);
+    }
     if (args->layer_read->shown_count != 0u)
     {
         if (normals)

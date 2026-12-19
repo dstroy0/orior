@@ -63,8 +63,8 @@ EMBED_INLINE embed_u64 compositor_surface_bytes(const CompositorCtx *args)
 }
 
 // The bytes of the work of a lit tile, which the surfaces share. It holds a tile of pixels and a tile of normals of
-// four floats. It holds the light of each style, three floats a pixel. It holds the lamps and the edges that reach the
-// tile. A compositor with no lamps has no such work
+// four floats. It holds the light of each style, three floats a pixel, and the three planes of the shadows, three
+// floats a pixel. It holds the lamps and the edges that reach the tile. A compositor with no lamps has no such work
 EMBED_INLINE embed_u64 compositor_lamp_work_bytes(const CompositorCtx *args)
 {
     if (args->limits->lamps_max == 0u)
@@ -74,6 +74,7 @@ EMBED_INLINE embed_u64 compositor_lamp_work_bytes(const CompositorCtx *args)
     return COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * sizeof(embed_u32)) +
            COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 4ULL * sizeof(float)) +
            COMPOSITOR_ALIGNED(COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float)) +
+           COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float)) +
            COMPOSITOR_ALIGNED((embed_u64)args->limits->lamps_max * sizeof(embed_u32)) +
            COMPOSITOR_ALIGNED((embed_u64)args->limits->edges_max * sizeof(embed_u32));
 }
@@ -161,6 +162,8 @@ int compositor_init(const CompositorInitCfg *args)
         place += COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 4ULL * sizeof(float));
         compositor->lamp_field = (float *)(void *)place;
         place += COMPOSITOR_ALIGNED(COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
+        compositor->lamp_planes = (float *)(void *)place;
+        place += COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
         compositor->lamp_reaching = (embed_u32 *)(void *)place;
         place += COMPOSITOR_ALIGNED((embed_u64)limits->lamps_max * sizeof(embed_u32));
         compositor->edge_reaching = (embed_u32 *)(void *)place;
@@ -367,7 +370,15 @@ EMBED_INLINE int compositor_same(const CompositorCtx *args)
            (one->tile_top == other->tile_top) && (one->tile_right == other->tile_right) &&
            (one->tile_bottom == other->tile_bottom) && (one->dark == other->dark) &&
            (one->source_x == other->source_x) && (one->source_y == other->source_y) && (one->mode == other->mode) &&
-           (one->flip == other->flip) && (one->normals == other->normals) && (one->mask == other->mask);
+           (one->flip == other->flip) && (one->normals == other->normals) && (one->mask == other->mask) &&
+           (one->rendering == other->rendering) && (one->shadow == other->shadow) && (one->unlit == other->unlit) &&
+           (one->cutoff == other->cutoff) && (one->caster_layers == other->caster_layers);
+}
+
+// 1 where a shadow role, a cutoff and caster layers each lie inside their tables
+EMBED_INLINE int compositor_shadow_valid(embed_u32 shadow, embed_u32 cutoff, embed_u32 caster_layers)
+{
+    return (shadow <= COMPOSITOR_SHADOW_SELF) && (cutoff <= 0xffu) && (caster_layers < (1u << COMPOSITOR_LAYERS));
 }
 
 // How many bits of `bits` are 1, `words` words of them. Each word adds its pairs, nibbles and bytes in place. A program
@@ -482,7 +493,8 @@ int compositor_region(const CompositorRegionCfg *args)
 {
     if ((args->image >= COMPOSITOR_IMAGES) || (args->compositor->image[args->image].pixels == NULL) ||
         (args->mode >= COMPOSITOR_MODES) || (args->flip > (COMPOSITOR_FLIP_ACROSS | COMPOSITOR_FLIP_DOWN)) ||
-        (args->source_x > 0xffffu) || (args->source_y > 0xffffu) || (args->width > 0xffffu) || (args->height > 0xffffu))
+        (args->source_x > 0xffffu) || (args->source_y > 0xffffu) || (args->width > 0xffffu) ||
+        (args->height > 0xffffu) || !compositor_shadow_valid(args->shadow, args->cutoff, args->caster_layers))
     {
         return 0;
     }
@@ -505,7 +517,8 @@ int compositor_region(const CompositorRegionCfg *args)
         return 0;
     }
     // The sides are 65535 at most, and their 16.16 fits an int. The places fit 16 bits, and the mode and the flip fit a
-    // byte. A handle of the normals plus 1 fits 16 bits
+    // byte. A handle of the normals plus 1 fits 16 bits. The shadow role, the cutoff and the caster layers each fit a
+    // byte
     const CompositorCommand command = {.type = COMPOSITOR_REGION,
                                        .color = args->light,
                                        .x = COMPOSITOR_FIXED(COMPOSITOR_PIXEL(args->x)),
@@ -519,7 +532,10 @@ int compositor_region(const CompositorRegionCfg *args)
                                        .mode = (embed_u8)args->mode,
                                        .flip = (embed_u8)args->flip,
                                        .normals = args->lit ? (embed_u16)(args->normals + 1u) : 0u,
-                                       .mask = args->masked ? (args->mask + 1u) : 0u};
+                                       .mask = args->masked ? (args->mask + 1u) : 0u,
+                                       .shadow = (embed_u8)args->shadow,
+                                       .cutoff = (embed_u8)args->cutoff,
+                                       .caster_layers = (embed_u8)args->caster_layers};
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
@@ -535,13 +551,15 @@ int compositor_capsule(const CompositorCapsuleCfg *args)
     const embed_i64 top = ((args->y0 < args->y1) ? args->y0 : args->y1) - out;
     const embed_i64 bottom = ((args->y0 < args->y1) ? args->y1 : args->y0) + out;
     const embed_i64 reach = COMPOSITOR_CAPSULE_REACH << COMPOSITOR_FIXED_SHIFT;
-    if ((args->radius < 0) || (left < -reach) || (top < -reach) || (right > reach) || (bottom > reach))
+    if ((args->radius < 0) || (left < -reach) || (top < -reach) || (right > reach) || (bottom > reach) ||
+        !compositor_shadow_valid(args->shadow, args->cutoff, args->caster_layers))
     {
         return 0;
     }
     // the top end is at the right where the line goes down to the left
     const int turned = (args->y0 < args->y1) ? (args->x0 > args->x1) : (args->x1 > args->x0);
-    // each side of the box lies inside the reach, and its 16.16 fits an int
+    // Each side of the box lies inside the reach, and its 16.16 fits an int. The shadow role, the cutoff and the caster
+    // layers each fit a byte
     const CompositorCommand command = {.type = COMPOSITOR_CAPSULE,
                                        .color = args->color,
                                        .x = (embed_i32)left,
@@ -549,7 +567,10 @@ int compositor_capsule(const CompositorCapsuleCfg *args)
                                        .width = (embed_i32)(right - left),
                                        .height = (embed_i32)(bottom - top),
                                        .count = (embed_u32)args->radius,
-                                       .flip = turned ? (embed_u8)COMPOSITOR_FLIP_ACROSS : 0u};
+                                       .flip = turned ? (embed_u8)COMPOSITOR_FLIP_ACROSS : 0u,
+                                       .shadow = (embed_u8)args->shadow,
+                                       .cutoff = (embed_u8)args->cutoff,
+                                       .caster_layers = (embed_u8)args->caster_layers};
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
