@@ -8,14 +8,15 @@ import ExactTypes.Multiply
 import ExactTypes.Fermat
 import ExactTypes.Fourier
 import ExactTypes.Transform
+import ExactTypes.Divide
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
-`Multiply.lean`, `Fermat.lean`, `Fourier.lean` and `Transform.lean` holds under its hypotheses. This file gives
-witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no
-value meets its hypotheses.
+`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean` and `Divide.lean` holds under its hypotheses.
+This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds
+only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -24,7 +25,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 namespace ExactTypes.Hypotheses
 
 open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba ExactTypes.Multiply
-  ExactTypes.Fermat ExactTypes.Fourier ExactTypes.Transform
+  ExactTypes.Fermat ExactTypes.Fourier ExactTypes.Transform ExactTypes.Divide
 
 /-! ## The population count -/
 
@@ -469,5 +470,186 @@ two `valid` integers. 5 and -3 at a width of 2 limbs meet it. -/
 theorem multiply_transform_witness :
     2 + 2 ≤ 2 ^ 56 ∧ 4 ≤ 4 ∧ (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
   ⟨by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
+
+/-! ## The division -/
+
+/-- `join_value` and `narrow_value` take words below `2 ^ 32`, and 1 and 2 are two. `div_mod_of` takes a divisor
+above 0, a remainder below it and a sum, and 7 over 3 meets it. `getD_map_range` takes an index below the count.
+`value_map_range` takes the digits of an integer, and the limb 0 of the integer 0 meets it. -/
+theorem words_witness :
+    (1#64).toNat < 2 ^ 32 ∧ (2#64).toNat < 2 ^ 32 ∧ 0 < 3 ∧ 1 < 3 ∧ 2 * 3 + 1 = 7 ∧ 0 < 1 ∧
+      ∀ k, k < 1 → (0#32).toNat = digit 0 k := by decide
+
+/-- `value_top` and `compareUsed_spec` take a used count above 0 and up to the length, under a limb that is not 0.
+`[5]` with a count of 1 meets them. -/
+theorem order_witness : 0 < 1 ∧ 1 ≤ [5#32].length ∧ [5#32].getD (1 - 1) 0 ≠ 0 := by decide
+
+/-- `shortDivide_value` takes a divisor above 0 and below `2 ^ 32`, and a carry below it. The divisor 3 and the carry
+0 meet it. `mulSub_step` and `mulSub_value` take an estimate and a carry below `2 ^ 32`, a borrow of 0 or 1, and two
+arrays of one length. -/
+theorem short_witness :
+    0 < (3#64).toNat ∧ (3#64).toNat < 2 ^ 32 ∧ (0#64).toNat < (3#64).toNat ∧ (0#64).toNat < 2 ^ 32 ∧
+      (0#64).toNat ≤ 1 ∧ [1#32].length = [2#32].length := by decide
+
+/-- `dec_value` takes a word above 0, `add_value` a sum below `2 ^ 64`, and `mul_value` two words below `2 ^ 32`. 1
+and 2 meet them. -/
+theorem estimate_words_witness :
+    0 < (1#64).toNat ∧ (1#64).toNat + (2#64).toNat < 2 ^ 64 ∧ (1#64).toNat < 2 ^ 32 ∧ (2#64).toNat < 2 ^ 32 := by
+  decide
+
+/-- The leading limb `2 ^ 31`, the head 0 and the digit 0 meet the hypotheses of `refine_spec`. Its other limbs are 0.
+The estimate 0, the rest 0 and a fuel of 1 meet the hypotheses of its loop. -/
+theorem refine_witness :
+    0 < (2147483648#64).toNat ∧ (2147483648#64).toNat < 2 ^ 32 ∧ (0#64).toNat < 2 ^ 32 ∧ (0 : Nat) < 2 ^ 32 ∧
+      (0 : Nat) < ((2147483648#64).toNat + 1) * 2 ^ 32 ∧
+      (∀ e lo, e < 2 ^ 32 → e * (2147483648#64).toNat + lo = 0 → lo * 2 ^ 32 + (0#64).toNat < e * (0#64).toNat →
+        0 < e) ∧
+      (∀ e, e < 2 ^ 32 → e * ((2147483648#64).toNat * 2 ^ 32 + (0#64).toNat) ≤ 0 * 2 ^ 32 + (0#64).toNat →
+        e ≤ 0 + 1) ∧
+      (0#64).toNat * (2147483648#64).toNat + (0#64).toNat = 0 ∧ (0#64).toNat < 2 ^ 32 ∧ 0 ≤ (0#64).toNat ∧
+      (0#64).toNat < 1 := by
+  refine ⟨by decide, by decide, by decide, by decide, by decide, ?_, ?_, by decide, by decide, by decide, by decide⟩
+  · intro e lo _ _ h
+    simp at h
+  · intro e _ h
+    simp at h
+    omega
+
+/-- `value_top_two` takes a count from 2 up to the length. `place_over`, `place_under`, `place_start` and
+`place_head` take the sizes of one place, and small integers meet each. -/
+theorem place_numbers_witness :
+    (2 ≤ 2 ∧ 2 ≤ [1#32, 2#32].length) ∧
+      (1 * (1 + 2 ^ 32 * 0) ≤ 1 ∧ 0 = 0 + 1 * (0 + 2 ^ 32 * 0) ∧ 0 < 1 ∧ 1 * 0 + 0 = 0 ∧ 0 * 2 ^ 32 + 0 < 1 * 1) ∧
+      (0 < 1 * (0 + 2 ^ 32 * 1 + 1) ∧ 1 * (0 + 2 ^ 32 * 1) ≤ 2 ^ 32 ∧ 1 ≤ 1 ∧ 1 < 2 ^ 32 ∧
+        1 * (1 * 2 ^ 32 + 0) ≤ 1 * 2 ^ 32 + 0) ∧
+      (1 * 2 ^ 32 * 0 ≤ 0 ∧ 0 < 1 * 2 ^ 32 * (0 + 1) ∧ 0 * 0 ≤ 0) ∧
+      (1 * 2 ^ 32 * 0 ≤ 0 ∧ 0 < 1 * 2 ^ 32 ∧ 1 < 1 * 2 ^ 32 * (0 + 1)) := by decide
+
+/-- `knuthEstimate_spec`, `place_pos` and `knuthStep_spec` take the facts of one place. The divisor `[0, 2 ^ 31]` and
+the window `[0, 0, 0]` meet them. -/
+theorem place_witness : Place [0#32, 2147483648#32] [0#32, 0#32, 0#32] :=
+  ⟨by decide, by decide, by decide, by decide⟩
+
+/-- `back_borrow` and `back_clear` take the sums of the add back. A base of 4, a divisor of 3 and a window of 2 meet
+each, with the estimate 1 for the first and 0 for the second. `loop_eq` takes two sums, and zeros meet it. -/
+theorem back_witness :
+    (3 + 1 * 3 = 2 + 4 * (1 + 0) ∧ 2 = 2 + 4 * 0 ∧ 2 + 4 * 1 = 3 + 3 ∧ 3 * 0 + 2 = 2 ∧ 3 < 4 ∧ 2 < 4 ∧ 1 ≤ 1 ∧
+        0 ≤ 1 ∧ 1 ≤ 0 + 1 ∧ 0 < 1 + 0) ∧
+      (2 + 0 * 3 = 2 + 4 * (0 + 0) ∧ 2 = 2 + 4 * 0 ∧ 3 * 0 + 2 = 2 ∧ 0 < 3 ∧ 0 ≤ 0 ∧ 2 / 3 = 0 ∧ 0 + 0 ≤ 0) ∧
+      (3 * 0 + 0 = 0 ∧ 0 + 1 * 0 + 3 * 0 * (1 * 2 ^ 32) = 0) := by decide
+
+/-- `knuthLoop_spec` takes a divisor of 2 limbs or more with its top bit at 1, and a running remainder below the
+divisor. The divisor `[0, 2 ^ 31]`, the remainder `[0, 0]`, no quotient and no places meet it. -/
+theorem loop_witness :
+    2 ≤ [0#32, 2147483648#32].length ∧ 2 ^ 31 ≤ ([0#32, 2147483648#32].getD (2 - 1) 0).toNat ∧
+      0 + [0#32, 2147483648#32].length ≤ [0#32, 0#32].length ∧
+      value [0#32, 0#32] < value [0#32, 2147483648#32] * 2 ^ (32 * 0) ∧
+      value [0#32, 0#32] + value [0#32, 2147483648#32] * value ([] : List (BitVec 32)) * 2 ^ (32 * 0) = 0 := by
+  decide
+
+/-- `shiftUp_value` takes limbs below `2 ^ (32 * used)` and a part below 32, and `shiftDown_digit` and
+`shiftOut_value` take a part below 32. `[1]` with 1 used limb and a part of 1 meets them. `shifted_div` takes a
+shift above 0 and a remainder below the divisor, and 7 over 3 meets it. -/
+theorem shift_witness :
+    value [1#32] < 2 ^ (32 * 1) ∧ 1 < 32 ∧ 0 < 1 ∧ 1 < 3 * 1 ∧ 1 + 3 * 1 * 2 = 7 * 1 := by decide
+
+/-- `knuth_spec` takes a divisor of 1 limb or more under a limb that is not 0. `compare_trimmed`, `trimmed_lt`,
+`usedAt_trimmed`, `trimmed_bounds` and `trimmed_drop` take used limbs. `[2]` meets them. -/
+theorem trimmed_witness :
+    1 ≤ [2#32].length ∧ [2#32].getD ([2#32].length - 1) 0 ≠ 0 ∧ Trimmed [2#32] ∧ Trimmed [5#32] ∧
+      0 < [2#32].length := by
+  refine ⟨by decide, by decide, ?_, ?_, by decide⟩ <;> (unfold Trimmed; decide)
+
+/-- `deduct_exact` takes a side of no more limbs and at most the limbs. `accumulate_exact` takes a sum that fits. 3
+with 1 meets them. -/
+theorem exact_witness :
+    [1#32].length ≤ [3#32].length ∧ value [1#32] ≤ value [3#32] ∧ value [3#32] + value [1#32] < 2 ^ (32 * 1) := by
+  decide
+
+/-- `limbs_ladder_product` with no transform gives each product. The rung of no transform gives no product. -/
+theorem none_gives : Gives (2 ^ 64) (fun _ _ => none) := fun _ _ _ _ h => nomatch h
+
+/-- `ladderProduct_exactly` takes a bound up to `2 ^ 64`, a transform that gives each product and a threshold of 4 or
+more. -/
+theorem ladder_exactly : Exactly 5 (ladderProduct 0 (fun _ _ => none) 4 2 true) :=
+  ladderProduct_exactly 5 (by decide) 0 _ (gives_mono 5 (2 ^ 64) _ none_gives (by decide)) 4 (by decide) 2 true
+
+/-- `downLoop_spec` takes a divisor above 0, the power `2 ^ 32` at or above it, and a product of the divisor and the
+guess. The divisor 2 and the guess 1 meet it, with a fuel of 2. `upLoop_spec` takes a remainder and a guess with
+their sum, and a quotient that fits the guess. The divisor 2, the remainder 1 and the guess 3 meet it. -/
+theorem loops_witness :
+    Trimmed [2#32] ∧ Trimmed (basePower 1) ∧ 0 < value [2#32] ∧ value [2#32] ≤ value (basePower 1) ∧
+      value [2#32] = value [2#32] * value [1#32] ∧ value [1#32] < 2 ∧ 1 ≤ [1#32].length ∧ Trimmed [1#32] ∧
+      value [1#32] + value [2#32] * value [3#32] = 7 ∧ value [1#32] / value [2#32] < 1 ∧
+      7 / value [2#32] < 2 ^ (32 * [3#32].length) := by
+  refine ⟨?_, (basePower_facts 1).2.2, by decide, by decide, by decide, by decide, by decide, ?_, by decide,
+    by decide, by decide⟩ <;> (unfold Trimmed; decide)
+
+/-- `exactError_value` takes a product of at most `t + 1` limbs and at most `2 ^ (32 * t)`. `power_quotient` and
+`exactPass_spec` take a divisor of `t` limbs or fewer, and `exactPass_spec` a guess of `t - n + 2` limbs below the
+bound. The divisor 2 at `t` = 1 and the guess `[0, 0]` meet them. -/
+theorem pass_witness :
+    [2#32].length ≤ 1 + 1 ∧ value [2#32] ≤ 2 ^ (32 * 1) ∧ [2#32].length ≤ 1 ∧
+      [0#32, 0#32].length = 1 - [2#32].length + 2 ∧ 1 + 2 < 5 := by decide
+
+/-- `newtonApply_length` takes a correction of no more limbs than the guess. -/
+theorem apply_witness : [1#32].length ≤ [1#32, 0#32].length := by decide
+
+/-- `limbs_reciprocal` of the divisor 2 at `t` = 1 gives limbs where the pool meets each take. They meet the
+hypothesis of `reciprocal_spec`. -/
+theorem reciprocal_witness :
+    ∃ x, reciprocal (ladderProduct 0 (fun _ _ => none) 4 2 true) (fun _ => true) [2#32] 1 = some x :=
+  Option.isSome_iff_exists.mp (by rw [reciprocal]; simp)
+
+/-- `estimate_le` takes a divisor above 0. `quotient_lt` takes a top of `u` limbs and a divisor of `n` limbs from 1
+up to `u`. 7 over 2 at one limb meets them. -/
+theorem quotient_witness : 0 < 2 ∧ 1 ≤ 1 ∧ 1 ≤ 1 ∧ 7 < 2 ^ (32 * 1) ∧ 2 ^ (32 * (1 - 1)) ≤ 2 := by decide
+
+/-- `newtonEstimate_facts`, `newtonBack_facts` and `newtonSettle_spec` take the top `[7]`, the divisor `[2]`, one
+used limb and the reciprocal `2 ^ 31` in 2 limbs. -/
+theorem newton_settle_witness :
+    1 ≤ [7#32].length ∧ [2147483648#32, 0#32].length = 1 - 1 + 2 ∧ 1 + (1 - 1 + 2) < 5 ∧ [3#32].length + 1 < 5 ∧
+      value ([7#32].take 1) = value [7#32] ∧ [2#32].length ≤ 1 ∧
+      value [2147483648#32, 0#32] = 2 ^ (32 * 1) / value [2#32] ∧ 2 * 1 + 2 < 5 := by decide
+
+/-- `limbs_divide_newton` of 7 by 2 gives limbs where the pool meets each take. They meet the hypothesis of
+`newtonDivide_spec`. -/
+theorem newton_witness :
+    ∃ out, newtonDivide (ladderProduct 0 (fun _ _ => none) 4 2 true) (fun _ => true) [7#32] [2#32] = some out := by
+  obtain ⟨x, hx⟩ := reciprocal_witness
+  have c : ¬ compareUsed [7#32] (usedAt [7#32] [7#32].length) [2#32] [2#32].length < 0 := by decide
+  have u : usedAt [7#32] [7#32].length = 1 := by decide
+  unfold newtonDivide
+  rw [ite_eq_right_of_eq_false _ _ (eq_false c), u, hx]
+  exact ⟨_, rfl⟩
+
+/-- `limbs_ladder_divide` of 7 by 2 gives limbs where the pool meets the work. They meet the hypothesis of
+`ladderDivide_spec`, and the divisor meets that of `ladderDivide_some`. -/
+theorem ladder_divide_witness :
+    0 < value [2#32] ∧ 2 * [7#32].length + 2 < 5 ∧
+      ∃ out, ladderDivide 0 true (newtonDivide (ladderProduct 0 (fun _ _ => none) 4 2 true) (fun _ => true))
+        [7#32] [2#32] = some out :=
+  ⟨by decide, by decide, Option.isSome_iff_exists.mp (ladderDivide_some 0 _ [7#32] [2#32] (by decide))⟩
+
+/-- `divisor_facts`, `longDivide_spec` and `magnitudeDivide_spec` take two magnitudes of the width and a divisor above
+0. 7 and 2 at a width of 1 meet them, below the bound 5. -/
+theorem magnitude_divide_witness :
+    [7#32].length = 1 ∧ [2#32].length = 1 ∧ 0 < value [2#32] ∧ 2 * 1 + 2 < 5 := by decide
+
+/-- The magnitude division at a width of 2 limbs divides each pair. -/
+theorem divides_witness (newtonOnly : Bool) :
+    Divides 2 (magnitudeDivide 2 newtonOnly 0 true
+      (newtonDivide (ladderProduct 0 (fun _ _ => none) 4 2 true) (fun _ => true))) :=
+  fun top bottom htl hbl hv => magnitudeDivide_spec 2 7 _
+    (ladderProduct_exactly 7 (by decide) 0 _ (gives_mono 7 (2 ^ 64) _ none_gives (by decide)) 4 (by decide) 2 true)
+    (by decide) newtonOnly 0 true _ top bottom htl hbl hv
+
+/-- `tdiv_signs` takes two signs of -1 or 1. `divideBy_spec` takes a division of magnitudes and two `valid`
+integers, and `divide_spec` takes a width that keeps the products below `2 ^ 56` limbs and a threshold of 4 or more.
+5 and -3 at a width of 2 limbs meet them. -/
+theorem divide_witness :
+    ((1 : Int) = -1 ∨ (1 : Int) = 1) ∧ ((-1 : Int) = -1 ∨ (-1 : Int) = 1) ∧ 2 * 2 + 3 ≤ 2 ^ 56 ∧ 4 ≤ 4 ∧
+      (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
+  ⟨by decide, by decide, by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
 
 end ExactTypes.Hypotheses

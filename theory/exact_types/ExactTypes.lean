@@ -8,4 +8,5 @@ import ExactTypes.Multiply
 import ExactTypes.Fermat
 import ExactTypes.Fourier
 import ExactTypes.Transform
+import ExactTypes.Divide
 import ExactTypes.Hypotheses
