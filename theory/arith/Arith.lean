@@ -19,4 +19,5 @@ import Arith.Product
 import Arith.Remainder
 import Arith.Relative
 import Arith.Real
+import Arith.RootBound
 import Arith.Hypotheses

@@ -3,14 +3,14 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.Real
+import Arith.RootBound
 
 /-!
 # arith, the tests of the hypotheses
 
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
-`Product.lean`, `Remainder.lean`, `Relative.lean` and `Real.lean` holds under its hypotheses.
+`Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean` and `RootBound.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -498,6 +498,44 @@ theorem relative_witness : pow2 (-1022) ≤ Near.magnitude 1 ∧ Near.magnitude 
 theorem rel_real_witness : pow2 53 * ((1 : Rat) - 1) ≤ Near.magnitude 1 := by
   rw [magnitude_one, Rat.sub_self, Rat.mul_zero]
   decide
+
+/-! ## The root against the real root -/
+
+/-- `caseEven` and `caseOdd` take half the fraction from 0, and `caseCarry` from `101435700307173`, with a last bit from
+0 to 1. 0 and `2 ^ 51` with the bit 0 meet them. `ratio_close` takes `X` and `T` with the two polynomial bounds. 1, 1,
+the power 0 and `m = 0` meet them. -/
+theorem root_cases_witness : ((0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 2 ^ 51 ∧ (0 : ℝ) ≤ 101435700307173) ∧
+    ((101435700307173 : ℝ) ≤ 2 ^ 51) ∧
+    (19 * (1 : ℝ) * 2 ^ 0 ≤ 20 * 1 ^ 2 ∧ 10 * (1 : ℝ) ^ 2 ≤ 11 * 1 * 2 ^ 0) ∧
+    2 * (0 : ℤ) + ((0 : ℕ) : ℤ) = 0 := by
+  norm_num
+
+/-- `guess_square` takes bits of a clear sign and an exponent field other than 0. The bits `0x3FF0000000000000` of 1
+are such bits. -/
+theorem root_guess_witness : 0x3FF0000000000000 < 2 ^ 64 ∧ binary64.sign 0x3FF0000000000000 = false ∧
+    binary64.field 0x3FF0000000000000 ≠ 0 := by
+  decide
+
+/-- `exact_step`, `newton_real` and `step_bits` take a root `s` above 0 and a guess within `δ * s` of it, with `δ` at
+most `1 / 16`. The root 1, the guess 1 and `δ = 0` meet them, with a quotient of 1, a sum of 2 and a half of 1. The
+root 1 lies from `2 ^ -511` to `2 ^ 512`. `range_ok` takes a rational from `2 ^ -1022` to `2 ^ 1023` in size. 1 is
+one. -/
+theorem newton_witness : (0 : ℝ) < 1 ∧ |(1 : ℝ) - 1| ≤ 0 * 1 ∧ (0 : ℝ) ≤ 1 / 16 ∧
+    |(1 : ℝ) - 1 ^ 2 / 1| ≤ |(1 : ℝ) ^ 2 / 1| * 2 ^ (-53 : ℤ) ∧
+    |(2 : ℝ) - (1 + 1)| ≤ |(1 : ℝ) + 1| * 2 ^ (-53 : ℤ) ∧
+    |(1 : ℝ) - 1 / 2 * 2| ≤ |(1 : ℝ) / 2 * 2| * 2 ^ (-53 : ℤ) ∧
+    (2 : ℝ) ^ (-511 : ℤ) ≤ 1 ∧ (1 : ℝ) ≤ 2 ^ (512 : ℤ) ∧
+    (2 : ℝ) ^ (-1022 : ℤ) ≤ |((1 : Rat) : ℝ)| ∧ |((1 : Rat) : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ) ∧
+    ((binary64.value one : Rat) : ℝ) = 1 ^ 2 := by
+  refine ⟨by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num, ?_, ?_, ?_, ?_, ?_⟩
+  · exact zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  · exact one_le_zpow₀ (by norm_num) (by norm_num)
+  · rw [Rat.cast_one, abs_one]
+    exact zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  · rw [Rat.cast_one, abs_one]
+    exact one_le_zpow₀ (by norm_num) (by norm_num)
+  · rw [one_facts.2.2.1]
+    norm_num
 
 /-- `step` takes a step whose value is that of `round` of an integer at a power. The bits of 1 are `round` of 1, and
 1 is 1 times `2 ^ 0` at the power 0. -/
