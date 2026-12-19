@@ -10,18 +10,30 @@
 #include "memoria_operor/memoria_operor.h"
 
 // the words of the statements, in the order of their codes
-static const char *const s_statements[GAME_STATEMENTS] = {"game",   "view",     "speed",    "atlas", "map",
-                                                          "object", "variable", "instance", "font",  "sound"};
+static const char *const s_statements[GAME_STATEMENTS] = {"game",   "view",        "speed",      "atlas", "map",
+                                                          "object", "variable",    "instance",   "font",  "sound",
+                                                          "light",  "light_point", "blend_style"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
 static const char *const s_kept[] = {"self", "other", "instance", "view", "room", "game", "layer", "draw_text"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
-// The keys of an object. The sprite and the mask are texts, and each other key is a value of REDDO2D_OBJECT_*
+// the shapes that cast a shadow, in the order of REDDO2D_CASTER_*. It is the table of words of the keys of an object
+static const char *const s_casters[] = {"none", "box", "sprite"};
+static const StatementWords s_object_tables[1] = {
+    {s_casters, (unsigned int)(sizeof(s_casters) / sizeof(s_casters[0]))}};
+
+// The keys of an object. The sprite, the mask and the light are texts, and each other key is a value of
+// REDDO2D_OBJECT_*
 static const StatementKey s_object_keys[] = {
     {"sprite_index", 0u, STATEMENT_TEXT, 0u},
     {"mask_index", 1u, STATEMENT_TEXT, 0u},
+    {"light", 2u, STATEMENT_TEXT, 0u},
+    {"light_x", REDDO2D_OBJECT_LIGHT_X, STATEMENT_NUMBER, 0u},
+    {"light_y", REDDO2D_OBJECT_LIGHT_Y, STATEMENT_NUMBER, 0u},
+    {"shadow_caster", REDDO2D_OBJECT_SHADOW_CASTER, STATEMENT_WORD, 0u},
+    {"self_shadows", REDDO2D_OBJECT_SELF_SHADOWS, STATEMENT_TRUTH, 0u},
     {"depth", REDDO2D_OBJECT_DEPTH, STATEMENT_NUMBER, 0u},
     {"visible", REDDO2D_OBJECT_VISIBLE, STATEMENT_TRUTH, 0u},
     {"solid", REDDO2D_OBJECT_SOLID, STATEMENT_TRUTH, 0u},
@@ -55,7 +67,7 @@ static const StatementKey s_object_keys[] = {
 //
 // The density is half a mass for each square pixel, as GameMaker gives a fixture. A contact holds by a static friction
 // of 0.8, rubs by a dynamic friction of 0.5, and gives back a tenth of its speed. A joint bends 0.26 radians past its
-// frames. The tint is white
+// frames. Its light is at its place, and it casts no shadow. The tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -79,11 +91,13 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1) / 2,
                                                                    REDDO2D_FIXED(1) / 10,
                                                                    (REDDO2D_FIXED(1) * 26) / 100,
+                                                                   0,
+                                                                   0,
+                                                                   0,
+                                                                   0,
                                                                    0x00ffffff};
 
-// The word read as a whole number from `low` to `high` into `value`. The answer is REDDO2D_READ, REDDO2D_NUMBER, or
-// REDDO2D_RANGE
-static unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
+unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
 {
     double number = 0.0;
     const unsigned int answer = statement_number(word, &number);
@@ -209,20 +223,23 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0, 1.0, 0.0, 1.0,  1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 270.0, 0.0,
-                                            0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8, 0.5, 0.1, 0.26,  16777215.0};
-    unsigned int text[4] = {0u, 0u, 0u, 0u};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0,   1.0, 0.0,  1.0, 1.0, 1.0,  1.0, 0.0,       0.0, 0.0,
+                                            270.0, 0.0, 0.0,  0.0, 0.0, 0.25, 1.0, 0.5,       0.5, 0.8,
+                                            0.5,   0.1, 0.26, 0.0, 0.0, 0.0,  0.0, 16777215.0};
+    unsigned int text[6] = {0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
     record.text = text;
-    answer = statement_keys_read(read->text, NULL, words + 2u, count - 2u, &record);
-    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < 2u); at += 1u)
+    answer = statement_keys_read(read->text, s_object_tables, words + 2u, count - 2u, &record);
+    char *const names[3] = {object->sprite, object->mask, object->light};
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < 3u); at += 1u)
     {
-        char *const name = (at == 0u) ? object->sprite : object->mask;
+        char *const name = names[at];
         answer = (text[(2u * at) + 1u] == 0u)
                      ? REDDO2D_READ
                      : statement_name_set(name, (StatementWord){read->text + text[2u * at], text[(2u * at) + 1u]});
     }
     answer = (answer == REDDO2D_READ) ? game_object_values(object, number) : answer;
+    object->lamp = REDDO2D_NONE;
     object->parent = REDDO2D_NONE;
     object->line = read->line;
     game->count.objects += (answer == REDDO2D_READ) ? 1u : 0u;
@@ -318,13 +335,19 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_object_read(read, words, count);
     case GAME_STATEMENT_FONT:
         return game_font_read(read, words, count);
+    case GAME_STATEMENT_LIGHT:
+        return game_light_read(read, words, count);
+    case GAME_STATEMENT_LIGHT_POINT:
+        return game_light_point_read(read, words, count, at);
+    case GAME_STATEMENT_BLEND_STYLE:
+        return game_style_read(read, words, count);
     default:
         return game_named_read(read, statement, words, count, at);
     }
 }
 
-// The object that the word names, into `object`. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN
-static unsigned int game_object_named(const Reddo2dGame *game, StatementWord word, unsigned int *object)
+// The record of the kind `kind` that the word names, into `index`. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN
+static unsigned int game_kind_named(const Reddo2dGame *game, StatementWord word, unsigned int kind, unsigned int *index)
 {
     char name[REDDO2D_CHAIN_BYTES];
     if (statement_name_set(name, word) != REDDO2D_READ)
@@ -333,28 +356,26 @@ static unsigned int game_object_named(const Reddo2dGame *game, StatementWord wor
     }
     const unsigned int place = EMBED_CALL(reddo2d_chain.found, Reddo2dChainCfg, .names = game->names,
                                           .names_count = game->count.names, .name = name);
-    if ((place == REDDO2D_NONE) || (REDDO2D_GAME_KIND(place) != REDDO2D_GAME_OBJECT))
+    if ((place == REDDO2D_NONE) || (REDDO2D_GAME_KIND(place) != kind))
     {
         return REDDO2D_NAME_UNKNOWN;
     }
-    *object = REDDO2D_GAME_INDEX(place);
+    *index = REDDO2D_GAME_INDEX(place);
     return REDDO2D_READ;
 }
 
-// The object that the second word of the line at `at` names, into `object`. The answer is REDDO2D_READ, or a refusal
-static unsigned int game_line_object(const Reddo2dGame *game, const char *text, unsigned int length, unsigned int at,
-                                     unsigned int *object)
+unsigned int game_line_named(const Reddo2dGame *game, const char *text, unsigned int length, unsigned int at,
+                             unsigned int kind, unsigned int *index)
 {
     const StatementLine line = statement_line(text, length, at);
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
     // the walk read the line whole, and it splits as it split there
     (void)statement_words_split(line.text, line.length, words, &count);
-    return game_object_named(game, words[1], object);
+    return game_kind_named(game, words[1], kind, index);
 }
 
-// Whether the name of a sprite begins with the name of an atlas: REDDO2D_READ, or REDDO2D_NAME_UNKNOWN
-static unsigned int game_sprite_found(const Reddo2dGame *game, const char *sprite)
+unsigned int game_sprite_found(const Reddo2dGame *game, const char *sprite)
 {
     const unsigned int place = EMBED_CALL(reddo2d_chain.parent, Reddo2dChainCfg, .names = game->names,
                                           .names_count = game->count.names, .name = sprite);
@@ -363,8 +384,8 @@ static unsigned int game_sprite_found(const Reddo2dGame *game, const char *sprit
                : REDDO2D_NAME_UNKNOWN;
 }
 
-// The parent of the object `at`, and the values that it takes from its parent. The answer is REDDO2D_READ, or
-// REDDO2D_NAME_UNKNOWN for an object before its parent or a sprite of no atlas
+// The parent of the object `at`, the values that it takes from its parent, and the place of its light. The answer is
+// REDDO2D_READ, or REDDO2D_NAME_UNKNOWN for an object before its parent, a sprite of no atlas, or a light of no name
 static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
 {
     Reddo2dObject *const object = &game->objects[at];
@@ -391,13 +412,22 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
         const Reddo2dObject *const parent = &game->objects[object->parent];
         const char *const sprite = (object->sprite[0] == '\0') ? parent->sprite : object->sprite;
         const char *const mask_name = (object->mask[0] == '\0') ? parent->mask : object->mask;
+        const char *const light = (object->light[0] == '\0') ? parent->light : object->light;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->sprite, .src = sprite, .bytes = REDDO2D_CHAIN_BYTES);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->mask, .src = mask_name, .bytes = REDDO2D_CHAIN_BYTES);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->light, .src = light, .bytes = REDDO2D_CHAIN_BYTES);
         object->variables = parent->variables;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = object->variable, .src = parent->variable,
                    .bytes = sizeof(object->variable));
     }
-    return REDDO2D_READ;
+    if (object->light[0] == '\0')
+    {
+        return REDDO2D_READ;
+    }
+    // a name is shorter than REDDO2D_CHAIN_BYTES, and its length lies inside 32 bits
+    const unsigned int length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = object->light, .cap = REDDO2D_CHAIN_BYTES);
+    return game_kind_named(game, (StatementWord){object->light, length}, REDDO2D_GAME_LIGHT, &object->lamp);
 }
 
 // the order of two variables by the place of their object
@@ -461,12 +491,14 @@ unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.variables); at += 1u)
     {
-        answer = game_line_object(game, text, length, game->variables[at].at, &game->variables[at].object);
+        answer = game_line_named(game, text, length, game->variables[at].at, REDDO2D_GAME_OBJECT,
+                                 &game->variables[at].object);
         *line_out = game->variables[at].line;
     }
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.placements); at += 1u)
     {
-        answer = game_line_object(game, text, length, game->placements[at].at, &game->placements[at].object);
+        answer = game_line_named(game, text, length, game->placements[at].at, REDDO2D_GAME_OBJECT,
+                                 &game->placements[at].object);
         *line_out = game->placements[at].line;
     }
     if (answer != REDDO2D_READ)

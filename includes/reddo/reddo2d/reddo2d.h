@@ -45,6 +45,11 @@
 #define REDDO2D_SOUNDS 64u
 #define REDDO2D_SOUNDS_PLAYED 16u
 
+// The lights of a game at most, the points of a freeform light at most, and the blend styles of the lights
+#define REDDO2D_LIGHTS 64u
+#define REDDO2D_LIGHT_POINTS 16u
+#define REDDO2D_STYLES 4u
+
 // The answers of each read, bake and check. The first is a whole result. Each other is the reason of a refusal, with
 // the line where it is, 0 where it names no line:
 // - no cell for the tables, a file past its bytes, and a file that holds a 0 byte.

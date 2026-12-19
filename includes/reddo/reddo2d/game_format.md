@@ -62,6 +62,9 @@ and the world keeps its fraction to 1/65536.
 | atlases and maps | 64 |
 | sounds | 64 |
 | sounds that one step plays | 16 |
+| lights | 64 |
+| points of a freeform light | 16 |
+| blend styles | 4 |
 
 ## The head
 
@@ -75,6 +78,9 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
 | `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
 | `sound <name> <path>` | a sound, a `.wav` file of PCM | none |
+| `light <name> <kind>` | a light and its keys (Lights) | none |
+| `light_point <light> <x> <y>` | a point of the shape of a freeform light (Lights) | none |
+| `blend_style <index> <mode>` | the blend of the light of a style (Lights) | the four styles of Unity |
 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
 room the size of its view.
@@ -210,6 +216,10 @@ value of its parent, and of the default where it has no parent.
 | `dynamic_friction` | the part of the depth of a contact that a sliding point loses from its speed, from 0 to 1 | 0.5 |
 | `restitution` | the part of the speed of a point into a contact that comes back, from 0 to 1 | 0.1 |
 | `slack` | the radians that a joint of the ragdoll bends past the range of the frames of its skeleton, from 0 to pi | 0.26 |
+| `light` | a light that follows the instance (Lights) | none |
+| `light_x`, `light_y` | the place of the light from the place of the instance, in pixels | 0 |
+| `shadow_caster` | the shape that blocks the light: `none`, `box` for the mask, or `sprite` for the outline of the frame | `none` |
+| `self_shadows` | a truth: the shadow of the instance falls on its own sprite | `false` |
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
 and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
@@ -330,6 +340,68 @@ have the name of a variable that the world keeps.
 
 `instance <object> <x> <y>` puts an instance of the object at the place when the game starts, in the room where the
 game starts. The objects of the first room come after them.
+
+## Lights
+
+The lights of a game are the 2D lights of Unity. A light is `light <name> <kind>` and its keys. The kind is one of
+these:
+
+| Kind | Light |
+|---|---|
+| `global` | the same light at each pixel of its layers |
+| `spot` | a light at a place, out to its outer radius, inside its outer angle |
+| `freeform` | a light inside the shape of its points, with a band of falloff outside the shape |
+| `sprite` | the light that the colors of a sprite give, over the sprite at its place |
+
+An object names a light with its `light` key. Each instance of the object carries a copy of the light, at the place of
+the instance plus `light_x` and `light_y`. A spot, freeform or sprite light lights only through those instances. A
+global light lights once, whether an object names it or not.
+
+| Key | Value | Default |
+|---|---|---|
+| `color` | 6 hex digits of red, green and blue | `ffffff` |
+| `alpha` | the opacity of the light, from 0 to 1 | 1 |
+| `intensity` | the multiplier of the color, 0 or more | 1 |
+| `layers` | the layers that the light lights, `far`, `near`, `instances` and `front`, with a comma and no space between two | all four |
+| `blend_style` | the blend style of the light, from 0 to 3 | 0 |
+| `order` | the order of the light in its blend style, a whole number: a lower order draws first | 0 |
+| `overlap` | `additive` adds the light to the light under it, and `alpha_blend` lays it over by its alpha | `additive` |
+| `inner_radius`, `outer_radius` | the radius of the full light and the radius where the light ends, in pixels | 0 100 |
+| `inner_angle`, `outer_angle` | the angle of the full light and the angle where the light ends, in degrees, from 0 to 360 | 360 360 |
+| `direction` | the turn of the middle of the angle | 90 |
+| `falloff` | the width of the band outside the shape of a freeform light, in pixels | 50 |
+| `falloff_strength` | the curve of the falloff, from 0 to 1: a greater strength ends the light sooner | 0.5 |
+| `sprite` | the sprite of a sprite light | none |
+| `shadows` | a truth: the shadow casters block the light | `true` |
+| `shadow_strength` | the part of the light that a shadow blocks, from 0 to 1 | 0.75 |
+| `shadow_softness` | the blur of the edge of a shadow, from 0 to 1 | 0.3 |
+| `shadow_falloff` | the curve of the soft edge, from 0 to 1 | 0.5 |
+| `volume` | the part of the light that shows in empty space, from 0 to 1 | 0 |
+| `volume_shadow` | the part of that light that a shadow blocks, from 0 to 1 | 0 |
+| `normals` | the normal maps that the light reads: `disabled`, `fast` or `accurate` | `disabled` |
+| `normal_distance` | the height of the light over the plane of the sprites, in pixels | 300 |
+
+The defaults are the values of a new light of Unity, at 100 pixels to a unit of Unity. An inner radius must not be
+past the outer radius, and an inner angle must not be past the outer angle. A sprite light must name a sprite. Another
+kind must not name one.
+
+`light_point <light> <x> <y>` puts a point at the end of the shape of a freeform light, from the place of the light.
+A shape has 3 points at least and 16 at most. A freeform light with no points is a square 100 pixels on a side about
+its place. A point on a light of another kind is a refusal.
+
+`blend_style <index> <mode> [mask <channel> [inverted]]` gives the blend of a style. The light of the style multiplies
+the colors of the layers, adds to them, or takes from them, as the mode is `multiply`, `additive` or `subtractive`. A
+mask reads one channel of the mask page of each sprite, `r`, `g`, `b` or `a`, and it scales the light by that
+channel. `inverted` scales it by 1 less the channel. Each style comes once at most.
+
+A game that gives no style has the four styles of a new 2D renderer of Unity:
+
+| Style | Mode | Mask |
+|---|---|---|
+| 0 | `multiply` | none |
+| 1 | `additive` | none |
+| 2 | `multiply` | `r` |
+| 3 | `additive` | `r` |
 
 ## Events
 

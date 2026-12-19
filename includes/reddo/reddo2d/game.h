@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game.h: a game of reddo2d as its read gives it (game_format.md). A game holds its head, its atlases and its maps,
-// its objects and their variables, the instances of its start, and its events as rules. Each record has a fixed
-// size, with its names inline. The read counts the lines first, and the caller takes one cell for the tables at that
-// count. Then the read fills the tables, sorts the names once, and sorts the rules once by their event (game.c)
+// its objects and their variables, the instances of its start, and its events as rules. It also holds its lights and
+// the blend styles of their light. Each record has a fixed size, with its names inline. The read counts the lines
+// first, and the caller takes one cell for the tables at that count. Then the read fills the tables, sorts the names
+// once, and sorts the rules once by their event (game.c)
 #ifndef REDDO2D_GAME_H
 #define REDDO2D_GAME_H
 #include "../../platform/platform_pool.h"
@@ -18,13 +19,14 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_CONDITIONS 4u
 #define REDDO2D_PATH_BYTES 256u
 
-// The kinds of a name of a game: an object, an atlas, a map, `self` or `other`, and a sound. The place of a name
-// holds its kind in the top 8 bits and its index below them
+// The kinds of a name of a game: an object, an atlas, a map, `self` or `other`, a sound, and a light. The place of a
+// name holds its kind in the top 8 bits and its index below them
 #define REDDO2D_GAME_OBJECT 1u
 #define REDDO2D_GAME_ATLAS 2u
 #define REDDO2D_GAME_MAP 3u
 #define REDDO2D_GAME_TARGET 4u
 #define REDDO2D_GAME_SOUND 5u
+#define REDDO2D_GAME_LIGHT 6u
 #define REDDO2D_GAME_PLACE(kind_, index_) (((kind_) << 24u) | (index_))
 #define REDDO2D_GAME_KIND(place_) ((place_) >> 24u)
 #define REDDO2D_GAME_INDEX(place_) ((place_) & 0xffffffu)
@@ -66,9 +68,73 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_DYNAMIC_FRICTION 20u
 #define REDDO2D_OBJECT_RESTITUTION 21u
 #define REDDO2D_OBJECT_SLACK 22u
+// The place of the light of the object from the place of an instance, across and down. Then the shape that casts a
+// shadow, a code of REDDO2D_CASTER_*. Last comes a truth: the shape shadows the light that falls on it
+#define REDDO2D_OBJECT_LIGHT_X 23u
+#define REDDO2D_OBJECT_LIGHT_Y 24u
+#define REDDO2D_OBJECT_SHADOW_CASTER 25u
+#define REDDO2D_OBJECT_SELF_SHADOWS 26u
 // the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
-#define REDDO2D_OBJECT_IMAGE_BLEND 23u
-#define REDDO2D_OBJECT_VALUES 24u
+#define REDDO2D_OBJECT_IMAGE_BLEND 27u
+#define REDDO2D_OBJECT_VALUES 28u
+
+// The shapes of an object that cast a shadow: none, the box of the mask, and the outline of the first frame of the mask
+#define REDDO2D_CASTER_NONE 0u
+#define REDDO2D_CASTER_BOX 1u
+#define REDDO2D_CASTER_SPRITE 2u
+
+// The kinds of a light, as Unity has them: a global light, a spot, a freeform polygon, and a sprite
+#define REDDO2D_LIGHT_GLOBAL 0u
+#define REDDO2D_LIGHT_SPOT 1u
+#define REDDO2D_LIGHT_FREEFORM 2u
+#define REDDO2D_LIGHT_SPRITE 3u
+
+// The values of a light, each in 16.16. A code of a table holds its code, and a truth is 0 or REDDO2D_FIXED(1):
+// - the alpha of its color, its intensity, its blend style, its order, and how it joins the lights before it.
+// - the inner and the outer radius of a spot, its inner and its outer angle in degrees, and the turn that it faces.
+// - the width of the band of a freeform light, and the strength of the falloff, from 0 to 1.
+// - a truth for its shadows, their strength, their softness, and the falloff of their edge.
+// - the strength of its light in empty space, and the share of that light that the casters block.
+// - the normal mode, a code of REDDO2D_NORMALS_*, and the height of the light over the plane in pixels.
+// Last is its color, the bits 0x00rrggbb outside the 16.16 of the other values
+#define REDDO2D_LIGHT_ALPHA 0u
+#define REDDO2D_LIGHT_INTENSITY 1u
+#define REDDO2D_LIGHT_BLEND_STYLE 2u
+#define REDDO2D_LIGHT_ORDER 3u
+#define REDDO2D_LIGHT_OVERLAP 4u
+#define REDDO2D_LIGHT_INNER_RADIUS 5u
+#define REDDO2D_LIGHT_OUTER_RADIUS 6u
+#define REDDO2D_LIGHT_INNER_ANGLE 7u
+#define REDDO2D_LIGHT_OUTER_ANGLE 8u
+#define REDDO2D_LIGHT_DIRECTION 9u
+#define REDDO2D_LIGHT_FALLOFF 10u
+#define REDDO2D_LIGHT_FALLOFF_STRENGTH 11u
+#define REDDO2D_LIGHT_SHADOWS 12u
+#define REDDO2D_LIGHT_SHADOW_STRENGTH 13u
+#define REDDO2D_LIGHT_SHADOW_SOFTNESS 14u
+#define REDDO2D_LIGHT_SHADOW_FALLOFF 15u
+#define REDDO2D_LIGHT_VOLUME 16u
+#define REDDO2D_LIGHT_VOLUME_SHADOW 17u
+#define REDDO2D_LIGHT_NORMALS 18u
+#define REDDO2D_LIGHT_NORMAL_DISTANCE 19u
+#define REDDO2D_LIGHT_COLOR 20u
+#define REDDO2D_LIGHT_VALUES 21u
+
+// how a light joins the lights before it: it adds its light, or it blends over them by its share
+#define REDDO2D_OVERLAP_ADDITIVE 0u
+#define REDDO2D_OVERLAP_ALPHA_BLEND 1u
+
+// the normal modes of a light: no normal map, and the two qualities of Unity, which draw the same pixels here
+#define REDDO2D_NORMALS_DISABLED 0u
+#define REDDO2D_NORMALS_FAST 1u
+#define REDDO2D_NORMALS_ACCURATE 2u
+
+// the channels of the mask of a blend style, in the order that the compositor counts them
+#define REDDO2D_CHANNEL_NONE 0u
+#define REDDO2D_CHANNEL_RED 1u
+#define REDDO2D_CHANNEL_GREEN 2u
+#define REDDO2D_CHANNEL_BLUE 3u
+#define REDDO2D_CHANNEL_ALPHA 4u
 
 // The variables that the world keeps, then the count of the instances of an object. The alarms go from
 // REDDO2D_VARIABLE_ALARM, and the variables of an object from REDDO2D_VARIABLE_OWN, each by its place
@@ -174,14 +240,17 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_TARGET_OBJECT 2u
 #define REDDO2D_TARGET_GAME 3u
 
-// An object: its chain, its sprite and its mask, empty where none, and the place of its parent, REDDO2D_NONE where
-// none. Then its values, each its own or its parent's, and a bit for each value that its own line gives. Then the
-// places of its variables in the table of variables, those of its parents first. Last, its line
+// An object: its chain, its sprite, its mask and its light, empty where none. Then the place of its light in the table
+// of lights and the place of its parent, REDDO2D_NONE where none. Then its values, each its own or its parent's, and a
+// bit for each value that its own line gives. Then the places of its variables in the table of variables, those of its
+// parents first. Last, its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     char sprite[REDDO2D_CHAIN_BYTES];
     char mask[REDDO2D_CHAIN_BYTES]; // NOSONAR
+    char light[REDDO2D_CHAIN_BYTES];
+    unsigned int lamp;
     unsigned int parent;
     embed_i32 value[REDDO2D_OBJECT_VALUES];
     unsigned int given;
@@ -211,6 +280,42 @@ typedef struct
     unsigned int line;
     unsigned int at;
 } Reddo2dPlacement;
+
+// A light: its name, its kind, the bits of the layers that it lights, and the sprite of a sprite light. Then its
+// values, and the points of a freeform light, each across and down from the place of the light in 16.16. Last, its line
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int kind;
+    unsigned int layers;
+    char sprite[REDDO2D_CHAIN_BYTES];
+    embed_i32 value[REDDO2D_LIGHT_VALUES];
+    unsigned int points;
+    embed_i32 point[REDDO2D_LIGHT_POINTS][2];
+    unsigned int line;
+} Reddo2dLight;
+
+// A point of a freeform light as its line gives it. The record holds the place of its light and its own place in 16.16.
+// Then it holds its line and the place of that line in the text. After the sort of the names, the read reads that line
+// again for its light
+typedef struct
+{
+    unsigned int light;
+    embed_i32 x;
+    embed_i32 y;
+    unsigned int line;
+    unsigned int at;
+} Reddo2dLightPoint;
+
+// A blend style: the factor of the light that multiplies the color and the factor that adds to it, each in 16.16. Then
+// the channel of the mask, a code of REDDO2D_CHANNEL_*, and 1 where the mask is 1 less its channel
+typedef struct
+{
+    embed_i32 multiplicative;
+    embed_i32 additive;
+    unsigned int channel;
+    unsigned int inverted;
+} Reddo2dStyle;
 
 // An atlas, a map or a sound: its name, its path from the folder of the game, and its line
 typedef struct
@@ -285,10 +390,13 @@ typedef struct
     unsigned int sounds;
     unsigned int rules;
     unsigned int names;
+    unsigned int lights;
+    unsigned int light_points;
 } Reddo2dGameCounts;
 
 // A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
-// The head holds the path of the font of its texts, empty where none, with its size in pixels and its line.
+// The head holds the path of the font of its texts, empty where none, with its size in pixels and its line. Then it
+// holds the blend styles of its lights, with a bit for each style that a line gives.
 //
 // The names are in the order of their bytes. The rules go by their event, their object, their other object, their
 // detail, their state and their key. Inside that, they keep the order of the file
@@ -301,6 +409,8 @@ typedef struct
     char font[REDDO2D_PATH_BYTES];
     unsigned int font_size;
     unsigned int font_line;
+    Reddo2dStyle style[REDDO2D_STYLES];
+    unsigned int styles_given;
     Reddo2dGameCounts room;
     Reddo2dGameCounts count;
     Reddo2dObject *objects;
@@ -311,6 +421,8 @@ typedef struct
     Reddo2dGameFile *sounds;
     Reddo2dRule *rules;
     Reddo2dNameKey *names;
+    Reddo2dLight *lights;
+    Reddo2dLightPoint *light_points;
 } Reddo2dGame;
 
 // The room of each table of the `length` bytes at `text` into `counts_out`. The answer is REDDO2D_READ,

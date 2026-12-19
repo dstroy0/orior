@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_internal.h: what the sources of the read of a game share. That is the state of the read, and the reads of
-// the statements of the first walk. Then it is the reads of the lines that name an object. The sources of the game
-// alone include this (game.c, game_statement.c, game_rule.c)
+// the statements of the first walk. Then it is the reads of the lines that name an object or a light. The sources of
+// the game alone include this (game.c, game_statement.c, game_light.c, game_rule.c, game_world.c)
 #ifndef REDDO2D_GAME_INTERNAL_H
 #define REDDO2D_GAME_INTERNAL_H
 #include "game.h"
@@ -31,7 +31,10 @@ typedef struct
 #define GAME_STATEMENT_INSTANCE 7u
 #define GAME_STATEMENT_FONT 8u
 #define GAME_STATEMENT_SOUND 9u
-#define GAME_STATEMENTS 10u
+#define GAME_STATEMENT_LIGHT 10u
+#define GAME_STATEMENT_LIGHT_POINT 11u
+#define GAME_STATEMENT_BLEND_STYLE 12u
+#define GAME_STATEMENTS 13u
 
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;
@@ -39,6 +42,25 @@ extern const StatementWords g_game_statements;
 // The statement of the words of one line of the first walk, which begins at `at` in the text. The answer is
 // REDDO2D_READ, or a refusal of game_format.md (game_statement.c)
 unsigned int game_statement_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
+// A light, a point of a freeform light, or a blend style, from the words of one line of the first walk. A point keeps
+// `at`, the place of its line in the text. The answer is REDDO2D_READ, or a refusal of game_format.md (game_light.c)
+unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigned int count);
+unsigned int game_light_point_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
+unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigned int count);
+// The light of each point found and its point put in the light, then the shape and the sprite of each light checked.
+// The answer is REDDO2D_READ, or a refusal at the line in `line_out`. The text is the `length` bytes at `text`
+// (game_light.c)
+unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned int length, unsigned int *line_out);
+// Whether the name of a sprite begins with the name of an atlas: REDDO2D_READ, or REDDO2D_NAME_UNKNOWN. An empty name
+// names no sprite, and the answer is REDDO2D_READ (game_statement.c)
+unsigned int game_sprite_found(const Reddo2dGame *game, const char *sprite);
+// The record of the kind `kind` that the second word of the line at `at` names, into `index`. The answer is
+// REDDO2D_READ, or a refusal (game_statement.c)
+unsigned int game_line_named(const Reddo2dGame *game, const char *text, unsigned int length, unsigned int at,
+                             unsigned int kind, unsigned int *index);
+// The word read as a whole number from `low` to `high` into `value`. The answer is REDDO2D_READ, REDDO2D_NUMBER, or
+// REDDO2D_RANGE (game_statement.c)
+unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value);
 // The object of each variable and each instance found, the parent of each object, and the values that each object
 // takes from its parent. Then the variables of each object, those of its parents first. The answer is REDDO2D_READ,
 // or a refusal at the line in `line_out`. The text is the `length` bytes at `text` (game_statement.c)

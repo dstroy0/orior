@@ -199,10 +199,9 @@ static void rules_checked(void)
     {
         const Reddo2dRule *const rule = &s_game.rules[at];
         keys += ((rule->event == REDDO2D_EVENT_KEY) && same(rule->key, "Left")) ? 1u : 0u;
-        pads +=
-            ((rule->event == REDDO2D_EVENT_PAD) && (rule->detail == GAMEPAD_LEFT) && (rule->state == REDDO2D_DOWN))
-                ? 1u
-                : 0u;
+        pads += ((rule->event == REDDO2D_EVENT_PAD) && (rule->detail == GAMEPAD_LEFT) && (rule->state == REDDO2D_DOWN))
+                    ? 1u
+                    : 0u;
     }
     cli_check((keys == 3u) && (pads == 1u), "a key keeps its name, and a button of a pad its place");
 }
@@ -256,9 +255,9 @@ static void grown_checked(void)
                   (multiply->action.value[0] == -(REDDO2D_FIXED(1) / 2)),
               "a multiply takes a number with no unit");
     const Reddo2dRule *const bone = verb_of(REDDO2D_VERB_SKELETON_BONE_STATE_SET);
-    cli_check((bone != NULL) && (bone->action.place == REDDO2D_PLACE_RELATIVE) && (bone->action.value[0] == REDDO2D_FIXED(12)) &&
-                  (bone->action.value[1] == REDDO2D_FIXED(-3)) && (bone->action.name[0] == 'a') &&
-                  (bone->action.name[5] == 't') && (bone->action.name[6] == '\0'),
+    cli_check((bone != NULL) && (bone->action.place == REDDO2D_PLACE_RELATIVE) &&
+                  (bone->action.value[0] == REDDO2D_FIXED(12)) && (bone->action.value[1] == REDDO2D_FIXED(-3)) &&
+                  (bone->action.name[0] == 'a') && (bone->action.name[5] == 't') && (bone->action.name[6] == '\0'),
               "a bone state takes the chain of its bone and a relative place");
     const Reddo2dRule *const add = verb_of(REDDO2D_VERB_ADD);
     cli_check((add != NULL) && (add->event == REDDO2D_EVENT_COLLISION) &&
@@ -279,12 +278,10 @@ static void grown_checked(void)
     for (unsigned int at = 0u; at < s_game.count.rules; at += 1u)
     {
         const Reddo2dRule *const rule = &s_game.rules[at];
-        one +=
-            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == 1u) && (rule->detail == GAMEPAD_LEFT)) ? 1u : 0u;
-        any +=
-            ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == REDDO2D_NONE) && (rule->detail == GAMEPAD_SOUTH))
-                ? 1u
-                : 0u;
+        one += ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == 1u) && (rule->detail == GAMEPAD_LEFT)) ? 1u : 0u;
+        any += ((rule->event == REDDO2D_EVENT_PAD) && (rule->pad == REDDO2D_NONE) && (rule->detail == GAMEPAD_SOUTH))
+                   ? 1u
+                   : 0u;
     }
     cli_check((one == 1u) && (any == 1u), "a button takes one pad after its number, and any pad with no number");
     const Reddo2dRule *const create = verb_of(REDDO2D_VERB_INSTANCE_CREATE);
@@ -306,6 +303,103 @@ static void grown_checked(void)
     cli_check(read_of("game g\n; a b c d e f g h i j k l m n o p q r s t u v w x y z a b c d e f g h i j\nobject a\n",
                       &line) == REDDO2D_READ,
               "a comment of more words than a statement holds reads");
+}
+
+// a game of each kind of light, a blend style, and objects that carry a light and cast shadows
+static const char s_lit[] =
+    "game g\n"
+    "atlas hero hero.atlas\n"
+    "light_point glow 0 10\n"
+    "light sun global color ffe0c0 intensity 0.5\n"
+    "light torch spot outer_radius 80 inner_radius 20 inner_angle 40 outer_angle 60 direction 270 "
+    "layers instances,front shadow_softness 0.5\n"
+    "light glow freeform falloff 10 overlap alpha_blend normals accurate\n"
+    "light_point glow -10 -10\n"
+    "light_point glow 10 -10\n"
+    "light room freeform\n"
+    "light halo sprite sprite hero.halo order 2 blend_style 1\n"
+    "blend_style 1 subtractive mask g inverted\n"
+    "object lamp light torch light_y -8 shadow_caster box self_shadows true\n"
+    "object lamp.child\n"
+    "object wall shadow_caster sprite\n";
+
+// the light that `name` names
+static const Reddo2dLight *light_of(const char *name)
+{
+    const unsigned int place = EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = name);
+    return &s_game.lights[REDDO2D_GAME_INDEX(place)];
+}
+
+static void lights_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(read_of("game g\n", &line) == REDDO2D_READ, "a game with no light reads");
+    const Reddo2dStyle *const style = s_game.style;
+    cli_check((s_game.count.lights == 0u) && (s_game.styles_given == 0u) &&
+                  (style[0].multiplicative == REDDO2D_FIXED(1)) && (style[0].additive == 0) &&
+                  (style[0].channel == REDDO2D_CHANNEL_NONE) && (style[1].multiplicative == 0) &&
+                  (style[1].additive == REDDO2D_FIXED(1)) && (style[2].channel == REDDO2D_CHANNEL_RED) &&
+                  (style[3].additive == REDDO2D_FIXED(1)) && (style[3].channel == REDDO2D_CHANNEL_RED),
+              "a game with no blend style has the four styles of Unity");
+    cli_check(read_of(s_lit, &line) == REDDO2D_READ, "a game of each kind of light reads whole");
+    const unsigned int place = EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "torch");
+    cli_check((s_game.count.lights == 5u) && (REDDO2D_GAME_KIND(place) == REDDO2D_GAME_LIGHT),
+              "each light is a name of the kind of a light");
+    const Reddo2dLight *const sun = light_of("sun");
+    cli_check((sun->kind == REDDO2D_LIGHT_GLOBAL) && (sun->value[REDDO2D_LIGHT_COLOR] == 0x00ffe0c0) &&
+                  (sun->value[REDDO2D_LIGHT_INTENSITY] == (REDDO2D_FIXED(1) / 2)),
+              "a light keeps its color raw and its intensity in 16.16");
+    cli_check((sun->value[REDDO2D_LIGHT_ALPHA] == REDDO2D_FIXED(1)) &&
+                  (sun->value[REDDO2D_LIGHT_OUTER_RADIUS] == REDDO2D_FIXED(100)) &&
+                  (sun->value[REDDO2D_LIGHT_OUTER_ANGLE] == REDDO2D_FIXED(360)) &&
+                  (sun->value[REDDO2D_LIGHT_DIRECTION] == REDDO2D_FIXED(90)) &&
+                  (sun->value[REDDO2D_LIGHT_FALLOFF] == REDDO2D_FIXED(50)) &&
+                  (sun->value[REDDO2D_LIGHT_SHADOWS] == REDDO2D_FIXED(1)) &&
+                  (sun->value[REDDO2D_LIGHT_SHADOW_STRENGTH] == ((REDDO2D_FIXED(1) * 3) / 4)) &&
+                  (sun->value[REDDO2D_LIGHT_NORMALS] == 0) &&
+                  (sun->value[REDDO2D_LIGHT_NORMAL_DISTANCE] == REDDO2D_FIXED(300)) && (sun->layers == 0xFu),
+              "a key that a light leaves out takes the value of a new light of Unity");
+    const Reddo2dLight *const torch = light_of("torch");
+    cli_check((torch->kind == REDDO2D_LIGHT_SPOT) &&
+                  (torch->layers == ((1u << REDDO2D_LAYER_INSTANCES) | (1u << REDDO2D_LAYER_FRONT))) &&
+                  (torch->value[REDDO2D_LIGHT_INNER_RADIUS] == REDDO2D_FIXED(20)) &&
+                  (torch->value[REDDO2D_LIGHT_INNER_ANGLE] == REDDO2D_FIXED(40)) &&
+                  (torch->value[REDDO2D_LIGHT_DIRECTION] == REDDO2D_FIXED(270)) &&
+                  (torch->value[REDDO2D_LIGHT_SHADOW_SOFTNESS] == (REDDO2D_FIXED(1) / 2)),
+              "a spot light keeps its radii, its angles, its turn and its layers");
+    const Reddo2dLight *const glow = light_of("glow");
+    cli_check((glow->points == 3u) && (glow->point[0][0] == 0) && (glow->point[0][1] == REDDO2D_FIXED(10)) &&
+                  (glow->point[2][0] == REDDO2D_FIXED(10)) && (glow->point[2][1] == -REDDO2D_FIXED(10)) &&
+                  (glow->value[REDDO2D_LIGHT_OVERLAP] == REDDO2D_FIXED(1)) &&
+                  (glow->value[REDDO2D_LIGHT_NORMALS] == REDDO2D_FIXED(2)),
+              "a freeform light takes its points in the order of the file, before its line or after it");
+    const Reddo2dLight *const room = light_of("room");
+    cli_check((room->points == 4u) && (room->point[0][0] == -REDDO2D_FIXED(50)) &&
+                  (room->point[2][1] == REDDO2D_FIXED(50)),
+              "a freeform light with no points is the square of Unity");
+    const Reddo2dLight *const halo = light_of("halo");
+    cli_check((halo->kind == REDDO2D_LIGHT_SPRITE) && same(halo->sprite, "hero.halo") &&
+                  (halo->value[REDDO2D_LIGHT_ORDER] == REDDO2D_FIXED(2)) &&
+                  (halo->value[REDDO2D_LIGHT_BLEND_STYLE] == REDDO2D_FIXED(1)),
+              "a sprite light keeps its sprite, its order and its blend style");
+    cli_check((style[1].multiplicative == 0) && (style[1].additive == -REDDO2D_FIXED(1)) &&
+                  (style[1].channel == REDDO2D_CHANNEL_GREEN) && (style[1].inverted == 1u) &&
+                  (style[0].multiplicative == REDDO2D_FIXED(1)) && (s_game.styles_given == 2u),
+              "a blend style takes its mode, its mask and its inversion, and the others keep the styles of Unity");
+    const unsigned int torch_index = REDDO2D_GAME_INDEX(place);
+    const Reddo2dObject *const lamp = object_of("lamp");
+    const Reddo2dObject *const child = object_of("lamp.child");
+    const Reddo2dObject *const wall = object_of("wall");
+    cli_check((lamp->lamp == torch_index) && (lamp->value[REDDO2D_OBJECT_LIGHT_Y] == -REDDO2D_FIXED(8)) &&
+                  (lamp->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_BOX)) &&
+                  (lamp->value[REDDO2D_OBJECT_SELF_SHADOWS] == REDDO2D_FIXED(1)),
+              "an object finds its light, its place from the instance and its caster");
+    cli_check(same(child->light, "torch") && (child->lamp == torch_index) &&
+                  (child->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_BOX)),
+              "an object takes the light and the caster of its parent");
+    cli_check((wall->lamp == REDDO2D_NONE) &&
+                  (wall->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE)),
+              "an object with no light has none");
 }
 
 // whether the text is a refusal of `answer` at the line `line`
@@ -376,6 +470,53 @@ static void refusals_checked(void)
               "a bar outside the draw of the GUI is a refusal");
 }
 
+static void light_refusals_checked(void)
+{
+    cli_check(refused("game g\nlight a lamp\n", REDDO2D_UNKNOWN, 2u), "an unknown kind of light is a refusal");
+    cli_check(refused("game g\nlight a\n", REDDO2D_WORD_COUNT, 2u), "a light with no kind is a refusal");
+    cli_check(refused("game g\nlight a spot inner_radius 200\n", REDDO2D_RANGE, 2u),
+              "an inner radius past the outer radius is a refusal");
+    cli_check(refused("game g\nlight a spot inner_angle 90 outer_angle 45\n", REDDO2D_RANGE, 2u),
+              "an inner angle past the outer angle is a refusal");
+    cli_check(refused("game g\nlight a spot outer_angle 400\n", REDDO2D_RANGE, 2u), "an angle past 360 is a refusal");
+    cli_check(refused("game g\nlight a spot blend_style 4\n", REDDO2D_RANGE, 2u),
+              "a blend style past the styles is a refusal");
+    cli_check(refused("game g\nlight a spot order 0.5\n", REDDO2D_RANGE, 2u),
+              "an order that is not whole is a refusal");
+    cli_check(refused("game g\nlight a spot alpha 2\n", REDDO2D_RANGE, 2u), "an alpha past 1 is a refusal");
+    cli_check(refused("game g\nlight a spot intensity -1\n", REDDO2D_RANGE, 2u), "an intensity below 0 is a refusal");
+    cli_check(refused("game g\nlight a spot layers far,far\n", REDDO2D_TWICE, 2u), "a layer named twice is a refusal");
+    cli_check(refused("game g\nlight a spot layers hud\n", REDDO2D_UNKNOWN, 2u),
+              "a layer outside the layers of the world is a refusal");
+    cli_check(refused("game g\nlight a spot layers far,\n", REDDO2D_UNKNOWN, 2u), "an empty layer is a refusal");
+    cli_check(refused("game g\nlight a spot overlap over\n", REDDO2D_UNKNOWN, 2u), "an unknown overlap is a refusal");
+    cli_check(refused("game g\nlight a spot\nlight_point a 0 0\n", REDDO2D_UNKNOWN, 3u),
+              "a point of a light that is not freeform is a refusal");
+    cli_check(refused("game g\nlight a freeform\nlight_point a 0 0\n", REDDO2D_RANGE, 2u),
+              "a freeform light of fewer than 3 points is a refusal at its line");
+    cli_check(refused("game g\nlight_point b 0 0\n", REDDO2D_NAME_UNKNOWN, 2u), "a point of no light is a refusal");
+    cli_check(refused("game g\nlight a freeform\nlight_point a 0\n", REDDO2D_WORD_COUNT, 3u),
+              "a point with no y is a refusal");
+    cli_check(refused("game g\nlight a sprite\n", REDDO2D_NAME_UNKNOWN, 2u),
+              "a sprite light with no sprite is a refusal");
+    cli_check(refused("game g\natlas b b.atlas\nlight a spot sprite b.c\n", REDDO2D_UNKNOWN, 3u),
+              "a sprite on a light of another kind is a refusal");
+    cli_check(refused("game g\nlight a sprite sprite b.c\n", REDDO2D_NAME_UNKNOWN, 2u),
+              "a sprite light of no atlas is a refusal");
+    cli_check(refused("game g\nblend_style 4 additive\n", REDDO2D_RANGE, 2u), "a style past the styles is a refusal");
+    cli_check(refused("game g\nblend_style 0 additive\nblend_style 0 multiply\n", REDDO2D_TWICE, 3u),
+              "a style that comes twice is a refusal");
+    cli_check(refused("game g\nblend_style 0 darken\n", REDDO2D_UNKNOWN, 2u), "an unknown mode is a refusal");
+    cli_check(refused("game g\nblend_style 0 additive inverted\n", REDDO2D_UNKNOWN, 2u),
+              "an inversion with no mask is a refusal");
+    cli_check(refused("game g\nblend_style 0 additive mask x\n", REDDO2D_UNKNOWN, 2u),
+              "an unknown channel is a refusal");
+    cli_check(refused("game g\nblend_style 0 additive mask\n", REDDO2D_UNKNOWN, 2u),
+              "a mask with no channel is a refusal");
+    cli_check(refused("game g\nobject a light b\n", REDDO2D_NAME_UNKNOWN, 2u), "an object of no light is a refusal");
+    cli_check(refused("game g\nobject a shadow_caster wall\n", REDDO2D_UNKNOWN, 2u), "an unknown caster is a refusal");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -386,5 +527,7 @@ int program_main(int word_count, char **words)
     rules_checked();
     grown_checked();
     refusals_checked();
+    lights_checked();
+    light_refusals_checked();
     return cli_on_check();
 }

@@ -3906,3 +3906,4 @@ number	source
 0x0f44	includes/compositor/compositor_lamp.c
 0x0f45	utils/test/includes/codecs/kcr/kcr_bytes_check.c
 0x0f46	utils/test/src/ui/gui/compositor_lamp_test.c
+0x0f47	includes/reddo/reddo2d/game_light.c
