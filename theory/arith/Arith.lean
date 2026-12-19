@@ -15,4 +15,5 @@ import Arith.Exact32
 import Arith.F32
 import Arith.Near
 import Arith.Split
+import Arith.Product
 import Arith.Hypotheses

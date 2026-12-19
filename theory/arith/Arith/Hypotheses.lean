@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.Split
+import Arith.Product
 
 /-!
 # arith, the tests of the hypotheses
@@ -433,6 +433,19 @@ theorem veltkamp_witness :
   refine ⟨one_facts.2.2.2, one_facts.1, ?_, by decide, by decide, by decide, by decide⟩
   rw [one_facts.2.2.1, show ((2 ^ 52 : Int) : Rat) = pow2 ((52 : Nat) : Int) by rw [pow2_natCast]; rfl,
     show (-52 : Int) = -((52 : Nat) : Int) from rfl, pow2_mul_neg]
+
+/-- `productError_value` takes two such values, with the sum of their powers from -1074 to 916. The bits of 1 twice
+are such values, at the sum -104. -/
+theorem product_witness : -1074 ≤ (-52 : Int) + -52 ∧ (-52 : Int) + -52 ≤ 916 := by decide
+
+/-- `step` takes a step whose value is that of `round` of an integer at a power. The bits of 1 are `round` of 1, and
+1 is 1 times `2 ^ 0` at the power 0. -/
+theorem step_witness : binary64.value one = binary64.value (binary64.round ((1 : Int) * pow2 0)) ∧
+    binary64.finite one = true ∧ one < 2 ^ 64 ∧ (1 : Int) = 1 * 2 ^ 0 ∧ (1 : Int).natAbs < 2 ^ 53 ∧
+    -1074 ≤ (0 : Int) + (0 : Nat) ∧ (0 : Int) + (0 : Nat) ≤ 970 := by
+  refine ⟨?_, one_facts.1, one_facts.2.2.2, by decide, by decide, by decide, by decide⟩
+  rw [show ((1 : Int) : Rat) * pow2 0 = 1 by rw [pow2_zero, Rat.mul_one]; rfl]
+  rfl
 
 /-! ## The least, the greatest and the clamp -/
 
