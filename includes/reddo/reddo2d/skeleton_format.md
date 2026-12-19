@@ -368,7 +368,8 @@ gives the place of each bone in each frame (`bake.h`). The bone whose statement 
 bone puts the cursor on its statement.
 
 The main toolbar of Spine stands at the foot. It holds the Pose tool, the tools Rotate, Translate, Scale and Shear,
-then the axes Local, Parent and World. A press on a word picks it, and the word of each pick is lit.
+then the axes Local, Parent and World. A press on a word picks it, and the word of each pick is lit. The keys of Spine
+pick the tools: B Pose, C Rotate, V Translate, X Scale and Z Shear.
 
 A press on a bone outside the selection selects that bone alone, and a press on a selected bone keeps the selection.
 A Ctrl press puts the bone into the selection or out of it, and moves no bone. Each selected bone is lit. A move of

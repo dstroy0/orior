@@ -20,7 +20,9 @@
 // Animate shows the animation of the square at its frames, and the controls of the playback move the frame on show or
 // play it. The Dopesheet shows the keys of the animation, and a press on a key selects it. A drag of a key moves or
 // copies it, and a double press or Delete deletes it. In animate mode a drag of a bone is a change that no key holds.
-// K, Auto Key and the key buttons key it. The Pose tool turns a bone, or a chain of selected bones, to the pointer.
+// K, Auto Key and the key buttons key it.
+//
+// The keys of Spine pick the tools. The Pose tool turns a bone, or a chain of selected bones, to the pointer.
 //
 // The tab Graph shows the curves of the bone of the cursor in a plot, and keeps the selection of the Dopesheet. A text
 // that the read refuses shows its refusal
@@ -2549,6 +2551,17 @@ static void pose_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_POSING) == (int)WORK_TAKEN) &&
                   (shown_read().tool == CLI_SKELETON_TOOL_POSE),
               "a press on Pose picks the Pose tool");
+    // the keys of Spine for its tools, each with the tool that it picks
+    static const char *const s_keys[5] = {"V", "x", "Z", "c", "b"};
+    static const unsigned int s_tools[5] = {1u, 2u, 3u, 0u, CLI_SKELETON_TOOL_POSE};
+    int picks = 1;
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        const unsigned int answer = EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame,
+                                               .glyphs = glyphs, .text = s_keys[at], .length = 1ULL);
+        picks = picks && (answer == WORK_TAKEN) && (shown_read().tool == s_tools[at]);
+    }
+    cli_check(picks, "V, X, Z, C and B pick Translate, Scale, Shear, Rotate and Pose, as in Spine");
     Position cursor = {0ULL, 0ULL};
     cli_check((arm_pressed(work, frame, glyphs, 4.5f, 2.0f, 0u) == WORK_CURSOR) &&
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
