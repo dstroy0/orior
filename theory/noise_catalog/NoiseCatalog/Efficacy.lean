@@ -1,7 +1,7 @@
 import NoiseCatalog.Arto
 
 /-!
-# The efficacy of the scale and term formulas
+# The efficacy of the scale, term and point formulas
 
 A formula's efficacy names a measure and a hypothesis, and proves that the strip never raises the measure where the
 hypothesis holds. A witness shows the measure falls strictly. The measure here is the sum of the rest's samples, the
@@ -14,6 +14,9 @@ magnitude that a coder of the rest meets. It measures the rest alone, since the 
 - `meanImageEfficacy`, `rowBandsEfficacy`, `columnBandsEfficacy` and `frameLevelsEfficacy`: where the read does not
   wrap, each rest is its sample less a value no larger than the sample (`term_lowers`). The hypothesis `NoWrap` asks
   that each value of the term less the least rest lies at or above 0.
+- `clips16Efficacy`, `clips8Efficacy` and `impulsesEfficacy`: the span of the rest never widens (`points_lowers`). A
+  marked sample becomes its prediction, a neighbor in its own row (`prediction_mem`). Thus each rest is a sample of
+  the field. The total can rise here, since a clip at 0 takes its neighbor's value.
 -/
 
 namespace NoiseCatalog.Formulas
@@ -332,5 +335,234 @@ def columnBandsEfficacy : Efficacy columnBands :=
 def frameLevelsEfficacy : Efficacy frameLevels :=
   termEfficacy _ _ _ .scalar _ _ _ twoFrames (by decide) (by decide)
     ⟨⟨2, 1, 2, [0, 10, 0, 10]⟩, ⟨.scalar, [10, 12]⟩, rfl, by decide⟩
+
+/-! ## The points -/
+
+/-- The greatest sample, from 0. -/
+def hiOf (L : Lattice) : Nat := L.samples.foldl max 0
+
+/-- The least sample, from the top of the lane. -/
+def loOf (L : Lattice) : Nat := L.samples.foldl min 65535
+
+/-- The span of the samples: the reach of the values that a coder of the rest meets. -/
+def span (L : Lattice) : Nat := hiOf L - loOf L
+
+theorem foldl_max_init (l : List Nat) (a : Nat) : a ≤ l.foldl max a := by
+  induction l generalizing a with
+  | nil => exact Nat.le_refl a
+  | cons x xs ih => exact Nat.le_trans (Nat.le_max_left a x) (ih (max a x))
+
+theorem foldl_max_ge (l : List Nat) (a : Nat) : ∀ x ∈ l, x ≤ l.foldl max a := by
+  induction l generalizing a with
+  | nil => intro x hx; cases hx
+  | cons y ys ih =>
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact Nat.le_trans (Nat.le_max_right a x) (foldl_max_init ys (max a x))
+    · exact ih (max a y) x hx
+
+theorem foldl_max_le (l : List Nat) (a B : Nat) (ha : a ≤ B) (h : ∀ x ∈ l, x ≤ B) : l.foldl max a ≤ B := by
+  induction l generalizing a with
+  | nil => exact ha
+  | cons y ys ih =>
+    exact ih (max a y) (Nat.max_le.mpr ⟨ha, h y (by simp)⟩) (fun x hx => h x (by simp [hx]))
+
+theorem foldl_min_ge (l : List Nat) (a B : Nat) (ha : B ≤ a) (h : ∀ x ∈ l, B ≤ x) : B ≤ l.foldl min a := by
+  induction l generalizing a with
+  | nil => exact ha
+  | cons y ys ih =>
+    exact ih (min a y) (Nat.le_min.mpr ⟨ha, h y (by simp)⟩) (fun x hx => h x (by simp [hx]))
+
+/-- A lattice whose samples are each a sample of `L` spans no more than `L`. -/
+theorem span_le (L R : Lattice) (h : ∀ x ∈ R.samples, x ∈ L.samples) : span R ≤ span L := by
+  have hhi : hiOf R ≤ hiOf L :=
+    foldl_max_le R.samples 0 (hiOf L) (Nat.zero_le _) (fun x hx => foldl_max_ge L.samples 0 x (h x hx))
+  have hlo : loOf L ≤ loOf R :=
+    foldl_min_ge R.samples 65535 (loOf L) (foldl_min_le_init L.samples 65535)
+      (fun x hx => foldl_min_le L.samples 65535 x (h x hx))
+  unfold span
+  omega
+
+/-- The sample at an index of the field lies among its samples. -/
+theorem sampleAt_mem (L : Lattice) (hv : L.Valid) (j : Nat) (hj : j < L.size) : sampleAt L j ∈ L.samples := by
+  have hj' : j < L.samples.length := by rw [hv.1]; exact hj
+  unfold sampleAt
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj', Option.getD_some]
+  exact List.getElem_mem hj'
+
+/-- A sample of the row of `i`: its column lies inside the row. Its index thus lies inside the field. -/
+theorem lineAt_mem (L : Lattice) (hv : L.Valid) (i k : Nat) (hi : i < L.size) (hk : k < L.columns) :
+    lineAt L i k ∈ L.samples := by
+  apply sampleAt_mem L hv
+  have hsz : L.size = L.columns * (L.frames * L.rows) := by
+    unfold size
+    rw [Nat.mul_comm]
+  have hq : i / L.columns < L.frames * L.rows := Nat.div_lt_of_lt_mul (by rw [← hsz]; exact hi)
+  have h1 : (i / L.columns + 1) * L.columns ≤ L.frames * L.rows * L.columns := Nat.mul_le_mul_right _ hq
+  have h2 : (i / L.columns + 1) * L.columns = i / L.columns * L.columns + L.columns := Nat.succ_mul _ _
+  unfold size
+  omega
+
+/-- The prediction is a sample of the field: a neighbor in the row, or the sample itself in a row of one column. -/
+theorem prediction_mem (L : Lattice) (hv : L.Valid) (i : Nat) (hi : i < L.size) : prediction L i ∈ L.samples := by
+  have hc : 0 < L.columns := by
+    unfold size at hi
+    rcases Nat.eq_zero_or_pos L.columns with h | h
+    · rw [h, Nat.mul_zero] at hi
+      omega
+    · exact h
+  have hcol : L.column i < L.columns := Nat.mod_lt _ hc
+  unfold prediction
+  simp only
+  split
+  · exact lineAt_mem L hv i 0 hi hc
+  · split
+    · exact lineAt_mem L hv i 1 hi (by omega)
+    · split
+      · exact lineAt_mem L hv i _ hi (by omega)
+      · split
+        · exact lineAt_mem L hv i _ hi (by omega)
+        · exact lineAt_mem L hv i _ hi (by omega)
+
+/-- The points at one address: the reader's point there, or none. -/
+theorem pointSum_from (L : Lattice) (marked : Nat → Bool) (i : Nat) (l : List Nat) (hl : l.Nodup) :
+    (((l.filterMap (fun j => if marked j then some (pointAt L j) else none)).filter
+      (fun p => p.address L == i)).map (·.value)).sum =
+      if i ∈ l ∧ marked i = true then (pointAt L i).value else 0 := by
+  induction l with
+  | nil => simp
+  | cons j t ih =>
+    obtain ⟨hjt, ht⟩ := List.nodup_cons.mp hl
+    rw [List.filterMap_cons]
+    by_cases hm : marked j = true
+    · simp only [hm, ↓reduceIte, List.filter_cons, pointAt_address]
+      by_cases hji : j = i
+      · subst hji
+        simp only [beq_self_eq_true, ↓reduceIte, List.map_cons, List.sum_cons, ih ht, List.mem_cons, true_or,
+          hjt, false_and, hm, and_self]
+        omega
+      · have hb : (j == i) = false := by simpa using hji
+        simp only [hb, Bool.false_eq_true, ↓reduceIte, ih ht, List.mem_cons]
+        by_cases hit : i ∈ t <;> simp [hit, Ne.symm hji]
+    · have hm' : marked j = false := by simpa using hm
+      simp only [hm', Bool.false_eq_true, ↓reduceIte, ih ht, List.mem_cons]
+      by_cases hji : i = j
+      · subst hji
+        simp [hjt, hm']
+      · simp [hji]
+
+theorem pointSum_pointsOf (L : Lattice) (marked : Nat → Bool) (i : Nat) :
+    pointSum L (pointsOf L marked) i = if i < L.size ∧ marked i = true then (pointAt L i).value else 0 := by
+  unfold pointSum pointsOf
+  rw [pointSum_from L marked i _ List.nodup_range]
+  simp only [List.mem_range]
+
+/-- The rest of a strip of the reader's own points holds samples of the field alone. A marked sample becomes its
+prediction, and the rest keep their values. -/
+theorem points_rest_mem (L : Lattice) (hv : L.Valid) (marked : Nat → Bool) :
+    ∀ x ∈ (subAt L (pointSum L (pointsOf L marked))).samples, x ∈ L.samples := by
+  intro x hx
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
+  have hil : i < L.samples.length := by simpa [subAt, mapIdx] using hi
+  have hsz : i < L.size := by rw [← hv.1]; exact hil
+  have hs : L.samples[i] < laneWords := hv.2 _ (List.getElem_mem hil)
+  have hsa : sampleAt L i = L.samples[i] := by
+    unfold sampleAt
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hil, Option.getD_some]
+  simp only [subAt, mapIdx, List.getElem_mapIdx]
+  rw [pointSum_pointsOf]
+  by_cases hm : marked i = true
+  · simp only [hsz, hm, and_self, ↓reduceIte, pointAt]
+    have hp := prediction_mem L hv i hsz
+    have hpl : prediction L i < laneWords := hv.2 _ hp
+    rw [hsa]
+    have : laneSub L.samples[i] (laneSub L.samples[i] (prediction L i)) = prediction L i := by
+      unfold laneSub laneWords at *
+      omega
+    rw [this]
+    exact hp
+  · have hm' : marked i = false := by simpa using hm
+    simp only [hm', Bool.false_eq_true, and_false, ↓reduceIte]
+    have : laneSub L.samples[i] 0 = L.samples[i] := by
+      unfold laneSub laneWords at *
+      omega
+    rw [this]
+    exact List.getElem_mem hil
+
+/-- A strip of the reader's own points never widens the span. -/
+theorem points_lowers (L : Lattice) (hv : L.Valid) (marked : Nat → Bool) (R : Lattice) (k : List CPoint)
+    (h : (offered L (pointsOf L marked)).bind (pointStrip L) = some (R, k)) : span R ≤ span L := by
+  unfold offered at h
+  split at h
+  · cases h
+  · simp only [Option.bind_some] at h
+    unfold pointStrip at h
+    split at h
+    · cases h
+      exact span_le L _ (points_rest_mem L hv marked)
+    · cases h
+
+theorem clips_lowers (top : Nat) (L : Lattice) (hv : L.Valid) (R : Lattice) (k : List CPoint)
+    (h : stripRead (clipsRead top) pointStrip L = some (R, k)) : span R ≤ span L := by
+  unfold stripRead clipsRead at h
+  split at h
+  · cases h
+  · exact points_lowers L hv _ R k h
+
+theorem impulses_lowers (L : Lattice) (hv : L.Valid) (R : Lattice) (k : List CPoint)
+    (h : stripRead impulsesRead pointStrip L = some (R, k)) : span R ≤ span L := by
+  unfold stripRead impulsesRead at h
+  split at h
+  · cases h
+  · exact points_lowers L hv _ R k h
+
+/-- The efficacy of a clips formula: the span of the rest never widens. -/
+def clipsEfficacy (top : Nat) (w : Lattice) (hw : w.Valid) (ht : takes (clipsRead top) pointStrip w = true)
+    (x : Lattice) (hx : x.Valid) (hxa : (clipsRead top x).isSome = true)
+    (hfall : ∃ R k, stripRead (clipsRead top) pointStrip x = some (R, k) ∧ span R < span x) :
+    Efficacy (clipsFormula top w hw ht) where
+  measureName := "the span of the rest's samples"
+  measure := span
+  Applies := fun L => (clipsRead top L).isSome = true
+  applies_strips := fun L _ ha => by
+    show ∃ R k, stripRead (clipsRead top) pointStrip L = some (R, k)
+    cases hr : clipsRead top L with
+    | none => rw [hr] at ha; cases ha
+    | some ps =>
+      obtain ⟨R, k, hs⟩ := clipsRead_strips top L ps hr
+      exact ⟨R, k, by unfold stripRead; rw [hr, Option.bind_some]; exact hs⟩
+  lowers := fun L R k hv _ h => clips_lowers top L hv R k h
+  witness := x
+  witness_valid := hx
+  witness_applies := hxa
+  witness_falls := hfall
+
+/-- The clips at 65,535 and 0: the clip at 0 takes its neighbor's 7, and the span falls from 9 to 2. -/
+def clips16Efficacy : Efficacy clips16 :=
+  clipsEfficacy 65535 _ _ _ clippedRow (by decide) (by decide)
+    ⟨⟨1, 1, 3, [7, 7, 9]⟩, [⟨0, 0, 0, 65529⟩], rfl, by decide⟩
+
+/-- The clips at 255 and 0: the clip at 255 takes its neighbor's 7, and the span falls from 248 to 2. -/
+def clips8Efficacy : Efficacy clips8 :=
+  clipsEfficacy 255 _ _ _ clippedTop (by decide) (by decide)
+    ⟨⟨1, 1, 3, [7, 7, 9]⟩, [⟨0, 0, 0, 248⟩], rfl, by decide⟩
+
+/-- The impulses: the spike takes its neighbor's 10, and the span falls from 80 to 0. -/
+def impulsesEfficacy : Efficacy impulses where
+  measureName := "the span of the rest's samples"
+  measure := span
+  Applies := fun L => (impulsesRead L).isSome = true
+  applies_strips := fun L _ ha => by
+    show ∃ R k, stripRead impulsesRead pointStrip L = some (R, k)
+    cases hr : impulsesRead L with
+    | none => rw [hr] at ha; cases ha
+    | some ps =>
+      obtain ⟨R, k, hs⟩ := impulsesRead_strips L ps hr
+      exact ⟨R, k, by unfold stripRead; rw [hr, Option.bind_some]; exact hs⟩
+  lowers := fun L R k hv _ h => impulses_lowers L hv R k h
+  witness := spike
+  witness_valid := by decide
+  witness_applies := by decide
+  witness_falls := ⟨⟨1, 1, 5, [10, 10, 10, 10, 10]⟩, [⟨0, 0, 4, 80⟩], rfl, by decide⟩
 
 end NoiseCatalog.Formulas

@@ -107,10 +107,14 @@ theorem efficacy_witnessed :
       (∃ R k, stripRead meanImage.read meanImage.strip twoFrames = some (R, k) ∧ total R < total twoFrames) ∧
       (∃ R k, stripRead rowBands.read rowBands.strip bands = some (R, k) ∧ total R < total bands) ∧
       (∃ R k, stripRead columnBands.read columnBands.strip bands = some (R, k) ∧ total R < total bands) ∧
-      (∃ R k, stripRead frameLevels.read frameLevels.strip twoFrames = some (R, k) ∧ total R < total twoFrames) :=
+      (∃ R k, stripRead frameLevels.read frameLevels.strip twoFrames = some (R, k) ∧ total R < total twoFrames) ∧
+      (∃ R k, stripRead clips16.read clips16.strip clippedRow = some (R, k) ∧ span R < span clippedRow) ∧
+      (∃ R k, stripRead clips8.read clips8.strip clippedTop = some (R, k) ∧ span R < span clippedTop) ∧
+      (∃ R k, stripRead impulses.read impulses.strip spike = some (R, k) ∧ span R < span spike) :=
   ⟨commonStepEfficacy.witness_falls, remaindersEfficacy.witness_falls, valueRanksEfficacy.witness_falls,
     siteRanksEfficacy.witness_falls, meanImageEfficacy.witness_falls, rowBandsEfficacy.witness_falls,
-    columnBandsEfficacy.witness_falls, frameLevelsEfficacy.witness_falls⟩
+    columnBandsEfficacy.witness_falls, frameLevelsEfficacy.witness_falls, clips16Efficacy.witness_falls,
+    clips8Efficacy.witness_falls, impulsesEfficacy.witness_falls⟩
 
 /-! ## The witnesses of arto's sieve -/
 
