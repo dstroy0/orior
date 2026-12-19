@@ -15,6 +15,12 @@ Each step takes `r` to `(2 * r + v / (r * r)) / 3`. The theorems here bound each
   bits past the fields divided by 3. One for each case of the exponent field mod 3 and the carry into it.
 - `cube_ratio_close`. A cube of `T * 2 ^ a` against `X * 2 ^ E`, from such a polynomial bound.
 - `guess_cube`. The cube of the guess lies from `9 / 10` to `11 / 10` of a normal value above 0.
+- `cube_range`, `guess_cube_near`, `step_cube_next`, `cube_chain`. Five steps from the guess end within `2 ^ -49`
+  of the real cube root, times the root.
+- `cbrtUp_facts`, `cbrtDown_facts`, `tail_bound`. The scales `2 ^ 54` and `2 ^ -18`, and the last product.
+- `nonneg_of_sign`, `copysign_pos`, `sign_finish`. The sign of the value goes back on the magnitude.
+- `cbrt_bound`. `arith_cbrt` of a finite value other than 0 lies within `2 ^ -48` of the real cube root, times the
+  size of that root. A subnormal value scales up by `2 ^ 54`, and its cube root scales down by `2 ^ 18`.
 -/
 
 namespace Arith.CbrtBound
@@ -447,5 +453,356 @@ theorem guess_cube (v : Nat) (hv : v < 2 ^ 64) (hs : binary64.sign v = false) (F
     obtain ⟨lo, hi⟩ := cubeTwo _ _ w0' w1 b0 b1
     rw [t_eq, x_eq]
     exact cube_ratio_close _ _ _ _ 106 (by omega) lo hi
+
+/-- A cube from `2 ^ -1022` to below `2 ^ 1024` has its root from `2 ^ -341` to `2 ^ 342`. -/
+theorem cube_range (c : ℝ) (hc : 0 < c) (lo : (2 : ℝ) ^ (-1022 : ℤ) ≤ c ^ 3)
+    (hi : c ^ 3 < (2 : ℝ) ^ (1024 : ℤ)) :
+    (2 : ℝ) ^ (-341 : ℤ) ≤ c ∧ c ≤ (2 : ℝ) ^ (342 : ℤ) := by
+  have e1 : ((2 : ℝ) ^ (-341 : ℤ)) ^ 3 = 2 ^ (-1023 : ℤ) := by
+    rw [← zpow_natCast, ← zpow_mul]
+    norm_num
+  have e2 : ((2 : ℝ) ^ (342 : ℤ)) ^ 3 = 2 ^ (1026 : ℤ) := by
+    rw [← zpow_natCast, ← zpow_mul]
+    norm_num
+  have m1 : (2 : ℝ) ^ (-1023 : ℤ) < 2 ^ (-1022 : ℤ) := zpow_lt_zpow_right₀ (by norm_num) (by norm_num)
+  have m2 : (2 : ℝ) ^ (1024 : ℤ) < 2 ^ (1026 : ℤ) := zpow_lt_zpow_right₀ (by norm_num) (by norm_num)
+  constructor
+  · by_contra h
+    have := pow_lt_pow_left₀ (not_le.mp h) hc.le (by norm_num : (3 : ℕ) ≠ 0)
+    rw [e1] at this
+    linarith
+  · by_contra h
+    have := pow_lt_pow_left₀ (not_le.mp h) (by positivity) (by norm_num : (3 : ℕ) ≠ 0)
+    rw [e2] at this
+    exact lt_asymm (lt_trans hi m2) this
+
+/-- A guess above 0, whose cube lies from `9 / 10` to `11 / 10` of `c ^ 3`, lies within `c / 25` of `c`. -/
+theorem guess_cube_near (c G : ℝ) (hc : 0 < c) (hG : 0 < G) (lo : 9 / 10 * c ^ 3 ≤ G ^ 3)
+    (hi : G ^ 3 ≤ 11 / 10 * c ^ 3) :
+    |G - c| ≤ 1 / 25 * c := by
+  have c3 : 0 < c ^ 3 := by positivity
+  rw [abs_le]
+  constructor
+  · by_contra h
+    have lt : G < 24 / 25 * c := by linarith [not_le.mp h]
+    have := pow_lt_pow_left₀ lt hG.le (by norm_num : (3 : ℕ) ≠ 0)
+    rw [mul_pow] at this
+    linarith
+  · by_contra h
+    have lt : 26 / 25 * c < G := by linarith [not_le.mp h]
+    have := pow_lt_pow_left₀ lt (by positivity) (by norm_num : (3 : ℕ) ≠ 0)
+    rw [mul_pow] at this
+    linarith
+
+/-- The cube step bound, weakened to a set bound `D'` of the next step. -/
+theorem step_cube_next (v r : Nat) (fv : binary64.finite v = true) (fr : binary64.finite r = true) (c D D' : ℝ)
+    (hc : 0 < c) (cv : (binary64.value v : ℝ) = c ^ 3) (clo : (2 : ℝ) ^ (-341 : ℤ) ≤ c)
+    (chi : c ≤ (2 : ℝ) ^ (342 : ℤ)) (hr : |(binary64.value r : ℝ) - c| ≤ D * c) (hD : D ≤ 1 / 16)
+    (next : 6 / 5 * D ^ 2 + 8 * (2 : ℝ) ^ (-53 : ℤ) ≤ D') :
+    binary64.finite (Functions.cbrtStep v r) = true ∧ Functions.cbrtStep v r < 2 ^ 64 ∧
+      |(binary64.value (Functions.cbrtStep v r) : ℝ) - c| ≤ D' * c := by
+  obtain ⟨f, b, h⟩ := step_cube_bits v r fv fr c D hc cv clo chi hr hD
+  exact ⟨f, b, le_trans h (mul_le_mul_of_nonneg_right next hc.le)⟩
+
+/-- Five steps from the guess, at bits `s` of a normal value `c ^ 3` above 0, end within `2 ^ -49` of `c`, times `c`.
+Their bits are finite and below `2 ^ 64`. -/
+theorem cube_chain (s : Nat) (hs : s < 2 ^ 64) (fs : binary64.finite s = true) (ss : binary64.sign s = false)
+    (F1 : binary64.field s ≠ 0) (c : ℝ) (hc : 0 < c) (cs : (binary64.value s : ℝ) = c ^ 3) :
+    binary64.finite (Functions.cbrtStep s (Functions.cbrtStep s (Functions.cbrtStep s (Functions.cbrtStep s
+        (Functions.cbrtStep s (s / 3 + 0x2A9F7893782DA1CE)))))) = true ∧
+      Functions.cbrtStep s (Functions.cbrtStep s (Functions.cbrtStep s (Functions.cbrtStep s
+        (Functions.cbrtStep s (s / 3 + 0x2A9F7893782DA1CE))))) < 2 ^ 64 ∧
+      |(binary64.value (Functions.cbrtStep s (Functions.cbrtStep s (Functions.cbrtStep s (Functions.cbrtStep s
+        (Functions.cbrtStep s (s / 3 + 0x2A9F7893782DA1CE)))))) : ℝ) - c| ≤ (2 : ℝ) ^ (-49 : ℤ) * c := by
+  have F2 : binary64.field s ≠ 2047 := by
+    unfold Format.finite at fs
+    rw [Exact.fieldMax] at fs
+    simpa using fs
+  obtain ⟨Vlo, Vhi⟩ := normal_range s hs ss F1 F2
+  rw [cs] at Vlo Vhi
+  obtain ⟨clo, chi⟩ := cube_range c hc Vlo Vhi
+  obtain ⟨gf, -, gpos, glo, ghi⟩ := guess_cube s hs ss F1
+  rw [cs] at glo ghi
+  have g0 := guess_cube_near c _ hc gpos glo ghi
+  have u : (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 := by norm_num
+  have u49 : (2 : ℝ) ^ (-49 : ℤ) = 1 / 2 ^ 49 := by norm_num
+  obtain ⟨f1, -, h1⟩ := step_cube_next s _ fs gf c (1 / 25) (1 / 500) hc cs clo chi g0 (by norm_num)
+    (by rw [u]; norm_num)
+  obtain ⟨f2, -, h2⟩ := step_cube_next s _ fs f1 c (1 / 500) (1 / 200000) hc cs clo chi h1 (by norm_num)
+    (by rw [u]; norm_num)
+  obtain ⟨f3, -, h3⟩ := step_cube_next s _ fs f2 c (1 / 200000) (1 / 2 ^ 34) hc cs clo chi h2 (by norm_num)
+    (by rw [u]; norm_num)
+  obtain ⟨f4, -, h4⟩ := step_cube_next s _ fs f3 c (1 / 2 ^ 34) (2 ^ (-49 : ℤ)) hc cs clo chi h3 (by norm_num)
+    (by rw [u, u49]; norm_num)
+  exact step_cube_next s _ fs f4 c (2 ^ (-49 : ℤ)) (2 ^ (-49 : ℤ)) hc cs clo chi h4 (by rw [u49]; norm_num)
+    (by rw [u, u49]; norm_num)
+
+/-- The bits of `2 ^ 54`, the scale of a subnormal value before its cube root. -/
+theorem cbrtUp_facts : binary64.finite Functions.cbrtUp = true ∧ binary64.value Functions.cbrtUp = pow2 54 ∧
+    Functions.cbrtUp < 2 ^ 64 := by
+  have h := Exact.round_exact false 1 54 (by decide) (by decide) (by decide) (by decide)
+  have e : Functions.cbrtUp = binary64.round (signOf false * ((1 : Nat) : Rat) * pow2 54) := by
+    unfold Functions.cbrtUp Functions.lit
+    congr 1
+    norm_num [pow2, signOf]
+  rw [e]
+  refine ⟨h.1, ?_, h.2.2.2⟩
+  rw [h.2.2.1]
+  simp [signOf]
+
+/-- The bits of `2 ^ -18`, the scale of the cube root of a subnormal value after its steps. -/
+theorem cbrtDown_facts : binary64.finite Functions.cbrtDown = true ∧
+    binary64.value Functions.cbrtDown = pow2 (-18) ∧
+    Functions.cbrtDown < 2 ^ 64 := by
+  have h := Exact.round_exact false 1 (-18) (by decide) (by decide) (by decide) (by decide)
+  have e : Functions.cbrtDown = binary64.round (signOf false * ((1 : Nat) : Rat) * pow2 (-18)) := by
+    unfold Functions.cbrtDown Functions.lit
+    congr 1
+    norm_num [pow2, signOf]
+  rw [e]
+  refine ⟨h.1, ?_, h.2.2.2⟩
+  rw [h.2.2.1]
+  simp [signOf]
+
+/-- Bits with a clear sign hold a value at least 0. -/
+theorem nonneg_of_sign (v : Nat) (h : binary64.sign v = false) : 0 ≤ binary64.value v := by
+  unfold Format.value
+  rw [h]
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  have s0 : (0 : Rat) ≤ (binary64.significand v : Rat) := Rat.natCast_nonneg
+  have p0 := pow2_pos (binary64.scale v)
+  have := Rat.mul_nonneg s0 (Rat.le_of_lt p0)
+  grind
+
+/-- A magnitude `m` with a clear sign, with the sign of `x`: the bits of `m` where the sign bit of `x` is 0, and of
+`-m` where that bit is 1. -/
+theorem copysign_pos (m x : Nat) (hm : m < 2 ^ 64) (sm : binary64.sign m = false) :
+    Functions.copysign m x = if binary64.sign x then binary64.neg m else m := by
+  have hlt : m < 2 ^ 63 := by
+    obtain ⟨hdec, hf, hr⟩ := decompose m hm
+    rw [sm] at hdec
+    unfold signPart at hdec
+    simp only [Bool.false_eq_true, ↓reduceIte, Nat.zero_add] at hdec
+    omega
+  have low : m &&& Functions.notSign = m := (abs_mod m).trans (Nat.mod_eq_of_lt hlt)
+  unfold Functions.copysign Format.neg
+  rw [sign_mask, low, sm, signPlace]
+  cases binary64.sign x
+  · simp only [signPart, Bool.false_eq_true, ↓reduceIte, Nat.or_zero]
+  · simp only [signPart, ↓reduceIte, Bool.false_eq_true]
+    exact Nat.or_two_pow_eq_add_of_lt hlt
+
+/-- The last product of `arith_cbrt`. Bits `r` whose value times `τ` lies within `2 ^ -49` of `c`, times `c`, and
+bits `t` of the value `τ`, give a product within `2 ^ -48` of `c`, times `c`. -/
+theorem tail_bound (r t : Nat) (fr : binary64.finite r = true) (ft : binary64.finite t = true) (c τ : ℝ)
+    (hc : 0 < c) (tv : (binary64.value t : ℝ) = τ) (clo : (2 : ℝ) ^ (-1021 : ℤ) ≤ c)
+    (chi : c ≤ (2 : ℝ) ^ (1021 : ℤ)) (hr : |(binary64.value r : ℝ) * τ - c| ≤ (2 : ℝ) ^ (-49 : ℤ) * c) :
+    binary64.finite (Functions.mul r t) = true ∧ Functions.mul r t < 2 ^ 64 ∧
+      0 < (binary64.value (Functions.mul r t) : ℝ) ∧
+      |(binary64.value (Functions.mul r t) : ℝ) - c| ≤ (2 : ℝ) ^ (-48 : ℤ) * c := by
+  have e1 : (2 : ℝ) ^ (-1022 : ℤ) = 1 / 2 * 2 ^ (-1021 : ℤ) := by
+    rw [show (-1021 : ℤ) = 1 + -1022 by norm_num, zpow_add₀ (by norm_num), zpow_one]
+    ring
+  have e2 : (2 : ℝ) ^ (1023 : ℤ) = 4 * 2 ^ (1021 : ℤ) := by
+    rw [show (1023 : ℤ) = 2 + 1021 by norm_num, zpow_add₀ (by norm_num)]
+    norm_num
+  have u49 : (2 : ℝ) ^ (-49 : ℤ) = 1 / 2 ^ 49 := by norm_num
+  have u48 : (2 : ℝ) ^ (-48 : ℤ) = 1 / 2 ^ 48 := by norm_num
+  have u53 : (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 := by norm_num
+  rw [u49] at hr
+  obtain ⟨h1, h2⟩ := abs_le.mp hr
+  have Ppos : 0 < (binary64.value r : ℝ) * τ := by linarith
+  obtain ⟨mf, mb, me⟩ := mul_real r t fr ft
+    (by
+      rw [tv, abs_of_pos Ppos, e1]
+      generalize (2 : ℝ) ^ (-1021 : ℤ) = L at clo ⊢
+      linarith)
+    (by
+      rw [tv, abs_of_pos Ppos, e2]
+      generalize (2 : ℝ) ^ (1021 : ℤ) = H at chi ⊢
+      linarith)
+  rw [tv, abs_of_pos Ppos, u53] at me
+  obtain ⟨m1, m2⟩ := abs_le.mp me
+  generalize (binary64.value r : ℝ) * τ = P at Ppos h1 h2 m1 m2
+  refine ⟨mf, mb, by nlinarith, ?_⟩
+  rw [u48, abs_le]
+  constructor <;> nlinarith
+
+/-- The magnitude `m` with the sign of `v`. Where `m` lies within `2 ^ -48` of `c`, times `c`, the result lies within
+the same bound of `c` with the sign of the value of `v`. -/
+theorem sign_finish (m v : Nat) (mf : binary64.finite m = true) (mb : m < 2 ^ 64)
+    (mpos : 0 < (binary64.value m : ℝ)) (nz : binary64.value v ≠ 0) (c : ℝ)
+    (me : |(binary64.value m : ℝ) - c| ≤ (2 : ℝ) ^ (-48 : ℤ) * c) :
+    binary64.finite (Functions.copysign m v) = true ∧ Functions.copysign m v < 2 ^ 64 ∧
+      |(binary64.value (Functions.copysign m v) : ℝ) - (if binary64.value v < 0 then -c else c)| ≤
+        (2 : ℝ) ^ (-48 : ℤ) * c := by
+  have ms := sign_of_pos m (by exact_mod_cast mpos)
+  rw [copysign_pos m v mb ms]
+  by_cases sv : binary64.sign v = true
+  · have vneg : binary64.value v < 0 := by
+      rcases lt_or_gt_of_ne nz with h | h
+      · exact h
+      · have := sign_of_pos v h
+        rw [this] at sv
+        exact absurd sv (by decide)
+    rw [ite_eq_left sv, ite_eq_left vneg]
+    obtain ⟨nf, -, nv, nb⟩ := Floor.neg_facts m mb mf
+    refine ⟨nf, nb, ?_⟩
+    rw [nv]
+    push_cast
+    rw [show -(binary64.value m : ℝ) - -c = -((binary64.value m : ℝ) - c) by ring, abs_neg]
+    exact me
+  · have sf : binary64.sign v = false := by simpa using sv
+    have vpos : ¬ binary64.value v < 0 := Rat.not_lt.mpr (nonneg_of_sign v sf)
+    rw [ite_eq_right sv, ite_eq_right vpos]
+    exact ⟨mf, mb, me⟩
+
+/-- `arith_cbrt` of finite bits of a value other than 0 lies within `2 ^ -48` of the real cube root, times the size of
+that root. Its bits are finite and below `2 ^ 64`. -/
+theorem cbrt_bound (v : Nat) (hv : v < 2 ^ 64) (fv : binary64.finite v = true) (nz : binary64.value v ≠ 0) :
+    binary64.finite (Functions.cbrt v) = true ∧ Functions.cbrt v < 2 ^ 64 ∧
+      |(binary64.value (Functions.cbrt v) : ℝ) -
+          (if binary64.value v < 0 then -(|(binary64.value v : ℝ)| ^ ((1 : ℝ) / 3))
+            else |(binary64.value v : ℝ)| ^ ((1 : ℝ) / 3))| ≤
+        (2 : ℝ) ^ (-48 : ℤ) * |(binary64.value v : ℝ)| ^ ((1 : ℝ) / 3) := by
+  have a0 : 0 < |(binary64.value v : ℝ)| := abs_pos.mpr (by exact_mod_cast nz)
+  have hc : 0 < |(binary64.value v : ℝ)| ^ ((1 : ℝ) / 3) := Real.rpow_pos_of_pos a0 _
+  have c3 : (|(binary64.value v : ℝ)| ^ ((1 : ℝ) / 3)) ^ 3 = |(binary64.value v : ℝ)| := by
+    rw [← Real.rpow_natCast, ← Real.rpow_mul a0.le]
+    norm_num
+  obtain ⟨zf, zv, -⟩ := Round.zero_facts false
+  have zbits : Functions.zero = binary64.zero false := rfl
+  have notEq : Functions.eq v Functions.zero = false := by
+    unfold Functions.eq
+    rw [zbits, Round.eq_finite v _ fv zf, zv]
+    simp [nz]
+  obtain ⟨af, ab, av⟩ := RoundEven.abs_value v hv fv
+  unfold Functions.cbrt
+  rw [notEq, finite_field, fv]
+  simp only [Bool.false_or, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  generalize hs : Functions.abs v = s at af ab av ⊢
+  have aR : (binary64.value s : ℝ) = |(binary64.value v : ℝ)| := by
+    rw [av]
+    split_ifs with h
+    · push_cast
+      rw [abs_of_neg (by exact_mod_cast h)]
+    · rw [abs_of_nonneg (by exact_mod_cast (not_lt.mp h))]
+  have spos : 0 < binary64.value s := by
+    have : (0 : ℝ) < (binary64.value s : ℝ) := by rw [aR]; exact a0
+    exact_mod_cast this
+  have ss := sign_of_pos s spos
+  generalize |(binary64.value v : ℝ)| ^ ((1 : ℝ) / 3) = c at hc c3 ⊢
+  rw [← aR] at c3
+  obtain ⟨-, Fs, -⟩ := decompose s ab
+  have Fs2 : binary64.field s ≠ 2047 := by
+    unfold Format.finite at af
+    rw [Exact.fieldMax] at af
+    simpa using af
+  rw [exponent_field]
+  by_cases F0 : binary64.field s = 0
+  · -- a subnormal value: scaled up by `2 ^ 54`, its cube root scaled down by `2 ^ 18`
+    rw [ite_eq_left (show (binary64.field s : ℤ) - 1023 = -1023 by omega)]
+    dsimp only
+    have sv := subnormal_value s F0
+    rw [ss] at sv
+    have flt : binary64.fraction s < 2 ^ 52 := (decompose s ab).2.2
+    have fpos : 0 < binary64.fraction s := by
+      rcases Nat.eq_zero_or_pos (binary64.fraction s) with h | h
+      · rw [sv, h] at spos
+        simp at spos
+      · exact h
+    have L : (binary64.fraction s).log2 < 52 := (Nat.log2_lt (by omega)).mpr flt
+    obtain ⟨upf, upv, -⟩ := cbrtUp_facts
+    have hprod : binary64.value s * binary64.value Functions.cbrtUp =
+        signOf false * (binary64.fraction s : Rat) * pow2 (-1074 + 54) := by
+      rw [sv, upv, Rat.mul_assoc (signOf false * (binary64.fraction s : Rat)), ← pow2_add]
+    obtain ⟨wf, wv, wb⟩ := RoundEven.mul_value s Functions.cbrtUp af upf false (binary64.fraction s) (-1074 + 54)
+      (by omega) (by omega) (by omega) hprod
+    have wdef : Functions.mul s Functions.cbrtUp = binary64.mul s Functions.cbrtUp := rfl
+    rw [wdef]
+    rw [upv] at wv
+    generalize binary64.mul s Functions.cbrtUp = w at wf wv wb ⊢
+    have wpos : 0 < binary64.value w := by
+      rw [wv]
+      exact Rat.mul_pos spos (pow2_pos 54)
+    have ws := sign_of_pos w wpos
+    have Fw0 : binary64.field w ≠ 0 := by
+      intro h
+      have wsv := subnormal_value w h
+      rw [ws] at wsv
+      have fl : binary64.fraction w < 2 ^ 52 := (decompose w wb).2.2
+      have big : pow2 (-1020) ≤ binary64.value w := by
+        rw [wv, sv]
+        simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul]
+        rw [Rat.mul_assoc, ← pow2_add]
+        have : (1 : Rat) ≤ (binary64.fraction s : Rat) := by exact_mod_cast fpos
+        have := Rat.mul_le_mul_of_nonneg_right this (Rat.le_of_lt (pow2_pos (-1074 + 54)))
+        rw [Rat.one_mul] at this
+        exact this
+      have small : binary64.value w < pow2 (-1022) := by
+        rw [wsv]
+        simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul]
+        have q : ((binary64.fraction w : Nat) : Rat) < ((2 ^ 52 : Nat) : Rat) := by exact_mod_cast fl
+        rw [← pow2_natCast 52] at q
+        have := Rat.mul_lt_mul_of_pos_right q (pow2_pos (-1074))
+        rw [← pow2_add] at this
+        exact this
+      have := pow2_le_pow2 (show (-1022 : Int) ≤ -1020 by decide)
+      exact absurd (Rat.le_trans this big) (Rat.not_le.mpr small)
+    have Fw2 : binary64.field w ≠ 2047 := by
+      unfold Format.finite at wf
+      rw [Exact.fieldMax] at wf
+      simpa using wf
+    -- the cube root of the scaled value is `c * 2 ^ 18`
+    have wR : (binary64.value w : ℝ) = (c * 2 ^ (18 : ℤ)) ^ 3 := by
+      rw [wv]
+      push_cast
+      rw [← c3, mul_pow]
+      norm_num [pow2_real]
+    have c18 : 0 < c * 2 ^ (18 : ℤ) := by positivity
+    obtain ⟨Wlo, Whi⟩ := normal_range w wb ws Fw0 Fw2
+    rw [wR] at Wlo Whi
+    obtain ⟨clo, chi⟩ := cube_range _ c18 Wlo Whi
+    obtain ⟨f5, -, h5⟩ := cube_chain w wb wf ws Fw0 _ c18 wR
+    obtain ⟨dnf, dnv, -⟩ := cbrtDown_facts
+    have dR : (binary64.value Functions.cbrtDown : ℝ) = 2 ^ (-18 : ℤ) := by
+      rw [dnv, pow2_real]
+    have PT : (2 : ℝ) ^ (18 : ℤ) * 2 ^ (-18 : ℤ) = 1 := by
+      rw [← zpow_add₀ (by norm_num)]
+      norm_num
+    have T0 : (0 : ℝ) < 2 ^ (-18 : ℤ) := by positivity
+    have hr : |(binary64.value (Functions.cbrtStep w (Functions.cbrtStep w (Functions.cbrtStep w
+        (Functions.cbrtStep w (Functions.cbrtStep w (w / 3 + 0x2A9F7893782DA1CE)))))) : ℝ) * 2 ^ (-18 : ℤ) - c| ≤
+        (2 : ℝ) ^ (-49 : ℤ) * c := by
+      have e : c = c * 2 ^ (18 : ℤ) * 2 ^ (-18 : ℤ) := by rw [mul_assoc, PT, mul_one]
+      rw [e, ← sub_mul, abs_mul, abs_of_pos T0, ← mul_assoc]
+      exact mul_le_mul_of_nonneg_right h5 T0.le
+    have cl : (2 : ℝ) ^ (-1021 : ℤ) ≤ c := by
+      have e : c = c * 2 ^ (18 : ℤ) * 2 ^ (-18 : ℤ) := by rw [mul_assoc, PT, mul_one]
+      rw [e]
+      have m := mul_le_mul_of_nonneg_right clo T0.le
+      rw [← zpow_add₀ (by norm_num)] at m
+      exact le_trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num)) m
+    have ch : c ≤ (2 : ℝ) ^ (1021 : ℤ) := by
+      have e : c = c * 2 ^ (18 : ℤ) * 2 ^ (-18 : ℤ) := by rw [mul_assoc, PT, mul_one]
+      rw [e]
+      have m := mul_le_mul_of_nonneg_right chi T0.le
+      rw [← zpow_add₀ (by norm_num)] at m
+      exact le_trans m (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+    obtain ⟨mf, mb, mpos, me⟩ := tail_bound _ _ f5 dnf c _ hc dR cl ch hr
+    exact sign_finish _ v mf mb mpos nz c me
+  · rw [ite_eq_right (show ¬((binary64.field s : ℤ) - 1023 = -1023) by omega)]
+    dsimp only
+    have cs : (binary64.value s : ℝ) = c ^ 3 := c3.symm
+    obtain ⟨Vlo, Vhi⟩ := normal_range s ab ss F0 Fs2
+    rw [cs] at Vlo Vhi
+    obtain ⟨clo, chi⟩ := cube_range c hc Vlo Vhi
+    obtain ⟨f5, -, h5⟩ := cube_chain s ab af ss F0 c hc cs
+    obtain ⟨onef, -, onev, -⟩ := Floor.one_facts
+    have oR : (binary64.value Functions.one : ℝ) = 1 := by rw [onev]; norm_num
+    have cl : (2 : ℝ) ^ (-1021 : ℤ) ≤ c := le_trans (zpow_le_zpow_right₀ (by norm_num) (by norm_num)) clo
+    have ch : c ≤ (2 : ℝ) ^ (1021 : ℤ) := le_trans chi (zpow_le_zpow_right₀ (by norm_num) (by norm_num))
+    obtain ⟨mf, mb, mpos, me⟩ := tail_bound _ _ f5 onef c _ hc oR cl ch (by rw [mul_one]; exact h5)
+    exact sign_finish _ v mf mb mpos nz c me
 
 end Arith.CbrtBound

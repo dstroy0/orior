@@ -657,4 +657,42 @@ theorem cube_guess_witness : 3 * (0 : ℤ) + ((0 : ℕ) : ℤ) = 0 ∧ 9 * (1 : 
   refine ⟨by norm_num, by norm_num, by norm_num, ?_⟩
   decide
 
+/-- The bits of 1 have an exponent field other than 0: a subnormal value lies below `2 ^ -1022`, and 1 does not. -/
+theorem one_field_ne : binary64.field one ≠ 0 := by
+  intro h
+  obtain ⟨-, s1, v1, b1⟩ := one_facts
+  have sv := RootBound.subnormal_value one h
+  rw [s1, v1] at sv
+  simp only [signOf, Bool.false_eq_true, ↓reduceIte, Rat.one_mul] at sv
+  have fl : binary64.fraction one < 2 ^ 52 := (decompose one b1).2.2
+  have q : ((binary64.fraction one : Nat) : Rat) < ((2 ^ 52 : Nat) : Rat) := by exact_mod_cast fl
+  rw [← pow2_natCast 52] at q
+  have lt := Rat.mul_lt_mul_of_pos_right q (pow2_pos (-1074))
+  rw [← pow2_add, ← sv] at lt
+  have le := pow2_le_pow2 (show ((52 : Nat) : Int) + -1074 ≤ 0 by decide)
+  rw [pow2_zero] at le
+  exact absurd (lt_of_lt_of_le lt le) (lt_irrefl _)
+
+/-- `cube_range`, `guess_cube_near`, `step_cube_next`, `cube_chain`, `tail_bound`, `sign_finish`, `nonneg_of_sign`,
+`copysign_pos` and `cbrt_bound` take finite bits below `2 ^ 64` with a clear sign and an exponent field other than 0.
+They take a value of `c ^ 3`, with `c` in range, and a magnitude near `c`. The bits of 1 with `c = 1` meet them. -/
+theorem cbrt_witness :
+    one < 2 ^ 64 ∧ binary64.finite one = true ∧ binary64.sign one = false ∧ binary64.field one ≠ 0 ∧
+      binary64.value one ≠ 0 ∧ (binary64.value one : ℝ) = 1 ^ 3 ∧ (0 : ℝ) < (binary64.value one : ℝ) ∧
+      (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 ^ 3 ∧ (1 : ℝ) ^ 3 < 2 ^ (1024 : ℤ) ∧
+      (2 : ℝ) ^ (-1021 : ℤ) ≤ 1 ∧ (1 : ℝ) ≤ 2 ^ (1021 : ℤ) ∧
+      |(binary64.value one : ℝ) * 1 - 1| ≤ 2 ^ (-49 : ℤ) * 1 ∧
+      |(binary64.value one : ℝ) - 1| ≤ 2 ^ (-48 : ℤ) * 1 ∧
+      9 / 10 * (1 : ℝ) ^ 3 ≤ 1 ^ 3 ∧ (1 : ℝ) ^ 3 ≤ 11 / 10 * 1 ^ 3 ∧
+      6 / 5 * (0 : ℝ) ^ 2 + 8 * 2 ^ (-53 : ℤ) ≤ 1 := by
+  obtain ⟨f, s, v, b⟩ := one_facts
+  have vR : (binary64.value one : ℝ) = 1 := by rw [v]; norm_num
+  have u : (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 := by norm_num
+  rw [vR, one_pow, u]
+  refine ⟨b, f, s, one_field_ne, by rw [v]; norm_num, by norm_num, by norm_num,
+    zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num), one_lt_zpow₀ (by norm_num) (by norm_num),
+    zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num), one_le_zpow₀ (by norm_num) (by norm_num),
+    by rw [mul_one, sub_self, abs_zero]; positivity, by rw [sub_self, abs_zero]; positivity, by norm_num, by norm_num,
+    by norm_num⟩
+
 end Arith.Hypotheses
