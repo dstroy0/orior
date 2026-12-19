@@ -15,15 +15,16 @@ import ExactTypes.Hash
 import ExactTypes.Line
 import ExactTypes.Record
 import ExactTypes.DoubleFields
+import ExactTypes.DecimalDouble
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
 `Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean`,
-`Hash.lean`, `Line.lean`, `Record.lean` and `DoubleFields.lean` holds under its hypotheses. This file gives
-witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no
-value meets its hypotheses.
+`Hash.lean`, `Line.lean`, `Record.lean`, `DoubleFields.lean` and `DecimalDouble.lean` holds under its
+hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no
+theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -1014,5 +1015,24 @@ theorem fields_witness :
       fieldsLane.read 4 1 = (3 : Nat) ∧ fieldsLane.read 5 1 = (0 : Nat) ∧
       (DoubleFields.expOf 0x3FF8000000000000#64).toNat ≠ 0x7FF :=
   ⟨by decide, by decide, rfl, rfl, rfl, rfl, rfl, rfl, by decide⟩
+
+
+/-! ## The digits of a double -/
+
+/-- `expand_spec` takes a width of 1 bit or more, one digit or more and a count and a room within the bounds of the C.
+The digits 15 at ten to -1 and a width of 64 bits meet them. `scale_spec` and `scaled_spec` take used limbs, their
+count within the room and, for a negative `ex`, the room of the shift. The limb 15 at -1 in 4 limbs meets them.
+`trailingZeros_spec` and `settle_spec` take a value that is not 0, and 15 is one. `candidate_fits` takes a width of
+`32 * L`, and 64 is `32 * 2`. -/
+theorem decimal_double_witness :
+    1 ≤ 64 ∧ 0 < [49, 53].length ∧ [49, 53].length ≤ (2 ^ 64 - 1 - DecimalDouble.tailBits 64 (-1)) / 4 ∧
+      DecimalDouble.roomOf 64 [49, 53].length (-1) ≤ (2 ^ 64 - 1) / 4 ∧ Trimmed [15#32] ∧
+      Limbs.value [15#32] ≠ 0 ∧ [15#32].length ≤ 4 ∧ (0 ≤ (-1 : Int) → Limbs.value [15#32] * 5 ^ (-1 : Int).toNat <
+        2 ^ (32 * 4)) ∧ ((-1 : Int) < 0 → [15#32].length + (64 + 1 + 3 * (-(-1 : Int)).toNat) / 32 + 1 ≤ 4) ∧
+      (64 : Nat) = 32 * 2 := by
+  refine ⟨by decide, by decide, by decide, by decide, ?_, by decide, by decide, fun h => absurd h (by decide),
+    fun _ => by decide, rfl⟩
+  unfold Trimmed
+  decide
 
 end ExactTypes.Hypotheses
