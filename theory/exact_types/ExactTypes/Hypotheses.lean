@@ -2,13 +2,14 @@ import ExactTypes.Word
 import ExactTypes.Limbs
 import ExactTypes.Integer
 import ExactTypes.Shift
+import ExactTypes.Product
 
 /-!
 # exact_types, the tests of the hypotheses
 
-Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean` and `Shift.lean` holds under its hypotheses. This file gives
-witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no
-value meets its hypotheses.
+Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean` and `Product.lean` holds under its hypotheses.
+This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds
+only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -16,7 +17,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 
 namespace ExactTypes.Hypotheses
 
-open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift
+open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product
 
 /-! ## The population count -/
 
@@ -106,5 +107,47 @@ theorem bitLength_witness : [5#32, 0#32].length = 2 ∧ 0 < usedAt [5#32, 0#32] 
 /-- `fits_iff` takes a length of 1 or more and an integer in `[2 ^ (length - 1), 2 ^ length)`. 5 with the length 3
 meets it. -/
 theorem fits_witness : 1 ≤ 3 ∧ 2 ^ (3 - 1) ≤ 5 ∧ 5 < 2 ^ 3 := by decide
+
+/-! ## The long product -/
+
+/-- `sumTo_zero`, `sumTo_congr` and `sumTo_extend` take terms of 0 over a range, or two sums that agree over it. The
+sum of 0 meets each, with itself. -/
+theorem sum_witness :
+    (∀ k, k < 2 → (fun _ => (0 : Nat)) k = (fun _ => (0 : Nat)) k) ∧
+      (∀ k, 1 ≤ k → k < 1 + 1 → (fun _ => (0 : Nat)) k = 0) :=
+  ⟨fun _ _ => rfl, fun _ _ _ => rfl⟩
+
+/-- `value_sum` takes a count up to the length. -/
+theorem value_sum_witness : [1#32, 2#32].length ≤ 2 := by decide
+
+/-- `cauchy` takes a count above 0 for the right side, and two sides that are 0 from their counts up. The sides 3 and
+4, with the count 1 each, meet it. -/
+theorem cauchy_witness :
+    0 < 1 ∧ (∀ a, 1 ≤ a → (if a < 1 then 3 else 0) = 0) ∧ (∀ k, 1 ≤ k → (if k < 1 then 4 else 0) = 0) :=
+  ⟨by decide, fun a _ => by simp only [show ¬ a < 1 by omega, ↓reduceIte],
+    fun k _ => by simp only [show ¬ k < 1 by omega, ↓reduceIte]⟩
+
+/-- `mulStep_value` and `columnRun_value` take an accumulator and a sum below `2 ^ 128`. 0 and 5 meet each. -/
+theorem mulStep_witness : (0#64).toNat * 2 ^ 64 + (0#64).toNat + (5#64).toNat < 2 ^ 128 := by decide
+
+/-- `productColumns_value` takes a count of products below `2 ^ 64` that bounds each column, and an accumulator of at
+most the count times `2 ^ 32`. Two left limbs and one right limb meet it, with the count 2. -/
+theorem columns_witness :
+    2 < 2 ^ 64 ∧ (∀ c, lastOf [1#32, 2#32].length c + 1 - firstOf [3#32].length c ≤ 2) ∧
+      (0#64).toNat * 2 ^ 64 + (0#64).toNat ≤ 2 * 2 ^ 32 :=
+  ⟨by decide,
+    fun c => by simp only [List.length_cons, List.length_nil]; unfold lastOf firstOf; split <;> split <;> omega,
+    by decide⟩
+
+/-- `longProduct_value` takes a left side of fewer than `2 ^ 64` limbs, and `colSum_full` takes two sides that are not
+empty. Two left limbs and one right limb meet each. -/
+theorem product_witness : [1#32, 2#32].length < 2 ^ 64 ∧ 0 < [1#32, 2#32].length ∧ 0 < [3#32].length := by decide
+
+/-- `getD_past` takes an index from the length up. -/
+theorem past_witness : [1#32].length ≤ 1 := by decide
+
+/-- `carry_step`, `carryRun_value` and `borrowRun_value` take a carry or a borrow of 0 or 1, and `step_witness` gives
+each. `accumulate_value` and `deduct_value` take a shorter side. One limb against two limbs meets each. -/
+theorem accumulate_witness : [1#32].length ≤ [1#32, 2#32].length := by decide
 
 end ExactTypes.Hypotheses
