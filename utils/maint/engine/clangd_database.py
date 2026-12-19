@@ -82,7 +82,14 @@ def library_flags():
 
 def included(path):
     with open(path, encoding="utf-8", errors="replace") as source:
-        return [os.path.basename(name) for name in INCLUDE.findall(source.read())]
+        return INCLUDE.findall(source.read())
+
+
+# The header that the quoted include `text` names from the folder of `including`, as the compiler looks first. None
+# where no file is there, and the include path then finds it
+def resolved(including, text):
+    candidate = slashed(os.path.join(os.path.dirname(including), text))
+    return candidate if os.path.isfile(candidate) else None
 
 
 # A folder with this name under an example holds one version of its program. The script examples/miner/build_miner.sh
@@ -128,8 +135,8 @@ def c_headers(files, by_name):
     waiting = [path for path in files if path.endswith(".c")]
     while waiting:
         including = waiting.pop()
-        for name in included(including):
-            header = header_of(by_name, scope_of(including), name)
+        for text in included(including):
+            header = resolved(including, text) or header_of(by_name, scope_of(including), os.path.basename(text))
             if (header is not None) and (header not in reached):
                 reached.add(header)
                 waiting.append(header)
@@ -197,22 +204,38 @@ def main():
     options = arguments()
     files = sources()
     by_name = {"": {}}
+    # the names that two or more headers of one scope share, and the folder of each header of the scope
+    shared = {}
+    header_folders = {"": set()}
     for path in files:
         if path.endswith(".h") and not in_library(path):
             name = os.path.basename(path)
-            named = by_name.setdefault(scope_of(path), {})
+            scope = scope_of(path)
+            named = by_name.setdefault(scope, {})
+            header_folders.setdefault(scope, set()).add(os.path.dirname(path))
             if name in named:
-                print("  two headers named %s: %s and %s; the union include path cannot tell them apart"
-                      % (name, named[name], path))
+                shared.setdefault(scope, set()).add(name)
+            else:
+                named[name] = path
+    # Two headers of one name are a fault only where an include gives that name alone. The folder of its source must
+    # also hold neither header. The union include path then cannot tell them apart. An include with a folder in it
+    # names its header from the top of the tree, which the builds put on the include path
+    for path in files:
+        if in_library(path):
+            continue
+        for text in included(path):
+            name = os.path.basename(text)
+            unclear = (text == name) and any(name in shared.get(each, ()) for each in scopes_of(scope_of(path)))
+            if unclear and (resolved(path, text) is None):
+                print("  %s includes \"%s\", which two headers have, and its own folder holds neither; the union "
+                      "include path cannot tell them apart" % (path, text))
                 return 1
-            named[name] = path
     reached = c_headers(files, by_name)
     # imp finds the toolkits, and the tree builds imp to ask it. A reader of the C alone, such as bounds_check.py,
     # needs neither the toolkits nor that build
     cuda, architecture, host = ("", "sm_86", []) if options.no_toolchain else toolchain()
-    folders = {scope: ["-I" + directory for directory in sorted({os.path.dirname(path) for path in named.values()})]
-               for scope, named in by_name.items()}
-    includes = library_flags() + folders[""]
+    folders = {scope: ["-I" + directory for directory in sorted(found)] for scope, found in header_folders.items()}
+    includes = library_flags() + folders[""] + ["-I" + slashed(ROOT)]
     cuda_flags = ["clang++", "-xcuda", "--cuda-gpu-arch=" + architecture, "-Wno-unknown-cuda-version", "-std=c++17"]
     if cuda:
         cuda_flags.insert(2, "--cuda-path=" + cuda)
