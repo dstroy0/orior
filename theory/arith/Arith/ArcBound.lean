@@ -3,7 +3,7 @@ import Arith.RootBound
 import Arith.MinMax
 
 /-!
-# arith, the error of the arc sine and the arc cosine
+# arith, the error of the arc sine, the arc cosine and the two-argument arc tangent
 
 `arith_asin` clamps its argument to `[-1, 1]`, and gives `π / 2` at the ends. Between them it takes the arc tangent of
 `b / √((1 - b) * (1 + b))`. `arith_acos` clamps its argument the same way, and gives `π` at `-1`. Above `-1` it takes
@@ -23,6 +23,12 @@ twice the arc tangent of `√((1 - b) / (1 + b))`.
   relative.
 - `root_near`. `arith_root` of any finite bits lies within `2 ^ -50` of the real root, relative.
 - `acos_bound`. `arith_acos` of any finite argument lies within `2 ^ -38` of `arccos`.
+- `lt_test`, `gt_test`. `lt` and `gt` of finite bits are the order of their values.
+- `arcsin_ratio`, `arg_right`, `arg_left_up`, `arg_left_down`. The argument of `A + D i` through the arc tangent of
+  `D / A`.
+- `atan_quotient`. The arc tangent of a rounded quotient lies within `2 ^ -40 + 3 * 2 ^ -53` of that of the quotient.
+- `atan2_bound`. `arith_atan2` of finite arguments, with `|D / A|` at most `2 ^ 1023`, lies within `2 ^ -39` of the
+  argument of `A + D i`.
 -/
 
 namespace Arith.ArcBound
@@ -733,5 +739,190 @@ theorem acos_bound (s : Nat) (hs : s < 2 ^ 64) (fs : binary64.finite s = true) :
   have : (6 : ℝ) / 2 ^ 53 + 1 / 2 ^ 60 + 2 * (1 / 2 ^ 40 + 2 * (1 / 2 ^ 49) + 1 / 2 ^ 63) ≤ 1 / 2 ^ 38 := by
     norm_num
   linarith
+
+/-- `lt` of finite bits is the order of their values. -/
+theorem lt_test (x y : Nat) (fx : binary64.finite x = true) (fy : binary64.finite y = true) :
+    Functions.lt x y = decide (binary64.value x < binary64.value y) := by
+  unfold Functions.lt
+  exact Floor.lt_finite _ _ fx fy
+
+/-- `gt` of finite bits is the order of their values. -/
+theorem gt_test (x y : Nat) (fx : binary64.finite x = true) (fy : binary64.finite y = true) :
+    Functions.gt x y = decide (binary64.value y < binary64.value x) := by
+  unfold Functions.gt Format.gt
+  exact Floor.lt_finite _ _ fy fx
+
+/-- For `A` above 0, the arc sine of `D / √(A ^ 2 + D ^ 2)` is the arc tangent of `D / A`. -/
+theorem arcsin_ratio (A D : ℝ) (hA : 0 < A) :
+    Real.arcsin (D / Real.sqrt (A ^ 2 + D ^ 2)) = Real.arctan (D / A) := by
+  have r0 : 0 < Real.sqrt (A ^ 2 + D ^ 2) := Real.sqrt_pos.mpr (by positivity)
+  have r2 : Real.sqrt (A ^ 2 + D ^ 2) ^ 2 = A ^ 2 + D ^ 2 := Real.sq_sqrt (by positivity)
+  generalize Real.sqrt (A ^ 2 + D ^ 2) = r at r0 r2 ⊢
+  have hD := abs_lt_of_sq_lt_sq (show D ^ 2 < r ^ 2 by rw [r2]; nlinarith) r0.le
+  have An : A ≠ 0 := ne_of_gt hA
+  have rn : r ≠ 0 := ne_of_gt r0
+  rw [abs_lt] at hD
+  have y1 : D / r ∈ Set.Ioo (-1 : ℝ) 1 :=
+    ⟨by rw [lt_div_iff₀ r0]; linarith, by rw [div_lt_iff₀ r0]; linarith⟩
+  rw [Real.arcsin_eq_arctan y1]
+  congr 1
+  have e : 1 - (D / r) ^ 2 = (A / r) ^ 2 := by
+    rw [div_pow, div_pow, eq_div_iff (pow_ne_zero 2 rn), sub_mul, div_mul_cancel₀ _ (pow_ne_zero 2 rn)]
+    linarith
+  rw [e, Real.sqrt_sq (div_nonneg hA.le r0.le)]
+  field_simp
+
+/-- For `A` above 0, the argument of `A + D i` is the arc tangent of `D / A`. -/
+theorem arg_right (A D : ℝ) (hA : 0 < A) : Complex.arg ⟨A, D⟩ = Real.arctan (D / A) := by
+  rw [Complex.arg_of_re_nonneg (x := ⟨A, D⟩) hA.le, Complex.norm_eq_sqrt_sq_add_sq]
+  exact arcsin_ratio A D hA
+
+/-- For `A` below 0 and `D` at least 0, the argument of `A + D i` is the arc tangent of `D / A`, plus `π`. -/
+theorem arg_left_up (A D : ℝ) (hA : A < 0) (hD : 0 ≤ D) :
+    Complex.arg ⟨A, D⟩ = Real.arctan (D / A) + Real.pi := by
+  rw [Complex.arg_of_re_neg_of_im_nonneg (x := ⟨A, D⟩) hA hD, Complex.norm_eq_sqrt_sq_add_sq, Complex.neg_im]
+  have := arcsin_ratio (-A) (-D) (by linarith)
+  rw [neg_sq, neg_sq, neg_div_neg_eq] at this
+  show Real.arcsin (-D / Real.sqrt (A ^ 2 + D ^ 2)) + Real.pi = _
+  rw [this]
+
+/-- For `A` and `D` below 0, the argument of `A + D i` is the arc tangent of `D / A`, less `π`. -/
+theorem arg_left_down (A D : ℝ) (hA : A < 0) (hD : D < 0) :
+    Complex.arg ⟨A, D⟩ = Real.arctan (D / A) - Real.pi := by
+  rw [Complex.arg_of_re_neg_of_im_neg (x := ⟨A, D⟩) hA hD, Complex.norm_eq_sqrt_sq_add_sq, Complex.neg_im]
+  have := arcsin_ratio (-A) (-D) (by linarith)
+  rw [neg_sq, neg_sq, neg_div_neg_eq] at this
+  show Real.arcsin (-D / Real.sqrt (A ^ 2 + D ^ 2)) - Real.pi = _
+  rw [this]
+
+/-- The arc tangent of the rounded quotient of finite bits lies within `2 ^ -40 + 3 * 2 ^ -53` of the arc tangent of
+the quotient. -/
+theorem atan_quotient (d a : Nat) (fd : binary64.finite d = true) (fa : binary64.finite a = true)
+    (hz : binary64.value a ≠ 0)
+    (hq : |(binary64.value d : ℝ) / (binary64.value a : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ)) :
+    binary64.finite (Functions.atan (Functions.div d a)) = true ∧ Functions.atan (Functions.div d a) < 2 ^ 64 ∧
+      |(binary64.value (Functions.atan (Functions.div d a)) : ℝ) -
+        Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ))| ≤ 1 / 2 ^ 40 + 3 / 2 ^ 53 := by
+  have tiny := ExpBound.tiny_le
+  obtain ⟨qf, qb, qe⟩ := Absolute.div_abs _ _ fd fa hz hq
+  rw [show (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 by norm_num] at qe
+  obtain ⟨af, ab, ae⟩ := AtanBound.atan_bound _ qb qf
+  have rel := arctan_rel ((binary64.value d : ℝ) / (binary64.value a : ℝ)) (binary64.value (Functions.div d a))
+    (1 / 2 ^ 53) _ (by positivity) (by norm_num) (by positivity) (le_trans tiny (by norm_num)) (by linarith)
+  refine ⟨af, ab, ?_⟩
+  have := abs_sub_le (binary64.value (Functions.atan (Functions.div d a)) : ℝ)
+    (Real.arctan (binary64.value (Functions.div d a))) (Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ)))
+  linarith
+
+/-- `arith_atan2` of finite bits of `D` and `A`, with `|D / A|` at most `2 ^ 1023`, is finite and below `2 ^ 64`. It
+lies within `2 ^ -39` of the argument of `A + D i`. -/
+theorem atan2_bound (d a : Nat) (fd : binary64.finite d = true) (fa : binary64.finite a = true)
+    (hq : |(binary64.value d : ℝ) / (binary64.value a : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ)) :
+    binary64.finite (Functions.atan2 d a) = true ∧ Functions.atan2 d a < 2 ^ 64 ∧
+      |(binary64.value (Functions.atan2 d a) : ℝ) -
+        Complex.arg ⟨(binary64.value a : ℝ), (binary64.value d : ℝ)⟩| ≤ 1 / 2 ^ 39 := by
+  have tiny := ExpBound.tiny_le
+  have u : (2 : ℝ) ^ (-53 : ℤ) = 1 / 2 ^ 53 := by norm_num
+  have k := ExpBound.k_le
+  obtain ⟨zf, zv, zb⟩ := Round.zero_facts false
+  have zf' : binary64.finite Functions.zero = true := zf
+  have zv' : binary64.value Functions.zero = 0 := zv
+  have zb' : Functions.zero < 2 ^ 64 := zb
+  obtain ⟨-, -, pif, piN, -, -, -, -, -⟩ := AtanBound.atan_consts
+  obtain ⟨hpf, hpb, hpe⟩ := halfPi_facts
+  have p3 := Real.pi_gt_three
+  have p4 := Real.pi_lt_d2
+  have small : (1 : ℝ) / 2 ^ 40 + 3 / 2 ^ 53 ≤ 1 / 100 := by norm_num
+  unfold Functions.atan2
+  simp only [gt_test _ _ fa zf', lt_test _ _ fa zf', ge_test _ _ fd zf', gt_test _ _ fd zf', lt_test _ _ fd zf', zv']
+  rcases lt_trichotomy (binary64.value a) 0 with hA | hA | hA
+  · have AR : (binary64.value a : ℝ) < 0 := by exact_mod_cast hA
+    simp only [decide_eq_false (not_lt.mpr hA.le), decide_eq_true hA, Bool.false_eq_true, ↓reduceIte]
+    obtain ⟨af, -, ae⟩ := atan_quotient d a fd fa (ne_of_lt hA) hq
+    generalize Functions.atan (Functions.div d a) = T at af ae ⊢
+    have arcb := Real.arctan_lt_pi_div_two ((binary64.value d : ℝ) / (binary64.value a : ℝ))
+    have arcb' := Real.neg_pi_div_two_lt_arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ))
+    have Tb : |(binary64.value T : ℝ)| ≤ 2 := by
+      rw [abs_le] at ae ⊢
+      constructor <;> linarith
+    rcases le_or_gt 0 (binary64.value d) with hD | hD
+    · have DR : (0 : ℝ) ≤ binary64.value d := by exact_mod_cast hD
+      simp only [decide_eq_true hD, ↓reduceIte]
+      have Pb : |(binary64.value Functions.pi : ℝ)| ≤ 4 := by
+        rw [abs_le] at piN ⊢
+        constructor <;> linarith
+      have sb : |(binary64.value T : ℝ) + (binary64.value Functions.pi : ℝ)| ≤ 6 :=
+        le_trans (abs_add_le _ _) (by linarith)
+      obtain ⟨rf, rb, re⟩ := Absolute.add_abs _ _ af pif (le_trans sb (le_trans (by norm_num) k))
+      rw [u] at re
+      refine ⟨rf, rb, ?_⟩
+      rw [arg_left_up _ _ AR DR]
+      have e2 : |(binary64.value T : ℝ) + (binary64.value Functions.pi : ℝ) -
+          (Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ)) + Real.pi)| ≤
+          |(binary64.value T : ℝ) - Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ))| +
+            |(binary64.value Functions.pi : ℝ) - Real.pi| := by
+        rw [show (binary64.value T : ℝ) + (binary64.value Functions.pi : ℝ) -
+          (Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ)) + Real.pi) =
+          ((binary64.value T : ℝ) - Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ))) +
+            ((binary64.value Functions.pi : ℝ) - Real.pi) by ring]
+        exact abs_add_le _ _
+      have := abs_sub_le (binary64.value (Functions.add T Functions.pi) : ℝ)
+        ((binary64.value T : ℝ) + (binary64.value Functions.pi : ℝ))
+        (Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ)) + Real.pi)
+      have := mul_le_mul_of_nonneg_right sb (show (0 : ℝ) ≤ 1 / 2 ^ 53 by positivity)
+      have : (1 : ℝ) / 2 ^ 40 + 3 / 2 ^ 53 + 2 / 2 ^ 53 + 6 / 2 ^ 53 + 1 / 2 ^ 60 ≤ 1 / 2 ^ 39 := by norm_num
+      linarith
+    · have DR : (binary64.value d : ℝ) < 0 := by exact_mod_cast hD
+      simp only [decide_eq_false (not_le.mpr hD), Bool.false_eq_true, ↓reduceIte]
+      obtain ⟨nf, nb, ne⟩ := TrigBound.neg_close _ pif pi_bits _ _ piN
+      have Pb : |(binary64.value (Functions.neg Functions.pi) : ℝ)| ≤ 4 := by
+        rw [abs_le] at ne ⊢
+        constructor <;> linarith
+      have sb : |(binary64.value T : ℝ) + (binary64.value (Functions.neg Functions.pi) : ℝ)| ≤ 6 :=
+        le_trans (abs_add_le _ _) (by linarith)
+      obtain ⟨rf, rb, re⟩ := Absolute.add_abs _ _ af nf (le_trans sb (le_trans (by norm_num) k))
+      rw [u] at re
+      refine ⟨rf, rb, ?_⟩
+      rw [arg_left_down _ _ AR DR]
+      have e2 : |(binary64.value T : ℝ) + (binary64.value (Functions.neg Functions.pi) : ℝ) -
+          (Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ)) - Real.pi)| ≤
+          |(binary64.value T : ℝ) - Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ))| +
+            |(binary64.value (Functions.neg Functions.pi) : ℝ) - -Real.pi| := by
+        rw [show (binary64.value T : ℝ) + (binary64.value (Functions.neg Functions.pi) : ℝ) -
+          (Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ)) - Real.pi) =
+          ((binary64.value T : ℝ) - Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ))) +
+            ((binary64.value (Functions.neg Functions.pi) : ℝ) - -Real.pi) by ring]
+        exact abs_add_le _ _
+      have := abs_sub_le (binary64.value (Functions.add T (Functions.neg Functions.pi)) : ℝ)
+        ((binary64.value T : ℝ) + (binary64.value (Functions.neg Functions.pi) : ℝ))
+        (Real.arctan ((binary64.value d : ℝ) / (binary64.value a : ℝ)) - Real.pi)
+      have := mul_le_mul_of_nonneg_right sb (show (0 : ℝ) ≤ 1 / 2 ^ 53 by positivity)
+      have : (1 : ℝ) / 2 ^ 40 + 3 / 2 ^ 53 + 2 / 2 ^ 53 + 6 / 2 ^ 53 + 1 / 2 ^ 60 ≤ 1 / 2 ^ 39 := by norm_num
+      linarith
+  · simp only [hA, lt_self_iff_false, decide_false, Bool.false_eq_true, ↓reduceIte, Rat.cast_zero]
+    have q4 : (4 : ℝ) / 2 ^ 53 ≤ 1 / 2 ^ 39 := by norm_num
+    rcases lt_trichotomy (binary64.value d) 0 with hD | hD | hD
+    · have DR : (binary64.value d : ℝ) < 0 := by exact_mod_cast hD
+      simp only [decide_eq_false (not_lt.mpr hD.le), decide_eq_true hD, Bool.false_eq_true, ↓reduceIte]
+      obtain ⟨nf, nb, ne⟩ := TrigBound.neg_close _ hpf hpb _ _ hpe
+      refine ⟨nf, nb, ?_⟩
+      rw [Complex.arg_eq_neg_pi_div_two_iff.mpr ⟨rfl, DR⟩]
+      linarith
+    · simp only [hD, lt_self_iff_false, decide_false, Bool.false_eq_true, ↓reduceIte]
+      refine ⟨zf', zb', ?_⟩
+      rw [Rat.cast_zero, zv', show (⟨0, 0⟩ : ℂ) = 0 from Complex.ext (by simp) (by simp), Complex.arg_zero]
+      norm_num
+    · have DR : (0 : ℝ) < binary64.value d := by exact_mod_cast hD
+      simp only [decide_eq_true hD, ↓reduceIte]
+      refine ⟨hpf, hpb, ?_⟩
+      rw [Complex.arg_eq_pi_div_two_iff.mpr ⟨rfl, DR⟩]
+      linarith
+  · have AR : (0 : ℝ) < binary64.value a := by exact_mod_cast hA
+    simp only [decide_eq_true hA, ↓reduceIte]
+    obtain ⟨af, ab, ae⟩ := atan_quotient d a fd fa (ne_of_gt hA) hq
+    refine ⟨af, ab, ?_⟩
+    rw [arg_right _ _ AR]
+    have : (1 : ℝ) / 2 ^ 40 + 3 / 2 ^ 53 ≤ 1 / 2 ^ 39 := by norm_num
+    linarith
 
 end Arith.ArcBound

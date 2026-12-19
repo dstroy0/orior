@@ -1045,4 +1045,18 @@ theorem acos_witness :
   refine ⟨by norm_num, by norm_num, le_refl _, by norm_num, by norm_num, by norm_num, by norm_num, by norm_num,
     by norm_num, by norm_num, zb, zf⟩
 
+/-- `A = 1` meets the hypothesis of `arcsin_ratio` and `arg_right`. `A = -1` with `D = 0` meets those of
+`arg_left_up`, and with `D = -1` those of `arg_left_down`. The bits of 0 over the bits of 1 meet those of
+`atan_quotient`, and the bits of 0 over the bits of 0 meet those of `atan2_bound`. -/
+theorem atan2_witness :
+    (0 : ℝ) < 1 ∧ (-1 : ℝ) < 0 ∧ (0 : ℝ) ≤ 0 ∧ (-1 : ℝ) < 0 ∧ binary64.finite zero = true ∧
+      binary64.finite one = true ∧ binary64.value one ≠ 0 ∧
+      |(binary64.value zero : ℝ) / (binary64.value one : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ) ∧
+      |(binary64.value zero : ℝ) / (binary64.value zero : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ) := by
+  obtain ⟨zf, zv, -⟩ := zero_facts false
+  obtain ⟨onef, -, onev, -⟩ := one_facts
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv, onev]
+  refine ⟨by norm_num, by norm_num, le_refl _, by norm_num, zf, onef, by norm_num, ?_, ?_⟩ <;> norm_num
+
 end Arith.Hypotheses
