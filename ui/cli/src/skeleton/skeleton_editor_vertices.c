@@ -47,23 +47,6 @@ typedef struct
     char put[SKELETON_VERTEX_BLOCK_BYTES];
 } SkeletonVertexWrite;
 
-// A read of the text of the view: the text, the use of its skeleton, and the place of a move with its keys. The line
-// of a row of the tree from 1 follows, then the key of Closed or Constant Speed, and whether a drag begins. The line
-// from 1 of the statement of the selected attachment that the read finds ends the record
-typedef struct
-{
-    const char *text;
-    unsigned int length;
-    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
-    float x;
-    float y;
-    unsigned int keep;
-    unsigned int line;
-    unsigned int at;
-    int begins;
-    unsigned int found;
-} SkeletonVertexRead;
-
 static SkeletonVertexDrag s_vertex_drag;
 static SkeletonVertexWrite s_vertex_write;
 
@@ -83,6 +66,7 @@ void skeleton_editor_shape_cleared(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     editor->shape = 0u;
+    editor->path_editing = 0;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->vertex_picks, .val = 0, .bytes = sizeof(editor->vertex_picks));
 }
 
@@ -96,8 +80,7 @@ static void vertices_shaped(unsigned int slot)
     }
 }
 
-// The setup pose of `skeleton` in a temporary cell, NULL where the pool has no room. The caller gives it back
-static Reddo2dPose *vertices_posed(const Reddo2dSkeleton *skeleton)
+Reddo2dPose *skeleton_editor_vertices_posed(const Reddo2dSkeleton *skeleton)
 {
     Reddo2dPose *const pose = g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner);
     if (pose != NULL)
@@ -107,8 +90,7 @@ static Reddo2dPose *vertices_posed(const Reddo2dSkeleton *skeleton)
     return pose;
 }
 
-// The attachment that the selected `slot` shows in `pose`, REDDO2D_NONE for none or for no selection
-static unsigned int vertices_shown(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
+unsigned int skeleton_editor_vertices_shown(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
     const unsigned int slot = g_skeleton_editor.shape - 1u;
     return ((g_skeleton_editor.shape != 0u) && (slot < skeleton->count.slots)) ? pose->slots[slot].attachment
@@ -131,8 +113,8 @@ void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton)
     {
         return;
     }
-    Reddo2dPose *const pose = vertices_posed(skeleton);
-    const unsigned int at = (pose != NULL) ? vertices_shown(skeleton, pose) : REDDO2D_NONE;
+    Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
+    const unsigned int at = (pose != NULL) ? skeleton_editor_vertices_shown(skeleton, pose) : REDDO2D_NONE;
     if (pose != NULL)
     {
         g_platform_guard->buf_release(pose, g_skeleton_owner);
@@ -201,12 +183,18 @@ static void vertices_span_kept(const SkeletonVertexRead *read, unsigned int line
     write->made = 1;
 }
 
-// The write of the view replaced by the block of the write, as the step of undo `drag`. The cursor then goes to the
-// first line of the block. 1 where the text changed
-static int vertices_replaced(const char *key, unsigned int drag)
+void skeleton_editor_vertices_each(const char *key, SkeletonVertexRead *read)
 {
-    const SkeletonVertexWrite *const write = &s_vertex_write;
-    if (!write->made || !write->differs)
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = vertices_text_read, .context = read);
+}
+
+int skeleton_editor_vertices_replaced(const char *key, unsigned int drag)
+{
+    SkeletonVertexWrite *const write = &s_vertex_write;
+    const int made = write->made;
+    // the write goes to the view once
+    write->made = 0;
+    if (!made || !write->differs)
     {
         return 0;
     }
@@ -232,12 +220,12 @@ static int vertices_replaced(const char *key, unsigned int drag)
 static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
 {
     SkeletonVertexRead *const read = (SkeletonVertexRead *)context;
-    Reddo2dPose *const pose = vertices_posed(skeleton);
+    Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
     if (pose == NULL)
     {
         return;
     }
-    const unsigned int at = vertices_shown(skeleton, pose);
+    const unsigned int at = skeleton_editor_vertices_shown(skeleton, pose);
     read->found = (at != REDDO2D_NONE) ? skeleton->attachments[at].line : 0u;
     if (at != REDDO2D_NONE)
     {
@@ -281,6 +269,19 @@ static void vertices_nearest(const CliSkeletonEditorCfg *args, int own, unsigned
     }
 }
 
+// The line from 1 of the statement of the selected attachment, read from the text of the view `key`. Where `begins`
+// is 1, a drag of the selected vertices begins at `x`, `y`. With `written` at 1, its first move joins the last write
+static unsigned long long vertices_grabbed(const char *key, float x, float y, int begins, int written)
+{
+    SkeletonVertexRead read = {.use = vertices_begun, .x = x, .y = y, .begins = begins};
+    s_vertex_drag.held = 0;
+    s_vertex_drag.written = written;
+    s_vertex_drag.x = x;
+    s_vertex_drag.y = y;
+    skeleton_editor_vertices_each(key, &read);
+    return read.found;
+}
+
 unsigned long long cli_skeleton_vertices_pressed(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
@@ -300,17 +301,12 @@ unsigned long long cli_skeleton_vertices_pressed(const CliSkeletonEditorCfg *arg
         EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->vertex_picks, .val = 0, .bytes = sizeof(editor->vertex_picks));
     }
     *word = args->adds ? (*word ^ bit) : (*word | bit);
-    SkeletonVertexRead read = {.use = vertices_begun,
-                               .x = args->x,
-                               .y = args->y,
-                               .begins = !args->adds && (editor->mode == CLI_SKELETON_EDITOR_SETUP)};
-    s_vertex_drag.held = 0;
-    s_vertex_drag.written = 0;
-    s_vertex_drag.x = args->x;
-    s_vertex_drag.y = args->y;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = vertices_text_read,
-                     .context = &read);
-    return read.found;
+    return vertices_grabbed(args->key, args->x, args->y, !args->adds && (editor->mode == CLI_SKELETON_EDITOR_SETUP), 0);
+}
+
+void skeleton_editor_vertices_grabbed(const char *key, float x, float y)
+{
+    (void)vertices_grabbed(key, x, y, 1, 1);
 }
 
 int skeleton_editor_vertices_held(void)
@@ -322,7 +318,7 @@ int skeleton_editor_vertices_held(void)
 static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
 {
     const SkeletonVertexRead *const read = (const SkeletonVertexRead *)context;
-    Reddo2dPose *const pose = vertices_posed(skeleton);
+    Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
     if (pose == NULL)
     {
         return;
@@ -330,13 +326,18 @@ static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
     EMBED_CALL(reddo2d_edit.vertices_moved, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag, .pose_read = pose,
                .x = read->x, .y = read->y, .keep = read->keep, .vertices_out = &s_vertex_drag.made);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
+    skeleton_editor_vertices_put(read, skeleton, &s_vertex_drag.made, s_vertex_drag.line);
+}
+
+void skeleton_editor_vertices_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton,
+                                  const Reddo2dEditVertices *made, unsigned int line)
+{
     VerbaLinea out = mmgr_line_over(s_vertex_write.put, sizeof(s_vertex_write.put));
     unsigned int lines = 0u;
     if (EMBED_CALL(reddo2d_edit.vertices_written, Reddo2dEditCfg, .text = read->text, .length = read->length,
-                   .line = s_vertex_drag.line, .skeleton_read = skeleton, .vertices_read = &s_vertex_drag.made,
-                   .out = &out, .lines_out = &lines))
+                   .line = line, .skeleton_read = skeleton, .vertices_read = made, .out = &out, .lines_out = &lines))
     {
-        vertices_span_kept(read, s_vertex_drag.line, lines, &out);
+        vertices_span_kept(read, line, lines, &out);
     }
 }
 
@@ -349,8 +350,8 @@ int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned
     }
     SkeletonVertexRead read = {.use = vertices_moved, .x = x, .y = y, .keep = keep};
     s_vertex_write.made = 0;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = vertices_text_read, .context = &read);
-    const int taken = vertices_replaced(key, s_vertex_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
+    skeleton_editor_vertices_each(key, &read);
+    const int taken = skeleton_editor_vertices_replaced(key, s_vertex_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     s_vertex_drag.written = s_vertex_drag.written || taken;
     return taken;
 }
@@ -366,7 +367,7 @@ void skeleton_editor_vertices_released(void)
 static void vertices_row_shaped(const Reddo2dSkeleton *skeleton, void *context)
 {
     const SkeletonVertexRead *const read = (const SkeletonVertexRead *)context;
-    Reddo2dPose *const pose = vertices_posed(skeleton);
+    Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
     unsigned int found = REDDO2D_NONE;
     unsigned int kept = REDDO2D_NONE;
     for (unsigned int at = 0u; (pose != NULL) && (at < skeleton->count.attachments); at += 1u)
@@ -394,8 +395,7 @@ void cli_skeleton_vertices_shaped(const CliSkeletonEditorCfg *args)
 {
     // a line of a text under REDDO2D_FILE_BYTES fits an unsigned int
     SkeletonVertexRead read = {.use = vertices_row_shaped, .line = (unsigned int)args->line};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = vertices_text_read,
-                     .context = &read);
+    skeleton_editor_vertices_each(args->key, &read);
 }
 
 // The block `block` of `length` bytes and `lines` lines, at the line `line` from 1, kept on the write with the key of
@@ -431,12 +431,12 @@ static void vertices_block_keyed(const SkeletonVertexRead *read, const char *blo
 static void vertices_keyed(const Reddo2dSkeleton *skeleton, void *context)
 {
     const SkeletonVertexRead *const read = (const SkeletonVertexRead *)context;
-    Reddo2dPose *const pose = vertices_posed(skeleton);
+    Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
     if (pose == NULL)
     {
         return;
     }
-    const unsigned int at = vertices_shown(skeleton, pose);
+    const unsigned int at = skeleton_editor_vertices_shown(skeleton, pose);
     Reddo2dEditVertices *const made = &s_vertex_drag.made;
     const int taken = (at != REDDO2D_NONE) && (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_PATH) &&
                       EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose,
@@ -471,7 +471,6 @@ int cli_skeleton_vertices_keyed(const CliSkeletonEditorCfg *args)
     }
     SkeletonVertexRead read = {.use = vertices_keyed, .at = args->at};
     s_vertex_write.made = 0;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = vertices_text_read,
-                     .context = &read);
-    return vertices_replaced(args->key, VIEW_DRAG_NONE);
+    skeleton_editor_vertices_each(args->key, &read);
+    return skeleton_editor_vertices_replaced(args->key, VIEW_DRAG_NONE);
 }

@@ -86,8 +86,10 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
     }
 }
 
-// the properties of a path under the tree, as Spine names them, in the order of CLI_SKELETON_SHAPE_*
-static const char *const s_property_words[GUI_SKELETONVIEW_PROPERTY_WORDS] = {"Closed", "Constant Speed"};
+// the properties of a path under the tree, as Spine names them: Edit Path, then the keys of CLI_SKELETON_SHAPE_*
+static const char *const s_property_words[GUI_SKELETONVIEW_PROPERTY_WORDS] = {"Edit Path", "Closed", "Constant Speed"};
+_Static_assert(GUI_SKELETONVIEW_PROPERTY_WORDS == (1u + CLI_SKELETON_SHAPE_KEYS),
+               "skeletonview_outlines.c: Edit Path comes before a word for each key of a path");
 
 // The mark of the vertex `vertex` of `places`, a square `half` pixels to each side of it, in the color `color`
 static void outlines_mark(const SkeletonviewCtx *args, const float *places, unsigned int vertex, int half, Color color)
@@ -180,7 +182,8 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = bar, .color = work->palette->surface);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){bar.x, bar.y, bar.width, 1},
                .color = work->palette->line);
-    const unsigned int on[GUI_SKELETONVIEW_PROPERTY_WORDS] = {args->shown->shape_closed, args->shown->shape_constant};
+    const unsigned int on[GUI_SKELETONVIEW_PROPERTY_WORDS] = {args->shown->path_editing, args->shown->shape_closed,
+                                                              args->shown->shape_constant};
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->properties[at],
@@ -196,8 +199,13 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
     {
         return WORK_PASSED;
     }
+    if (index == GUI_SKELETONVIEW_PROPERTIES)
+    {
+        EMBED_CALL(cli_skeleton_paths.turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
     return EMBED_CALL(cli_skeleton_vertices.keyed, CliSkeletonEditorCfg, .key = args->shown->key,
-                      .at = index - GUI_SKELETONVIEW_PROPERTIES)
+                      .at = index - GUI_SKELETONVIEW_PROPERTIES - 1u)
                ? WORK_EDITED
                : WORK_TAKEN;
 }

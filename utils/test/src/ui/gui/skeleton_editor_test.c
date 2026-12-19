@@ -2717,11 +2717,11 @@ static void vertices_checked(Raster *raster, Work *work, const WindowFrame *fram
     cli_check((pixel_at(raster, arm_pixel(box, 6.0f), arm_row(box, 3.0f)) == palette->signal) &&
                   (pixel_at(raster, arm_pixel(box, -6.0f), arm_row(box, 3.0f)) == 0xffff7f00u),
               "the selected vertices draw in the color of a selection, and the others in the orange of a path");
-    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
                   view_holds(key, "attachment root.line.line path closed true\n"),
               "Closed under the tree closes the path");
     cli_check(shown_read().shape_closed == 1u, "Closed is lit while the path closes");
-    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES + 2u) == (int)WORK_EDITED) &&
                   view_holds(key, "attachment root.line.line path closed true constantSpeed false\n") &&
                   view_holds(key, "vertices 4 3 6 3 8 3\nlengths 12 24\nend\n"),
               "Constant Speed under the tree turns the constant speed of the path off, and the path takes its lengths");
@@ -2732,6 +2732,75 @@ static void vertices_checked(Raster *raster, Work *work, const WindowFrame *fram
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + 4u) == (int)WORK_CURSOR) &&
                   (shown_read().shape_slot == 1u) && (shown_read().shape_type == REDDO2D_ATTACHMENT_PATH),
               "a press on the row of the path in the tree selects the path, and its properties show");
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
+// a press in the viewport at the place x, y of the pose, the press `clicks` of a row
+static unsigned int arm_clicked(Work *work, const WindowFrame *frame, Glyphs *glyphs, float x, float y,
+                                unsigned int clicks)
+{
+    const Rect box = arm_box(frame);
+    // the answer of a press is a small count
+    return (unsigned int)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                                    .index = GUI_SKELETONVIEW_VIEWPORT, .x = arm_pixel(box, x), .y = arm_row(box, y),
+                                    .clicks = clicks);
+}
+
+// Edit Path of Spine on the open rope. Edit Path under the tree turns it on with the Create tool. A press on the curve
+// puts a knot there and drags it, and one undo takes back both. A double press deletes a knot. A right press changes
+// the tool to Delete, and a path keeps two knots. A press in empty space begins a box of the vertices, and Escape
+// turns Edit Path off
+static void edit_path_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/rope_edit.skeleton", s_rope);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rope_edit.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/rope_edit.skeleton", s_rope, 1ULL);
+    (void)editor_stepped(key, "skel/rope_edit.skeleton");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
+    // the rows of the tree: root, body, square, line, and then the path
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + 4u);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN) &&
+                  (shown_read().path_editing == 1u) && (shown_read().path_tool == CLI_SKELETON_PATH_CREATE),
+              "Edit Path under the tree turns Edit Path on with the Create tool");
+    const char *const straight = "vertices -8 3 -6 3 -4 3\nvertices 4 3 6 3 8 3\nend\n";
+    cli_check((arm_clicked(work, frame, glyphs, 0.0f, 3.0f, 1u) == WORK_EDITED) &&
+                  view_holds(key, "vertices -8 3 -6 3 -5 3\nvertices -2.5 3 0 3 2.5 3\nvertices 5 3 6 3 8 3\n") &&
+                  (shown_read().vertex_picks[0] == 16ULL),
+              "with Create, a press on the curve puts a knot there and selects it");
+    cli_check((arm_moved(work, frame, glyphs, 0.0f, 5.0f) == WORK_EDITED) &&
+                  view_holds(key, "vertices -2.5 5 0 5 2.5 5\n"),
+              "the new knot follows the pointer with its handles");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, straight), "one undo takes back the new knot and its move");
+    (void)arm_clicked(work, frame, glyphs, 0.0f, 3.0f, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)arm_clicked(work, frame, glyphs, 0.0f, 3.0f, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    // the knots at the ends keep the handles that the split of their curve gave them
+    const char *const split = "vertices -8 3 -6 3 -5 3\nvertices 5 3 6 3 8 3\nend\n";
+    cli_check((arm_clicked(work, frame, glyphs, 0.0f, 3.0f, 2u) == WORK_EDITED) && view_holds(key, split),
+              "a double press on a knot deletes it with its handles");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const Rect box = arm_box(frame);
+    (void)EMBED_CALL(window_work.right_press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = GUI_SKELETONVIEW_VIEWPORT, .x = arm_pixel(box, 0.0f), .y = arm_row(box, 0.0f));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().path_tool == CLI_SKELETON_PATH_DELETE, "a right press in the viewport picks Delete");
+    cli_check((arm_clicked(work, frame, glyphs, 6.0f, 3.0f, 1u) == WORK_TAKEN) && view_holds(key, split),
+              "with Delete, a path keeps two knots");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)arm_clicked(work, frame, glyphs, 0.0f, -6.0f, 1u);
+    (void)arm_moved(work, frame, glyphs, 7.0f, 4.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().vertex_picks[0] == 24ULL, "a box in empty space selects the vertices of the path in it");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PATH_TOOLS) == (int)WORK_TAKEN) &&
+                  (shown_read().path_tool == CLI_SKELETON_PATH_CREATE),
+              "a press on Create at the top of the viewport picks it");
+    cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && (shown_read().path_editing == 0u) &&
+                  (shown_read().shape_slot == 1u),
+              "Escape turns Edit Path off and keeps the selection");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 
@@ -2874,6 +2943,7 @@ int program_main(int word_count, char **words)
     animate_checked(&raster, &work, &frame, &glyphs, palette, key);
     pose_checked(&raster, &work, &frame, &glyphs, palette);
     vertices_checked(&raster, &work, &frame, &glyphs, palette);
+    edit_path_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

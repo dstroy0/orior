@@ -266,7 +266,13 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .shape_type = editor->shape_type,
         .shape_closed = editor->shape_closed,
         .shape_constant = editor->shape_constant,
-        .vertex_picks = editor->vertex_picks};
+        .vertex_picks = editor->vertex_picks,
+        // Edit Path shows only in setup mode, with a path as the selection
+        .path_editing = (editor->path_editing && (editor->shape != 0u) &&
+                         (editor->shape_type == REDDO2D_ATTACHMENT_PATH) && (editor->mode == CLI_SKELETON_EDITOR_SETUP))
+                            ? 1u
+                            : 0u,
+        .path_tool = editor->path_tool};
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }

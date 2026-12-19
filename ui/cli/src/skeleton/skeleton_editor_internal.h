@@ -195,6 +195,8 @@ typedef struct
     unsigned int shape_closed;
     unsigned int shape_constant;
     unsigned long long vertex_picks[REDDO2D_EDIT_VERTEX_WORDS];
+    int path_editing;
+    unsigned int path_tool;
 } SkeletonEditor;
 
 // the page of a frame that names the frame of the pose bake, past every page of a sheet
@@ -237,6 +239,48 @@ typedef struct
 int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor_tree.c)
 void skeleton_editor_tree_read(void);
+// A read of the text of the view: the text, the use of its skeleton, and the place of a press or a move with its keys
+// and its grip. The line of a row of the tree from 1 follows, then a key or a count of presses, and whether a drag
+// begins. The line from 1 of the statement of the selected attachment that the read finds comes next. A vertex and an
+// answer of the use end the record
+typedef struct
+{
+    const char *text;
+    unsigned int length;
+    void (*use)(const Reddo2dSkeleton *skeleton, void *context);
+    float x;
+    float y;
+    unsigned int keep;
+    float grip;
+    unsigned int line;
+    unsigned int at;
+    int begins;
+    unsigned int found;
+    unsigned int vertex;
+    unsigned int answer;
+} SkeletonVertexRead;
+
+// The text of the view `key` read once for `read`, and its skeleton given to the use of the read
+void skeleton_editor_vertices_each(const char *key, SkeletonVertexRead *read);
+// The setup pose of `skeleton` in a temporary cell, NULL where the pool has no room. The caller gives it back
+Reddo2dPose *skeleton_editor_vertices_posed(const Reddo2dSkeleton *skeleton);
+// The attachment that the selected `slot` shows in `pose`, REDDO2D_NONE for none or for no selection
+unsigned int skeleton_editor_vertices_shown(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose);
+// The block of the attachment at the line `line` from 1, in the text of `read`, written with the vertices `made`. The
+// next replace of the view takes it
+void skeleton_editor_vertices_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton,
+                                  const Reddo2dEditVertices *made, unsigned int line);
+// The text of the view `key` replaced by the last block that a write put, as the step of undo `drag`. The cursor then
+// goes to the first line of the block. 1 where the text changed
+int skeleton_editor_vertices_replaced(const char *key, unsigned int drag);
+// A drag of the selected vertices begun at `x`, `y`, from the text of the view `key`. Its first move joins the last
+// write of the view in one step of undo
+void skeleton_editor_vertices_grabbed(const char *key, float x, float y);
+// A box of Edit Path ended at the release, with its corners in `box`. The vertices of the path in the box join the
+// selection, and with `adds` at 0 they become the whole selection. 1 where Edit Path takes the box
+// (skeleton_editor_paths.c)
+int skeleton_editor_paths_boxed(const float *box, int adds);
+
 // The selected path, `boundingbox` or clip ended, with its vertices (skeleton_editor_vertices.c)
 void skeleton_editor_shape_cleared(void);
 // The selection followed in `skeleton`: the attachment that its `slot` shows. A `slot` that shows no path,

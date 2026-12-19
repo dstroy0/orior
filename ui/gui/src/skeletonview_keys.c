@@ -10,6 +10,12 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     (void)args;
     CliSkeletonEditorShown shown;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
+    // in Edit Path, Space and Escape turn Edit Path off and keep the selection, as in Spine
+    if (shown.path_editing != 0u)
+    {
+        EMBED_CALL(cli_skeleton_paths.turned, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
     EMBED_CALL(cli_skeleton_bones.cleared, CliSkeletonEditorCfg, .key = NULL);
     // the statement of an animation selects no record
     const int animated =

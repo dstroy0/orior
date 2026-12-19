@@ -123,6 +123,7 @@ typedef struct
     Rect preview_parts[GUI_SKELETONVIEW_PREVIEW_PARTS];
     Rect properties_bar;
     Rect properties[GUI_SKELETONVIEW_PROPERTY_WORDS];
+    Rect path_tools[GUI_SKELETONVIEW_PATH_TOOL_WORDS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -416,6 +417,14 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args);
 void skeletonview_properties_draw(const SkeletonviewCtx *args);
 // A press on a property of the selected path turns it. WORK_PASSED for a press on another part
 unsigned int skeletonview_properties_press(const SkeletonviewCtx *args);
+// the tools of Edit Path laid at the top of the viewport while Edit Path is on (skeletonview_paths.c)
+void skeletonview_paths_laid(const SkeletonviewCtx *args);
+// the tools of Edit Path drawn while it is on, with the tool lit
+void skeletonview_paths_draw(const SkeletonviewCtx *args);
+// A press on a tool of Edit Path picks it. WORK_PASSED for a press on another part
+unsigned int skeletonview_paths_press(const SkeletonviewCtx *args);
+// A press in the viewport while Edit Path is on. It goes to the tool, and a press that finds nothing begins a box
+unsigned int skeletonview_paths_viewport_press(const SkeletonviewCtx *args);
 // the box of the bones drawn over the viewport, while a drag holds it (skeletonview_bones.c)
 void skeletonview_bones_box_draw(const SkeletonviewCtx *args);
 // The parts of the floating Preview laid out in `laid_out`, each empty where the Preview is not open. It starts at the

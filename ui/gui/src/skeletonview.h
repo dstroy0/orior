@@ -182,12 +182,16 @@
 #define GUI_SKELETONVIEW_PREFERENCES 66u
 #define GUI_SKELETONVIEW_PREFERENCE_ROWS 3u
 #define GUI_SKELETONVIEW_PREFERENCE_PARTS (3u + GUI_SKELETONVIEW_PREFERENCE_ROWS)
-// From GUI_SKELETONVIEW_PROPERTIES on, the properties of the selected path under the tree: Closed and Constant Speed
+// From GUI_SKELETONVIEW_PROPERTIES on, the properties of the selected path under the tree: Edit Path, Closed and
+// Constant Speed. From GUI_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: Create and Delete
 #define GUI_SKELETONVIEW_PROPERTIES 72u
-#define GUI_SKELETONVIEW_PROPERTY_WORDS 2u
+#define GUI_SKELETONVIEW_PROPERTY_WORDS 3u
+#define GUI_SKELETONVIEW_PATH_TOOLS 75u
+#define GUI_SKELETONVIEW_PATH_TOOL_WORDS 2u
 _Static_assert((GUI_SKELETONVIEW_PREFERENCES + GUI_SKELETONVIEW_PREFERENCE_PARTS <= GUI_SKELETONVIEW_PROPERTIES) &&
-                   (GUI_SKELETONVIEW_PROPERTIES + GUI_SKELETONVIEW_PROPERTY_WORDS <= GUI_SKELETONVIEW_ROWS),
-               "skeletonview.h: the properties of a path stand between the Preferences and the rows of the tree");
+                   (GUI_SKELETONVIEW_PROPERTIES + GUI_SKELETONVIEW_PROPERTY_WORDS <= GUI_SKELETONVIEW_PATH_TOOLS) &&
+                   (GUI_SKELETONVIEW_PATH_TOOLS + GUI_SKELETONVIEW_PATH_TOOL_WORDS <= GUI_SKELETONVIEW_ROWS),
+               "skeletonview.h: the properties and the tools of a path stand between the Preferences and the tree");
 _Static_assert((GUI_SKELETONVIEW_WORD + GUI_SKELETONVIEW_WORDS <= GUI_SKELETONVIEW_MODE) &&
                    (GUI_SKELETONVIEW_MODE + GUI_SKELETONVIEW_MODES <= GUI_SKELETONVIEW_KEYING) &&
                    (GUI_SKELETONVIEW_KEYING + GUI_SKELETONVIEW_TOOLS <= GUI_SKELETONVIEW_AUTO) &&

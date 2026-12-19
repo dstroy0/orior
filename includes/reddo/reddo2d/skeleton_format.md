@@ -400,8 +400,17 @@ In setup mode, a drag moves the selected vertices, and the block of the attachme
 knot by the same angle. With Alt, the handle moves alone, and with Shift, it keeps its angle. A weighted vertex moves
 the place of the vertex on each of its bones. The writes of one drag undo as one step.
 
-While a path is the selection, Closed and Constant Speed of Spine stand at the foot of the tree. Each is lit while it
-is on, and a press turns its key in the statement of the path.
+While a path is the selection, Edit Path, Closed and Constant Speed of Spine stand at the foot of the tree. Closed and
+Constant Speed are lit while they are on, and a press turns the key in the statement of the path. A path whose speed
+is not constant takes its `lengths` again, measured as Spine measures them.
+
+Edit Path goes on in setup mode, and Create and Delete then float at the top of the viewport. With Create, a press on
+a curve puts a new knot there, and the knot follows the pointer until the release. The curve keeps its shape. With
+Delete, a press on a vertex deletes its knot and both handles, and a double press does the same with Create. A path
+keeps two knots at least. A right press in the viewport changes the tool.
+
+In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
+selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.
 
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups

@@ -345,9 +345,9 @@ typedef struct
 // The selection of the bones, its box and whether a drag holds the box come next. The outlines of the frame on show
 // follow: their records, their count and their vertices, x and y of each (bake.h).
 //
-// The selected path, `boundingbox` or clip ends the record. Its `slot` comes first, REDDO2D_NONE for none, then the
-// type of its attachment. Then come whether a path closes, whether its speed is constant, and the bits of its selected
-// vertices
+// The selected path, `boundingbox` or clip follows. Its `slot` comes first, REDDO2D_NONE for none, then the type of
+// its attachment. Then come whether a path closes, whether its speed is constant, and the bits of its selected
+// vertices. Whether Edit Path of Spine is on and its tool of CLI_SKELETON_PATH_* end the record
 typedef struct
 {
     const char *key;
@@ -431,6 +431,8 @@ typedef struct
     unsigned int shape_closed;
     unsigned int shape_constant;
     const unsigned long long *vertex_picks;
+    unsigned int path_editing;
+    unsigned int path_tool;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -1032,6 +1034,46 @@ EMBED_TABLE_STORAGE CliSkeletonVerticesNs cli_skeleton_vertices EMBED_UNUSED = {
     .pressed = cli_skeleton_vertices_pressed,
     .shaped = cli_skeleton_vertices_shaped,
     .keyed = cli_skeleton_vertices_keyed,
+};
+
+// the tools of Edit Path of Spine: Create puts a knot on a curve, and Delete deletes a knot
+#define CLI_SKELETON_PATH_CREATE 0u
+#define CLI_SKELETON_PATH_DELETE 1u
+#define CLI_SKELETON_PATH_TOOLS 2u
+
+// The answers of a press in Edit Path. The press takes no vertex and no curve, it selects a vertex, or it changes the
+// text. A press that the tool refuses does nothing
+#define CLI_SKELETON_PATH_PASSED 0u
+#define CLI_SKELETON_PATH_PICKED 1u
+#define CLI_SKELETON_PATH_EDITED 2u
+#define CLI_SKELETON_PATH_REFUSED 3u
+
+// Edit Path of Spine turned on or off. It goes on only in setup mode, with a path as the selection, and with the
+// Create tool (skeleton_editor_paths.c)
+void cli_skeleton_paths_turned(const CliSkeletonEditorCfg *args);
+// the tool `at` of CLI_SKELETON_PATH_* picked
+void cli_skeleton_paths_picked(const CliSkeletonEditorCfg *args);
+// the tool of Edit Path changed from Create to Delete, or from Delete to Create, as the right press of Spine does
+void cli_skeleton_paths_switched(const CliSkeletonEditorCfg *args);
+// A press in Edit Path at `x`, `y` in the units of the pose, with `at` presses in a row. A press on a vertex selects
+// it, and with Ctrl in `adds` it goes into the selection or out of it. The Delete tool, or a double press, deletes the
+// knot of the vertex. The Create tool puts a knot on a curve inside `grip` of the press, and begins its drag. The
+// answer is a CLI_SKELETON_PATH_* value
+unsigned int cli_skeleton_paths_pressed(const CliSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const CliSkeletonEditorCfg *args);
+    void (*picked)(const CliSkeletonEditorCfg *args);
+    void (*switched)(const CliSkeletonEditorCfg *args);
+    unsigned int (*pressed)(const CliSkeletonEditorCfg *args);
+} CliSkeletonPathsNs;
+EMBED_TABLE_LAYOUT(CliSkeletonPathsNs, turned, picked, switched, pressed);
+EMBED_TABLE_STORAGE CliSkeletonPathsNs cli_skeleton_paths EMBED_UNUSED = {
+    .turned = cli_skeleton_paths_turned,
+    .picked = cli_skeleton_paths_picked,
+    .switched = cli_skeleton_paths_switched,
+    .pressed = cli_skeleton_paths_pressed,
 };
 
 // The floating Preview opened or closed. A close ends its pose bake, and the tracks keep their animations

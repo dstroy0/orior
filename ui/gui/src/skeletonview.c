@@ -93,6 +93,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_preview_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
 void skeletonview_read(const SkeletonviewCtx *args)
@@ -159,7 +160,8 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[22] = {{laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
+    } parts[23] = {{laid.path_tools, GUI_SKELETONVIEW_PATH_TOOL_WORDS, GUI_SKELETONVIEW_PATH_TOOLS},
+                   {laid.words, GUI_SKELETONVIEW_WORDS, GUI_SKELETONVIEW_WORD},
                    {&laid.posing, 1u, GUI_SKELETONVIEW_POSING},
                    {laid.modes, GUI_SKELETONVIEW_MODES, GUI_SKELETONVIEW_MODE},
                    {laid.keying, GUI_SKELETONVIEW_TOOLS, GUI_SKELETONVIEW_KEYING},
@@ -303,6 +305,11 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return property;
     }
+    const unsigned int path_tool = EMBED_CALL(skeletonview_paths_press, SkeletonviewCtx, .work = args);
+    if (path_tool != WORK_PASSED)
+    {
+        return path_tool;
+    }
     const unsigned int sheet =
         (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
             ? EMBED_CALL(skeletonview_graph_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
@@ -322,6 +329,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         EMBED_CALL(cli_skeleton_vertices.shaped, CliSkeletonEditorCfg, .key = shown.key, .line = shown.tree[row].line);
         EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = shown.tree[row].line);
         return WORK_CURSOR;
+    }
+    // Edit Path takes each press in the viewport, a double press too
+    if ((args->index == GUI_SKELETONVIEW_VIEWPORT) && (shown.path_editing != 0u))
+    {
+        return EMBED_CALL(skeletonview_paths_viewport_press, SkeletonviewCtx, .work = args, .shown = &shown,
+                          .laid = &laid);
     }
     // a double press anywhere in the viewport ends the selection of a bone
     if ((args->index == GUI_SKELETONVIEW_VIEWPORT) && (args->clicks >= 2u))
@@ -400,7 +413,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
 }
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
-// Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off.
+// Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. In
+// Edit Path, it changes the tool.
 // Elsewhere the view passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
@@ -418,6 +432,12 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
     if (previewed != WORK_PASSED)
     {
         return previewed;
+    }
+    // in Edit Path, a right press in the viewport changes the tool, as in Spine
+    if ((args->index == GUI_SKELETONVIEW_VIEWPORT) && (shown.path_editing != 0u))
+    {
+        EMBED_CALL(cli_skeleton_paths.switched, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
     }
     return (shown.tab == CLI_SKELETON_EDITOR_GRAPH)
                ? EMBED_CALL(skeletonview_graph_right_press, SkeletonviewCtx, .work = args, .laid = &laid)
