@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.ExpFamily
+import Arith.TrigBound
 
 /-!
 # arith, the tests of the hypotheses
@@ -11,8 +11,8 @@ import Arith.ExpFamily
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
 `Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
-`Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean`, `PowBound.lean` and `ExpFamily.lean` holds under
-its hypotheses.
+`Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean`, `PowBound.lean`, `ExpFamily.lean` and
+`TrigBound.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -925,5 +925,19 @@ theorem expm1_real_witness :
     positivity
   · rw [sub_self, abs_zero, add_zero]
     positivity
+
+/-! ## The sine and the cosine -/
+
+/-- `t = 0` meets the hypothesis of `trig_taylor`. The bits of 0 as `x`, `s` and `c`, with `X = T = C = 0`, meet
+those of `horner_wide`. -/
+theorem trig_witness :
+    |(0 : ℝ)| ≤ 1 ∧ binary64.finite zero = true ∧ |(0 : ℝ)| ≤ 13 / 20 ∧
+      |(binary64.value zero : ℝ) - 0| ≤ 1 / 2 ^ 53 ∧ |(0 : ℝ)| ≤ 2 ∧ |(binary64.value zero : ℝ) - 0| ≤ 20 / 2 ^ 53 ∧
+      |(0 : ℝ)| ≤ 1 / 2 := by
+  obtain ⟨zf, zv, -⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv]
+  refine ⟨by norm_num, zf, ?_⟩
+  norm_num
 
 end Arith.Hypotheses
