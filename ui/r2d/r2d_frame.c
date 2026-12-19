@@ -157,6 +157,38 @@ static void r2d_key_passed(R2d *r2d, const char *name)
     }
 }
 
+void r2d_pointer_sent(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    Pointer *const pointer = &r2d->pointer;
+    const int scale = r2d->frame.scale;
+    const Rect part = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = pointer, .scale = scale);
+    const int shown = pointer->shown && (part.width > 0) && (part.height > 0);
+    if (!shown)
+    {
+        if (r2d->pointer_shown_sent)
+        {
+            EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = 0u, .system_read = r2d->system, .shown = 0);
+            r2d->pointer_shown_sent = 0;
+        }
+        return;
+    }
+    // The picture bakes the sheet where the scale or a pointer color changed. Then the count of bakes tells a new
+    // picture from the one on the surface
+    const Color *const picture = EMBED_CALL(pointer_raster.picture, PointerRasterCfg, .pointer = pointer,
+                                            .palette = r2d->palette, .scale = scale);
+    const int pictured = (r2d->pointer_shape_sent == pointer->shape) &&
+                         (r2d->pointer_bakes_sent == pointer->sheet.bakes) && (r2d->pointer_scale_sent == scale);
+    // a picture's sides are a few dozen pixels, not negative
+    EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = 0u, .system_read = r2d->system,
+               .picture = pictured ? NULL : picture, .width = (unsigned int)part.width,
+               .height = (unsigned int)part.height, .x = part.x, .y = part.y, .shown = 1);
+    r2d->pointer_shape_sent = pointer->shape;
+    r2d->pointer_bakes_sent = pointer->sheet.bakes;
+    r2d->pointer_scale_sent = scale;
+    r2d->pointer_shown_sent = 1;
+}
+
 // An input of the window: to the chrome, then to the skeleton view where the chrome does not take it. Then the frame
 // drawn again. A move goes to the chrome and to the view that holds the pointer. A press or a key takes the tip away
 static void r2d_input(const EachInputCfg *args)
@@ -165,6 +197,13 @@ static void r2d_input(const EachInputCfg *args)
     R2d *const r2d = (R2d *)args->context;
     const Input *const input = args->input;
     r2d->owed = 1;
+    // the pointer follows each move, press, release and wheel, and goes off the window as the pointer leaves
+    if ((input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) || (input->type == INPUT_UP) ||
+        (input->type == INPUT_WHEEL) || (input->type == INPUT_LEFT))
+    {
+        (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = (input->type == INPUT_LEFT) ? NULL : input);
+        EMBED_CALL(r2d_pointer_sent, R2dCfg, .r2d = r2d);
+    }
     // a press or a key takes the tip away, as in tab (ui/gui/src/window_input.c)
     if ((input->type == INPUT_DOWN) || (input->type == INPUT_KEY))
     {
@@ -242,6 +281,8 @@ static void r2d_sized(const EachWidthHeightScaleCfg *args)
     R2d *const r2d = (R2d *)args->context;
     (void)EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = r2d, .width = args->width, .height = args->height,
                      .scale = args->scale);
+    // a new scale bakes the pointer again at that scale
+    EMBED_CALL(r2d_pointer_sent, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
 }
 

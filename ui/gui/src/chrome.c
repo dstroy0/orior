@@ -5,6 +5,7 @@
 #include "chrome.h"
 #include "../../../includes/window/block.h"
 #include "../../../includes/window/controls.h"
+#include "../../../includes/window/pointer.h"
 #include "../../../includes/window/window_calls.h"
 #include "window_ground.h"
 
@@ -671,6 +672,26 @@ unsigned int gui_chrome_hit_of(const GuiChromeCfg *args)
     return EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = hits->caption, .x = args->x, .y = args->y)
                ? HIT_CAPTION
                : HIT_CLIENT;
+}
+
+unsigned int gui_chrome_pointer_shape(const GuiChromeCfg *args)
+{
+    static const unsigned char s_shapes[HIT_CLOSE + 1u] = {
+        [HIT_CLIENT] = POINTER_SHAPES,
+        [HIT_CAPTION] = POINTER_SHAPES,
+        [HIT_LEFT] = POINTER_RESIZE_EW,
+        [HIT_RIGHT] = POINTER_RESIZE_EW,
+        [HIT_TOP] = POINTER_RESIZE_NS,
+        [HIT_BOTTOM] = POINTER_RESIZE_NS,
+        [HIT_TOP_LEFT] = POINTER_RESIZE_NWSE,
+        [HIT_BOTTOM_RIGHT] = POINTER_RESIZE_NWSE,
+        [HIT_TOP_RIGHT] = POINTER_RESIZE_NESW,
+        [HIT_BOTTOM_LEFT] = POINTER_RESIZE_NESW,
+        [HIT_MINIMIZE] = POINTER_HAND,
+        [HIT_MAXIMIZE] = POINTER_HAND,
+        [HIT_CLOSE] = POINTER_HAND,
+    };
+    return (args->hit <= HIT_CLOSE) ? s_shapes[args->hit] : POINTER_SHAPES;
 }
 
 int gui_chrome_top_band(const GuiChromeCfg *args)

@@ -133,6 +133,9 @@ void gui_chrome_wordmark(const GuiChromeCfg *args);
 void gui_chrome_hits(const GuiChromeCfg *args);
 // where the pixel `x`, `y` is on `hits_read`, one of the places HIT_*, on any thread
 unsigned int gui_chrome_hit_of(const GuiChromeCfg *args);
+// The shape of the pointer for the place `hit`. It is a resize arrow on a side or a corner, and the hand on a control.
+// POINTER_SHAPES is for the client and the caption, where the program gives the shape
+unsigned int gui_chrome_pointer_shape(const GuiChromeCfg *args);
 // A press at `x`, `y` in the top band while the claim keeps the bar away. The bar shows at once with no rest and no
 // slide. 1 where it showed
 int gui_chrome_top_band(const GuiChromeCfg *args);
@@ -204,6 +207,7 @@ typedef struct
     void (*wordmark)(const GuiChromeCfg *args);
     void (*hits)(const GuiChromeCfg *args);
     unsigned int (*hit_of)(const GuiChromeCfg *args);
+    unsigned int (*pointer_shape)(const GuiChromeCfg *args);
     int (*top_band)(const GuiChromeCfg *args);
     unsigned int (*press)(const GuiChromeCfg *args);
     void (*tool_press)(const GuiChromeCfg *args);
@@ -212,7 +216,8 @@ typedef struct
     void (*release)(const GuiChromeCfg *args);
 } GuiChromeNs;
 EMBED_TABLE_LAYOUT(GuiChromeNs, begin, end, taken, resized, layout, claim, over, motion, shown, tick, deadlines, ground,
-                   panes, parts, wordmark, hits, hit_of, top_band, press, tool_press, move, leave, release);
+                   panes, parts, wordmark, hits, hit_of, pointer_shape, top_band, press, tool_press, move, leave,
+                   release);
 EMBED_TABLE_STORAGE GuiChromeNs gui_chrome EMBED_UNUSED = {
     .begin = gui_chrome_begin,
     .end = gui_chrome_end,
@@ -231,6 +236,7 @@ EMBED_TABLE_STORAGE GuiChromeNs gui_chrome EMBED_UNUSED = {
     .wordmark = gui_chrome_wordmark,
     .hits = gui_chrome_hits,
     .hit_of = gui_chrome_hit_of,
+    .pointer_shape = gui_chrome_pointer_shape,
     .top_band = gui_chrome_top_band,
     .press = gui_chrome_press,
     .tool_press = gui_chrome_tool_press,

@@ -130,6 +130,10 @@ int r2d_chrome_begun(const R2dCfg *args)
     r2d->frame.single_view = 1;
     r2d->frame.top_menu_tools_count = 0u;
     EMBED_CALL(window_tip.init, TipCfg, .tip = &r2d->tip);
+    EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &r2d->pointer);
+    // no shape is POINTER_SHAPES. Thus the first send carries the picture
+    r2d->pointer_shape_sent = POINTER_SHAPES;
+    r2d->pointer_shown_sent = 0;
     g_window_woken = r2d_ground_painted;
     menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled});
     return 1;
@@ -190,6 +194,28 @@ unsigned int r2d_chrome_hit(const R2dCfg *args)
     EMBED_CALL(gui_chrome.hits, GuiChromeCfg, .chrome_read = &r2d->chrome, .frame_read = &r2d->frame, .hits = &hits,
                .time_ms = clock_milliseconds());
     return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
+}
+
+int r2d_chrome_pointed(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const Input *const input = args->input;
+    if (input == NULL)
+    {
+        return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = r2d->pointer.x,
+                          .y = r2d->pointer.y, .shape = r2d->pointer.shape, .shown = 0);
+    }
+    unsigned int shape = EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg, .hit = r2d_chrome_hit(args));
+    unsigned int at = 0u;
+    if (shape == POINTER_SHAPES)
+    {
+        shape = EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
+                           .frame = &r2d->frame, .x = input->x, .y = input->y, .at_pointer = &at)
+                    ? POINTER_HAND
+                    : POINTER_ARROW;
+    }
+    return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = input->x,
+                      .y = input->y, .shape = shape, .shown = 1);
 }
 
 // The tool `at` of the strip used: a mode set, a view put at the foot, or the play started or stopped. Preview and

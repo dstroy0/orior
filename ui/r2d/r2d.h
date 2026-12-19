@@ -31,6 +31,7 @@
 #include "../../includes/window/icons.h"
 #include "../../includes/window/input_event.h"
 #include "../../includes/window/palette.h"
+#include "../../includes/window/pointer.h"
 #include "../../includes/window/system.h"
 #include "../../includes/window/tip.h"
 #include "../../includes/window/work.h"
@@ -74,9 +75,12 @@
 //
 // Then the window: the largest monitor, the system window and its title, its rasters and the raster that it draws
 // into, and its frame. Then the glyphs, the icons and the colors. Then the chrome, the tip of the tool that the pointer
-// rests on, and whether the window owes a frame. Then the host
-// of the skeleton view and what holds it, and what the editor showed at the last frame. Then the count of presses in a
-// row, with the time and place of the last press. Then the serial of the text last baked, and the count of the bakes.
+// rests on, and whether the window owes a frame.
+//
+// Then the pointer that r2d draws, and the shape, the count of bakes and the place last sent to its surface
+// (pointer.h). Then the host of the skeleton view and what holds it, and what the editor showed at the last frame. Then
+// the count of presses in a row, with the time and place of the last press. Then the serial of the text last baked, and
+// the count of the bakes.
 //
 // Last, the threads. The client of the link, and the cell of the messages of tab with the line over it. The sequence of
 // the last edit sent.
@@ -108,6 +112,11 @@ typedef struct
     GuiChrome chrome;
     Tip tip;
     int owed;
+    Pointer pointer;
+    unsigned int pointer_shape_sent;
+    unsigned int pointer_bakes_sent;
+    int pointer_scale_sent;
+    int pointer_shown_sent;
     Work work;
     unsigned int held;
     CliSkeletonEditorShown shown;
@@ -197,6 +206,13 @@ void r2d_chrome_ground(const R2dCfg *args);
 void r2d_chrome_parts(const R2dCfg *args);
 // where the place of `input` is on the window, one of HIT_* (r2d_chrome.c)
 unsigned int r2d_chrome_hit(const R2dCfg *args);
+// The pointer of r2d put at the place of `input`, or off the window where `input` is NULL. Its shape is that of the
+// chrome on a side or a control, the hand on a tool of the strip, and else the arrow. 1 where the pointer changed
+// (r2d_chrome.c)
+int r2d_chrome_pointed(const R2dCfg *args);
+// The pointer sent to its own surface, as tab sends it (ui/gui/src/thread.c). A new shape or bake sends the picture,
+// and a move sends the place alone. On the window thread alone (r2d_frame.c)
+void r2d_pointer_sent(const R2dCfg *args);
 // The link joined: the cell of the messages taken, the part of r2d joined to tab, and its text channel listened on.
 // Then the watch of the replaces begun, the reader started, and the opened mark sent. 1, or 0 with the reason said
 // (r2d_link.c)

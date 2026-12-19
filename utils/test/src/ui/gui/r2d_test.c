@@ -222,6 +222,38 @@ static void r2d_hits_checked(R2d *r2d)
     cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "off the controls, the claim takes the corner back");
 }
 
+// 1 where the pointer of r2d is on the window in `shape` at x, y, after a move there
+static int r2d_pointer_at(R2d *r2d, int x, int y, unsigned int shape)
+{
+    (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(x, y));
+    return r2d->pointer.shown && (r2d->pointer.shape == shape) && (r2d->pointer.x == x) && (r2d->pointer.y == y);
+}
+
+// The pointer that r2d draws, as the pointer of tab is. It is the arrow over the view, and the arrow both ways on a
+// side. It is the hand on a control and on a tool of the strip. It goes off the window as the pointer leaves
+static void r2d_pointer_checked(R2d *r2d)
+{
+    cli_check(r2d_pointer_at(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y, POINTER_ARROW),
+              "over the view the pointer is the arrow");
+    cli_check(r2d_pointer_at(r2d, 0, R2D_TEST_MIDDLE_Y, POINTER_RESIZE_EW),
+              "on the left side the pointer is the arrow both ways");
+    cli_check(r2d_pointer_at(r2d, R2D_TEST_MIDDLE_X, 0, POINTER_RESIZE_NS),
+              "on the top side the pointer is the arrow up and down");
+    r2d_rested(r2d, (int)R2D_TEST_WIDTH - 10, 8);
+    const Input close =
+        r2d_middle(EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = CONTROL_CLOSE));
+    cli_check(r2d_pointer_at(r2d, close.x, close.y, POINTER_HAND), "on Close the pointer is the hand");
+    r2d_rested(r2d, 10, R2D_TEST_MIDDLE_Y);
+    const Rect tool = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &r2d->chrome.side_menu,
+                                 .at = R2D_TOOL_PLAY, .frame = &r2d->frame);
+    const Input play = r2d_middle(tool);
+    cli_check((tool.width > 0) && r2d_pointer_at(r2d, play.x, play.y, POINTER_HAND),
+              "on a tool of the strip the pointer is the hand");
+    (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = NULL);
+    cli_check(!r2d->pointer.shown, "the pointer goes off the window as it leaves");
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
+}
+
 // 1 where the tip shows the label `label` over the rectangle `anchor`, after a rest on that rectangle
 static int r2d_tip_shows(R2d *r2d, const char *label, Rect anchor)
 {
@@ -372,6 +404,7 @@ int program_main(int word_count, char **words)
     r2d_waited(r2d, AUTOHIDE_ANIMATION_MS + 1ULL);
     cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "with the claim at rest, no part shows");
     r2d_hits_checked(r2d);
+    r2d_pointer_checked(r2d);
     r2d_tips_checked(r2d);
     r2d_strip_checked(r2d);
     r2d_status_checked(r2d);

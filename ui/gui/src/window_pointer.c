@@ -751,28 +751,6 @@ void window_hit_read(const GuiWindowCtx *args)
     }
 }
 
-// The pointer's shape for what the system's hit map gives a pixel `at`. It is a resize arrow on the border and on its
-// corners, and the hand on a control. POINTER_SHAPES is for the client and the caption, which the window shapes
-EMBED_INLINE unsigned int window_pointer_border_shape(const GuiWindowCtx *args)
-{
-    static const unsigned char s_shapes[HIT_CLOSE + 1u] = {
-        [HIT_CLIENT] = POINTER_SHAPES,
-        [HIT_CAPTION] = POINTER_SHAPES,
-        [HIT_LEFT] = POINTER_RESIZE_EW,
-        [HIT_RIGHT] = POINTER_RESIZE_EW,
-        [HIT_TOP] = POINTER_RESIZE_NS,
-        [HIT_BOTTOM] = POINTER_RESIZE_NS,
-        [HIT_TOP_LEFT] = POINTER_RESIZE_NWSE,
-        [HIT_BOTTOM_RIGHT] = POINTER_RESIZE_NWSE,
-        [HIT_TOP_RIGHT] = POINTER_RESIZE_NESW,
-        [HIT_BOTTOM_LEFT] = POINTER_RESIZE_NESW,
-        [HIT_MINIMIZE] = POINTER_HAND,
-        [HIT_MAXIMIZE] = POINTER_HAND,
-        [HIT_CLOSE] = POINTER_HAND,
-    };
-    return (args->at <= HIT_CLOSE) ? s_shapes[args->at] : POINTER_SHAPES;
-}
-
 // The compass of the autoscroll for the pointer at x, y. It is at rest inside the rest pixels each way. Else it is the
 // compass with the arrow lit the way the pointer lies from the press point.
 //
@@ -848,8 +826,8 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
     }
     const Input at = {.type = INPUT_MOVED, .x = args->x, .y = args->y};
     const unsigned int border =
-        EMBED_CALL(window_pointer_border_shape, GuiWindowCtx,
-                   .at = EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = window, .input = &at));
+        EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg,
+                   .hit = EMBED_CALL(cli_window_input.hit, GuiWindowInputCfg, .window_read = window, .input = &at));
     if (border != POINTER_SHAPES)
     {
         return border;
@@ -945,7 +923,7 @@ static int window_pointer_surface_called(const GuiWindowPointerCfg *args)
     {
         return 0;
     }
-    const unsigned int border = EMBED_CALL(window_pointer_border_shape, GuiWindowCtx, .at = args->hit);
+    const unsigned int border = EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg, .hit = args->hit);
     return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = pointer, .x = input->x, .y = input->y,
                       .shape = (border != POINTER_SHAPES) ? border : POINTER_ARROW, .shown = 1);
 }

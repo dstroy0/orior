@@ -205,6 +205,8 @@ static void r2d_given(R2d *r2d)
         {
             EMBED_CALL(window_work.close, WorkCfg, .work = &r2d->work, .frame = &r2d->frame);
         }
+        // the surface of the pointer closes before the window that it is over
+        EMBED_CALL(window_system_pointer.close, SystemPointerCfg, .shown = 0);
         EMBED_CALL(system_table.free, SystemCfg, .system = r2d->system);
     }
     if (r2d->view_place >= 0)
