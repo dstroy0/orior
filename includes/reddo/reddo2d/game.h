@@ -46,9 +46,10 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_PUSHBOX 12u
 // a truth: the root motion of the frames of the sprite moves the instance across, as it moves in Spine
 #define REDDO2D_OBJECT_ROOT_MOTION 13u
-// A truth: the live limbs of the sprite are an active ragdoll. Then come the strength of its springs and the damping of
-// its speed, each a share of 1 in each step. The physics constraint of Spine has these names. Last comes the share of
-// the strength that each joint keeps from the joint above it
+// A truth: the live limbs of the sprite are an active ragdoll. Then comes the strength of its drives, the share of the
+// gap that a drive closes in one step. Then comes their damping, a share of the critical damping. The physics
+// constraint of Spine has these names. Last comes the share of the strength that each joint keeps from the joint above
+// it
 #define REDDO2D_OBJECT_RAGDOLL 14u
 #define REDDO2D_OBJECT_STRENGTH 15u
 #define REDDO2D_OBJECT_DAMPING 16u
@@ -58,9 +59,16 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_DENSITY 18u
 // the most density of an object, which keeps the mass of a bone of 1024 pixels inside 16.16
 #define REDDO2D_DENSITY_MOST 16
+// The contacts of a ragdoll with the tiles and the floor. The static friction and the dynamic friction are each a
+// share of the depth of a contact. The restitution is the share of a speed into a contact that comes back. Last comes
+// the slack, the radians that a joint bends past the range of the frames of its skeleton
+#define REDDO2D_OBJECT_STATIC_FRICTION 19u
+#define REDDO2D_OBJECT_DYNAMIC_FRICTION 20u
+#define REDDO2D_OBJECT_RESTITUTION 21u
+#define REDDO2D_OBJECT_SLACK 22u
 // the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
-#define REDDO2D_OBJECT_IMAGE_BLEND 19u
-#define REDDO2D_OBJECT_VALUES 20u
+#define REDDO2D_OBJECT_IMAGE_BLEND 23u
+#define REDDO2D_OBJECT_VALUES 24u
 
 // The variables that the world keeps, then the count of the instances of an object. The alarms go from
 // REDDO2D_VARIABLE_ALARM, and the variables of an object from REDDO2D_VARIABLE_OWN, each by its place

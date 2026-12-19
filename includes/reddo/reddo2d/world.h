@@ -99,8 +99,9 @@ _Static_assert(REDDO2D_EVENTS <= 65535u, "the place of a rule must fit a run");
 // angle and its spin, and its inverse mass and inverse inertia, as includes/reddo/physics gives them. Last is the place
 // of its ragdoll, REDDO2D_NONE for none.
 //
-// The ragdolls follow, a bit for each ragdoll in use, and a bit for each ragdoll with a strength of 0. Then come the
-// live limbs that each one has its points from, and the inertia of its pose at the last step. A ragdoll whose sprite
+// The ragdolls follow, a bit for each ragdoll in use, and a bit for each ragdoll with a strength of 0. Then come a bit
+// for each ragdoll that faces back across at the last step, and a bit for each that is upside down. Then come the live
+// limbs that each one has its points from, and the inertia of its pose at the last step. A ragdoll whose sprite
 // has other live limbs starts again at the pose of its sprite. Each ragdoll then keeps the place of each reach that an
 // action sets for the next step, with a bit for each. Then come the place of each planted foot and a bit for each.
 //
@@ -154,6 +155,8 @@ typedef struct
     PhysicsRagdoll ragdolls[REDDO2D_RAGDOLLS];
     embed_u32 ragdolls_used;
     embed_u32 ragdolls_limp;
+    embed_u32 ragdolls_across;
+    embed_u32 ragdolls_down;
     const Reddo2dLive *ragdoll_live[REDDO2D_RAGDOLLS];
     embed_i64 ragdoll_inertia[REDDO2D_RAGDOLLS];
     embed_i32 reach_place[REDDO2D_RAGDOLLS][REDDO2D_LIVE_REACHES][2];

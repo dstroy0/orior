@@ -10,7 +10,7 @@
 // join, each pulled toward the place that its pose gives.
 //
 // Each call works on the records that the caller gives, and takes no memory (physics_clock.c, physics_spring.c,
-// physics_motion.c, physics_sweep.c, physics_tiles.c, physics_ragdoll.c)
+// physics_motion.c, physics_sweep.c, physics_tiles.c, physics_ragdoll.c, physics_ragdoll_limit.c)
 #ifndef PHYSICS_H
 #define PHYSICS_H
 #include "embed_dispatch_layout.h"
@@ -135,15 +135,15 @@ typedef struct
     float velocity;
 } PhysicsSpring;
 
-// The most points of one ragdoll, the parent of a point with no link, and the passes of the links in one step
+// The most points of one ragdoll, the parent of a point with no link, and the substeps of one step. Each substep
+// moves the points and solves each constraint once
 #define PHYSICS_POINTS 32u
 #define PHYSICS_NO_PARENT 255u
-#define PHYSICS_PASSES 4u
-// The lanes of one vector of the ragdoll step, and so the most joints of one batch
+#define PHYSICS_SUBSTEPS 4u
+// The lanes of one vector of the ragdoll step, and the most joints of one batch
 #define PHYSICS_LANES 8u
-// The least strength of the spring of a joint with a bone above it, in 16.16. A limp ragdoll keeps a loose shape by it,
-// and a wall does not press its points into one line. A joint on a root has no least strength. Thus a limp body turns
-// free
+// The least stiffness of the drive of a joint with a base, in 16.16. A limp ragdoll keeps a loose shape by it, and a
+// wall does not press its points into one line
 #define PHYSICS_TONE (PHYSICS_ONE / 8)
 
 // The most mass of one bone of a ragdoll, in 16.16. The sums of the mass of a ragdoll stay inside 64 bits by it
@@ -159,9 +159,17 @@ typedef struct
 // `mass` is the mass of the bone from the parent to the point, as a rod, from 0 to PHYSICS_BONE_MASS_MOST. The mass of
 // a root is a lump at the root. Each end of a bone takes half of its mass.
 //
-// Last are the batches of the joints that physics_ragdoll_batched gives. `order` holds the point of each joint, in the
+// Next are the batches of the joints that physics_ragdoll_batched gives. `order` holds the point of each joint, in the
 // order of the batches. Each batch ends at its `batch_end` in `order`, and `batches` counts them. `parent_share` holds
-// the share of the move of a link that the parent of each point takes, by the masses of the two ends
+// the share of the move of a link that the parent of each point takes, by the masses of the two ends.
+//
+// `base` is the point at the start of the reference bone of each joint, which ends at the parent of the joint. It is
+// the parent of the parent. A joint on a root takes the first upright child of the root, other than itself. A joint
+// with no such point has PHYSICS_NO_PARENT, and its drive aims the bone of its pose in the space of the world.
+//
+// Last are the limits of the joints. `low` and `high` are the least and the most angle of the bone of a point from
+// its reference bone, in radians in 16.16. A positive angle turns from x toward y. The angles go from low up to high,
+// less than a whole turn. `limited` holds a bit for each joint with a limit, and a joint with no base has none
 typedef struct
 {
     embed_i32 x[PHYSICS_POINTS];
@@ -181,6 +189,10 @@ typedef struct
     unsigned char batch_end[PHYSICS_POINTS];
     unsigned int batches;
     embed_i32 parent_share[PHYSICS_POINTS];
+    unsigned char base[PHYSICS_POINTS];
+    embed_i32 low[PHYSICS_POINTS];
+    embed_i32 high[PHYSICS_POINTS];
+    embed_u32 limited;
 } PhysicsRagdoll;
 
 // The most reaches of one ragdoll in one step
@@ -273,29 +285,48 @@ void physics_body_boxed(const PhysicsCfg *args);
 // solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops
 unsigned int physics_tiles_moved(const PhysicsCfg *args);
 
-// One step of `ragdoll`, as an active ragdoll moves. Each point keeps the speed of its target, and the damping
-// `damping_kept` keeps that share of the rest of its speed. A spring pulls a root toward its target by the share
-// `stiffness` of the way.
+// One step of `ragdoll`, as an active ragdoll moves, in PHYSICS_SUBSTEPS substeps. The speed of a point is its move
+// from its place one step before. Each substep moves each point by its speed and by the gravity `pull_x`, `pull_y`.
+// Then it solves the drives, the limits, the links and the contacts once, as extended position based dynamics solves
+// them. The move of each point in the substep is then its speed.
 //
-// The strength of the joint of a point holds a share against the stiffness. The damping takes
-// off that share of the speed that `damping_kept` does not keep. The gravity `pull` pulls the point down by the rest.
-// Thus the springs hold the body up, and a ragdoll with no stiffness flies with no damping and takes the whole gravity.
+// A drive pulls a point toward a place with a stiffness and a damping, each in 16.16. The stiffness s is the share of
+// the gap that the spring alone closes in one step. `damping_ratio` is the share of the critical damping. In one
+// substep of n the spring closes c = 1 - (1 - s) to the power 1 / n. Its spring is then a = c / (1 - c), with the
+// frequency t = root(a), and its damper b = 2 * z * t for a ratio z.
 //
-// The spring of each joint turns the bone of the pose by the turn of the bone above it. Then it pulls the point toward
-// the end of that bone. The point and its parent share the pull by `parent_share`, and the lighter end moves more. A
-// root does not move, and its point takes all of the pull. A joint on a root has the strength `stiffness`, and so does
-// an upright point. Each other joint has the share `falloff` of the strength of the joint above it, and at least
-// PHYSICS_TONE.
+// The drive takes a / (1 + a + b) of the gap and b / (1 + a + b) of the change of the gap in the substep. This is the
+// drive with the compliance 1 / a of extended position based dynamics. Thus a drive is the same for each mass and each
+// count of substeps. A stiffness of PHYSICS_ONE is rigid, and a ratio of PHYSICS_ONE comes to its place with no
+// overshoot. The damping acts on the speed of the point from the speed of its place. Thus a drive follows a place that
+// moves with no lag.
 //
-// Then PHYSICS_PASSES passes over the links put each link back to its length, and the ends share the move by
-// `parent_share`. A root is heavy by the stiffness: it moves by the part of its share that the stiffness does not hold.
+// The drive of a root pulls it toward its target with the stiffness `stiffness`. The drive of each joint turns the
+// bone of the pose by the turn of its reference bone. Then it pulls the point toward the end of that bone. The point
+// and its parent share the pull by `parent_share`, and the lighter end moves more. A root does not move in a joint, and
+// its point takes all of the pull.
 //
-// Last, each point moves from its place before the step against `tiles`, NULL for none. It stops above `floor`, a
-// place down, 0 for none. A point that stops on a floor loses half of its speed across. The shares are in 16.16, from 0
-// to PHYSICS_ONE.
+// A joint on a root has the stiffness `stiffness`, and so does an upright point. Each other joint has the share
+// `falloff` of the stiffness of the joint above it. A joint with a base has at least PHYSICS_TONE.
+//
+// A stiffness holds a share of the gravity of its point, its stiffness over `stiffness`. Thus the drives hold the body
+// up, and a ragdoll with no stiffness takes the whole gravity.
+//
+// A limit turns the bone of its point about the parent to the nearer of its angles, where the bone is outside them.
+// The point takes the whole turn. `mirrored` 1 gives each limit as a mirror gives it, from -high up to -low. Each link
+// then goes back to its length, and the ends share the move by `parent_share`. A root is heavy by the stiffness: it
+// moves by the part of its share that the stiffness does not hold.
+//
+// Last, each point moves from its place before the substep against `tiles`, NULL for none. It stops above `floor`, a
+// place down, 0 for none. A stop is a contact, and its depth is the part of the move that the stop takes off.
+//
+// Static friction cancels a move along the contact of at most `static_friction` times the depth. Dynamic friction
+// takes off at most `dynamic_friction` times the depth from the speed along it. A speed into the contact above twice
+// the gravity of a substep comes back as `restitution` times that speed. The shares are in 16.16, from 0 to
+// PHYSICS_ONE.
 //
 // A point must stay inside 16384 pixels of its parent, or the square of a link wraps. A bone of a pose must stay
-// inside 512 pixels. The turn of a joint holds the bone above it inside 512 pixels.
+// inside 512 pixels. The turn of a joint holds its reference bone inside 512 pixels.
 //
 // The joints and the links go in the order of the batches. Where the target has vectors, the vector form solves the
 // joints of a batch in PHYSICS_LANES lanes at once. It also moves and stops PHYSICS_LANES points at once
@@ -314,9 +345,16 @@ void physics_ragdoll_stepped_scalar(const PhysicsCfg *args);
 void physics_ragdoll_reached(const PhysicsCfg *args);
 // the same reaches, one at a time: the reference that the check holds the vector form to
 void physics_ragdoll_reached_scalar(const PhysicsCfg *args);
-// The batches of the joints of `ragdoll`, from its parents and its count. A caller batches a ragdoll once after it sets
-// the parents, and before its first step. A ragdoll with no batches solves no joint and no link
+// The batches of the joints of `ragdoll`, from its parents and its count, with the base of each joint. A caller batches
+// a ragdoll once after it sets the parents and the upright points, and before its first step. A ragdoll with no batches
+// solves no joint and no link
 void physics_ragdoll_batched(const PhysicsCfg *args);
+// The limits of the joints of `ragdoll` from the `count` poses at `poses`, after its batches. Each pose holds
+// PHYSICS_POINTS places, x then y in 16.16. The limits of a joint are the range of its angle over the poses, with
+// `margin` radians in 16.16 on each side. A pose whose bone or reference bone has no length does not count. A joint
+// with no base, no pose, or a range and margins of a whole turn or more has no limit. A place must stay inside 16384
+// pixels of each other place of its pose
+void physics_ragdoll_limited(const PhysicsCfg *args);
 
 struct PhysicsCfg
 {
@@ -345,8 +383,15 @@ struct PhysicsCfg
     PhysicsRagdoll *ragdoll;
     embed_i32 stiffness;
     embed_i32 falloff;
-    embed_i32 damping_kept;
-    embed_i32 pull;
+    embed_i32 damping_ratio;
+    embed_i32 pull_x;
+    embed_i32 pull_y;
+    embed_i32 static_friction;
+    embed_i32 dynamic_friction;
+    embed_i32 restitution;
+    int mirrored;
+    const embed_i32 *poses;
+    embed_i32 margin;
     embed_i32 floor;
     const PhysicsReach *reaches;
     const PhysicsImpulses *impulses;
@@ -436,14 +481,16 @@ typedef struct
     void (*batched)(const PhysicsCfg *args);
     void (*reached)(const PhysicsCfg *args);
     void (*reached_scalar)(const PhysicsCfg *args);
+    void (*limited)(const PhysicsCfg *args);
 } PhysicsRagdollNs;
-EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped, stepped_scalar, batched, reached, reached_scalar);
+EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped, stepped_scalar, batched, reached, reached_scalar, limited);
 EMBED_TABLE_STORAGE PhysicsRagdollNs physics_ragdoll EMBED_UNUSED = {
     .stepped = physics_ragdoll_stepped,
     .stepped_scalar = physics_ragdoll_stepped_scalar,
     .batched = physics_ragdoll_batched,
     .reached = physics_ragdoll_reached,
     .reached_scalar = physics_ragdoll_reached_scalar,
+    .limited = physics_ragdoll_limited,
 };
 
 #endif

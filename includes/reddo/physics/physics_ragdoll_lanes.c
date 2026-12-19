@@ -14,16 +14,18 @@ static RagdollWides lanes_coarse(RagdollWords value)
                                      lanes_splat(-RAGDOLL_COARSE_MOST));
 }
 
-// The points of the joints in `order` from `first` to `end` into `points`, and their parents into `parents`. A lane
-// past the end takes the first joint, and the batch does not write it back
+// The points of the joints in `order` from `first` to `end` into `points`, their parents into `parents`, and their
+// bases into `bases`. A lane past the end takes the first joint, and the batch does not write it back
 static void lanes_points(const PhysicsRagdoll *ragdoll, unsigned int first, unsigned int end, unsigned char *points,
-                         unsigned char *parents)
+                         unsigned char *parents, unsigned char *bases)
 {
     for (unsigned int lane = 0u; lane < PHYSICS_LANES; lane += 1u)
     {
         const unsigned int joint = ((first + lane) < end) ? (first + lane) : first;
         points[lane] = ragdoll->order[joint];
         parents[lane] = ragdoll->parent[points[lane]];
+        // a base is below PHYSICS_POINTS, which fits a byte
+        bases[lane] = (unsigned char)ragdoll_base(ragdoll, points[lane]);
     }
 }
 
@@ -39,18 +41,20 @@ static void lanes_scattered(PhysicsRagdoll *ragdoll, const unsigned char *points
     }
 }
 
+// The move of each lane of a target from `before` to `after` up to the end of the substep `substep`, as ragdoll_part
+// gives it
+static RagdollWords lanes_part(RagdollWords before, RagdollWords after, unsigned int substep)
+{
+    const RagdollWides gap = lanes_wide(after) - lanes_wide(before);
+    return __builtin_convertvector((gap * (embed_i64)substep) / (embed_i64)PHYSICS_SUBSTEPS, RagdollWords);
+}
+
 void physics_ragdoll_bent_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int first, unsigned int end)
 {
     unsigned char points[PHYSICS_LANES];
     unsigned char parents[PHYSICS_LANES];
     unsigned char bases[PHYSICS_LANES];
-    lanes_points(ragdoll, first, end, points, parents);
-    for (unsigned int lane = 0u; lane < PHYSICS_LANES; lane += 1u)
-    {
-        const unsigned int above = ragdoll->parent[parents[lane]];
-        // a point is below PHYSICS_POINTS, which fits a byte
-        bases[lane] = (unsigned char)((above < parents[lane]) ? above : parents[lane]);
-    }
+    lanes_points(ragdoll, first, end, points, parents, bases);
     const RagdollWords parent_x = lanes_gathered(ragdoll->x, parents);
     const RagdollWords parent_y = lanes_gathered(ragdoll->y, parents);
     const RagdollWords target_parent_x = lanes_gathered(ragdoll->target_x, parents);
@@ -70,24 +74,82 @@ void physics_ragdoll_bent_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step
     const RagdollWides divisor = lanes_select(still, lanes_splat(1), (RagdollWides)lengths);
     const RagdollWords x = lanes_gathered(ragdoll->x, points);
     const RagdollWords y = lanes_gathered(ragdoll->y, points);
-    const RagdollWides bone_x = __builtin_convertvector(lanes_gathered(ragdoll->target_x, points), RagdollWides) -
-                                __builtin_convertvector(target_parent_x, RagdollWides);
-    const RagdollWides bone_y = __builtin_convertvector(lanes_gathered(ragdoll->target_y, points), RagdollWides) -
-                                __builtin_convertvector(target_parent_y, RagdollWides);
+    const RagdollWides bone_x = lanes_wide(lanes_gathered(ragdoll->target_x, points)) - lanes_wide(target_parent_x);
+    const RagdollWides bone_y = lanes_wide(lanes_gathered(ragdoll->target_y, points)) - lanes_wide(target_parent_y);
     // a bone of a pose inside 512 pixels times a cosine or a sine below 2 to the power 31 fits 64 bits
     const RagdollWords aimed_x =
         parent_x + __builtin_convertvector(((cosine * bone_x) - (sine * bone_y)) / divisor, RagdollWords);
     const RagdollWords aimed_y =
         parent_y + __builtin_convertvector(((sine * bone_x) + (cosine * bone_y)) / divisor, RagdollWords);
-    const RagdollWords strength = lanes_gathered(step->strength, points);
+    const RagdollWords change_x =
+        ((x - lanes_gathered(step->start_x, points)) - (parent_x - lanes_gathered(step->start_x, parents))) -
+        (lanes_gathered(step->move_x, points) - lanes_gathered(step->move_x, parents));
+    const RagdollWords change_y =
+        ((y - lanes_gathered(step->start_y, points)) - (parent_y - lanes_gathered(step->start_y, parents))) -
+        (lanes_gathered(step->move_y, points) - lanes_gathered(step->move_y, parents));
+    const RagdollWords spring = lanes_gathered(step->spring, points);
+    const RagdollWords damper = lanes_gathered(step->damper, points);
+    const RagdollWords pull_x = lanes_share(x - aimed_x, spring) + lanes_share(change_x, damper);
+    const RagdollWords pull_y = lanes_share(y - aimed_y, spring) + lanes_share(change_y, damper);
     const RagdollWords own = lanes_gathered(step->own, points);
     const RagdollWords kept = lanes_gathered(step->kept, points);
-    const RagdollWords pull_x = lanes_share(aimed_x - x, strength);
-    const RagdollWords pull_y = lanes_share(aimed_y - y, strength);
     const unsigned int count = end - first;
-    lanes_scattered(ragdoll, points, count, x + lanes_share(pull_x, own), y + lanes_share(pull_y, own));
-    lanes_scattered(ragdoll, parents, count, parent_x - lanes_share(pull_x, kept),
-                    parent_y - lanes_share(pull_y, kept));
+    lanes_scattered(ragdoll, points, count, x - lanes_share(pull_x, own), y - lanes_share(pull_y, own));
+    lanes_scattered(ragdoll, parents, count, parent_x + lanes_share(pull_x, kept),
+                    parent_y + lanes_share(pull_y, kept));
+}
+
+void physics_ragdoll_limited_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int first,
+                                   unsigned int end)
+{
+    unsigned char points[PHYSICS_LANES];
+    unsigned char parents[PHYSICS_LANES];
+    unsigned char bases[PHYSICS_LANES];
+    lanes_points(ragdoll, first, end, points, parents, bases);
+    const RagdollWords parent_x = lanes_gathered(ragdoll->x, parents);
+    const RagdollWords parent_y = lanes_gathered(ragdoll->y, parents);
+    const RagdollWords x = lanes_gathered(ragdoll->x, points);
+    const RagdollWords y = lanes_gathered(ragdoll->y, points);
+    const RagdollWides reference_x = lanes_coarse(parent_x - lanes_gathered(ragdoll->x, bases));
+    const RagdollWides reference_y = lanes_coarse(parent_y - lanes_gathered(ragdoll->y, bases));
+    const RagdollWides bone_x = lanes_wide(x) - lanes_wide(parent_x);
+    const RagdollWides bone_y = lanes_wide(y) - lanes_wide(parent_y);
+    const RagdollWides coarse_x = lanes_coarse(x - parent_x);
+    const RagdollWides coarse_y = lanes_coarse(y - parent_y);
+    // each part is inside 2 to the power 15, and each product and sum fits 31 bits
+    const RagdollWides along = (reference_x * coarse_x) + (reference_y * coarse_y);
+    const RagdollWides across = (reference_x * coarse_y) - (reference_y * coarse_x);
+    const RagdollWides low_cosine = lanes_wide(lanes_gathered(step->low_cosine, points));
+    const RagdollWides low_sine = lanes_wide(lanes_gathered(step->low_sine, points));
+    const RagdollWides high_cosine = lanes_wide(lanes_gathered(step->high_cosine, points));
+    const RagdollWides high_sine = lanes_wide(lanes_gathered(step->high_sine, points));
+    // a limit in 16.16 is at most 2 to the power 16, and each product with a part of 31 bits fits 48 bits
+    const RagdollWides after_low = (low_cosine * across) - (low_sine * along);
+    const RagdollWides before_high = (along * high_sine) - (across * high_cosine);
+    // a compare gives all ones in a lane where it holds
+    const RagdollWides narrow_inside = (RagdollWides)(after_low >= 0) & (RagdollWides)(before_high >= 0);
+    const RagdollWides wide_inside = (RagdollWides)(after_low >= 0) | (RagdollWides)(before_high >= 0);
+    const RagdollWides wide = lanes_wide(lanes_gathered(step->wide, points));
+    const RagdollWides inside = lanes_select(wide, wide_inside, narrow_inside);
+    const RagdollWides near_low = (low_cosine * along) + (low_sine * across);
+    const RagdollWides near_high = (high_cosine * along) + (high_sine * across);
+    const RagdollWides low = (RagdollWides)(near_low >= near_high);
+    const RagdollWides limit_cosine = lanes_select(low, low_cosine, high_cosine);
+    const RagdollWides limit_sine = lanes_select(low, low_sine, high_sine);
+    // the reference turned by the limit: a part of 2 to the power 15 times a limit of 2 to the power 16 fits 32 bits
+    const RagdollWides aimed_x = (reference_x * limit_cosine) - (reference_y * limit_sine);
+    const RagdollWides aimed_y = (reference_x * limit_sine) + (reference_y * limit_cosine);
+    // the square of a reference inside 2 to the power 15 fits 31 bits, and the square of a bone inside 512 pixels 51
+    const RagdollWides reference = lanes_length((reference_x * reference_x) + (reference_y * reference_y));
+    const RagdollWides length = lanes_length((bone_x * bone_x) + (bone_y * bone_y));
+    const RagdollWides some = (RagdollWides)(reference != 0);
+    const RagdollWides divisor = lanes_select(some, reference * (embed_i64)PHYSICS_ONE, lanes_splat(1));
+    // an aimed part of 32 bits times a length of 25 bits fits 57 bits, and the quotient keeps the length of the bone
+    const RagdollWords turned_x = parent_x + __builtin_convertvector((aimed_x * length) / divisor, RagdollWords);
+    const RagdollWords turned_y = parent_y + __builtin_convertvector((aimed_y * length) / divisor, RagdollWords);
+    const RagdollWides turns = lanes_wide(lanes_gathered(step->limit, points)) & some & ~inside;
+    const RagdollWords chosen = __builtin_convertvector(turns, RagdollWords);
+    lanes_scattered(ragdoll, points, end - first, lanes_pick(chosen, turned_x, x), lanes_pick(chosen, turned_y, y));
 }
 
 void physics_ragdoll_linked_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int first,
@@ -95,21 +157,19 @@ void physics_ragdoll_linked_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *st
 {
     unsigned char points[PHYSICS_LANES];
     unsigned char parents[PHYSICS_LANES];
-    lanes_points(ragdoll, first, end, points, parents);
+    unsigned char bases[PHYSICS_LANES];
+    lanes_points(ragdoll, first, end, points, parents, bases);
     const RagdollWords x = lanes_gathered(ragdoll->x, points);
     const RagdollWords y = lanes_gathered(ragdoll->y, points);
     const RagdollWords parent_x = lanes_gathered(ragdoll->x, parents);
     const RagdollWords parent_y = lanes_gathered(ragdoll->y, parents);
-    const RagdollWides across =
-        __builtin_convertvector(x, RagdollWides) - __builtin_convertvector(parent_x, RagdollWides);
-    const RagdollWides down =
-        __builtin_convertvector(y, RagdollWides) - __builtin_convertvector(parent_y, RagdollWides);
+    const RagdollWides across = lanes_wide(x) - lanes_wide(parent_x);
+    const RagdollWides down = lanes_wide(y) - lanes_wide(parent_y);
     // a link inside 16384 pixels has a square below 2 to the power 61, which holds without a sign
-    const RagdollWides length = (RagdollWides)lanes_root((RagdollRoots)((across * across) + (down * down)));
+    const RagdollWides length = lanes_length((across * across) + (down * down));
     // a compare gives all ones in a lane where it holds, and the mask with 1 is then 1
     const RagdollWides some = (RagdollWides)(length != 0) & (embed_i64)1;
-    const RagdollWides change =
-        (length - __builtin_convertvector(lanes_gathered(ragdoll->rest, points), RagdollWides)) * some;
+    const RagdollWides change = (length - lanes_wide(lanes_gathered(ragdoll->rest, points))) * some;
     const RagdollWides divisor = length + ((embed_i64)1 - some);
     // a change of a link inside 16384 pixels fits 32 bits
     const RagdollWords whole_x = __builtin_convertvector((across * change) / divisor, RagdollWords);
@@ -122,45 +182,70 @@ void physics_ragdoll_linked_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *st
     lanes_scattered(ragdoll, parents, count, parent_x + moved_x, parent_y + moved_y);
 }
 
-void physics_ragdoll_moved_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at)
+void physics_ragdoll_moved_lanes(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, unsigned int substep)
 {
-    const RagdollWords x = lanes_loaded(ragdoll->x, at);
-    const RagdollWords y = lanes_loaded(ragdoll->y, at);
+    const RagdollWords before_target_x = lanes_loaded(ragdoll->target_x_previous, at);
+    const RagdollWords before_target_y = lanes_loaded(ragdoll->target_y_previous, at);
     const RagdollWords target_x = lanes_loaded(ragdoll->target_x, at);
     const RagdollWords target_y = lanes_loaded(ragdoll->target_y, at);
-    const RagdollWords target_speed_x = target_x - lanes_loaded(ragdoll->target_x_previous, at);
-    const RagdollWords target_speed_y = target_y - lanes_loaded(ragdoll->target_y_previous, at);
-    const RagdollWords damping_kept = lanes_loaded(step->damping_kept, at);
-    const RagdollWords pull = lanes_loaded(step->pull, at);
-    const RagdollWords kept_x =
-        target_speed_x + lanes_share((x - lanes_loaded(ragdoll->x_previous, at)) - target_speed_x, damping_kept);
-    const RagdollWords kept_y =
-        target_speed_y + lanes_share((y - lanes_loaded(ragdoll->y_previous, at)) - target_speed_y, damping_kept);
-    const RagdollWords pull_x = lanes_share(target_x - x, pull);
-    const RagdollWords pull_y = lanes_share(target_y - y, pull) + lanes_loaded(step->gravity, at);
-    lanes_stored(ragdoll->x_previous, at, x);
-    lanes_stored(ragdoll->y_previous, at, y);
-    lanes_stored(ragdoll->x, at, x + kept_x + pull_x);
-    lanes_stored(ragdoll->y, at, y + kept_y + pull_y);
+    const RagdollWords reach_x = lanes_part(before_target_x, target_x, substep);
+    const RagdollWords reach_y = lanes_part(before_target_y, target_y, substep);
+    const RagdollWords shift_x = reach_x - lanes_part(before_target_x, target_x, substep - 1u);
+    const RagdollWords shift_y = reach_y - lanes_part(before_target_y, target_y, substep - 1u);
+    const RagdollWords place_x = before_target_x + reach_x;
+    const RagdollWords place_y = before_target_y + reach_y;
+    const RagdollWords before_x = lanes_loaded(step->speed_x, at) + lanes_loaded(step->gravity_x, at);
+    const RagdollWords before_y = lanes_loaded(step->speed_y, at) + lanes_loaded(step->gravity_y, at);
+    const RagdollWords rooted = lanes_loaded(step->rooted, at);
+    const RagdollWords spring = lanes_loaded(step->spring, at) & rooted;
+    const RagdollWords damper = lanes_loaded(step->damper, at) & rooted;
+    const RagdollWords x = lanes_loaded(ragdoll->x, at);
+    const RagdollWords y = lanes_loaded(ragdoll->y, at);
+    const RagdollWords moved_x = x + before_x;
+    const RagdollWords moved_y = y + before_y;
+    lanes_stored(step->move_x, at, shift_x);
+    lanes_stored(step->move_y, at, shift_y);
+    lanes_stored(step->before_x, at, before_x);
+    lanes_stored(step->before_y, at, before_y);
+    lanes_stored(step->start_x, at, x);
+    lanes_stored(step->start_y, at, y);
+    lanes_stored(ragdoll->x, at,
+                 moved_x - lanes_share(moved_x - place_x, spring) - lanes_share(before_x - shift_x, damper));
+    lanes_stored(ragdoll->y, at,
+                 moved_y - lanes_share(moved_y - place_y, spring) - lanes_share(before_y - shift_y, damper));
 }
 
-void physics_ragdoll_floored_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at, embed_i32 floor)
+void physics_ragdoll_floored_lanes(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, embed_i32 floor)
 {
-    const RagdollWords y = lanes_loaded(ragdoll->y, at);
-    const RagdollWords x = lanes_loaded(ragdoll->x, at);
-    const RagdollWords x_previous = lanes_loaded(ragdoll->x_previous, at);
+    const RagdollWords zero = {0};
+    const RagdollWords start_x = lanes_loaded(step->start_x, at);
+    const RagdollWords start_y = lanes_loaded(step->start_y, at);
+    const RagdollWords before_x = lanes_loaded(step->before_x, at);
+    const RagdollWords before_y = lanes_loaded(step->before_y, at);
+    const RagdollWords block_x = lanes_loaded(step->block_x, at);
+    const RagdollWords y_moved = lanes_loaded(ragdoll->y, at);
     const embed_i32 some = (floor != 0) ? -1 : 0;
     // a compare gives all ones in a lane where it holds
-    const RagdollWords below = (y > floor) & some;
-    RagdollWords tiled = {0};
-    for (unsigned int lane = 0u; lane < PHYSICS_LANES; lane += 1u)
-    {
-        // each lane takes the bit of its own point, and that bit is a step of the floor itself
-        tiled[lane] = -(embed_i32)((step->landed >> (at + lane)) & 1u);
-    }
-    const RagdollWords landed = below | tiled;
-    const RagdollWords rubbed = x - ((x - x_previous) / 2);
-    lanes_stored(ragdoll->y, at, (floor & below) | (y & ~below));
-    lanes_stored(ragdoll->x_previous, at, (rubbed & landed) | (x_previous & ~landed));
+    const RagdollWords below = (y_moved > floor) & some;
+    const RagdollWords block_y = lanes_loaded(step->block_y, at) + ((y_moved - floor) & below);
+    const RagdollWords y_floored = lanes_pick(below, zero + floor, y_moved);
+    const RagdollWords grip_y = lanes_share(lanes_size(block_y), zero + step->static_friction);
+    const RagdollWords grip_x = lanes_share(lanes_size(block_x), zero + step->static_friction);
+    const RagdollWords x_moved = lanes_loaded(ragdoll->x, at);
+    const RagdollWords held_x = (block_y != 0) & (lanes_size(x_moved - start_x) <= grip_y);
+    const RagdollWords x = lanes_pick(held_x, start_x, x_moved);
+    const RagdollWords held_y = (block_x != 0) & (lanes_size(y_floored - start_y) <= grip_x);
+    const RagdollWords y = lanes_pick(held_y, start_y, y_floored);
+    const RagdollWords back_x = (block_x != 0) & (lanes_size(before_x) > step->rebound_x);
+    const RagdollWords back_y = (block_y != 0) & (lanes_size(before_y) > step->rebound_y);
+    const RagdollWords restitution = zero + step->restitution;
+    const RagdollWords speed_x = lanes_pick(back_x, -lanes_share(before_x, restitution), x - start_x);
+    const RagdollWords speed_y = lanes_pick(back_y, -lanes_share(before_y, restitution), y - start_y);
+    const RagdollWords rub_x = lanes_share(lanes_size(block_y), zero + step->dynamic_friction);
+    const RagdollWords rub_y = lanes_share(lanes_size(block_x), zero + step->dynamic_friction);
+    lanes_stored(ragdoll->x, at, x);
+    lanes_stored(ragdoll->y, at, y);
+    lanes_stored(step->speed_x, at, speed_x - lanes_clamped(speed_x, rub_x));
+    lanes_stored(step->speed_y, at, speed_y - lanes_clamped(speed_y, rub_y));
 }
 #endif

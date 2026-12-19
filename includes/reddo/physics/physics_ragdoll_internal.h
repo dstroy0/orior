@@ -19,22 +19,53 @@
 // the most of a part of a bone in 1/64 of a pixel, 512 pixels
 #define RAGDOLL_COARSE_MOST 32767
 
-// The tables of one step, for each point. `strength` is the strength of its joint, at least PHYSICS_TONE below the
-// joints on a root. `own` is the share of the pull of its joint that the point takes, and `kept` the share that its
-// parent takes, by their masses. A joint on a root gives the point the whole pull.
+// The tables of one step, for each point. `own` is the share of the pull of its joint that the point takes, and `kept`
+// the share that its parent takes, by their masses. A joint on a root gives the point the whole pull. `given` is the
+// share of a link that its parent takes.
 //
-// `given` is the share of a link that its parent takes. `gravity` and `damping_kept` are its own, after the share that
-// its joint holds. `pull` is the stiffness of a root, else 0
+// `spring` and `damper` are the shares of the gap and of the change of the gap that its drive takes in one substep.
+// `rooted` is all ones for a root, else 0. The drive of a root pulls it toward its target, and the drive of a joint
+// toward the end of the bone of its pose. `gravity_x` and `gravity_y` are its gravity of one substep, after the share
+// that its drive holds.
+//
+// Each substep fills the rest. `speed` is the move of the point in one substep, and `before` that move before the
+// substep solves the constraints. `start` is its place at the start of the substep. `move` is the move of its target in
+// the substep. `block` is the depth of its contact with the tiles, the part of its move that they stop.
+//
+// `low_*` and `high_*` are the cosine and the sine of the limits of its joint in 16.16, as the mirror gives them.
+// `wide` is all ones where the limits span more than half a turn, and `limit` all ones where the joint has a limit.
+// Last come the shares of the contacts, and the least speed into a contact that comes back on each axis
 typedef struct
 {
-    embed_i32 strength[PHYSICS_POINTS];
     embed_i32 own[PHYSICS_POINTS];
     embed_i32 kept[PHYSICS_POINTS];
     embed_i32 given[PHYSICS_POINTS];
-    embed_i32 gravity[PHYSICS_POINTS];
-    embed_i32 damping_kept[PHYSICS_POINTS];
-    embed_i32 pull[PHYSICS_POINTS];
-    embed_u32 landed;
+    embed_i32 spring[PHYSICS_POINTS];
+    embed_i32 damper[PHYSICS_POINTS];
+    embed_i32 rooted[PHYSICS_POINTS];
+    embed_i32 gravity_x[PHYSICS_POINTS];
+    embed_i32 gravity_y[PHYSICS_POINTS];
+    embed_i32 speed_x[PHYSICS_POINTS];
+    embed_i32 speed_y[PHYSICS_POINTS];
+    embed_i32 before_x[PHYSICS_POINTS];
+    embed_i32 before_y[PHYSICS_POINTS];
+    embed_i32 start_x[PHYSICS_POINTS];
+    embed_i32 start_y[PHYSICS_POINTS];
+    embed_i32 move_x[PHYSICS_POINTS];
+    embed_i32 move_y[PHYSICS_POINTS];
+    embed_i32 block_x[PHYSICS_POINTS];
+    embed_i32 block_y[PHYSICS_POINTS];
+    embed_i32 low_cosine[PHYSICS_POINTS];
+    embed_i32 low_sine[PHYSICS_POINTS];
+    embed_i32 high_cosine[PHYSICS_POINTS];
+    embed_i32 high_sine[PHYSICS_POINTS];
+    embed_i32 wide[PHYSICS_POINTS];
+    embed_i32 limit[PHYSICS_POINTS];
+    embed_i32 static_friction;
+    embed_i32 dynamic_friction;
+    embed_i32 restitution;
+    embed_i32 rebound_x;
+    embed_i32 rebound_y;
 } RagdollStep;
 
 // The batches of the reaches of one call. `below` holds the points under each point as bits. `order` holds the
@@ -64,17 +95,48 @@ static inline embed_i64 ragdoll_coarse(embed_i32 value)
     return (coarse > most) ? most : ((coarse < -most) ? -most : coarse);
 }
 
+// the base of the joint of `at` in `ragdoll`, or its parent where it has none. A base at its parent gives a reference
+// bone of no length
+static inline unsigned int ragdoll_base(const PhysicsRagdoll *ragdoll, unsigned int at)
+{
+    const unsigned int base = ragdoll->base[at];
+    return (base < PHYSICS_POINTS) ? base : ragdoll->parent[at];
+}
+
+// `value` kept inside `-most` and `most`, with `most` at 0 or above
+static inline embed_i32 ragdoll_clamped(embed_i32 value, embed_i32 most)
+{
+    const embed_i32 low = (value < -most) ? -most : value;
+    return (low > most) ? most : low;
+}
+
+// the size of `value`, which stays above the least value of 32 bits
+static inline embed_i32 ragdoll_size(embed_i32 value)
+{
+    return (value < 0) ? -value : value;
+}
+
+// The move of a target from `before` to `after` up to the end of the substep `substep`, from the start of the step
+static inline embed_i32 ragdoll_part(embed_i32 before, embed_i32 after, unsigned int substep)
+{
+    // two targets lie inside 32768 pixels of each other, and their gap times PHYSICS_SUBSTEPS fits 64 bits
+    return (embed_i32)((((embed_i64)after - (embed_i64)before) * (embed_i64)substep) / (embed_i64)PHYSICS_SUBSTEPS);
+}
+
 #if RAGDOLL_VECTOR
 // The joints of `ragdoll` in `order` from `first` to `end`, at most PHYSICS_LANES, in one vector of lanes. A batch has
-// no two joints that meet, and so the lanes give the places of one joint after the other
+// no two joints that meet, and the lanes give the places of one joint after the other
 void physics_ragdoll_bent_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int first, unsigned int end);
+// the limits of the joints of `ragdoll` in `order` from `first` to `end` in one vector of lanes, as the joints above
+void physics_ragdoll_limited_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int first,
+                                   unsigned int end);
 // the links of the joints of `ragdoll` in `order` from `first` to `end` in one vector of lanes, as the joints above
 void physics_ragdoll_linked_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int first,
                                   unsigned int end);
-// the move of PHYSICS_LANES points of `ragdoll` from `at`
-void physics_ragdoll_moved_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at);
-// the floor `floor` and the rub of PHYSICS_LANES points of `ragdoll` from `at`, after the tiles
-void physics_ragdoll_floored_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at, embed_i32 floor);
+// the move of PHYSICS_LANES points of `ragdoll` from `at` in the substep `substep` from 1, and the drive of each root
+void physics_ragdoll_moved_lanes(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, unsigned int substep);
+// the floor `floor`, the friction and the restitution of PHYSICS_LANES points of `ragdoll` from `at`, after the tiles
+void physics_ragdoll_floored_lanes(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, embed_i32 floor);
 // The reaches at `reaches` in `order` of `batched` from `first` to `end` in one vector of lanes, on the targets of
 // `ragdoll`. No two reaches of a batch meet, and so the lanes give the targets of one reach after the other
 void physics_ragdoll_reached_lanes(PhysicsRagdoll *ragdoll, const PhysicsReach *reaches, const RagdollReaches *batched,

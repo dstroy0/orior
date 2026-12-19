@@ -202,10 +202,14 @@ value of its parent, and of the default where it has no parent.
 | `pushbox` | the width of the box that pushes, in pixels, centered on the place of the instance | 0, no push |
 | `root_motion` | a truth: the root motion of the sprite moves the instance across | `false` |
 | `ragdoll` | a truth: the live limbs of the sprite draw from a ragdoll | `false` |
-| `strength` | the pull of the ragdoll toward the pose in each step, from 0 to 1 | 0.25 |
-| `damping` | the part of the speed of the ragdoll that each step takes off, from 0 to 1 | 0.25 |
+| `strength` | the part of the gap to the pose that a drive of the ragdoll closes in one step, from 0 to 1 | 0.25 |
+| `damping` | the damping of the drives of the ragdoll, a part of the critical damping, from 0 to 1 | 1 |
 | `falloff` | the part of the strength that each joint of the ragdoll keeps from the joint above it, from 0 to 1 | 0.5 |
 | `density` | the mass of each square pixel of the body, from 0 to 16 | 0.5 |
+| `static_friction` | the part of the depth of a contact inside which a point of the ragdoll does not slide, from 0 to 1 | 0.8 |
+| `dynamic_friction` | the part of the depth of a contact that a sliding point loses from its speed, from 0 to 1 | 0.5 |
+| `restitution` | the part of the speed of a point into a contact that comes back, from 0 to 1 | 0.1 |
+| `slack` | the radians that a joint of the ragdoll bends past the range of the frames of its skeleton, from 0 to pi | 0.26 |
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
 and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
@@ -227,31 +231,56 @@ after, and they stop the move as they stop the motion.
 A ragdoll is a set of points, as `skeleton_format.md` gives them. A point is at the origin of each bone of the live
 limbs, and one more is at the far end of each last bone. A link holds each point at its length from its parent.
 
-In each step, after
-the blends, the pose of the sprite gives the place of each point in the room. Each point then moves by its speed and
-its gravity. A spring pulls the root toward its place in the pose. Thus the ragdoll follows the instance.
+In each step, after the blends, the pose of the sprite gives the place of each point in the room. A blend after a change
+of the sprite moves the places from the pose where it starts, as it moves the drawn limbs. The step then has 4 substeps,
+as extended position based dynamics with small steps solves a body. In each substep each point moves by its speed and
+its gravity, and the gravity across is the wind. A drive pulls the root toward its place in the pose, which moves
+through the step. Thus the ragdoll follows the instance with no lag.
 
-Each other point has a spring at its joint. The spring turns the bone of the pose by the turn of the bone above it in
-the ragdoll. It then pulls the point toward the end of that bone. Thus a hit bends the joints that it lands on, and the
-rest of the body keeps its shape. The links hold, and the solid tiles and the floor of the room stop the points. A
-root with a strong spring is heavy, and the links move it little.
+Each other point has a drive at its joint. The drive turns the bone of the pose by the turn of the reference bone above
+it in the ragdoll. It then pulls the point toward the end of that bone. A joint on the root takes the upright line of
+the body as its reference bone. Thus a hit bends the joints that it lands on, and the rest of the body keeps its shape.
 
-The `strength` is the part of the way to the pose that a spring gives in one step. The joints on the root have the
-whole strength. So do the points on the line of the body from the root up to the head. Each other joint keeps the
-`falloff` of the strength of the joint above it. Thus the body holds its pose and its head up, and the hands and the
-feet hang loose.
+Then each joint stays inside its limits, the links hold, and the solid tiles and the floor of the room stop the points.
+A root with a strong drive is heavy, and the links move it little.
 
-The springs hold the body up against the gravity. A point takes the part of the gravity that the
-strength of its joint does not hold.
+A drive is a spring with a damper, as the physics constraint of Spine has. The `strength` is the part of the gap to the
+pose that the spring closes in one step. A `strength` of 1 holds the pose rigidly. The `damping` is a part of the
+critical damping. At a `damping` of 1 a limb comes to its pose and stops with no swing past it. A lower `damping` lets
+it swing past the pose and back.
+
+The joints on the root have the whole strength. So do the points on the line of the body from the root up to the head.
+Each other joint keeps the `falloff` of the strength of the joint above it. Thus the body holds its pose and its head
+up, and the hands and the feet hang loose.
+
+The drives hold the body up against the gravity. A point takes the part of the gravity that the strength of its joint
+does not hold. The mass of a point does not change the swing of its drive. Thus a heavy body and a light body follow the
+pose at the same speed. The gravity and a hit move them by their masses.
+
+The limits of a joint are the least and the most angle of its bone from its reference bone over the frames of the
+skeleton. Each limit lets the bone go the `slack` past it. A bone that bends past a limit turns back onto it about its
+joint. Thus a knee does not bend the wrong way, and a head does not swing round its neck. A joint whose range is a whole
+turn has no limit. A sprite with a scale of -1 on one axis has its limits mirrored.
+
+An instance that turns, as the sign of its `image_xscale` or its `image_yscale` changes, mirrors its ragdoll at that
+step. The points, their places in the pose and the planted feet mirror about the place of the instance before the step.
+Each point keeps its speed, and the spin turns the other way. Thus the body turns at once, as its sprite turns, and the
+limbs do not swing across it. A limp ragdoll does not turn.
+
+A point that a tile or the floor stops is in a contact. The depth of the contact is the part of its move that the stop
+takes off. A point that moves along the contact less than the `static_friction` of the depth stays still. Else the
+`dynamic_friction` of the depth comes off its speed along the contact. A point that hits a contact faster than twice its
+gravity in a substep comes back at the `restitution` of its speed. Thus a foot plants, slides a little, and a body that
+falls bounces little.
 
 At a strength of 0 the ragdoll falls limp, as a fighter falls when a hit lands on it. At that step each point takes
-the speed of the instance. The body then flies with the whole gravity, and the `damping` takes no speed. A joint below the joints on the root keeps
-an eighth of the strength, and the body keeps a loose shape. While it is limp, the instance moves across under the
-root. At the step its strength comes back, the instance moves across to the root, and the pose rises from there.
+the speed of the instance. The body then flies with the whole gravity, and no drive pulls the root. A joint below the
+joints on the root keeps an eighth of the strength, and the body keeps a loose shape inside its limits. While it is
+limp, the instance moves across under the root. At the step its strength comes back, the instance moves across to the
+root, and the pose rises from there.
 
-The `damping` takes a part of the speed that the pose does not give. A low `damping` lets the limbs swing past the pose
-and back. The live limbs draw from the points of the ragdoll, each bone turned from the pose to its bone in the
-ragdoll. A game has 16 ragdolls at most, and an instance past them draws its pose.
+The live limbs draw from the points of the ragdoll, each bone turned from the pose to its bone in the ragdoll. A game
+has 16 ragdolls at most, and an instance past them draws its pose.
 
 Each instance is a body, as a fixture of GameMaker is. Its mass comes from its `density`. Each bone of a ragdoll is a
 rod with the mass of its length at that density. Each end of the bone takes half of the mass. An instance with no
@@ -280,9 +309,12 @@ bone. A place that `skeleton_bone_state_set` gives holds for one step. A relativ
 mirrored by its `image_xscale`. The reach takes the whole mix, and the mix of the `ik` holds for the bake alone.
 
 A foot stays where it lands. The end of a reach is on the floor where a solid tile stopped the bottom of the
-instance, and the strength is above 0. The pose must also put the end inside 2 pixels of the bottom of the mask. The
-foot then stays at that place while its pose stays inside 2 pixels of it. Past that, the foot slides with its pose and
-stays 2 pixels from it.
+instance, and the strength is above 0. The pose must also put the end at most 2 pixels above the bottom of the mask, or
+below it. The foot then stays at that place while its pose stays inside 2 pixels of it across. Past that, the foot
+slides with its pose and stays 2 pixels from it.
+
+A planted foot lies on the bottom of the mask. Thus its drive does not
+press it into the floor, and its friction comes from its weight alone.
 
 An object name must not begin with a word of the game: `self`, `other`, `instance`, `view`, `room`, `game`, `layer`
 or `draw_text`.

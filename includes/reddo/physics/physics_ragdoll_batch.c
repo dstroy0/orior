@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_ragdoll_batch.c: the batches of the joints of a ragdoll, as a coloring of the graph of its links gives them.
-// The joint of a point writes the point and its parent, and it reads the parent of its parent. Two joints go in one
+// The joint of a point writes the point and its parent, and it reads the base of the joint. Two joints go in one
 // batch only where neither writes a point that the other reads or writes. Thus the lanes of a batch read their points
 // at once, solve, and write at once. The places are then the same as one joint after the other in the batch.
 //
@@ -44,6 +44,27 @@ static void batch_shared(PhysicsRagdoll *ragdoll, unsigned int count)
     }
 }
 
+// The base of each joint of `ragdoll` is the parent of its parent. For a joint on a root, it is the first upright
+// child of the root other than the joint. A point with no such base has PHYSICS_NO_PARENT
+static void batch_based(PhysicsRagdoll *ragdoll, unsigned int count)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int parent = ragdoll->parent[at];
+        const int jointed = parent < at;
+        const unsigned int above = jointed ? ragdoll->parent[parent] : PHYSICS_NO_PARENT;
+        unsigned int base = (above < parent) ? above : PHYSICS_NO_PARENT;
+        // each step of this search tests one point for an upright child of the root, and the first ends it
+        for (unsigned int child = 0u; jointed && (base == PHYSICS_NO_PARENT) && (child < count); child += 1u)
+        {
+            const int upright = (ragdoll->parent[child] == parent) && (child != at) && (ragdoll->upright[child] != 0u);
+            base = upright ? child : base;
+        }
+        // a base is below PHYSICS_POINTS or PHYSICS_NO_PARENT, which a byte holds
+        ragdoll->base[at] = (unsigned char)base;
+    }
+}
+
 void physics_ragdoll_batched(const PhysicsCfg *args)
 {
     PhysicsRagdoll *const ragdoll = args->ragdoll;
@@ -53,6 +74,7 @@ void physics_ragdoll_batched(const PhysicsCfg *args)
     unsigned char sizes[PHYSICS_POINTS] = {0u};
     unsigned char batch_of[PHYSICS_POINTS] = {0u};
     unsigned int batches = 0u;
+    batch_based(ragdoll, count);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int parent = ragdoll->parent[at];
@@ -60,9 +82,9 @@ void physics_ragdoll_batched(const PhysicsCfg *args)
         {
             continue;
         }
-        const unsigned int above = ragdoll->parent[parent];
+        const unsigned int base = ragdoll->base[at];
         const embed_u32 written = batch_bit(at) | batch_bit(parent);
-        const embed_u32 read = (above < parent) ? batch_bit(above) : 0u;
+        const embed_u32 read = (base < PHYSICS_POINTS) ? batch_bit(base) : 0u;
         unsigned int batch = 0u;
         // each step of this search tests the sets of one batch, and a free batch is the end of it
         while ((batch < batches) && (((written & (writes[batch] | reads[batch])) != 0u) ||

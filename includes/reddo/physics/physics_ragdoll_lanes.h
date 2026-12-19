@@ -80,6 +80,27 @@ static inline RagdollRoots lanes_root(RagdollRoots square)
     return root;
 }
 
+// each lane of `one` where the lane of `mask` is all ones, else the lane of `other`, in lanes of 32 bits
+static inline RagdollWords lanes_pick(RagdollWords mask, RagdollWords one, RagdollWords other)
+{
+    return (one & mask) | (other & ~mask);
+}
+
+// the size of each lane of `value`, as ragdoll_size gives it
+static inline RagdollWords lanes_size(RagdollWords value)
+{
+    // a compare gives all ones in a lane where it holds
+    return lanes_pick(value < 0, -value, value);
+}
+
+// each lane of `value` kept inside the lane of `most` either way, as ragdoll_clamped gives it
+static inline RagdollWords lanes_clamped(RagdollWords value, RagdollWords most)
+{
+    // a compare gives all ones in a lane where it holds
+    const RagdollWords low = lanes_pick(value < -most, -most, value);
+    return lanes_pick(low > most, most, low);
+}
+
 // the whole root of each lane of `square`, each at least 0 and below 2 to the power 62, with a sign
 static inline RagdollWides lanes_length(RagdollWides square)
 {
