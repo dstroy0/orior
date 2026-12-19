@@ -29,6 +29,8 @@ typedef struct SideMenuInitCfg SideMenuInitCfg;
 #define SIDE_MENU_BUTTON 31
 // the most tools that the side menu holds. The side keeps a pane state for each of them
 #define SIDE_MENU_TOOLS_MAX 24u
+// each tool has a bit in the window light of the side menu
+_Static_assert(SIDE_MENU_TOOLS_MAX <= 32u, "SIDE_MENU_TOOLS_MAX passes the 32 bits of window_lit");
 #define SIDE_MENU_BUTTON_GAP 4
 #define SIDE_MENU_BUTTON_RADIUS 6
 #define SIDE_MENU_ICON 20
@@ -75,8 +77,8 @@ typedef struct
 //   - whether the pane of the side tool collapsed, its width back to the editor. The tool is unlit while it is so.
 //   - whether the Problems tool has its mark, as it does while errors exist.
 //   - how many query runs are live, and how many of those panicked. These mark the Runs tool.
-//   - whether a window of a tool is open apart from the side, as the panel of the terminal is. That shows the tool at
-//     `window_at` among the tools as the tool whose window shows.
+//   - a bit for each tool whose window is open apart from the side, as the panel of the terminal is. Bit n lights the
+//     tool at n among the tools as a tool whose window shows.
 //   - the beads of the tools.
 //   - the tools, the top group then the foot group, and how many. The program that holds the side_menu gives them
 //     after side_menu_init, and they last as long as the side_menu. The side_menu uses SIDE_MENU_TOOLS_MAX of them at
@@ -93,8 +95,7 @@ typedef struct
     int problems_marked;
     unsigned int runs_live;
     unsigned int runs_panicked;
-    int window_open;
-    unsigned int window_at;
+    unsigned int window_lit;
     Buttons buttons;
     const Tool *tools;
     unsigned int tools_count;

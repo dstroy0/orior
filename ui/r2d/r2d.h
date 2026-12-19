@@ -50,14 +50,15 @@
 #define R2D_PACER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
 
 // The tools of the strip at their places. First come the two modes and the two views at the foot of animate mode.
-// Then come the play and the floating Preferences
+// Then come the play, the floating Preview and the floating Preferences
 #define R2D_TOOL_SETUP 0u
 #define R2D_TOOL_ANIMATE 1u
 #define R2D_TOOL_DOPESHEET 2u
 #define R2D_TOOL_GRAPH 3u
 #define R2D_TOOL_PLAY 4u
-#define R2D_TOOL_PREFERENCES 5u
-#define R2D_TOOLS 6u
+#define R2D_TOOL_PREVIEW 5u
+#define R2D_TOOL_PREFERENCES 6u
+#define R2D_TOOLS 7u
 
 // the rectangles of the hit test that the caption gives way to: the eye in the bar
 #define R2D_HIT_CLIENTS 1u
@@ -153,8 +154,8 @@ void r2d_said(const R2dCfg *args);
 // 1, the exit of a refusal (main.c)
 int r2d_refused(const R2dCfg *args);
 // The command `text` of the menu R2D_MENU run, as the strip, a key or tab gives it. Undo and redo go to tab. A tool's
-// command sets the mode, the view at the foot or the play, or opens and closes Preferences. 1 where r2d ran it, and 0
-// where r2d has no such command (r2d_chrome.c)
+// command sets the mode, the view at the foot or the play, or opens and closes Preview or Preferences. 1 where r2d ran
+// it, and 0 where r2d has no such command (r2d_chrome.c)
 int r2d_command_run(const R2dCfg *args);
 // The frame of the window: the sheet baked again where the text changed, the editor stepped, and the chrome ticked.
 // Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the next

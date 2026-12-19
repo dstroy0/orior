@@ -7,7 +7,9 @@
 // The strip holds the tools of r2d. Each tool runs its command of the menu R2D_MENU, as a key or tab runs it. Setup and
 // Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph set the view at the foot,
 // and the tool of that view is lit. Play starts and stops the play, and its tool is lit while the animation plays.
-// Preferences, at the foot of the strip, opens and closes the floating Preferences of the editor.
+//
+// Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the strip, opens and closes
+// the floating Preferences. The tool of each floating window is lit while the window is open.
 //
 // A rest on a tool shows the label of its command in a tip at the right of the tool. The status bar shows the active
 // animation and its frame
@@ -36,6 +38,7 @@ static const Tool s_r2d_tools[R2D_TOOLS] = {
     {"r2d.dopesheet", "pipeline", "menu.r2d.r2d-dopesheet", "r2d-dopesheet", TOOL_TOP, 0, 0},
     {"r2d.graph", "profile", "menu.r2d.r2d-graph", "r2d-graph", TOOL_TOP, 0, 0},
     {"r2d.play", "play", "menu.r2d.r2d-play", "r2d-play", TOOL_TOP, 0, 0},
+    {"r2d.preview", "view", "menu.r2d.r2d-preview", "r2d-preview", TOOL_TOP, 0, 0},
     {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", "r2d-preferences", TOOL_FOOTER, 0, 0},
 };
 
@@ -188,8 +191,8 @@ unsigned int r2d_chrome_hit(const R2dCfg *args)
     return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
-// The tool `at` of the strip used: a mode set, a view put at the foot, or the play started or stopped. Preferences
-// opens or closes the pane. The editor works on the view that it shows
+// The tool `at` of the strip used: a mode set, a view put at the foot, or the play started or stopped. Preview and
+// Preferences each open or close their window. The editor works on the view that it shows
 static void r2d_tool_used(unsigned int at)
 {
     if ((at == R2D_TOOL_SETUP) || (at == R2D_TOOL_ANIMATE))
@@ -206,6 +209,10 @@ static void r2d_tool_used(unsigned int at)
     {
         (void)EMBED_CALL(cli_skeleton_editor.played, CliSkeletonEditorCfg, .control = CLI_SKELETON_EDITOR_PLAY,
                          .now_ms = clock_milliseconds());
+    }
+    else if (at == R2D_TOOL_PREVIEW)
+    {
+        EMBED_CALL(cli_skeleton_preview.turned, CliSkeletonEditorCfg, .key = NULL);
     }
     else if (at == R2D_TOOL_PREFERENCES)
     {
@@ -378,16 +385,16 @@ void r2d_chrome_parts(const R2dCfg *args)
     R2d *const r2d = args->r2d;
     const CliSkeletonEditorShown *const shown = &r2d->shown;
     SideMenu *const strip = &r2d->chrome.side_menu;
-    // The tool of the mode, the tool of the view at the foot in animate mode, and the play while it plays. Preferences
-    // is lit while its pane is open
+    // The tool of the mode, the tool of the view at the foot in animate mode, and the play while it plays. Preview and
+    // Preferences are each lit while their window is open
     strip->displayed = (shown->mode == CLI_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
     strip->collapsed = 0;
     strip->foot = (shown->mode != CLI_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
                   : (shown->tab == CLI_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
                                                                : (int)R2D_TOOL_DOPESHEET;
     strip->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
-    strip->window_open = shown->preferences_open;
-    strip->window_at = R2D_TOOL_PREFERENCES;
+    strip->window_lit = ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
+                        ((shown->preferences_open != 0) ? (1u << R2D_TOOL_PREFERENCES) : 0u);
     const GuiStatus status = {.path = r2d->relative,
                               .indent_tabs = -1,
                               .items = s_r2d_items,

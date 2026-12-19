@@ -4,12 +4,13 @@
 // compiles the sources of r2d with this check, without main.c, and the check holds the state that main.c defines. No
 // system window opens, and the check calls the chrome of r2d as the events of its window call it.
 //
-// The chrome begins with one view and no tools in the bar, and the strip holds the five tools of r2d. The first size
+// The chrome begins with one view and no tools in the bar, and the strip holds the seven tools of r2d. The first size
 // makes the claim, and the claim takes the edges. The sides and the corners are borders, and the middle is the client.
 //
 // A rest in the corner brings the controls, and each control is its own hit. A press on Close holds Close, and a
 // release off it lets the press go. A rest at the left edge brings the strip. Each tool of the strip sets the mode, the
-// view at the foot or the play, and the strip lights the tools of that state.
+// view at the foot or the play, and the strip lights the tools of that state. Preview and Preferences each open and
+// close their window, and the strip lights the tool of each open window.
 //
 // A rest at the foot brings the status bar. In animate mode the bar shows the animation and its frame at its right.
 // Each part goes again as the pointer goes off it
@@ -62,6 +63,14 @@ static const char s_square[] = "skeleton dot\n"
 void r2d_said(const R2dCfg *args)
 {
     cli_check(0, args->text);
+}
+
+// R2d refuses only where the link fails. The check has no link, and thus a refusal is a failure. The answer is 1, as
+// main.c gives it
+int r2d_refused(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+    return 1;
 }
 
 // the clock moved on by `ms`, and the chrome ticked at that time
@@ -240,6 +249,22 @@ static void r2d_strip_checked(R2d *r2d)
     cli_check((r2d->chrome.side_menu.displayed == (int)R2D_TOOL_SETUP) &&
                   (r2d->chrome.side_menu.foot == SIDE_MENU_NONE),
               "in setup mode the strip lights Setup and no view at the foot");
+    const unsigned int preview = 1u << R2D_TOOL_PREVIEW;
+    const unsigned int preferences = 1u << R2D_TOOL_PREFERENCES;
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open != 0), "Preview opens the Preview");
+    r2d_drawn_here(r2d);
+    cli_check(r2d->chrome.side_menu.window_lit == preview, "the strip lights Preview while the Preview is open");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && (r2d->shown.preferences_open != 0),
+              "Preferences opens the Preferences");
+    r2d_drawn_here(r2d);
+    cli_check(r2d->chrome.side_menu.window_lit == (preview | preferences),
+              "the strip lights Preview and Preferences while both are open");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open == 0),
+              "Preview again closes the Preview");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && (r2d->shown.preferences_open == 0),
+              "Preferences again closes the Preferences");
+    r2d_drawn_here(r2d);
+    cli_check(r2d->chrome.side_menu.window_lit == 0u, "the strip lights no window where none is open");
 }
 
 // the status bar brought at the foot, with its text in setup mode and in animate mode
@@ -283,7 +308,9 @@ int program_main(int word_count, char **words)
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
-    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &r2d->glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    // the catalog read first, as main.c reads it: each tool of the strip runs only a command of the catalog
+    if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &r2d->glyphs, .faces = &g_gui_faces, .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
         cli_check(0, error_text);
@@ -298,7 +325,7 @@ int program_main(int word_count, char **words)
     cli_check(EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d), "the chrome of r2d begins");
     cli_check(r2d->frame.single_view && (r2d->frame.top_menu_tools_count == 0u),
               "the frame of r2d holds one view and no tools in the bar");
-    cli_check(r2d->chrome.side_menu.tools_count == R2D_TOOLS, "the strip holds the five tools of r2d");
+    cli_check(r2d->chrome.side_menu.tools_count == R2D_TOOLS, "the strip holds the seven tools of r2d");
     cli_check(EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = r2d, .width = R2D_TEST_WIDTH, .height = R2D_TEST_HEIGHT,
                          .scale = 100),
               "the chrome takes the first size");
