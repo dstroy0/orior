@@ -273,7 +273,7 @@ unsigned int statement_keys_read(const char *text, const StatementWords *tables,
                                  unsigned int count, const StatementRecord *record)
 {
     unsigned int at = 0u;
-    unsigned int seen = 0u;
+    embed_u64 seen = 0u;
     while (at < count)
     {
         const StatementKey *const key = statement_key_found(record, words[at]);
@@ -281,8 +281,8 @@ unsigned int statement_keys_read(const char *text, const StatementWords *tables,
         {
             return REDDO2D_UNKNOWN;
         }
-        // a key is a row of a table far below 32 rows
-        const unsigned int bit = 1u << (unsigned int)(key - record->keys);
+        // a key is a row of a table of STATEMENT_KEYS_MOST rows at most, as STATEMENT_KEYS holds
+        const embed_u64 bit = 1ULL << (unsigned int)(key - record->keys);
         if ((seen & bit) != 0u)
         {
             return REDDO2D_TWICE;

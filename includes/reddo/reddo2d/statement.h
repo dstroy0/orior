@@ -115,7 +115,16 @@ EMBED_INLINE StatementRecord statement_record(const StatementKey *keys, unsigned
     return (StatementRecord){.keys = keys, .keys_count = keys_count, .value = value, .given = given};
 }
 
-// the table of keys `table_` and the count of its rows
-#define STATEMENT_KEYS(table_) (table_), (unsigned int)(sizeof(table_) / sizeof((table_)[0]))
+// The rows of a table of keys at most. The read of the keys marks each row that it saw with one bit of a 64-bit word
+#define STATEMENT_KEYS_MOST 64u
+
+// The table of keys `table_` and the count of its rows. A table of more than STATEMENT_KEYS_MOST rows does not compile
+#define STATEMENT_KEYS(table_)                                                                                         \
+    (table_), (unsigned int)((sizeof(table_) / sizeof((table_)[0])) +                                                  \
+                             (0u * sizeof(struct {                                                                     \
+                                  _Static_assert((sizeof(table_) / sizeof((table_)[0])) <= STATEMENT_KEYS_MOST,        \
+                                                 "a table of keys holds STATEMENT_KEYS_MOST rows at most");            \
+                                  unsigned int rows;                                                                   \
+                              })))
 
 #endif

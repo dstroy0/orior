@@ -70,7 +70,8 @@ static PhysicsBox step_pushbox(const Reddo2dWorld *world, unsigned int row)
 
 // Each two rows whose pushboxes overlap move apart across, each by half of the overlap past STEP_PUSH_REST. The row at
 // the left goes left, and of two at one place the first row goes left. Thus a row that walks into another pushes it
-// at half its speed. The walls come after, and they stop a row that a push moves into a wall
+// at half its speed. A push also moves the points of a limp ragdoll, which its row follows. The walls come after, and
+// they stop a row that a push moves into a wall
 static void step_pushes(Reddo2dWorld *world, unsigned int count)
 {
     unsigned int boxes = 0u;
@@ -97,6 +98,8 @@ static void step_pushes(Reddo2dWorld *world, unsigned int count)
         const embed_i32 push = (overlap > STEP_PUSH_REST) ? ((overlap - STEP_PUSH_REST) / 2) : 0;
         world->x[left] -= push;
         world->x[right] += push;
+        world_ragdoll_moved(world, left, -push);
+        world_ragdoll_moved(world, right, push);
     }
 }
 

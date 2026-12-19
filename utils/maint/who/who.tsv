@@ -3922,3 +3922,4 @@ number	source
 0x0f54	utils/test/src/includes/reddo/reddo2d/bake_outline_test.c
 0x0f55	utils/test/src/includes/reddo/reddo2d/edit_vertex_test.c
 0x0f56	utils/test/src/includes/reddo/reddo2d/state_test.c
+0x0f57	utils/test/src/includes/reddo/reddo2d/demo_test.c

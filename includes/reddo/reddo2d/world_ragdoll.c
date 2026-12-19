@@ -468,6 +468,21 @@ static PhysicsMass ragdoll_mass(Reddo2dWorld *world, unsigned int row)
     return mass;
 }
 
+void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x)
+{
+    const unsigned int at = world->ragdoll[row];
+    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL) || (world->strength[row] != 0))
+    {
+        return;
+    }
+    PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
+    for (unsigned int point = 0u; point < ragdoll->count; point += 1u)
+    {
+        ragdoll->x[point] += x;
+        ragdoll->x_previous[point] += x;
+    }
+}
+
 void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int other, embed_i32 x, embed_i32 y)
 {
     if (row == REDDO2D_NONE)
