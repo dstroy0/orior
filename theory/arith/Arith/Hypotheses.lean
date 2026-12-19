@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.ExpBound
+import Arith.LogBound
 
 /-!
 # arith, the tests of the hypotheses
@@ -11,7 +11,7 @@ import Arith.ExpBound
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
 `Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
-`Absolute.lean` and `ExpBound.lean` holds under its hypotheses.
+`Absolute.lean`, `ExpBound.lean` and `LogBound.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -749,5 +749,72 @@ theorem exp_bound_witness :
     exact zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
   · simp only [Rat.cast_one, zpow_zero, mul_one, abs_one]
     exact one_lt_zpow₀ (by norm_num) (by norm_num)
+
+/-! ## The logarithm against the real logarithm -/
+
+/-- The bits of 1 meet the hypotheses of `field_of_big`, `logm_normal`, `log_parts`, `log_fold`, `ratio_facts`,
+`log_steps` and `log_bound`. 1 times `2 ^ 0` meets those of `int_exact`. The zero-or-normal operations of
+`Absolute.lean` hold at 1 and 1. -/
+theorem log_witness :
+    one < 2 ^ 64 ∧ binary64.finite one = true ∧ 0 < binary64.value one ∧ binary64.sign one = false ∧
+      binary64.field one ≠ 0 ∧ pow2 (-1022) ≤ binary64.value one ∧
+      Functions.le one Functions.zero = false ∧ Functions.finite one = true ∧
+      (1 : Int).natAbs < 2 ^ 53 ∧ (-1074 : Int) ≤ 0 ∧ (0 : Int) ≤ 970 ∧
+      ((1 : Rat) = 0 ∨ (2 : ℝ) ^ (-1022 : ℤ) ≤ |((1 : Rat) : ℝ)|) ∧ |((1 : Rat) : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧
+      ((binary64.value one : ℝ) * (binary64.value one : ℝ) = 0 ∨
+        (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value one : ℝ) * (binary64.value one : ℝ)|) ∧
+      |(binary64.value one : ℝ) * (binary64.value one : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧
+      ((binary64.value one : ℝ) + (binary64.value one : ℝ) = 0 ∨
+        (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value one : ℝ) + (binary64.value one : ℝ)|) ∧
+      |(binary64.value one : ℝ) + (binary64.value one : ℝ)| ≤ 2 ^ (1023 : ℤ) ∧ binary64.value one ≠ 0 ∧
+      ((binary64.value one : ℝ) / (binary64.value one : ℝ) = 0 ∨
+        (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value one : ℝ) / (binary64.value one : ℝ)|) ∧
+      |(binary64.value one : ℝ) / (binary64.value one : ℝ)| ≤ 2 ^ (1023 : ℤ) := by
+  obtain ⟨f, s, v, b⟩ := one_facts
+  obtain ⟨zf, zv, -⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  have notLe : Functions.le one Functions.zero = false := by
+    unfold Functions.le Format.le
+    rw [zbits, Floor.lt_finite one _ f zf, Round.eq_finite one _ f zf, zv, v]
+    decide
+  have vR : (binary64.value one : ℝ) = 1 := by rw [v]; norm_num
+  have g0 : (2 : ℝ) ^ (-1022 : ℤ) ≤ 1 := zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num)
+  have g1 : (1 : ℝ) ≤ 2 ^ (1023 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
+  have g2 : (2 : ℝ) ≤ 2 ^ (1023 : ℤ) := le_trans (by norm_num) ExpBound.k_le
+  rw [vR]
+  refine ⟨b, f, by rw [v]; decide, s, one_field_ne,
+    by rw [v]; norm_num [pow2]; exact inv_le_one_of_one_le₀ (one_le_pow₀ (by norm_num)), notLe,
+    by rw [Bits.finite_field]; exact f, by decide, by decide, by decide, ?_, ?_, ?_, ?_, ?_, ?_,
+    by rw [v]; decide, ?_, ?_⟩ <;> norm_num
+  · exact g0
+  · exact g1
+  · exact g0
+  · exact g1
+  · exact le_trans g0 (by norm_num)
+  · exact g2
+  · exact g0
+  · exact g1
+
+/-- Zero bits and the real 0 meet the hypotheses of `log_series`, and with the bits of 1 those of `log_horner`. 0
+meets those of `log_tail` and `poly_bounds`. A power of 0, a ratio of 0 and `LN = l2 = 0.7` meet those of
+`log_sum_ok` and `log_combine`. -/
+theorem log_series_witness :
+    binary64.finite zero = true ∧ binary64.finite one = true ∧ |(0 : ℝ)| ≤ 1 / 32 ∧
+      |(binary64.value zero : ℝ) - 0| ≤ 1 / 2 ^ 54 ∧ |(1 : ℝ)| ≤ 2 ∧
+      |(binary64.value one : ℝ) - 1| ≤ 4 / 2 ^ 53 ∧ |(1 : ℝ)| ≤ 1 ∧ |(binary64.value one : ℝ) - 1| ≤ 1 / 2 ^ 53 ∧
+      |(0 : ℝ)| ≤ 17158 / 100000 ∧ (0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 3 / 100 ∧
+      ((0 : ℝ) = 0 ∨ 1 ≤ |(0 : ℝ)|) ∧ |(0 : ℝ)| ≤ 1100 ∧ (69 / 100 : ℝ) ≤ 7 / 10 ∧ (7 / 10 : ℝ) ≤ 7 / 10 ∧
+      |(0 : ℝ) - 0 * (7 / 10)| ≤ |(0 : ℝ) * (7 / 10)| * (1 / 2 ^ 53) ∧ ((0 : ℝ) = 0 ∨ 1 / 2 ^ 58 ≤ |(0 : ℝ)|) ∧
+      |(0 : ℝ)| ≤ 36 / 100 ∧ (6931 / 10000 : ℝ) ≤ 7 / 10 ∧ |(7 / 10 : ℝ) - 7 / 10| ≤ 1 / 2 ^ 55 ∧
+      (0 : ℝ) < 7 / 10 ∧ |(0 : ℝ) - 0| ≤ 4 / 2 ^ 53 * |(0 : ℝ)| ∧ (1 : ℝ) ≤ 1 ∧ (1 : ℝ) ≤ 103 / 100 ∧
+      |(0 : ℝ) - 2 * 0 * 1| ≤ 2 * |(0 : ℝ)| * (82 / 10 / 2 ^ 53) ∧ |(1 : ℝ) - 1| ≤ 4 / 2 ^ 53 ∧
+      |(0 : ℝ) - 2 * 0| ≤ |2 * (0 : ℝ)| * (1 / 2 ^ 53) ∧ |(0 : ℝ) - 0 * 1| ≤ |(0 : ℝ) * 1| * (1 / 2 ^ 53) ∧
+      |(0 : ℝ) - (0 + 0)| ≤ |(0 : ℝ) + 0| * (1 / 2 ^ 53) := by
+  obtain ⟨f, -, v, -⟩ := one_facts
+  obtain ⟨zf, zv, -⟩ := zero_facts false
+  have zbits : zero = binary64.zero false := rfl
+  rw [zbits, zv, v]
+  refine ⟨zf, f, ?_⟩
+  norm_num
 
 end Arith.Hypotheses

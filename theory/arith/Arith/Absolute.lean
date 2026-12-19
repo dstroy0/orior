@@ -12,6 +12,8 @@ functions takes each step in this form, where a term can fall below the normal r
 - `big_ok`. A rational at most `2 ^ 1023` in size is at most the greatest finite double.
 - `mul_abs`, `add_abs`, `sub_abs`, `div_abs`. The four operations on finite bits, with a result at most `2 ^ 1023`
   in size, in that form.
+- `rel_or_zero`, `mul_rel0`, `add_rel0`, `div_rel0`. `round` and three operations, with a result that is 0 or from
+  `2 ^ -1022` to `2 ^ 1023` in size, lie within its size times `2 ^ -53` of it.
 - `lit_value`. A decimal from `2 ^ k` to below `2 ^ (k + 1)`, within less than half a step of `n * 2 ^ (k - 52)`,
   gives finite bits of the value `n * 2 ^ (k - 52)`.
 -/
@@ -147,6 +149,88 @@ theorem div_abs (x y : Nat) (hx : binary64.finite x = true) (hy : binary64.finit
     · exact absurd (Remainder.zero_value y h) hz
   obtain ⟨val, fin_of⟩ := Remainder.div_round x y hx hy notZero
   obtain ⟨f, b, h⟩ := abs_round _ (big_ok _ (by rw [c]; exact hi))
+  rw [c] at h
+  unfold Functions.div
+  rw [val]
+  exact ⟨(fin_of f b).1, (fin_of f b).2, h⟩
+
+/-- `round` of a rational that is 0, or from `2 ^ -1022` to `2 ^ 1023` in size, lies within its size times
+`2 ^ -53` of it. Its bits are finite and below `2 ^ 64`. -/
+theorem rel_or_zero (q : Rat) (lo : q = 0 ∨ (2 : ℝ) ^ (-1022 : ℤ) ≤ |(q : ℝ)|)
+    (hi : |(q : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ)) :
+    binary64.finite (binary64.round q) = true ∧ binary64.round q < 2 ^ 64 ∧
+      |(binary64.value (binary64.round q) : ℝ) - (q : ℝ)| ≤ |(q : ℝ)| * (2 : ℝ) ^ (-53 : ℤ) := by
+  rcases lo with h0 | hlo
+  · have r0 : binary64.round q = binary64.zero false := by
+      unfold Format.round
+      exact ite_eq_left h0
+    obtain ⟨zf, zv, zb⟩ := Round.zero_facts false
+    rw [r0, zv, h0]
+    exact ⟨zf, zb, by simp⟩
+  · obtain ⟨g1, g2⟩ := RootBound.range_ok q hlo hi
+    obtain ⟨a, b, f, bd⟩ := Relative.rel_round q g1 g2
+    exact ⟨f, bd, rel_real _ _ a b⟩
+
+/-- The product of finite bits, 0 or from `2 ^ -1022` to `2 ^ 1023` in size, lies within its size times `2 ^ -53` of
+the exact product. -/
+theorem mul_rel0 (x y : Nat) (hx : binary64.finite x = true) (hy : binary64.finite y = true)
+    (lo : (binary64.value x : ℝ) * (binary64.value y : ℝ) = 0 ∨
+      (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value x : ℝ) * (binary64.value y : ℝ)|)
+    (hi : |(binary64.value x : ℝ) * (binary64.value y : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ)) :
+    binary64.finite (Functions.mul x y) = true ∧ Functions.mul x y < 2 ^ 64 ∧
+      |(binary64.value (Functions.mul x y) : ℝ) - (binary64.value x : ℝ) * (binary64.value y : ℝ)| ≤
+        |(binary64.value x : ℝ) * (binary64.value y : ℝ)| * (2 : ℝ) ^ (-53 : ℤ) := by
+  have c : ((binary64.value x * binary64.value y : Rat) : ℝ) =
+      (binary64.value x : ℝ) * (binary64.value y : ℝ) := by
+    push_cast
+    rfl
+  obtain ⟨val, fin_of⟩ := Split.mul_round x y hx hy
+  obtain ⟨f, b, h⟩ := rel_or_zero _ (by rw [c]; exact_mod_cast lo) (by rw [c]; exact hi)
+  rw [c] at h
+  unfold Functions.mul
+  rw [val]
+  exact ⟨(fin_of f b).1, (fin_of f b).2, h⟩
+
+/-- The sum of finite bits, 0 or from `2 ^ -1022` to `2 ^ 1023` in size, lies within its size times `2 ^ -53` of the
+exact sum. -/
+theorem add_rel0 (x y : Nat) (hx : binary64.finite x = true) (hy : binary64.finite y = true)
+    (lo : (binary64.value x : ℝ) + (binary64.value y : ℝ) = 0 ∨
+      (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value x : ℝ) + (binary64.value y : ℝ)|)
+    (hi : |(binary64.value x : ℝ) + (binary64.value y : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ)) :
+    binary64.finite (Functions.add x y) = true ∧ Functions.add x y < 2 ^ 64 ∧
+      |(binary64.value (Functions.add x y) : ℝ) - ((binary64.value x : ℝ) + (binary64.value y : ℝ))| ≤
+        |(binary64.value x : ℝ) + (binary64.value y : ℝ)| * (2 : ℝ) ^ (-53 : ℤ) := by
+  have c : ((binary64.value x + binary64.value y : Rat) : ℝ) =
+      (binary64.value x : ℝ) + (binary64.value y : ℝ) := by
+    push_cast
+    rfl
+  obtain ⟨val, fin_of⟩ := Split.add_round x y hx hy
+  obtain ⟨f, b, h⟩ := rel_or_zero _ (by rw [c]; exact_mod_cast lo) (by rw [c]; exact hi)
+  rw [c] at h
+  unfold Functions.add
+  rw [val]
+  exact ⟨(fin_of f b).1, (fin_of f b).2, h⟩
+
+/-- The quotient of finite bits by a value other than 0, 0 or from `2 ^ -1022` to `2 ^ 1023` in size, lies within
+its size times `2 ^ -53` of the exact quotient. -/
+theorem div_rel0 (x y : Nat) (hx : binary64.finite x = true) (hy : binary64.finite y = true)
+    (hz : binary64.value y ≠ 0)
+    (lo : (binary64.value x : ℝ) / (binary64.value y : ℝ) = 0 ∨
+      (2 : ℝ) ^ (-1022 : ℤ) ≤ |(binary64.value x : ℝ) / (binary64.value y : ℝ)|)
+    (hi : |(binary64.value x : ℝ) / (binary64.value y : ℝ)| ≤ (2 : ℝ) ^ (1023 : ℤ)) :
+    binary64.finite (Functions.div x y) = true ∧ Functions.div x y < 2 ^ 64 ∧
+      |(binary64.value (Functions.div x y) : ℝ) - (binary64.value x : ℝ) / (binary64.value y : ℝ)| ≤
+        |(binary64.value x : ℝ) / (binary64.value y : ℝ)| * (2 : ℝ) ^ (-53 : ℤ) := by
+  have c : ((binary64.value x / binary64.value y : Rat) : ℝ) =
+      (binary64.value x : ℝ) / (binary64.value y : ℝ) := by
+    push_cast
+    rfl
+  have notZero : binary64.isZero y = false := by
+    cases h : binary64.isZero y
+    · rfl
+    · exact absurd (Remainder.zero_value y h) hz
+  obtain ⟨val, fin_of⟩ := Remainder.div_round x y hx hy notZero
+  obtain ⟨f, b, h⟩ := rel_or_zero _ (by rw [c]; exact_mod_cast lo) (by rw [c]; exact hi)
   rw [c] at h
   unfold Functions.div
   rw [val]
