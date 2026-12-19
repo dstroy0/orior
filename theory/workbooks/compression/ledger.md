@@ -3660,7 +3660,23 @@ samples. The EM movie is in the host section below.
 | SAR scene, 16001 × 16001, 8 bits | 256,032,001 | 134,550,316 | 142,626,639 | 124,660,216 | flat |
 
 On the depth piece, xz and zstd both code smaller than arto. The byte form keeps the depth piece. Its matcher looks back
-32 KiB, and one frame holds 614,400 bytes. A guess, untested: the matcher cannot reach the frame before.
+32 KiB, and one frame holds 614,400 bytes.
+
+The reach to the frame before is a small part of the gap. Each frame
+alone takes 3,912,876 bytes under xz. The piece takes 4,479,740 bytes under zstd at a window of 32 KiB. The table
+gives xz at a dictionary of 32 KiB, with one part of LZMA changed in each row:
+
+| xz -9e, dictionary 32 KiB | bytes |
+|---|---|
+| as it is | 3,839,365 |
+| the greedy parse of fast mode | 4,550,662 |
+| no byte before in the literal context (lc=0) | 3,839,359 |
+| no position in the contexts (pb=0, lp=0) | 3,875,829 |
+| the position of a 16-bit word (pb=1, lp=1) | 3,832,352 |
+| a dictionary of 64 MiB | 3,699,816 |
+
+The parse holds most of the gap. LZMA's normal mode prices each token in its model and picks the cheapest path. The byte
+form of kcr takes the lazy parse of the deflate matcher, which looks one place ahead.
 
 `-P size` against `-P decode`. The encode is the time of the whole run, and `-d` writes the source again:
 
