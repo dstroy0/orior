@@ -25,4 +25,5 @@ import Arith.CbrtBound
 import Arith.Absolute
 import Arith.ExpBound
 import Arith.LogBound
+import Arith.LogFamily
 import Arith.Hypotheses

@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.LogBound
+import Arith.LogFamily
 
 /-!
 # arith, the tests of the hypotheses
@@ -11,7 +11,7 @@ import Arith.LogBound
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
 `Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
-`Absolute.lean`, `ExpBound.lean` and `LogBound.lean` holds under its hypotheses.
+`Absolute.lean`, `ExpBound.lean`, `LogBound.lean` and `LogFamily.lean` holds under its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -816,5 +816,38 @@ theorem log_series_witness :
   rw [zbits, zv, v]
   refine ⟨zf, f, ?_⟩
   norm_num
+
+/-! ## The functions over the logarithm -/
+
+/-- The bits of `-1 / 2` meet the hypotheses of `near_minus_one`. The bits of 1 meet those of `log_size`,
+`log10_bound`, `log1p_outer` and `log1p_bound`. `w = x = 1` meets those of `log_near`. A value of 0, a sum of 2, a
+ratio of 0 and `η = 0` meet those of `ratio_near` and `log1p_combine`. -/
+theorem log_family_witness :
+    binary64.finite (binary64.round (-1 / 2)) = true ∧ binary64.round (-1 / 2) < 2 ^ 64 ∧
+      (-1 : ℝ) < (binary64.value (binary64.round (-1 / 2)) : ℝ) ∧
+      (binary64.value (binary64.round (-1 / 2)) : ℝ) ≤ -1 / 2 ∧
+      one < 2 ^ 64 ∧ binary64.finite one = true ∧ 0 < binary64.value one ∧
+      (-1 : ℝ) < (binary64.value one : ℝ) ∧ (binary64.value one : ℝ) ≤ 2 ^ (1022 : ℤ) ∧
+      ((binary64.value one : ℝ) < -1 / 4 ∨ 1 / 4 < (binary64.value one : ℝ)) ∧
+      (0 : ℝ) < 1 ∧ |(1 : ℝ) - 1| ≤ 1 * (1 / 2 ^ 53) ∧
+      |(0 : ℝ)| ≤ 1 / 4 ∧ |(2 : ℝ) - (2 + 0)| ≤ (2 + 0) * (1 / 2 ^ 53) ∧
+      |(0 : ℝ) - 0 / 2| ≤ |(0 : ℝ) / 2| * (1 / 2 ^ 53) + 0 ∧
+      (0 : ℝ) ≤ 0 ∧ |(0 : ℝ) - 0| ≤ 2001 / 1000 / 2 ^ 53 * |(0 : ℝ)| + 0 ∧ (1 : ℝ) ≤ 1 ∧
+      (1 : ℝ) ≤ 103 / 100 ∧ |(0 : ℝ) - 2 * 0 * 1| ≤ 2 * |(0 : ℝ)| * (82 / 10 / 2 ^ 53) ∧
+      |(1 : ℝ) - 1| ≤ 4 / 2 ^ 53 ∧ |(0 : ℝ) - 2 * 0| ≤ |2 * (0 : ℝ)| * (1 / 2 ^ 53) + 0 ∧
+      |(0 : ℝ) - 0 * 1| ≤ |(0 : ℝ) * 1| * (1 / 2 ^ 53) + 0 := by
+  obtain ⟨hf, -, hv, hb⟩ := round_exact true 1 (-1) (by decide) (by decide) (by decide) (by decide)
+  have e : signOf true * ((1 : Nat) : Rat) * pow2 (-1) = -1 / 2 := by norm_num [signOf, pow2]
+  rw [e] at hf hv hb
+  obtain ⟨f, -, v, b⟩ := one_facts
+  have g : (1 : ℝ) ≤ 2 ^ (1022 : ℤ) := one_le_zpow₀ (by norm_num) (by norm_num)
+  rw [hv, v]
+  refine ⟨hf, hb, ?_, ?_, b, f, by decide, ?_, ?_, ?_⟩
+  · norm_num
+  · norm_num
+  · norm_num
+  · push_cast
+    exact g
+  · norm_num
 
 end Arith.Hypotheses

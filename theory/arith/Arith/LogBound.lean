@@ -731,12 +731,27 @@ theorem log_steps (v : Nat) (hz : Functions.le v Functions.zero = false) (fv : F
   simp only [hz, fv, Bool.false_eq_true, Bool.not_true, ↓reduceIte]
   split_ifs <;> rfl
 
+/-- A real within `2 ^ -53` of `y`, times `|y|`, where `y` is 0 or at least `2 ^ -58` in size, is 0 or at least
+`2 ^ -59` in size. -/
+theorem zero_or_big (x y : ℝ) (h : |x - y| ≤ |y| * (1 / 2 ^ 53)) (hy : y = 0 ∨ 1 / 2 ^ 58 ≤ |y|) :
+    x = 0 ∨ 1 / 2 ^ 59 ≤ |x| := by
+  rcases hy with h0 | h0
+  · left
+    rw [h0, sub_zero, abs_zero, zero_mul] at h
+    exact abs_nonpos_iff.mp h
+  · right
+    have := abs_sub_abs_le_abs_sub y x
+    rw [abs_sub_comm] at this
+    have := mul_le_mul_of_nonneg_right (le_refl |y|) (show (0 : ℝ) ≤ 1 / 2 ^ 53 by positivity)
+    nlinarith [abs_nonneg y]
+
 /-- `arith_log` of finite bits of a value `V` above 0 lies within `2 ^ -48` of the real logarithm of `V`, times the
-size of that logarithm. Its bits are finite and below `2 ^ 64`. -/
+size of that logarithm. Its bits are finite and below `2 ^ 64`, and their value is 0 or at least `2 ^ -59` in size. -/
 theorem log_bound (v : Nat) (hv : v < 2 ^ 64) (fv : binary64.finite v = true) (pos : 0 < binary64.value v) :
     binary64.finite (Functions.log v) = true ∧ Functions.log v < 2 ^ 64 ∧
       |(binary64.value (Functions.log v) : ℝ) - Real.log (binary64.value v : ℝ)| ≤
-        (2 : ℝ) ^ (-48 : ℤ) * |Real.log (binary64.value v : ℝ)| := by
+        (2 : ℝ) ^ (-48 : ℤ) * |Real.log (binary64.value v : ℝ)| ∧
+      ((binary64.value (Functions.log v) : ℝ) = 0 ∨ 1 / 2 ^ 59 ≤ |(binary64.value (Functions.log v) : ℝ)|) := by
   obtain ⟨zf, zv, -⟩ := Round.zero_facts false
   have zbits : Functions.zero = binary64.zero false := rfl
   have notLe : Functions.le v Functions.zero = false := by
@@ -991,7 +1006,7 @@ theorem log_bound (v : Nat) (hv : v < 2 ^ 64) (fv : binary64.finite v = true) (p
       · exact Or.inr (le_trans g56 h))
     (le_trans sumhi (le_trans (by norm_num) ExpBound.k_le))
   rw [u] at rese
-  refine ⟨resf, resb, ?_⟩
+  refine ⟨resf, resb, ?_, zero_or_big _ _ rese sumz⟩
   have l2 := lnTwo_near
   have e2 : ((lnTwoValue : Rat) : ℝ) = 6243314768165359 / 2 ^ 53 := by
     unfold lnTwoValue
