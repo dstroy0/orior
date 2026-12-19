@@ -7,6 +7,7 @@
 #include "../codecs/tower/tower_level.h"
 #include "../error_frame/error_note.h"
 #include "../platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 #include "entry_names.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -556,12 +557,32 @@ static int entry_shard_sides(const char *source, const unsigned long long *place
     return ok;
 }
 
+// The axes word `axes` of -a on the axes of a grid's `extent`. It names each axis, with t and z above y and x, and the
+// grid cuts the last two. 1 where it does so, and the extent's axes then take its letters. 0 where it does not, and
+// the extent stays as it is
+static int entry_grid_axes(const char *axes, EngineArrayExtent *extent)
+{
+    const unsigned int rank = extent->rank;
+    const size_t stated =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = axes, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    int fits = (rank >= 2u) && (stated == rank) && (axes[rank - 2u] == 'y') && (axes[rank - 1u] == 'x');
+    for (unsigned int axis = 0u; fits && ((axis + 2u) < rank); axis += 1u)
+    {
+        fits = (axes[axis] == 't') || (axes[axis] == 'z');
+    }
+    for (unsigned int axis = 0u; fits && (axis < rank); axis += 1u)
+    {
+        extent->axes[axis] = axes[axis];
+    }
+    return fits;
+}
+
 // The grid of the TIFF array at `source` under `lanes_most`. `*tiled` takes 1 where the array takes one, and
 // `side`, where not NULL, takes the construction set of the grid. The construction set holds its bytes for the whole
 // run: the file less its chunks and each chunk's part. The grid thus takes only the lanes of the budget past those
-// bytes. 1, or 0 with the error set
-static int entry_tiff_grid(const char *source, unsigned long long lanes_most, EngineSideBytes *side, int *tiled,
-                           EngineError *error)
+// bytes. `axes`, where not NULL, is the axes word of -a. 1, or 0 with the error set
+static int entry_tiff_grid(const char *source, const char *axes, unsigned long long lanes_most, EngineSideBytes *side,
+                           int *tiled, EngineError *error)
 {
     *tiled = 0;
     EngineArrayExtent extent;
@@ -569,9 +590,10 @@ static int entry_tiff_grid(const char *source, unsigned long long lanes_most, En
     const EngineDescribeRequest describe = {source, NULL, entry_ingest_tools(), &extent, error};
     const int ok =
         (lanes_most == 0ULL) || ENGINE_CHECK(tiff_describe(&describe) == 0L, source, error, ENGINE_ERROR_REQUEST);
-    // A tile keeps the array's own axes, and its head names each as t, z, y or x. An array with another axis, or a
-    // stack of pages that names none, goes whole, where -a names its axes
-    int named = ok && (lanes_most != 0ULL);
+    // A tile's head names each axis as t, z, y or x: the file's own names, or those of -a. An array with another axis
+    // goes whole. A stack of pages that names no axis goes whole. An array whose axes word does not end in y and x
+    // goes whole.
+    int named = ok && (lanes_most != 0ULL) && ((axes == NULL) || entry_grid_axes(axes, &extent));
     for (unsigned int axis = 0u; named && (axis < extent.rank); axis += 1u)
     {
         const char letter = extent.axes[axis];
@@ -586,6 +608,7 @@ static int entry_tiff_grid(const char *source, unsigned long long lanes_most, En
     // the rest. Where that leaves no row of chunks, the overviews keep their own bytes and the levels go
     unsigned long long cut_side = 0ULL;
     unsigned long long held = 0ULL;
+    unsigned long long left = 0ULL;
     for (unsigned int derive = 1u; cut_side == 0ULL; derive -= 1u)
     {
         const TiffShardRequest request = {source, entry_ingest_tools(), tile_side, side, tiled, error, derive};
@@ -600,7 +623,7 @@ static int entry_tiff_grid(const char *source, unsigned long long lanes_most, En
         const unsigned long long working = tiff_grid_working(side, 0ULL);
         held = krep_construction_held(side) + working;
         const unsigned long long held_lanes = (held + ENTRY_TILE_LANE_BYTES - 1ULL) / ENTRY_TILE_LANE_BYTES;
-        const unsigned long long left = (held_lanes < lanes_most) ? (lanes_most - held_lanes) : 0ULL;
+        left = (held_lanes < lanes_most) ? (lanes_most - held_lanes) : 0ULL;
         cut_side = (left != 0ULL) ? entry_tile_side(&extent, left) : 0ULL;
         if ((cut_side != 0ULL) || (working == 0ULL) || (derive == 0u))
         {
@@ -608,7 +631,9 @@ static int entry_tiff_grid(const char *source, unsigned long long lanes_most, En
         }
         krep_side_release(side);
     }
-    const int cut = (cut_side != 0ULL) && (tiff_grid_cut(side, cut_side, error) == 0L);
+    // a group of pages holds the samples of the lanes left, each sample a lane for each plane of its element
+    const unsigned long long page_room = left / entry_parent_planes(KREP_PARENT_ELEMENT(extent.element_bytes, 0u));
+    const int cut = (cut_side != 0ULL) && (tiff_grid_cut(side, cut_side, page_room, error) == 0L);
     if (!cut)
     {
         EngineNote engine_note;
@@ -623,8 +648,8 @@ static int entry_tiff_grid(const char *source, unsigned long long lanes_most, En
     return ENGINE_CHECK(cut, side, error, ENGINE_ERROR_RESOURCE);
 }
 
-int entry_shard_images(const char *source, unsigned long long lanes_most, unsigned long long *count, int *tiled,
-                       EngineError *error)
+int entry_shard_images(const char *source, const char *axes, unsigned long long lanes_most, unsigned long long *count,
+                       int *tiled, EngineError *error)
 {
     *count = 0ULL;
     *tiled = 0;
@@ -652,7 +677,7 @@ int entry_shard_images(const char *source, unsigned long long lanes_most, unsign
     // a TIFF holds one array, which a shard takes only as a grid
     if (entry_parent_format(source) == KREP_PARENT_TIFF)
     {
-        const int ok = entry_tiff_grid(source, lanes_most, NULL, tiled, error);
+        const int ok = entry_tiff_grid(source, axes, lanes_most, NULL, tiled, error);
         *count = (*tiled != 0) ? 1ULL : 0ULL;
         return ok;
     }
@@ -752,7 +777,7 @@ static unsigned long long entry_writer_tiles(const EntryShardWriter *writer)
     {
         return writer->zarr.grid.tiles;
     }
-    return (writer->parent == KREP_PARENT_TIFF) ? (writer->tiff.grid.tiles_y * writer->tiff.grid.tiles_x)
+    return (writer->parent == KREP_PARENT_TIFF) ? tiff_grid_tiles(&writer->tiff.grid)
                                                 : (writer->fits.grid.tiles_y * writer->fits.grid.tiles_x);
 }
 
@@ -1966,7 +1991,7 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
     int tiled = 0;
     const unsigned long long side_begun = platform_clock_ns();
     int ok = (parent == KREP_PARENT_TIFF)
-                 ? (entry_tiff_grid(ingest->source, ingest->lanes_most, &side, &tiled, error) &&
+                 ? (entry_tiff_grid(ingest->source, ingest->axes, ingest->lanes_most, &side, &tiled, error) &&
                     ENGINE_CHECK(tiled != 0, ingest->source, error, ENGINE_ERROR_REQUEST))
                  : entry_fits_shard_side(ingest, &places, &images_count, &side);
     entry_phase_timed(ENTRY_PHASE_SIDE, side_begun);
@@ -2000,6 +2025,11 @@ int entry_shard_ingest(const EntryCrystalIngest *ingest)
     writer.parent = parent;
     ok = ok && entry_writer_begun(&writer, parent, &side, NULL, NULL, error) &&
          (krep_shard_begun(ingest->crystal, parent, error) != 0);
+    // the grid's tiles take the axes of -a, as entry_tiff_grid took them, and each tile's head names them
+    if (ok && (parent == KREP_PARENT_TIFF) && (ingest->axes != NULL))
+    {
+        (void)entry_grid_axes(ingest->axes, &writer.tiff.grid.extent);
+    }
     unsigned long long raw_bytes = 0ULL;
     unsigned long long crystal = 0ULL;
     for (unsigned long long image = 0ULL; ok && (image < images_count); image += 1ULL)

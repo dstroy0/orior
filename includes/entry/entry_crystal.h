@@ -495,12 +495,12 @@ extern "C"
 
     // The count of image units at `source`, into `count`. A shard keeps a crystal of each image. An image whose lanes
     // pass a `lanes_most` not 0 has a crystal for each tile, and then `tiled` takes 1. A TIFF array counts 1 only
-    // where it goes as a grid.
+    // where it goes as a grid. `axes`, where not NULL, is the axes word of -a, and it names the axes of a TIFF grid.
     //
     // The count is 0 where no shard holds the source. A source of two or more, or of a tiled image, goes into a shard
     // (ksh.h). 1, or 0 with the error set
-    int entry_shard_images(const char *source, unsigned long long lanes_most, unsigned long long *count, int *tiled,
-                           EngineError *error);
+    int entry_shard_images(const char *source, const char *axes, unsigned long long lanes_most,
+                           unsigned long long *count, int *tiled, EngineError *error);
 
     // 1 where the file at `path` is a shard of crystals, by its type and format and not by its name
     int entry_is_shard(const char *path);

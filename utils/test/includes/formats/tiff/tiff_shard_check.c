@@ -33,44 +33,52 @@ typedef struct
     unsigned int made;
     // 1 where the grid derives overviews from the array, and its bridge holds their levels
     unsigned int derives;
+    // The samples of a group of pages, where a stack's tiles hold groups of pages. 0 for a grid whose tiles hold
+    // every page
+    unsigned long long page_room;
 } CheckCase;
 
-static const CheckCase s_cases[] = {{"strips16", 6ULL, 1u, 0u, 0u},
-                                    {"strips16_be", 6ULL, 1u, 0u, 0u},
-                                    {"tiles16_edge", 8ULL, 1u, 0u, 0u},
-                                    {"tiles16_edge_be", 8ULL, 1u, 0u, 0u},
-                                    {"predictor2", 6ULL, 1u, 0u, 0u},
-                                    {"predictor2_be", 6ULL, 1u, 0u, 0u},
-                                    {"strips8_tail", 6ULL, 1u, 0u, 0u},
-                                    {"packed12", 6ULL, 1u, 0u, 0u},
-                                    {"packed12_spare", 6ULL, 1u, 0u, 0u},
-                                    {"packed12_tiles", 8ULL, 1u, 0u, 0u},
-                                    {"ljpeg_tiles", 8ULL, 1u, 0u, 0u},
-                                    {"ljpeg_two_components", 8ULL, 1u, 0u, 0u},
-                                    {"ljpeg_strips12", 6ULL, 1u, 0u, 0u},
-                                    {"dng_subifd", 8ULL, 1u, 0u, 0u},
-                                    {"dng_10", 8ULL, 1u, 0u, 0u},
-                                    {"exif_after", 6ULL, 1u, 0u, 0u},
-                                    {"stack", 8ULL, 1u, 0u, 0u},
-                                    {"tiles16_constant", 8ULL, 1u, 1u, 0u},
-                                    {"packbits", 6ULL, 0u, 0u, 0u},
-                                    {"shared", 6ULL, 2u, 0u, 0u},
-                                    {"stack_mixed", 6ULL, 0u, 0u, 0u},
-                                    {"deflate_tiles", 8ULL, 1u, 0u, 0u},
-                                    {"deflate_strips_32946", 6ULL, 1u, 0u, 0u},
-                                    {"deflate_stack", 8ULL, 1u, 0u, 0u},
-                                    {"deflate_stored", 6ULL, 3u, 0u, 0u},
-                                    {"tiles16_pad_zero", 8ULL, 1u, 0u, 0u},
-                                    {"tiles16_pad_edge_be", 8ULL, 1u, 0u, 0u},
-                                    {"packed12_tiles_pad_edge", 8ULL, 1u, 0u, 0u},
-                                    {"ljpeg_tiles_pad_zero", 8ULL, 1u, 0u, 0u},
-                                    {"deflate_tiles_pad_zero", 8ULL, 1u, 0u, 0u},
-                                    {"cog_deflate_nodata", 8ULL, 1u, 0u, 1u},
-                                    {"cog_tiles_be", 8ULL, 1u, 0u, 1u},
-                                    {"cog_tiles8", 8ULL, 1u, 0u, 1u},
-                                    {"cog_second_off", 8ULL, 1u, 0u, 1u},
-                                    {"cog_first_off", 8ULL, 1u, 0u, 0u},
-                                    {"cog_strips_odd", 6ULL, 1u, 0u, 0u}};
+// A stack of two pages of 21 by 13 in chunks of 8 by 8 holds no row of chunks of both pages at side 4. Its tiles then
+// hold groups of pages. One whole page fits in 273 samples. A page cut into squares of 8 fits in 64.
+static const CheckCase s_cases[] = {{"strips16", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"strips16_be", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"tiles16_edge", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"tiles16_edge_be", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"predictor2", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"predictor2_be", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"strips8_tail", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"packed12", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"packed12_spare", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"packed12_tiles", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"ljpeg_tiles", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"ljpeg_two_components", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"ljpeg_strips12", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"dng_subifd", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"dng_10", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"exif_after", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"stack", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"stack", 4ULL, 1u, 0u, 0u, 273ULL},
+                                    {"stack", 4ULL, 1u, 0u, 0u, 64ULL},
+                                    {"tiles16_constant", 8ULL, 1u, 1u, 0u, 0ULL},
+                                    {"packbits", 6ULL, 0u, 0u, 0u, 0ULL},
+                                    {"shared", 6ULL, 2u, 0u, 0u, 0ULL},
+                                    {"stack_mixed", 6ULL, 0u, 0u, 0u, 0ULL},
+                                    {"deflate_tiles", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"deflate_strips_32946", 6ULL, 1u, 0u, 0u, 0ULL},
+                                    {"deflate_stack", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"deflate_stack", 4ULL, 1u, 0u, 0u, 64ULL},
+                                    {"deflate_stored", 6ULL, 3u, 0u, 0u, 0ULL},
+                                    {"tiles16_pad_zero", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"tiles16_pad_edge_be", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"packed12_tiles_pad_edge", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"ljpeg_tiles_pad_zero", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"deflate_tiles_pad_zero", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"cog_deflate_nodata", 8ULL, 1u, 0u, 1u, 0ULL},
+                                    {"cog_tiles_be", 8ULL, 1u, 0u, 1u, 0ULL},
+                                    {"cog_tiles8", 8ULL, 1u, 0u, 1u, 0ULL},
+                                    {"cog_second_off", 8ULL, 1u, 0u, 1u, 0ULL},
+                                    {"cog_first_off", 8ULL, 1u, 0u, 0u, 0ULL},
+                                    {"cog_strips_odd", 6ULL, 1u, 0u, 0u, 0ULL}};
 
 static unsigned char s_file[CHECK_FILE_BYTES];
 static unsigned long long s_file_bytes;
@@ -217,7 +225,7 @@ static long long check_written(const char *path, const EngineIngestTools *tools,
     {
         return -1LL;
     }
-    const unsigned long long tiles = writer.grid.tiles_y * writer.grid.tiles_x;
+    const unsigned long long tiles = tiff_grid_tiles(&writer.grid);
     unsigned int flipped = 0u;
     for (unsigned long long tile = 0ULL; tile < (stop ? (tiles - 1ULL) : tiles); tile += 1ULL)
     {
@@ -272,9 +280,14 @@ static void check_grid(const CheckCase *one, const char *path, const EngineInges
     check_line(one->name, "the record names the grid leaf, and an uncut grid holds no crystal",
                (side->leaves == 1ULL) && ((side->pixel_stored[0] & TIFF_STORED_GRID) != 0ULL) &&
                    (tiff_leaf_crystals(side, 0ULL) == 0ULL) && (tiff_leaf_crystals(side, 1ULL) == 0ULL));
+    check_line(one->name,
+               (one->page_room != 0ULL) ? "the record's stored word names a grid of groups of pages"
+                                        : "the record's stored word names a grid of every page",
+               ((side->pixel_stored[0] & TIFF_STORED_PAGED) != 0ULL) == (one->page_room != 0ULL));
     check_line(one->name, "a budget with no room for a row of chunks cuts no grid",
-               tiff_grid_cut(side, 0ULL, &error) != 0L);
-    check_line(one->name, "the grid cuts at the budget's side", tiff_grid_cut(side, one->side, &error) == 0L);
+               tiff_grid_cut(side, 0ULL, 0ULL, &error) != 0L);
+    check_line(one->name, "the grid cuts at the budget's side",
+               tiff_grid_cut(side, one->side, one->page_room, &error) == 0L);
     unsigned long long crystals = 0ULL;
     const long long written = check_written(path, tools, side, 0u, 0u, &crystals);
     check_line(one->name, "the tiles write the file back byte for byte",
@@ -287,6 +300,12 @@ static void check_grid(const CheckCase *one, const char *path, const EngineInges
     {
         // 21 by 13 in tiles of 8 is 3 by 2 tiles, and the first holds one value
         check_line(one->name, "the tile of one value is constant, and the record gives it back", crystals == 5ULL);
+    }
+    if (one->page_room != 0ULL)
+    {
+        // a whole page is a tile, and a page cut into squares of 8 is 3 by 2 tiles
+        check_line(one->name, "each group of pages holds one page, whole or cut",
+                   crystals == ((one->page_room >= 273ULL) ? 2ULL : 12ULL));
     }
     unsigned long long ignored = 0ULL;
     check_line(one->name, "a changed sample fails the file's CRC-32",
@@ -371,7 +390,7 @@ static void check_case(const CheckCase *one, const char *files, const char *out)
     const TiffShardRequest underived = {path, &tools, one->side, &kept, &gridded, &error, 0u};
     const long kept_filled = tiff_shard_side(&underived);
     unsigned long long crystals = 0ULL;
-    const long long written = ((kept_filled == 0L) && (tiff_grid_cut(&kept, one->side, &error) == 0L))
+    const long long written = ((kept_filled == 0L) && (tiff_grid_cut(&kept, one->side, one->page_room, &error) == 0L))
                                   ? check_written(path, &tools, &kept, 0u, 0u, &crystals)
                                   : -1LL;
     check_line(one->name, "without derived overviews the bridge holds no level, and the tiles write the file back",

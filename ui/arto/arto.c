@@ -22,8 +22,8 @@
 // they share.
 //
 // The flag -M is the memory arto works in. The platform places a pool of that many bytes, and the pool refuses a take
-// past it. A FITS image whose crystal does not fit it goes into a shard as a grid of square tiles. A tile that is not
-// one value throughout has a crystal.
+// past it. A FITS or TIFF image whose crystal does not fit it goes into a shard as a grid of square tiles. A tile that
+// is not one value throughout has a crystal. With no -M the host's pool is the budget.
 //
 // A build that links the device (build_arto_device.sh) keeps the device's staging region in the host pool. Its tiles
 // thus fit -M less that region, and the pool of the device takes the same bytes. Where -M names none, the default
@@ -174,8 +174,8 @@ static void arto_usage(void)
               "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
               "     a zarr store whose chunks are raw, zstd, or blosc of lz4 gives a shard too, and -d writes each\n"
               "     file back\n"
-              "     -M is the bytes of arto's memory; a FITS image whose crystal passes it goes into a shard as\n"
-              "     tiles\n"
+              "     -M is the bytes of arto's memory, the pool where none is named; a FITS or TIFF image whose\n"
+              "     crystal passes it goes into a shard as tiles, and -a names the axes of a TIFF's tiles\n"
               "     -s writes a seal (.ksg) beside each file of the crystal; arto writes none without it\n"
               "     -p with any run gives the milliseconds of each phase of the work after it\n"
               "     -P names what the coder favors: one goal of size (the default), encode or decode, and the\n"
@@ -374,13 +374,14 @@ static int arto_compress(const ArtoArgs *args)
     const unsigned long long lanes_most = args->memory / ENTRY_TILE_LANE_BYTES;
     unsigned long long images = 0ULL;
     int tiled = 0;
-    if ((args->member == NULL) && (entry_shard_images(source, lanes_most, &images, &tiled, &error) == 0))
+    if ((args->member == NULL) && (entry_shard_images(source, args->axes, lanes_most, &images, &tiled, &error) == 0))
     {
         arto_failed(source, "its images were not counted", &error);
         return 0;
     }
-    // a tile keeps the image's own axes, and an order of other axes thus has no tile to take it
-    if ((tiled != 0) && (args->axes != NULL))
+    // A tile of a FITS or zarr image keeps the image's own axes, and an order of other axes has no tile to take it. A
+    // TIFF grid takes the axes of -a (entry_shard_images)
+    if ((tiled != 0) && (args->axes != NULL) && (entry_parent_format(source) != KREP_PARENT_TIFF))
     {
         arto_failed(source, "-a takes no image tiled under -M", &error);
         return 0;
@@ -1132,8 +1133,10 @@ int program_main(int argc, char **argv)
         return 2;
     }
     const unsigned long long begun = platform_clock_ns();
-    // the budget of the run, and the pool of the device at it where the program reaches one
+    // The budget of the run, and the pool of the device at it where the program reaches one. With no -M and no
+    // device, the budget is the host's pool. A source past it thus goes into tiles
     args.memory = entry_memory_budget(args.memory);
+    args.memory = (args.memory != 0ULL) ? args.memory : g_program_pool_bytes;
     int failed = 0;
     krep_disk_sealing(args.sealed);
     if (args.mode == ARTO_COMPRESS)

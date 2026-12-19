@@ -4257,3 +4257,36 @@ price no longer writes its code. Four sets ran again on main 3a80204a0, which ho
 
 Status: measured. The reports lie in ~/compress_bench/sensors/run_kcrparse and memfix_check, and in
 ~/compress_bench/noise_catalog/run_kcrparse31.
+
+## The EM movie in groups of pages (host)
+
+A TIFF stack whose pages each take one chunk cuts into tiles of whole pages. The EM movie stores each frame of
+4,092 by 5,760 as one strip. Its grid thus cuts no tile below a whole frame.
+
+Where not one row of chunks of every page fits the budget, the tiles of the grid take groups of pages. A tile takes
+as many whole pages as fit the budget, and one page cut into squares where not one page fits. The record of such a
+grid takes a tenth word, the pages of a tile, and its stored word names it. Without -M the budget is the pool,
+8,589,934,592 bytes.
+
+Host arto encodes the EM movie with `-a tyx` and no -M. The grid takes 4 tiles: three of 22 frames and one of 10.
+
+| tile | frames | bytes | samples |
+|---|---|---|---|
+| 0 | 22 | 79,414,735 | 518,538,240 |
+| 1 | 22 | 79,457,590 | 518,538,240 |
+| 2 | 22 | 79,481,530 | 518,538,240 |
+| 3 | 10 | 36,058,255 | 235,699,200 |
+
+| run | crystal | peak working set | seconds |
+|---|---|---|---|
+| the whole movie, -M 24 GiB | 275,384,423 | 18,084,454,592 | 779 |
+| groups of pages, the pool | 274,412,967 | 4,956,274,688 | 1,095 |
+
+The tiles take 971,456 bytes less than the whole movie, and a quarter of its memory. The crystal reads back, and
+the parent comes back byte for byte. The seconds of the whole movie are those of its first price under -N.
+
+The six files of device arto give the same bytes and roots at -M 50,327,272. A single page never takes groups of
+pages, and the grid of a stack whose row of chunks fits stays as it was. The check of the shard writer passes 544
+checks with 0 failed. Its new cases cut a stack of two pages into one whole page a tile, and into squares of 8.
+
+Status: measured. The EM movie encodes within the pool.

@@ -58,16 +58,23 @@ extern "C"
     // The bit of a leaf's stored word that names derived pages, whose head then leads the parts (tiff_derived.c). The
     // word is 8 bytes in every crystal. A file with no derived pages thus holds no byte for them
 #define TIFF_STORED_DERIVED (1ULL << 62u)
+    // The bit of a grid's stored word that names a grid whose tiles hold groups of pages. Its head then holds a tenth
+    // word, the pages of a tile. A grid without the bit holds every page in each tile
+#define TIFF_STORED_PAGED (1ULL << 61u)
     // the bits of the stored word that name no bytes
-#define TIFF_STORED_FLAGS (TIFF_STORED_GRID | TIFF_STORED_DERIVED)
+#define TIFF_STORED_FLAGS (TIFF_STORED_GRID | TIFF_STORED_DERIVED | TIFF_STORED_PAGED)
 #define TIFF_GRID_HEAD 72ULL
+#define TIFF_GRID_PAGED_HEAD 80ULL
     // a chunk or tile that a crystal holds, and one of one element throughout, which the record alone gives back
 #define TIFF_GRID_CRYSTAL 0u
 #define TIFF_GRID_CONSTANT 1u
 
     // The grid of the construction set `side` cut into tiles of at most `side` squared samples of a page, written in
-    // its record. 0, or -1 with the error set where not one row of chunks fits
-    long tiff_grid_cut(const EngineSideBytes *side, unsigned long long tile_side, EngineError *error);
+    // its record. A tile of a paged grid, where not one row of chunks of every page fits, holds a group of pages
+    // instead. The group holds at most `page_room` samples. 0, or -1 with the error set where not one row of chunks
+    // fits
+    long tiff_grid_cut(const EngineSideBytes *side, unsigned long long tile_side, unsigned long long page_room,
+                       EngineError *error);
 
     // the crystals the shard holds for the grid leaf `leaf`: its tiles less its constant ones, and 0 for another leaf
     unsigned long long tiff_leaf_crystals(const EngineSideBytes *side, unsigned long long leaf);
@@ -76,14 +83,18 @@ extern "C"
     // another leaf. The budget holds them for the whole run, as it does the construction set
     unsigned long long tiff_grid_working(const EngineSideBytes *side, unsigned long long leaf);
 
-    // A grid of an array: a tile's rows and columns, its tiles along y and x, and the axes above y as one count.
-    // `kinds` and `values` give each tile's kind and first element. They point into a writer's cells
+    // A grid of an array: a tile's rows and columns, its tiles along y and x, and the axes above y as one count. A
+    // tile holds `side_t` pages of `outer`, and the grid holds `tiles_t` groups of pages. A tile's number runs over
+    // the groups of pages, then y, then x. `kinds` and `values` give each tile's kind and first element. They point
+    // into a writer's cells
     typedef struct
     {
         unsigned long long side_y;
         unsigned long long side_x;
+        unsigned long long side_t;
         unsigned long long tiles_y;
         unsigned long long tiles_x;
+        unsigned long long tiles_t;
         unsigned long long outer;
         unsigned long long rows;
         unsigned long long columns;
@@ -91,6 +102,9 @@ extern "C"
         const unsigned char *kinds;
         const unsigned char *values;
     } TiffGrid;
+
+    // the count of tiles of the grid: its groups of pages, its tiles along y and its tiles along x
+    unsigned long long tiff_grid_tiles(const TiffGrid *grid);
 
     // The extent of `tile` of the grid, the array's with y and x cut to the tile, and the bytes of its elements
     void tiff_grid_tile_extent(const TiffGrid *grid, unsigned long long tile, EngineArrayExtent *extent,
