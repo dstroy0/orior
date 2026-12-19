@@ -1193,6 +1193,39 @@ static void key_shown_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
+// the key `name` given to the view, with its answer
+static int key_typed(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *name)
+{
+    return EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = name);
+}
+
+// Ctrl+C keeps the first key of rotate, and Ctrl+V at frame 1 puts it there, selected. Ctrl+X takes the first key
+// out, and Ctrl+V at frame 0 puts it back. One undo takes back each edit
+static void clipboard_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    const unsigned int first = shown_read().graph[2].first_key;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    cli_check((key_typed(work, frame, glyphs, "Mod+C") == (int)WORK_TAKEN) &&
+                  (EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 1u) != 0) &&
+                  (key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 0)\ntime 1\n") && !plot_key_selected(0u) &&
+                  plot_key_selected(1u),
+              "Ctrl+C then Ctrl+V puts a copy of the key at the frame on show, and the copy is the selection");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back the paste");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first);
+    cli_check((key_typed(work, frame, glyphs, "Mod+X") == (int)WORK_EDITED) && !view_holds(key, "deg 0)") &&
+                  (EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u) != 0) &&
+                  (key_typed(work, frame, glyphs, "Mod+V") == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\nend\n"),
+              "Ctrl+X takes the key out, and Ctrl+V at its frame puts it back");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(undone(work, frame, glyphs, key), "two undos take back the paste and the cut");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = first + 1u);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
+}
+
 // the most rows of the plot that a check keeps
 #define PLOT_ROWS 512
 
@@ -1380,6 +1413,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     favor_checked(work, frame, glyphs, key);
     lock_checked(work, frame, glyphs, key);
     key_shown_checked(work, frame, glyphs, key);
+    clipboard_checked(work, frame, glyphs, key);
     filter_checked(work, frame, glyphs, key);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&

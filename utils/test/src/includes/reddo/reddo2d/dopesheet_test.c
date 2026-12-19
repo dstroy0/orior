@@ -205,6 +205,68 @@ static void write_checked(void)
               "the text of the move reads whole");
 }
 
+// The body that the paste must give. The stepped rotate of hero goes to the time 0 in place of the rotate there, and
+// keeps its curve as a curve of its own. The rotate of arm goes to the time 0.5, after the event
+static const char s_pasted[] = "time 0\n"
+                               "hero.arm.rotate(deg 0)\n"
+                               "hero.rotate(deg 10) curve stepped\n"
+                               "time 0.2 curve stepped\n"
+                               "hero.rotate(deg 10)\n"
+                               "hero.translate(px 1 2)\n"
+                               "time 0.5\n"
+                               "event step\n"
+                               "hero.arm.rotate(deg 0)\n";
+
+// Two keys of the take pasted back into it: the stepped rotate of hero at the time 0, and the rotate of arm at 0.5.
+// The write gives the body with the rotate of hero at 0 replaced, and its text reads whole
+static void paste_checked(void)
+{
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int pasted =
+        skeleton_read() && (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                       .animation = 0u, .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u),
+                                       .body_out = &body, .entries_out = entries, .entries_room = 8u,
+                                       .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    const Reddo2dDopesheetEntry clipboard[2] = {entries[2], entries[1]};
+    const double times[2] = {0.0, 0.5};
+    char text[1024];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_text + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        entries[at].selected = 0u;
+    }
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        pasted = pasted &&
+                 EMBED_CALL(reddo2d_dopesheet.pasted, Reddo2dDopesheetCfg, .entries = entries, .entries_count = count,
+                            .entries_room = 8u, .entries_count_out = &count, .text = s_text + body.from,
+                            .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length,
+                            .pasted = &clipboard[at], .entry = at, .seconds = times[at]);
+    }
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    pasted = pasted && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                  .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                  .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    const unsigned long long wanted = sizeof(s_pasted) - 1u;
+    cli_check(pasted && (count == 6u) && (lines == 9u) && (out.at == wanted) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_pasted, .bytes = (size_t)wanted) == 0) &&
+                  (entries[4].selected == 1u) && (entries[5].selected == 1u),
+              "a paste replaces the key of its timeline at its time, and keeps its curve");
+    char whole[1024];
+    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    (void)mmgr_line_put_n(&joined, s_text, body.from);
+    (void)mmgr_line_put(&joined, s_pasted);
+    (void)mmgr_line_put(&joined, "end\n");
+    // the text of the check is far inside an unsigned int
+    cli_check(text_read(whole, (unsigned int)joined.at) && (s_skeleton.animations[0].keys == 6u),
+              "the text of the paste reads whole");
+}
+
 // The body that the keys must give. The rotate of hero at the frame 2 takes 25 in its place, and keeps its curve. The
 // translate of arm at the frame 3 gets a time of its own. The shear of hero at the frame 0 joins the keys of that time
 static const char s_keyed[] = "time 0\n"
@@ -833,6 +895,7 @@ int program_main(int word_count, char **words)
     dopesheet_checked();
     write_checked();
     key_checked();
+    paste_checked();
     own_curve_checked();
     value_checked();
     handle_checked();

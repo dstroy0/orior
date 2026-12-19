@@ -12,7 +12,7 @@
 // The edits of the keys rewrite the body of the animation (dopesheet_write.c). A key of the pose on show goes into the
 // body at its frame, as a statement of its tool (dopesheet_key.c). A key of the Graph takes a new value of one of its
 // curves in its statement (dopesheet_value.c). It also takes a new handle of its bezier, or a new curve
-// (dopesheet_curve.c)
+// (dopesheet_curve.c). A key of a clipboard goes into the body at a new time (dopesheet_paste.c)
 #ifndef REDDO2D_DOPESHEET_H
 #define REDDO2D_DOPESHEET_H
 #include "edit.h"
@@ -213,6 +213,17 @@ int reddo2d_dopesheet_curved(const Reddo2dDopesheetCfg *args);
 // The sort of the keys takes a cell from `owner`, and gives it back. The answer is 1, or 0 for no such preset or no
 // cell
 int reddo2d_dopesheet_shaped(const Reddo2dDopesheetCfg *args);
+// The key `pasted` of a clipboard put among the `entries_count` keys at `entries` of a take, at the time `seconds`.
+// Its lines are in `text`. The `length` bytes at `text_out` are the bytes of the take. Its statement and the lines
+// under it go after them, inside `text_room` bytes, and the new length goes into `length_out`.
+//
+// The words of a statement up to its bracket name its timeline. A key of that timeline at that time goes. The new key
+// takes the group of its timeline, or a group past each group of the take from `entry`, its place in the clipboard.
+// The selection holds it. Where the first key that stays at the time has another curve, the new key keeps its curve as
+// a curve of its own.
+//
+// The count of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
+int reddo2d_dopesheet_pasted(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -260,6 +271,7 @@ struct Reddo2dDopesheetCfg
     unsigned int curve;
     unsigned int preset;
     Reddo2dDopesheetEntry *partner;
+    const Reddo2dDopesheetEntry *pasted;
 };
 
 typedef struct
@@ -275,9 +287,10 @@ typedef struct
     int (*handled)(const Reddo2dDopesheetCfg *args);
     int (*curved)(const Reddo2dDopesheetCfg *args);
     int (*shaped)(const Reddo2dDopesheetCfg *args);
+    int (*pasted)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved,
-                   shaped);
+EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
+                   pasted);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -290,6 +303,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .handled = reddo2d_dopesheet_handled,
     .curved = reddo2d_dopesheet_curved,
     .shaped = reddo2d_dopesheet_shaped,
+    .pasted = reddo2d_dopesheet_pasted,
 };
 
 #endif

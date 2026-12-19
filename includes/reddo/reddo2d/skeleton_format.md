@@ -521,6 +521,11 @@ Key shown, in the bar of the Graph, or Ctrl+Shift+L, keys what the Graph or the 
 on show takes a key of the tool of that key, with its values at the frame on show. Thus the keys hold the pose of that
 frame. A key of a slot or of a constraint keys nothing. One undo takes back all of the keys.
 
+Ctrl+C copies the selected keys, each with its statement and its curve. Ctrl+X copies them, then deletes them.
+Ctrl+V pastes the keys at the frame on show, and each keeps its time from the first of them. A key of the same
+timeline at that time goes, and the pasted keys become the selection. A pasted key keeps its curve. Where the first
+key at its time has another curve, the pasted key takes a curve of its own.
+
 An edit of the text from outside the editor, such as an undo, keeps the selection on its keys. A key keeps its
 selection where its record, its timeline and its frame stay. Where the edit keeps the count of keys, a selected key
 that moved keeps the line of its statement.

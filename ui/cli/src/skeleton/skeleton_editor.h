@@ -734,4 +734,28 @@ EMBED_TABLE_STORAGE CliSkeletonFilterNs cli_skeleton_filter EMBED_UNUSED = {
     .reset = cli_skeleton_filter_reset,
 };
 
+// Copy of Spine: the clipboard keeps the selected keys of the active animation, each with its statement and its
+// curve. The text stays. 1, or 0 where the selection holds no key or the clipboard has no room
+int cli_skeleton_clip_copied(const CliSkeletonEditorCfg *args);
+// Cut of Spine: a copy of the selected keys, then their delete as one step of undo. 1 where the text changed
+int cli_skeleton_clip_cut(const CliSkeletonEditorCfg *args);
+// Paste of Spine: the keys of the clipboard put into the active animation at the frame on show. Each keeps its time
+// from the first of them, and a key of the same timeline at that time goes. The pasted keys become the selection,
+// as one step of undo. 1 where the text changed
+int cli_skeleton_clip_pasted(const CliSkeletonEditorCfg *args);
+
+// the clipboard of the keys
+typedef struct
+{
+    int (*copied)(const CliSkeletonEditorCfg *args);
+    int (*cut)(const CliSkeletonEditorCfg *args);
+    int (*pasted)(const CliSkeletonEditorCfg *args);
+} CliSkeletonClipNs;
+EMBED_TABLE_LAYOUT(CliSkeletonClipNs, copied, cut, pasted);
+EMBED_TABLE_STORAGE CliSkeletonClipNs cli_skeleton_clip EMBED_UNUSED = {
+    .copied = cli_skeleton_clip_copied,
+    .cut = cli_skeleton_clip_cut,
+    .pasted = cli_skeleton_clip_pasted,
+};
+
 #endif

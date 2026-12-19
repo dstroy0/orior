@@ -424,7 +424,8 @@ static void skeletonview_released(const WorkCfg *args)
 }
 
 // Delete and Backspace delete the selected keys of the Dopesheet. Ctrl+A selects the keys of the Dopesheet, or of the
-// Graph where it is on show. Ctrl+Shift+L is Key shown. The other keys that edit
+// Graph where it is on show. Ctrl+Shift+L is Key shown. Ctrl+C, Ctrl+X and Ctrl+V are Copy, Cut and Paste of the
+// keys. The other keys that edit
 // a text do nothing, with the text under the view kept as it is. Escape stays over the view, and each other key
 // passes on
 static unsigned int skeletonview_key(const WorkCfg *args)
@@ -436,6 +437,19 @@ static unsigned int skeletonview_key(const WorkCfg *args)
         return EMBED_CALL(cli_skeleton_sheet.deleted, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_SHEET_KEYS)
                    ? WORK_EDITED
                    : WORK_TAKEN;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+C", .cap = 16ULL}))
+    {
+        (void)EMBED_CALL(cli_skeleton_clip.copied, CliSkeletonEditorCfg, .key = NULL);
+        return WORK_TAKEN;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+X", .cap = 16ULL}))
+    {
+        return EMBED_CALL(cli_skeleton_clip.cut, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+V", .cap = 16ULL}))
+    {
+        return EMBED_CALL(cli_skeleton_clip.pasted, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Shift+L", .cap = 16ULL}))
     {
