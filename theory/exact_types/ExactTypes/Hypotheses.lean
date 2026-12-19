@@ -16,15 +16,16 @@ import ExactTypes.Line
 import ExactTypes.Record
 import ExactTypes.DoubleFields
 import ExactTypes.DecimalDouble
+import ExactTypes.Edouble
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
 `Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean`,
-`Hash.lean`, `Line.lean`, `Record.lean`, `DoubleFields.lean` and `DecimalDouble.lean` holds under its
-hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no
-theorem holds only because no value meets its hypotheses.
+`Hash.lean`, `Line.lean`, `Record.lean`, `DoubleFields.lean`, `DecimalDouble.lean` and `Edouble.lean` holds
+under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time.
+Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -1034,5 +1035,48 @@ theorem decimal_double_witness :
     fun _ => by decide, rfl⟩
   unfold Trimmed
   decide
+
+/-! ## The exact double -/
+
+/-- The calls of `Edouble.lean` take spreads below `2^bits` or `2^range` with 32 bits or fewer, exponents within 64
+bits, a width of 1 bit or more, and a known shift below `2^32`. Exponents 0 at a range of 1 bit meet each one. -/
+theorem edouble_spread_witness :
+    ((0 : Int) - 0).natAbs < 2 ^ 1 ∧ 1 ≤ 32 ∧ (-2 ^ 63 ≤ (0 : Int) ∧ (0 : Int) < 2 ^ 63) ∧ 1 ≤ 1 ∧
+      ((0 : Int) ≤ 0 → ((0 : Int) - 0).toNat < 2 ^ 32) ∧ ((0 : Int) - 0 - 0).natAbs < 2 ^ 32 ∧
+      Record.small (0 + 0) = true := by
+  decide
+
+/-- `intervalCut_spec` takes the ends below `2^(width + 2^range - 1)` in size. The ends 1 and 2 at a width of 1 bit
+and a range of 1 bit meet it. -/
+theorem edouble_cut_witness :
+    1 ≤ 1 ∧ 1 ≤ 32 ∧ (1 : Int).natAbs < 2 ^ (1 + 2 ^ 1 - 1) ∧ (2 : Int).natAbs < 2 ^ (1 + 2 ^ 1 - 1) := by
+  decide
+
+/-- `intervalQuotient_spec` takes a divisor that holds no 0 and a lift below `2^32`. The divisor `[1, 2]` at a width
+of 32 bits and 32 bits more meets it. -/
+theorem edouble_interval_quotient_witness : ((0 : Int) < 1 ∨ (2 : Int) < 0) ∧ (1 : Int) ≤ 2 ∧ 32 + 32 < 2 ^ 32 := by
+  decide
+
+/-- `ballQuotient_spec` and `ballQuotient_contains` take the flag `clear` at 1. The divisor `4 ± 1` and the dividend
+`3 ± 1`, each at the exponent 0, read at 0, meet each hypothesis. The quotient at an exponent gives a center and a
+radius, and the centers lie in their balls. -/
+theorem edouble_quotient_witness : ∃ cv rv, Edouble.clearOf 4 0 1 0 = 1 ∧ (0 : Int) ≤ 1 ∧
+    ((0 : Int) - 0).natAbs < 2 ^ 32 ∧ Record.small (0 + 0) = true ∧ ((0 : Int) + 0 - (0 + 0)).natAbs < 2 ^ 32 ∧
+    ((0 : Int) - 0 - 0).natAbs < 2 ^ 32 ∧ (min ((0 : Int) + 0) (0 + 0) - (0 + min 0 0) - 0).natAbs < 2 ^ 32 ∧
+    Edouble.RatioValue 3 (if Edouble.clearOf 4 0 1 0 = 1 then 4 else 1) (0 - 0 - 0) false cv ∧
+    Edouble.RatioValue (Edouble.radiusTop 3 0 1 0 4 0 1 0)
+      (if Edouble.clearOf 4 0 1 0 = 1 then ((4 : Int).natAbs : Int) * Edouble.marginOf 4 0 1 0 else 1)
+      (min (0 + 0) (0 + 0) - (0 + min 0 0) - 0) true rv ∧
+    Edouble.InBall (Edouble.val 3 0) (Edouble.val 3 0) (Edouble.val 1 0) ∧
+    Edouble.InBall (Edouble.val 4 0) (Edouble.val 4 0) (Edouble.val 1 0) := by
+  obtain ⟨cv, hc⟩ := Edouble.ratio_exists 3 (if Edouble.clearOf 4 0 1 0 = 1 then 4 else 1) (0 - 0 - 0) false
+    (by decide)
+  obtain ⟨rv, hr⟩ := Edouble.ratio_exists (Edouble.radiusTop 3 0 1 0 4 0 1 0)
+    (if Edouble.clearOf 4 0 1 0 = 1 then ((4 : Int).natAbs : Int) * Edouble.marginOf 4 0 1 0 else 1)
+    (min (0 + 0) (0 + 0) - (0 + min 0 0) - 0) true (by decide)
+  have r := Edouble.val_nonneg 1 0 (by decide)
+  unfold Edouble.InBall
+  exact ⟨cv, rv, by decide, by decide, by decide, by decide, by decide, by decide, by decide, hc, hr,
+    ⟨by grind, by grind⟩, ⟨by grind, by grind⟩⟩
 
 end ExactTypes.Hypotheses
