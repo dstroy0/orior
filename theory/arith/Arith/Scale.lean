@@ -12,6 +12,9 @@ import Arith.RoundEven
 - `mul_twoTo`. A product with a power of two that a double holds is exact.
 - `ldexp_near`. `ldexp` by a power from -1022 to 1023 is one product with `twoTo`, and so exact where a double holds
   the result.
+- `ldexpUp_exact`, `ldexpDown_exact`. Each step of the loops of `arith_ldexp`, by `2 ^ 1023` up or by `2 ^ -969`
+  down, is exact while the value it makes is a double.
+- `ldexp_exact`. `ldexp` by any power is exact where a double holds the result.
 - `frexp_bits`. The sign and the fraction of bits under the exponent field 1022.
 - `fraction_lt`. The fraction of bits lies below `2 ^ 52`.
 - `frexp_normal`. The significand and the power that `arith_frexp` reads from normal bits give back the value.
@@ -85,6 +88,120 @@ theorem ldexp_near (v : Nat) (p : Int) (low : -1022 ≤ p) (high : p ≤ 1023) :
   have up : ¬ (1023 < p) := by omega
   have down : ¬ (p < -1022) := by omega
   simp only [Functions.ldexpUp, Functions.ldexpDown, up, down, ↓reduceIte]
+
+/-- The loop up of `ldexp` keeps the value a significand at a power, and each step by `2 ^ 1023` is exact. The power
+left ends at 1023 or below. Where it starts past 1023, it ends above 0. -/
+theorem ldexpUp_exact (fuel scaled : Nat) (left : Int) (s : Bool) (m : Nat) (E : Int)
+    (fin : binary64.finite scaled = true) (hv : binary64.value scaled = signOf s * (m : Rat) * pow2 E)
+    (hm53 : m < 2 ^ 53) (hE : -1074 ≤ E) (top : (m.log2 : Int) + E + left ≤ 1023)
+    (enough : left ≤ 1023 + (fuel : Int) * 1023) :
+    binary64.finite (ldexpUp fuel scaled left).1 = true ∧
+      binary64.value (ldexpUp fuel scaled left).1 =
+        signOf s * (m : Rat) * pow2 (E + left - (ldexpUp fuel scaled left).2) ∧
+      (ldexpUp fuel scaled left).2 ≤ 1023 ∧ (ldexpUp fuel scaled left).2 ≤ left ∧
+      (left ≤ 1023 → (ldexpUp fuel scaled left).2 = left) ∧
+      (1023 < left → 0 < (ldexpUp fuel scaled left).2) := by
+  induction fuel generalizing scaled left E with
+  | zero =>
+    have e0 : ldexpUp 0 scaled left = (scaled, left) := rfl
+    rw [e0]
+    dsimp only
+    refine ⟨fin, by rw [hv]; congr 2; omega, by omega, by omega, fun _ => rfl, fun _ => by omega⟩
+  | succ fuel ih =>
+    by_cases step : 1023 < left
+    · have e1 : ldexpUp (fuel + 1) scaled left = ldexpUp fuel (mul scaled (twoTo 1023)) (left - 1023) :=
+        ite_eq_left step
+      rw [e1]
+      obtain ⟨sfin, sval, -⟩ := mul_twoTo scaled 1023 fin (by decide) (by decide) s m E hm53 hv (by omega)
+        (by omega)
+      have sval' : binary64.value (mul scaled (twoTo 1023)) = signOf s * (m : Rat) * pow2 (E + 1023) := by
+        rw [sval, hv, Rat.mul_assoc (signOf s * _), ← pow2_add]
+      obtain ⟨rfin, rval, r_top, r_le, r_same, r_pos⟩ :=
+        ih (mul scaled (twoTo 1023)) (left - 1023) (E + 1023) sfin sval' (by omega) (by omega) (by omega)
+      refine ⟨rfin, by rw [rval]; congr 2; omega, r_top, by omega, fun h => absurd h (by omega), fun _ => ?_⟩
+      by_cases more : 1023 < left - 1023
+      · exact r_pos more
+      · rw [r_same (by omega)]
+        omega
+    · have e1 : ldexpUp (fuel + 1) scaled left = (scaled, left) := ite_eq_right step
+      rw [e1]
+      dsimp only
+      refine ⟨fin, by rw [hv]; congr 2; omega, by omega, by omega, fun _ => rfl, fun h => absurd h step⟩
+
+/-- The loop down of `ldexp` keeps the value a significand at a power. Each step by `2 ^ -969` is exact where the
+result `E + left` is a power that a double holds. The power left ends at -1022 or above. -/
+theorem ldexpDown_exact (fuel scaled : Nat) (left : Int) (s : Bool) (m : Nat) (E : Int)
+    (fin : binary64.finite scaled = true) (hv : binary64.value scaled = signOf s * (m : Rat) * pow2 E)
+    (hm53 : m < 2 ^ 53) (hE : -1074 ≤ E) (top : (m.log2 : Int) + E ≤ 1023) (res : -1074 ≤ E + left)
+    (high : left ≤ 1023) (enough : -1022 - (fuel : Int) * 969 ≤ left) :
+    binary64.finite (ldexpDown fuel scaled left).1 = true ∧
+      binary64.value (ldexpDown fuel scaled left).1 =
+        signOf s * (m : Rat) * pow2 (E + left - (ldexpDown fuel scaled left).2) ∧
+      -1022 ≤ (ldexpDown fuel scaled left).2 ∧ (ldexpDown fuel scaled left).2 ≤ 1023 ∧
+      left ≤ (ldexpDown fuel scaled left).2 := by
+  induction fuel generalizing scaled left E with
+  | zero =>
+    have e0 : ldexpDown 0 scaled left = (scaled, left) := rfl
+    rw [e0]
+    dsimp only
+    refine ⟨fin, by rw [hv]; congr 2; omega, by omega, high, by omega⟩
+  | succ fuel ih =>
+    by_cases step : left < -1022
+    · have e1 : ldexpDown (fuel + 1) scaled left = ldexpDown fuel (mul scaled (twoTo (-969))) (left + 969) :=
+        ite_eq_left step
+      rw [e1]
+      obtain ⟨sfin, sval, -⟩ := mul_twoTo scaled (-969) fin (by decide) (by decide) s m E hm53 hv (by omega)
+        (by omega)
+      have sval' : binary64.value (mul scaled (twoTo (-969))) = signOf s * (m : Rat) * pow2 (E + -969) := by
+        rw [sval, hv, Rat.mul_assoc (signOf s * _), ← pow2_add]
+      obtain ⟨rfin, rval, r_low, r_high, r_ge⟩ := ih (mul scaled (twoTo (-969))) (left + 969) (E + -969) sfin sval'
+        (by omega) (by omega) (by omega) (by omega) (by omega)
+      exact ⟨rfin, by rw [rval]; congr 2; omega, r_low, r_high, by omega⟩
+    · have e1 : ldexpDown (fuel + 1) scaled left = (scaled, left) := ite_eq_right step
+      rw [e1]
+      dsimp only
+      exact ⟨fin, by rw [hv]; congr 2; omega, by omega, high, by omega⟩
+
+/-- `ldexp` of finite bits, a significand `m` at the power `e`, by any power `p` is exact where a double holds the
+result: the significand `m` at the power `e + p`. -/
+theorem ldexp_exact (v : Nat) (p : Int) (s : Bool) (m : Nat) (e : Int) (fin : binary64.finite v = true)
+    (hv : binary64.value v = signOf s * (m : Rat) * pow2 e) (hm53 : m < 2 ^ 53) (he : -1074 ≤ e)
+    (topv : (m.log2 : Int) + e ≤ 1023) (res : -1074 ≤ e + p) (top : (m.log2 : Int) + (e + p) ≤ 1023) :
+    binary64.finite (ldexp v p) = true ∧ binary64.value (ldexp v p) = binary64.value v * pow2 p := by
+  generalize hF : p.natAbs / 969 + 1 = F
+  have fuel_big : (p.natAbs : Int) < (F : Int) * 969 := by omega
+  have abs_ge : -(p.natAbs : Int) ≤ p ∧ p ≤ (p.natAbs : Int) := by omega
+  have hl : ldexp v p = mul (ldexpDown F (ldexpUp F v p).1 (ldexpUp F v p).2).1
+      (twoTo (ldexpDown F (ldexpUp F v p).1 (ldexpUp F v p).2).2) := by
+    rw [← hF]
+    rfl
+  rw [hl]
+  have upf := ldexpUp_exact F v p s m e fin hv hm53 he (by omega) (by omega)
+  generalize ldexpUp F v p = U at upf ⊢
+  obtain ⟨u, l1⟩ := U
+  obtain ⟨ufin, uval, u_top, u_le, u_same, u_pos⟩ := upf
+  dsimp only at ufin uval u_top u_le u_same u_pos ⊢
+  have downf := ldexpDown_exact F u l1 s m (e + p - l1) ufin uval hm53 (by omega)
+    (by by_cases small : p ≤ 1023
+        · rw [u_same small]; omega
+        · have := u_pos (by omega); omega)
+    (by omega) u_top
+    (by by_cases small : p ≤ 1023
+        · rw [u_same small]; omega
+        · have := u_pos (by omega); omega)
+  generalize ldexpDown F u l1 = D at downf ⊢
+  obtain ⟨d, l2⟩ := D
+  obtain ⟨dfin, dval, d_low, d_high, -⟩ := downf
+  dsimp only at dfin dval d_low d_high ⊢
+  have dval' : binary64.value d = signOf s * (m : Rat) * pow2 (e + p - l2) := by
+    rw [dval]
+    congr 2
+    omega
+  obtain ⟨rfin, rval, -⟩ := mul_twoTo d l2 dfin d_low d_high s m (e + p - l2) hm53 dval' (by omega) (by omega)
+  refine ⟨rfin, ?_⟩
+  rw [rval, dval', hv, Rat.mul_assoc (signOf s * _), Rat.mul_assoc (signOf s * _), ← pow2_add, ← pow2_add]
+  congr 2
+  omega
 
 /-- The sign and the fraction of bits, kept under the exponent field 1022 of 1/2. -/
 theorem frexp_bits (s : Bool) (f r : Nat) (hf : f < 2048) (hr : r < 2 ^ 52) :

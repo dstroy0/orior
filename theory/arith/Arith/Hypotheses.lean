@@ -15,8 +15,9 @@ fraction, and `2 ^ 60` past it. The witnesses of `floor_value` and `ceil_value` 
 
 The witnesses of `round_value` are 2.5, -2.5 and 2.25, one in each branch of `arith_round`. The witnesses of
 `roundEven_value` are 2.25, 2.75, 2.5 and 3.5, one in each branch of `arith_round_even`. The witnesses of
-`frexp_value` are 1 and the least subnormal, one in each branch of `arith_frexp`. The witnesses of `rootWhole_exact`
-are 0 and the greatest word.
+`frexp_value` are 1 and the least subnormal, one in each branch of `arith_frexp`. The witnesses of `ldexp_exact` are
+the least subnormal by `2 ^ 2000` and 1 by `2 ^ -1074`, one through each loop of `arith_ldexp`. The witnesses of
+`rootWhole_exact` are 0 and the greatest word.
 -/
 
 namespace Arith.Hypotheses
@@ -244,6 +245,33 @@ theorem frexp_witness :
   have one_cast : ((1 : Nat) : Rat) = 1 := by simp
   rw [one_cast, Rat.one_mul]
   exact Rat.ne_of_gt (pow2_pos (-1074))
+
+/-- The value of the least subnormal bits is the significand 1 at the power -1074. -/
+theorem leastSubnormal_value : binary64.value leastSubnormal = signOf false * ((1 : Nat) : Rat) * pow2 (-1074) := by
+  have f0 : binary64.field leastSubnormal = 0 := by decide
+  rw [value_subnormal leastSubnormal f0, show binary64.sign leastSubnormal = false by decide,
+    show binary64.fraction leastSubnormal = 1 by decide]
+
+/-- `ldexpUp_exact` and `ldexp_exact` take finite bits of a significand `m` at a power `e`, and a power that keeps
+the result a double. The least subnormal by `2 ^ 2000` meets them, through the loop up with fuel 3. -/
+theorem ldexpUp_witness :
+    binary64.finite leastSubnormal = true ∧
+      binary64.value leastSubnormal = signOf false * ((1 : Nat) : Rat) * pow2 (-1074) ∧ 1 < 2 ^ 53 ∧
+      (-1074 : Int) ≤ -1074 ∧ ((Nat.log2 1 : Nat) : Int) + -1074 ≤ 1023 ∧ (-1074 : Int) ≤ -1074 + 2000 ∧
+      ((Nat.log2 1 : Nat) : Int) + (-1074 + 2000) ≤ 1023 ∧ ((Nat.log2 1 : Nat) : Int) + -1074 + 2000 ≤ 1023 ∧
+      (2000 : Int) ≤ 1023 + ((3 : Nat) : Int) * 1023 :=
+  ⟨by decide, leastSubnormal_value, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+
+/-- `ldexpDown_exact` and `ldexp_exact` take the same, with a power below -1022. The bits of 1 by `2 ^ -1074` meet
+them, through the loop down with fuel 2. -/
+theorem ldexpDown_witness :
+    binary64.finite one = true ∧ binary64.value one = signOf false * ((1 : Nat) : Rat) * pow2 0 ∧ 1 < 2 ^ 53 ∧
+      (-1074 : Int) ≤ 0 ∧ ((Nat.log2 1 : Nat) : Int) + 0 ≤ 1023 ∧ (-1074 : Int) ≤ 0 + -1074 ∧
+      ((Nat.log2 1 : Nat) : Int) + (0 + -1074) ≤ 1023 ∧ (-1074 : Int) ≤ 1023 ∧
+      -1022 - ((2 : Nat) : Int) * 969 ≤ -1074 := by
+  refine ⟨one_facts.1, ?_, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+  rw [one_facts.2.2.1, pow2_zero]
+  simp [signOf]
 
 /-! ## The least, the greatest and the clamp -/
 
