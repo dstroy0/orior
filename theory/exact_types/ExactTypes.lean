@@ -13,4 +13,5 @@ import ExactTypes.Gcd
 import ExactTypes.Decimal
 import ExactTypes.Hash
 import ExactTypes.Line
+import ExactTypes.Record
 import ExactTypes.Hypotheses

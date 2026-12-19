@@ -13,14 +13,15 @@ import ExactTypes.Gcd
 import ExactTypes.Decimal
 import ExactTypes.Hash
 import ExactTypes.Line
+import ExactTypes.Record
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
 `Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean`,
-`Hash.lean` and `Line.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of
-a theorem hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
+`Hash.lean`, `Line.lean` and `Record.lean` holds under its hypotheses. This file gives witnesses: values where all
+the hypotheses of a theorem hold at the same time. Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -965,5 +966,35 @@ theorem line_fail_witness :
     decide
   · unfold Line.LateFits Hash.Fits
     decide
+
+/-! ## The record programs -/
+
+/-- A pool that meets each room. -/
+def recordRoom : Nat → Bool := fun _ => true
+
+/-- A lane that reads 0 from each field, has the number 0 and has no ladder. -/
+def recordLane : Record.Lane := ⟨fun _ _ => 0, fun _ _ => 0, 0, fun _ _ => none⟩
+
+/-- The table of the powers of 3. -/
+def recordTables : List Record.Table := [Record.hostTable 3]
+
+/-- An open program with the constant 5 in its first register. -/
+def recordFive : Record.Prog × Nat := Record.constant (Record.opened recordRoom recordRoom recordRoom) 5
+
+/-- `step_gives` takes a `Good` program, an operation that reads registers, registers below the count and a wrap
+of 1 bit or more. `constant_gives` takes a value below `2^64`. `power_gives`, `twoTo_gives` and `powerOf_gives`
+take a register that holds an exponent below `2^bits`. `twoTo_gives` takes 32 bits or fewer. `powerOf_gives`
+takes a base below `2^64` and the table of its powers at the count of the tables. The program with the constant 5,
+the exponent 5 at 3 bits, the base 3 and a wrap of 4 bits meet them. -/
+theorem record_witness :
+    Record.Good recordLane recordTables recordFive.1 ∧ Record.readsRegister .sum = true ∧
+      recordFive.1.failed = false ∧ recordFive.2 < recordFive.1.steps.length ∧ (5 : Nat) < 2 ^ 64 ∧
+      (5 : Nat) < 2 ^ 3 ∧ 3 ≤ 32 ∧ 1 ≤ 4 ∧ (3 : Nat) < 2 ^ 64 ∧
+      Record.Holds recordLane recordTables recordFive.1 recordFive.2 5 ∧
+      recordTables[recordFive.1.tables.length]? = some (Record.hostTable 3) := by
+  have g := Record.constant_gives recordLane recordTables _
+    (Record.opened_good recordLane recordTables recordRoom recordRoom recordRoom) 5 (by decide)
+  exact ⟨g.1, rfl, rfl, by decide, by decide, by decide, by decide, by decide, by decide,
+    Record.gives_holds recordLane recordTables g, rfl⟩
 
 end ExactTypes.Hypotheses
