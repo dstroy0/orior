@@ -10,11 +10,16 @@ Each step takes `r` to `(2 * r + v / (r * r)) / 3`. The theorems here bound each
 - `exact_cube_step`. The exact step from `r` within `δ * c` of the cube root `c` lies from `c` to
   `c + 6 / 5 * δ ^ 2 * c`.
 - `newton_cube_real`. The step with its five roundings lies within `(6 / 5 * δ ^ 2 + 8 * 2 ^ -53) * c` of `c`.
+- `div_real`, `cube_ends`, `step_cube_bits`. The same step on the bits, for a cube root from `2 ^ -341` to `2 ^ 342`.
+- `cubeEven`, `cubeEvenCarry`, `cubeOne`, `cubeTwo`. The cube of the guess against the value, as polynomials in the
+  bits past the fields divided by 3. One for each case of the exponent field mod 3 and the carry into it.
+- `cube_ratio_close`. A cube of `T * 2 ^ a` against `X * 2 ^ E`, from such a polynomial bound.
+- `guess_cube`. The cube of the guess lies from `9 / 10` to `11 / 10` of a normal value above 0.
 -/
 
 namespace Arith.CbrtBound
 
-open Arith Arith.Exact Arith.Real Arith.RootBound Arith.HypotBound
+open Arith Arith.Exact Arith.Bits Arith.Whole Arith.Real Arith.RootBound Arith.HypotBound
 
 /-- The bits of 2: finite, of the value 2, below `2 ^ 64`. -/
 theorem two_facts : binary64.finite Functions.two = true ∧ binary64.value Functions.two = 2 ∧
@@ -267,5 +272,180 @@ theorem step_cube_bits (v r : Nat) (fv : binary64.finite v = true) (fr : binary6
   rw [hA, hR3] at ne
   refine ⟨nf, nb, ?_⟩
   exact newton_cube_real c R Q D M A _ δ hc hr hδ qe de me ae ne
+
+/-- The cube of the guess, with an exponent field of `0` mod 3 and no carry into it. The bounds are polynomials in `w`
+and `b`. `w` is the bits past the fields divided by 3, and `b` is the remainder of that division. A tangent bounds the
+cube from below. The chord over the range of `w` bounds it from above. -/
+theorem cubeEven (w b : ℝ) (h0 : 0 ≤ w) (h1 : w ≤ 148900204928561) (b0 : 0 ≤ b) (b1 : b ≤ 2) :
+    9 * (3 * w + b + 2 ^ 52) * 2 ^ 107 ≤ 10 * (w + 8858299049812430) ^ 3 ∧
+      10 * (w + 8858299049812430) ^ 3 ≤ 11 * (3 * w + b + 2 ^ 52) * 2 ^ 107 := by
+  constructor
+  · have t := mul_nonneg (sq_nonneg (w + 8858299049812430 - 9007199254740990))
+      (by linarith : (0 : ℝ) ≤ w + 8858299049812430 + 2 * 9007199254740990)
+    linarith
+  · have t := mul_nonneg (mul_nonneg h0 (by linarith : (0 : ℝ) ≤ 148900204928561 - w))
+      (by linarith : (0 : ℝ) ≤ w + 8858299049812430 + 8858299049812430 + 9007199254740991)
+    linarith
+
+/-- The cube of the guess, with an exponent field of `0` mod 3 and a carry into it. -/
+theorem cubeEvenCarry (w b : ℝ) (h0 : 148900204928562 ≤ w) (h1 : w ≤ 1501199875790165)
+    (b0 : 0 ≤ b) (b1 : b ≤ 2) :
+    9 * (3 * w + b + 2 ^ 52) * 2 ^ 104 ≤ 10 * (w + 4354699422441934) ^ 3 ∧
+      10 * (w + 4354699422441934) ^ 3 ≤ 11 * (3 * w + b + 2 ^ 52) * 2 ^ 104 := by
+  constructor
+  · have t := mul_nonneg (sq_nonneg (w + 4354699422441934 - 4503599627370496))
+      (by linarith : (0 : ℝ) ≤ w + 4354699422441934 + 2 * 4503599627370496)
+    linarith
+  · have t := mul_nonneg (mul_nonneg (by linarith : (0 : ℝ) ≤ w - 148900204928562)
+      (by linarith : (0 : ℝ) ≤ 1501199875790165 - w))
+      (by linarith : (0 : ℝ) ≤ w + 4354699422441934 + 4503599627370496 + 5855899298232099)
+    linarith
+
+/-- The cube of the guess, with an exponent field of `1` mod 3. A carry into the field comes in each such case. -/
+theorem cubeOne (w b : ℝ) (h0 : 1501199875790165 ≤ w) (h1 : w ≤ 3002399751580330) (b0 : 0 ≤ b) (b1 : b ≤ 2) :
+    9 * (3 * w + b) * 2 ^ 105 ≤ 10 * (w + 4354699422441934) ^ 3 ∧
+      10 * (w + 4354699422441934) ^ 3 ≤ 11 * (3 * w + b) * 2 ^ 105 := by
+  constructor
+  · have t := mul_nonneg (sq_nonneg (w + 4354699422441934 - 6532049133662900))
+      (by linarith : (0 : ℝ) ≤ w + 4354699422441934 + 2 * 6532049133662900)
+    linarith
+  · have t := mul_nonneg (mul_nonneg (by linarith : (0 : ℝ) ≤ w - 1501199875790165)
+      (by linarith : (0 : ℝ) ≤ 3002399751580330 - w))
+      (by linarith : (0 : ℝ) ≤ w + 4354699422441934 + 5855899298232099 + 7357099174022264)
+    linarith
+
+/-- The cube of the guess, with an exponent field of `2` mod 3. A carry into the field comes in each such case. -/
+theorem cubeTwo (w b : ℝ) (h0 : 3002399751580330 ≤ w) (h1 : w ≤ 4503599627370495) (b0 : 0 ≤ b) (b1 : b ≤ 2) :
+    9 * (3 * w + b - 2 ^ 52) * 2 ^ 106 ≤ 10 * (w + 4354699422441934) ^ 3 ∧
+      10 * (w + 4354699422441934) ^ 3 ≤ 11 * (3 * w + b - 2 ^ 52) * 2 ^ 106 := by
+  constructor
+  · have t := mul_nonneg (sq_nonneg (w + 4354699422441934 - 8783848947348148))
+      (by linarith : (0 : ℝ) ≤ w + 4354699422441934 + 2 * 8783848947348148)
+    linarith
+  · have t := mul_nonneg (mul_nonneg (by linarith : (0 : ℝ) ≤ w - 3002399751580330)
+      (by linarith : (0 : ℝ) ≤ 4503599627370495 - w))
+      (by linarith : (0 : ℝ) ≤ w + 4354699422441934 + 7357099174022264 + 8858299049812429)
+    linarith
+
+/-- Where `9 * X * 2 ^ m` is at most `10 * T ^ 3` and `10 * T ^ 3` at most `11 * X * 2 ^ m`, the cube of `T * 2 ^ a`
+lies from `9 / 10` to `11 / 10` of `X * 2 ^ E`, with `3 * a + m` equal to `E`. -/
+theorem cube_ratio_close (X T : ℝ) (E a : ℤ) (m : ℕ) (ha : 3 * a + m = E) (lo : 9 * X * 2 ^ m ≤ 10 * T ^ 3)
+    (hi : 10 * T ^ 3 ≤ 11 * X * 2 ^ m) :
+    9 / 10 * (X * 2 ^ E) ≤ (T * 2 ^ a) ^ 3 ∧ (T * 2 ^ a) ^ 3 ≤ 11 / 10 * (X * 2 ^ E) := by
+  have e : (T * (2 : ℝ) ^ a) ^ 3 * 2 ^ m = T ^ 3 * 2 ^ E := by
+    rw [mul_pow, ← zpow_natCast ((2 : ℝ) ^ a) 3, ← zpow_mul, mul_assoc, ← zpow_natCast (2 : ℝ) m,
+      ← zpow_add₀ (by norm_num), ← ha, show a * ((3 : ℕ) : ℤ) + (m : ℤ) = 3 * a + m by push_cast; ring]
+  have P : (0 : ℝ) < 2 ^ E := by positivity
+  have Q : (0 : ℝ) < 2 ^ m := by positivity
+  have l2 := mul_le_mul_of_nonneg_right lo P.le
+  have h2 := mul_le_mul_of_nonneg_right hi P.le
+  constructor
+  · apply le_of_mul_le_mul_right _ Q
+    rw [e]
+    linarith
+  · apply le_of_mul_le_mul_right _ Q
+    rw [e]
+    linarith
+
+/-- The guess of `arith_cbrt` at bits `v` of a normal value above 0: finite bits below `2 ^ 64`, above 0, whose cube
+lies from `9 / 10` to `11 / 10` of the value. -/
+theorem guess_cube (v : Nat) (hv : v < 2 ^ 64) (hs : binary64.sign v = false) (F1 : binary64.field v ≠ 0) :
+    binary64.finite (v / 3 + 0x2A9F7893782DA1CE) = true ∧ v / 3 + 0x2A9F7893782DA1CE < 2 ^ 64 ∧
+      (0 : ℝ) < (binary64.value (v / 3 + 0x2A9F7893782DA1CE) : ℝ) ∧
+      9 / 10 * (binary64.value v : ℝ) ≤ (binary64.value (v / 3 + 0x2A9F7893782DA1CE) : ℝ) ^ 3 ∧
+      (binary64.value (v / 3 + 0x2A9F7893782DA1CE) : ℝ) ^ 3 ≤ 11 / 10 * (binary64.value v : ℝ) := by
+  obtain ⟨dec, Flt, flt⟩ := decompose v hv
+  rw [hs] at dec
+  simp only [signPart, Bool.false_eq_true, ↓reduceIte, Nat.zero_add] at dec
+  generalize hF : binary64.field v = F at dec Flt F1
+  generalize hf : binary64.fraction v = f at dec flt
+  generalize hg : v / 3 + 0x2A9F7893782DA1CE = g
+  have gdec : g = signPart false + g / 2 ^ 52 * 2 ^ 52 + g % 2 ^ 52 := by
+    simp only [signPart, Bool.false_eq_true, ↓reduceIte]
+    omega
+  obtain ⟨sg, fg, frg⟩ := fields false (g / 2 ^ 52) (g % 2 ^ 52) (by omega) (by omega)
+  rw [← gdec] at sg fg frg
+  have gfin := finite_of_field g (by rw [fg]; omega)
+  have vval := value_normal v (by rw [hF]; exact F1)
+  have gval := value_normal g (by rw [fg]; omega)
+  rw [hs, hF, hf] at vval
+  rw [sg, fg, frg] at gval
+  simp only [signOf, Bool.false_eq_true, ↓reduceIte, one_mul] at vval gval
+  have vR : (binary64.value v : ℝ) = ((2 ^ 52 + f : Nat) : ℝ) * (2 : ℝ) ^ ((F : ℤ) - 1075) := by
+    rw [vval]
+    push_cast
+    rw [pow2_real]
+  have gR : (binary64.value g : ℝ) =
+      ((2 ^ 52 + g % 2 ^ 52 : Nat) : ℝ) * (2 : ℝ) ^ (((g / 2 ^ 52 : Nat) : ℤ) - 1075) := by
+    rw [gval]
+    push_cast
+    rw [pow2_real]
+  refine ⟨gfin, by omega, by rw [gR]; positivity, ?_⟩
+  rw [vR, gR]
+  generalize hw : (F % 3 * 2 ^ 52 + f) / 3 = w
+  generalize hb : (F % 3 * 2 ^ 52 + f) % 3 = b
+  have b0 : (0 : ℝ) ≤ (b : ℝ) := by positivity
+  have b1 : (b : ℝ) ≤ 2 := by exact_mod_cast (show b ≤ 2 by omega)
+  have w0 : (0 : ℝ) ≤ (w : ℝ) := by positivity
+  have wb : F % 3 * 2 ^ 52 + f = 3 * w + b := by omega
+  have gw : g = (F / 3 + 681) * 2 ^ 52 + w + 4354699422441934 := by omega
+  rcases (show F % 3 = 0 ∨ F % 3 = 1 ∨ F % 3 = 2 by omega) with k | k | k
+  · by_cases carry : w + 4354699422441934 < 2 ^ 52
+    · -- the field is 0 mod 3, with no carry
+      have t_eq : ((2 ^ 52 + g % 2 ^ 52 : Nat) : ℝ) = (w : ℝ) + 8858299049812430 := by
+        rw [show 2 ^ 52 + g % 2 ^ 52 = w + 8858299049812430 by omega]
+        push_cast
+        ring
+      have x_eq : ((2 ^ 52 + f : Nat) : ℝ) = 3 * (w : ℝ) + (b : ℝ) + 2 ^ 52 := by
+        rw [show 2 ^ 52 + f = 3 * w + b + 2 ^ 52 by omega]
+        push_cast
+        ring
+      have w1 : (w : ℝ) ≤ 148900204928561 := by exact_mod_cast (show w ≤ 148900204928561 by omega)
+      obtain ⟨lo, hi⟩ := cubeEven _ _ w0 w1 b0 b1
+      rw [t_eq, x_eq]
+      exact cube_ratio_close _ _ _ _ 107 (by omega) lo hi
+    · -- the field is 0 mod 3, with a carry
+      have t_eq : ((2 ^ 52 + g % 2 ^ 52 : Nat) : ℝ) = (w : ℝ) + 4354699422441934 := by
+        rw [show 2 ^ 52 + g % 2 ^ 52 = w + 4354699422441934 by omega]
+        push_cast
+        ring
+      have x_eq : ((2 ^ 52 + f : Nat) : ℝ) = 3 * (w : ℝ) + (b : ℝ) + 2 ^ 52 := by
+        rw [show 2 ^ 52 + f = 3 * w + b + 2 ^ 52 by omega]
+        push_cast
+        ring
+      have w0' : (148900204928562 : ℝ) ≤ (w : ℝ) := by exact_mod_cast (show 148900204928562 ≤ w by omega)
+      have w1 : (w : ℝ) ≤ 1501199875790165 := by exact_mod_cast (show w ≤ 1501199875790165 by omega)
+      obtain ⟨lo, hi⟩ := cubeEvenCarry _ _ w0' w1 b0 b1
+      rw [t_eq, x_eq]
+      exact cube_ratio_close _ _ _ _ 104 (by omega) lo hi
+  · -- the field is 1 mod 3
+    have t_eq : ((2 ^ 52 + g % 2 ^ 52 : Nat) : ℝ) = (w : ℝ) + 4354699422441934 := by
+      rw [show 2 ^ 52 + g % 2 ^ 52 = w + 4354699422441934 by omega]
+      push_cast
+      ring
+    have x_eq : ((2 ^ 52 + f : Nat) : ℝ) = 3 * (w : ℝ) + (b : ℝ) := by
+      rw [show 2 ^ 52 + f = 3 * w + b by omega]
+      push_cast
+      ring
+    have w0' : (1501199875790165 : ℝ) ≤ (w : ℝ) := by exact_mod_cast (show 1501199875790165 ≤ w by omega)
+    have w1 : (w : ℝ) ≤ 3002399751580330 := by exact_mod_cast (show w ≤ 3002399751580330 by omega)
+    obtain ⟨lo, hi⟩ := cubeOne _ _ w0' w1 b0 b1
+    rw [t_eq, x_eq]
+    exact cube_ratio_close _ _ _ _ 105 (by omega) lo hi
+  · -- the field is 2 mod 3
+    have t_eq : ((2 ^ 52 + g % 2 ^ 52 : Nat) : ℝ) = (w : ℝ) + 4354699422441934 := by
+      rw [show 2 ^ 52 + g % 2 ^ 52 = w + 4354699422441934 by omega]
+      push_cast
+      ring
+    have x_eq : ((2 ^ 52 + f : Nat) : ℝ) = 3 * (w : ℝ) + (b : ℝ) - 2 ^ 52 := by
+      have n : 2 ^ 52 + f + 2 ^ 52 = 3 * w + b := by omega
+      have r : ((2 ^ 52 + f + 2 ^ 52 : Nat) : ℝ) = ((3 * w + b : Nat) : ℝ) := by rw [n]
+      push_cast at r ⊢
+      linarith
+    have w0' : (3002399751580330 : ℝ) ≤ (w : ℝ) := by exact_mod_cast (show 3002399751580330 ≤ w by omega)
+    have w1 : (w : ℝ) ≤ 4503599627370495 := by exact_mod_cast (show w ≤ 4503599627370495 by omega)
+    obtain ⟨lo, hi⟩ := cubeTwo _ _ w0' w1 b0 b1
+    rw [t_eq, x_eq]
+    exact cube_ratio_close _ _ _ _ 106 (by omega) lo hi
 
 end Arith.CbrtBound

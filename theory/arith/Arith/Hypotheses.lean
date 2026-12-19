@@ -639,4 +639,22 @@ theorem cube_bits_witness : binary64.finite one = true ∧ binary64.value one �
     one_le_zpow₀ (by norm_num) (by norm_num), by norm_num, zpow_le_one_of_nonpos₀ (by norm_num) (by norm_num),
     one_le_zpow₀ (by norm_num) (by norm_num)⟩
 
+/-- `cubeEven`, `cubeEvenCarry`, `cubeOne` and `cubeTwo` take `w` in a range and `b` from 0 to 2. The least `w` of each
+range and `b = 0` meet them. -/
+theorem cube_cases_witness : (0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 148900204928561 ∧
+    (148900204928562 : ℝ) ≤ 148900204928562 ∧ (148900204928562 : ℝ) ≤ 1501199875790165 ∧
+    (1501199875790165 : ℝ) ≤ 1501199875790165 ∧ (1501199875790165 : ℝ) ≤ 3002399751580330 ∧
+    (3002399751580330 : ℝ) ≤ 3002399751580330 ∧ (3002399751580330 : ℝ) ≤ 4503599627370495 ∧
+    (0 : ℝ) ≤ 0 ∧ (0 : ℝ) ≤ 2 := by
+  norm_num
+
+/-- `cube_ratio_close` takes `3 * a + m = E` and the cube of `T` from `9 / 10` to `11 / 10` of `X * 2 ^ m`. At
+`X = T = 1` with `E = a = m = 0` they hold. `guess_cube` takes bits below `2 ^ 64` with a clear sign and an exponent
+field other than 0. The bits of 1 meet them. -/
+theorem cube_guess_witness : 3 * (0 : ℤ) + ((0 : ℕ) : ℤ) = 0 ∧ 9 * (1 : ℝ) * 2 ^ (0 : ℕ) ≤ 10 * 1 ^ 3 ∧
+    10 * (1 : ℝ) ^ 3 ≤ 11 * 1 * 2 ^ (0 : ℕ) ∧ 0x3FF0000000000000 < 2 ^ 64 ∧
+    binary64.sign 0x3FF0000000000000 = false ∧ binary64.field 0x3FF0000000000000 ≠ 0 := by
+  refine ⟨by norm_num, by norm_num, by norm_num, ?_⟩
+  decide
+
 end Arith.Hypotheses
