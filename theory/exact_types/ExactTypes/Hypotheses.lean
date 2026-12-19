@@ -9,14 +9,15 @@ import ExactTypes.Fermat
 import ExactTypes.Fourier
 import ExactTypes.Transform
 import ExactTypes.Divide
+import ExactTypes.Gcd
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
-`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean` and `Divide.lean` holds under its hypotheses.
-This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no theorem holds
-only because no value meets its hypotheses.
+`Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean` and `Gcd.lean` holds under its
+hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. Thus no
+theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -25,7 +26,7 @@ The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, 
 namespace ExactTypes.Hypotheses
 
 open ExactTypes.Limbs ExactTypes.Integer ExactTypes.Shift ExactTypes.Product ExactTypes.Karatsuba ExactTypes.Multiply
-  ExactTypes.Fermat ExactTypes.Fourier ExactTypes.Transform ExactTypes.Divide
+  ExactTypes.Fermat ExactTypes.Fourier ExactTypes.Transform ExactTypes.Divide ExactTypes.Gcd
 
 /-! ## The population count -/
 
@@ -651,5 +652,57 @@ theorem divide_witness :
     ((1 : Int) = -1 ∨ (1 : Int) = 1) ∧ ((-1 : Int) = -1 ∨ (-1 : Int) = 1) ∧ 2 * 2 + 3 ≤ 2 ^ 56 ∧ 4 ≤ 4 ∧
       (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
   ⟨by decide, by decide, by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
+
+/-! ## The exact division -/
+
+/-- `wordZeros_spec` takes a word with a bit at 1 below the fuel, and 4 with a fuel of 32 meets it. `zeros_lift`
+takes a limb with `z` trailing zeros and `z` below 32, and 4 with 2 meets it. `odd_square` takes an odd integer, and
+3 meets it. -/
+theorem zeros_witness :
+    (4#32).toNat % 2 ^ 32 ≠ 0 ∧ 4 % 2 ^ 32 % 2 ^ 2 = 0 ∧ 4 % 2 ^ 32 / 2 ^ 2 % 2 = 1 ∧ 2 < 32 ∧ 3 % 2 = 1 := by
+  decide
+
+/-- `trailingFrom_spec` and `trailing_spec` take a magnitude that is not 0, at 0 below the index, and `[4]` from
+index 0 meets them. `shiftDownBy_value` takes `width` limbs, and `getD_past` an index at or past the length. -/
+theorem trailing_witness :
+    [4#32].length = 0 + 1 ∧ value [4#32] % 2 ^ (32 * 0) = 0 ∧ value [4#32] ≠ 0 ∧ [4#32].length = 1 ∧
+      [4#32].length ≤ 1 := by decide
+
+/-- `lowProduct_value` and `inverseStep_value` take sides of the width and a count up to it, below the bound.
+`[3]` at a width of 1 below the bound 5 meets them. `negChain_value` takes a carry and a first 1 of 3 at most, and
+the carry 2 with the first 1 meets it. -/
+theorem low_product_witness :
+    Exactly 5 (ladderProduct 0 (fun _ _ => none) 4 2 true) ∧ 1 ≤ [3#32].length ∧ 1 ≤ 1 ∧ 2 * 1 < 5 ∧
+      (2#64).toNat + (if true then 1 else 0) ≤ 3 :=
+  ⟨ladder_exactly, by decide, by decide, by decide, by decide⟩
+
+/-- `newton_int` takes the equations of one Newton step. `y` = 1, `p` = 2, `k` = 0, `B` = 4, `D` = `E` = `F` = 2,
+the step 1, the negation 1 and `z` = 1 meet them. `mod_of_int` takes 3 = 2 · 1 + 1. -/
+theorem newton_identity_witness :
+    (1 : Int) = 1 * 1 - 4 * 0 ∧ (1 : Int) = 4 + 2 - 1 - 4 * 1 ∧ (1 : Int) = 1 - 4 * 0 ∧ (1 : Int) = 2 * 0 + 1 ∧
+      (4 : Int) = 2 * 2 ∧ (2 : Int) * 2 = 2 * 2 ∧ 2 ≤ 2 ∧ ((3 : Nat) : Int) - 1 = ((2 : Nat) : Int) * 1 := by
+  decide
+
+/-- `newton_step_mod` takes a guess right to `r` bits and a count `d` up to `2 r` and to the range. The odd integer
+3, the guess 3 right to 3 bits and `d` = 6 at one limb meet it. -/
+theorem newton_step_witness : 1 ≤ 6 ∧ 6 ≤ 2 * 3 ∧ 6 ≤ 32 * 1 ∧ 3 * 3 % 2 ^ 3 = 1 := by decide
+
+/-- `inverseLoop_spec` and `oddInverse_spec` take an odd magnitude of the width and a count of limbs from 1 up to it.
+`[3]` at one limb of a width of 1 meets them, with the guess `[3]` right to 3 bits. -/
+theorem inverse_witness :
+    [3#32].length = 1 ∧ 1 ≤ 32 * 1 ∧ 32 * 1 ≤ 32 * 1 ∧ 2 * 1 < 5 ∧ 1 ≤ 3 ∧ 32 * 1 - 3 < 32 * 1 ∧
+      value [3#32] * value [3#32] % 2 ^ 3 = 1 ∧ 1 ≤ 1 ∧ value [3#32] % 2 = 1 := by decide
+
+/-- `exactQuotient_length`, `exactQuotient_value`, `exactBack_facts`, `exactCheck_cases` and `exactCheck_ok` take
+magnitudes of the width, not 0, where the divisor divides the numerator. 6 and 3 at a width of 1 meet them. -/
+theorem exact_quotient_witness :
+    [6#32].length = 1 ∧ [3#32].length = 1 ∧ value [3#32] ≠ 0 ∧ value [6#32] ≠ 0 ∧ value [3#32] ∣ value [6#32] ∧
+      usedAt [2#32] 1 + usedAt [3#32] 1 ≤ 2 * 1 := by decide
+
+/-- `natAbs_signed` takes a sign of -1 or 1. `divideExact_spec` and `divide_exact_spec` take two `valid` integers,
+and 5 and -3 at a width of 2 limbs meet them. -/
+theorem divide_exact_witness :
+    ((-1 : Int) = -1 ∨ (-1 : Int) = 1) ∧ 2 * 2 < 7 ∧ (fromI64 2 5#64).valid 2 ∧ (fromI64 2 (-3#64)).valid 2 :=
+  ⟨by decide, by decide, multiply_witness.2.1, multiply_witness.2.2⟩
 
 end ExactTypes.Hypotheses
