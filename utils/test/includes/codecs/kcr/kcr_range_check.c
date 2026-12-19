@@ -38,13 +38,27 @@ typedef struct
     unsigned long long carries;
     unsigned long long longest_run;
     int back;
+    // the bytes of the same encode over no bytes, which counts them alone
+    unsigned long long counted;
 } CheckRound;
 
+// the bytes of the encode of the first `count` decisions over no bytes
+static unsigned long long check_counted(unsigned int count)
+{
+    KcrRange range;
+    kcr_range_start(&range, KCR_ROLE_ENCODE, 0, 0ULL);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        (void)kcr_code(&range, s_zero[at], s_bit[at], KCR_ROLE_ENCODE);
+    }
+    return kcr_range_finish(&range);
+}
+
 // The encode of the first `count` decisions, then their decode. A carry counts where the window passes 2^32 while a
-// run of 0xFF bytes waits behind the cache
+// run of 0xFF bytes waits behind the cache. The same encode over no bytes then counts its bytes
 static CheckRound check_round(unsigned int count)
 {
-    CheckRound round = {0ULL, 0ULL, 0ULL, 1};
+    CheckRound round = {0ULL, 0ULL, 0ULL, 1, 0ULL};
     KcrRange range;
     kcr_range_start(&range, KCR_ROLE_ENCODE, s_bytes, CHECK_BYTES);
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -61,6 +75,7 @@ static CheckRound check_round(unsigned int count)
     {
         round.back = (kcr_code(&range, s_zero[at], 0u, KCR_ROLE_DECODE) == (unsigned int)s_bit[at]);
     }
+    round.counted = check_counted(count);
     return round;
 }
 
@@ -113,6 +128,7 @@ int program_main(int count, char **words)
     unsigned long long carries = 0ULL;
     unsigned long long longest = 0ULL;
     int every = 1;
+    int counts = 1;
     for (unsigned int walk = 0u; walk < 64u; walk += 1u)
     {
         for (unsigned int at = 0u; at < CHECK_DECISIONS; at += 1u)
@@ -125,11 +141,13 @@ int program_main(int count, char **words)
         }
         const CheckRound round = check_round(CHECK_DECISIONS);
         every = every && round.back;
+        counts = counts && (round.counted == round.stored);
         carries += round.carries;
         longest = (round.longest_run > longest) ? round.longest_run : longest;
     }
     check_line("walks", "64 walks of 65,536 decisions with chances from 32 to 65,504 decode back", every);
     check_line("carries", "the walks carry into a run of 0xFF bytes", carries > 0ULL);
+    check_line("count", "each walk over no bytes counts the bytes that it stores", counts);
 
     // lead_zero: an encode that keeps its first byte shows it is 0
     int leads = 1;
@@ -156,6 +174,8 @@ int program_main(int count, char **words)
     const CheckRound quiet = check_round(64u);
     check_line("zeros", "64 likely decisions store no byte that ends on 0, and decode back",
                quiet.back && ((quiet.stored == 0ULL) || (s_bytes[quiet.stored - 1ULL] != 0u)));
+    check_line("zeros", "64 likely decisions over no bytes count the bytes that they store",
+               quiet.counted == quiet.stored);
 
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  carries into a run: ");

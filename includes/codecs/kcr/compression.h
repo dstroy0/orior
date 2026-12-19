@@ -82,6 +82,9 @@ extern "C"
         const int *previous;
         // Where not 0, the job that codes each plane's large floors on a device. The host codes the heads
         CompressionFloorsJob floors;
+        // 1 counts the bytes of the code and writes none. `chunks` and `bits` take the stream's counts, and `cells`,
+        // `offsets` and `stream` stay as they are. The host then codes the large floors
+        unsigned int counted;
     } CompressionContextEncodeRequest;
 
     long compression_context_encode(const CompressionContextEncodeRequest *request);
@@ -104,7 +107,8 @@ extern "C"
     // The byte form of `count` bytes at `in`, in blocks of COMPRESSION_BYTES_BLOCK, into `out` of `capacity` bytes.
     // The lengths of the codes of the blocks but the last come first, as LEB128 numbers. Then the codes follow in
     // order. The workers of a ticket ring code the blocks at once. The answer is the bytes of the form, or ~0 with
-    // the error set. `capacity` takes compression_bytes_bound(count) at least
+    // the error set. `capacity` takes compression_bytes_bound(count) at least, or with 0 for `out` the form writes no
+    // byte and the answer is the bytes of the form
     unsigned long long compression_bytes_encode(const unsigned char *in, unsigned long long count, unsigned char *out,
                                                 unsigned long long capacity, EngineError *error);
 

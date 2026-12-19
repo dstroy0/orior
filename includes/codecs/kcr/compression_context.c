@@ -348,6 +348,12 @@ static void compression_head_decoded(void *user, int *values, unsigned long long
     kcr_head_value(head->range, head->model, head->apm, contexts, &values[at], KCR_ROLE_DECODE);
 }
 
+// the bytes of the code of `segment` in the batch, or 0 where the batch counts the bytes of its code alone
+static unsigned char *compression_segment_bytes(const CompressionBatch *batch, const CompressionSegment *segment)
+{
+    return (batch->bytes != 0) ? (batch->bytes + segment->at) : 0;
+}
+
 // One plane's head: its model and its APM start, and the head codes each band above the large floors
 static void compression_head_coded(const CompressionBatch *batch, unsigned int plane)
 {
@@ -361,7 +367,7 @@ static void compression_head_coded(const CompressionBatch *batch, unsigned int p
     const KcrContextSource source = {
         (batch->previous != 0) ? (batch->previous + ((unsigned long long)plane * plan->plane_lanes)) : 0};
     KcrRange range;
-    kcr_range_start(&range, batch->role, batch->bytes + segment->at,
+    kcr_range_start(&range, batch->role, compression_segment_bytes(batch, segment),
                     (batch->role == KCR_ROLE_ENCODE) ? segment->capacity : segment->length);
     CompressionHeadVisit head = {model, apm, &range};
     for (unsigned int at = 0u; at < plan->band_count; at += 1u)
@@ -743,7 +749,7 @@ static void compression_floor_ran(CompressionRing *ring, CompressionBatch *batch
     batch->plane = plane;
     for (unsigned int strip = 0u; strip < count; strip += 1u)
     {
-        kcr_range_start(&floor->ranges[strip], batch->role, batch->bytes + segments[strip].at,
+        kcr_range_start(&floor->ranges[strip], batch->role, compression_segment_bytes(batch, &segments[strip]),
                         (batch->role == KCR_ROLE_ENCODE) ? segments[strip].capacity : segments[strip].length);
         if (strips[strip].start == 0ULL)
         {
@@ -1135,6 +1141,32 @@ static int compression_stream_put(const CompressionPlan *plan, unsigned char *by
                                     request->stream, error);
 }
 
+// the bytes that compression_length_put writes for `value`
+static unsigned long long compression_length_bytes(unsigned long long value)
+{
+    unsigned long long bytes = 1ULL;
+    while (value >= 0x80ULL)
+    {
+        value >>= 7u;
+        bytes += 1ULL;
+    }
+    return bytes;
+}
+
+// The counts of the stream of an encode that counts its bytes alone, as compression_stream_put lays the stream out.
+// The request's chunks and bits take them
+static void compression_stream_counted(const CompressionPlan *plan, const CompressionContextEncodeRequest *request)
+{
+    unsigned long long length = 0ULL;
+    for (unsigned int at = 0u; at < plan->segment_count; at += 1u)
+    {
+        length += plan->segments[at].length;
+        length += ((at + 1u) < plan->segment_count) ? compression_length_bytes(plan->segments[at].length) : 0ULL;
+    }
+    *request->bits = 8ULL * length;
+    *request->chunks = ((8ULL * length) + COMPRESSION_CONTEXT_CHUNK_BITS - 1ULL) / COMPRESSION_CONTEXT_CHUNK_BITS;
+}
+
 int compression_stream_given(const unsigned char *bytes, unsigned long long length, CompressionCells *cells,
                              unsigned long long *chunks, unsigned long long *bits, const unsigned long long **offsets,
                              const unsigned int **stream, EngineError *error)
@@ -1198,7 +1230,9 @@ static void compression_blocks_job(const CompressionBatch *batch, unsigned int j
         CompressionBlock *const one = &run->table[block];
         if (run->role == KCR_ROLE_ENCODE)
         {
-            one->length = kcr_bytes_encode_in(one->in, one->bytes, one->out, kcr_bytes_bound(one->bytes), work);
+            // a block with no out counts the bytes of its code alone
+            one->length = kcr_bytes_encode_in(one->in, one->bytes, one->out,
+                                              (one->out != 0) ? kcr_bytes_bound(one->bytes) : 0ULL, work);
         }
         else
         {
@@ -1323,7 +1357,7 @@ static int compression_bytes_started(CompressionBytesInput *inputs, unsigned int
             CompressionBlock *const one = &state->run.table[block + part];
             one->in = inputs[at].in + (part * COMPRESSION_BYTES_BLOCK);
             one->bytes = compression_block_bytes(inputs[at].count, part);
-            one->out = inputs[at].out + place;
+            one->out = (inputs[at].out != 0) ? (inputs[at].out + place) : 0;
             one->length = 0ULL;
             place += kcr_bytes_bound(one->bytes);
         }
@@ -1365,16 +1399,20 @@ int compression_bytes_ended(CompressionBytesPending *pending, EngineError *error
                                    ENGINE_ERROR_LOGIC);
         }
         // The lengths but the last come first. Then each block's code goes down after the one before it. No code goes
-        // up, since each length takes no more bytes than its room
+        // up, since each length takes no more bytes than its room. An input with no out counts the same bytes
         unsigned long long length = 0ULL;
         for (unsigned long long part = 0ULL; (ok != 0) && ((part + 1ULL) < own); part += 1ULL)
         {
-            length = compression_length_put(input->out, length, table[part].length);
+            length = (input->out != 0) ? compression_length_put(input->out, length, table[part].length)
+                                       : (length + compression_length_bytes(table[part].length));
         }
         for (unsigned long long part = 0ULL; (ok != 0) && (part < own); part += 1ULL)
         {
-            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = input->out + length, .src = table[part].out,
-                       .bytes = (size_t)table[part].length);
+            if (input->out != 0)
+            {
+                EMBED_CALL(memor.move_down, MemoriaCfg, .dst = input->out + length, .src = table[part].out,
+                           .bytes = (size_t)table[part].length);
+            }
             length += table[part].length;
         }
         input->length = (ok != 0) ? length : ~0ULL;
@@ -1397,7 +1435,8 @@ unsigned long long compression_bytes_encode(const unsigned char *in, unsigned lo
     CompressionBytesInput input = {in, count, out, ~0ULL};
     CompressionBytesPending pending = {0};
     const int ok =
-        COMPRESSION_CHECK(capacity >= compression_bytes_bound(count), &capacity, error, ENGINE_ERROR_REQUEST) &&
+        COMPRESSION_CHECK((out == 0) || (capacity >= compression_bytes_bound(count)), &capacity, error,
+                          ENGINE_ERROR_REQUEST) &&
         compression_bytes_started(&input, 1u, 0, &pending, error) && compression_bytes_ended(&pending, error);
     return (ok != 0) ? input.length : ~0ULL;
 }
@@ -1467,10 +1506,12 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
     }
     EngineError *const error = request->error;
     const unsigned long long lanes = compression_context_lanes(request->extent);
+    const int counted = request->counted != 0u;
     unsigned long long plane[4];
     if (!COMPRESSION_CHECK((request->coefficients != 0) && (request->chunks != 0) && (request->bits != 0) &&
-                               (request->offsets != 0) && (request->stream != 0) && (request->cells != 0) &&
-                               (lanes != 0ULL) && compression_plane_extent(request->extent, request->planes, plane),
+                               (request->offsets != 0) && (request->stream != 0) &&
+                               ((request->cells != 0) || counted) && (lanes != 0ULL) &&
+                               compression_plane_extent(request->extent, request->planes, plane),
                            request, error, ENGINE_ERROR_REQUEST))
     {
         return COMPRESSION_ERROR;
@@ -1493,13 +1534,15 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
         for (unsigned int at = 0u; at < plan.segment_count; at += 1u)
         {
             plan.segments[at].at = capacity;
-            plan.segments[at].capacity = (plan.segments[at].lanes * room) + 4096ULL;
+            // a count writes no byte, and so its segments take no room
+            plan.segments[at].capacity = counted ? 0ULL : ((plan.segments[at].lanes * room) + 4096ULL);
             capacity += plan.segments[at].capacity;
         }
         platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);
-        bytes =
-            (unsigned char *)platform_cell_taken((size_t)capacity, COMPRESSION_CONTEXT_PLACE, PLATFORM_TIER_TEMPORARY);
-        ok = COMPRESSION_CHECK(bytes != 0, &bytes, error, ENGINE_ERROR_RESOURCE);
+        bytes = counted ? 0
+                        : (unsigned char *)platform_cell_taken((size_t)capacity, COMPRESSION_CONTEXT_PLACE,
+                                                               PLATFORM_TIER_TEMPORARY);
+        ok = counted || COMPRESSION_CHECK(bytes != 0, &bytes, error, ENGINE_ERROR_RESOURCE);
         if (ok != 0)
         {
             CompressionBatch batch = {0u,
@@ -1515,7 +1558,8 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
                                       &work.floor,
                                       KCR_ROLE_ENCODE,
                                       0};
-            ok = compression_plan_run(&batch, threads, request->floors, capacity, error);
+            // the device's job writes into the bytes, and thus a count codes every floor on the host
+            ok = compression_plan_run(&batch, threads, counted ? 0 : request->floors, capacity, error);
             coded = ok;
             for (unsigned int at = 0u; at < plan.segment_count; at += 1u)
             {
@@ -1523,8 +1567,12 @@ long compression_context_encode(const CompressionContextEncodeRequest *request)
             }
         }
     }
-    ok = ok && COMPRESSION_CHECK(coded != 0, &length, error, ENGINE_ERROR_RESOURCE) &&
-         compression_stream_put(&plan, bytes, request, error);
+    ok = ok && COMPRESSION_CHECK(coded != 0, &length, error, ENGINE_ERROR_RESOURCE);
+    if ((ok != 0) && counted)
+    {
+        compression_stream_counted(&plan, request);
+    }
+    ok = ok && (counted || compression_stream_put(&plan, bytes, request, error));
     platform_cell_released(bytes, COMPRESSION_CONTEXT_PLACE);
     compression_work_released(&work);
     compression_threads_ended();

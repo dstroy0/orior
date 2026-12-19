@@ -267,7 +267,8 @@ extern "C"
 
     // The samples `lanes` on the host lifted and encoded in one job of the device, the code in `stream`. `planes` is
     // entry_parent_planes of the parent's element, each plane a tower of its own. The stream's offsets and words lie
-    // in `cells`, the caller's, until its next encode into them. 1, or 0 with the error set
+    // in `cells`, the caller's, until its next encode into them. With NULL `cells` the encode counts the bytes of its
+    // code alone, on the host. `stream` then takes the bits and no words. 1, or 0 with the error set
     int entry_iapx_encode(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                           CompressionCells *cells, EngineStream *stream, unsigned int *floors, EngineError *error);
 
@@ -362,7 +363,8 @@ extern "C"
     // The caller sets the parent and the basis first, and seals after. 1, or 0 with the error set
     //
     // `ahead`, where not NULL, holds the byte form that the caller coded ahead (compression_bytes_begun), and this call
-    // codes no byte form of its own
+    // codes no byte form of its own. With NULL `cells` each form counts its bytes alone, and `stream` takes the bits
+    // and the form of the least, with no words
     int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned int forms,
                           const EntryBytesAhead *ahead, CompressionCells *cells, EngineStream *stream,
                           unsigned int *kept, EngineError *error);

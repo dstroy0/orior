@@ -790,8 +790,8 @@ static int entry_lattice_lifted(const unsigned short *lanes, const int *values, 
     return ok;
 }
 
-// the encode's request of `coefficients` of `extent`, its stream into `stream` and `cells`, with the job of the
-// device's floors
+// The encode's request of `coefficients` of `extent`, its stream into `stream` and `cells`, with the job of the
+// device's floors. With NULL `cells` the encode counts the bytes of its code alone, and `stream` takes its bits
 static CompressionContextEncodeRequest entry_encode_request(int *coefficients, const unsigned long long extent[4],
                                                             unsigned int planes, CompressionCells *cells,
                                                             EngineStream *stream, EngineError *error)
@@ -808,6 +808,7 @@ static CompressionContextEncodeRequest entry_encode_request(int *coefficients, c
     code.error = error;
     code.cells = cells;
     code.floors = entry_compression_floors();
+    code.counted = (cells == NULL) ? 1u : 0u;
     return code;
 }
 
@@ -877,18 +878,20 @@ int entry_iapx_code_ended(const unsigned long long extent[4], unsigned int plane
 
 EMBED_STATIC_ASSERT(EMBED_BIG_ENDIAN == 0, "the byte form and the raw form read the lanes low byte first");
 
-// The stream of `bytes` in place of the stream in `stream` and `cells`, and the form named in the basis word. 1, or 0
-// with the error set
+// The stream of `bytes` in place of the stream in `stream` and `cells`, and the form named in the basis word. With NULL
+// `cells` the stream takes the bits of the `length` bytes alone. 1, or 0 with the error set
 static int entry_form_put(const unsigned char *bytes, unsigned long long length, unsigned int form,
                           CompressionCells *cells, EngineStream *stream, EngineError *error)
 {
-    const int ok = compression_stream_given(bytes, length, cells, &stream->chunks, &stream->bits, &stream->offsets,
-                                            &stream->stream, error);
+    const int ok = (cells == NULL) || compression_stream_given(bytes, length, cells, &stream->chunks, &stream->bits,
+                                                               &stream->offsets, &stream->stream, error);
+    stream->bits = (cells == NULL) ? (8ULL * length) : stream->bits;
     stream->basis = ok ? KREP_BASIS_FORMED(stream->basis, form) : stream->basis;
     return ok;
 }
 
-// The flat code of `lanes` of `extent` into `flat` and the caller's `flat_cells`. 1, or 0 with the error set
+// The flat code of `lanes` of `extent` into `flat` and the caller's `flat_cells`. With NULL `flat_cells` the code
+// counts its bytes alone. 1, or 0 with the error set
 static int entry_flat_coded(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                             CompressionCells *flat_cells, EngineStream *flat, EngineError *error)
 {
@@ -940,12 +943,17 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
     EngineStream flat;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &flat, .bytes = sizeof(flat), .val = 0);
     const int flat_coded = (forms & ENTRY_FORM_FLAT) != 0u;
-    ok = !flat_coded || entry_flat_coded(lanes, stream->extent, planes, &flat_cells, &flat, error);
+    // with NULL `cells` each form counts its bytes alone, and no cell holds its stream
+    ok = !flat_coded ||
+         entry_flat_coded(lanes, stream->extent, planes, (cells != NULL) ? &flat_cells : NULL, &flat, error);
     if ((ok != 0) && flat_coded && (((flat.bits / 8ULL) + ENTRY_FORM_HEAD_BYTES) < least))
     {
-        const CompressionCells tower_cells = *cells;
-        *cells = flat_cells;
-        flat_cells = tower_cells;
+        if (cells != NULL)
+        {
+            const CompressionCells tower_cells = *cells;
+            *cells = flat_cells;
+            flat_cells = tower_cells;
+        }
         stream->chunks = flat.chunks;
         stream->bits = flat.bits;
         stream->offsets = flat.offsets;
@@ -956,20 +964,21 @@ int entry_iapx_formed(const unsigned short *lanes, unsigned int planes, unsigned
     compression_cells_release(&flat_cells);
     entry_phase_timed(ENTRY_PHASE_FLAT, form_begun);
     // Then the byte form, in a cell of the most bytes of its code. A code that the caller ran ahead takes no cell, and
-    // its failure set the error at its end
+    // its failure set the error at its end. A count takes no cell
     const unsigned long long bytes_begun = platform_clock_ns();
     const int bytes_coded = (ok != 0) && ((forms & ENTRY_FORM_BYTES) != 0u);
     const unsigned long long bound = compression_bytes_bound(raw);
-    unsigned char *const code = (bytes_coded && (ahead == NULL))
-                                    ? (unsigned char *)platform_cell_taken(
-                                          (size_t)bound, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-                                    : NULL;
-    ok = ok && (!bytes_coded || (ahead != NULL) || ENGINE_CHECK(code != NULL, &code, error, ENGINE_ERROR_RESOURCE));
+    const int bytes_written = bytes_coded && (ahead == NULL) && (cells != NULL);
+    unsigned char *const code = bytes_written ? (unsigned char *)platform_cell_taken(
+                                                    (size_t)bound, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                              : NULL;
+    ok = ok && (!bytes_written || ENGINE_CHECK(code != NULL, &code, error, ENGINE_ERROR_RESOURCE));
     // Explicit cast reads the lanes as their bytes, low byte first, as this host orders them
     const unsigned long long matched =
         (!bytes_coded || (ok == 0)) ? ~0ULL
         : (ahead != NULL)           ? ahead->length
-                                    : compression_bytes_encode((const unsigned char *)lanes, raw, code, bound, error);
+                                    : compression_bytes_encode((const unsigned char *)lanes, raw, code,
+                                                               (code != NULL) ? bound : 0ULL, error);
     ok = ok && (!bytes_coded || (matched != ~0ULL));
     if ((ok != 0) && bytes_coded && ((matched + ENTRY_FORM_HEAD_BYTES) < least))
     {

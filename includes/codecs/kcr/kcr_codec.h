@@ -50,10 +50,13 @@ extern "C"
         int overflow;
         // 1 until the encode puts its first byte, which is always 0 and which the stream does not hold
         int lead;
+        // the run of 0 bytes at the end of the bytes put, which the finish leaves out
+        unsigned long long zeros;
     } KcrRange;
 
     // An encode writes into `bytes`, and a decode reads from them. An encode past `capacity` sets `overflow` and
-    // writes no byte past it. A decode reads 0 for each byte past `capacity`
+    // writes no byte past it. An encode over 0 `bytes` writes no byte and sets no `overflow`, and so it counts the
+    // bytes of its code. A decode reads 0 for each byte past `capacity`
     void kcr_range_start(KcrRange *range, unsigned int role, unsigned char *bytes, unsigned long long capacity);
 
     // The bytes written. An encode must finish before a decode reads its bytes. The encode ends on the value of the
@@ -73,7 +76,7 @@ extern "C"
     // The coder of a run of bytes (kcr_bytes.c): the tokens of a priced parse, coded in adaptive contexts by the range
     // coder. The answer is the bytes of the code of the `count` bytes at `in` into `out`, which holds
     // `capacity`. It is ~0 where the pool refuses a cell. A code past `capacity` writes no byte past it, and the answer
-    // then passes `capacity`
+    // then passes `capacity`. With 0 for `out` and for `capacity`, the code writes no byte, and the answer is its bytes
     unsigned long long kcr_bytes_encode(const unsigned char *in, unsigned long long count, unsigned char *out,
                                         unsigned long long capacity);
 

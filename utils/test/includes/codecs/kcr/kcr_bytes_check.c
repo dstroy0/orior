@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_bytes_check.c: kcr's byte coder over one file, in the blocks of the byte form of a crystal. Each block codes on
 // its own, as compression_bytes_encode codes it, and then decodes. The check gives the coded bytes, the time of the
-// encode and of the decode, and whether each block comes back byte for byte.
+// encode and of the decode, and whether each block comes back byte for byte. Each block then codes again with no out,
+// and that count must equal the bytes of its code.
 //
 //     utils/test/includes/codecs/kcr/kcr_bytes_check.sh <file>
 #include "../../../../../includes/codecs/kcr/compression.h"
@@ -40,7 +41,7 @@ static unsigned long long kcr_bytes_check_block_bytes(unsigned long long count, 
 }
 
 static void kcr_bytes_check_said(const char *path, unsigned long long count, unsigned long long coded,
-                                 unsigned long long encode_ns, unsigned long long decode_ns, int whole)
+                                 unsigned long long encode_ns, unsigned long long decode_ns, int whole, int counted)
 {
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  ");
@@ -53,7 +54,8 @@ static void kcr_bytes_check_said(const char *path, unsigned long long count, uns
     mmgr_line_decimal(out, encode_ns / 1000000ULL, 1u);
     mmgr_line_put(out, " ms, the decode ");
     mmgr_line_decimal(out, decode_ns / 1000000ULL, 1u);
-    mmgr_line_put(out, whole ? " ms, every block back byte for byte\n" : " ms, a block DIFFERS\n");
+    mmgr_line_put(out, whole ? " ms, every block back byte for byte" : " ms, a block DIFFERS");
+    mmgr_line_put(out, counted ? ", every count equal to its code\n" : ", a count DIFFERS\n");
     platform_line_out_ended();
 }
 
@@ -84,6 +86,7 @@ int program_main(int count, char **words)
     unsigned long long encode_ns = 0ULL;
     unsigned long long decode_ns = 0ULL;
     int whole = 1;
+    int counted = 1;
     for (unsigned long long block = 0ULL; ok && (block < blocks); block += 1ULL)
     {
         const unsigned long long from = block * COMPRESSION_BYTES_BLOCK;
@@ -101,11 +104,13 @@ int program_main(int count, char **words)
         whole = whole && ok &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = cells.back + from, .other = cells.source + from,
                             .bytes = (size_t)block_bytes) == 0);
+        counted = counted && ok &&
+                  (kcr_bytes_encode_in(cells.source + from, block_bytes, NULL, 0ULL, cells.work) == length);
     }
     if (ok)
     {
-        kcr_bytes_check_said(path, bytes, coded, encode_ns, decode_ns, whole);
+        kcr_bytes_check_said(path, bytes, coded, encode_ns, decode_ns, whole, counted);
     }
     kcr_bytes_check_released(&cells);
-    return (ok && whole) ? 0 : 1;
+    return (ok && whole && counted) ? 0 : 1;
 }

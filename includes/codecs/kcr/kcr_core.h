@@ -76,10 +76,11 @@ KCR_CORE void kcr_range_put(KcrRange *range, unsigned char byte)
     {
         range->bytes[range->at] = byte;
     }
-    else
+    else if (range->bytes != 0)
     {
         range->overflow = 1;
     }
+    range->zeros = (byte == 0u) ? (range->zeros + 1ULL) : 0ULL;
     range->at += 1ULL;
 }
 
@@ -104,6 +105,7 @@ KCR_CORE void kcr_range_opened(KcrRange *range, unsigned int role, unsigned char
     range->at = 0ULL;
     range->overflow = 0;
     range->lead = (role == KCR_ROLE_ENCODE) ? 1 : 0;
+    range->zeros = 0ULL;
     if (role == KCR_ROLE_DECODE)
     {
         // the code's first byte is the 0 that the stream does not hold

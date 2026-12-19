@@ -141,23 +141,20 @@ static void arto_sieve_failed(const char *source, const char *what)
     arto_sieve_said(1, &line);
 }
 
-// the bytes of the crystal of `lanes` over `extent`, head and all, as krep writes it. Each of `planes` along t is a
-// tower of its own
+// The bytes of the crystal of `lanes` over `extent`, head and all, as krep writes it. Each of `planes` along t is a
+// tower of its own. Each form counts the bytes of its code alone, and so no cell holds a code
 static int arto_sieve_priced(const unsigned short *lanes, const unsigned long long extent[4], unsigned int planes,
                              unsigned long long *bytes, EngineError *error)
 {
-    CompressionCells cells;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &cells, .bytes = sizeof(cells), .val = 0);
     EngineStream stream;
     unsigned int floors = 0u;
     unsigned int kept = 0u;
-    const int ok = entry_iapx_encode(lanes, extent, planes, &cells, &stream, &floors, error) &&
-                   entry_iapx_formed(lanes, planes, ENTRY_FORMS_OF_WORDS, NULL, &cells, &stream, &kept, error);
+    const int ok = entry_iapx_encode(lanes, extent, planes, NULL, &stream, &floors, error) &&
+                   entry_iapx_formed(lanes, planes, ENTRY_FORMS_OF_WORDS, NULL, NULL, &stream, &kept, error);
     if (ok != 0)
     {
         *bytes = krep_crystal_bytes(&stream, NULL);
     }
-    compression_cells_release(&cells);
     return ok;
 }
 
@@ -359,17 +356,19 @@ static unsigned long long arto_sieve_side(unsigned long long count)
     return low;
 }
 
-// The points of a clip or impulse reader. No point, or more than the room, offers nothing. The coder prices the
-// points as four squares, each a tower of its own. Three hold the address after the last point's, a word each, and the
-// fourth holds the value
+// The points of a clip or impulse reader, in a cell at their count. No point, or more than the room, offers nothing.
+// The coder prices the points as four squares, each a tower of its own. Three hold the address after the last point's,
+// a word each, and the fourth holds the value.
+//
+// The reader counts the points first and then reads them into the cell. The squares take a cell of their own until
+// the price ends. The points' cell lives while the field lacks the term, and arto_sieve_restored gives it back
 static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned long long *own)
 {
-    const ArtoSieveReader *const reader = &arto_sieve_readers[at];
+    const int clips = arto_sieve_readers[at].kind == ARTO_READ_CLIPS;
     unsigned long long count = 0ULL;
-    const int read = (reader->kind == ARTO_READ_CLIPS)
-                         ? noise_clips_read(&run->field, run->top, run->points[at], run->room, &count)
-                         : noise_impulses_read(&run->field, run->points[at], run->room, &count, ARTO_SIEVE_PLACE);
-    if (read == 0)
+    const int counted = clips ? noise_clips_read(&run->field, run->top, NULL, 0ULL, &count)
+                              : noise_impulses_read(&run->field, NULL, 0ULL, &count, ARTO_SIEVE_PLACE);
+    if (counted == 0)
     {
         return ARTO_READ_FAILED;
     }
@@ -378,34 +377,46 @@ static int arto_sieve_points_read(ArtoSieveRun *run, unsigned int at, unsigned l
     {
         return ARTO_READ_EMPTY;
     }
+    NoisePoint *const points = (NoisePoint *)platform_cell_taken(count * sizeof(NoisePoint), ARTO_SIEVE_PLACE,
+                                                                 PLATFORM_TIER_TEMPORARY);
+    unsigned long long read_count = 0ULL;
+    const int read = (points != NULL) &&
+                     (clips ? noise_clips_read(&run->field, run->top, points, count, &read_count)
+                            : noise_impulses_read(&run->field, points, count, &read_count, ARTO_SIEVE_PLACE)) &&
+                     (read_count == count);
     // kcr cuts each row into strips of KCR_STRIP_COLUMNS, each with a model and a segment of its own. One row of a
     // million points thus takes tens of thousands of strips. The square holds the fewest, as an image of its width
     // does. The rows past the last point hold 0
     const unsigned long long side = arto_sieve_side(count);
     const unsigned long long rows = (count + side - 1ULL) / side;
     const unsigned long long square = rows * side;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = run->coded,
-               .bytes = (size_t)(ARTO_SIEVE_POINT_PLANES * square) * sizeof(unsigned short), .val = 0);
+    unsigned short *const squares = (unsigned short *)platform_cell_cleared(
+        ARTO_SIEVE_POINT_PLANES * square, sizeof(unsigned short), ARTO_SIEVE_PLACE, PLATFORM_TIER_TEMPORARY);
     const unsigned long long plane = (unsigned long long)run->field.rows * run->field.columns;
     unsigned long long last = 0ULL;
-    for (unsigned long long point = 0ULL; point < count; point += 1ULL)
+    for (unsigned long long point = 0ULL; (read != 0) && (squares != NULL) && (point < count); point += 1ULL)
     {
-        const NoisePoint *const one = &run->points[at][point];
+        const NoisePoint *const one = &points[point];
         const unsigned long long address =
             (one->frame * plane) + ((unsigned long long)one->row * run->field.columns) + one->column;
         const unsigned long long after = address - last;
         last = address;
-        run->coded[point] = (unsigned short)(after >> 32u);
-        run->coded[square + point] = (unsigned short)(after >> 16u);
-        run->coded[(2ULL * square) + point] = (unsigned short)after;
-        run->coded[(3ULL * square) + point] = one->value;
+        squares[point] = (unsigned short)(after >> 32u);
+        squares[square + point] = (unsigned short)(after >> 16u);
+        squares[(2ULL * square) + point] = (unsigned short)after;
+        squares[(3ULL * square) + point] = one->value;
     }
-    run->terms[at] = (NoiseTerm){.shape = NOISE_SHAPE_COORDINATE, .points = run->points[at], .point_count = count};
     const unsigned long long extent[4] = {ARTO_SIEVE_POINT_PLANES, 1ULL, rows, side};
     unsigned long long bytes = 0ULL;
-    if ((arto_sieve_priced(run->coded, extent, ARTO_SIEVE_POINT_PLANES, &bytes, &run->error) == 0) ||
-        (noise_term_stripped(&run->field, &run->terms[at]) == 0))
+    const int priced = (read != 0) && (squares != NULL) &&
+                       arto_sieve_priced(squares, extent, ARTO_SIEVE_POINT_PLANES, &bytes, &run->error);
+    platform_cell_released(squares, ARTO_SIEVE_PLACE);
+    run->points[at] = points;
+    run->terms[at] = (NoiseTerm){.shape = NOISE_SHAPE_COORDINATE, .points = points, .point_count = count};
+    if ((priced == 0) || (noise_term_stripped(&run->field, &run->terms[at]) == 0))
     {
+        platform_cell_released(points, ARTO_SIEVE_PLACE);
+        run->points[at] = NULL;
         return ARTO_READ_FAILED;
     }
     *own = bytes + ARTO_SIEVE_COUNT_BYTES;
@@ -457,6 +468,9 @@ static void arto_sieve_restored(ArtoSieveRun *run, unsigned int at)
     else
     {
         (void)noise_term_restored(&run->field, &run->terms[at]);
+        // a reader of points took their cell at its read, and the field now holds them again
+        platform_cell_released(run->points[at], ARTO_SIEVE_PLACE);
+        run->points[at] = NULL;
     }
 }
 
@@ -703,8 +717,9 @@ static int arto_sieve_cells(ArtoSieveRun *run, unsigned long long lanes)
     run->counts[2] = (unsigned long long)field->frames * field->columns;
     run->counts[3] = field->frames;
     run->room = (lanes / ARTO_SIEVE_POINTS_SHARE) + 1ULL;
-    // the four squares of the points: each holds its count and less than one more row
-    unsigned long long most = ARTO_SIEVE_POINT_PLANES * (run->room + arto_sieve_side(run->room));
+    // The points and their squares take cells at their count at their read (arto_sieve_points_read). Thus `coded`
+    // holds a page or a depth at most
+    unsigned long long most = 0ULL;
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         most = (run->counts[at] > most) ? run->counts[at] : most;
@@ -727,11 +742,6 @@ static int arto_sieve_cells(ArtoSieveRun *run, unsigned long long lanes)
         {
             run->values[at] = (unsigned short *)arto_sieve_cell(ok, run->counts[at] * sizeof(unsigned short));
             ok = ok && (run->values[at] != NULL);
-        }
-        else if ((kind == ARTO_READ_CLIPS) || (kind == ARTO_READ_IMPULSES))
-        {
-            run->points[at] = (NoisePoint *)arto_sieve_cell(ok, run->room * sizeof(NoisePoint));
-            ok = ok && (run->points[at] != NULL);
         }
     }
     if (ok)

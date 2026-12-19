@@ -14,11 +14,8 @@ unsigned long long kcr_range_finish(KcrRange *range)
     if (range->role == KCR_ROLE_ENCODE)
     {
         kcr_range_close(range);
-        if ((range->overflow == 0) && (range->at != 0ULL))
-        {
-            range->at -= EMBED_CALL(memor.run_last, MemoriaCfg, .src = range->bytes, .bytes = (size_t)range->at,
-                                    .val = 0u);
-        }
+        // a decode reads 0 past the code, and so the run of 0 bytes at its end goes out
+        range->at -= (range->overflow == 0) ? range->zeros : 0ULL;
     }
     return range->at;
 }
