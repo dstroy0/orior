@@ -135,8 +135,10 @@ void physics_ragdoll_linked_lanes(PhysicsRagdoll *ragdoll, const RagdollStep *st
                                   unsigned int end);
 // the move of PHYSICS_LANES points of `ragdoll` from `at` in the substep `substep` from 1, and the drive of each root
 void physics_ragdoll_moved_lanes(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, unsigned int substep);
-// the floor `floor`, the friction and the restitution of PHYSICS_LANES points of `ragdoll` from `at`, after the tiles
+// the floor `floor` and the static friction of PHYSICS_LANES points of `ragdoll` from `at`, after the tiles
 void physics_ragdoll_floored_lanes(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, embed_i32 floor);
+// the speed, the restitution and the dynamic friction of PHYSICS_LANES points of `ragdoll` from `at`, after the solve
+void physics_ragdoll_sped_lanes(const PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at);
 // The reaches at `reaches` in `order` of `batched` from `first` to `end` in one vector of lanes, on the targets of
 // `ragdoll`. No two reaches of a batch meet, and so the lanes give the targets of one reach after the other
 void physics_ragdoll_reached_lanes(PhysicsRagdoll *ragdoll, const PhysicsReach *reaches, const RagdollReaches *batched,

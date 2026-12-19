@@ -288,7 +288,7 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args);
 // One step of `ragdoll`, as an active ragdoll moves, in PHYSICS_SUBSTEPS substeps. The speed of a point is its move
 // from its place one step before. Each substep moves each point by its speed and by the gravity `pull_x`, `pull_y`.
 // Then it solves the drives, the limits, the links and the contacts once, as extended position based dynamics solves
-// them. The move of each point in the substep is then its speed.
+// them, and the links again. The move of each point in the substep is then its speed.
 //
 // A drive pulls a point toward a place with a stiffness and a damping, each in 16.16. The stiffness s is the share of
 // the gap that the spring alone closes in one step. `damping_ratio` is the share of the critical damping. In one
@@ -317,13 +317,14 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args);
 // then goes back to its length, and the ends share the move by `parent_share`. A root is heavy by the stiffness: it
 // moves by the part of its share that the stiffness does not hold.
 //
-// Last, each point moves from its place before the substep against `tiles`, NULL for none. It stops above `floor`, a
-// place down, 0 for none. A stop is a contact, and its depth is the part of the move that the stop takes off.
+// Then each point moves from its place before the substep against `tiles`, NULL for none. It stops above `floor`, a
+// place down, 0 for none. A stop is a contact, and its depth is the part of the move that the stop takes off. Static
+// friction cancels a move along the contact of at most `static_friction` times the depth.
 //
-// Static friction cancels a move along the contact of at most `static_friction` times the depth. Dynamic friction
-// takes off at most `dynamic_friction` times the depth from the speed along it. A speed into the contact above twice
-// the gravity of a substep comes back as `restitution` times that speed. The shares are in 16.16, from 0 to
-// PHYSICS_ONE.
+// Last, each link goes back to its length again, after the contacts. Thus static friction on a foot does not stretch
+// its leg. The speed then comes from the move. Dynamic friction takes off at most `dynamic_friction` times the depth
+// from the speed along the contact. A speed into the contact above twice the gravity of a substep comes back as
+// `restitution` times that speed. The shares are in 16.16, from 0 to PHYSICS_ONE.
 //
 // A point must stay inside 16384 pixels of its parent, or the square of a link wraps. A bone of a pose must stay
 // inside 512 pixels. The turn of a joint holds its reference bone inside 512 pixels.

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // physics_ragdoll.c: one step of an active ragdoll, in 16.16, so that each target gives the same places. The step has
 // PHYSICS_SUBSTEPS substeps, as extended position based dynamics with small steps solves a body. Each substep moves
-// each point by its speed and its gravity. Then it solves each constraint once, and the move of the point is its speed.
+// each point by its speed and its gravity. Then it solves each constraint once, and the links again after the
+// contacts. The move of the point is then its speed, and the restitution and the dynamic friction change that speed.
 //
 // A drive is a spring with a damper. Its stiffness is the share of the gap that the spring closes in one step, and its
 // damping a ratio of the critical damping. The shares of one substep come from them. Thus a drive is the same for each
@@ -16,10 +17,13 @@
 // whole strength. Thus the limbs hang looser than the body. The drives hold the body against the share of the gravity
 // that their strength gives, and a slack ragdoll falls.
 //
-// A limit turns a bone back inside the angles of its joint. Each link then goes back to its length. Last, the tiles
-// and the floor stop each point. A stop is a contact with friction and restitution. The joints, the limits and the
-// links go in the order of their batches. The vector form solves a batch in lanes, and the scalar form solves it one
-// joint at a time, with the same places
+// A limit turns a bone back inside the angles of its joint. Each link then goes back to its length. Then the tiles
+// and the floor stop each point, and static friction holds a point in a contact. A stop is a contact with friction and
+// restitution. Last, the links go back to their lengths again. Thus a foot that friction holds does not pull its leg
+// apart.
+//
+// The joints, the limits and the links go in the order of their batches. The vector form solves a batch in
+// lanes, and the scalar form solves it one joint at a time, with the same places
 #include "physics_ragdoll_internal.h"
 
 _Static_assert((PHYSICS_SUBSTEPS & (PHYSICS_SUBSTEPS - 1u)) == 0u, "a drive takes the root of a step for each half");
@@ -244,14 +248,14 @@ static void ragdoll_tiled(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned i
     ragdoll->y[at] = box.top;
 }
 
-// The point `at` kept above the floor `floor`, 0 for none, and its contacts. Static friction cancels a move along a
-// contact up to its share of the depth. The move of the substep is then the speed. A speed into a contact past the
-// rebound comes back by the restitution. Dynamic friction takes its share of the depth off the speed along a contact
+// The point `at` kept above the floor `floor`, 0 for none, and its contacts. The depth below the floor goes into
+// `block`. Static friction cancels a move along a contact up to its share of the depth
 static void ragdoll_floored(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, embed_i32 floor)
 {
     const int below = (floor != 0) && (ragdoll->y[at] > floor);
     const embed_i32 block_y = step->block_y[at] + (below ? (ragdoll->y[at] - floor) : 0);
     const embed_i32 block_x = step->block_x[at];
+    step->block_y[at] = block_y;
     ragdoll->y[at] = below ? floor : ragdoll->y[at];
     const embed_i32 grip_y = ragdoll_share(ragdoll_size(block_y), step->static_friction);
     const embed_i32 grip_x = ragdoll_share(ragdoll_size(block_x), step->static_friction);
@@ -259,6 +263,15 @@ static void ragdoll_floored(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned
     ragdoll->x[at] = held_x ? step->start_x[at] : ragdoll->x[at];
     const int held_y = (block_x != 0) && (ragdoll_size(ragdoll->y[at] - step->start_y[at]) <= grip_x);
     ragdoll->y[at] = held_y ? step->start_y[at] : ragdoll->y[at];
+}
+
+// The speed of the point `at` after the solve of the substep. The move of the substep is the speed. A speed into a
+// contact past the rebound comes back by the restitution. Dynamic friction takes its share of the depth off the speed
+// along a contact
+static void ragdoll_sped(const PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at)
+{
+    const embed_i32 block_x = step->block_x[at];
+    const embed_i32 block_y = step->block_y[at];
     const int back_x = (block_x != 0) && (ragdoll_size(step->before_x[at]) > step->rebound_x);
     const int back_y = (block_y != 0) && (ragdoll_size(step->before_y[at]) > step->rebound_y);
     const embed_i32 speed_x =
@@ -356,6 +369,18 @@ static void ragdoll_substep(const PhysicsCfg *args, RagdollStep *step, unsigned 
     for (; at < count; at += 1u)
     {
         ragdoll_floored(ragdoll, step, at, args->floor);
+    }
+    ragdoll_pass(ragdoll, step, batches, vector, RAGDOLL_LINKED);
+    at = 0u;
+#if RAGDOLL_VECTOR
+    for (; vector && ((at + PHYSICS_LANES) <= count); at += PHYSICS_LANES)
+    {
+        physics_ragdoll_sped_lanes(ragdoll, step, at);
+    }
+#endif
+    for (; at < count; at += 1u)
+    {
+        ragdoll_sped(ragdoll, step, at);
     }
 }
 

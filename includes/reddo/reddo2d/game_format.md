@@ -242,7 +242,8 @@ it in the ragdoll. It then pulls the point toward the end of that bone. A joint 
 the body as its reference bone. Thus a hit bends the joints that it lands on, and the rest of the body keeps its shape.
 
 Then each joint stays inside its limits, the links hold, and the solid tiles and the floor of the room stop the points.
-A root with a strong drive is heavy, and the links move it little.
+Last, the links hold again after the stops. Thus a foot that holds to the floor does not pull its leg apart. A root with
+a strong drive is heavy, and the links move it little.
 
 A drive is a spring with a damper, as the physics constraint of Spine has. The `strength` is the part of the gap to the
 pose that the spring closes in one step. A `strength` of 1 holds the pose rigidly. The `damping` is a part of the
