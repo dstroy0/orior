@@ -10,11 +10,17 @@
 //
 // The slider keeps the values of the keys at its middle across drags. A press over other keys, or over keys that an
 // edit moved, takes the values of the keys again, with the slider at its middle. The heart does the same at a press.
-// Each drag is one step of undo
+// Each drag is one step of undo.
+//
+// A drag with no selection keys each curve on show at the frame on show first, as Key shown does. The new keys are
+// then the selection, and the keys and the drag are one step of undo
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/editor/view.h"
 #include "memoria_operor/memoria_operor.h"
+
+// the distance in frames within which a key of the Graph stands at the frame on show
+#define FAVOR_NEAR 0.001f
 
 // A key of the slider: the line of its statement from 1, and its curve. Then its place in the take at the press, with
 // the first byte, the bytes and the values of its key there. Last come its frame, its value at the middle of the
@@ -298,12 +304,42 @@ static int favor_matched(void)
     return matched && (at == favor->count);
 }
 
+// the keys of the curves on show at the frame on show put into the selection
+static void favor_shown_selected(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    // a frame of an animation is far inside the places of a float
+    const float at = (float)editor->at;
+    unsigned int count = 0u;
+    for (unsigned int row = 0u; row < editor->graph_rows; row += 1u)
+    {
+        const CliSkeletonGraphRow *const curve = &editor->graph[row];
+        const int shown = (curve->kind == REDDO2D_DOPESHEET_TIMELINE) && (curve->shown != 0u);
+        for (unsigned int key = 0u; shown && (key < curve->keys); key += 1u)
+        {
+            const CliSkeletonGraphKey *const held = &editor->graph_keys[curve->first_key + key];
+            const float apart = held->frame - at;
+            editor->selection[count] = held->line;
+            // a key at the frame on show adds its line, and another key adds nothing
+            count += (unsigned int)((apart < FAVOR_NEAR) && (apart > -FAVOR_NEAR));
+        }
+    }
+    editor->selections = count;
+    skeleton_editor_selection_sorted();
+}
+
 int cli_skeleton_favor_grabbed(const CliSkeletonEditorCfg *args)
 {
     (void)args;
     FavorSlider *const favor = &s_favor;
     favor->held = 0;
-    favor->written = 0;
+    // with no selection the keys of Key shown begin the step of undo of the drag, and the moves add to it
+    const int keyed = (g_skeleton_editor.selections == 0u) && skeleton_editor_key_shown(VIEW_DRAG_BEGUN);
+    if (keyed)
+    {
+        favor_shown_selected();
+    }
+    favor->written = keyed;
     if (!favor_matched())
     {
         favor_based();

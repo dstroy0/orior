@@ -439,9 +439,8 @@ int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, uns
 // the lines of the keys on show for Key Shown, sorted once and kept once each
 static unsigned int s_pose_shown[CLI_SKELETON_EDITOR_SHEET_KEYS];
 
-int cli_skeleton_key_shown(const CliSkeletonEditorCfg *args)
+int skeleton_editor_key_shown(unsigned int drag)
 {
-    (void)args;
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int graph = editor->tab == CLI_SKELETON_EDITOR_GRAPH;
     const unsigned int rows = graph ? editor->graph_rows : editor->sheet_rows;
@@ -462,5 +461,11 @@ int cli_skeleton_key_shown(const CliSkeletonEditorCfg *args)
     }
     count = skeleton_editor_lines_sorted(s_pose_shown, count);
     unsigned int tools[REDDO2D_BONES] = {0u};
-    return (count != 0u) && pose_keyed(tools, s_pose_shown, count, VIEW_DRAG_NONE);
+    return (count != 0u) && pose_keyed(tools, s_pose_shown, count, drag);
+}
+
+int cli_skeleton_key_shown(const CliSkeletonEditorCfg *args)
+{
+    (void)args;
+    return skeleton_editor_key_shown(VIEW_DRAG_NONE);
 }

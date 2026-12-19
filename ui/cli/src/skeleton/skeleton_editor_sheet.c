@@ -274,11 +274,13 @@ static int sheet_line_named(unsigned int line)
     return (low < editor->name_count) && (editor->names[low].line == line);
 }
 
-// The selection after an edit from the `count` selected keys before it. A key with the name of a selected key stands
-// selected at its new line. A selected key whose name no key has keeps its line, where a key still stands there
-static void sheet_selected_found(unsigned int count)
+// The selection after an edit from the `count` selected keys before it, of `names` keys in all. A key with the name of
+// a selected key stands selected at its new line. A selected key whose name no key has can keep its line. The edit
+// must keep the count of keys, and a key must stand at that line
+static void sheet_selected_found(unsigned int count, unsigned int names)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
+    const int same = names == editor->name_count;
     unsigned int kept = 0u;
     for (unsigned int at = 0u; (at < editor->name_count) && (kept < CLI_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
     {
@@ -292,8 +294,10 @@ static void sheet_selected_found(unsigned int count)
     for (unsigned int at = 0u; (at < count) && (kept < CLI_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
     {
         editor->selection[kept] = s_sheet_selected[at].line;
-        // a selected key with no name after the edit adds its line where a key stands at it, and else nothing
-        kept += (unsigned int)((s_sheet_selected[at].found == 0u) && sheet_line_named(s_sheet_selected[at].line));
+        // A selected key with no name after the edit adds its line, or nothing. The count of keys must stay, and a key
+        // must stand at the line
+        kept +=
+            (unsigned int)(same && (s_sheet_selected[at].found == 0u) && sheet_line_named(s_sheet_selected[at].line));
     }
     editor->selections = kept;
     skeleton_editor_selection_sorted();
@@ -310,9 +314,10 @@ int skeleton_editor_sheet_followed(void)
     // An edit of the text from outside the editor loses the changes that no key holds. The selection follows its keys
     // by their names
     const unsigned int selected = sheet_selected_named();
+    const unsigned int names = editor->name_count;
     skeleton_editor_changes_cleared();
     skeleton_editor_sheet_read();
-    sheet_selected_found(selected);
+    sheet_selected_found(selected, names);
     skeleton_editor_frame_read();
     return 1;
 }

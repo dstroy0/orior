@@ -1028,6 +1028,18 @@ static void favor_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
                   view_holds(key, "time 1\nroot.rotate(deg 90)\n") && undone(work, frame, glyphs, key),
               "Average (curve) at the right end puts the key at the average of the keys around it");
     EMBED_CALL(cli_skeleton_favor.moded, CliSkeletonEditorCfg, .at = CLI_SKELETON_FAVOR_FAVOR);
+    const unsigned int last = shown_read().graph[2].first_key + 1u;
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = last, .adds = 1);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 1u);
+    cli_check(
+        !plot_key_selected(0u) && !plot_key_selected(1u) &&
+            (key_pressed(work, frame, glyphs, slider, middle - (half / 2), strip_y, 0u, 1u) == (int)WORK_EDITED) &&
+            view_holds(key, "time 0.5\nroot.rotate(deg 45)\ntime 1\n"),
+        "a drag with no selection keys the curve on show at the frame, then moves that key");
+    cli_check(undone(work, frame, glyphs, key) && !plot_key_selected(0u) && !plot_key_selected(1u),
+              "one undo takes back the key and its move, and the selection is empty");
+    (void)EMBED_CALL(cli_skeleton_graph.keyed, CliSkeletonEditorCfg, .at = last);
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
 // The press of the part `index` with the modifiers `mods`

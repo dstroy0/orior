@@ -294,6 +294,9 @@ void skeleton_editor_keys_released(void);
 // the text changed (skeleton_editor_pose.c)
 int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, unsigned int lines_count,
                              unsigned int drag);
+// Key shown of Spine, with the step of undo `drag`. Each tool of a bone whose timeline has a key on show at the foot
+// takes a key at the frame on show. 1 where the text changed (skeleton_editor_pose.c)
+int skeleton_editor_key_shown(unsigned int drag);
 // The take of the body of the active animation of `skeleton`, from the text that the read context `context` gives
 // (skeleton_editor_keys.c)
 void skeleton_editor_keys_body_taken(const Reddo2dSkeleton *skeleton, void *context);

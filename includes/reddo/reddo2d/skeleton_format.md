@@ -459,7 +459,8 @@ last frame, and its curves stand dim before and after it. Where the first and th
 bezier keys, each shows the handle of the other. The arrow under frame 0 adds room before frame 0, and Auto goes off.
 
 The Favor slider of the Graph moves the selected keys, and each drag is one step of undo. Its middle keeps the values
-of the keys, and a place past an end goes further. Its modes are those of Spine:
+of the keys, and a place past an end goes further. With no keys selected, a drag first keys each curve on show at the
+frame on show, as Key shown does. Then it moves those keys. Its modes are those of Spine:
 
 | Mode | The left end | The right end |
 |---|---|---|
@@ -521,7 +522,8 @@ on show takes a key of the tool of that key, with its values at the frame on sho
 frame. A key of a slot or of a constraint keys nothing. One undo takes back all of the keys.
 
 An edit of the text from outside the editor, such as an undo, keeps the selection on its keys. A key keeps its
-selection where its record, its timeline and its frame stay. A selected key that moved keeps the line of its statement.
+selection where its record, its timeline and its frame stay. Where the edit keeps the count of keys, a selected key
+that moved keeps the line of its statement.
 
 A key goes into the body of the active animation at the time of the frame on show (`dopesheet.h`). A turn, a place and
 a shear key their difference from the setup pose, and a scale keys its share of the setup scale. Translate, scale and
