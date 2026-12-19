@@ -7,9 +7,9 @@
 #
 #   bash utils/maint/engine/check_exact_widths.sh [--from N] [--to N] [--gpu]
 #
-#   --from N   narrowest limb count to grade (default 2).
-#   --to N     widest limb count to grade (default 32768).
-#   --gpu      also build and grade the CUDA arm at each width, through build_gpu_arm.sh.
+#   `--from N` narrowest limb count to grade (default 2).
+#   `--to N`   widest limb count to grade (default 32768).
+#   `--gpu`    also build and grade the CUDA arm at each width, through build_gpu_arm.sh.
 #
 # Needs cmake, a C11 compiler and python on PATH. --gpu also needs what build_gpu_arm.sh needs:
 # nvcc and an MSVC host compiler on Windows. No network and no submodule.
@@ -17,9 +17,9 @@
 # At each power of two limb count this configures its own build tree under build/exact_widths/. It
 # builds bench_exact, bench_exact_arms and test_steer at that width, and runs three graders:
 #
-#   rows    check_exact_limbs.py checks the limb results of bench_exact against python integers.
-#   arms    bench_exact_arms grades every host arm against portable.
-#   steer   test_steer, the engine's consumer of the exact integer.
+#   `rows`  check_exact_limbs.py checks the limb results of bench_exact against python integers.
+#   `arms`  bench_exact_arms grades every host arm against portable.
+#   `steer` test_steer, the engine's consumer of the exact integer.
 #
 # The engine itself needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and
 # includes/instrument/orior/orior_internal.h errors on a narrower width at compile time. Below 8 limbs the

@@ -637,7 +637,6 @@ utils/maint/data/salishan/pdf2png.py	2
 utils/maint/engine/build_engine.ps1	20
 utils/maint/engine/build_gpu_raster.ps1	12
 utils/maint/engine/check_arm_families.py	9
-utils/maint/engine/check_exact_widths.sh	2
 utils/maint/engine/clangd_database.py	7
 utils/maint/engine/digest_exact_emit.py	11
 utils/maint/engine/emission_headers/sys/auxv.h	8
