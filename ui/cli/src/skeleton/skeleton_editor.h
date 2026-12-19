@@ -498,6 +498,10 @@ void cli_skeleton_key_automatic(const CliSkeletonEditorCfg *args);
 int cli_skeleton_key_set(const CliSkeletonEditorCfg *args);
 // K of Spine: a key of each change at the frame on show, as one step of undo. 1 where the text changed
 int cli_skeleton_key_changes(const CliSkeletonEditorCfg *args);
+// Key shown of Spine: a key at the frame on show of each tool of a bone whose timeline has a key on show. The keys on
+// show are those of the curves of the Graph, or of the rows of the Dopesheet. The keys are one step of undo. 1 where
+// the text changed
+int cli_skeleton_key_shown(const CliSkeletonEditorCfg *args);
 
 // the calls of the keys of the skeleton editor
 typedef struct
@@ -505,12 +509,14 @@ typedef struct
     void (*automatic)(const CliSkeletonEditorCfg *args);
     int (*set)(const CliSkeletonEditorCfg *args);
     int (*changes)(const CliSkeletonEditorCfg *args);
+    int (*shown)(const CliSkeletonEditorCfg *args);
 } CliSkeletonKeyNs;
-EMBED_TABLE_LAYOUT(CliSkeletonKeyNs, automatic, set, changes);
+EMBED_TABLE_LAYOUT(CliSkeletonKeyNs, automatic, set, changes, shown);
 EMBED_TABLE_STORAGE CliSkeletonKeyNs cli_skeleton_key EMBED_UNUSED = {
     .automatic = cli_skeleton_key_automatic,
     .set = cli_skeleton_key_set,
     .changes = cli_skeleton_key_changes,
+    .shown = cli_skeleton_key_shown,
 };
 
 // The view `at` put on show at the foot, CLI_SKELETON_EDITOR_DOPESHEET or CLI_SKELETON_EDITOR_GRAPH. The Graph reads

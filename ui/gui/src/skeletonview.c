@@ -194,7 +194,7 @@ static int skeletonview_hit(const WorkCfg *args)
                    {laid.handling, GUI_SKELETONVIEW_HANDLE_WORDS, GUI_SKELETONVIEW_HANDLING},
                    {laid.storing, GUI_SKELETONVIEW_STORE_WORDS, GUI_SKELETONVIEW_STORING},
                    {laid.favoring, 3u, GUI_SKELETONVIEW_FAVORING},
-                   {laid.locking, 3u, GUI_SKELETONVIEW_LOCKING},
+                   {laid.locking, GUI_SKELETONVIEW_LOCK_WORDS + 1u, GUI_SKELETONVIEW_LOCKING},
                    {&laid.filtering, 1u, GUI_SKELETONVIEW_FILTERING}};
     for (unsigned int part = 0u; part < 15u; part += 1u)
     {
@@ -424,7 +424,7 @@ static void skeletonview_released(const WorkCfg *args)
 }
 
 // Delete and Backspace delete the selected keys of the Dopesheet. Ctrl+A selects the keys of the Dopesheet, or of the
-// Graph where it is on show. The other keys that edit
+// Graph where it is on show. Ctrl+Shift+L is Key shown. The other keys that edit
 // a text do nothing, with the text under the view kept as it is. Escape stays over the view, and each other key
 // passes on
 static unsigned int skeletonview_key(const WorkCfg *args)
@@ -436,6 +436,10 @@ static unsigned int skeletonview_key(const WorkCfg *args)
         return EMBED_CALL(cli_skeleton_sheet.deleted, CliSkeletonEditorCfg, .at = CLI_SKELETON_EDITOR_SHEET_KEYS)
                    ? WORK_EDITED
                    : WORK_TAKEN;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+Shift+L", .cap = 16ULL}))
+    {
+        return EMBED_CALL(cli_skeleton_key.shown, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Mod+A", .cap = 16ULL}))
     {

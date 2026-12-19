@@ -4,9 +4,7 @@
 // the statements of its keys, sorted. A key of each row with a line of the selection stands selected.
 //
 // A drag of keys takes the body of the active animation once, at its start. Each move writes the body again from that
-// take. Thus a move does not add to the round of the move before it. A delete takes the body and writes it once.
-//
-// A put of keys takes the body, adds each key to the take at the frame on show, and writes the body once
+// take. Thus a move does not add to the round of the move before it. A delete takes the body and writes it once
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/editor/document.h"
@@ -61,28 +59,32 @@ static int keys_line_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-void skeleton_editor_selection_sorted(void)
+unsigned int skeleton_editor_lines_sorted(unsigned int *table, unsigned int count)
 {
-    SkeletonEditor *const editor = &g_skeleton_editor;
-    const unsigned int count = editor->selections;
     unsigned int *const spare =
         (count > 1u) ? g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(unsigned int), g_skeleton_owner)
                      : NULL;
     if (spare != NULL)
     {
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = editor->selection, .bytes = sizeof(unsigned int),
-                         .scratch = spare, .count = count, .order = keys_line_order);
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = table, .bytes = sizeof(unsigned int), .scratch = spare,
+                         .count = count, .order = keys_line_order);
         g_platform_guard->buf_release(spare, g_skeleton_owner);
     }
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const unsigned int line = editor->selection[at];
-        editor->selection[kept] = line;
+        const unsigned int line = table[at];
+        table[kept] = line;
         // a line that the line before it repeats adds 0, and a new line adds 1
-        kept += (unsigned int)((kept == 0u) || (editor->selection[kept - 1u] != line));
+        kept += (unsigned int)((kept == 0u) || (table[kept - 1u] != line));
     }
-    editor->selections = ((count > 1u) && (spare == NULL)) ? 0u : kept;
+    return ((count > 1u) && (spare == NULL)) ? 0u : kept;
+}
+
+void skeleton_editor_selection_sorted(void)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    editor->selections = skeleton_editor_lines_sorted(editor->selection, editor->selections);
     for (unsigned int at = 0u; at < editor->key_count; at += 1u)
     {
         // a search gives 1 or 0
@@ -209,7 +211,7 @@ static void keys_box_swept(float place, float row_place)
 
 // The take of the body of the active animation of `skeleton`, from the text that the context names. The take selects
 // each key with a line of the selection
-static void keys_body_taken(const Reddo2dSkeleton *skeleton, void *context)
+void skeleton_editor_keys_body_taken(const Reddo2dSkeleton *skeleton, void *context)
 {
     const EachTextLengthCfg *const text = (const EachTextLengthCfg *)context;
     SkeletonKeysTake *const take = &s_keys_take;
@@ -247,7 +249,7 @@ static void keys_text_taken(const EachTextLengthCfg *args)
 {
     // the context of the read is not const, and the use reads the text through it and writes nothing
     (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = keys_body_taken, .context = (void *)args});
+        .text = args->text, .length = args->length, .use = skeleton_editor_keys_body_taken, .context = (void *)args});
 }
 
 int skeleton_editor_keys_whole_taken(void)
@@ -400,91 +402,6 @@ int cli_skeleton_sheet_deleted(const CliSkeletonEditorCfg *args)
     editor->selections = written ? 0u : editor->selections;
     skeleton_editor_selection_sorted();
     return written;
-}
-
-// A put of keys: the bits of the tools of each bone, and 1 where each key went into the take
-typedef struct
-{
-    const unsigned int *tools;
-    int put;
-} SkeletonKeysPut;
-
-// The take of the body of the active animation of `skeleton`, then each key of the put into the take. The values of
-// each key come from a pose of the frame on show in a temporary cell, which goes back
-static void keys_pose_keyed(const Reddo2dSkeleton *skeleton, void *context)
-{
-    const EachTextLengthCfg *const text = (const EachTextLengthCfg *)context;
-    SkeletonKeysPut *const put = (SkeletonKeysPut *)text->context;
-    SkeletonKeysTake *const take = &s_keys_take;
-    keys_body_taken(skeleton, context);
-    Reddo2dPose *const pose =
-        (take->fps > 0.0) ? g_platform_guard->temporary_buf_alloc(sizeof(Reddo2dPose), g_skeleton_owner) : NULL;
-    if (pose == NULL)
-    {
-        return;
-    }
-    skeleton_editor_posed(skeleton, pose);
-    const unsigned int animation = skeleton_editor_animation_found(skeleton);
-    int kept = 1;
-    for (unsigned int bone = 0u; bone < skeleton->count.bones; bone += 1u)
-    {
-        for (unsigned int tool = 0u; tool < REDDO2D_TOOLS; tool += 1u)
-        {
-            kept =
-                kept && ((((put->tools[bone] >> tool) & 1u) == 0u) ||
-                         EMBED_CALL(reddo2d_dopesheet.keyed, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
-                                    .animation = animation, .bone = bone, .tool = tool, .frame = g_skeleton_editor.at,
-                                    .values_read = &pose->bones[bone].local, .entries = take->entries,
-                                    .entries_count = take->count, .entries_room = CLI_SKELETON_EDITOR_SHEET_KEYS,
-                                    .entries_count_out = &take->count, .text_out = take->text, .length = take->length,
-                                    .text_room = SKELETON_KEYS_BODY, .length_out = &take->length));
-        }
-    }
-    put->put = kept;
-    g_platform_guard->buf_release(pose, g_skeleton_owner);
-}
-
-// the put of keys from the text of the view. The read gives the text on to the use, which only reads it
-static void keys_pose_text_taken(const EachTextLengthCfg *args)
-{
-    // the context of the read is not const, and the use reads the text through it and writes nothing
-    (void)skeleton_editor_read(&(SkeletonEditorRead){
-        .text = args->text, .length = args->length, .use = keys_pose_keyed, .context = (void *)args});
-}
-
-int skeleton_editor_keys_put(const unsigned int *tools, unsigned int drag)
-{
-    const SkeletonEditor *const editor = &g_skeleton_editor;
-    s_keys_take.count = 0u;
-    s_keys_take.fps = 0.0;
-    s_keys_take.held = 0;
-    if ((editor->mode != CLI_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u))
-    {
-        return 0;
-    }
-    SkeletonKeysPut put = {tools, 0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = keys_pose_text_taken,
-                     .context = &put);
-    Position cursor = {0ULL, 0ULL};
-    const int placed = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = editor->key, .cursor = &cursor);
-    const unsigned long long end = (unsigned long long)s_keys_take.body.line - 1ULL + s_keys_take.lines;
-    const unsigned long long before = s_keys_take.lines;
-    if (!put.put || !skeleton_editor_keys_written(REDDO2D_DOPESHEET_MOVED, 0.0, drag))
-    {
-        return 0;
-    }
-    // The replace puts the cursor after the body, and the cursor goes back to its line. A line after the body moves by
-    // the lines that the body gained or lost, and the body keeps at least one line
-    const unsigned long long row = (cursor.line >= end) ? (cursor.line + s_keys_take.lines - before) : cursor.line;
-    const ViewInput placed_back = {.type = VIEW_POSITION, .row = row, .column = cursor.col};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    if (placed)
-    {
-        (void)EMBED_CALL(view_input_table.input, ViewInputCfg, .key = editor->key, .input = &placed_back,
-                         .err_msg = &err_msg);
-    }
-    return 1;
 }
 
 void skeleton_editor_keys_released(void)

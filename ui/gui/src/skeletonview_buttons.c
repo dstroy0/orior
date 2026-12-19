@@ -23,7 +23,7 @@ const char *const gui_skeletonview_snap_words[GUI_SKELETONVIEW_SNAP_WORDS] = {"L
 const char *const gui_skeletonview_handle_words[GUI_SKELETONVIEW_HANDLE_WORDS] = {"Value", "Shape"};
 const char *const gui_skeletonview_store_words[GUI_SKELETONVIEW_STORE_WORDS] = {"Store", "Swap"};
 // the words after the lock, as Spine names them
-const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select"};
+const char *const gui_skeletonview_lock_words[GUI_SKELETONVIEW_LOCK_WORDS] = {"Refresh", "Select", "Key shown"};
 // the modes of the Favor slider, as Spine names them, in the order of CLI_SKELETON_FAVOR_*
 const char *const gui_skeletonview_favor_words[GUI_SKELETONVIEW_FAVOR_WORDS] = {
     "Favor",           "Blend",         "Shift",   "Linear", "Average (curve)",
@@ -103,8 +103,8 @@ float skeletonview_favor_place(const SkeletonviewCtx *args)
     return (half > 0) ? ((float)(args->work->x - (track.x + half)) / (float)half) : 0.0f;
 }
 
-// The press of `work` on Lock, Refresh or Select. Select puts the cursor of the text on the first record on show.
-// WORK_PASSED for another part
+// The press of `work` on Lock, Refresh, Select or Key shown. Select puts the cursor of the text on the first record on
+// show. WORK_PASSED for another part
 static unsigned int skeletonview_lock_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -118,6 +118,10 @@ static unsigned int skeletonview_lock_press(const SkeletonviewCtx *args)
     {
         EMBED_CALL(cli_skeleton_rows.refreshed, CliSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
+    }
+    if (part == 3u)
+    {
+        return EMBED_CALL(cli_skeleton_key.shown, CliSkeletonEditorCfg, .key = NULL) ? WORK_EDITED : WORK_TAKEN;
     }
     if (part != 2u)
     {

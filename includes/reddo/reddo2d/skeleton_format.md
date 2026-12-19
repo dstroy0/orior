@@ -516,6 +516,13 @@ mode.
 A press on a key button keys its tool on the lit bone, with its values at the frame on show. K keys each change.
 With Auto Key on, each move of a drag keys its change, and one undo takes back the whole drag.
 
+Key shown, in the bar of the Graph, or Ctrl+Shift+L, keys what the Graph or the Dopesheet shows. Each bone with a key
+on show takes a key of the tool of that key, with its values at the frame on show. Thus the keys hold the pose of that
+frame. A key of a slot or of a constraint keys nothing. One undo takes back all of the keys.
+
+An edit of the text from outside the editor, such as an undo, keeps the selection on its keys. A key keeps its
+selection where its record, its timeline and its frame stay. A selected key that moved keeps the line of its statement.
+
 A key goes into the body of the active animation at the time of the frame on show (`dopesheet.h`). A turn, a place and
 a shear key their difference from the setup pose, and a scale keys its share of the setup scale. Translate, scale and
 shear key x and y together. A key of the same timeline of the bone at that frame gives its place, its time and its

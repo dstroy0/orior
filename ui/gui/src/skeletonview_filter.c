@@ -41,7 +41,7 @@ void skeletonview_filter_laid(const SkeletonviewCtx *args)
     // the button is a square before the lock, and the lock moves after it
     laid->filtering = (Rect){lock.x, lock.y, lock.height, lock.height};
     const int shift = lock.height + pad;
-    for (unsigned int at = 0u; at < 3u; at += 1u)
+    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_LOCK_WORDS + 1u; at += 1u)
     {
         laid->locking[at].x += shift;
     }

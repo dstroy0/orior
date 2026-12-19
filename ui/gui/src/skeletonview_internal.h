@@ -98,7 +98,7 @@ typedef struct
     Rect handling[GUI_SKELETONVIEW_HANDLE_WORDS];
     Rect storing[GUI_SKELETONVIEW_STORE_WORDS];
     Rect favoring[3];
-    Rect locking[3];
+    Rect locking[GUI_SKELETONVIEW_LOCK_WORDS + 1u];
     Rect filtering;
     Rect menu;
     Rect filters[GUI_SKELETONVIEW_FILTER_WORDS];

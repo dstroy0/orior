@@ -1125,15 +1125,15 @@ static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
                                              .glyphs = glyphs, .x = x, .y = bar_y) -
                                   GUI_SKELETONVIEW_LOCKING;
         // each part found sets its bit
-        found |= (part < 3u) ? (1u << part) : 0u;
+        found |= (part < 4u) ? (1u << part) : 0u;
     }
     const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     const ViewInput on_slot = {.type = VIEW_POSITION, .row = 6ULL, .column = 0ULL};
     const ViewInput on_head = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
     view_input(key, &on_bone);
     (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
-    cli_check((found == 7u) && !shown_read().graph_locked && (shown_read().graph_rows == 3u),
-              "the bar holds Lock, Refresh and Select, and the Graph shows the bone of the cursor");
+    cli_check((found == 15u) && !shown_read().graph_locked && (shown_read().graph_rows == 3u),
+              "the bar holds Lock, Refresh, Select and Key shown, and the Graph shows the bone of the cursor");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && shown_read().graph_locked,
               "a press on the lock locks the Graph");
     view_input(key, &on_slot);
@@ -1160,6 +1160,25 @@ static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) &&
                   !shown_read().graph_locked && (shown_read().graph_rows == 3u),
               "a second press on the lock unlocks the Graph, which follows the cursor on the bone");
+}
+
+// Key shown in the bar of the Graph, then Ctrl+Shift+L. At frame 1 each keys the rotate of the bone on show, half way
+// along its curve, as one step of undo. One undo takes back each
+static void key_shown_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 1u);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_LOCKING + 3u) == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 90)\ntime 1\n"),
+              "Key shown keys the curve on show at the frame on show");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back Key shown");
+    cli_check(!plot_key_selected(0u) && plot_key_selected(1u),
+              "the last key stays selected after the undo, at its line before Key shown");
+    cli_check((EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .name = "Mod+Shift+L") == (int)WORK_EDITED) &&
+                  view_holds(key, "time 0.5\nroot.rotate(deg 90)\ntime 1\n"),
+              "Ctrl+Shift+L keys the curve on show");
+    cli_check(undone(work, frame, glyphs, key), "one undo takes back Ctrl+Shift+L");
+    (void)EMBED_CALL(cli_skeleton_sheet.framed, CliSkeletonEditorCfg, .at = 0u);
 }
 
 // the most rows of the plot that a check keeps
@@ -1348,6 +1367,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     store_checked(work, frame, glyphs, key, plot);
     favor_checked(work, frame, glyphs, key);
     lock_checked(work, frame, glyphs, key);
+    key_shown_checked(work, frame, glyphs, key);
     filter_checked(work, frame, glyphs, key);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_CURVES + 1u) == (int)WORK_CURSOR) &&

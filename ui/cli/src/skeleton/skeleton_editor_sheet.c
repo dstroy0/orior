@@ -92,9 +92,15 @@ static int sheet_mark_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
+// the record, the timeline and the frame of a key in one name, with the frame kept under 2^24
+#define SHEET_NAME(target_, timeline_, frame_)                                                                         \
+    (((unsigned long long)(target_) << 32u) | ((unsigned long long)((timeline_) & 0xFFu) << 24u) |                     \
+     (unsigned long long)(((frame_) < 0xFFFFFFu) ? (frame_) : 0xFFFFFFu))
+
 // The mark of each key of a bone of the animation `animation` of `skeleton` into the marks of the editor, sorted once.
 // A key stands at its time at the fps, rounded, as the Dopesheet places it. The sort takes a temporary cell, and gives
-// it back. With no cell the marks stay empty
+// it back. With no cell the marks stay empty. The name of each key goes into the names of the editor, in the order of
+// the lines, as the read gives the keys
 static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animation)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
@@ -110,6 +116,7 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
         // a time of an animation is a few minutes at most, and its frame is far inside an unsigned int
         const unsigned int frame = (unsigned int)((key->time * skeleton->fps) + 0.5);
         editor->marks[marks] = SKELETON_EDITOR_MARK(REDDO2D_SKELETON_INDEX(key->target), frame, tool);
+        editor->names[at] = (SkeletonEditorKeyName){key->line, SHEET_NAME(key->target, key->timeline, frame)};
         // a key of a bone adds its mark, and another key adds nothing
         marks += (unsigned int)bone;
     }
@@ -124,6 +131,7 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
         g_platform_guard->buf_release(spare, g_skeleton_owner);
     }
     editor->mark_count = ((marks > 1u) && (spare == NULL)) ? 0u : marks;
+    editor->name_count = count;
 }
 
 // The Dopesheet of the active animation of `skeleton` into temporary cells at the bounds of the editor, then into the
@@ -179,6 +187,7 @@ void skeleton_editor_sheet_read(void)
     editor->sheet_rows = 0u;
     editor->key_count = 0u;
     editor->mark_count = 0u;
+    editor->name_count = 0u;
     editor->graph_rows = 0u;
     editor->graph_key_count = 0u;
     editor->graph_point_count = 0u;
@@ -190,6 +199,106 @@ void skeleton_editor_sheet_read(void)
     editor->sheet_first = (editor->sheet_first < editor->sheet_rows) ? editor->sheet_first : 0u;
 }
 
+// A selected key before an edit: its name, its line, and 1 where a key after the edit has its name
+typedef struct
+{
+    unsigned long long name;
+    unsigned int line;
+    unsigned int found;
+} SheetSelected;
+
+// the selected keys before an edit, sorted by name
+static SheetSelected s_sheet_selected[CLI_SKELETON_EDITOR_SHEET_KEYS];
+
+// the order of two selected keys, from the lower name
+static int sheet_selected_order(const void *left, const void *right)
+{
+    const unsigned long long one = ((const SheetSelected *)left)->name;
+    const unsigned long long other = ((const SheetSelected *)right)->name;
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
+// The selected keys of the names of the editor into the selected keys before an edit, sorted once by name. The sort
+// takes a temporary cell, and gives it back. The answer is their count, 0 where the sort has no room
+static unsigned int sheet_selected_named(void)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < editor->name_count; at += 1u)
+    {
+        const SkeletonEditorKeyName *const each = &editor->names[at];
+        s_sheet_selected[count] = (SheetSelected){each->name, each->line, 0u};
+        // a selected key adds 1, and another key 0
+        count += (unsigned int)skeleton_editor_key_selected(each->line);
+    }
+    SheetSelected *const spare =
+        (count > 1u) ? g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(SheetSelected), g_skeleton_owner)
+                     : NULL;
+    if (spare != NULL)
+    {
+        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_sheet_selected, .bytes = sizeof(SheetSelected),
+                         .scratch = spare, .count = count, .order = sheet_selected_order);
+        g_platform_guard->buf_release(spare, g_skeleton_owner);
+    }
+    return ((count > 1u) && (spare == NULL)) ? 0u : count;
+}
+
+// the place of the first of the `count` selected keys with a name no lower than `name`, from a binary search
+static unsigned int sheet_selected_place(unsigned int count, unsigned long long name)
+{
+    unsigned int low = 0u;
+    unsigned int high = count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = s_sheet_selected[middle].name < name;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return low;
+}
+
+// 1 where a key of the names of the editor has its statement at `line`, from a binary search, else 0
+static int sheet_line_named(unsigned int line)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int low = 0u;
+    unsigned int high = editor->name_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = editor->names[middle].line < line;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return (low < editor->name_count) && (editor->names[low].line == line);
+}
+
+// The selection after an edit from the `count` selected keys before it. A key with the name of a selected key stands
+// selected at its new line. A selected key whose name no key has keeps its line, where a key still stands there
+static void sheet_selected_found(unsigned int count)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int kept = 0u;
+    for (unsigned int at = 0u; (at < editor->name_count) && (kept < CLI_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
+    {
+        const unsigned int place = sheet_selected_place(count, editor->names[at].name);
+        const int found = (place < count) && (s_sheet_selected[place].name == editor->names[at].name);
+        s_sheet_selected[found ? place : 0u].found |= found ? 1u : 0u;
+        editor->selection[kept] = editor->names[at].line;
+        // a key with the name of a selected key adds its line, and another key adds nothing
+        kept += (unsigned int)found;
+    }
+    for (unsigned int at = 0u; (at < count) && (kept < CLI_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
+    {
+        editor->selection[kept] = s_sheet_selected[at].line;
+        // a selected key with no name after the edit adds its line where a key stands at it, and else nothing
+        kept += (unsigned int)((s_sheet_selected[at].found == 0u) && sheet_line_named(s_sheet_selected[at].line));
+    }
+    editor->selections = kept;
+    skeleton_editor_selection_sorted();
+}
+
 int skeleton_editor_sheet_followed(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
@@ -198,9 +307,12 @@ int skeleton_editor_sheet_followed(void)
     {
         return 0;
     }
-    // an edit of the text from outside the editor loses the changes that no key holds
+    // An edit of the text from outside the editor loses the changes that no key holds. The selection follows its keys
+    // by their names
+    const unsigned int selected = sheet_selected_named();
     skeleton_editor_changes_cleared();
     skeleton_editor_sheet_read();
+    sheet_selected_found(selected);
     skeleton_editor_frame_read();
     return 1;
 }

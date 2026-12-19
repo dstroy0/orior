@@ -12,6 +12,14 @@
 #define CLI_SKELETON_EDITOR_INTERNAL_H
 #include "skeleton_editor.h"
 
+// The name of a key of the active animation. The line of its statement from 1 comes first. Then come its record,
+// its timeline and its frame in one number. The name finds the key again after an edit moves its line
+typedef struct
+{
+    unsigned int line;
+    unsigned long long name;
+} SkeletonEditorKeyName;
+
 // The editor on show. It holds the key of the view on show, and the whole path of its file. The path names its sheet
 // in the store of the servers. It holds the head of the sheet that it last read, with puts of 0 where it read none.
 // Then it holds the count of every put at that read.
@@ -35,7 +43,8 @@
 // changes.
 //
 // Then comes whether Auto Key is on. Then come the marks of the keys of the bones and their count, sorted. A mark is
-// the bone, its frame and its tool in one number (skeleton_editor_sheet.c).
+// the bone, its frame and its tool in one number. Then come the names of the keys of the active animation and their
+// count, in the order of their lines (skeleton_editor_sheet.c).
 //
 // Then come the pose bake of the changes and the frame that it drew. Then comes whether that frame shows in place of
 // the frame of the store. The pose bake reads the text and the art once, and holds them until the changes go or the
@@ -98,6 +107,8 @@ typedef struct
     int auto_key;
     unsigned long long marks[CLI_SKELETON_EDITOR_SHEET_KEYS];
     unsigned int mark_count;
+    SkeletonEditorKeyName names[CLI_SKELETON_EDITOR_SHEET_KEYS];
+    unsigned int name_count;
     Reddo2dSheet pose_sheet;
     CliSheetFrame posed_frame;
     int posed;
@@ -179,6 +190,9 @@ unsigned int skeleton_editor_animation_found(const Reddo2dSkeleton *skeleton);
 int skeleton_editor_key_selected(unsigned int line);
 // 1 where the `count` sorted lines of `table` hold `line`, from a binary search, else 0 (skeleton_editor_keys.c)
 int skeleton_editor_line_held(const unsigned int *table, unsigned int count, unsigned int line);
+// The `count` lines of `table` sorted once and kept once each. The answer is the count kept, 0 where the sort has no
+// room (skeleton_editor_keys.c)
+unsigned int skeleton_editor_lines_sorted(unsigned int *table, unsigned int count);
 // The lines of the selection sorted once and kept once each. Then each key of the Dopesheet and of the Graph stands
 // selected where the selection holds its line (skeleton_editor_keys.c)
 void skeleton_editor_selection_sorted(void);
@@ -275,9 +289,14 @@ int skeleton_editor_curve_held(void);
 // the drag of the keys and the box of the Dopesheet ended (skeleton_editor_keys.c)
 void skeleton_editor_keys_released(void);
 // The keys of the tools whose bits `tools` holds for each bone, at the frame on show, written into the body of the
-// active animation. The values are those of the pose at that frame, with its changes. `drag` is the step of undo of the
-// replace. 1 where the text changed (skeleton_editor_keys.c)
-int skeleton_editor_keys_put(const unsigned int *tools, unsigned int drag);
+// active animation. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the tools into `tools`. The
+// values are those of the pose at that frame, with its changes. `drag` is the step of undo of the replace. 1 where
+// the text changed (skeleton_editor_pose.c)
+int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, unsigned int lines_count,
+                             unsigned int drag);
+// The take of the body of the active animation of `skeleton`, from the text that the read context `context` gives
+// (skeleton_editor_keys.c)
+void skeleton_editor_keys_body_taken(const Reddo2dSkeleton *skeleton, void *context);
 // The setup of `skeleton` put on `pose`, at the place of the frames of the bake. In animate mode the active animation
 // follows at the frame on show, then the changes that no key holds. Last comes the world (skeleton_editor_pose.c)
 void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose);
