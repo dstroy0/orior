@@ -18,6 +18,11 @@ const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 
 static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0,         0.0, 1.0, 1.0, 0.0,
                                                                0.0, 0xffffffffu, 0.0, 1.0, 0.0, 1.0};
 
+// The color of each type of attachment where it gives none, in the order of the codes of the types. A `boundingbox`,
+// a clip and a path take the colors of Spine, and each other type takes white
+static const double s_type_colors[] = {0xffffffffu, 0x60f000ffu, 0xffffffffu, 0xce3a3affu,
+                                       0xffffffffu, 0xffffffffu, 0xff7f00ffu};
+
 // The values of each kind of constraint where it leaves a value out. A mix of y that a constraint leaves out takes its
 // mix of x after this, as Spine gives it
 const double g_skeleton_constraint_defaults[4][REDDO2D_CONSTRAINT_VALUES] = {
@@ -269,6 +274,16 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
                        .bytes = REDDO2D_CHAIN_BYTES);
         }
         skeleton_values_filled(attachment->value, attachment->given, s_attachment, REDDO2D_ATTACHMENT_VALUES);
+        // A path, a `boundingbox` and a clip that give no color take the color of their type in Spine. The editor
+        // draws each of them in that color
+        const int colored = (attachment->given & (1u << REDDO2D_ATTACHMENT_COLOR)) != 0u;
+        const unsigned int type = attachment->type;
+        attachment->value[REDDO2D_ATTACHMENT_COLOR] =
+            (colored || (type == REDDO2D_ATTACHMENT_REGION) || (type == REDDO2D_ATTACHMENT_POINT) || mesh ||
+             (type == REDDO2D_ATTACHMENT_LINKEDMESH))
+                ? attachment->value[REDDO2D_ATTACHMENT_COLOR]
+                : s_type_colors[type];
+        attachment->vertices = polygon ? (attachment->numbers / 2u) : attachment->vertices;
         unsigned int answer = mesh ? skeleton_mesh_resolved(skeleton, attachment) : REDDO2D_READ;
         answer = (attachment->type == REDDO2D_ATTACHMENT_PATH) ? skeleton_path_resolved(skeleton, attachment) : answer;
         if (answer != REDDO2D_READ)

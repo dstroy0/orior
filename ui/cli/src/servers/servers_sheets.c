@@ -70,9 +70,11 @@ void cli_servers_sheets_released(CliSheetMade *made)
     sheets_cell_released(made->frames);
     sheets_cell_released(made->spans);
     sheets_cell_released(made->bones);
+    sheets_cell_released(made->outlines);
     made->frames = NULL;
     made->spans = NULL;
     made->bones = NULL;
+    made->outlines = NULL;
 }
 
 // the place of the file of `key`, else NULL. The table holds CLI_SHEETS places, and each read walks it whole
@@ -272,6 +274,27 @@ static void sheets_bones_job(void *context)
             .cell = place->made.bones, .offset = job->args->at * bytes, .dst = job->args->bones_out, .bytes = bytes});
 }
 
+// The job of the outlines of a frame: the records of the frame, then their vertices, read from the cell of the
+// outlines. A caller with less room than the vertices of a frame reads none
+static void sheets_outlines_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const SheetsPlace *const place = sheets_read(job);
+    const CliServersSheetsCfg *const args = job->args;
+    const CliSheetHead *const head = (place != NULL) ? &place->made.head : NULL;
+    const size_t records = (head != NULL) ? (size_t)head->outlines * sizeof(Reddo2dBakeOutline) : 0u;
+    const size_t places = (head != NULL) ? (size_t)head->outline_room * 2u * sizeof(float) : 0u;
+    const int found = (place != NULL) && (place->made.outlines != NULL) && (args->at < head->frames) &&
+                      (head->outlines <= args->count) && (head->outline_room <= args->room);
+    const size_t offset = (size_t)args->at * (records + places);
+    job->answer =
+        found &&
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = place->made.outlines, .offset = offset, .dst = args->outlines_out, .bytes = records}) &&
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = place->made.outlines, .offset = offset + records, .dst = args->places_out, .bytes = places});
+}
+
 // The job `run` of the store for the file of the path of `args`. Its answer
 static int sheets_ran(const CliServersSheetsCfg *args, void (*run)(void *context))
 {
@@ -305,6 +328,11 @@ int cli_servers_sheets_row(const CliServersSheetsCfg *args)
 int cli_servers_sheets_bones(const CliServersSheetsCfg *args)
 {
     return sheets_ran(args, sheets_bones_job);
+}
+
+int cli_servers_sheets_outlines(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_outlines_job);
 }
 
 // the job of the end: each place given back

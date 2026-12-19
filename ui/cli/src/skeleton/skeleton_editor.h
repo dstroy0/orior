@@ -338,8 +338,11 @@ typedef struct
 // their place from the top left of the view in pixels, and whether a drag of their title holds them. Last comes the
 // place of the press in the pane.
 //
-// The kept boxes of the Dopesheet end the record, 4 numbers for each, and their count. A kept box holds the frame of
-// its first key, its first row, the frame of its last key, and the row after its last
+// The kept boxes of the Dopesheet follow, 4 numbers for each, and their count. A kept box holds the frame of its first
+// key, its first row, the frame of its last key, and the row after its last.
+//
+// The selection of the bones, its box and whether a drag holds the box come next. The outlines of the frame on show end
+// the record: their records, their count and their vertices, x and y of each (bake.h)
 typedef struct
 {
     const char *key;
@@ -415,6 +418,9 @@ typedef struct
     const unsigned long long *bone_picks;
     int bone_boxing;
     float bone_box[4];
+    const Reddo2dBakeOutline *outlines;
+    unsigned int outline_count;
+    const float *outline_places;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -505,6 +511,8 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args);
 // The Pose tool of Spine, after Rotate, Translate, Scale and Shear of edit.h. It keys the timelines of the tools that
 // its drag changes, and has no key button of its own
 #define CLI_SKELETON_TOOL_POSE REDDO2D_TOOLS
+// the most vertices of the outlines of a frame that the editor shows: a frame with more shows no outline
+#define CLI_SKELETON_OUTLINE_VERTICES 4096u
 // the words of the bits of the selected bones, one bit for each bone in the order of the skeleton
 #define CLI_SKELETON_PICK_WORDS (REDDO2D_BONES / 64u)
 _Static_assert((REDDO2D_BONES % 64u) == 0u, "skeleton_editor.h: the bits of the selected bones fill whole words");

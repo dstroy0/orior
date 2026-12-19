@@ -20,8 +20,7 @@
 #include "verba_scribo/verba_linea.h"
 
 _Static_assert((REDDO2D_BLEND_NORMAL == COMPOSITOR_NORMAL) && (REDDO2D_BLEND_ADDITIVE == COMPOSITOR_ADDITIVE) &&
-                   (REDDO2D_BLEND_MULTIPLY == COMPOSITOR_MULTIPLY) &&
-                   (REDDO2D_BLEND_SCREEN == COMPOSITOR_SCREEN),
+                   (REDDO2D_BLEND_MULTIPLY == COMPOSITOR_MULTIPLY) && (REDDO2D_BLEND_SCREEN == COMPOSITOR_SCREEN),
                "the blend codes of a slot must be the modes of the compositor");
 
 // The matrix of a bone as a transform into the pixels of the frame. A point of the bone goes to a x + b y + world x,
@@ -216,8 +215,8 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
         bake->positions[place] *= bake->scale;
     }
     const int drawn =
-        EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &bake->layer,
-                   .source = &region->image, .positions = bake->positions, .uvs = &skeleton->numbers[mesh->first_uv],
+        EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &bake->layer, .source = &region->image,
+                   .positions = bake->positions, .uvs = &skeleton->numbers[mesh->first_uv],
                    .triangles = &bake->triangles[region->first_triangle], .vertices = vertices,
                    .count = mesh->triangles, .linear = 1, .premultiplied = (region->kind == BAKE_MESH_GROUP) ? 1 : 0);
     if (!drawn)
@@ -381,6 +380,13 @@ unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int i
     if (bake->args->bones_out != NULL)
     {
         frame_bones_put(bake, bake->frames_count);
+    }
+    if (bake->args->outlines_out != NULL)
+    {
+        const size_t frame = bake->frames_count;
+        EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = bake->skeleton, .pose_read = &bake->pose,
+                   .scale = bake->args->scale, .outlines_out = bake->args->outlines_out + (frame * bake->outlines),
+                   .places_out = bake->args->places_out + (frame * 2u * bake->outline_room));
     }
     BakeFrame *const frame = &bake->frames[bake->frames_count];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = frame, .val = 0u, .bytes = sizeof(BakeFrame));

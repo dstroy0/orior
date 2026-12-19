@@ -404,6 +404,8 @@ void skeletonview_boxes_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args);
 // 1 where a box of the bones follows the pointer of `work` (skeletonview_bones.c)
 int skeletonview_bones_swept(const SkeletonviewCtx *args);
+// the outlines of the frame on show drawn over it, each in the color of its attachment (skeletonview_outlines.c)
+void skeletonview_outlines_draw(const SkeletonviewCtx *args);
 // the box of the bones drawn over the viewport, while a drag holds it (skeletonview_bones.c)
 void skeletonview_bones_box_draw(const SkeletonviewCtx *args);
 // The parts of the floating Preview laid out in `laid_out`, each empty where the Preview is not open. It starts at the

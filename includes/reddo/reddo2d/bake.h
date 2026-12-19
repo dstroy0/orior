@@ -39,6 +39,21 @@ typedef struct
     float y1;
 } Reddo2dBakeBone;
 
+// The outline of a `slot` in a frame, as the editor of Spine draws a path, a `boundingbox` and a clip over the frame.
+// It holds the place of the `slot`, then the place of its attachment on show, REDDO2D_NONE where it shows no outline.
+// Then come the type of the attachment, 1 for a closed path, and the color 0xRRGGBBAA of the attachment. Last come the
+// place of its first vertex among the vertices of the frame, and the count of its vertices
+typedef struct
+{
+    unsigned int slot;
+    unsigned int attachment;
+    unsigned int type;
+    unsigned int closed;
+    unsigned int color;
+    unsigned int first;
+    unsigned int count;
+} Reddo2dBakeOutline;
+
 // The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each. Where
 // `setup` is 1, one more frame holds the setup pose
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
@@ -71,9 +86,20 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // The frames are in the order of the bake, and the region of a frame holds its place in that order. Its room is the
 // count of the frames times the count of the bones.
 //
+// Where `outlines_out` is not NULL, it takes the outlines of each frame, and `places_out` takes their vertices. Each
+// frame takes the count and the room of reddo2d_bake_outline_room, in the order of the bake.
+//
 // Where `setup` is 1, the first frame of the bake is the setup pose, as the setup mode of Spine shows it. Its region
 // has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
+// The outlines of a frame of `skeleton_read`: one for each `slot` with a path, a `boundingbox` or a clip in a skin, in
+// the order of the `slot` records. The count of the outlines goes into `count_out`. The answer is the room of the
+// vertices of a frame: for each of those `slot` records, the most vertices of its attachments (bake_outline.c)
+unsigned int reddo2d_bake_outline_room(const Reddo2dBakeCfg *args);
+// The outlines of the pose `pose_read` of `skeleton_read` into `outlines_out`, in the order and at the count that
+// reddo2d_bake_outline_room gives. Their vertices go into `places_out` as x and y, after one another, at the whole
+// scale `scale`. The room of `places_out` is twice the room of the vertices (bake_outline.c)
+void reddo2d_bake_outlined(const Reddo2dBakeCfg *args);
 
 // A pose bake: a bake that stays open across calls, and draws one pose at a time. It holds the cell of the bake, NULL
 // where no pose bake is open. Then it holds the frame of the last pose, each pixel multiplied by its alpha. Last comes
@@ -121,6 +147,9 @@ struct Reddo2dBakeCfg
     unsigned int *refused_out;
     Reddo2dLive *live;
     Reddo2dBakeBone *bones_out;
+    Reddo2dBakeOutline *outlines_out;
+    float *places_out;
+    unsigned int *count_out;
     unsigned int setup;
     Reddo2dPoseBake *pose_bake;
     const Reddo2dPose *pose_read;
@@ -134,8 +163,10 @@ typedef struct
     unsigned int (*pose_begun)(const Reddo2dBakeCfg *args);
     unsigned int (*posed)(const Reddo2dBakeCfg *args);
     void (*pose_ended)(const Reddo2dBakeCfg *args);
+    unsigned int (*outline_room)(const Reddo2dBakeCfg *args);
+    void (*outlined)(const Reddo2dBakeCfg *args);
 } Reddo2dBakeNs;
-EMBED_TABLE_LAYOUT(Reddo2dBakeNs, frames, bytes, baked, pose_begun, posed, pose_ended);
+EMBED_TABLE_LAYOUT(Reddo2dBakeNs, frames, bytes, baked, pose_begun, posed, pose_ended, outline_room, outlined);
 EMBED_TABLE_STORAGE Reddo2dBakeNs reddo2d_bake EMBED_UNUSED = {
     .frames = reddo2d_bake_frames,
     .bytes = reddo2d_bake_bytes,
@@ -143,6 +174,8 @@ EMBED_TABLE_STORAGE Reddo2dBakeNs reddo2d_bake EMBED_UNUSED = {
     .pose_begun = reddo2d_bake_pose_begun,
     .posed = reddo2d_bake_posed,
     .pose_ended = reddo2d_bake_pose_ended,
+    .outline_room = reddo2d_bake_outline_room,
+    .outlined = reddo2d_bake_outlined,
 };
 
 #endif

@@ -146,6 +146,9 @@ The statements of its body follow it on their own lines. An attachment with a bo
 has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
 stops.
 
+An attachment with no `color` is white, as Spine gives it. A `boundingbox`, a clip and a path take the colors of
+Spine for their type: `60f000ff`, `ce3a3aff` and `ff7f00ff`.
+
 The point attachments of a frame give the root motion of the bake, from the first four of them in the draw order. A
 foot on the ground goes back as the body goes forward. Thus the planted foot of a frame is the point that goes
 furthest back across, to the left, toward the next frame. The root of the next frame is the root of the frame, less
@@ -366,6 +369,9 @@ The viewport fills the editor left of the tree. The frame of the setup pose stan
 zoom that fits, 8 at most. The editor draws each bone over the frame, as a line from its origin to its tip. The bake
 gives the place of each bone in each frame (`bake.h`). The bone whose statement holds the cursor is lit. A press on a
 bone puts the cursor on its statement.
+
+The editor draws each path, `boundingbox` and clip of the frame over it, in the color of the attachment, as Spine draws
+them (`bake.h`). A path draws its curves, and a `boundingbox` and a clip draw the edges of their polygon.
 
 The main toolbar of Spine stands at the foot. It holds the Pose tool, the tools Rotate, Translate, Scale and Shear,
 then the axes Local, Parent and World. A press on a word picks it, and the word of each pick is lit. The keys of Spine

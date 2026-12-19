@@ -67,9 +67,9 @@ static CliSheetSpan bake_span(const Reddo2dSheet *sheet, unsigned int at)
     return span;
 }
 
-// The frames of the atlas of the sheet, its animations, the bones of each frame and its head. Each table fills a cell
-// of the temporary tier, and goes once into its movable cell. The bones of a frame come from its place in the bake,
-// and go at its place in the atlas. 1, or 0 where the call finds no cell
+// The frames of the atlas of the sheet, its animations, the bones and the outlines of each frame, and its head. Each
+// table fills a cell of the temporary tier, and goes once into its movable cell. The bones and the outlines of a frame
+// come from its place in the bake, and go at its place in the atlas. 1, or 0 where the call finds no cell
 static int bake_kept(SheetsBake *bake)
 {
     const Reddo2dSheet *const sheet = &bake->sheet;
@@ -79,13 +79,20 @@ static int bake_kept(SheetsBake *bake)
     const size_t frames_bytes = (size_t)atlas->regions_count * sizeof(CliSheetFrame);
     const size_t spans_bytes = (size_t)sheet->skeleton.count.animations * sizeof(CliSheetSpan);
     const size_t bones_bytes = (size_t)atlas->regions_count * bones_count * sizeof(Reddo2dBakeBone);
-    unsigned char *const laid =
-        g_platform_guard->temporary_buf_alloc(frames_bytes + spans_bytes + bones_bytes + 8u, g_servers_owner);
+    const int outlined = sheet->outlines != NULL;
+    const size_t records = outlined ? (size_t)sheet->outline_count * sizeof(Reddo2dBakeOutline) : 0u;
+    const size_t places = outlined ? (size_t)sheet->outline_room * 2u * sizeof(float) : 0u;
+    const size_t outlines_bytes = (size_t)atlas->regions_count * (records + places);
+    unsigned char *const laid = g_platform_guard->temporary_buf_alloc(
+        frames_bytes + spans_bytes + bones_bytes + outlines_bytes + 8u, g_servers_owner);
     made->frames = (frames_bytes != 0u) ? g_platform_guard->movable_buf_alloc(frames_bytes, g_servers_owner) : NULL;
     made->spans = (spans_bytes != 0u) ? g_platform_guard->movable_buf_alloc(spans_bytes, g_servers_owner) : NULL;
     made->bones = (bones_bytes != 0u) ? g_platform_guard->movable_buf_alloc(bones_bytes, g_servers_owner) : NULL;
+    made->outlines =
+        (outlines_bytes != 0u) ? g_platform_guard->movable_buf_alloc(outlines_bytes, g_servers_owner) : NULL;
     if ((laid == NULL) || ((frames_bytes != 0u) && (made->frames == NULL)) ||
-        ((spans_bytes != 0u) && (made->spans == NULL)) || ((bones_bytes != 0u) && (made->bones == NULL)))
+        ((spans_bytes != 0u) && (made->spans == NULL)) || ((bones_bytes != 0u) && (made->bones == NULL)) ||
+        ((outlines_bytes != 0u) && (made->outlines == NULL)))
     {
         g_platform_guard->buf_release(laid, g_servers_owner);
         return 0;
@@ -93,6 +100,7 @@ static int bake_kept(SheetsBake *bake)
     CliSheetFrame *const frames = (CliSheetFrame *)(void *)laid;
     Reddo2dBakeBone *const bones = (Reddo2dBakeBone *)(void *)(laid + frames_bytes + spans_bytes);
     const size_t frame_bones = (size_t)bones_count * sizeof(Reddo2dBakeBone);
+    unsigned char *const outlines = laid + frames_bytes + spans_bytes + bones_bytes;
     for (unsigned int at = 0u; at < atlas->regions_count; at += 1u)
     {
         const Reddo2dAtlasRegion *const region = &atlas->regions[at];
@@ -102,6 +110,14 @@ static int bake_kept(SheetsBake *bake)
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bones + ((size_t)at * bones_count),
                        .src = sheet->bones + ((size_t)region->frame * bones_count), .bytes = frame_bones);
+        }
+        if (outlines_bytes != 0u)
+        {
+            unsigned char *const block = outlines + ((size_t)at * (records + places));
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block,
+                       .src = sheet->outlines + ((size_t)region->frame * sheet->outline_count), .bytes = records);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = block + records,
+                       .src = sheet->places + ((size_t)region->frame * 2u * sheet->outline_room), .bytes = places);
         }
     }
     CliSheetSpan *const spans = (CliSheetSpan *)(void *)(laid + frames_bytes);
@@ -124,6 +140,11 @@ static int bake_kept(SheetsBake *bake)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = made->bones, .offset = 0u, .src = bones, .bytes = bones_bytes});
     }
+    if (outlines_bytes != 0u)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = made->outlines, .offset = 0u, .src = outlines, .bytes = outlines_bytes});
+    }
     g_platform_guard->buf_release(laid, g_servers_owner);
     made->head.frames = atlas->regions_count;
     unsigned int setup_count = 0u;
@@ -131,6 +152,8 @@ static int bake_kept(SheetsBake *bake)
                                   .name = sheet->skeleton.name, .count_out = &setup_count);
     made->head.spans = sheet->skeleton.count.animations;
     made->head.bones = bones_count;
+    made->head.outlines = outlined ? sheet->outline_count : 0u;
+    made->head.outline_room = outlined ? sheet->outline_room : 0u;
     for (unsigned int at = 0u; at < bones_count; at += 1u)
     {
         made->head.bone_lines[at] = sheet->skeleton.bones[at].line;

@@ -70,10 +70,21 @@ void skeleton_editor_changes_cleared(void)
     pose_sheet_ended();
 }
 
-// the bones on show from the pose `pose` of `skeleton`
+// The bones and the outlines on show from the pose `pose` of `skeleton`, at the scale 1 of the bake of the servers. A
+// frame whose outlines pass the room of the editor shows none
 static void pose_bones_kept(const Reddo2dSkeleton *skeleton, const Reddo2dPose *pose)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int count = 0u;
+    const unsigned int room =
+        EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = skeleton, .count_out = &count);
+    const int fits = room <= CLI_SKELETON_OUTLINE_VERTICES;
+    if (fits)
+    {
+        EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = skeleton, .pose_read = pose, .scale = 1u,
+                   .outlines_out = editor->outlines, .places_out = editor->outline_places);
+    }
+    editor->outline_count = fits ? count : 0u;
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         const Reddo2dPoseBone *const bone = &pose->bones[at];

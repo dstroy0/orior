@@ -176,6 +176,8 @@ typedef struct
     BakeClip clip;
     BakeFrame *frames;
     unsigned int frames_count;
+    unsigned int outlines;
+    unsigned int outline_room;
     PlatformText pixels;
     PlatformText mesh_text;
     Color *mesh_pixels;

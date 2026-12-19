@@ -149,6 +149,8 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->height = measure->height;
     // a whole scale is small, and a float holds it whole
     bake->scale = (float)bake_scale(args);
+    bake->outline_room = EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = args->skeleton_read,
+                                    .count_out = &bake->outlines);
     bake->frame = (Raster){.width = bake->width, .height = bake->height, .pixels = (Color *)(void *)parts[1]};
     bake->layer = (Raster){.width = bake->width, .height = bake->height, .pixels = (Color *)(void *)parts[2]};
     bake->cover = (float *)(void *)parts[3];
@@ -265,8 +267,7 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     // the place of the box of a skeleton is far inside the range of a float
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = &bake->setup, .skin = args->skin,
                .x = (float)-skeleton->x, .y = (float)-skeleton->y);
-    const unsigned long long pixels =
-        (unsigned long long)measure.frames * bake->width * bake->height * sizeof(Color);
+    const unsigned long long pixels = (unsigned long long)measure.frames * bake->width * bake->height * sizeof(Color);
     // the place of an owner in the table of owners is far inside an unsigned int
     platform_text_begun(&bake->pixels, (pixels == 0ULL) ? 1ULL : pixels, (unsigned int)args->owner->place,
                         PLATFORM_TIER_MOVABLE);
@@ -334,6 +335,7 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     bake->held_args.atlas = NULL;
     bake->held_args.live = NULL;
     bake->held_args.bones_out = NULL;
+    bake->held_args.outlines_out = NULL;
     bake->held_args.pose_read = NULL;
     bake->held_measure = measure;
     bake->args = &bake->held_args;

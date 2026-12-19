@@ -72,7 +72,8 @@ EMBED_INLINE void skeletonview_modes_draw(const SkeletonviewCtx *args)
 }
 
 // The viewport drawn: its ground, then the frame on show in its box, then each bone over it. The bone whose statement
-// holds the cursor of the text is lit, and so is each selected bone. A refusal shows in place of the frame
+// holds the cursor of the text is lit, and so is each selected bone. The outlines draw under the bones. A refusal shows
+// in place of the frame
 EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -108,6 +109,7 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
                .clip = laid->viewport,
                .source = (CliPreviewImage){frame->page, frame->x, frame->y, frame->width, frame->height},
                .row = cli_skeleton_editor_row);
+    EMBED_CALL(skeletonview_outlines_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     for (unsigned int at = 0u; at < head->bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &shown->bones[at];

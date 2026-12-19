@@ -22,8 +22,9 @@ typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
 #define REDDO2D_SHEET_BAKE 2u
 
 // A sheet as the make gives it: the skeleton and its cell, the art, and the atlas with the cell of its regions. Then
-// come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Last come the bones of each
-// frame in a cell of their own, NULL where the caller asks for none (bake.h).
+// come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Then come the bones of each
+// frame in a cell of their own, NULL where the caller asks for none (bake.h). The outlines of each frame and their
+// vertices come last, in one cell. The count of the outlines of a frame and the room of its vertices follow them.
 //
 // A pose bake of the sheet holds its own copy of the text in a cell, as the skeleton holds bytes of it. Then comes the
 // pose bake of the bake
@@ -37,6 +38,11 @@ typedef struct
     Reddo2dLive live;
     void *live_cell;
     Reddo2dBakeBone *bones;
+    void *outlines_cell;
+    Reddo2dBakeOutline *outlines;
+    float *places;
+    unsigned int outline_count;
+    unsigned int outline_room;
     char *text_cell;
     Reddo2dPoseBake pose_bake;
 } Reddo2dSheet;
@@ -46,9 +52,9 @@ typedef struct
 // with `context`, at the whole scale `scale` (bake.h). It refuses a bake past `budget` bytes, 0 for no bound.
 //
 // Where `live` is 1 and the skeleton is of strokes alone, the bake fills the live limbs of the sheet in place of
-// pixels. Where `bones` is 1, the bake fills the bones of each frame of the sheet. Where `setup` is 1, the first frame
-// of the bake is the setup pose (bake.h). The cells come from `owner` on the temporary tier. They last until
-// reddo2d_sheet_ended, which the caller calls before it returns.
+// pixels. Where `bones` is 1, the bake fills the bones and the outlines of each frame of the sheet. Where `setup` is 1,
+// the first frame of the bake is the setup pose (bake.h). The cells come from `owner` on the temporary tier. They last
+// until reddo2d_sheet_ended, which the caller calls before it returns.
 //
 // The answer is REDDO2D_READ, or the refusal of a step at the line in `line_out`, with the step in `step_out`. A
 // refusal gives back each cell that the make took

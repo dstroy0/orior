@@ -140,9 +140,10 @@ float reddo2d_pose_curved(const Reddo2dPoseCfg *args);
 // The value at the time `time` of a bezier of Spine 4 from the time `start` to the time `stop`. The value goes from
 // `from` to `to`, through the four handles at `handles_read`: cx1, cy1, cx2 and cy2
 float reddo2d_pose_bezier(const Reddo2dPoseCfg *args);
-// The world places of the vertices of the mesh or the path of the `slot` `slot` of `pose_read`, after the world. Each
-// vertex puts x and y into `positions_out`, which has room for `room` numbers. A linked mesh takes the vertices of its
-// parent. The answer is the count of the vertices, or 0 where the attachment is neither or the room is too small
+// The world places of the vertices of the attachment of the `slot` `slot` of `pose_read`, after the world. The
+// attachment is a mesh, a path, a `boundingbox` or a clip. Each vertex puts x and y into `positions_out`, which has
+// room for `room` numbers. A linked mesh takes the vertices of its parent. The answer is the count of the vertices, or
+// 0 where the attachment has none or the room is too small
 unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args);
 
 struct Reddo2dPoseCfg

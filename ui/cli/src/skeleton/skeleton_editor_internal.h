@@ -82,6 +82,9 @@ typedef struct
     unsigned long long count;
     CliSheetFrame frame;
     Reddo2dBakeBone bones[REDDO2D_BONES];
+    Reddo2dBakeOutline outlines[REDDO2D_SLOTS];
+    unsigned int outline_count;
+    float outline_places[2u * CLI_SKELETON_OUTLINE_VERTICES];
     unsigned int tool;
     unsigned int axes;
     CliSkeletonTreeRow tree[CLI_SKELETON_EDITOR_TREE_ROWS];

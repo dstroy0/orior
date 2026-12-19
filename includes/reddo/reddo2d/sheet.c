@@ -12,6 +12,10 @@
 void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
+    if (sheet->outlines_cell != NULL)
+    {
+        g_platform_guard->buf_release(sheet->outlines_cell, args->owner);
+    }
     if (sheet->bones != NULL)
     {
         g_platform_guard->buf_release(sheet->bones, args->owner);
@@ -30,6 +34,9 @@ void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)
         g_platform_guard->buf_release(sheet->skeleton_cell, args->owner);
     }
     sheet->bones = NULL;
+    sheet->outlines_cell = NULL;
+    sheet->outlines = NULL;
+    sheet->places = NULL;
     sheet->live_cell = NULL;
     sheet->live = (Reddo2dLive){0};
     sheet->regions_cell = NULL;
@@ -118,15 +125,30 @@ static unsigned int sheet_baked(const Reddo2dSheetCfg *args)
     {
         return REDDO2D_NO_CELL;
     }
+    // the outlines of a frame are a record for each `slot` and the vertices of its attachments, and fit a size
+    sheet->outline_room = EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = skeleton,
+                                     .count_out = &sheet->outline_count);
+    const size_t records = (size_t)frames * sheet->outline_count * sizeof(Reddo2dBakeOutline);
+    const size_t places = (size_t)frames * 2u * sheet->outline_room * sizeof(float);
+    const int outlined = (args->bones != 0u) && (sheet->outline_count != 0u);
+    sheet->outlines_cell = outlined ? g_platform_guard->temporary_buf_alloc(records + places + 8u, args->owner) : NULL;
+    if (outlined && (sheet->outlines_cell == NULL))
+    {
+        return REDDO2D_NO_CELL;
+    }
+    sheet->outlines = (Reddo2dBakeOutline *)sheet->outlines_cell;
+    // the records are whole words, and the vertices after them keep the alignment of a float
+    sheet->places = outlined ? (float *)(void *)((unsigned char *)sheet->outlines_cell + records) : NULL;
     sheet->atlas = (Reddo2dAtlas){.regions = (Reddo2dAtlasRegion *)sheet->regions_cell, .regions_room = frames};
     const Reddo2dArt *const art = &sheet->art;
-    return EMBED_CALL(
-        reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
-        .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
-        .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
-        .page_side = args->page_side, .scale = args->scale, .budget = args->budget, .atlas = &sheet->atlas,
-        .page_put = args->page_put, .context = args->context, .owner = args->owner, .refused_out = args->line_out,
-        .live = (sheet->live_cell != NULL) ? &sheet->live : NULL, .bones_out = sheet->bones, .setup = args->setup);
+    return EMBED_CALL(reddo2d_bake.baked, Reddo2dBakeCfg, .skeleton_read = skeleton,
+                      .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL, .parts_read = art->parts,
+                      .parts_count = art->parts_count, .rasters = art->raster_list, .skin = REDDO2D_NONE,
+                      .page_side = args->page_side, .scale = args->scale, .budget = args->budget,
+                      .atlas = &sheet->atlas, .page_put = args->page_put, .context = args->context,
+                      .owner = args->owner, .refused_out = args->line_out,
+                      .live = (sheet->live_cell != NULL) ? &sheet->live : NULL, .bones_out = sheet->bones,
+                      .outlines_out = sheet->outlines, .places_out = sheet->places, .setup = args->setup);
 }
 
 unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)

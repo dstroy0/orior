@@ -1,0 +1,124 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// bake_outline_test.c: the check of the outlines of a frame. A skeleton has a path, a `boundingbox`, a clip, a region,
+// and a `slot` with a path in its skin and no attachment on show. Each `slot` with an outline takes one record, in the
+// order of the `slot` records, and the region takes none. The room of each `slot` is the most vertices of its outlines.
+//
+// The vertices are the world places at the scale of the bake. A path, a `boundingbox` and a clip that give no color
+// take the colors of Spine
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/bake.h"
+#include "../../../ui/cli/cli_check.h"
+
+// the cell of the tables of the check, at the alignment of a double
+#define CHECK_CELL_DOUBLES (1u << 16u)
+static double s_cell[CHECK_CELL_DOUBLES];
+static Reddo2dSkeleton s_skeleton;
+static Reddo2dPose s_pose;
+
+// The skeleton of the check. The root stands ten units across. The path has two knots and closes, the `boundingbox` is
+// a square of four units, and the clip a triangle of one unit. The path of the hidden `slot` has three knots
+static const char s_text[] = "skeleton outline\n"
+                             "bone root x 10\n"
+                             "slot root.line attachment line\n"
+                             "slot root.box attachment box\n"
+                             "slot root.cut attachment cut\n"
+                             "slot root.body attachment square\n"
+                             "slot root.hidden\n"
+                             "skin default\n"
+                             "attachment root.line.line path closed true\n"
+                             "vertices 0 0 1 0 2 0\n"
+                             "vertices 3 0 4 0 5 0\n"
+                             "end\n"
+                             "attachment root.box.box boundingbox color 112233ff\n"
+                             "vertices 0 0 4 0 4 4 0 4\n"
+                             "end\n"
+                             "attachment root.cut.cut clipping\n"
+                             "vertices 0 0 1 0 1 1\n"
+                             "end\n"
+                             "attachment root.body.square region\n"
+                             "rect -4 -4 8 8 color ff0000ff\n"
+                             "end\n"
+                             "attachment root.hidden.ghost path\n"
+                             "vertices 0 0 0 1 0 2 0 3 0 4 0 5 0 6 0 7 0 8\n"
+                             "end\n"
+                             "end\n";
+
+// The text of the check read into its skeleton, then its setup pose put in the world. The answer is the answer of the
+// read
+static unsigned int posed(void)
+{
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    // the text of the check is a few hundred bytes
+    const unsigned int length = (unsigned int)(sizeof(s_text) - 1u);
+    const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = s_text,
+                                            .length = length, .counts_out = &counts);
+    if (counted != REDDO2D_READ)
+    {
+        return counted;
+    }
+    if (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell))
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
+    const unsigned int answer = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = s_text, .length = length,
+                                           .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line);
+    if (answer == REDDO2D_READ)
+    {
+        EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
+        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+    }
+    return answer;
+}
+
+// whether the `count` places at `places` are those of `expected`, x and y of each
+static int places_are(const float *places, const float *expected, unsigned int count)
+{
+    int same = 1;
+    for (unsigned int at = 0u; at < (2u * count); at += 1u)
+    {
+        same = same && (places[at] == expected[at]);
+    }
+    return same;
+}
+
+static void outlines_checked(void)
+{
+    cli_check(posed() == REDDO2D_READ, "a skeleton with a path, a `boundingbox` and a clip reads");
+    unsigned int count = 0u;
+    const unsigned int room =
+        EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .count_out = &count);
+    cli_check((count == 4u) && (room == 22u),
+              "each `slot` with an outline takes a record, and its room is the most vertices of its outlines");
+    Reddo2dBakeOutline outlines[4];
+    float places[44];
+    EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .scale = 2u,
+               .outlines_out = outlines, .places_out = places);
+    cli_check((outlines[0].slot == 0u) && (outlines[0].type == REDDO2D_ATTACHMENT_PATH) && (outlines[0].closed == 1u) &&
+                  (outlines[0].color == 0xff7f00ffu) && (outlines[0].first == 0u) && (outlines[0].count == 6u),
+              "the path takes the first record, closed, in the color of a path of Spine");
+    static const float line[12] = {20.0f, 0.0f, 22.0f, 0.0f, 24.0f, 0.0f, 26.0f, 0.0f, 28.0f, 0.0f, 30.0f, 0.0f};
+    cli_check(places_are(places, line, 6u), "the vertices of the path are its world places at the scale");
+    cli_check((outlines[1].slot == 1u) && (outlines[1].type == REDDO2D_ATTACHMENT_BOUNDINGBOX) &&
+                  (outlines[1].color == 0x112233ffu) && (outlines[1].first == 6u) && (outlines[1].count == 4u),
+              "the `boundingbox` keeps its own color, and its vertices follow those of the path");
+    static const float box[8] = {20.0f, 0.0f, 28.0f, 0.0f, 28.0f, 8.0f, 20.0f, 8.0f};
+    cli_check(places_are(places + 12u, box, 4u), "the vertices of the `boundingbox` are at the scale");
+    cli_check((outlines[2].slot == 2u) && (outlines[2].type == REDDO2D_ATTACHMENT_CLIPPING) &&
+                  (outlines[2].color == 0xce3a3affu) && (outlines[2].first == 10u) && (outlines[2].count == 3u),
+              "the clip takes the color of a clip of Spine");
+    cli_check((outlines[3].slot == 4u) && (outlines[3].attachment == REDDO2D_NONE) && (outlines[3].first == 13u) &&
+                  (outlines[3].count == 0u),
+              "a `slot` that shows no outline keeps its record and its room, with no vertices");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    outlines_checked();
+    return cli_on_check();
+}

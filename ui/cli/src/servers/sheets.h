@@ -47,7 +47,10 @@ typedef struct
 // The head of a sheet. It holds the count of puts of its file, the name of the skeleton and the size of its frames.
 // Then come the name and the size of each page, and the count of the pages, of the animations and of the frames. Then
 // come the frame of the setup pose, REDDO2D_NONE where the sheet has none. Then come the count of the bones and the
-// line of each bone, from 1. Last come the text of a refusal and its bytes, 0 where the bake reads whole
+// line of each bone, from 1.
+//
+// Then come the count of the outlines of a frame and the room of their vertices (bake.h).
+// Last come the text of a refusal and its bytes, 0 where the bake reads whole
 typedef struct
 {
     unsigned long long puts;
@@ -63,6 +66,8 @@ typedef struct
     unsigned int setup;
     unsigned int bones;
     unsigned int bone_lines[REDDO2D_BONES];
+    unsigned int outlines;
+    unsigned int outline_room;
     char refusal[CLI_SHEETS_REFUSAL];
     unsigned int refusal_length;
 } CliSheetHead;
@@ -90,6 +95,10 @@ int cli_servers_sheets_row(const CliServersSheetsCfg *args);
 // The bones of the frame `at` of the sheet of `path` into `bones_out`, which has room for the bones of the head. Each
 // is in the pixels of the frame before its trim (bake.h). 1, or 0 as for a span
 int cli_servers_sheets_bones(const CliServersSheetsCfg *args);
+// The outlines of the frame `at` of the sheet of `path` into `outlines_out`, which has room for `count` records. Their
+// vertices go into `places_out` as x and y, which has room for `room` vertices. Each is in the pixels of the frame
+// before its trim (bake.h). 1, or 0 as for a span, or where the outlines of a frame pass the room
+int cli_servers_sheets_outlines(const CliServersSheetsCfg *args);
 // every sheet given back, with none kept
 void cli_servers_sheets_ended(void);
 
@@ -112,6 +121,10 @@ struct CliServersSheetsCfg
     CliSheetFrame *frame_out;
     embed_u32 *row_out;
     Reddo2dBakeBone *bones_out;
+    Reddo2dBakeOutline *outlines_out;
+    float *places_out;
+    unsigned int count;
+    unsigned int room;
 };
 
 typedef struct
@@ -122,8 +135,9 @@ typedef struct
     int (*frame)(const CliServersSheetsCfg *args);
     int (*row)(const CliServersSheetsCfg *args);
     int (*bones)(const CliServersSheetsCfg *args);
+    int (*outlines)(const CliServersSheetsCfg *args);
 } CliServersSheetsNs;
-EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row, bones);
+EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row, bones, outlines);
 EMBED_TABLE_STORAGE CliServersSheetsNs cli_servers_sheets EMBED_UNUSED = {
     .baked = cli_servers_sheets_baked,
     .head = cli_servers_sheets_head,
@@ -131,6 +145,7 @@ EMBED_TABLE_STORAGE CliServersSheetsNs cli_servers_sheets EMBED_UNUSED = {
     .frame = cli_servers_sheets_frame,
     .row = cli_servers_sheets_row,
     .bones = cli_servers_sheets_bones,
+    .outlines = cli_servers_sheets_outlines,
 };
 
 #endif

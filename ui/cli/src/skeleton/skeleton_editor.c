@@ -133,6 +133,11 @@ void skeleton_editor_frame_read(void)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bones, .val = 0u, .bytes = sizeof(editor->bones));
     }
+    const int outlined = framed && EMBED_CALL(cli_servers_sheets.outlines, CliServersSheetsCfg, .path = editor->path,
+                                              .puts = editor->head.puts, .at = at, .outlines_out = editor->outlines,
+                                              .places_out = editor->outline_places, .count = REDDO2D_SLOTS,
+                                              .room = CLI_SKELETON_OUTLINE_VERTICES);
+    editor->outline_count = outlined ? editor->head.outlines : 0u;
     skeleton_editor_changes_followed();
 }
 
@@ -253,7 +258,10 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .sheet_box_count = g_skeleton_editor.sheet_box_count,
         .bone_picks = skeleton_editor_picks_held() ? editor->bone_picks : NULL,
         .bone_boxing = editor->bone_boxing,
-        .bone_box = {editor->bone_box[0], editor->bone_box[1], editor->bone_box[2], editor->bone_box[3]}};
+        .bone_box = {editor->bone_box[0], editor->bone_box[1], editor->bone_box[2], editor->bone_box[3]},
+        .outlines = editor->outlines,
+        .outline_count = editor->outline_count,
+        .outline_places = editor->outline_places};
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }

@@ -22,7 +22,8 @@
 // copies it, and a double press or Delete deletes it. In animate mode a drag of a bone is a change that no key holds.
 // K, Auto Key and the key buttons key it.
 //
-// The keys of Spine pick the tools. The Pose tool turns a bone, or a chain of selected bones, to the pointer.
+// The keys of Spine pick the tools. The Pose tool turns a bone, or a chain of selected bones, to the pointer. A path
+// and a `boundingbox` draw over the frame.
 //
 // The tab Graph shows the curves of the bone of the cursor in a plot, and keeps the selection of the Dopesheet. A text
 // that the read refuses shows its refusal
@@ -2452,6 +2453,54 @@ static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     adjust_checked(work, frame, glyphs, key, box);
 }
 
+// A square with a straight path three units under the root, from six units left to six units right. A green
+// `boundingbox` runs from seven units left to seven units right, between seven and five units over the root
+static const char s_rope[] = "skeleton rope\n"
+                             "x -8\n"
+                             "y -8\n"
+                             "size 16 16\n"
+                             "fps 2\n"
+                             "bone root length 4\n"
+                             "slot root.body attachment square\n"
+                             "slot root.line attachment line\n"
+                             "slot root.hit attachment hit\n"
+                             "skin default\n"
+                             "attachment root.body.square region\n"
+                             "rect -4 -4 8 8 color ff0000ff\n"
+                             "end\n"
+                             "attachment root.line.line path\n"
+                             "vertices -8 3 -6 3 -4 3\n"
+                             "vertices 4 3 6 3 8 3\n"
+                             "end\n"
+                             "attachment root.hit.hit boundingbox color 00ff00ff\n"
+                             "vertices -7 -7 7 -7 7 -5 -7 -5\n"
+                             "end\n"
+                             "end\n";
+
+// The outlines of Spine over the frame: the path in the orange of a path, and the `boundingbox` in its own color. Each
+// stays at its place at the zoom of 8
+static void outlines_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                             const Palette *palette)
+{
+    file_written("skel/rope.skeleton", s_rope);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rope.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/rope.skeleton", s_rope, 1ULL);
+    (void)editor_stepped(key, "skel/rope.skeleton");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = box_placed(frame);
+    cli_check((shown_read().outline_count == 2u) && (pixel_at(raster, box.x + 64, box.y + 88) == 0xffff7f00u) &&
+                  (pixel_at(raster, box.x + 16, box.y + 88) == 0xffff7f00u),
+              "the path draws its curve in the orange of a path of Spine");
+    cli_check((pixel_at(raster, box.x + 64, box.y + 8) == 0xff00ff00u) &&
+                  (pixel_at(raster, box.x + 64, box.y + 24) == 0xff00ff00u) &&
+                  (pixel_at(raster, box.x + 64, box.y + 16) != 0xff00ff00u),
+              "the `boundingbox` draws its edges in its own color");
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
 // An arm of two bones on the square. The root runs three units across from the middle. The hand stands three units
 // across and two down from it, and runs three units across. Their statements are the lines 6 and 7, from 1. The
 // animation wave keys the turn of the root at 0
@@ -2557,9 +2606,9 @@ static void pose_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     int picks = 1;
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        const unsigned int answer = EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame,
-                                               .glyphs = glyphs, .text = s_keys[at], .length = 1ULL);
-        picks = picks && (answer == WORK_TAKEN) && (shown_read().tool == s_tools[at]);
+        const int answer = EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                                      .text = s_keys[at], .length = 1ULL);
+        picks = picks && (answer == (int)WORK_TAKEN) && (shown_read().tool == s_tools[at]);
     }
     cli_check(picks, "V, X, Z, C and B pick Translate, Scale, Shear, Rotate and Pose, as in Spine");
     Position cursor = {0ULL, 0ULL};
@@ -2752,6 +2801,7 @@ int program_main(int word_count, char **words)
         "a key that edits a text does nothing, and another key passes on");
     animate_checked(&raster, &work, &frame, &glyphs, palette, key);
     pose_checked(&raster, &work, &frame, &glyphs, palette);
+    outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];
     const char *const bad = view_opened("skel/bad.skeleton", bad_text);

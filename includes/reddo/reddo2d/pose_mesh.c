@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pose_mesh.c: the world places of the vertices of a mesh or a path, as VertexAttachment.computeWorldVertices of the
-// runtimes of Spine gives them. A vertex with no weights goes through the matrix of the bone of its `slot`. A vertex
-// with weights is the sum of its place through the matrix of each of its bones, by the weight of the bone.
+// pose_mesh.c: the world places of the vertices of an attachment, as VertexAttachment.computeWorldVertices of the
+// runtimes of Spine gives them. The attachment is a mesh, a path, a `boundingbox` or a clip. A vertex with no weights
+// goes through the matrix of the bone of its `slot`. A vertex with weights is the sum of its place through the matrix
+// of each of its bones, by the weight of the bone.
 //
 // The deform key of the `slot` adds to x and y of each vertex or of each weight before the matrix. The value goes from
 // the key to the next key by the share that the animation put. A value that a key does not give is 0
@@ -41,8 +42,8 @@ static float pose_deform_at(const PoseDeform *deform, unsigned int place)
                : (from + ((pose_offset(deform->skeleton, deform->next, place) - from) * deform->share));
 }
 
-// The mesh or the path of the `slot` `slot` of the pose: its own attachment, or the parent of a linked mesh. The answer
-// is NULL where the attachment is neither
+// The attachment with vertices of the `slot` `slot` of the pose: its own attachment, or the parent of a linked mesh.
+// The answer is NULL where the attachment has no vertices
 static const Reddo2dAttachment *pose_mesh_of(const Reddo2dPose *pose, unsigned int slot)
 {
     const unsigned int at = pose->slots[slot].attachment;
@@ -55,7 +56,9 @@ static const Reddo2dAttachment *pose_mesh_of(const Reddo2dPose *pose, unsigned i
     {
         return &pose->skeleton->attachments[attachment->parent];
     }
-    const int vertexed = (attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_PATH);
+    const unsigned int type = attachment->type;
+    const int vertexed = (type == REDDO2D_ATTACHMENT_MESH) || (type == REDDO2D_ATTACHMENT_PATH) ||
+                         (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) || (type == REDDO2D_ATTACHMENT_CLIPPING);
     return vertexed ? attachment : NULL;
 }
 
