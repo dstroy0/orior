@@ -3,7 +3,7 @@ import Arith.RootWhole
 import Arith.Scale
 import Arith.Integer
 import Arith.F32
-import Arith.PowBound
+import Arith.ExpFamily
 
 /-!
 # arith, the tests of the hypotheses
@@ -11,7 +11,8 @@ import Arith.PowBound
 Each theorem of `Pow2.lean`, `Exact.lean`, `Bits.lean`, `Whole.lean`, `Floor.lean`, `MinMax.lean`, `RootWhole.lean`,
 `Round.lean`, `RoundEven.lean`, `Scale.lean`, `Integer.lean`, `Exact32.lean`, `F32.lean`, `Near.lean`, `Split.lean`,
 `Product.lean`, `Remainder.lean`, `Relative.lean`, `Real.lean`, `RootBound.lean`, `HypotBound.lean`, `CbrtBound.lean`,
-`Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean` and `PowBound.lean` holds under its hypotheses.
+`Absolute.lean`, `ExpBound.lean`, `LogBound.lean`, `LogFamily.lean`, `PowBound.lean` and `ExpFamily.lean` holds under
+its hypotheses.
 This file gives witnesses: values where all the hypotheses of a theorem hold at the same time. So no theorem holds only
 because no value meets its hypotheses.
 
@@ -96,8 +97,8 @@ theorem clear_low_witness : twoAndHalf < 2 ^ 64 ∧ 51 ≤ 64 := by decide
 /-- The bits of -2.5. `floor` steps its whole part -2 down by 1, and `ceil` keeps it. -/
 def negTwoAndHalf : Nat := 0xC004000000000000
 
-/-- `floor_value` and `ceil_value` take the hypotheses of `whole_value`. 2.5 and -2.5 meet them, one on each side of
-0, where `floor` and `ceil` each step once. -/
+/-- `floor_value`, `floor_bits` and `ceil_value` take the hypotheses of `whole_value`. 2.5 and -2.5 meet them, one on
+each side of 0, where `floor` and `ceil` each step once. -/
 theorem floor_witness :
     (twoAndHalf < 2 ^ 64 ∧ binary64.finite twoAndHalf = true) ∧
       (negTwoAndHalf < 2 ^ 64 ∧ binary64.finite negTwoAndHalf = true) := by
@@ -877,6 +878,22 @@ theorem pow_witness :
   obtain ⟨f, -, v, b⟩ := one_facts
   rw [v]
   refine ⟨b, f, by decide, ?_⟩
+  norm_num
+
+/-! ## The functions over the exponential -/
+
+/-- The bits of 1 meet the hypotheses of `exp2_bound`. `f = fh = t = s = 0`, `c = l = 7 / 10`, `η = 0` and `r = 1`
+meet those of `exp2_frac`, `exp2_scale` and `exp2_zero`. -/
+theorem exp2_witness :
+    one < 2 ^ 64 ∧ binary64.finite one = true ∧ (-1021 : ℝ) ≤ (binary64.value one : ℝ) ∧
+      (binary64.value one : ℝ) ≤ 1022 ∧
+      (0 : ℝ) ≤ 0 ∧ (0 : ℝ) < 1 ∧ (0 : ℝ) < 7 / 10 ∧ (7 / 10 : ℝ) ≤ 7 / 10 ∧
+      |(7 / 10 : ℝ) - 7 / 10| ≤ 1 / 2 ^ 55 ∧ (0 : ℝ) ≤ 1 / 2 ^ 60 ∧ |(0 : ℝ) - 0| ≤ |(0 : ℝ)| * (1 / 2 ^ 53) + 0 ∧
+      |(0 : ℝ) - 0 * (7 / 10)| ≤ |(0 : ℝ) * (7 / 10)| * (1 / 2 ^ 53) + 0 ∧ |(0 : ℝ) - 0| ≤ 1 / 2 ^ 51 ∧
+      |(1 : ℝ) - Real.exp 0| ≤ 1 / 2 ^ 49 * Real.exp 0 := by
+  obtain ⟨f, -, v, b⟩ := one_facts
+  rw [v]
+  refine ⟨b, f, ?_⟩
   norm_num
 
 end Arith.Hypotheses

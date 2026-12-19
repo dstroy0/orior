@@ -12,6 +12,7 @@ step changes lies between `-2 ^ 52` and `2 ^ 52`, and a double holds each intege
 - `add_exact`. A sum of finite values that a double holds is that sum.
 - `one_facts`, `neg_facts`. The bits of 1, and the bits of a value with its sign turned over.
 - `floor_value`, `ceil_value`. `floor` and `ceil` of finite bits give finite bits of the floor and the ceiling.
+- `floor_bits`. `floor` of bits below `2 ^ 64` gives bits below `2 ^ 64`.
 -/
 
 namespace Arith.Floor
@@ -166,6 +167,54 @@ theorem floor_value (x : Nat) (hx : x < 2 ^ 64) (hfin : binary64.finite x = true
     obtain ⟨low, high⟩ := facts.1.2 hlt
     refine ⟨wfin, ?_⟩
     rw [wval, floor_eq (z := T) low (by rw [Rat.intCast_add, Rat.intCast_one]; exact high)]
+
+/-- `arith_floor` of finite bits below `2 ^ 64` gives bits below `2 ^ 64`. -/
+theorem floor_bits (x : Nat) (hx : x < 2 ^ 64) (hfin : binary64.finite x = true) : floor x < 2 ^ 64 := by
+  obtain ⟨wfin, -, wval, wcase⟩ := whole_value x hx hfin
+  obtain ⟨ofin, -, oval, obound⟩ := one_facts
+  obtain ⟨nfin, -, nval, -⟩ := neg_facts one obound ofin
+  have wle : whole x < 2 ^ 64 := by
+    unfold Functions.whole
+    dsimp only
+    split
+    · exact hx
+    · split
+      · exact Nat.lt_of_le_of_lt Nat.and_le_left hx
+      · exact Nat.lt_of_le_of_lt Nat.and_le_left hx
+  have facts := truncate_facts (binary64.value x) (binary64.truncate x) rfl
+  unfold Functions.floor Functions.sub Format.sub
+  simp only [Functions.gt, Format.gt]
+  simp only [lt_finite x (whole x) hfin wfin, wval]
+  generalize binary64.value x = v at facts wcase ⊢
+  generalize binary64.truncate x = T at facts wval wcase ⊢
+  by_cases hlt : v < T
+  · simp only [hlt, decide_true, ↓reduceIte]
+    obtain ⟨vneg, low⟩ := facts.1.1 hlt
+    have small : -pow2 52 < v := by
+      rcases wcase with same | ⟨h, _⟩
+      · rw [wval] at same
+        grind
+      · exact h
+    have p52 : pow2 52 = (((2 ^ 52 : Nat) : Int) : Rat) := pow2_natCast 52
+    rw [p52] at small
+    have T_low : -(2 ^ 52 : Int) < T := by
+      have := rat_lt_of_lt_of_le small (Rat.le_of_lt hlt)
+      rw [← Rat.intCast_neg, Rat.intCast_lt_intCast] at this
+      exact this
+    have T_high : T ≤ 0 := by
+      have : (T : Rat) < 1 := by grind
+      rw [← Rat.intCast_one, Rat.intCast_lt_intCast] at this
+      omega
+    obtain ⟨n, hn⟩ : ∃ n : Nat, (n : Int) = 1 - T := ⟨(1 - T).toNat, by omega⟩
+    obtain ⟨n1, n2, n3, n4⟩ := integer_exact n (by omega) (by omega)
+    have hsum : (T : Rat) + binary64.value (binary64.neg one) = signOf true * (n : Rat) * pow2 0 := by
+      rw [nval, oval, pow2_zero, ← Rat.intCast_natCast, hn, Rat.intCast_sub, Rat.intCast_one]
+      simp only [signOf, ↓reduceIte]
+      grind
+    rw [← wval] at hsum
+    exact (add_exact (whole x) (binary64.neg one) wfin nfin true n 0 n1 n2 n3 n4 hsum).2.2.2
+  · simp only [hlt, decide_false, Bool.false_eq_true, ↓reduceIte]
+    exact wle
 
 /-- `arith_ceil` of finite bits gives finite bits that hold the ceiling of the value. -/
 theorem ceil_value (x : Nat) (hx : x < 2 ^ 64) (hfin : binary64.finite x = true) :

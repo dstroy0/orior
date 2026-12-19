@@ -27,4 +27,5 @@ import Arith.ExpBound
 import Arith.LogBound
 import Arith.LogFamily
 import Arith.PowBound
+import Arith.ExpFamily
 import Arith.Hypotheses
