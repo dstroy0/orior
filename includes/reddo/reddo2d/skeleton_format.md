@@ -460,6 +460,15 @@ press does nothing.
 Remove takes a bone or a constraint out of the skin of its row. After a press on a skin icon, Remove takes it out of
 each opened skin. Remove shows with no active skin too.
 
+A skin bone or a skin constraint is active only where the active skin names it, as in Spine. The view settings of the
+tree in the Preferences are Hide skin bones and constraints and Hide viewport skin bones. The first starts off, and the
+second starts on, as Spine keeps it. With Hide skin bones and constraints on, the tree shows no row for a bone or a
+constraint that is not active. The bones under such a bone show no rows too. The rows under a skin stay.
+
+With Hide viewport skin bones on, the viewport, the Dopesheet and the Graph show no bone that is not active. A press or
+a box in the viewport does not pick such a bone. With it off, each bone is active, and its attachments show. The skin
+still chooses the skin constraints.
+
 Each skin in the tree has a visibility dot at the right of its row, as in Spine, and the skin `default` has none. A
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The
 viewport shows the frame on show in the active skin, with its skin bones and its skin constraints.
@@ -696,8 +705,8 @@ view moves the frames of each, and thus a frame stands at one place across the t
 half. A press or a turn of the wheel in a half puts its view on show for the keys. Sync off gives back the tabs.
 
 The gear at the foot of the strip of r2d opens and closes the floating Preferences, and the gear is lit while they are
-open. They float over the editor, at the top right of the viewport at first. A press on a view setting turns it on or
-off, and a setting is lit while it is on. A drag of the title moves the pane, and the close mark closes it.
+open. They float over the editor, at the top right of the viewport at first. They hold the view settings of the Dopesheet, then
+those of the tree. A press on a view setting turns it on or off, and a setting is lit while it is on. A drag of the title moves the pane, and the close mark closes it.
 
 Preview in the strip of r2d opens and closes the floating Preview. It plays the text on the tracks of the animation
 state, while the viewport stays the view of the edits. The list of animations is at the bottom left of the pane, and
