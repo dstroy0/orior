@@ -188,6 +188,21 @@ static unsigned int light_values(Reddo2dLight *light, const double *number, unsi
     return ((answer == REDDO2D_READ) && !fits) ? REDDO2D_RANGE : answer;
 }
 
+// A global light alone in its blend style on each of its layers, as Unity uses one global light there. The answer is
+// REDDO2D_READ, or REDDO2D_TWICE where a global light of the game before it shares the blend style and a layer
+static unsigned int light_global_alone(const Reddo2dGame *game, const Reddo2dLight *light)
+{
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int before = 0u; (light->kind == REDDO2D_LIGHT_GLOBAL) && (before < game->count.lights); before += 1u)
+    {
+        const Reddo2dLight *const other = &game->lights[before];
+        const int shared = (other->kind == REDDO2D_LIGHT_GLOBAL) && ((other->layers & light->layers) != 0u) &&
+                           (other->value[REDDO2D_LIGHT_BLEND_STYLE] == light->value[REDDO2D_LIGHT_BLEND_STYLE]);
+        answer = shared ? REDDO2D_TWICE : answer;
+    }
+    return answer;
+}
+
 // The keys of the light that name a variable, from the places and lengths `bound` of the read of its keys. A key of a
 // global light names no variable, since no instance carries the light. A bound shadow angle aims the shadows as a
 // given one does. The answer is REDDO2D_READ, REDDO2D_NUMBER for a global light, REDDO2D_TABLE_FULL past
@@ -256,6 +271,7 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
                  : answer;
     answer = (answer == REDDO2D_READ) ? light_values(light, number, given) : answer;
     answer = (answer == REDDO2D_READ) ? light_bound_read(read->text, light, bound) : answer;
+    answer = (answer == REDDO2D_READ) ? light_global_alone(game, light) : answer;
     light->line = read->line;
     game->count.lights += (answer == REDDO2D_READ) ? 1u : 0u;
     return answer;

@@ -372,6 +372,9 @@ instances. A global light lights once, whether an object names it or not. The li
 caster are in the world while the instance is, whether it is visible or not. Each frame of the window puts them
 between the places before the step and after it, as it puts the instance.
 
+Unity uses one global light for each blend style on each layer. So two global lights with one blend style and a layer
+in common stop the read at the line of the second.
+
 A negative `image_xscale` or `image_yscale` mirrors the light of the instance. It mirrors its place from the
 instance, its direction, and the points of a freeform or a mesh light. The sprite of a sprite light goes to the other
 side of the place, and its colors do not mirror.

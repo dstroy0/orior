@@ -573,6 +573,12 @@ static void light_refusals_checked(void)
               "a layer outside the layers of the world is a refusal");
     cli_check(refused("game g\nlight a spot layers far,\n", REDDO2D_UNKNOWN, 2u), "an empty layer is a refusal");
     cli_check(refused("game g\nlight a spot overlap over\n", REDDO2D_UNKNOWN, 2u), "an unknown overlap is a refusal");
+    cli_check(refused("game g\nlight a global\nlight b spot\nlight c global layers near\n", REDDO2D_TWICE, 4u),
+              "a second global light of one blend style on one layer is a refusal at its line");
+    cli_check(refused("game g\nlight a global layers far\nlight b global blend_style 1 layers far\n"
+                      "light c global layers near,front blend_style 0\nlight d global layers front\n",
+                      REDDO2D_TWICE, 5u),
+              "global lights apart in blend style or layers are read, and the first that shares both is a refusal");
     cli_check(refused("game g\nlight a spot\nlight_point a 0 0\n", REDDO2D_UNKNOWN, 3u),
               "a point of a light that is not freeform is a refusal");
     cli_check(refused("game g\nlight a freeform\nlight_point a 0 0\n", REDDO2D_RANGE, 2u),
