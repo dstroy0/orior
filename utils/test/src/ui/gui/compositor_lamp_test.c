@@ -32,6 +32,7 @@ static const embed_u32 s_flat[4] = {COMPOSITOR_FLAT, COMPOSITOR_FLAT, COMPOSITOR
 static const embed_u32 s_black[4] = {0xff000000u, 0xff000000u, 0xff000000u, 0xff000000u};
 static const embed_u32 s_red[4] = {0xffff0000u, 0xffff0000u, 0xffff0000u, 0xffff0000u};
 static const embed_u32 s_half[4] = {0x80202020u, 0x80202020u, 0x80202020u, 0x80202020u};
+static const embed_u32 s_split[4] = {0xffff0000u, 0xffff0000u, 0xff00ff00u, 0xff00ff00u};
 
 // the dirty tiles of surface 0 made into the check's raster
 static embed_u32 composed(void)
@@ -147,7 +148,9 @@ static void placed_checked(void)
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 3u,
                              .pixels = s_red, .width = 2u, .height = 2u) &&
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 4u,
-                             .pixels = s_half, .width = 2u, .height = 2u),
+                             .pixels = s_half, .width = 2u, .height = 2u) &&
+                  EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 5u,
+                             .pixels = s_split, .width = 2u, .height = 2u),
               "the compositor with lamps is placed, a surface opens, and the images are named");
     const CompositorRoomCfg room = {&s_compositor, s_room[0], sizeof(s_room[0]), 8u, 16u, 16u};
     const CompositorRoomCfg short_room = {&s_compositor, s_room[0], 64u, 8u, 16u, 16u};
@@ -239,6 +242,39 @@ static void masks_checked(void)
               "a region refuses a mask that names no image");
 }
 
+// A spot of the content layer, whole over its disc, with the cookie of the image 5 over the box from 8.5 to 56.5. The
+// top row of the cookie has the color red and its bottom row the color green. The lamp faces up and then right, and the
+// cookie turns with it
+static void cookies_checked(void)
+{
+    CompositorLamp lamp = spot_lamp(32.5f, 32.5f, 24.0f);
+    lamp.inner_radius = 24.0f;
+    lamp.cookie = 1u;
+    lamp.image = 5u;
+    lamp.width = 2u;
+    lamp.height = 2u;
+    lamp.left = 8.5f;
+    lamp.top = 8.5f;
+    lamp.wide = 48.0f;
+    lamp.high = 48.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(32u, 24u) == 0xff800000u) &&
+                  (at_raster(32u, 40u) == 0xff008000u) && (at_raster(32u, 60u) == 0xff000000u),
+              "a spot with a cookie takes the top row of its cookie ahead of it and the bottom row behind it");
+    lamp.facing_x = 1.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(40u, 32u) == 0xff800000u) &&
+                  (at_raster(24u, 32u) == 0xff008000u),
+              "the cookie of a spot turns with the way that the spot faces");
+    const CompositorPoint square[4] = {{16.0f, 16.0f}, {48.0f, 16.0f}, {48.0f, 48.0f}, {16.0f, 48.0f}};
+    lamp.kind = COMPOSITOR_LAMP_FREEFORM;
+    lamp.point_count = 4u;
+    lamp.facing_x = 0.0f;
+    cli_check(lamps_set(&lamp, 1u, square, 4u) && (composed() == 1u) && (at_raster(32u, 24u) == 0xff800000u) &&
+                  (at_raster(32u, 40u) == 0xff008000u),
+              "a freeform lamp with a cookie takes its cookie over its box");
+    lamp.wide = 0.0f;
+    cli_check(!lamps_set(&lamp, 1u, square, 4u), "a cookie over an empty box is refused");
+}
+
 static void shapes_checked(void)
 {
     filled(TEST_GRAY);
@@ -275,6 +311,10 @@ static void shapes_checked(void)
     cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(12u, 12u) == 0xff800000u) &&
                   (at_raster(30u, 12u) == 0xff000000u),
               "a sprite lamp takes the color of its cookie over its box");
+    lamp.kind = COMPOSITOR_LAMP_GLOBAL;
+    lamp.cookie = 1u;
+    cli_check(!lamps_set(&lamp, 1u, NULL, 0u), "a global lamp with a cookie is refused");
+    cookies_checked();
 }
 
 // the caster edges of the surface set to the `count` edges at `edges`: the answer of the call
@@ -327,6 +367,12 @@ static void casters_checked(void)
                   (red_at(48u, 32u) < red_at(48u, 8u)),
               "a shadow strength of a half lets half the light through");
     lamp.shadow_strength = 1.0f;
+    lamp.shadow_color = 0x0000ff00u;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(48u, 32u) == 0u) &&
+                  (((at_raster(48u, 32u) >> 8u) & 0xffu) > 0u) && ((at_raster(48u, 32u) & 0xffu) == 0u) &&
+                  (red_at(48u, 8u) > 0u),
+              "a green shadow color keeps the green of the light in the shadow, and leaves the light outside it");
+    lamp.shadow_color = 0u;
     lamp.shadow_softness = 0.25f;
     // The edge of the hard shadow is the way from the lamp through the corner at 24, 24. It crosses the column 48 at
     // 10.6, and the fin lies above it
@@ -523,9 +569,14 @@ static void volumes_checked(void)
                      .layer = COMPOSITOR_CONTENT);
     CompositorLamp lamp = spot_lamp(32.5f, 32.5f, 16.0f);
     lamp.volume = 0.5f;
+    lamp.volume_color = 0x00ffffffu;
     cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(32u, 32u) > 0x10u) &&
                   (at_raster(32u, 60u) == TEST_CLEAR),
               "a volume lights the empty space of its top layer, and not past its radius");
+    lamp.volume_color = 0x000000ffu;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(32u, 32u) == 0x10u) &&
+                  ((at_raster(32u, 32u) & 0xffu) > 0x10u),
+              "a volume takes its volume color and not the color of its lamp");
     cli_check(lamps_set(NULL, 0u, NULL, 0u) && (s_compositor.surface[0].lamp_layers == 0u) && (composed() == 1u) &&
                   (at_raster(32u, 32u) == TEST_CLEAR),
               "with no lamp the surface draws its layers unlit");

@@ -501,8 +501,9 @@ static unsigned int scene_casters_found(Reddo2dScene *scene, const Reddo2dSceneC
     return REDDO2D_READ;
 }
 
-// The sprite of each sprite light of `game`, and the bit of the flag `shadow` of each map, 0 where no tile has it. The
-// answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line of the light in `line_out`
+// The sprite of each sprite light of `game`, the cookie of each light, and the bit of the flag `shadow` of each map.
+// The bit is 0 where no tile has it. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line of the light in
+// `line_out`
 static unsigned int scene_lights_found(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
 {
     const Reddo2dGame *const game = args->game_read;
@@ -510,7 +511,10 @@ static unsigned int scene_lights_found(Reddo2dScene *scene, const Reddo2dSceneCf
     {
         const int sprite = game->lights[light].kind == REDDO2D_LIGHT_SPRITE;
         scene->light_sprite[light] = sprite ? scene_sprite_found(scene, game->lights[light].sprite) : REDDO2D_NONE;
-        if (sprite && (scene->light_sprite[light] == REDDO2D_NONE))
+        const int cookied = game->lights[light].cookie[0] != '\0';
+        scene->light_cookie[light] = cookied ? scene_sprite_found(scene, game->lights[light].cookie) : REDDO2D_NONE;
+        if ((sprite && (scene->light_sprite[light] == REDDO2D_NONE)) ||
+            (cookied && (scene->light_cookie[light] == REDDO2D_NONE)))
         {
             *args->line_out = game->lights[light].line;
             return REDDO2D_NAME_UNKNOWN;

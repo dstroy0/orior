@@ -21,12 +21,14 @@
 #include "../arith/arith.h"
 
 // The step of a byte of a color, and of a byte of a normal. The least length of a way, which keeps a divide off 0.
-// Half a turn, and the angle of the edge of a shadow at a softness of 1
+// Half a turn, and the angle of the edge of a shadow at a softness of 1. The greatest float below 1, the last share of
+// a cookie that stays inside its rectangle
 #define LAMP_BYTE (1.0f / 255.0f)
 #define LAMP_UNIT (1.0f / 127.0f)
 #define LAMP_NEAR 1.0e-6f
 #define LAMP_HALF_TURN 3.14159265f
 #define LAMP_SOFT_ANGLE (LAMP_HALF_TURN / 8.0f)
+#define LAMP_UNDER_ONE 0.99999994f
 
 // the bits of the layers of a surface
 #define LAMP_LAYER_BITS ((1u << COMPOSITOR_LAYERS) - 1u)
@@ -36,13 +38,20 @@
 //
 // For a spot, they are the unit of the way that it faces and the inner multiplier of Unity. Then come the outer and the
 // inner angle as shares of a full turn, and 1 where it lights all round. Last come the powers of the falloff and of the
-// edge of a shadow. Then come the sine of the half width of that edge, and how many edges reach the tile
+// edge of a shadow. Then come the sine of the half width of that edge, and how many edges reach the tile.
+//
+// Last come the share of each channel that a full shadow keeps, and the volume color times the intensity and the
+// alpha. The unit of the way that a cookie faces follows, up where the lamp faces nowhere
 typedef struct
 {
     const CompositorLamp *lamp;
     float red;
     float green;
     float blue;
+    float shadow_kept[3];
+    float volume[3];
+    float cookie_x;
+    float cookie_y;
     embed_i32 left;
     embed_i32 top;
     embed_i32 right;
@@ -161,7 +170,8 @@ static int lamp_same(const CompositorLamp *one, const CompositorLamp *other)
            (one->shadow_strength == other->shadow_strength) && (one->shadow_softness == other->shadow_softness) &&
            (one->shadow_falloff == other->shadow_falloff) && (one->volume == other->volume) &&
            (one->volume_shadow == other->volume_shadow) && (one->normals == other->normals) &&
-           (one->normal_distance == other->normal_distance);
+           (one->normal_distance == other->normal_distance) && (one->cookie == other->cookie) &&
+           (one->shadow_color == other->shadow_color) && (one->volume_color == other->volume_color);
 }
 
 // 1 where two edges are the same, field by field
@@ -182,17 +192,19 @@ static int lamp_edge_whole(const CompositorEdge *edge, embed_u32 at, embed_u32 c
 // 1 where the lamp `lamp` is whole: each field in its table, its points in the points given, its cookie in its image
 static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, embed_u32 point_count)
 {
+    const int cookied = (lamp->kind == COMPOSITOR_LAMP_SPOT) || (lamp->kind == COMPOSITOR_LAMP_FREEFORM);
     if ((lamp->kind >= COMPOSITOR_LAMP_KINDS) || (lamp->style >= COMPOSITOR_STYLES) ||
-        (lamp->overlap > COMPOSITOR_OVERLAP_ALPHA_BLEND) || (lamp->normals > COMPOSITOR_NORMALS_ACCURATE))
+        (lamp->overlap > COMPOSITOR_OVERLAP_ALPHA_BLEND) || (lamp->normals > COMPOSITOR_NORMALS_ACCURATE) ||
+        (lamp->cookie > 1u) || ((lamp->cookie == 1u) && !cookied))
     {
         return 0;
     }
-    if (lamp->kind == COMPOSITOR_LAMP_FREEFORM)
+    if ((lamp->kind == COMPOSITOR_LAMP_FREEFORM) && ((lamp->point_count < 3u) || (lamp->first_point > point_count) ||
+                                                     (lamp->point_count > (point_count - lamp->first_point))))
     {
-        return (lamp->point_count >= 3u) && (lamp->first_point <= point_count) &&
-               (lamp->point_count <= (point_count - lamp->first_point));
+        return 0;
     }
-    if (lamp->kind == COMPOSITOR_LAMP_SPRITE)
+    if ((lamp->kind == COMPOSITOR_LAMP_SPRITE) || (lamp->cookie == 1u))
     {
         if ((lamp->image >= COMPOSITOR_IMAGES) || (compositor->image[lamp->image].pixels == NULL) ||
             (lamp->width == 0u) || (lamp->height == 0u))
@@ -200,7 +212,8 @@ static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, 
             return 0;
         }
         const CompositorImage *const image = &compositor->image[lamp->image];
-        return (lamp->source_x <= image->width) && (lamp->width <= (image->width - lamp->source_x)) &&
+        const int boxed = (lamp->cookie == 0u) || ((lamp->wide > 0.0f) && (lamp->high > 0.0f));
+        return boxed && (lamp->source_x <= image->width) && (lamp->width <= (image->width - lamp->source_x)) &&
                (lamp->source_y <= image->height) && (lamp->height <= (image->height - lamp->source_y));
     }
     return 1;
@@ -763,10 +776,33 @@ static float lamp_reach_freeform(const CompositorPoint *point, embed_u32 count, 
     return arith_root_f32(least);
 }
 
+// The nearest texel of the cookie of `lamp` at the shares `across` and `down` of its rectangle, each in [0, 1). The
+// share of the result is the alpha of the texel, and its channels are the color of the texel
+static LampLight lamp_cookie_texel(const LampTile *tile, const CompositorLamp *lamp, float across, float down)
+{
+    LampLight light = {0.0f, 1.0f, 1.0f, 1.0f};
+    const CompositorImage *const image = &tile->compositor->image[lamp->image];
+    // the shares lie in [0, 1). Thus each texel lies inside the rectangle of the cookie
+    const embed_u32 column = (embed_u32)(across * (float)lamp->width);
+    const embed_u32 row = (embed_u32)(down * (float)lamp->height);
+    const embed_u32 texel = image->pixels[((embed_u64)(lamp->source_y + row) * image->width) + lamp->source_x + column];
+    const float alpha = (float)(texel >> 24u);
+    if (alpha <= 0.0f)
+    {
+        return light;
+    }
+    // a texel holds its color times its alpha. A divide by the alpha gives its color
+    light.share = alpha * LAMP_BYTE;
+    light.red = (float)((texel >> 16u) & 0xffu) / alpha;
+    light.green = (float)((texel >> 8u) & 0xffu) / alpha;
+    light.blue = (float)(texel & 0xffu) / alpha;
+    return light;
+}
+
 // The light of the lamp of `terms` at the place `x`, `y`, as the lights of Unity give it (Light2D.shader,
 // LightingUtility.hlsl). A spot takes the multiplier of its inner radius and its cone, then the falloff curve. A
 // freeform lamp is whole inside its polygon and fades over its band, then the falloff curve. A sprite lamp takes the
-// nearest texel of its cookie
+// nearest texel of its cookie. A spot or a freeform lamp with a cookie multiplies by the texel of its turned box
 static LampLight lamp_light(const LampTile *tile, const LampTerms *terms, float x, float y)
 {
     const CompositorLamp *const lamp = terms->lamp;
@@ -822,22 +858,22 @@ static LampLight lamp_light(const LampTile *tile, const LampTerms *terms, float 
         {
             return light;
         }
-        const CompositorImage *const image = &tile->compositor->image[lamp->image];
-        // the shares lie in [0, 1). Thus each texel lies inside the rectangle of the cookie
-        const embed_u32 column = (embed_u32)(across * (float)lamp->width);
-        const embed_u32 row = (embed_u32)(down * (float)lamp->height);
-        const embed_u32 texel =
-            image->pixels[((embed_u64)(lamp->source_y + row) * image->width) + lamp->source_x + column];
-        const float alpha = (float)(texel >> 24u);
-        if (alpha <= 0.0f)
-        {
-            return light;
-        }
-        // a texel holds its color times its alpha. A divide by the alpha gives its color
-        light.share = alpha * LAMP_BYTE;
-        light.red = (float)((texel >> 16u) & 0xffu) / alpha;
-        light.green = (float)((texel >> 8u) & 0xffu) / alpha;
-        light.blue = (float)(texel & 0xffu) / alpha;
+        return lamp_cookie_texel(tile, lamp, across, down);
+    }
+    if ((lamp->cookie == 1u) && (light.share > 0.0f))
+    {
+        // the box turns about its middle. Its up is the way that the lamp faces, and its right is a quarter turn on
+        const float from_x = x - (lamp->left + (0.5f * lamp->wide));
+        const float from_y = y - (lamp->top + (0.5f * lamp->high));
+        const float right = (from_x * -terms->cookie_y) + (from_y * terms->cookie_x);
+        const float ahead = (from_x * terms->cookie_x) + (from_y * terms->cookie_y);
+        const float across = arith_clamp_f32(0.5f + (right / lamp->wide), 0.0f, LAMP_UNDER_ONE);
+        const float down = arith_clamp_f32(0.5f - (ahead / lamp->high), 0.0f, LAMP_UNDER_ONE);
+        const LampLight cookie = lamp_cookie_texel(tile, lamp, across, down);
+        light.share *= cookie.share;
+        light.red = cookie.red;
+        light.green = cookie.green;
+        light.blue = cookie.blue;
     }
     return light;
 }
@@ -885,6 +921,16 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
         terms->outer_turn = lamp_saturate(lamp->outer_angle / 360.0f);
         terms->inner_turn = lamp_saturate(lamp->inner_angle / 360.0f);
     }
+    for (embed_u32 channel = 0u; channel < 3u; channel += 1u)
+    {
+        // the channels lie at the bits 16, 8 and 0
+        const embed_u32 shift = 16u - (8u * channel);
+        terms->shadow_kept[channel] = (float)((lamp->shadow_color >> shift) & 0xffu) * LAMP_BYTE;
+        terms->volume[channel] = (float)((lamp->volume_color >> shift) & 0xffu) * LAMP_BYTE * strength;
+    }
+    const float way = arith_root_f32((lamp->facing_x * lamp->facing_x) + (lamp->facing_y * lamp->facing_y));
+    terms->cookie_x = (way < LAMP_NEAR) ? 0.0f : (lamp->facing_x / way);
+    terms->cookie_y = (way < LAMP_NEAR) ? -1.0f : (lamp->facing_y / way);
     terms->edges = 0u;
     if (!shadows || (lamp->kind == COMPOSITOR_LAMP_GLOBAL))
     {
@@ -1041,14 +1087,20 @@ static void lamp_field_add(const LampTile *tile, const LampTerms *terms)
             {
                 scale *= lamp_facing(tile, lamp, place, x, y);
             }
+            // the share of each channel that the shadow keeps. A full shadow keeps the shadow color of the channel
+            float kept[3] = {1.0f, 1.0f, 1.0f};
             if (shadowed)
             {
-                scale *= 1.0f - (lamp_saturate(lamp->shadow_strength) * lamp_shadow(tile, terms, x, y, place));
+                const float blocked = lamp_saturate(lamp->shadow_strength) * lamp_shadow(tile, terms, x, y, place);
+                for (embed_u32 channel = 0u; channel < 3u; channel += 1u)
+                {
+                    kept[channel] = 1.0f - (blocked * (1.0f - terms->shadow_kept[channel]));
+                }
             }
             float *const at_field = field + ((embed_u64)place * 3u);
-            const float red = terms->red * light.red * scale;
-            const float green = terms->green * light.green * scale;
-            const float blue = terms->blue * light.blue * scale;
+            const float red = terms->red * light.red * scale * kept[0];
+            const float green = terms->green * light.green * scale * kept[1];
+            const float blue = terms->blue * light.blue * scale * kept[2];
             if (lamp->overlap == COMPOSITOR_OVERLAP_ADDITIVE)
             {
                 at_field[0] += red;
@@ -1181,7 +1233,8 @@ static void lamp_colors_draw(const LampTile *tile, embed_u32 used)
 }
 
 // The light of the lamp of `terms` in empty space added onto the target, as the volumetric light of Unity adds it. Its
-// shadow takes the volume shadow strength. Each channel saturates at 255, and the alpha rises to the greatest channel
+// color is the volume color of the lamp, and its shadow takes the volume shadow strength. Each channel saturates at
+// 255, and the alpha rises to the greatest channel
 static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
 {
     const CompositorLamp *const lamp = terms->lamp;
@@ -1206,8 +1259,8 @@ static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
                 scale *= 1.0f - (lamp_saturate(lamp->volume_shadow) *
                                  lamp_shadow(tile, terms, x, y, lamp_place(tile, column, row)));
             }
-            const float add[3] = {terms->red * light.red * scale, terms->green * light.green * scale,
-                                  terms->blue * light.blue * scale};
+            const float add[3] = {terms->volume[0] * light.red * scale, terms->volume[1] * light.green * scale,
+                                  terms->volume[2] * light.blue * scale};
             const embed_u32 pixel = line[column - tile->rect.x];
             embed_u32 alpha = pixel >> 24u;
             embed_u32 made = 0u;

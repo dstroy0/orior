@@ -444,11 +444,14 @@ its start.
 | `falloff` | the width of the band outside the shape of a freeform light, in pixels | 50 |
 | `falloff_strength` | the curve of the falloff, from 0 to 1: a greater strength ends the light sooner | 0.5 |
 | `sprite` | the sprite of a sprite light | none |
+| `cookie` | the sprite whose first frame multiplies the color and the alpha of a spot or freeform light, over the box of the light, turned with its direction | none |
 | `shadows` | a truth: the shadow casters block the light | `true` |
 | `shadow_strength` | the part of the light that a shadow blocks, from 0 to 1 | 0.75 |
 | `shadow_softness` | the blur of the edge of a shadow, from 0 to 1 | 0.3 |
 | `shadow_falloff` | the curve of the soft edge, from 0 to 1 | 0.5 |
+| `shadow_color` | 6 hex digits: the light in a shadow takes this color times its own, by the part that the shadow blocks | `000000` |
 | `volume` | the part of the light that shows in empty space, from 0 to 1 | 0 |
+| `volume_color` | 6 hex digits: the color of the light in empty space | the `color` of the light |
 | `volume_shadow` | the part of that light that a shadow blocks, from 0 to 1 | 0 |
 | `normals` | the normal maps that the light reads: `disabled`, `fast` or `accurate` | `disabled` |
 | `normal_distance` | the height of the light over the plane of the sprites, in pixels | 300 |
@@ -456,6 +459,9 @@ its start.
 The defaults are the values of a new light of Unity, at 100 pixels to a unit of Unity. An inner radius must not be
 past the outer radius, and an inner angle must not be past the outer angle. A sprite light must name a sprite. Another
 kind must not name one.
+
+Only a spot or a freeform light names a cookie. The box of a spot is its outer radius on each side. The box of a
+freeform light holds its points and its falloff band. Up in the cookie is the direction of the light.
 
 `light_point <light> <x> <y>` puts a point at the end of the shape of a freeform light, from the place of the light.
 A shape has 3 points at least, and it takes each point that the file gives it. A freeform light with no points is

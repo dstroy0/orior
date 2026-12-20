@@ -285,7 +285,7 @@ static const char s_lit_text[] = "game lit\n"
                                  "atlas a a.atlas\n"
                                  "map one maps/one.tmx\n"
                                  "light sun global intensity 0.5\n"
-                                 "light torch spot outer_radius 10 direction 0\n"
+                                 "light torch spot outer_radius 10 direction 0 cookie a.coin shadow_color 102030\n"
                                  "light halo sprite sprite a.coin order -1\n"
                                  "object hero sprite_index a.hero light torch light_x 2 light_y -1 shadow_caster "
                                  "collider_2d\n"
@@ -575,6 +575,12 @@ static void lights_checked(void)
     cli_check(near(lamp[0].left, 5.0f) && near(lamp[0].top, 5.0f) && near(lamp[0].wide, 4.0f) &&
                   (lamp[0].source_x == 8u) && (lamp[0].image == 0u),
               "a sprite light covers the first frame of its sprite at the place of the instance");
+    cli_check((lamp[2].cookie == 1u) && (lamp[2].image == 0u) && (lamp[2].source_x == 8u) && near(lamp[2].left, 4.0f) &&
+                  near(lamp[2].top, 1.0f) && near(lamp[2].wide, 20.0f) && near(lamp[2].high, 20.0f) &&
+                  (lamp[2].shadow_color == 0x00102030u) && (lamp[2].volume_color == 0x00ffffffu) &&
+                  (lamp[0].cookie == 0u),
+              "a spot with a cookie covers the box of its radius with the first frame of its cookie, and keeps its "
+              "shadow color and the volume color of its color");
     cli_check(
         (surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) && edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) &&
             edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),
@@ -627,6 +633,12 @@ static void lights_checked(void)
             (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
             (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
         "a sprite light whose sprite the atlas does not hold does not draw, at the line of the light");
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check((game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nlight cone spot cookie a.none\n") ==
+               REDDO2D_READ) &&
+                  (atlas_of(s_atlas_text) == REDDO2D_READ) && (map_of(s_map_text) == REDDO2D_READ) &&
+                  (scene_of(&line) == REDDO2D_NAME_UNKNOWN) && (line == 5u),
+              "a light whose cookie the atlas does not hold does not draw, at the line of the light");
 }
 
 // A game whose hero and ball cast the outlines of their sprites, under the spot of the hero

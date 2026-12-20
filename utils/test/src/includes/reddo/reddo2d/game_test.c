@@ -74,7 +74,7 @@ static unsigned int read_of(const char *text, unsigned int *line)
 // whether the terminated texts are the same
 static int same(const char *one, const char *other)
 {
-    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = 4096u);
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .cap = 4096u, .other = other);
 }
 
 // the object that `name` names
@@ -312,8 +312,8 @@ static const char s_lit[] =
     "light_point glow 0 10\n"
     "light sun global color ffe0c0 intensity 0.5\n"
     "light torch spot outer_radius 80 inner_radius 20 inner_angle 40 outer_angle 60 direction 270 "
-    "layers instances,front shadow_softness 0.5\n"
-    "light glow freeform falloff 10 overlap alpha_blend normals accurate\n"
+    "layers instances,front shadow_softness 0.5 cookie hero.cone shadow_color 203040\n"
+    "light glow freeform falloff 10 overlap alpha_blend normals accurate cookie hero.cone volume_color 00ff00\n"
     "light_point glow -10 -10\n"
     "light_point glow 10 -10\n"
     "light room freeform\n"
@@ -381,12 +381,20 @@ static void lights_checked(void)
                   (torch->value[REDDO2D_LIGHT_DIRECTION] == REDDO2D_FIXED(270)) &&
                   (torch->value[REDDO2D_LIGHT_SHADOW_SOFTNESS] == (REDDO2D_FIXED(1) / 2)),
               "a spot light keeps its radii, its angles, its turn and its layers");
+    cli_check(same(torch->cookie, "hero.cone") && (torch->value[REDDO2D_LIGHT_SHADOW_COLOR] == 0x00203040) &&
+                  (torch->value[REDDO2D_LIGHT_VOLUME_COLOR] == 0x00ffffff) &&
+                  (sun->value[REDDO2D_LIGHT_SHADOW_COLOR] == 0) &&
+                  (sun->value[REDDO2D_LIGHT_VOLUME_COLOR] == 0x00ffe0c0) && (sun->cookie[0] == '\0'),
+              "a light keeps its cookie and its shadow color, and its volume color is its color where its line names "
+              "none");
     const Reddo2dLight *const glow = light_of("glow");
     cli_check((glow->points == 3u) && light_point_is(glow, 0u, 0, REDDO2D_FIXED(10)) &&
                   light_point_is(glow, 2u, REDDO2D_FIXED(10), -REDDO2D_FIXED(10)) &&
                   (glow->value[REDDO2D_LIGHT_OVERLAP] == REDDO2D_FIXED(1)) &&
                   (glow->value[REDDO2D_LIGHT_NORMALS] == REDDO2D_FIXED(2)),
               "a freeform light takes its points in the order of the file, before its line or after it");
+    cli_check(same(glow->cookie, "hero.cone") && (glow->value[REDDO2D_LIGHT_VOLUME_COLOR] == 0x0000ff00),
+              "a freeform light keeps its cookie and the volume color of its line");
     const Reddo2dLight *const room = light_of("room");
     cli_check((room->points == 4u) && (s_game.light_points[room->point_first].x == -REDDO2D_FIXED(50)) &&
                   (s_game.light_points[room->point_first + 2u].y == REDDO2D_FIXED(50)),
@@ -557,6 +565,14 @@ static void light_refusals_checked(void)
               "a sprite light with no sprite is a refusal");
     cli_check(refused("game g\natlas b b.atlas\nlight a spot sprite b.c\n", REDDO2D_UNKNOWN, 3u),
               "a sprite on a light of another kind is a refusal");
+    cli_check(refused("game g\natlas b b.atlas\nlight a global cookie b.c\n", REDDO2D_UNKNOWN, 3u),
+              "a cookie on a light that is not a spot or a freeform light is a refusal");
+    cli_check(refused("game g\nlight a spot cookie b.c\n", REDDO2D_NAME_UNKNOWN, 2u),
+              "a cookie that names a sprite of no atlas is a refusal");
+    cli_check(refused("game g\nlight a spot shadow_color 1234567\n", REDDO2D_NUMBER, 2u),
+              "a shadow color past 6 hex digits is a refusal");
+    cli_check(refused("game g\nlight a spot volume_color 12345g\n", REDDO2D_NUMBER, 2u),
+              "a volume color with a letter past the hex digits is a refusal");
     cli_check(refused("game g\nlight a sprite sprite b.c\n", REDDO2D_NAME_UNKNOWN, 2u),
               "a sprite light of no atlas is a refusal");
     cli_check(refused("game g\nblend_style 4 additive\n", REDDO2D_RANGE, 2u), "a style past the styles is a refusal");

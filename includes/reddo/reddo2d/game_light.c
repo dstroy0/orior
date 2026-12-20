@@ -33,7 +33,8 @@ static const StatementWords s_channel_words = {s_channels, (unsigned int)(sizeof
 // factors to its blend modes
 static const embed_i32 s_mode_factors[3][2] = {{REDDO2D_FIXED(1), 0}, {0, REDDO2D_FIXED(1)}, {0, -REDDO2D_FIXED(1)}};
 
-// The keys of a light. The layers and the sprite are texts, and each other key is a value of REDDO2D_LIGHT_*
+// The keys of a light. The layers, the sprite and the cookie are texts, and each other key is a value of
+// REDDO2D_LIGHT_*
 static const StatementKey s_light_keys[] = {
     {"color", REDDO2D_LIGHT_COLOR, STATEMENT_DARK, 0u},
     {"alpha", REDDO2D_LIGHT_ALPHA, STATEMENT_NUMBER, 0u},
@@ -50,12 +51,15 @@ static const StatementKey s_light_keys[] = {
     {"falloff", REDDO2D_LIGHT_FALLOFF, STATEMENT_NUMBER, 0u},
     {"falloff_strength", REDDO2D_LIGHT_FALLOFF_STRENGTH, STATEMENT_NUMBER, 0u},
     {"sprite", 1u, STATEMENT_TEXT, 0u},
+    {"cookie", 2u, STATEMENT_TEXT, 0u},
     {"shadows", REDDO2D_LIGHT_SHADOWS, STATEMENT_TRUTH, 0u},
     {"shadow_strength", REDDO2D_LIGHT_SHADOW_STRENGTH, STATEMENT_NUMBER, 0u},
     {"shadow_softness", REDDO2D_LIGHT_SHADOW_SOFTNESS, STATEMENT_NUMBER, 0u},
     {"shadow_falloff", REDDO2D_LIGHT_SHADOW_FALLOFF, STATEMENT_NUMBER, 0u},
+    {"shadow_color", REDDO2D_LIGHT_SHADOW_COLOR, STATEMENT_DARK, 0u},
     {"volume", REDDO2D_LIGHT_VOLUME, STATEMENT_NUMBER, 0u},
     {"volume_shadow", REDDO2D_LIGHT_VOLUME_SHADOW, STATEMENT_NUMBER, 0u},
+    {"volume_color", REDDO2D_LIGHT_VOLUME_COLOR, STATEMENT_DARK, 0u},
     {"normals", REDDO2D_LIGHT_NORMALS, STATEMENT_WORD, 1u},
     {"normal_distance", REDDO2D_LIGHT_NORMAL_DISTANCE, STATEMENT_NUMBER, 0u},
 };
@@ -65,10 +69,11 @@ static const StatementKey s_light_keys[] = {
 // - an outer radius of 100 and an inner radius of 0, all round, with its middle up, a band of 50, and a falloff
 //   strength of half.
 // - shadows on, at a strength of 0.75, a softness of 0.3, and a falloff of half.
-// - no light in empty space, no normal map, and a light 300 pixels over the plane
-static const double s_light_defaults[REDDO2D_LIGHT_VALUES] = {1.0,   1.0,   0.0,  0.0,  0.0, 0.0,   100.0,
-                                                              360.0, 360.0, 90.0, 50.0, 0.5, 1.0,   0.75,
-                                                              0.3,   0.5,   0.0,  0.0,  0.0, 300.0, 16777215.0};
+// - no light in empty space, no normal map, and a light 300 pixels over the plane.
+// - black in the shadow. The light in empty space takes the color of the light where its line names no volume color
+static const double s_light_defaults[REDDO2D_LIGHT_VALUES] = {
+    1.0, 1.0,  0.0, 0.0, 0.0, 0.0, 100.0, 360.0, 360.0,      90.0, 50.0,      0.5,
+    1.0, 0.75, 0.3, 0.5, 0.0, 0.0, 0.0,   300.0, 16777215.0, 0.0,  16777215.0};
 
 // The shape of a freeform light with no points. It is a square 100 pixels on a side about the place of the light, as
 // the shape of a new freeform light of Unity is
@@ -107,9 +112,11 @@ static int light_whole(double number)
 // The values of a light, as the read of its keys put them in `number`, put in 16.16. An alpha, a falloff strength, the
 // strength, the softness and the falloff of a shadow, and the shares of a volume are from 0 to 1. An intensity, a band
 // and a height are not below 0. The inner radius is from 0 to the outer, and the inner angle from 0 to the outer, at
-// most 360. A blend style is a whole number below REDDO2D_STYLES, and an order is whole. The answer is REDDO2D_READ,
-// or REDDO2D_RANGE
-static unsigned int light_values(Reddo2dLight *light, const double *number)
+// most 360. A blend style is a whole number below REDDO2D_STYLES, and an order is whole.
+//
+// The bits `given` name the keys that the line gives. A volume color that the line does not give is the color. The
+// answer is REDDO2D_READ, or REDDO2D_RANGE
+static unsigned int light_values(Reddo2dLight *light, const double *number, unsigned int given)
 {
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_LIGHT_COLOR); at += 1u)
@@ -118,6 +125,10 @@ static unsigned int light_values(Reddo2dLight *light, const double *number)
     }
     // a color of 6 hex digits is below 2 to the power 24, and it keeps its bits
     light->value[REDDO2D_LIGHT_COLOR] = (embed_i32)number[REDDO2D_LIGHT_COLOR];
+    light->value[REDDO2D_LIGHT_SHADOW_COLOR] = (embed_i32)number[REDDO2D_LIGHT_SHADOW_COLOR];
+    const int volume_given = (given & (1u << REDDO2D_LIGHT_VOLUME_COLOR)) != 0u;
+    light->value[REDDO2D_LIGHT_VOLUME_COLOR] =
+        (embed_i32)number[volume_given ? REDDO2D_LIGHT_VOLUME_COLOR : REDDO2D_LIGHT_COLOR];
     const unsigned int shares[7] = {REDDO2D_LIGHT_ALPHA,           REDDO2D_LIGHT_FALLOFF_STRENGTH,
                                     REDDO2D_LIGHT_SHADOW_STRENGTH, REDDO2D_LIGHT_SHADOW_SOFTNESS,
                                     REDDO2D_LIGHT_SHADOW_FALLOFF,  REDDO2D_LIGHT_VOLUME,
@@ -158,7 +169,7 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
     double number[REDDO2D_LIGHT_VALUES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_light_defaults, .bytes = sizeof(number));
     unsigned int given = 0u;
-    unsigned int text[4] = {0u, 0u, 0u, 0u};
+    unsigned int text[6] = {0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_light_keys), number, &given);
     record.text = text;
     answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, s_light_tables, words + 3u, count - 3u, &record)
@@ -170,7 +181,10 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
     answer = ((answer == REDDO2D_READ) && (text[3] != 0u))
                  ? statement_name_set(light->sprite, (StatementWord){read->text + text[2], text[3]})
                  : answer;
-    answer = (answer == REDDO2D_READ) ? light_values(light, number) : answer;
+    answer = ((answer == REDDO2D_READ) && (text[5] != 0u))
+                 ? statement_name_set(light->cookie, (StatementWord){read->text + text[4], text[5]})
+                 : answer;
+    answer = (answer == REDDO2D_READ) ? light_values(light, number, given) : answer;
     light->line = read->line;
     game->count.lights += (answer == REDDO2D_READ) ? 1u : 0u;
     return answer;
@@ -271,9 +285,10 @@ static int light_point_order(const void *left, const void *right)
     return before ? -1 : (after ? 1 : 0);
 }
 
-// The shape and the sprite of the light `index` checked. A freeform light with no points takes the square of Unity,
-// after the points of the lines, and one with 1 or 2 points is a refusal. A sprite light names a sprite of an atlas,
-// and no other light names one. The answer is REDDO2D_READ, or a refusal
+// The shape, the sprite and the cookie of the light `index` checked. A freeform light with no points takes the square
+// of Unity, after the points of the lines, and one with 1 or 2 points is a refusal. A sprite light names a sprite of an
+// atlas, and no other light names one. A cookie names a sprite of an atlas, and only a spot or a freeform light has
+// one. The answer is REDDO2D_READ, or a refusal
 static unsigned int light_checked(Reddo2dGame *game, unsigned int index)
 {
     Reddo2dLight *const light = &game->lights[index];
@@ -298,7 +313,13 @@ static unsigned int light_checked(Reddo2dGame *game, unsigned int index)
     {
         return sprited ? REDDO2D_UNKNOWN : REDDO2D_NAME_UNKNOWN;
     }
-    return game_sprite_found(game, light->sprite);
+    const unsigned int answer = game_sprite_found(game, light->sprite);
+    if ((answer != REDDO2D_READ) || (light->cookie[0] == '\0'))
+    {
+        return answer;
+    }
+    const int cookied = (light->kind == REDDO2D_LIGHT_SPOT) || (light->kind == REDDO2D_LIGHT_FREEFORM);
+    return cookied ? game_sprite_found(game, light->cookie) : REDDO2D_UNKNOWN;
 }
 
 unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned int length, const CellOwner *owner,

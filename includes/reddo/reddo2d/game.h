@@ -127,7 +127,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // - a truth for its shadows, their strength, their softness, and the falloff of their edge.
 // - the strength of its light in empty space, and the share of that light that the casters block.
 // - the normal mode, a code of REDDO2D_NORMALS_*, and the height of the light over the plane in pixels.
-// Last is its color, the bits 0x00rrggbb outside the 16.16 of the other values
+// Last are its color, the color of the light in its shadow, and the color of its light in empty space. Each is the bits
+// 0x00rrggbb outside the 16.16 of the other values
 #define REDDO2D_LIGHT_ALPHA 0u
 #define REDDO2D_LIGHT_INTENSITY 1u
 #define REDDO2D_LIGHT_BLEND_STYLE 2u
@@ -149,7 +150,9 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_LIGHT_NORMALS 18u
 #define REDDO2D_LIGHT_NORMAL_DISTANCE 19u
 #define REDDO2D_LIGHT_COLOR 20u
-#define REDDO2D_LIGHT_VALUES 21u
+#define REDDO2D_LIGHT_SHADOW_COLOR 21u
+#define REDDO2D_LIGHT_VOLUME_COLOR 22u
+#define REDDO2D_LIGHT_VALUES 23u
 
 // how a light joins the lights before it: it adds its light, or it blends over them by its share
 #define REDDO2D_OVERLAP_ADDITIVE 0u
@@ -319,14 +322,16 @@ typedef struct
     unsigned int at;
 } Reddo2dPlacement;
 
-// A light: its name, its kind, the bits of the layers that it lights, and the sprite of a sprite light. Then its
-// values, and the points of a freeform light. They are the `points` light points from `point_first`. Last, its line
+// A light: its name, its kind, the bits of the layers that it lights, and the sprite of a sprite light. The cookie of a
+// spot or a freeform light names a sprite too, or it is empty. Then its values, and the points of a freeform light.
+// They are the `points` light points from `point_first`. Last, its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int kind;
     unsigned int layers;
     char sprite[REDDO2D_CHAIN_BYTES];
+    char cookie[REDDO2D_CHAIN_BYTES];
     embed_i32 value[REDDO2D_LIGHT_VALUES];
     unsigned int point_first;
     unsigned int points;

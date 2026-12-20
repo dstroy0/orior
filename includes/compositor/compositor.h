@@ -182,10 +182,19 @@ typedef struct
 // is `falloff` pixels wide. A sprite lamp reads the rectangle of `image` from `source_x`, `source_y`, `width` by
 // `height` texels. That rectangle covers the box from `left`, `top`, `wide` by `high` pixels.
 //
+// A spot or a freeform lamp with `cookie` 1 reads that rectangle too, as the Light2D material of Unity samples a
+// texture by UV0. Its box then turns about its middle with the way that the lamp faces, and the lamp faces up in the
+// box as it lies. A place outside the box takes the nearest texel. The cookie multiplies the color and the share of
+// the lamp.
+//
 // `shadow_strength` is the share of the light that the casters block, 0 for no shadow. `shadow_softness` widens the
 // edge of a shadow, from 0 to 1, and `shadow_falloff` shapes that edge. `volume` is the strength of the light in empty
-// space, and `volume_shadow` is the share of it that the casters block. Last come the normal mode and the height of the
-// light over the plane for the normal maps
+// space, and `volume_shadow` is the share of it that the casters block. Then come the normal mode and the height of the
+// light over the plane for the normal maps.
+//
+// `shadow_color` is 0x00RRGGBB. In a shadow, each channel of the light mixes toward its product with the shadow color,
+// by the share that the shadow blocks. Black gives the plain shadow. `volume_color` is 0x00RRGGBB, the
+// color of the light in empty space. The intensity and the alpha of the color scale it
 typedef struct
 {
     embed_u32 kind;
@@ -222,8 +231,11 @@ typedef struct
     float volume_shadow;
     embed_u32 normals;
     float normal_distance;
+    embed_u32 cookie;
+    embed_u32 shadow_color;
+    embed_u32 volume_color;
 } CompositorLamp;
-_Static_assert(sizeof(CompositorLamp) == 136u, "a lamp is 136 bytes of 4-byte fields, with no padding");
+_Static_assert(sizeof(CompositorLamp) == 148u, "a lamp is 148 bytes of 4-byte fields, with no padding");
 
 // A point of a freeform lamp, in the pixels of the surface
 typedef struct

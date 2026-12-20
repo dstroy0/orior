@@ -103,8 +103,8 @@ typedef struct
 // for each layer of each map. It holds the tiles past its grid that the largest tile of a map covers.
 //
 // It holds the count of the images of files. The normal map of the image `n` of those is the image `n + bases`, and its
-// mask is the image `n + 2 * bases`. It holds the sprite of each sprite light, and the bit of the flag `shadow` in each
-// map, 0 where no tile has it.
+// mask is the image `n + 2 * bases`. It holds the sprite of each sprite light and the cookie of each light,
+// REDDO2D_NONE for none. Then it holds the bit of the flag `shadow` in each map, 0 where no tile has it.
 //
 // For each object whose shadow caster is `sprite_renderer`, it holds the sprite of its mask, else REDDO2D_NONE. It also
 // holds the place of its alpha cutoff among the cutoffs. The cutoffs are the least alpha of a pixel of an outline, one
@@ -155,6 +155,7 @@ typedef struct
     unsigned int reach[REDDO2D_MAPS];
     unsigned int bases;
     unsigned int light_sprite[REDDO2D_LIGHTS];
+    unsigned int light_cookie[REDDO2D_LIGHTS];
     embed_u32 shadow_bit[REDDO2D_MAPS];
     unsigned int caster_sprite[REDDO2D_OBJECTS];
     unsigned int caster_cutoff[REDDO2D_OBJECTS];

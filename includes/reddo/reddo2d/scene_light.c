@@ -120,23 +120,30 @@ static void light_points_put(LightGather *gather, const Reddo2dLight *light, con
     box[3] += falloff;
 }
 
+// the image and the rectangle of the drawn first frame of the sprite `sprite` of the scene on `lamp`
+static const Reddo2dSceneFrame *light_frame_put(const Reddo2dScene *scene, unsigned int sprite, CompositorLamp *lamp)
+{
+    const Reddo2dSceneFrame *const frame = &scene->drawn_frames[scene->first[sprite]];
+    lamp->image = frame->image;
+    lamp->source_x = frame->source_x;
+    lamp->source_y = frame->source_y;
+    lamp->width = frame->width;
+    lamp->height = frame->height;
+    return frame;
+}
+
 // The cookie of the sprite light `index` on `lamp`: the first frame of its sprite. It covers the box of the frame from
 // the place of the lamp, and the box goes into `box`
 static void light_cookie_put(const LightGather *gather, unsigned int index, CompositorLamp *lamp, const float place[4],
                              float box[4])
 {
     const Reddo2dScene *const scene = gather->view->scene;
-    const Reddo2dSceneFrame *const frame = &scene->drawn_frames[scene->first[scene->light_sprite[index]]];
+    const Reddo2dSceneFrame *const frame = light_frame_put(scene, scene->light_sprite[index], lamp);
     // the size of a frame lies inside its page, far inside an embed_i32
     const embed_i32 width = (embed_i32)frame->width;
     const embed_i32 height = (embed_i32)frame->height;
     const embed_i32 left = (place[2] < 0.0f) ? -(frame->left + width) : frame->left;
     const embed_i32 top = (place[3] < 0.0f) ? -(frame->top + height) : frame->top;
-    lamp->image = frame->image;
-    lamp->source_x = frame->source_x;
-    lamp->source_y = frame->source_y;
-    lamp->width = frame->width;
-    lamp->height = frame->height;
     lamp->left = place[0] + (float)left;
     lamp->top = place[1] + (float)top;
     lamp->wide = (float)width;
@@ -189,7 +196,9 @@ static void light_put(LightGather *gather, unsigned int index, const float place
                            .volume = light_float(value[REDDO2D_LIGHT_VOLUME]),
                            .volume_shadow = shadows ? light_float(value[REDDO2D_LIGHT_VOLUME_SHADOW]) : 0.0f,
                            .normals = light_code(value[REDDO2D_LIGHT_NORMALS]),
-                           .normal_distance = light_float(value[REDDO2D_LIGHT_NORMAL_DISTANCE]) * scale};
+                           .normal_distance = light_float(value[REDDO2D_LIGHT_NORMAL_DISTANCE]) * scale,
+                           .shadow_color = (embed_u32)value[REDDO2D_LIGHT_SHADOW_COLOR] & 0x00ffffffu,
+                           .volume_color = (embed_u32)value[REDDO2D_LIGHT_VOLUME_COLOR] & 0x00ffffffu};
     CompositorLamp *const lamp = &made;
     float box[4] = {place[0] - lamp->outer_radius, place[1] - lamp->outer_radius, place[0] + lamp->outer_radius,
                     place[1] + lamp->outer_radius};
@@ -200,6 +209,17 @@ static void light_put(LightGather *gather, unsigned int index, const float place
     if (light->kind == REDDO2D_LIGHT_SPRITE)
     {
         light_cookie_put(gather, index, lamp, place, box);
+    }
+    // The cookie of a spot or a freeform light covers the box that the light lights. The read keeps a cookie off the
+    // other kinds. A light that lights no box has no cookie
+    if ((scene->light_cookie[index] != REDDO2D_NONE) && (box[2] > box[0]) && (box[3] > box[1]))
+    {
+        (void)light_frame_put(scene, scene->light_cookie[index], lamp);
+        lamp->cookie = 1u;
+        lamp->left = box[0];
+        lamp->top = box[1];
+        lamp->wide = box[2] - box[0];
+        lamp->high = box[3] - box[1];
     }
     if ((light->kind != REDDO2D_LIGHT_GLOBAL) && ((lamp->shadow_strength > 0.0f) || (lamp->volume_shadow > 0.0f)))
     {
