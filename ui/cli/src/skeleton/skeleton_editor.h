@@ -282,12 +282,15 @@ typedef struct
 } CliSkeletonGraphKey;
 
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
-// with no records has the line 0. Last comes the name that the row shows
+// with no records has the line 0. The state of the key button of the deform of a path follows, one of
+// CLI_SKELETON_EDITOR_KEY_*. It is CLI_SKELETON_EDITOR_KEY_OFF outside animate mode and for a row that is no path.
+// Last comes the name that the row shows
 typedef struct
 {
     unsigned int kind;
     unsigned int depth;
     unsigned int line;
+    unsigned int key_state;
     char name[REDDO2D_CHAIN_BYTES];
 } CliSkeletonTreeRow;
 
@@ -691,6 +694,10 @@ int cli_skeleton_key_changes(const CliSkeletonEditorCfg *args);
 // show are those of the curves of the Graph, or of the rows of the Dopesheet. The keys are one step of undo. 1 where
 // the text changed
 int cli_skeleton_key_shown(const CliSkeletonEditorCfg *args);
+// The key button of the path of the row `at` of the tree used, as Spine keys a deform. The change of the path that no
+// key holds takes the key, else the vertices of the path at the frame on show. The path must be the attachment that
+// its `slot` shows there. 1 where the text changed
+int cli_skeleton_key_deformed(const CliSkeletonEditorCfg *args);
 
 // the calls of the keys of the skeleton editor
 typedef struct
@@ -699,13 +706,15 @@ typedef struct
     int (*set)(const CliSkeletonEditorCfg *args);
     int (*changes)(const CliSkeletonEditorCfg *args);
     int (*shown)(const CliSkeletonEditorCfg *args);
+    int (*deformed)(const CliSkeletonEditorCfg *args);
 } CliSkeletonKeyNs;
-EMBED_TABLE_LAYOUT(CliSkeletonKeyNs, automatic, set, changes, shown);
+EMBED_TABLE_LAYOUT(CliSkeletonKeyNs, automatic, set, changes, shown, deformed);
 EMBED_TABLE_STORAGE CliSkeletonKeyNs cli_skeleton_key EMBED_UNUSED = {
     .automatic = cli_skeleton_key_automatic,
     .set = cli_skeleton_key_set,
     .changes = cli_skeleton_key_changes,
     .shown = cli_skeleton_key_shown,
+    .deformed = cli_skeleton_key_deformed,
 };
 
 // The view `at` put on show at the foot, CLI_SKELETON_EDITOR_DOPESHEET or CLI_SKELETON_EDITOR_GRAPH. The Graph reads

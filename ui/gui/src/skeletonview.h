@@ -158,6 +158,9 @@
 #define GUI_SKELETONVIEW_PREVIEW_LIST (GUI_SKELETONVIEW_PREVIEW_SWITCHES + 3u)
 #define GUI_SKELETONVIEW_PREVIEW_ROWS 8u
 #define GUI_SKELETONVIEW_PREVIEW_PARTS (GUI_SKELETONVIEW_PREVIEW_LIST + GUI_SKELETONVIEW_PREVIEW_ROWS)
+// from GUI_SKELETONVIEW_DEFORM_KEYS on, the key button of the deform of the path in the row of the tree whose index is
+// the number less GUI_SKELETONVIEW_DEFORM_KEYS
+#define GUI_SKELETONVIEW_DEFORM_KEYS 0xd00000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
 // Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of

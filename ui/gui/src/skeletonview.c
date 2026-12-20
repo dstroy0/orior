@@ -151,7 +151,15 @@ static int skeletonview_hit(const WorkCfg *args)
     {
         // the place is inside the tree, and the row under it is not negative
         const unsigned int row = laid.first + (unsigned int)((args->y - laid.tree.y) / ((laid.row > 0) ? laid.row : 1));
-        *args->index_out = GUI_SKELETONVIEW_ROWS + ((row < shown.rows) ? row : shown.rows);
+        // the row is on show, and its place is far inside an int
+        const Rect rect = {laid.tree.x, laid.tree.y + (((int)row - (int)laid.first) * laid.row), laid.tree.width,
+                           laid.row};
+        const int keyed = (row < shown.rows) && (shown.tree[row].key_state != CLI_SKELETON_EDITOR_KEY_OFF) &&
+                          EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                                     .rect = EMBED_CALL(skeletonview_row_key, SkeletonviewCtx, .rect = rect),
+                                     .x = args->x, .y = args->y);
+        const unsigned int found = GUI_SKELETONVIEW_ROWS + ((row < shown.rows) ? row : shown.rows);
+        *args->index_out = keyed ? (GUI_SKELETONVIEW_DEFORM_KEYS + row) : found;
         return 1;
     }
     // the parts that a press finds, with the number of the first of each
@@ -317,6 +325,14 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (sheet != WORK_PASSED)
     {
         return sheet;
+    }
+    if ((args->index >= GUI_SKELETONVIEW_DEFORM_KEYS) &&
+        (args->index < (GUI_SKELETONVIEW_DEFORM_KEYS + CLI_SKELETON_EDITOR_TREE_ROWS)))
+    {
+        return EMBED_CALL(cli_skeleton_key.deformed, CliSkeletonEditorCfg, .key = shown.key,
+                          .at = args->index - GUI_SKELETONVIEW_DEFORM_KEYS)
+                   ? WORK_EDITED
+                   : WORK_TAKEN;
     }
     if ((args->index >= GUI_SKELETONVIEW_ROWS) && (args->index < GUI_SKELETONVIEW_SHEET))
     {

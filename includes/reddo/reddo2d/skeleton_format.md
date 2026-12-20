@@ -425,6 +425,11 @@ Auto Key, each move of the drag keys it, and one undo takes back the drag. A cha
 loses a deform that no key holds. A key of `deform` gives the offsets from the setup pose, from the first offset that
 is not 0 to the last.
 
+In animate mode, the row of each path in the tree has a key button at its right, as Spine keys a deform. The button is
+green where the path has no deform key at the frame on show, and red where it has one. It is orange where a drag
+changed the path and no key holds the change. A press on the button keys the change, or else the vertices of the path
+as the frame shows them. The path must be the attachment that its `slot` shows at that frame.
+
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups
 Skins, Constraints, Events and Animations follow, each with its records under it.

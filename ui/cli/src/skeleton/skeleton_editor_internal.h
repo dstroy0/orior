@@ -89,6 +89,8 @@ typedef struct
     unsigned int axes;
     CliSkeletonTreeRow tree[CLI_SKELETON_EDITOR_TREE_ROWS];
     unsigned int rows;
+    // the attachment of each row of the tree that is a path, else REDDO2D_NONE
+    unsigned int tree_shapes[CLI_SKELETON_EDITOR_TREE_ROWS];
     unsigned int mode;
     CliSheetSpan span;
     unsigned int at;
@@ -222,6 +224,12 @@ void skeleton_editor_preview_shown(CliSkeletonPreviewShown *shown);
 // the mark of a key of the bone `bone_` at the frame `frame_` of the tool `tool_`
 #define SKELETON_EDITOR_MARK(bone_, frame_, tool_)                                                                     \
     (((unsigned long long)(bone_) << 40u) | ((unsigned long long)(frame_) << 2u) | (unsigned long long)(tool_))
+// The mark of a deform key of the path `attachment_` at the frame `frame_`. The top bit keeps it apart from the mark of
+// each key of a bone
+#define SKELETON_EDITOR_DEFORM_MARK(attachment_, frame_)                                                               \
+    ((1ULL << 63u) | ((unsigned long long)(attachment_) << 40u) | ((unsigned long long)(frame_) << 2u))
+_Static_assert((REDDO2D_ATTACHMENTS < (1u << 23u)) && (REDDO2D_BONES < (1u << 23u)),
+               "skeleton_editor_internal.h: the marks of a path and of a bone fit below the top bit");
 
 extern SkeletonEditor g_skeleton_editor;
 
@@ -535,6 +543,13 @@ int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, uns
 // Auto Key of the deform that the editor holds, with the step of undo `drag`. 1 where the text changed
 // (skeleton_editor_pose.c)
 int skeleton_editor_deform_automatic(unsigned int drag);
+// the deform that the editor holds keyed at the frame on show, as one step of undo. 1 where the text changed
+// (skeleton_editor_pose.c)
+int skeleton_editor_deform_key(void);
+// 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_pose.c)
+int skeleton_editor_mark_held(unsigned long long mark);
+// the state of the key button of the deform of each row of the tree that is a path (skeleton_editor_deform.c)
+void skeleton_editor_deform_states(void);
 // The vertices `made` of a drag in animate mode kept as the deform of the selection, with no key
 // (skeleton_editor_deform.c)
 void skeleton_editor_deform_moved(const Reddo2dEditVertices *made);

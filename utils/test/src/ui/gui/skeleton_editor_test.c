@@ -2844,8 +2844,9 @@ static const char s_rope_bend[] = "skeleton rope\n"
                                   "root.rotate(deg 0)\n"
                                   "end\n";
 
-// The deform of Spine on the rope in animate mode. A drag of a knot shows the new path with no key, and K keys it at
-// the frame on show. With Auto Key, each move of a drag keys it, and one undo takes back the drag
+// The deform of Spine on the rope in animate mode. The row of the path in the tree has a key button, and a press on it
+// keys the path as the frame shows it. A drag of a knot shows the new path with no key, and the button turns orange.
+// K keys it at the frame on show. With Auto Key, each move of the drag keys it, and one undo takes back the drag
 static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
     file_written("skel/rope_bend.skeleton", s_rope_bend);
@@ -2855,6 +2856,24 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     baked("skel/rope_bend.skeleton", s_rope_bend, 1ULL);
     (void)editor_stepped(key, "skel/rope_bend.skeleton");
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE + 1u);
+    // the rows of the tree: root, the slot line, and then the path
+    const unsigned int button = GUI_SKELETONVIEW_DEFORM_KEYS + 2u;
+    cli_check((shown_read().tree[2].key_state == CLI_SKELETON_EDITOR_KEY_NONE) &&
+                  (shown_read().tree[1].key_state == CLI_SKELETON_EDITOR_KEY_OFF),
+              "in animate mode, the row of the path in the tree has a key button with no key");
+    int button_x = 0;
+    int button_y = 0;
+    cli_check(part_found(work, frame, glyphs, button, &button_x, &button_y),
+              "the key button stands at the right of the row of the path");
+    cli_check((pressed(work, frame, glyphs, button) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\nroot.line.deform(line)\ntime 1\n"),
+              "a press on the key button keys the path as the frame shows it");
+    (void)editor_stepped(key, "skel/rope_bend.skeleton");
+    cli_check(shown_read().tree[2].key_state == CLI_SKELETON_EDITOR_KEY_KEYED,
+              "the key button shows the key at the frame on show");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, ".deform(") && (shown_read().tree[2].key_state == CLI_SKELETON_EDITOR_KEY_NONE),
+              "an undo takes back the key of the button");
     (void)arm_pressed(work, frame, glyphs, 6.0f, 3.0f, 0u);
     const unsigned int moved = arm_moved(work, frame, glyphs, 6.0f, 5.0f);
     const CliSkeletonEditorShown held = shown_read();
@@ -2862,6 +2881,8 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                   near(held.shape_places[9] - held.shape_places[1], 2.0f) &&
                   near(held.shape_places[7] - held.shape_places[1], 2.0f) && !view_holds(key, ".deform("),
               "in animate mode, a drag of a knot of the path shows the deform with no key");
+    cli_check(held.tree[2].key_state == CLI_SKELETON_EDITOR_KEY_CHANGED,
+              "the key button of the path shows the change with no key");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     (void)k_typed(work, frame, glyphs);
     cli_check(view_holds(key, "root.rotate(deg 0)\nroot.line.deform(line offset 7)\nvertices 2 0 2 0 2\ntime 1\n"),

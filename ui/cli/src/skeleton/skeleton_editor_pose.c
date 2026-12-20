@@ -224,7 +224,7 @@ static unsigned int pose_lit_bone(void)
 }
 
 // 1 where the sorted marks of the keys hold `mark`, from a binary search, else 0
-static int pose_mark_held(unsigned long long mark)
+int skeleton_editor_mark_held(unsigned long long mark)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int low = 0u;
@@ -247,7 +247,7 @@ void skeleton_editor_key_states(unsigned int *states)
     const unsigned int tools = lit ? skeleton_editor_tools(editor->changed[bone]) : 0u;
     for (unsigned int tool = 0u; tool < REDDO2D_TOOLS; tool += 1u)
     {
-        const int keyed = lit && pose_mark_held(SKELETON_EDITOR_MARK(bone, editor->at, tool));
+        const int keyed = lit && skeleton_editor_mark_held(SKELETON_EDITOR_MARK(bone, editor->at, tool));
         const unsigned int held = keyed ? CLI_SKELETON_EDITOR_KEY_KEYED : CLI_SKELETON_EDITOR_KEY_NONE;
         const unsigned int state = (((tools >> tool) & 1u) != 0u) ? CLI_SKELETON_EDITOR_KEY_CHANGED : held;
         states[tool] = lit ? state : CLI_SKELETON_EDITOR_KEY_OFF;
@@ -357,6 +357,12 @@ int skeleton_editor_deform_automatic(unsigned int drag)
 {
     unsigned int tools[REDDO2D_BONES] = {0u};
     return (g_skeleton_editor.auto_key != 0) && pose_keyed(tools, NULL, 0u, 1, drag);
+}
+
+int skeleton_editor_deform_key(void)
+{
+    unsigned int tools[REDDO2D_BONES] = {0u};
+    return pose_keyed(tools, NULL, 0u, 1, VIEW_DRAG_NONE);
 }
 
 // A put of keys: the bits of the tools of each bone, then the sorted lines of keys that name the tools and their

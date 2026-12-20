@@ -183,6 +183,7 @@ int cli_skeleton_editor_step(const CliSkeletonEditorCfg *args)
 void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
 {
     skeleton_editor_sync_viewed();
+    skeleton_editor_deform_states();
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);

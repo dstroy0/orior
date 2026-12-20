@@ -392,6 +392,11 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
                    .x = rect.x + pad + ((int)row->depth * indent), .text = row->name,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = REDDO2D_CHAIN_BYTES}),
                    .color = (row->kind == REDDO2D_TREE_GROUP) ? palette->text_2 : palette->text);
+        if (row->key_state != CLI_SKELETON_EDITOR_KEY_OFF)
+        {
+            EMBED_CALL(skeletonview_key_draw, SkeletonviewCtx, .work = work,
+                       .rect = EMBED_CALL(skeletonview_row_key, SkeletonviewCtx, .rect = rect), .at = row->key_state);
+        }
         rect.y += laid->row;
     }
 }
