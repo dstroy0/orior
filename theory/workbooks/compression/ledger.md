@@ -4290,3 +4290,31 @@ pages, and the grid of a stack whose row of chunks fits stays as it was. The che
 checks with 0 failed. Its new cases cut a stack of two pages into one whole page a tile, and into squares of 8.
 
 Status: measured. The EM movie encodes within the pool.
+
+## The sieve over the tiles of an image (host)
+
+arto -N cuts an image over the budget into the grid that the compress cuts. The sieve then runs over each tile as a
+field of its own. Only one tile is in memory at a time. A tile of one value throughout has no crystal, and the sieve
+passes it. The report ends with the sums over the tiles.
+
+Host arto runs -N over the EM movie with `-a tyx` and no -M. The grid takes 4 tiles, as the encode cuts it.
+
+| tile | frames | first price | end | terms kept |
+|---|---|---|---|---|
+| 1 | 22 | 79,414,807 | 79,414,807 | 0 |
+| 2 | 22 | 79,457,679 | 79,457,679 | 0 |
+| 3 | 22 | 79,481,619 | 79,481,619 | 0 |
+| 4 | 10 | 36,058,343 | 36,058,343 | 0 |
+
+| run | first price | end | peak working set | seconds |
+|---|---|---|---|---|
+| the whole movie, -M 24 GiB | 275,384,423 | 275,384,423 | 18,084,454,592 | 6,345 |
+| the tiles, the pool | 274,412,448 | 274,412,448 | 4,747,862,016 | 5,677 |
+
+The restore gives 1,791,313,920 of 1,791,313,920 samples back. No tile keeps a term, as the whole movie keeps none.
+
+B05 at -M 50,327,272 cuts into 36 tiles, and 2 of them hold one value throughout. The sieve over the other 34 ends
+at 24,045,720 bytes against 24,051,028, with 3 terms kept. The restore gives 28,042,948 of 28,042,948 samples back.
+The run takes 343 s at a peak working set of 67,248,128 bytes.
+
+Status: measured. The sieve over the EM movie runs within the pool.
