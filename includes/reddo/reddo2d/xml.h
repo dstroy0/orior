@@ -23,13 +23,15 @@ typedef struct Reddo2dXmlCfg Reddo2dXmlCfg;
 typedef struct
 {
     unsigned int at;
+    unsigned int end_at;
     unsigned int length;
 } Reddo2dXmlPiece;
 
 // A node of the file, in the order of the file. It holds what it is, and its parent, REDDO2D_NONE for the top. It holds
-// the place past its last node inside it, its depth, and the byte of the file where it begins. An element holds its
-// name, and its first attribute and how many. A run of text holds its text, and whether it is CDATA, which keeps its
-// entities as they are
+// the place past its last node inside it, and its depth. It holds the byte of the file where it begins, and the byte
+// past its end.
+// An element holds its name, and its first attribute and how many. A run of text holds its text, and whether it is
+// CDATA, which keeps its entities as they are
 typedef struct
 {
     unsigned int kind;
@@ -37,6 +39,7 @@ typedef struct
     unsigned int end;
     unsigned int depth;
     unsigned int at;
+    unsigned int end_at;
     Reddo2dXmlPiece name;
     unsigned int first_attribute;
     unsigned int attributes;

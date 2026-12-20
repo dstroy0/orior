@@ -234,8 +234,10 @@ unsigned int map_tsj_read(MapRead *read, Reddo2dMapTileset *tileset)
 }
 
 // The layer that `left` counts down to in the array `layers` and the groups inside it. Each layer that passes takes one
-// from `left`. The answer is its node, or REDDO2D_NONE where the array ends first
-static unsigned int tmj_layer_found(const MapSource *source, unsigned int layers, unsigned int *left)
+// from `left`. The answer is its node, or REDDO2D_NONE where the array ends first. The array that holds the layer goes
+// into `parent_out`
+static unsigned int tmj_layer_found(const MapSource *source, unsigned int layers, unsigned int *left,
+                                    unsigned int *parent_out)
 {
     const unsigned int count =
         ((layers != 0u) && (source->tokens[layers].type == CFG_JSON_ARRAY)) ? source->tokens[layers].count : 0u;
@@ -244,7 +246,7 @@ static unsigned int tmj_layer_found(const MapSource *source, unsigned int layers
     {
         const StatementWord type = map_word(source, layer, "type");
         const unsigned int inner = statement_word_is(type, "group")
-                                       ? tmj_layer_found(source, tmj_member(source, layer, "layers"), left)
+                                       ? tmj_layer_found(source, tmj_member(source, layer, "layers"), left, parent_out)
                                        : REDDO2D_NONE;
         if (inner != REDDO2D_NONE)
         {
@@ -254,6 +256,7 @@ static unsigned int tmj_layer_found(const MapSource *source, unsigned int layers
                          statement_word_is(type, "imagelayer");
         if (kept && (*left == 0u))
         {
+            *parent_out = layers;
             return layer;
         }
         *left -= kept ? 1u : 0u;
@@ -262,8 +265,8 @@ static unsigned int tmj_layer_found(const MapSource *source, unsigned int layers
     return REDDO2D_NONE;
 }
 
-unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer)
+unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer, unsigned int *parent_out)
 {
     unsigned int left = layer;
-    return tmj_layer_found(source, tmj_member(source, 0u, "layers"), &left);
+    return tmj_layer_found(source, tmj_member(source, 0u, "layers"), &left, parent_out);
 }

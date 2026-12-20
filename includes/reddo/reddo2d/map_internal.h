@@ -105,9 +105,10 @@ unsigned int map_parsed(const char *text, unsigned int length, MapParse *parse, 
 // the parse given back
 void map_parse_ended(MapParse *parse, const CellOwner *owner);
 // The node of the layer `layer` of the parsed file, in the order that the read puts the layers in the map. A group is
-// not a layer, and the layers inside it count in their place. The answer is REDDO2D_NONE past the last layer
+// not a layer, and the layers inside it count in their place. The answer is REDDO2D_NONE past the last layer. The
+// TMJ walk also gives the token of the array that holds the layer into `parent_out`
 unsigned int map_tmx_layer_node(const Reddo2dXml *xml, unsigned int layer);
-unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer);
+unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer, unsigned int *parent_out);
 
 // The counts of the TMX `xml` into `counts`. The answer is REDDO2D_READ, or REDDO2D_MARKUP for a file with no map
 unsigned int map_tmx_counted(const Reddo2dXml *xml, MapCounts *counts);

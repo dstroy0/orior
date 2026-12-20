@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// map_keys.c: the place of each key of a layer in the text of its file, for an editor that writes the key. The parse
-// is the parse of the read, and the walk finds the layer in the order of the read. A key of TMX is an attribute of the
-// element of the layer. A key of TMJ is a member of the object of the layer
+// map_keys.c: the place of each key of a layer in the text of its file, and the place of each layer. An editor writes
+// the key or moves the layer at these places. The parse is the parse of the read, and the walk finds the layer in the
+// order of the read. A key of TMX is an attribute of the element of the layer. A key of TMJ is a member of the object
+// of the layer
 #include "map_internal.h"
 
 // the names of the keys, in the order of REDDO2D_MAP_KEYS
@@ -79,6 +80,44 @@ static void keys_tmj_place(const MapSource *source, unsigned int node, const cha
     }
 }
 
+// The node of the layer `layer` of the parse, and its parent into `parent_out`
+static unsigned int keys_layer_node(const MapParse *parse, unsigned int layer, unsigned int *parent_out)
+{
+    if (parse->source.kind != REDDO2D_MAP_TMX)
+    {
+        return map_tmj_layer_node(&parse->source, layer, parent_out);
+    }
+    const unsigned int node = map_tmx_layer_node(&parse->xml, layer);
+    *parent_out = (node == REDDO2D_NONE) ? REDDO2D_NONE : parse->xml.nodes[node].parent;
+    return node;
+}
+
+// The place of the layer `layer` at the node `node` of the parse into `places`, after each layer before it. The walk
+// goes back to the last layer with the same parent, and the place is one past the place of that layer
+static void keys_place_put(const MapParse *parse, unsigned int node, unsigned int parent, Reddo2dMapLayerPlace *places,
+                           unsigned int layer)
+{
+    unsigned int after = layer;
+    while ((after > 0u) && (places[after - 1u].parent != parent))
+    {
+        after -= 1u;
+    }
+    const unsigned int before = (after == 0u) ? REDDO2D_NONE : (after - 1u);
+    const unsigned int place = (before == REDDO2D_NONE) ? 0u : (places[before].place + 1u);
+    // a token of a map file lies inside its text, whose length is an unsigned int
+    places[layer] = (parse->source.kind == REDDO2D_MAP_TMX)
+                        ? (Reddo2dMapLayerPlace){.from = parse->xml.nodes[node].at,
+                                                 .to = parse->xml.nodes[node].end_at,
+                                                 .parent = parent,
+                                                 .place = place,
+                                                 .before = before}
+                        : (Reddo2dMapLayerPlace){.from = (unsigned int)parse->source.tokens[node].start,
+                                                 .to = (unsigned int)parse->source.tokens[node].end,
+                                                 .parent = parent,
+                                                 .place = place,
+                                                 .before = before};
+}
+
 unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args)
 {
     MapParse parse;
@@ -86,11 +125,11 @@ unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args)
     const unsigned int answer = map_parsed(args->text, args->length, &parse, args->owner, &line);
     const int tmx = parse.source.kind == REDDO2D_MAP_TMX;
     unsigned int layers = 0u;
-    unsigned int node = (answer != REDDO2D_READ)
-                            ? REDDO2D_NONE
-                            : (tmx ? map_tmx_layer_node(&parse.xml, 0u) : map_tmj_layer_node(&parse.source, 0u));
+    unsigned int parent = REDDO2D_NONE;
+    unsigned int node = (answer != REDDO2D_READ) ? REDDO2D_NONE : keys_layer_node(&parse, 0u, &parent);
     while ((node != REDDO2D_NONE) && (layers < REDDO2D_MAP_LAYERS))
     {
+        keys_place_put(&parse, node, parent, args->places_out, layers);
         Reddo2dMapKey *const keys = &args->keys_out[layers * REDDO2D_MAP_KEYS];
         for (unsigned int key = 0u; key < REDDO2D_MAP_KEYS; key += 1u)
         {
@@ -104,7 +143,7 @@ unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args)
             }
         }
         layers += 1u;
-        node = tmx ? map_tmx_layer_node(&parse.xml, layers) : map_tmj_layer_node(&parse.source, layers);
+        node = keys_layer_node(&parse, layers, &parent);
     }
     map_parse_ended(&parse, args->owner);
     *args->layers_out = (node == REDDO2D_NONE) ? layers : 0u;

@@ -174,6 +174,20 @@ typedef struct
     unsigned int json;
 } Reddo2dMapKey;
 
+// A layer in the text of its file. It holds its bytes, from `from` to the byte before `to`: the element of TMX, or the
+// object of TMJ. Then it holds its parent: in TMX the node of the element that holds it, in TMJ the token of the
+// array. Two layers with the same parent are siblings. Then it holds its place among its siblings that
+// are layers, from 0 in the order of the file. Last, it holds the layer before it among them, REDDO2D_NONE for the
+// first
+typedef struct
+{
+    unsigned int from;
+    unsigned int to;
+    unsigned int parent;
+    unsigned int place;
+    unsigned int before;
+} Reddo2dMapLayerPlace;
+
 // The `length` bytes at `text` read into `map` as TMX or TMJ, its cells taken for `owner` on the persistent tier where
 // `persistent` is 1, else the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_MARKUP for a file that does not read as XML or JSON, or that has no map.
@@ -197,11 +211,11 @@ unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args);
 unsigned int reddo2d_map_flag(const Reddo2dMapCfg *args);
 // The tileset of the gid `gid` of `map_read`, its flips taken off, REDDO2D_NONE for the gid 0 or a gid of no tileset
 unsigned int reddo2d_map_tileset(const Reddo2dMapCfg *args);
-// The keys of each layer of the `length` bytes at `text` into `keys_out`, REDDO2D_MAP_KEYS for each layer, and the
-// count of the layers into `layers_out`. The layers come in the order that reddo2d_map_read puts them in the map, and
-// `keys_out` has room for REDDO2D_MAP_LAYERS of them. The parse takes one cell of the temporary tier from `owner`, and
-// gives it back. The answer is REDDO2D_READ, a refusal of the parse of reddo2d_map_read, or REDDO2D_TOO_LARGE for more
-// layers than REDDO2D_MAP_LAYERS. A refusal gives a count of 0
+// The keys of each layer of the `length` bytes at `text` into `keys_out`, REDDO2D_MAP_KEYS for each layer. The place of
+// each layer goes into `places_out`, and the count of the layers into `layers_out`. The layers come in the order that
+// reddo2d_map_read puts them in the map, and each table has room for REDDO2D_MAP_LAYERS of them. The parse takes one
+// cell of the temporary tier from `owner`, and gives it back. The answer is REDDO2D_READ, a refusal of the parse of
+// reddo2d_map_read, or REDDO2D_TOO_LARGE for more layers than REDDO2D_MAP_LAYERS. A refusal gives a count of 0
 unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args);
 // Each cell of `map` given back
 void reddo2d_map_ended(const Reddo2dMapCfg *args);
@@ -219,6 +233,7 @@ struct Reddo2dMapCfg
     const char *name;
     unsigned int gid;
     Reddo2dMapKey *keys_out;
+    Reddo2dMapLayerPlace *places_out;
     unsigned int *layers_out;
 };
 

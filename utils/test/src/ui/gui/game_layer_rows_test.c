@@ -5,7 +5,8 @@
 // across, and an object group with no keys.
 //
 // With no selection, the rows of the layers come after the rows of the head. Enter on a row writes its key into the
-// view of the map, which opens behind the view of the game. One undo in the view of the map takes the write back
+// view of the map, which opens behind the view of the game. Enter on the order of a layer moves its text among its
+// siblings. One undo in the view of the map takes each write back
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/game_editor/game_editor.h"
@@ -17,6 +18,9 @@ static char s_root[PATH_MAX_LEN];
 // the rows of the head of a game that gives no head statement: four blend styles and two scales
 #define LAYERS_HEAD_ROWS 6u
 
+// the rows of a layer: its order, then its six keys
+#define LAYERS_EACH 7u
+
 // a room of 32 by 24 with the map one
 static const char s_game[] = "game layers\n"
                              "view 32 24\n"
@@ -27,6 +31,12 @@ static const char s_map[] =
     "<map orientation=\"orthogonal\" width=\"2\" height=\"2\" tilewidth=\"16\" tileheight=\"16\">\n"
     " <layer name=\"ground\" offsetx=\"4\" width=\"2\" height=\"2\"><data encoding=\"csv\">0,0,0,0</data></layer>\n"
     " <objectgroup name=\"things\"/>\n"
+    "</map>\n";
+
+// the map after a move of the object group before the tile layer
+static const char s_moved[] =
+    " <objectgroup name=\"things\"/>\n"
+    " <layer name=\"ground\" offsetx=\"4\" width=\"2\" height=\"2\"><data encoding=\"csv\">0,0,0,0</data></layer>\n"
     "</map>\n";
 
 // the file `relative` of the tree written with `text`
@@ -127,20 +137,45 @@ static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, un
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
 }
 
-// The rows of the layers before an edit. The ground gives its offset across, and each other key shows an empty row
+// The rows of the layers before an edit. Each layer shows its order first. The ground gives its offset across, and
+// each other key shows an empty row
 static void layers_checked(const WindowFrame *frame)
 {
     CliGameEditorShown shown;
     shown_read(frame, &shown);
-    cli_check((shown.selected == CLI_GAME_EDITOR_NONE) && (shown.rows == (LAYERS_HEAD_ROWS + 12u)),
+    cli_check((shown.selected == CLI_GAME_EDITOR_NONE) && (shown.rows == (LAYERS_HEAD_ROWS + (2u * LAYERS_EACH))),
               "with no selection the rows of the layers come after the rows of the head");
-    cli_check(row_holds(LAYERS_HEAD_ROWS, "ground offsetx", "4", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 1u, "ground offsety", "", 0u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 5u, "ground visible", "", 0u),
-              "the tile layer shows its keys, and the offset that the map gives");
-    cli_check(row_holds(LAYERS_HEAD_ROWS + 6u, "things offsetx", "", 0u) &&
-                  row_holds(LAYERS_HEAD_ROWS + 10u, "things opacity", "", 0u),
-              "the object group shows its keys");
+    cli_check(row_holds(LAYERS_HEAD_ROWS, "ground order", "0", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + 1u, "ground offsetx", "4", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + 2u, "ground offsety", "", 0u) &&
+                  row_holds(LAYERS_HEAD_ROWS + 6u, "ground visible", "", 0u),
+              "the tile layer shows its order, its keys, and the offset that the map gives");
+    cli_check(row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH, "things order", "1", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 1u, "things offsetx", "", 0u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 5u, "things opacity", "", 0u),
+              "the object group shows its order and its keys");
+}
+
+// The order of the layer at the row `row` set to `order`. The view of the map then holds the object group before the
+// tile layer, and the step shows the new order of each. One undo takes the move back
+static void order_moved(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key, const char *map_key,
+                        unsigned int row, const char *order)
+{
+    row_pressed(work, frame, glyphs, row);
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    (void)text_sent(work, frame, glyphs, order);
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && view_holds(map_key, s_moved),
+              "Enter on the order of a layer moves its text to that place among its siblings");
+    CliGameEditorShown shown;
+    (void)editor_stepped(key);
+    shown_read(frame, &shown);
+    cli_check(row_holds(LAYERS_HEAD_ROWS, "things order", "0", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH, "ground order", "1", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + LAYERS_EACH + 1u, "ground offsetx", "4", 1u),
+              "the step reads the layers in their new order");
+    cli_check(undone(map_key) && view_holds(map_key, s_map) && editor_stepped(key),
+              "one undo in the view of the map takes the move back");
+    layers_checked(frame);
 }
 
 // The view of the map: opened by the first write, behind the view of the game at `place`. Its key goes into `key_out`
@@ -198,7 +233,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.init, WorkCfg, .work = &work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &gui_gameview_table, .frame = &frame);
     layers_checked(&frame);
-    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 1u);
+    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 2u);
     (void)text_sent(&work, &frame, &glyphs, "8");
     cli_check(key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_EDITED,
               "Enter on the row of a key that the map does not give writes the key");
@@ -209,10 +244,10 @@ int program_main(int word_count, char **words)
     CliGameEditorShown shown;
     (void)editor_stepped(key);
     shown_read(&frame, &shown);
-    cli_check(row_holds(LAYERS_HEAD_ROWS + 1u, "ground offsety", "8", 1u) &&
-                  row_holds(LAYERS_HEAD_ROWS, "ground offsetx", "4", 1u),
+    cli_check(row_holds(LAYERS_HEAD_ROWS + 2u, "ground offsety", "8", 1u) &&
+                  row_holds(LAYERS_HEAD_ROWS + 1u, "ground offsetx", "4", 1u),
               "the step reads the map from its view and shows the new key");
-    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS);
+    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 1u);
     (void)key_sent(&work, &frame, &glyphs, "Backspace");
     cli_check((key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_EDITED) &&
                   view_holds(map_key, "<layer name=\"ground\" width=\"2\" height=\"2\" offsety=\"8\">"),
@@ -220,9 +255,16 @@ int program_main(int word_count, char **words)
     cli_check(undone(map_key) && undone(map_key) && view_holds(map_key, s_map) && editor_stepped(key),
               "two undos in the view of the map take both writes back");
     layers_checked(&frame);
-    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + 7u);
+    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS + LAYERS_EACH + 2u);
     cli_check(key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_TAKEN,
               "an empty field on a key that the map does not give writes nothing");
+    order_moved(&work, &frame, &glyphs, key, map_key, LAYERS_HEAD_ROWS, "1");
+    order_moved(&work, &frame, &glyphs, key, map_key, LAYERS_HEAD_ROWS + LAYERS_EACH, "0");
+    row_pressed(&work, &frame, &glyphs, LAYERS_HEAD_ROWS);
+    (void)key_sent(&work, &frame, &glyphs, "Backspace");
+    (void)text_sent(&work, &frame, &glyphs, "2");
+    cli_check((key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_TAKEN) && view_holds(map_key, s_map),
+              "an order past the last sibling writes nothing");
     (void)key_sent(&work, &frame, &glyphs, "Escape");
     EMBED_CALL(cli_game_editor.closed, CliGameEditorCfg, .key = key);
     shown_read(&frame, &shown);

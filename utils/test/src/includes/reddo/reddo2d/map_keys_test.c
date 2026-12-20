@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // map_keys_test.c: the check of the keys of each layer in the text of its file. In TMX and in TMJ, a key that the file
 // gives has its value and the bytes of its removal. A key that the file does not give has the place of its write. The
-// layers count in the order of the read, through a group
+// layers count in the order of the read, through a group. Each layer has its bytes, and its place among the layers
+// with the same parent
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
@@ -28,6 +29,7 @@ static const char s_tmj[] = "{\"layers\": [{\"type\": \"tilelayer\", \"name\": \
                             " {\"type\": \"imagelayer\", \"visible\": false, \"name\": \"i\", \"parallaxx\": 0.25}]}\n";
 
 static Reddo2dMapKey s_keys[REDDO2D_MAP_LAYERS * REDDO2D_MAP_KEYS];
+static Reddo2dMapLayerPlace s_places[REDDO2D_MAP_LAYERS];
 static unsigned int s_layers;
 
 // the length of a terminated text of the check, a few hundred bytes at most
@@ -41,7 +43,7 @@ static unsigned int keys_of(const char *text)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_keys, .val = 0, .bytes = sizeof(s_keys));
     return EMBED_CALL(reddo2d_map.keys, Reddo2dMapCfg, .text = text, .length = length_of(text), .keys_out = s_keys,
-                      .layers_out = &s_layers, .owner = g_view_owner);
+                      .places_out = s_places, .layers_out = &s_layers, .owner = g_view_owner);
 }
 
 // the key `key` of the layer `layer` in s_keys
@@ -75,6 +77,13 @@ static int absent(const char *text, unsigned int layer, unsigned int key, char b
            (text[found->from] == next);
 }
 
+// whether the layer `layer` of `text` has the bytes `bytes` and the place `place` among its siblings
+static int placed(const char *text, unsigned int layer, const char *bytes, unsigned int place)
+{
+    const Reddo2dMapLayerPlace *const found = &s_places[layer];
+    return span_is(text, found->from, found->to, bytes) && (found->place == place);
+}
+
 static void tmx_checked(void)
 {
     const char *const text = s_tmx;
@@ -88,6 +97,14 @@ static void tmx_checked(void)
     cli_check(given(text, 2u, KEY_VISIBLE, "0", " visible=\"0\""), "an object layer of TMX gives its keys");
     cli_check(absent(text, 3u, KEY_PARALLAX_X, 'r', '/'),
               "a TMX key of an element with no attributes goes after its name");
+    cli_check(placed(text, 0u, "<layer id=\"1\" name=\"back\"/>", 0u) &&
+                  placed(text, 2u, "<objectgroup name=\"o\" visible=\"0\"/>", 1u) &&
+                  placed(text, 3u, "<imagelayer/>", 2u) && (s_places[0].parent == s_places[3].parent) &&
+                  (s_places[0].before == REDDO2D_NONE) && (s_places[2].before == 0u) && (s_places[3].before == 2u),
+              "a TMX layer has the bytes of its element and its place among the layers of its parent");
+    cli_check(placed(text, 1u, "<layer name=\"front\" offsetx=\"8\" opacity=\"0.5\"><data/></layer>", 0u) &&
+                  (s_places[1].parent != s_places[0].parent) && (s_places[1].before == REDDO2D_NONE),
+              "a TMX layer inside a group counts its place in the group, and its bytes end at its end tag");
 }
 
 static void tmj_checked(void)
@@ -102,6 +119,14 @@ static void tmj_checked(void)
     cli_check(given(text, 2u, KEY_VISIBLE, "false", "\"visible\": false, ") &&
                   given(text, 2u, KEY_PARALLAX_X, "0.25", ", \"parallaxx\": 0.25"),
               "an image layer of TMJ gives its keys");
+    cli_check(placed(text, 0u, "{\"type\": \"tilelayer\", \"name\": \"back\", \"opacity\": 0.5}", 0u) &&
+                  placed(text, 2u,
+                         "{\"type\": \"imagelayer\", \"visible\": false, \"name\": \"i\", \"parallaxx\": 0.25}", 1u) &&
+                  (s_places[0].parent == s_places[2].parent) && (s_places[2].before == 0u),
+              "a TMJ layer has the bytes of its object and its place among the layers of its array");
+    cli_check(placed(text, 1u, "{\"type\": \"objectgroup\", \"offsetx\": 8, \"name\": \"o\"}", 0u) &&
+                  (s_places[1].parent != s_places[0].parent),
+              "a TMJ layer inside a group counts its place in the array of the group");
     cli_check((keys_of("hello") == REDDO2D_MARKUP) && (s_layers == 0u),
               "a text that is not XML or JSON is refused with no layers");
 }
