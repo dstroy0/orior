@@ -18,6 +18,10 @@ unsigned int play_beside(char *out, const char *file, const char *name);
 // into `text_out` and its bytes into `length_out`. The answer is REDDO2D_READ, REDDO2D_UNREAD for a file that
 // does not read, REDDO2D_TOO_LARGE, or REDDO2D_NO_CELL (play.c)
 unsigned int play_file_read(const char *path, const CellOwner *owner, char **text_out, unsigned int *length_out);
+// The text file at `path` read as play_file_read reads it. Where the open texts of `play` hold a text of the file, the
+// cell takes that text in place of the file (play.c)
+unsigned int play_text_read(const Reddo2dPlay *play, const char *path, const CellOwner *owner, char **text_out,
+                            unsigned int *length_out);
 // The refusal `answer` of the file `path` at `line` put into `play`. The answer is `answer` (play.c)
 unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line, unsigned int answer);
 // The skeleton at `path` baked at the whole scale `scale` through the sheet of `play`, its pages put into `pages`. At

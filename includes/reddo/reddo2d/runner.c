@@ -122,8 +122,9 @@ unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args)
     Reddo2dRunner *const runner = args->runner;
     Reddo2dPlay *const play = &runner->play;
     runner->owner = args->owner;
-    unsigned int answer = EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path,
-                                     .text = args->text, .length = args->length, .owner = args->owner);
+    unsigned int answer =
+        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path, .text = args->text,
+                   .length = args->length, .open_texts = args->open_texts, .owner = args->owner);
     *args->path_out = play->path;
     *args->line_out = play->line;
     if (answer != REDDO2D_READ)

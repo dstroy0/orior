@@ -67,6 +67,49 @@ unsigned int play_file_read(const char *path, const CellOwner *owner, char **tex
     return REDDO2D_READ;
 }
 
+// The copy of a text that an editor gives: the owner of its cell, the cell and its bytes, and the answer of the copy
+typedef struct
+{
+    const CellOwner *owner;
+    char *text;
+    unsigned int length;
+    unsigned int answer;
+} PlayTextCopy;
+
+// the text of the context copied into one cell of its owner on the temporary tier, with a 0 after its bytes
+static void play_text_copied(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the copy of the text
+    PlayTextCopy *const copy = (PlayTextCopy *)args->context;
+    copy->answer = (args->length > PLAY_FILE_BYTES) ? REDDO2D_TOO_LARGE : REDDO2D_READ;
+    copy->text = (copy->answer == REDDO2D_READ)
+                     ? (char *)g_platform_guard->temporary_buf_alloc(args->length + 1ULL, copy->owner)
+                     : NULL;
+    copy->answer = ((copy->answer == REDDO2D_READ) && (copy->text == NULL)) ? REDDO2D_NO_CELL : copy->answer;
+    if (copy->answer != REDDO2D_READ)
+    {
+        return;
+    }
+    // the text is at most PLAY_FILE_BYTES, as checked
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = copy->text, .src = args->text, .bytes = (size_t)args->length);
+    copy->text[args->length] = '\0';
+    // a file of the play is 64 MiB at most, which an unsigned int holds
+    copy->length = (unsigned int)args->length;
+}
+
+unsigned int play_text_read(const Reddo2dPlay *play, const char *path, const CellOwner *owner, char **text_out,
+                            unsigned int *length_out)
+{
+    PlayTextCopy copy = {.owner = owner, .text = NULL, .length = 0u, .answer = REDDO2D_UNREAD};
+    if ((play->open_texts == NULL) || !play->open_texts(path, play_text_copied, &copy))
+    {
+        return play_file_read(path, owner, text_out, length_out);
+    }
+    *text_out = copy.text;
+    *length_out = copy.length;
+    return copy.answer;
+}
+
 unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line, unsigned int answer)
 {
     VerbaLinea text = mmgr_line_over(play->path, REDDO2D_MAP_PATH_BYTES);
@@ -83,7 +126,7 @@ static unsigned int play_game_read(Reddo2dPlay *play, const char *given, unsigne
 {
     char *read = NULL;
     unsigned int length = given_length;
-    unsigned int answer = (given != NULL) ? REDDO2D_READ : play_file_read(play->game_path, owner, &read, &length);
+    unsigned int answer = (given != NULL) ? REDDO2D_READ : play_text_read(play, play->game_path, owner, &read, &length);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, play->game_path, 0u, answer);
@@ -214,7 +257,7 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
     (void)play_beside(folder, path, ".");
     char *text = NULL;
     unsigned int length = 0u;
-    unsigned int answer = play_file_read(path, owner, &text, &length);
+    unsigned int answer = play_text_read(play, path, owner, &text, &length);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, path, 0u, answer);
@@ -278,7 +321,7 @@ static unsigned int play_atlas_read(Reddo2dPlay *play, unsigned int file, const 
     }
     char *text = NULL;
     unsigned int length = 0u;
-    unsigned int answer = play_file_read(path, owner, &text, &length);
+    unsigned int answer = play_text_read(play, path, owner, &text, &length);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, path, 0u, answer);
@@ -310,7 +353,7 @@ static unsigned int play_map_part_read(Reddo2dPlay *play, Reddo2dMap *map, const
 {
     char *text = NULL;
     unsigned int length = 0u;
-    unsigned int answer = play_file_read(path, owner, &text, &length);
+    unsigned int answer = play_text_read(play, path, owner, &text, &length);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, path, 0u, answer);
@@ -358,6 +401,7 @@ unsigned int reddo2d_play_made(const Reddo2dPlayCfg *args)
 {
     Reddo2dPlay *const play = args->play;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = play, .val = 0, .bytes = sizeof(Reddo2dPlay));
+    play->open_texts = args->open_texts;
     VerbaLinea line = mmgr_line_over(play->game_path, REDDO2D_MAP_PATH_BYTES);
     mmgr_line_put(&line, args->path);
     if (mmgr_line_finish(&line) == 0u)
@@ -445,4 +489,9 @@ void reddo2d_play_ended(const Reddo2dPlayCfg *args)
     play->game_cell = NULL;
     play->maps_read = 0u;
     play->atlases_read = 0u;
+}
+
+unsigned int reddo2d_play_beside(const Reddo2dPlayCfg *args)
+{
+    return play_beside(args->path_out, args->path, args->name);
 }

@@ -12,16 +12,23 @@
 // preview of TABVLA each make a play through this one call (play.c, play_image.c, play_scale.c, play_sound.c)
 #ifndef REDDO2D_PLAY_H
 #define REDDO2D_PLAY_H
+#include "../../callback_cfg/callback_cfg.h"
 #include "../audio/audio.h"
 #include "scene.h"
 #include "sheet.h"
 
 typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 
-// A play. It holds the path of its game, the game, and the cell of the tables of the game. It holds each atlas, the
-// cell of its regions, and whether it is a skeleton that the play baked, with the pages of the bake. It holds the live
-// limbs of a skeleton of strokes alone, and their cell (live.h). It holds each map, and the list of the atlases and of
-// the maps that the scene and the world take.
+// The texts of the files of a play that an editor holds, which the play reads in place of the files. A call gives the
+// text of the file at `path` to `each` with `context`, and answers 1. It answers 0 where the editor holds no text of
+// that file, and then the play reads the file
+typedef int (*Reddo2dOpenTexts)(const char *path, void (*each)(const EachTextLengthCfg *args), void *context);
+
+// A play. It holds the path of its game, and the open texts that an editor gives in place of its files, NULL for none.
+// It holds the game, and the cell of the tables of the game. It holds each atlas, the cell of its regions, and whether
+// it is a skeleton that the play baked, with the pages of the bake. It holds the live limbs of a skeleton of strokes
+// alone, and their cell (live.h). It holds each map, and the list of the atlases and of the maps that the scene and
+// the world take.
 //
 // It holds the scene, and the raster of each of its images at the scale 1, with whether the play took its cell. Then
 // it holds the drawn images at the drawn scale of the scene, with whether the play took each cell and their count. It
@@ -31,6 +38,7 @@ typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 typedef struct
 {
     char game_path[REDDO2D_MAP_PATH_BYTES];
+    Reddo2dOpenTexts open_texts;
     Reddo2dGame game;
     void *game_cell;
     FontProgram font;
@@ -63,7 +71,10 @@ typedef struct
 // The game at `path` made into `play`, with its cells from `owner`. Its drawn set comes at the whole scale `scale` as
 // reddo2d_play_scaled makes it. A scale of 0 makes no drawn set, and the caller makes it through reddo2d_play_scaled
 // when it knows the scale of its window. Where `text` is not NULL, its `length` bytes are the game in place of the
-// file at `path`. The other files of the game still read from beside `path`, as an editor gives a text before a save.
+// file at `path`. The other files of the game read from beside `path`.
+//
+// Where `open_texts` is not NULL, each text file of the game reads through it first: the game, each atlas, each
+// skeleton, each map and each tileset. Thus an editor gives the texts of its views before a save.
 //
 // The answer is REDDO2D_READ, or a refusal of a read of game_format.md, of atlas.h, of map.h, of sheet.h or of
 // scene.h. A refusal puts the path of its file into the path of the play. It puts its line into the line of the play,
@@ -83,6 +94,9 @@ unsigned int reddo2d_play_shown(const Reddo2dPlayCfg *args);
 // window. The bake takes one cell from `owner`, and the call gives it back. The answer is REDDO2D_READ, or a refusal of
 // reddo2d_scene_texts put into the play at the line of its rule
 unsigned int reddo2d_play_texts(const Reddo2dPlayCfg *args);
+// The path into `path_out` of `name` from the folder of the file at `path`, as the play reads each file of a game.
+// The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG for a path past REDDO2D_MAP_PATH_BYTES
+unsigned int reddo2d_play_beside(const Reddo2dPlayCfg *args);
 // Each cell of `play` given back to `owner`
 void reddo2d_play_ended(const Reddo2dPlayCfg *args);
 
@@ -93,9 +107,12 @@ struct Reddo2dPlayCfg
     const char *path;
     const char *text;
     unsigned int length;
+    Reddo2dOpenTexts open_texts;
     const CellOwner *owner;
     Compositor *compositor;
     unsigned int scale;
+    const char *name;
+    char *path_out;
 };
 
 typedef struct
@@ -105,14 +122,16 @@ typedef struct
     unsigned int (*shown)(const Reddo2dPlayCfg *args);
     unsigned int (*texts)(const Reddo2dPlayCfg *args);
     void (*ended)(const Reddo2dPlayCfg *args);
+    unsigned int (*beside)(const Reddo2dPlayCfg *args);
 } Reddo2dPlayNs;
-EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, scaled, shown, texts, ended);
+EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, scaled, shown, texts, ended, beside);
 EMBED_TABLE_STORAGE Reddo2dPlayNs reddo2d_play EMBED_UNUSED = {
     .made = reddo2d_play_made,
     .scaled = reddo2d_play_scaled,
     .shown = reddo2d_play_shown,
     .texts = reddo2d_play_texts,
     .ended = reddo2d_play_ended,
+    .beside = reddo2d_play_beside,
 };
 
 #endif

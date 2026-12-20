@@ -9,6 +9,7 @@
 #include "game_body.h"
 #include "game_inspector.h"
 #include "game_shape.h"
+#include "game_texts.h"
 
 #include "../../../../includes/editor/document.h"
 #include "../../../../includes/editor/view.h"
@@ -125,6 +126,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
     editor_ended();
     const char *refused = s_editor.path;
     unsigned int line = 0u;
+    game_texts_begun(&(GameTextsCfg){.key = s_editor.key, .path = s_editor.path});
     // a text of a game is 64 MiB at most, which an unsigned int holds
     const unsigned int answer =
         (args->length > REDDO2D_FILE_BYTES)
@@ -132,7 +134,9 @@ static void editor_text_read(const EachTextLengthCfg *args)
             : EMBED_CALL(reddo2d_runner.begun, Reddo2dRunnerCfg, .runner = &s_editor.runner, .path = s_editor.path,
                          .text = args->text, .length = (unsigned int)args->length, .owner = g_game_editor_owner,
                          .width = editor_room(s_editor.width), .height = editor_room(s_editor.height), .width_max = ~0u,
-                         .height_max = ~0u, .path_out = &refused, .line_out = &line);
+                         .height_max = ~0u, .open_texts = game_texts_each, .path_out = &refused, .line_out = &line);
+    game_texts_kept(
+        &(GameTextsCfg){.play_read = &s_editor.runner.play, .path = (answer == REDDO2D_READ) ? NULL : refused});
     if (answer == REDDO2D_READ)
     {
         s_editor.running = 1u;
@@ -194,7 +198,9 @@ int cli_game_editor_step(const CliGameEditorCfg *args)
     DocumentMarks marks;
     const int open = (s_editor.key[0] != '\0') && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_editor.key,
                                                              .other = args->key, .cap = NAME_MAX_LEN);
-    if (!open || !document_marks(s_editor.key, &marks) || ((s_editor.read != 0u) && (marks.serial == s_editor.serial)))
+    if (!open || !document_marks(s_editor.key, &marks) ||
+        ((s_editor.read != 0u) && (marks.serial == s_editor.serial) &&
+         !game_texts_changed(&(GameTextsCfg){.play_read = &s_editor.runner.play})))
     {
         return 0;
     }
@@ -226,6 +232,7 @@ static void editor_rescaled(void)
         game_body_cleared(&(GameBodyCfg){.world = NULL});
         game_shape_cleared(&(GameShapeCfg){.game = NULL});
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+        game_texts_kept(&(GameTextsCfg){.play_read = &s_editor.runner.play, .path = s_editor.runner.play.game_path});
         editor_refused(s_editor.runner.play.game_path, s_editor.runner.play.line, answer);
     }
 }

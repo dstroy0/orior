@@ -61,7 +61,8 @@ typedef struct
 // The game at `path` made into `runner` with the cells of `owner`, and its world begun. Its view comes at the largest
 // whole scale that fits `width` by `height`, 1 at least, and no larger than `width_max` by `height_max`. The answer is
 // REDDO2D_READ, or a refusal with its file in `path_out` and its line in `line_out`, 0 for none. A refusal gives back
-// each cell that the call took. Where `text` is not NULL, its `length` bytes are the game in place of its file
+// each cell that the call took. Where `text` is not NULL, its `length` bytes are the game in place of its file. Where
+// `open_texts` is not NULL, the text files of the game read through it, as reddo2d_play_made reads them
 unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args);
 // The view of `runner`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale`.
 // The world goes on. The answer is REDDO2D_READ, or a refusal of the play, and a refusal gives back each cell of the
@@ -98,6 +99,7 @@ struct Reddo2dRunnerCfg
     const char *path;
     const char *text;
     unsigned int length;
+    Reddo2dOpenTexts open_texts;
     const CellOwner *owner;
     unsigned int width;
     unsigned int height;

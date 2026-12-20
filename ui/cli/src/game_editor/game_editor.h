@@ -131,7 +131,8 @@ int cli_game_editor_opened(const CliGameEditorCfg *args);
 // the editor of the view `key` closed, and the cells of its game given back. A key of no open editor does nothing
 void cli_game_editor_closed(const CliGameEditorCfg *args);
 // The step of the editor of the view `key`, at the whole path `path` of its file. Where the text of the view changed,
-// the game begins again on that text. 1 where the frame or the refusal changed
+// the game begins again on that text. It begins again also where the view of another text file of the game opens,
+// changes or closes (game_texts.h). 1 where the frame or the refusal changed
 int cli_game_editor_step(const CliGameEditorCfg *args);
 // The frame laid for a room `width` by `height` in the pixels of the window, at the largest whole scale that fits it.
 // The frame draws where the scale moved or the game began. Then the editor goes into `shown_out`
