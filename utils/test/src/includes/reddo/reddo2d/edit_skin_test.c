@@ -199,6 +199,14 @@ static void link_checked(void)
                   (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
                               .room = 16u, .deepest = 8u) == 8u),
               "the names of a skin show only while it is active");
+    cli_check((EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .opened = 1ULL) ==
+               (EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton) + 2u)) &&
+                  (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                              .room = 16u, .deepest = 8u, .opened = 1ULL) == 10u) &&
+                  row_is(rows, 4u, REDDO2D_TREE_BONE, "hat") && (rows[4].depth == 2u) &&
+                  (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                              .room = 16u, .deepest = 8u, .opened = 2ULL) == 8u),
+              "an opened skin shows its names as the active skin does, and the bit of no skin opens nothing");
     cli_check(statement_edited(reddo2d_edit.skin_linked, "skin crown bones root.hat ik aim", "bones", "root",
                                "skin crown bones root.hat root ik aim"),
               "Add to Skin puts a bone at the end of the list `bones`");

@@ -268,16 +268,15 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
     const CliSkeletonEditorShown *const shown = args->shown;
     const unsigned int row = args->at;
     const unsigned int dot = (row < shown->rows) ? shown->tree[row].dot : CLI_SKELETON_TREE_DOT_NONE;
-    // the skin icon picks the row of the record under the active skin, and the cursor goes to its statement
+    // the skin icon picks the record under each of its skins, and the cursor goes to the statement of the first
     if (dot == CLI_SKELETON_TREE_DOT_SKIN)
     {
-        const unsigned int under = EMBED_CALL(cli_skeleton_editor.skin_row, CliSkeletonEditorCfg, .at = row);
-        if (under == REDDO2D_NONE)
+        const unsigned int line = EMBED_CALL(cli_skeleton_editor.skin_row, CliSkeletonEditorCfg, .at = row);
+        if (line == 0u)
         {
             return WORK_TAKEN;
         }
-        EMBED_CALL(cli_skeleton_editor.tree_picked, CliSkeletonEditorCfg, .at = under);
-        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[under].line);
+        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = line);
         return WORK_CURSOR;
     }
     if (dot != CLI_SKELETON_TREE_DOT_NONE)

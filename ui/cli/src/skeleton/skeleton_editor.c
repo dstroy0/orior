@@ -121,6 +121,9 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     editor->link_row = REDDO2D_NONE;
     editor->link_under = 0;
     editor->skin_adding = 0;
+    editor->link_every = 0;
+    editor->link_skin = REDDO2D_NONE;
+    editor->skins_opened = 0ULL;
     skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;

@@ -55,7 +55,8 @@ unsigned int skeleton_editor_properties(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int skinned = editor->skin != REDDO2D_NONE;
-    const int held = skinned && skin_link_held();
+    // Add to Skin takes the active skin, and Remove the skins of the rows of the pick
+    const int held = skin_link_held();
     if (editor->skins_picked)
     {
         return CLI_SKELETON_PROPERTIES_SKINS;
@@ -64,7 +65,7 @@ unsigned int skeleton_editor_properties(void)
     {
         return CLI_SKELETON_PROPERTIES_SLOT;
     }
-    if ((skinned && editor->skin_adding) || (held && !editor->link_under))
+    if (skinned && (editor->skin_adding || (held && !editor->link_under)))
     {
         return CLI_SKELETON_PROPERTIES_LINK;
     }

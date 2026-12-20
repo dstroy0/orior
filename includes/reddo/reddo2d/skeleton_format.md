@@ -449,12 +449,16 @@ Under a slot come its attachments in the skin `default`, then its skin placehold
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
 attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder.
 
-The bones and the constraints that the active skin names stand under its row, in the order of its keys. A skin that is
-not active shows no rows under it, as a closed node of Spine.
+The bones and the constraints that the active skin names stand under its row, in the order of its keys. Each opened
+skin shows them too. A skin that is not active and not open shows no rows under it, as a closed node of Spine.
 
-A bone or a constraint with `skin true` shows the skin icon of Spine at the right of its row. A press on the icon picks
-the row of the record under the active skin, and puts the cursor on the statement of that skin. Where the active skin
-does not name it, the press does nothing.
+A bone or a constraint with `skin true` shows the skin icon of Spine at the right of its row. A press on the icon opens
+each skin that names the record, and picks the record under each of them, as Spine does. The cursor goes to the
+statement of the record. The skins stay open until the next press on a skin icon. Where no skin names the record, the
+press does nothing.
+
+Remove takes a bone or a constraint out of the skin of its row. After a press on a skin icon, Remove takes it out of
+each opened skin. Remove shows with no active skin too.
 
 Each skin in the tree has a visibility dot at the right of its row, as in Spine, and the skin `default` has none. A
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The

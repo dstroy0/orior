@@ -87,12 +87,17 @@ typedef struct
     float outline_places[2u * CLI_SKELETON_OUTLINE_VERTICES];
     unsigned int tool;
     unsigned int axes;
-    CliSkeletonTreeRow tree[CLI_SKELETON_EDITOR_TREE_ROWS];
+    // The rows of the tree and their count, in a cell of the persistent tier. The draw reads the rows between two
+    // reads of the text, and a cell of the movable tier gives it no fixed place. The cell has room for `tree_room`
+    // rows, and a larger count takes a new cell. The same cell holds the attachment of each row that is a path, else
+    // REDDO2D_NONE. Last in it comes the place of the record of each row in the table of its kind
+    CliSkeletonTreeRow *tree;
     unsigned int rows;
-    // the attachment of each row of the tree that is a path, else REDDO2D_NONE
-    unsigned int tree_shapes[CLI_SKELETON_EDITOR_TREE_ROWS];
-    // the place of the record of each row of the tree in the table of its kind
-    unsigned int tree_places[CLI_SKELETON_EDITOR_TREE_ROWS];
+    unsigned int tree_room;
+    unsigned int *tree_shapes;
+    unsigned int *tree_places;
+    // the skins that a press on a skin icon opened, a bit for each place
+    unsigned long long skins_opened;
     // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
     // whether the last press in the tree picked the group Skins, and the row of that group. Last come the `slot` that
     // the last press picked and its row, REDDO2D_NONE for none
@@ -103,12 +108,16 @@ typedef struct
     unsigned int slot_picked;
     unsigned int slot_row;
     // The bone or the constraint that the last press in the tree picked. First come its kind and place, REDDO2D_NONE
-    // for none. Its row follows, and whether the row stands under a skin. Last comes whether Add to Skin is on
+    // for none. Its row follows, and whether the row stands under a skin. Then comes whether Add to Skin is on. Last
+    // comes whether a press on its skin icon picked it under each of its skins, and the skin of its row, REDDO2D_NONE
+    // for none
     unsigned int link_kind;
     unsigned int link_place;
     unsigned int link_row;
     int link_under;
     int skin_adding;
+    int link_every;
+    unsigned int link_skin;
     unsigned int mode;
     CliSheetSpan span;
     unsigned int at;

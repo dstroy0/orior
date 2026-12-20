@@ -4,7 +4,8 @@
 // the tables of the text first, then takes one temporary cell at that count, and gives it back after the use.
 //
 // The tree reads the text of the view on show at each new sheet. Its rows go first into a temporary cell at their
-// count. Then each row goes into the table of the editor with the name that it shows, and the cell goes back
+// count. Then each row goes into the table of the editor with the name that it shows, and the cell goes back. The
+// table is a cell of the persistent tier, and a count past its room takes a larger cell
 #include "skeleton_editor_internal.h"
 
 #include "../../../../includes/editor/document.h"
@@ -51,6 +52,33 @@ static int tree_skinned(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *r
            (constraint && (skeleton->constraints[row->place].value[REDDO2D_CONSTRAINT_SKIN] != 0.0));
 }
 
+// Room in the table of the editor for `count` rows. 1, or 0 where the pool gives no larger cell and the table keeps its
+// old rows
+static int tree_room_taken(unsigned int count)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if (count <= editor->tree_room)
+    {
+        return 1;
+    }
+    const size_t row_bytes = sizeof(CliSkeletonTreeRow) + (2u * sizeof(unsigned int));
+    char *const cell = g_platform_guard->persistent_buf_alloc((size_t)count * row_bytes, g_skeleton_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    if (editor->tree != NULL)
+    {
+        g_platform_guard->buf_release(editor->tree, g_skeleton_owner);
+    }
+    // the rows come first, then the shapes and the places. Each part is at the alignment of an unsigned int
+    editor->tree = (CliSkeletonTreeRow *)(void *)cell;
+    editor->tree_shapes = (unsigned int *)(void *)(cell + ((size_t)count * sizeof(CliSkeletonTreeRow)));
+    editor->tree_places = editor->tree_shapes + count;
+    editor->tree_room = count;
+    return 1;
+}
+
 // The rows of the tree of `skeleton` into a temporary cell at their count. The attachments of the active skin stand
 // under their placeholders, and its bones and constraints under it. Each row goes into the table of the editor with
 // the name that it shows, and the cell goes back
@@ -61,18 +89,21 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     // the tree takes the place of the active skin plus 1, and 0 for none
     const unsigned int skin = skeleton_editor_skin_of(skeleton);
     const unsigned int active = (skin != REDDO2D_NONE) ? (skin + 1u) : 0u;
-    const unsigned int count =
-        EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active);
+    const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton,
+                                          .active = active, .opened = editor->skins_opened);
+    if ((count > CLI_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
+    {
+        return;
+    }
     Reddo2dTreeRow *const rows =
         g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dTreeRow), g_skeleton_owner);
     if (rows == NULL)
     {
         return;
     }
-    const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
-                                         .room = count, .deepest = CLI_SKELETON_EDITOR_TREE_DEEPEST, .active = active);
-    // the count of a skeleton's records is inside the bounds of reddo2d.h, and so inside the table
-    editor->rows = (made < CLI_SKELETON_EDITOR_TREE_ROWS) ? made : CLI_SKELETON_EDITOR_TREE_ROWS;
+    editor->rows =
+        EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows, .room = count,
+                   .deepest = CLI_SKELETON_EDITOR_TREE_DEEPEST, .active = active, .opened = editor->skins_opened);
     editor->skins_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
@@ -88,6 +119,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         row->key_state = CLI_SKELETON_EDITOR_KEY_OFF;
         row->dot =
             (!in_skin && tree_skinned(skeleton, &rows[at])) ? CLI_SKELETON_TREE_DOT_SKIN : CLI_SKELETON_TREE_DOT_NONE;
+        row->picked = 0u;
         editor->tree_places[at] = rows[at].place;
         editor->skins_row =
             ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == REDDO2D_TREE_SKINS)) ? at : editor->skins_row;

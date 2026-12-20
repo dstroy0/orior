@@ -3069,6 +3069,45 @@ static void link_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 
+// A skin bone that two skins name. A press on its skin icon opens both skins and picks the bone under each of them, as
+// Spine does. Remove then takes it out of both skins as one step of undo, and its key `skin` goes too
+static void skins_every_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_helmed[] = "skeleton helmed\n"
+                                   "size 16 16\n"
+                                   "bone root length 4\n"
+                                   "bone root.hat y 4 skin true\n"
+                                   "skin crown bones root.hat\n"
+                                   "end\n"
+                                   "skin helm bones root.hat\n"
+                                   "end\n";
+    file_written("skel/helmed.skeleton", s_helmed);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/helmed.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/helmed.skeleton", s_helmed, 1ULL);
+    (void)editor_stepped(key, "skel/helmed.skeleton");
+    const unsigned int hat = tree_row_found(REDDO2D_TREE_BONE, "hat");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + hat) == (int)WORK_CURSOR),
+              "a press on the skin icon of a bone that no active skin names takes the press");
+    const CliSkeletonEditorShown opened = shown_read();
+    const unsigned int crown = tree_row_found(REDDO2D_TREE_SKIN, "crown");
+    const unsigned int helm = tree_row_found(REDDO2D_TREE_SKIN, "helm");
+    cli_check((helm == (crown + 2u)) && (opened.tree[crown + 1u].kind == REDDO2D_TREE_BONE) &&
+                  (opened.tree[helm + 1u].kind == REDDO2D_TREE_BONE) && (opened.tree[crown + 1u].picked == 1u) &&
+                  (opened.tree[helm + 1u].picked == 1u) && (opened.tree[hat].picked == 0u) &&
+                  (opened.properties == CLI_SKELETON_PROPERTIES_UNLINK),
+              "the skin icon opens each skin that names the bone and picks it under each, and Remove shows");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "skin crown\nend\nskin helm\nend\n") && view_holds(key, "bone root.hat y 4\n"),
+              "Remove takes the bone out of each skin, and its key `skin` goes too");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    cli_check(view_holds(key, s_helmed), "one undo takes back each statement of Remove");
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
 // next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
 // on the row of the animation makes it active again
@@ -3212,6 +3251,7 @@ int program_main(int word_count, char **words)
     deform_checked(&work, &frame, &glyphs);
     skin_checked(&work, &frame, &glyphs);
     link_checked(&work, &frame, &glyphs);
+    skins_every_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

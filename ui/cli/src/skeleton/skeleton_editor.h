@@ -50,11 +50,11 @@ typedef struct CliSkeletonEditorCfg CliSkeletonEditorCfg;
 // the tabs open as a skeleton at most
 #define CLI_SKELETON_EDITOR_TABS 16u
 // The rows of the tree at most: its groups, and the most records of each kind that a skeleton holds. An attachment
-// can show twice, as a placeholder and under it. The active skin shows the names of its keys, at most the words of a
-// statement less 2. Then the deepest depth that a row shows
+// can show twice, as a placeholder and under it. Each skin can show the names of its keys, at most the words of a
+// statement less 2. The editor takes a cell at the count of the rows of the file. Then the deepest depth of a row
 #define CLI_SKELETON_EDITOR_TREE_ROWS                                                                                  \
     (REDDO2D_TREE_GROUPS + REDDO2D_BONES + REDDO2D_SLOTS + (2u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +                \
-     REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_WORDS - 2u))
+     REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)))
 #define CLI_SKELETON_EDITOR_TREE_DEEPEST 16u
 
 // the modes of the editor
@@ -303,7 +303,8 @@ typedef struct
 // CLI_SKELETON_EDITOR_KEY_*. It is CLI_SKELETON_EDITOR_KEY_OFF outside animate mode and for a row that is no path.
 //
 // The button at its right comes next, one of CLI_SKELETON_TREE_DOT_*. A skin shows its visibility dot. A bone or a
-// constraint with `skin true` shows the skin icon. Last comes the name that the row shows
+// constraint with `skin true` shows the skin icon. Then comes 1 where a press on the skin icon picked the row. Last
+// comes the name that the row shows
 typedef struct
 {
     unsigned int kind;
@@ -311,6 +312,7 @@ typedef struct
     unsigned int line;
     unsigned int key_state;
     unsigned int dot;
+    unsigned int picked;
     char name[REDDO2D_CHAIN_BYTES];
 } CliSkeletonTreeRow;
 
@@ -502,8 +504,9 @@ unsigned int cli_skeleton_editor_skin_made(const CliSkeletonEditorCfg *args);
 // one step of undo. The line of the statement from 1, or 0 where no press picked a `slot` or the text takes none
 // (skeleton_editor_skin.c)
 unsigned int cli_skeleton_editor_placeholder_made(const CliSkeletonEditorCfg *args);
-// The row under the active skin of the bone or the constraint of the row `at`, whose skin icon a press took. The row
-// is REDDO2D_NONE where the active skin does not name it (skeleton_editor_link.c)
+// A press on the skin icon of the row `at`. Each skin that names its bone or its constraint opens, and the rows of the
+// record under them are the selection, as in Spine. The answer is the line from 1 of the first of them, 0 for none
+// (skeleton_editor_link.c)
 unsigned int cli_skeleton_editor_skin_row(const CliSkeletonEditorCfg *args);
 // Add to Skin of Spine on the view `key`. With the mode off, the mode goes on and the picked bone or constraint goes
 // into the active skin. With the mode on, the mode goes off. 1 where the text changes (skeleton_editor_link.c)
