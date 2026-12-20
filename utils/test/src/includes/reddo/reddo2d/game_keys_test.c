@@ -83,6 +83,8 @@ int program_main(int word_count, char **words)
                   row_holds("sprite_index", "dot.move", 1u) && row_holds("light_x", "-4", 1u) &&
                   row_holds("depth", "2", 1u) && row_empty("light_y") && row_empty("solid"),
               "an object gives its name, then each key of its table, with a value where the line gives one");
+    cli_check(row_empty("image_alpha") && row_empty("image_blend") && row_empty("visible"),
+              "an object gives a row for its alpha, its tint and its visibility where the line gives none");
     const Reddo2dGameKey *const layers = row_of("caster_layers");
     cli_check(row_holds("caster_layers", "far", 1u) && (layers->from + 14u == layers->at),
               "a key takes the next word as its value, and its row names the place of the key");
