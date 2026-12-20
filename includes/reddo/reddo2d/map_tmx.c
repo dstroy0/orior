@@ -229,3 +229,22 @@ unsigned int map_tsx_read(MapRead *read, Reddo2dMapTileset *tileset)
     const unsigned int answer = map_tileset_filled(read, root, tileset);
     return (answer == REDDO2D_READ) ? tmx_tileset_read(read, root, tileset) : answer;
 }
+
+unsigned int map_tmx_layer_node(const Reddo2dXml *xml, unsigned int layer)
+{
+    const unsigned int root = tmx_root(xml);
+    unsigned int left = layer;
+    unsigned int node = (root == REDDO2D_NONE) ? 0u : (root + 1u);
+    while ((root != REDDO2D_NONE) && (node < xml->nodes[root].end))
+    {
+        const int kept =
+            tmx_is(xml, node, "layer") || tmx_is(xml, node, "objectgroup") || tmx_is(xml, node, "imagelayer");
+        if (kept && (left == 0u))
+        {
+            return node;
+        }
+        left -= kept ? 1u : 0u;
+        node = tmx_is(xml, node, "group") ? (node + 1u) : xml->nodes[node].end;
+    }
+    return REDDO2D_NONE;
+}

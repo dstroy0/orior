@@ -153,6 +153,27 @@ typedef struct
     unsigned int persistent;
 } Reddo2dMap;
 
+// The keys of a layer that an editor writes, in this order: offsetx, offsety, parallaxx, parallaxy, opacity and
+// visible. Tiled gives them each the same name in TMX and in TMJ
+#define REDDO2D_MAP_KEYS 6u
+
+// A key of a layer in the text of its file. It holds the name of the key, and whether the file gives it. A key that
+// the file gives holds the first byte of its value and its bytes, with no quotes. Then it holds the bytes that a
+// removal of the key takes out, from `from` to the byte before `to`.
+//
+// A key that the file does not give holds the byte where its write goes, in `from` and `to` alike. Last, the key holds
+// whether the file is TMJ. A write in TMX is an attribute, and a write in TMJ is a member
+typedef struct
+{
+    const char *key;
+    unsigned int given;
+    unsigned int at;
+    unsigned int length;
+    unsigned int from;
+    unsigned int to;
+    unsigned int json;
+} Reddo2dMapKey;
+
 // The `length` bytes at `text` read into `map` as TMX or TMJ, its cells taken for `owner` on the persistent tier where
 // `persistent` is 1, else the temporary tier. The answer is REDDO2D_READ, or one of these refusals:
 // - REDDO2D_MARKUP for a file that does not read as XML or JSON, or that has no map.
@@ -176,6 +197,11 @@ unsigned int reddo2d_map_finished(const Reddo2dMapCfg *args);
 unsigned int reddo2d_map_flag(const Reddo2dMapCfg *args);
 // The tileset of the gid `gid` of `map_read`, its flips taken off, REDDO2D_NONE for the gid 0 or a gid of no tileset
 unsigned int reddo2d_map_tileset(const Reddo2dMapCfg *args);
+// The keys of the layer `layer` of the `length` bytes at `text` into `keys_out`, REDDO2D_MAP_KEYS of them. The layer
+// counts in the order that reddo2d_map_read puts the layers of the map. The parse takes one cell of the temporary tier
+// from `owner`, and gives it back. The answer is REDDO2D_READ, a refusal of the parse of reddo2d_map_read, or
+// REDDO2D_RANGE past the last layer
+unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args);
 // Each cell of `map` given back
 void reddo2d_map_ended(const Reddo2dMapCfg *args);
 
@@ -191,6 +217,8 @@ struct Reddo2dMapCfg
     unsigned int *line_out;
     const char *name;
     unsigned int gid;
+    unsigned int layer;
+    Reddo2dMapKey *keys_out;
 };
 
 typedef struct
@@ -200,15 +228,17 @@ typedef struct
     unsigned int (*finished)(const Reddo2dMapCfg *args);
     unsigned int (*flag)(const Reddo2dMapCfg *args);
     unsigned int (*tileset)(const Reddo2dMapCfg *args);
+    unsigned int (*keys)(const Reddo2dMapCfg *args);
     void (*ended)(const Reddo2dMapCfg *args);
 } Reddo2dMapNs;
-EMBED_TABLE_LAYOUT(Reddo2dMapNs, read, tileset_read, finished, flag, tileset, ended);
+EMBED_TABLE_LAYOUT(Reddo2dMapNs, read, tileset_read, finished, flag, tileset, keys, ended);
 EMBED_TABLE_STORAGE Reddo2dMapNs reddo2d_map EMBED_UNUSED = {
     .read = reddo2d_map_read,
     .tileset_read = reddo2d_map_tileset_read,
     .finished = reddo2d_map_finished,
     .flag = reddo2d_map_flag,
     .tileset = reddo2d_map_tileset,
+    .keys = reddo2d_map_keys,
     .ended = reddo2d_map_ended,
 };
 

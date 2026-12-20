@@ -24,14 +24,6 @@ static const char s_blanks[] = " \t\r\n";
 // the flag of a solid tile, at the bytes of a name
 static const char s_solid[REDDO2D_CHAIN_BYTES] = "solid";
 
-// The parse of a file: its source, its XML where it is TMX, and the cell of its tables
-typedef struct
-{
-    MapSource source;
-    Reddo2dXml xml;
-    void *cell;
-} MapParse;
-
 // the bytes of a table of `count` records of `size` bytes, aligned to 8
 static unsigned long long map_table_bytes(unsigned long long count, unsigned long long size)
 {
@@ -63,10 +55,8 @@ static unsigned int map_json_bound(const char *text, unsigned int length)
     return count;
 }
 
-// The parse of the `length` bytes at `text` into `parse`, as XML where its first byte past the blanks is `<` and as
-// JSON where it is `{`. The answer is REDDO2D_READ, REDDO2D_MARKUP, a refusal of the XML, or REDDO2D_NO_CELL
-static unsigned int map_parsed(const char *text, unsigned int length, MapParse *parse, const CellOwner *owner,
-                               unsigned int *line_out)
+unsigned int map_parsed(const char *text, unsigned int length, MapParse *parse, const CellOwner *owner,
+                        unsigned int *line_out)
 {
     const unsigned int skip =
         (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = length, .other = s_blanks);
@@ -117,8 +107,7 @@ static unsigned int map_parsed(const char *text, unsigned int length, MapParse *
                       .line_out = line_out);
 }
 
-// the parse given back
-static void map_parse_ended(MapParse *parse, const CellOwner *owner)
+void map_parse_ended(MapParse *parse, const CellOwner *owner)
 {
     if (parse->cell != NULL)
     {

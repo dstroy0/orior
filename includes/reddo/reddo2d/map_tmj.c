@@ -232,3 +232,38 @@ unsigned int map_tsj_read(MapRead *read, Reddo2dMapTileset *tileset)
     const unsigned int answer = map_tileset_filled(read, 0u, tileset);
     return (answer == REDDO2D_READ) ? tmj_tileset_read(read, 0u, tileset) : answer;
 }
+
+// The layer that `left` counts down to in the array `layers` and the groups inside it. Each layer that passes takes one
+// from `left`. The answer is its node, or REDDO2D_NONE where the array ends first
+static unsigned int tmj_layer_found(const MapSource *source, unsigned int layers, unsigned int *left)
+{
+    const unsigned int count =
+        ((layers != 0u) && (source->tokens[layers].type == CFG_JSON_ARRAY)) ? source->tokens[layers].count : 0u;
+    unsigned int layer = layers + 1u;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const StatementWord type = map_word(source, layer, "type");
+        const unsigned int inner = statement_word_is(type, "group")
+                                       ? tmj_layer_found(source, tmj_member(source, layer, "layers"), left)
+                                       : REDDO2D_NONE;
+        if (inner != REDDO2D_NONE)
+        {
+            return inner;
+        }
+        const int kept = statement_word_is(type, "tilelayer") || statement_word_is(type, "objectgroup") ||
+                         statement_word_is(type, "imagelayer");
+        if (kept && (*left == 0u))
+        {
+            return layer;
+        }
+        *left -= kept ? 1u : 0u;
+        layer = source->tokens[layer].next;
+    }
+    return REDDO2D_NONE;
+}
+
+unsigned int map_tmj_layer_node(const MapSource *source, unsigned int layer)
+{
+    unsigned int left = layer;
+    return tmj_layer_found(source, tmj_member(source, 0u, "layers"), &left);
+}
