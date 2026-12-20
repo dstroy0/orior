@@ -848,9 +848,14 @@ static void refusals_checked(void)
               "a tileset of single images, with no image of its own, does not draw");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check(
-        (game_of("game g\natlas aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa a.atlas\nmap one one.tmx\n") ==
-         REDDO2D_READ) &&
-            (atlas_of("a.png\nsize: 8, 8\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n  bounds: 0, 0, 4, 4\n") == REDDO2D_READ) &&
+        (game_of(
+             "game g\natlas "
+             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+             "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa a.atlas\nmap one one.tmx\n") == REDDO2D_READ) &&
+            (atlas_of(
+                 "a.png\nsize: 8, 8\n"
+                 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                 "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n  bounds: 0, 0, 4, 4\n") == REDDO2D_READ) &&
             (map_of(s_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_TEXT_LONG) && (line == 2u),
         "a sprite whose name passes its bound does not draw, at the line of its atlas");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);

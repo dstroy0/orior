@@ -168,8 +168,12 @@ static void refusals_checked(void)
                   (read_of("a.png\nr\nbounds: 1, 2, x, 4\n", &atlas, regions, &line) == REDDO2D_NUMBER) &&
                   (read_of("a.png\nr\nbounds: 1, -2, 3, 4\n", &atlas, regions, &line) == REDDO2D_RANGE),
               "a wrong word, a wrong count of values, and a value that is no number or below 0 are refusals");
-    cli_check(read_of("a.png\nan_animation_name_that_runs_past_the_sixty_four_bytes_of_a_chain_name\n", &atlas, regions,
-                      &line) == REDDO2D_TEXT_LONG,
+    cli_check(read_of("a.png\n"
+                      "an_animation_name_that_runs_past_the_bytes_of_a_chain_name_and_on_"
+                      "an_animation_name_that_runs_past_the_bytes_of_a_chain_name_and_on_"
+                      "an_animation_name_that_runs_past_the_bytes_of_a_chain_name_and_on_"
+                      "an_animation_name_that_runs_past_the_bytes_of_a_chain_name_and_on\n",
+                      &atlas, regions, &line) == REDDO2D_TEXT_LONG,
               "a name past its bound is a refusal");
     cli_check(read_of("a.png\nr\nindex: 1\nr\nindex: 1\n", &atlas, regions, &line) == REDDO2D_TWICE,
               "a name and index that come twice are a refusal");

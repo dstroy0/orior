@@ -57,7 +57,10 @@ static void names_checked(void)
                   (named("/arm.png", 3u) == REDDO2D_UNKNOWN),
               "an empty link, and a blank in a link, are refusals");
     cli_check(named("walk_1234567.png", 3u) == REDDO2D_RANGE, "an index past its digits is a refusal");
-    cli_check(named("a123456789/b123456789/c123456789/d123456789/e123456789/f123456789/g.png", 3u) == REDDO2D_TEXT_LONG,
+    cli_check(named("a123456789/b123456789/c123456789/d123456789/e123456789/f123456789/g123456789/h123456789/"
+                    "i123456789/j123456789/k123456789/l123456789/m123456789/n123456789/o123456789/p123456789/"
+                    "q123456789/r123456789/s123456789/t123456789/u123456789/v123456789/w123456789/x123456789/y.png",
+                    3u) == REDDO2D_TEXT_LONG,
               "a name past the bytes of a chain is a refusal");
 }
 

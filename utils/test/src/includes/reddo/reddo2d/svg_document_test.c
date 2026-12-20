@@ -226,10 +226,14 @@ static void refusals_checked(void)
                                "<use href=\"#p\"/><use href=\"#p\"/></svg>",
                                CHECK_SHAPES, &line) == REDDO2D_TWICE),
               "an id or a name that comes twice is a refusal");
-    cli_check(document_of("<svg><g id=\"aaaaaaaaaaaaaaaaaaaaaa\"><g id=\"bbbbbbbbbbbbbbbbbbbbbb\"><g "
-                          "id=\"cccccccccccccccccccccc\"/></g></g></svg>",
-                          CHECK_SHAPES, &line) == REDDO2D_TEXT_LONG,
-              "a chain past its bound is a refusal");
+    cli_check(
+        document_of(
+            "<svg><g id=\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\">"
+            "<g id=\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\">"
+            "<g id=\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"/>"
+            "</g></g></svg>",
+            CHECK_SHAPES, &line) == REDDO2D_TEXT_LONG,
+        "a chain past its bound is a refusal");
     cli_check((document_of("<svg><rect width=\"-1\" height=\"1\"/></svg>", CHECK_SHAPES, &line) == REDDO2D_RANGE) &&
                   (document_of("<svg viewBox=\"0 0 10\"/>", CHECK_SHAPES, &line) == REDDO2D_WORD_COUNT) &&
                   (document_of("<svg viewBox=\"0 0 1 1\" preserveAspectRatio=\"xMidYMid fit\"/>", CHECK_SHAPES,

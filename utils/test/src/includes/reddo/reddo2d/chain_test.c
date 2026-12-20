@@ -28,10 +28,32 @@ static const Reddo2dVerbRow s_verbs[CHECK_VERBS] = {
 static Reddo2dNameKey s_names[CHECK_NAMES] = {
     {"hero.arm.left", 2u}, {"hero", 0u}, {"hero.arm.left.sleeve", 3u}, {"hero.arm", 1u}};
 
+// the room of a chain that the check builds past the bytes of a chain
+static char s_built[2u * REDDO2D_CHAIN_BYTES];
+
+// The text `front`, then `links` links of one byte with a dot after each, then the text `back`, into s_built. The
+// answer is s_built
+static const char *chain_built(const char *front, unsigned int links, const char *back)
+{
+    const size_t front_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = front, .cap = REDDO2D_CHAIN_BYTES);
+    const size_t back_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = back, .cap = REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_built, .src = front, .bytes = front_length);
+    size_t at = front_length;
+    for (unsigned int link = 0u; link < links; link += 1u)
+    {
+        s_built[at] = 'a';
+        s_built[at + 1u] = '.';
+        at += 2u;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_built[at], .src = back, .bytes = back_length);
+    s_built[at + back_length] = '\0';
+    return s_built;
+}
+
 // the chain `text` read against the names and the rows of the check, into `chain`: the answer of the read
 static unsigned int chain_of(const char *text, Reddo2dChain *chain)
 {
-    // a text of the check is a few dozen bytes
+    // a text of the check is below 2 * REDDO2D_CHAIN_BYTES bytes
     const unsigned int length =
         (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = REDDO2D_STATEMENT);
     return EMBED_CALL(reddo2d_chain.read, Reddo2dChainCfg, .text = text, .length = length, .names = s_names,
@@ -100,10 +122,9 @@ static void chains_refused_checked(void)
     cli_check(chain_of("hero.rotate(deg 1", &chain) == REDDO2D_WORD_COUNT, "brackets that do not close are a refusal");
     cli_check(chain_of("hero.rotate(1 2 3 4 5 6 7 8 9)", &chain) == REDDO2D_WORD_COUNT,
               "more words than the bound are a refusal");
-    cli_check(chain_of("hero.arm.left.sleeve.a.b.c.d.e.f.g.h.i.j.k.l.m.n.o.p.q.r.s.t.u.v.w.x.y.z.rotate", &chain) ==
-                  REDDO2D_TEXT_LONG,
+    cli_check(chain_of(chain_built("hero.", REDDO2D_CHAIN_LINKS - 3u, "rotate"), &chain) == REDDO2D_TEXT_LONG,
               "a chain past its bytes is a refusal");
-    cli_check(chain_of("a.b.c.d.e.f.g.h.i.j.k.l.m.n.o.p.q.r.s.t.u.v.w.x.y.z.a.b.c.d.e.f", &chain) == REDDO2D_UNKNOWN,
+    cli_check(chain_of(chain_built("", (REDDO2D_CHAIN_BYTES / 2u) - 1u, "a"), &chain) == REDDO2D_UNKNOWN,
               "a chain of the most links that its bytes hold reads to its end");
 }
 

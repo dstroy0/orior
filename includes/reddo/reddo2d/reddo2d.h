@@ -12,17 +12,17 @@
 // object with each of its keys. Then the bytes of a dot chain with its end. Then the links of a chain, and the words
 // between the brackets of a chain
 #define REDDO2D_FILE_BYTES (1ULL << 26u)
-#define REDDO2D_STATEMENT 1024u
-#define REDDO2D_WORDS 96u
-#define REDDO2D_CHAIN_BYTES 64u
-#define REDDO2D_CHAIN_LINKS 32u
+#define REDDO2D_STATEMENT 65536u
+#define REDDO2D_WORDS 512u
+#define REDDO2D_CHAIN_BYTES 256u
+#define REDDO2D_CHAIN_LINKS 128u
 #define REDDO2D_ARGUMENTS 8u
 
 // The records of a skeleton at most: its `bone`, `slot`, `skin`, `attachment`, constraint and `animation` records. Then
 // the keyframes of all of its timelines, and the shapes of all of its attachments
 #define REDDO2D_BONES 256u
 #define REDDO2D_SLOTS 256u
-#define REDDO2D_SKINS 16u
+#define REDDO2D_SKINS 64u
 #define REDDO2D_ATTACHMENTS 1024u
 #define REDDO2D_CONSTRAINTS 64u
 #define REDDO2D_ANIMATIONS 1024u

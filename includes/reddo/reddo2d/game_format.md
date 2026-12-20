@@ -50,9 +50,9 @@ and the world keeps its fraction to 1/65536.
 | Bound | Value |
 |---|---|
 | bytes of a file | 64 MiB |
-| bytes of a line | 1023 |
-| words of a statement | 96 |
-| bytes of a name or a chain | 63 |
+| bytes of a line | 65535 |
+| words of a statement | 512 |
+| bytes of a name or a chain | 255 |
 | words in the brackets of a chain | 8 |
 | objects | 256 |
 | variables of an object, with those of its parents | 8 |

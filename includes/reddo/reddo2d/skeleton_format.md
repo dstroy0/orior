@@ -66,13 +66,13 @@ name.
 | Bound | Value |
 |---|---|
 | bytes of a file | 64 MiB |
-| bytes of a line | 1023 |
-| words of a statement | 96 |
-| bytes of a name or a chain | 63 |
+| bytes of a line | 65535 |
+| words of a statement | 512 |
+| bytes of a name or a chain | 255 |
 | words in the brackets of a chain | 8 |
 | bones | 256 |
 | `slot` records | 256 |
-| skins | 16 |
+| skins | 64 |
 | attachments | 1024 |
 | constraints | 64 |
 | animations | 1024 |

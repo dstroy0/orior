@@ -280,6 +280,9 @@ static void refusals_checked(void)
                       REDDO2D_UNKNOWN, 1u),
               "a compression that Tiled does not write is refused");
     cli_check(refused("<map width=\"1\" height=\"1\" tilewidth=\"8\" tileheight=\"8\">\n<layer name=\""
+                      "a.name.that.runs.past.the.bytes.of.a.chain.of.reddo2d.and.so.is.refused.here."
+                      "a.name.that.runs.past.the.bytes.of.a.chain.of.reddo2d.and.so.is.refused.here."
+                      "a.name.that.runs.past.the.bytes.of.a.chain.of.reddo2d.and.so.is.refused.here."
                       "a.name.that.runs.past.the.bytes.of.a.chain.of.reddo2d.and.so.is.refused.here\"/></map>",
                       REDDO2D_TEXT_LONG, 2u),
               "a name past the bytes of a chain is refused");
