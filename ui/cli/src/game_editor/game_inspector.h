@@ -8,13 +8,19 @@
 
 typedef struct GameInspectorCfg GameInspectorCfg;
 
-// The rows of the selection `selected` of `game`, read from the `length` bytes at `text`. A selection of
-// CLI_GAME_EDITOR_NONE leaves no rows. An edit ends where its row no longer stands
+// The rows of the selection `selected` of `game`, read from the `length` bytes at `text`. The rows of the line
+// `point_line` at `point_at` come last, where that line is not 0. A selection of CLI_GAME_EDITOR_NONE leaves no rows.
+// An edit ends where its row no longer stands
 void game_inspector_read(const GameInspectorCfg *args);
 // the rows and the edit gone, as a close or a refusal of the game leaves them
 void game_inspector_cleared(const GameInspectorCfg *args);
 // the count of the rows, the edit and its field into `shown_out`
 void game_inspector_shown(const GameInspectorCfg *args);
+// The key `name` to the edit of the view `key`, as cli_game_editor_keyed gives it. Where no edit is open, the answer
+// gives CLI_GAME_EDITOR_PASSED
+int game_inspector_keyed(const GameInspectorCfg *args);
+// the UTF-16 units of the `bytes` bytes of UTF-8 at `text`, as the view counts its columns
+unsigned long long game_inspector_units(const char *text, unsigned long long bytes);
 
 struct GameInspectorCfg
 {
@@ -23,6 +29,10 @@ struct GameInspectorCfg
     const char *text;
     unsigned long long length;
     CliGameEditorShown *shown_out;
+    unsigned int point_at;
+    unsigned int point_line;
+    const char *key;
+    const char *name;
 };
 
 #endif

@@ -40,6 +40,21 @@ static const char s_skeleton[] = "skeleton dot\n"
                                  "root.translate(px 0 0)\n"
                                  "end\n";
 
+// The hero under a freeform light of four points, with a caster of three points of its own
+static const char s_shaped[] = "game shaped\n"
+                               "view 32 24\n"
+                               "atlas dot dot.skeleton\n"
+                               "light glow freeform color ffffff intensity 1\n"
+                               "light_point glow -4 -4\n"
+                               "light_point glow 4 -4\n"
+                               "light_point glow 4 4\n"
+                               "light_point glow -4 4\n"
+                               "object hero sprite_index dot.dot.move light glow shadow_caster shape_editor\n"
+                               "caster_point hero -2 -2\n"
+                               "caster_point hero 2 -2\n"
+                               "caster_point hero 0 2\n"
+                               "instance hero 16 12\n";
+
 // a game with a statement that the grammar does not hold, at the line 3
 static const char s_bad[] = "game bad\n"
                             "view 32 24\n"
@@ -169,6 +184,15 @@ static int view_holds(const char *key, const char *line)
         .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
 }
 
+// One undo of the view `key`. 1 where the view took it
+static int undone(const char *key)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg);
+}
+
 // The press on the hero's handle selects it, and a drag writes the new place of the instance into its statement. One
 // pixel of the game is `scale` pixels of the window. One undo takes back the whole drag, and a press on no handle
 // selects nothing
@@ -206,12 +230,7 @@ static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
                   view_holds(key, "instance hero 21 10\n"),
               "a later move writes the place again, from the place at the press");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg) &&
-                  view_holds(key, "instance hero 16 12\n"),
-              "one undo takes back the whole drag");
+    cli_check(undone(key) && view_holds(key, "instance hero 16 12\n"), "one undo takes back the whole drag");
     cli_check(editor_stepped(key, "room/lit.game"), "the step reads the game as it was");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
                      .x = x - (10 * scale), .y = y);
@@ -261,6 +280,17 @@ static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, un
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
 }
 
+// a press on the frame at `x`, `y`, let go at once where `released` is not 0
+static void frame_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, int x, int y, int released)
+{
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = 0u, .x = x,
+                     .y = y);
+    if (released != 0)
+    {
+        EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    }
+}
+
 // The rows of the hero: the words of its instance, then the name and the keys of its object. An edit of a row writes
 // its value into the text, and one undo takes it back
 static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
@@ -271,9 +301,7 @@ static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     const int scale = (int)shown.scale;
     const int x = frame_left(frame, &shown) + (16 * scale);
     const int y = frame_top(frame, &shown) + (12 * scale);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = 0u, .x = x,
-                     .y = y);
-    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    frame_pressed(work, frame, glyphs, x, y, 1);
     shown_read(frame, &shown);
     cli_check((shown.selected == 0u) && (shown.rows > 9u) && (shown.editing == CLI_GAME_EDITOR_NONE),
               "a press on the hero shows its rows, and no edit is open");
@@ -292,11 +320,7 @@ static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && view_holds(key, "instance hero 20 12\n"),
               "Enter writes the field in place of the value");
     cli_check(editor_stepped(key, "room/lit.game") && row_holds(1u, "x", "20"), "the step reads the new value");
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg) &&
-                  view_holds(key, "instance hero 16 12\n") && editor_stepped(key, "room/lit.game"),
+    cli_check(undone(key) && view_holds(key, "instance hero 16 12\n") && editor_stepped(key, "room/lit.game"),
               "one undo takes back the edit");
 }
 
@@ -340,6 +364,65 @@ static void fields_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
     shown_read(frame, &shown);
     cli_check((shown.rows == 0u) && (shown.editing == CLI_GAME_EDITOR_NONE), "a close clears the inspector");
     cli_check(mmgr_owner_in_use(g_game_editor_owner) == 0u, "a close gives back each cell of the game");
+}
+
+// The points of the light and the caster of the hero stand round the hero. A drag of a point writes its place, a press
+// on an edge adds a point, and Delete takes a point out. A shape keeps 3 points, and undo takes back each change
+static void shapes_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("room/shaped.game", key_text);
+    cli_check(EMBED_CALL(cli_game_editor.opened, CliGameEditorCfg, .key = key) &&
+                  editor_stepped(key, "room/shaped.game"),
+              "the editor opens and reads the shaped game");
+    CliGameEditorShown shown;
+    shown_read(frame, &shown);
+    // the sides and the scale of the frame are far inside an int
+    const int scale = (int)shown.scale;
+    const int left = frame_left(frame, &shown);
+    const int top = frame_top(frame, &shown);
+    frame_pressed(work, frame, glyphs, left + (16 * scale), top + (12 * scale), 1);
+    shown_read(frame, &shown);
+    CliGameEditorPoint point;
+    cli_check((shown.points == 7u) && (shown.point == CLI_GAME_EDITOR_NONE) &&
+                  EMBED_CALL(cli_game_editor.point, CliGameEditorCfg, .index = 4u, .point_out = &point) &&
+                  (point.x == 14 * scale) && (point.y == 10 * scale) && (point.line == 10u) && (point.next == 5u),
+              "the hero shows the 4 points of its light, then the 3 points of its caster");
+    frame_pressed(work, frame, glyphs, left + (12 * scale), top + (8 * scale), 0);
+    shown_read(frame, &shown);
+    cli_check((shown.point == 0u) && row_holds(shown.rows - 2u, "x", "-4") && row_holds(shown.rows - 1u, "y", "-4"),
+              "a press on a point selects it, and the rows of its line come last");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(pixel_at(raster, left + (12 * scale) - 2, top + (8 * scale) - 2) == palette->signal,
+              "the square of the selected point takes the signal color");
+    cli_check((EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .x = left + (14 * scale), .y = top + (9 * scale)) == WORK_EDITED) &&
+                  view_holds(key, "light_point glow -2 -3\n"),
+              "a drag of a point writes its new place in its line");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = left, .y = top);
+    cli_check(undone(key) && view_holds(key, "light_point glow -4 -4\n") && editor_stepped(key, "room/shaped.game"),
+              "one undo takes back the drag of the point");
+    frame_pressed(work, frame, glyphs, left + (16 * scale), top + (8 * scale), 1);
+    cli_check(view_holds(key, "light_point glow -4 -4\nlight_point glow 0 -4\nlight_point glow 4 -4\n"),
+              "a press on an edge adds a point after the first point of the edge");
+    cli_check(editor_stepped(key, "room/shaped.game"), "the step reads the added point");
+    shown_read(frame, &shown);
+    cli_check((shown.points == 8u) && (shown.point == 1u), "the added point is the selected point");
+    cli_check((key_sent(work, frame, glyphs, "Delete") == (int)WORK_EDITED) &&
+                  view_holds(key, "light_point glow -4 -4\nlight_point glow 4 -4\n"),
+              "Delete takes the selected point out");
+    cli_check(editor_stepped(key, "room/shaped.game"), "the step reads the shape without the point");
+    shown_read(frame, &shown);
+    cli_check((shown.points == 7u) && (shown.point == CLI_GAME_EDITOR_NONE), "no point stays selected after Delete");
+    frame_pressed(work, frame, glyphs, left + (14 * scale), top + (10 * scale), 1);
+    shown_read(frame, &shown);
+    cli_check((shown.point == 4u) && (key_sent(work, frame, glyphs, "Delete") == (int)WORK_TAKEN) &&
+                  view_holds(key, "caster_point hero -2 -2\ncaster_point hero 2 -2\n"),
+              "a shape of 3 points keeps its point after Delete");
+    cli_check(undone(key) && undone(key) && view_holds(key, "light_point glow -4 -4\nlight_point glow 4 -4\n") &&
+                  !view_holds(key, "light_point glow 0 -4\n"),
+              "two undos take back the Delete and the added point");
+    EMBED_CALL(cli_game_editor.closed, CliGameEditorCfg, .key = key);
 }
 
 // a text that the read refuses shows its refusal, with the path and the line, in place of the frame
@@ -395,6 +478,7 @@ int program_main(int word_count, char **words)
     file_written("room/lit.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
     file_written("room/bad.game", s_bad);
+    file_written("room/shaped.game", s_shaped);
     char key_text[NAME_MAX_LEN];
     const char *const key = view_opened("room/lit.game", key_text);
     cli_check(EMBED_CALL(cli_game_editor.opened, CliGameEditorCfg, .key = key), "the tab opens as a game");
@@ -410,6 +494,7 @@ int program_main(int word_count, char **words)
     drag_checked(&work, &frame, &glyphs, key);
     rows_checked(&work, &frame, &glyphs, key);
     fields_checked(&work, &frame, &glyphs, key);
+    shapes_checked(&raster, &work, &frame, &glyphs, palette);
     refusal_checked(&raster, &work, &frame, &glyphs, palette);
     return cli_on_check();
 }

@@ -66,7 +66,7 @@ static Reddo2dGameKey s_keys[REDDO2D_GAME_KEYS];
 
 // The UTF-16 units of the `bytes` bytes of UTF-8 at `text`. Each first byte of a character is one unit. A character of
 // four bytes takes two units, and the three bytes that follow its first byte mark it
-static unsigned long long inspector_units(const char *text, unsigned long long bytes)
+unsigned long long game_inspector_units(const char *text, unsigned long long bytes)
 {
     unsigned long long units = 0ULL;
     unsigned long long at = 0ULL;
@@ -157,6 +157,10 @@ void game_inspector_read(const GameInspectorCfg *args)
         {
             const Reddo2dLight *const light = &game->lights[object->lamp];
             inspector_line_read(args->text, args->length, light->at, light->line);
+        }
+        if (args->point_line != 0u)
+        {
+            inspector_line_read(args->text, args->length, args->point_at, args->point_line);
         }
     }
     if ((s_inspector.editing != CLI_GAME_EDITOR_NONE) && (s_inspector.editing >= s_inspector.count))
@@ -303,8 +307,8 @@ static void inspector_entry_read(const EachTextLengthCfg *args)
     {
         return;
     }
-    entry->from = inspector_units(line, from);
-    entry->to = entry->from + inspector_units(line + from, to - from);
+    entry->from = game_inspector_units(line, from);
+    entry->to = entry->from + game_inspector_units(line + from, to - from);
     entry->ready = 1;
 }
 
@@ -330,7 +334,7 @@ static int inspector_entered(const char *key)
     return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) != 0;
 }
 
-int cli_game_editor_keyed(const CliGameEditorCfg *args)
+int game_inspector_keyed(const GameInspectorCfg *args)
 {
     if (s_inspector.editing == CLI_GAME_EDITOR_NONE)
     {

@@ -7,6 +7,7 @@
 // The read of the text copies the bake of r2d (ui/r2d/r2d_frame.c): the serial of the text tells a change
 #include "game_editor.h"
 #include "game_inspector.h"
+#include "game_shape.h"
 
 #include "../../../../includes/editor/document.h"
 #include "../../../../includes/editor/view.h"
@@ -40,25 +41,45 @@ typedef struct
     embed_i32 start_y;
 } GameEditor;
 
-// The place of a drag that goes to the text. First the place of the instance in whole pixels of the game, and the place
-// of its line in the text. Then the new place as text and its bytes. Then the span of the old place in the line, from
-// the first byte of x to the last byte of y. Last, whether the new place differs from the old
-typedef struct
-{
-    long long x;
-    long long y;
-    unsigned int at;
-    char put[CLI_GAME_EDITOR_LINE_BYTES];
-    unsigned long long length;
-    unsigned long long from;
-    unsigned long long to;
-    int differs;
-} GameEditorWrite;
-
-// the bytes that part the words of a line
-static const char s_gaps[] = " \t\r";
-
 static GameEditor s_editor;
+
+// the shapes of the selection as the game and the frame of the editor give them, for the view `key`
+static GameShapeCfg editor_shape(const char *key)
+{
+    const Reddo2dWorld *const world = &s_editor.runner.world;
+    return (GameShapeCfg){.game = (s_editor.running != 0u) ? &s_editor.runner.play.game : NULL,
+                          .view_x = world->view_x,
+                          .view_y = world->view_y,
+                          .scale = s_editor.runner.scale,
+                          .selected = s_editor.selected,
+                          .key = key};
+}
+
+// The rows of the inspector read for the selection and its selected point, from the `length` bytes at `text`
+static void editor_inspected(const char *text, unsigned long long length)
+{
+    unsigned int point_at = 0u;
+    unsigned int point_line = 0u;
+    GameShapeCfg shape = editor_shape(s_editor.key);
+    shape.at_out = &point_at;
+    shape.line_out = &point_line;
+    (void)game_shape_line(&shape);
+    game_inspector_read(&(GameInspectorCfg){.game = &s_editor.runner.play.game,
+                                            .selected = s_editor.selected,
+                                            .text = text,
+                                            .length = length,
+                                            .point_at = point_at,
+                                            .point_line = point_line});
+}
+
+// the selection, its point, its drag and the rows of the inspector taken back
+static void editor_unselected(void)
+{
+    s_editor.selected = CLI_GAME_EDITOR_NONE;
+    s_editor.held = 0u;
+    game_shape_cleared(&(GameShapeCfg){.game = NULL});
+    game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+}
 
 // the room of the view across and down, 1 at least, as a room of none still makes a view of the scale 1
 static unsigned int editor_room(unsigned int pixels)
@@ -119,16 +140,15 @@ static void editor_text_read(const EachTextLengthCfg *args)
         if ((s_editor.selected != CLI_GAME_EDITOR_NONE) &&
             (s_editor.selected >= s_editor.runner.play.game.count.placements))
         {
-            s_editor.selected = CLI_GAME_EDITOR_NONE;
-            s_editor.held = 0u;
+            editor_unselected();
         }
-        game_inspector_read(&(GameInspectorCfg){.game = &s_editor.runner.play.game,
-                                                .selected = s_editor.selected,
-                                                .text = args->text,
-                                                .length = args->length});
+        const GameShapeCfg shape = editor_shape(s_editor.key);
+        game_shape_read(&shape);
+        editor_inspected(args->text, args->length);
     }
     else
     {
+        game_shape_cleared(&(GameShapeCfg){.game = NULL});
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_refused(refused, line, answer);
     }
@@ -138,8 +158,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
 static void editor_rows_read(const EachTextLengthCfg *args)
 {
     (void)args->context;
-    game_inspector_read(&(GameInspectorCfg){
-        .game = &s_editor.runner.play.game, .selected = s_editor.selected, .text = args->text, .length = args->length});
+    editor_inspected(args->text, args->length);
 }
 
 int cli_game_editor_opened(const CliGameEditorCfg *args)
@@ -151,9 +170,7 @@ int cli_game_editor_opened(const CliGameEditorCfg *args)
     editor_ended();
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.key, .src = args->key, .cap = NAME_MAX_LEN);
     s_editor.read = 0u;
-    s_editor.selected = CLI_GAME_EDITOR_NONE;
-    s_editor.held = 0u;
-    game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+    editor_unselected();
     return 1;
 }
 
@@ -166,9 +183,7 @@ void cli_game_editor_closed(const CliGameEditorCfg *args)
     editor_ended();
     s_editor.key[0] = '\0';
     s_editor.read = 0u;
-    s_editor.selected = CLI_GAME_EDITOR_NONE;
-    s_editor.held = 0u;
-    game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+    editor_unselected();
 }
 
 int cli_game_editor_step(const CliGameEditorCfg *args)
@@ -205,6 +220,7 @@ static void editor_rescaled(void)
     {
         // the refused runner gave back its cells, and its play keeps the path and the line of the refusal
         s_editor.running = 0u;
+        game_shape_cleared(&(GameShapeCfg){.game = NULL});
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_refused(s_editor.runner.play.game_path, s_editor.runner.play.line, answer);
     }
@@ -248,6 +264,9 @@ void cli_game_editor_view(const CliGameEditorCfg *args)
     shown->handles = (s_editor.running != 0u) ? s_editor.runner.play.game.count.placements : 0u;
     shown->selected = (s_editor.running != 0u) ? s_editor.selected : CLI_GAME_EDITOR_NONE;
     game_inspector_shown(&(GameInspectorCfg){.shown_out = shown});
+    GameShapeCfg shape = editor_shape(s_editor.key);
+    shape.shown_out = shown;
+    game_shape_shown(&shape);
 }
 
 // The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of
@@ -271,19 +290,41 @@ int cli_game_editor_handle(const CliGameEditorCfg *args)
     const int x = editor_on_frame(placement->x, world->view_x);
     const int y = editor_on_frame(placement->y, world->view_y);
     const int lit = object->light[0] != '\0';
+    // the light of an instance that faces back lies to the other side of its place, as the scene puts it
+    const int across = (object->value[REDDO2D_OBJECT_IMAGE_XSCALE] < 0) ? -1 : 1;
+    const int down = (object->value[REDDO2D_OBJECT_IMAGE_YSCALE] < 0) ? -1 : 1;
     *args->handle_out = (CliGameEditorHandle){
         .x = x,
         .y = y,
         .line = placement->line,
-        .light_x = x + editor_on_frame(object->value[REDDO2D_OBJECT_LIGHT_X], 0),
-        .light_y = y + editor_on_frame(object->value[REDDO2D_OBJECT_LIGHT_Y], 0),
+        .light_x = x + (across * editor_on_frame(object->value[REDDO2D_OBJECT_LIGHT_X], 0)),
+        .light_y = y + (down * editor_on_frame(object->value[REDDO2D_OBJECT_LIGHT_Y], 0)),
         .lit = lit ? 1u : 0u,
     };
     return 1;
 }
 
+int cli_game_editor_point(const CliGameEditorCfg *args)
+{
+    GameShapeCfg shape = editor_shape(s_editor.key);
+    shape.index = args->index;
+    shape.point_out = args->point_out;
+    return game_shape_point(&shape);
+}
+
 int cli_game_editor_pressed(const CliGameEditorCfg *args)
 {
+    GameShapeCfg shape = editor_shape(s_editor.key);
+    shape.x = args->x;
+    shape.y = args->y;
+    if (game_shape_pressed(&shape))
+    {
+        s_editor.held = 0u;
+        game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_rows_read,
+                         .context = NULL);
+        return 1;
+    }
     const unsigned int before = s_editor.selected;
     unsigned int nearest = CLI_GAME_EDITOR_NONE;
     long long least = (long long)CLI_GAME_EDITOR_GRIP * CLI_GAME_EDITOR_GRIP;
@@ -311,102 +352,35 @@ int cli_game_editor_pressed(const CliGameEditorCfg *args)
         s_editor.start_x = placement->x;
         s_editor.start_y = placement->y;
     }
-    if (nearest != before)
-    {
-        game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_rows_read,
-                         .context = NULL);
-    }
+    // a press that leaves the shapes takes the selected point back, and so the rows read again
+    game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_rows_read,
+                     .context = NULL);
     return nearest != before;
-}
-
-// the `bytes` bytes at `text` that start with a run of gaps, and the bytes of that run
-static size_t editor_gap(const char *text, size_t bytes)
-{
-    return EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_gaps,
-                      .other_cap = sizeof(s_gaps));
-}
-
-// the `bytes` bytes at `text` that start with a word, and the bytes of that word
-static size_t editor_word(const char *text, size_t bytes)
-{
-    return EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = bytes, .other = s_gaps,
-                      .other_cap = sizeof(s_gaps));
-}
-
-// The new place of a drag laid against the `instance` line of the text, inside the call that reads the text. The
-// line holds the word `instance`, the object, then x and y. The span from x to y takes the new place
-static void editor_line_read(const EachTextLengthCfg *args)
-{
-    // Explicit cast reads the context as the write that the drag gave
-    GameEditorWrite *const write = (GameEditorWrite *)args->context;
-    if (write->at >= args->length)
-    {
-        return;
-    }
-    const char *const line = args->text + write->at;
-    const size_t rest = (size_t)(args->length - write->at);
-    const char *const end = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line, .cap = rest, .byte = '\n');
-    // the end of a line is inside the text, after its start
-    const size_t bytes = (end != NULL) ? (size_t)(end - line) : rest;
-    size_t at = editor_word(line, bytes);
-    at += editor_gap(line + at, bytes - at);
-    at += editor_word(line + at, bytes - at);
-    at += editor_gap(line + at, bytes - at);
-    const size_t from = at;
-    at += editor_word(line + at, bytes - at);
-    at += editor_gap(line + at, bytes - at);
-    at += editor_word(line + at, bytes - at);
-    VerbaLinea put = mmgr_line_over(write->put, CLI_GAME_EDITOR_LINE_BYTES);
-    mmgr_line_decimal_signed(&put, write->x);
-    mmgr_line_ch(&put, ' ');
-    mmgr_line_decimal_signed(&put, write->y);
-    write->length = mmgr_line_finish(&put);
-    write->from = from;
-    write->to = at;
-    write->differs =
-        ((at - from) != write->length) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = line + from, .other = write->put,
-                                                      .bytes = (embed_word)write->length) != 0);
-}
-
-// `pixels` of the window in whole pixels of the game, rounded down
-static long long editor_in_game(int pixels)
-{
-    const long long scale = (s_editor.runner.scale != 0u) ? (long long)s_editor.runner.scale : 1LL;
-    const long long whole = pixels / scale;
-    return ((pixels < 0) && ((whole * scale) != pixels)) ? (whole - 1LL) : whole;
 }
 
 int cli_game_editor_moved(const CliGameEditorCfg *args)
 {
+    GameShapeCfg shape = editor_shape(s_editor.key);
+    shape.x = args->x;
+    shape.y = args->y;
+    if (game_shape_moved(&shape))
+    {
+        return 1;
+    }
     if ((s_editor.held == 0u) || (s_editor.running == 0u) || (s_editor.selected == CLI_GAME_EDITOR_NONE))
     {
         return 0;
     }
     const Reddo2dPlacement *const placement = &s_editor.runner.play.game.placements[s_editor.selected];
-    GameEditorWrite write = {
-        .x = ((long long)s_editor.start_x >> REDDO2D_FIXED_SHIFT) + editor_in_game(args->x - s_editor.pressed_x),
-        .y = ((long long)s_editor.start_y >> REDDO2D_FIXED_SHIFT) + editor_in_game(args->y - s_editor.pressed_y),
-        .at = placement->at,
-    };
-    const unsigned int line = placement->line;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_line_read,
-                     .context = &write);
-    if (!write.differs || (line == 0u))
-    {
-        return 0;
-    }
-    // The words of an `instance` line before its place are names of the game, and their bytes are their units
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = write.put,
-                                .length = write.length,
-                                .from = {(unsigned long long)line - 1ULL, write.from},
-                                .to = {(unsigned long long)line - 1ULL, write.to},
-                                .drag = (s_editor.written != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const int taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_editor.key, .input = &replaced,
-                                 .err_msg = &err_msg) != 0;
+    shape.x = args->x - s_editor.pressed_x;
+    shape.y = args->y - s_editor.pressed_y;
+    shape.at = placement->at;
+    shape.line = placement->line;
+    shape.place_x = (long long)s_editor.start_x >> REDDO2D_FIXED_SHIFT;
+    shape.place_y = (long long)s_editor.start_y >> REDDO2D_FIXED_SHIFT;
+    shape.drag = (s_editor.written != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
+    const int taken = game_shape_placed(&shape);
     s_editor.written = (taken || (s_editor.written != 0u)) ? 1u : 0u;
     return taken;
 }
@@ -416,6 +390,20 @@ void cli_game_editor_released(const CliGameEditorCfg *args)
     (void)args;
     s_editor.held = 0u;
     s_editor.written = 0u;
+    game_shape_released(&(GameShapeCfg){.game = NULL});
+}
+
+int cli_game_editor_keyed(const CliGameEditorCfg *args)
+{
+    const int inspected = game_inspector_keyed(
+        &(GameInspectorCfg){.game = &s_editor.runner.play.game, .key = args->key, .name = args->name});
+    if (inspected != CLI_GAME_EDITOR_PASSED)
+    {
+        return inspected;
+    }
+    GameShapeCfg shape = editor_shape(args->key);
+    shape.name = args->name;
+    return game_shape_keyed(&shape);
 }
 
 int cli_game_editor_row(const CliPreviewImageCfg *args)

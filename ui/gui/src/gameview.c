@@ -126,6 +126,36 @@ static void gameview_handles_draw(const WorkCfg *args, Rect place, const CliGame
     }
 }
 
+// The shapes of the selection over the frame at `place`. Each edge is a line in the guide color, and each point is a
+// small square. The square of the selected point takes the signal color, and each other square takes the link color
+static void gameview_points_draw(const WorkCfg *args, Rect place, const CliGameEditorShown *shown)
+{
+    const int side = gameview_scaled(args, CLI_GAME_EDITOR_GRIP) / 2;
+    for (unsigned int index = 0u; index < shown->points; index += 1u)
+    {
+        CliGameEditorPoint point;
+        CliGameEditorPoint next;
+        const int edged = EMBED_CALL(cli_game_editor.point, CliGameEditorCfg, .index = index, .point_out = &point) &&
+                          (point.next != CLI_GAME_EDITOR_NONE) &&
+                          EMBED_CALL(cli_game_editor.point, CliGameEditorCfg, .index = point.next, .point_out = &next);
+        if (edged)
+        {
+            EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->raster, .color = args->palette->guide,
+                       .x0 = place.x + point.x, .y0 = place.y + point.y, .x1 = place.x + next.x, .y1 = place.y + next.y,
+                       .clip = args->rect);
+        }
+    }
+    for (unsigned int index = 0u; index < shown->points; index += 1u)
+    {
+        CliGameEditorPoint point;
+        if (EMBED_CALL(cli_game_editor.point, CliGameEditorCfg, .index = index, .point_out = &point))
+        {
+            const Color color = (index == shown->point) ? args->palette->signal : args->palette->link;
+            gameview_square_draw(args, place.x + point.x, place.y + point.y, side, color);
+        }
+    }
+}
+
 // One row of the inspector at `line`. The key stands at the left in the quiet color. The value stands at the right,
 // in the signal color where it is a refusal. The row of the edit shows the field on the ground of a selection, with
 // the caret after its last character
@@ -210,6 +240,7 @@ static void gameview_drawn(const WorkCfg *args)
     EMBED_CALL(gui_preview_image.draw, GuiPreviewImageCfg, .raster = args->raster, .place = place, .clip = args->rect,
                .source = (CliPreviewImage){0u, 0u, 0u, shown.width, shown.height}, .row = cli_game_editor_row);
     gameview_handles_draw(args, place, &shown);
+    gameview_points_draw(args, place, &shown);
 }
 
 // Each point of the frame is on the frame, which is 0. Each row of the inspector that shows is 1 past its place among

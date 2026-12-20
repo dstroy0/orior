@@ -17,8 +17,8 @@ typedef struct CliGameEditorCfg CliGameEditorCfg;
 // the bytes of the value of a key and of the field of an edit, with the 0 at the end
 #define CLI_GAME_EDITOR_VALUE_BYTES REDDO2D_CHAIN_BYTES
 
-// the rows of the inspector: the keys of an instance, then those of its object and its light
-#define CLI_GAME_EDITOR_ROWS (3u * REDDO2D_GAME_KEYS)
+// the rows of the inspector: the keys of an instance, then those of its object, its light and its selected point
+#define CLI_GAME_EDITOR_ROWS (4u * REDDO2D_GAME_KEYS)
 
 // the answers of a key to the editor: it passes on, the editor takes it, or the text of the view changed
 #define CLI_GAME_EDITOR_PASSED 0
@@ -55,8 +55,10 @@ typedef struct
 // shows, its width and height in the pixels of the window, and its scale. Then the count of the handles and the
 // selected handle, CLI_GAME_EDITOR_NONE for none. Then the text of the refusal and its bytes, 0 where none.
 //
-// Last come the rows of the inspector and the row of the edit, CLI_GAME_EDITOR_NONE for none. Then the text of the
-// field of the edit and its bytes, and the reason that the field refused its last text, NULL for none
+// Then come the rows of the inspector and the row of the edit, CLI_GAME_EDITOR_NONE for none. Then the text of the
+// field of the edit and its bytes, and the reason that the field refused its last text, NULL for none.
+//
+// Last come the points of the shapes of the selection and the selected point, CLI_GAME_EDITOR_NONE for none
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -73,7 +75,22 @@ typedef struct
     char field[CLI_GAME_EDITOR_VALUE_BYTES];
     unsigned int field_length;
     const char *field_refusal;
+    unsigned int points;
+    unsigned int point;
 } CliGameEditorShown;
+
+// A point of a shape of the selection: a point of its freeform or mesh light, then a point of its shape caster. It
+// holds its place on the frame in the pixels of the window and the line of its statement, from 1. Then the point at
+// the other end of its edge, CLI_GAME_EDITOR_NONE for none. Last, whether it is a point of a mesh light, which takes
+// no point from a press on its edge and gives none to Delete
+typedef struct
+{
+    int x;
+    int y;
+    unsigned int line;
+    unsigned int next;
+    unsigned int mesh;
+} CliGameEditorPoint;
 
 // A handle: an instance at the start of the game. It holds its place on the frame in the pixels of the window, and
 // the line of its statement, from 1. Last, the place of its light on the frame, and whether its object has a light
@@ -103,11 +120,15 @@ void cli_game_editor_view(const CliGameEditorCfg *args);
 int cli_game_editor_row(const CliPreviewImageCfg *args);
 // the handle `index` into `handle_out`. 1, or 0 where the frame has no such handle
 int cli_game_editor_handle(const CliGameEditorCfg *args);
-// A press at `x`, `y` on the frame, in the pixels of the window. It selects the nearest handle inside
-// CLI_GAME_EDITOR_GRIP, and holds it until the release. A press on no handle selects none. 1 where the selection
-// changed
+// the point `index` of the shapes of the selection into `point_out`. 1, or 0 where the selection has no such point
+int cli_game_editor_point(const CliGameEditorCfg *args);
+// A press at `x`, `y` on the frame, in the pixels of the window. 1 where the selection or the text changed. The press
+// goes to the first of these that it finds:
+// - a point of the shapes of the selection inside CLI_GAME_EDITOR_GRIP, which it selects and holds until the release.
+// - an edge of those shapes inside half the grip, where it adds a point to the view `key`.
+// - the nearest handle inside the grip, which it selects and holds. Else no handle stays selected.
 int cli_game_editor_pressed(const CliGameEditorCfg *args);
-// A move of the pointer to `x`, `y` on the frame while a press holds a handle. The instance moves by the whole pixels
+// A move of the pointer to `x`, `y` on the frame while a press holds a handle or a point. It moves by the whole pixels
 // of the game that the pointer moved. The view `key` takes the new place as a replace of its statement. The first
 // replace of a drag begins a step of the undo, and each later one joins it. 1 where the text changed
 int cli_game_editor_moved(const CliGameEditorCfg *args);
@@ -125,7 +146,9 @@ int cli_game_editor_typed(const CliGameEditorCfg *args);
 // Enter writes the field into the view `key` as one step of the undo, and ends the edit:
 // - a value that the line gives takes the field in its place, and an empty field takes out a key with its value.
 // - a value that the line does not give goes at the end of the line, after its key.
-// The answer is one of CLI_GAME_EDITOR_PASSED, CLI_GAME_EDITOR_TAKEN and CLI_GAME_EDITOR_WRITTEN
+// While no edit is open, Delete takes the line of the selected point out of the view `key`. A shape keeps 3 points at
+// least, and a mesh light keeps each point. The answer is one of CLI_GAME_EDITOR_PASSED, CLI_GAME_EDITOR_TAKEN and
+// CLI_GAME_EDITOR_WRITTEN
 int cli_game_editor_keyed(const CliGameEditorCfg *args);
 
 struct CliGameEditorCfg
@@ -143,6 +166,7 @@ struct CliGameEditorCfg
     const char *text;
     unsigned long long length;
     const char *name;
+    CliGameEditorPoint *point_out;
 };
 
 typedef struct
@@ -160,9 +184,10 @@ typedef struct
     int (*row_pressed)(const CliGameEditorCfg *args);
     int (*typed)(const CliGameEditorCfg *args);
     int (*keyed)(const CliGameEditorCfg *args);
+    int (*point)(const CliGameEditorCfg *args);
 } CliGameEditorNs;
 EMBED_TABLE_LAYOUT(CliGameEditorNs, opened, closed, step, view, row, handle, pressed, moved, released, inspected,
-                   row_pressed, typed, keyed);
+                   row_pressed, typed, keyed, point);
 EMBED_TABLE_STORAGE CliGameEditorNs cli_game_editor EMBED_UNUSED = {
     .opened = cli_game_editor_opened,
     .closed = cli_game_editor_closed,
@@ -177,6 +202,7 @@ EMBED_TABLE_STORAGE CliGameEditorNs cli_game_editor EMBED_UNUSED = {
     .row_pressed = cli_game_editor_row_pressed,
     .typed = cli_game_editor_typed,
     .keyed = cli_game_editor_keyed,
+    .point = cli_game_editor_point,
 };
 
 #endif
