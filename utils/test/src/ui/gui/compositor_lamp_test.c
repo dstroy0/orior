@@ -23,6 +23,8 @@
 #define TEST_ALL (1u << COMPOSITOR_CONTENT)
 
 static unsigned char s_block[1u << 22u];
+// two rooms of the lamps: the first that the compositor takes, and the room that it moves into
+static unsigned char s_room[2][1u << 16u];
 static Compositor s_compositor;
 static embed_u32 s_raster[TEST_WIDTH * TEST_HEIGHT];
 static const embed_u32 s_image[4] = {0xff404040u, 0xff404040u, 0xff404040u, 0xff404040u};
@@ -129,7 +131,7 @@ static void falloff_checked(void)
 
 static void placed_checked(void)
 {
-    const CompositorLimitsCfg limits = {TEST_WIDTH, TEST_HEIGHT, 64u, 4u, 16u, 64u, 2u, 64u, 64u, 8u, 16u, 16u};
+    const CompositorLimitsCfg limits = {TEST_WIDTH, TEST_HEIGHT, 64u, 4u, 16u, 64u, 2u, 64u, 64u, 1u};
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     cli_check((bytes != 0ULL) && (bytes <= sizeof(s_block)) &&
                   EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor,
@@ -147,6 +149,13 @@ static void placed_checked(void)
                   EMBED_CALL(compositor_compositor.image, CompositorImageCfg, .compositor = &s_compositor, .image = 4u,
                              .pixels = s_half, .width = 2u, .height = 2u),
               "the compositor with lamps is placed, a surface opens, and the images are named");
+    const CompositorRoomCfg room = {&s_compositor, s_room[0], sizeof(s_room[0]), 8u, 16u, 16u};
+    const CompositorRoomCfg short_room = {&s_compositor, s_room[0], 64u, 8u, 16u, 16u};
+    CompositorLamp none = global_lamp(0u, 1.0f);
+    cli_check(!lamps_set(&none, 1u, NULL, 0u) && (compositor_lamp.room_bytes(&room) <= sizeof(s_room[0])) &&
+                  !compositor_lamp.roomed(&short_room) && compositor_lamp.roomed(&room) &&
+                  (s_compositor.lamps_room == 8u) && (s_compositor.edges_room == 16u),
+              "a compositor with no room sets no lamp, a short block is no room, and a whole one is");
     CompositorLamp lamp = global_lamp(0u, 1.0f);
     lamp.kind = COMPOSITOR_LAMP_KINDS;
     const CompositorPoint points[3] = {{0.0f, 0.0f}, {8.0f, 0.0f}, {0.0f, 8.0f}};
@@ -162,6 +171,32 @@ static void placed_checked(void)
     cli_check(!lamps_set(&lamp, 1u, NULL, 0u) && !lamps_set(&freeform, 1u, points, 3u) &&
                   !lamps_set(lamps, 9u, NULL, 0u) && (s_compositor.surface[0].lamp_layers == 0u),
               "a lamp of no kind, points past those given, or more lamps than the limit change nothing");
+}
+
+// The lamps of a surface go over into a new room, and the light stays. A room below the lamps that a surface holds
+// changes nothing
+static void moved_checked(void)
+{
+    filled(TEST_GRAY);
+    (void)composed();
+    CompositorLamp lamp = global_lamp(0u, 0.5f);
+    const int set = lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u);
+    const embed_u32 before = at_raster(9u, 9u);
+    const CompositorRoomCfg small = {&s_compositor, s_room[1], sizeof(s_room[1]), 0u, 16u, 16u};
+    const CompositorRoomCfg larger = {&s_compositor, s_room[1], sizeof(s_room[1]), 12u, 24u, 24u};
+    const int moved = !compositor_lamp.roomed(&small) && compositor_lamp.roomed(&larger) &&
+                      (s_compositor.surface[0].lamps == 1u) &&
+                      ((void *)s_compositor.surface[0].lamp >= (void *)s_room[1]) &&
+                      (s_compositor.surface[0].lamp[0].intensity == 0.5f);
+    const unsigned int still = composed();
+    cli_check(
+        set && moved && (still == 0u),
+        "the lamps of a surface go over into a larger room with no change of light, and a smaller room is refused");
+    lamp.intensity = 0.25f;
+    const int dimmed = lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(9u, 9u) != before);
+    lamp.intensity = 0.5f;
+    cli_check(dimmed && lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(9u, 9u) == before),
+              "the lamps in the larger room light as before");
 }
 
 static void globals_checked(void)
@@ -506,6 +541,7 @@ int program_main(int word_count, char **words)
     falloff_checked();
     placed_checked();
     globals_checked();
+    moved_checked();
     masks_checked();
     shapes_checked();
     casters_checked();

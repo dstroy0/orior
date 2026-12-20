@@ -68,7 +68,8 @@ unsigned int reddo2d_game_counted(const Reddo2dGameCfg *args)
     room.sounds = game_room(counts[GAME_STATEMENT_SOUND], REDDO2D_SOUNDS);
     room.rules = game_room(counts[GAME_STATEMENTS], REDDO2D_EVENTS);
     room.lights = game_room(counts[GAME_STATEMENT_LIGHT], REDDO2D_LIGHTS);
-    room.light_points = game_room(counts[GAME_STATEMENT_LIGHT_POINT], REDDO2D_LIGHTS * REDDO2D_LIGHT_POINTS);
+    // each light may take the four points of the square of Unity, after the points of the lines
+    room.light_points = counts[GAME_STATEMENT_LIGHT_POINT] + (room.lights * REDDO2D_LIGHT_SQUARE);
     room.caster_points = counts[GAME_STATEMENT_CASTER_POINT];
     room.names = room.objects + room.atlases + room.maps + room.sounds + room.lights + 2u;
     *args->counts_out = room;
@@ -336,7 +337,8 @@ unsigned int reddo2d_game_read(const Reddo2dGameCfg *args)
     answer = (answer == REDDO2D_READ) ? game_names_sorted(game, args->owner, &line) : answer;
     answer =
         (answer == REDDO2D_READ) ? game_objects_resolved(game, args->text, args->length, args->owner, &line) : answer;
-    answer = (answer == REDDO2D_READ) ? game_lights_resolved(game, args->text, args->length, &line) : answer;
+    answer =
+        (answer == REDDO2D_READ) ? game_lights_resolved(game, args->text, args->length, args->owner, &line) : answer;
     answer = (answer == REDDO2D_READ) ? game_rules_read(game, args->text, args->length, args->owner, &line) : answer;
     if (answer != REDDO2D_READ)
     {

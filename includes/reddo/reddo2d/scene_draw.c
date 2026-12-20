@@ -299,8 +299,8 @@ static void draw_capsule(void *context, const SceneCapsule *capsule)
 static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, embed_i32 x, embed_i32 y, embed_u32 light,
                       DrawRole role)
 {
-    const SceneView view = {draw->scene,  draw->world,  draw->compositor, draw->surface,
-                            draw->view_x, draw->view_y, draw->alpha,      draw->scale};
+    const SceneView view = {draw->scene,  draw->world, draw->compositor, draw->surface, draw->view_x,
+                            draw->view_y, draw->alpha, draw->scale,      NULL};
     const SceneLive instance = scene_live_made(&view, row, sprite, x, y);
     DrawLive live = {draw, light, role};
     scene_live_walked(&view, &instance, draw_capsule, &live);
@@ -356,8 +356,8 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
                       scene_between(world->view_yprevious, world->view_y, alpha), alpha,
                       // the scale of a window is a small whole number
                       (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u, 0u};
-    const SceneView view = {draw.scene,  draw.world,  draw.compositor, draw.surface,
-                            draw.view_x, draw.view_y, draw.alpha,      draw.scale};
+    const SceneView view = {draw.scene,  draw.world, draw.compositor, draw.surface, draw.view_x,
+                            draw.view_y, draw.alpha, draw.scale,      args->owner};
     draw.refused += scene_lamps_set(&view, &draw.lit);
     for (embed_u32 layer = REDDO2D_LAYER_FAR; layer <= REDDO2D_LAYER_FRONT; layer += 1u)
     {

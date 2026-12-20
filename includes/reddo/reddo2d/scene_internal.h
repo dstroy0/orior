@@ -30,7 +30,8 @@ EMBED_INLINE embed_u32 scene_cutoff(const Reddo2dObject *object)
 }
 
 // The view of a draw. It holds the scene, the world, the surface of the compositor, and the top left of the view in
-// 16.16. Then it holds the share of the way between the two steps and the whole scale of the window
+// 16.16. Then it holds the share of the way between the two steps and the whole scale of the window. Last is the owner
+// of the cell of the lamps of the scene
 typedef struct
 {
     Reddo2dScene *scene;
@@ -41,11 +42,14 @@ typedef struct
     embed_i32 view_y;
     embed_i32 alpha;
     embed_i32 scale;
+    const CellOwner *owner;
 } SceneView;
 
 // The lamps of the lights of the world of `view` and the edges of its shadow casters, given to the compositor. The
-// bits of the layers that the lamps light go into `layers_out`. The answer is the count of the lamps, the points and
-// the edges past their bounds, with each that the compositor refused. A game with no lights gives nothing and 0
+// bits of the layers that the lamps light go into `layers_out`. The lamps and the edges take the cell of the scene at
+// their counts, from the owner of the view. The answer is the count of the lamps and the edges that the compositor
+// refused. Where the pool has no cell for them, it is the count of each lamp and edge. A game with no lights gives
+// nothing and 0
 unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out);
 
 // A pose of live limbs: the frame of the live limbs before and after an image index. Then comes the share of the way

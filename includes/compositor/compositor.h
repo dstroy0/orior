@@ -39,6 +39,7 @@ typedef struct CompositorLightRowCfg CompositorLightRowCfg;
 typedef struct CompositorNormalsCfg CompositorNormalsCfg;
 typedef struct CompositorLampsCfg CompositorLampsCfg;
 typedef struct CompositorCastersCfg CompositorCastersCfg;
+typedef struct CompositorRoomCfg CompositorRoomCfg;
 typedef struct CompositorBlurCfg CompositorBlurCfg;
 typedef struct CompositorShadowCfg CompositorShadowCfg;
 typedef struct CompositorReplayCfg CompositorReplayCfg;
@@ -153,9 +154,6 @@ typedef struct
 #define COMPOSITOR_MASK_GREEN 2u
 #define COMPOSITOR_MASK_BLUE 3u
 #define COMPOSITOR_MASK_ALPHA 4u
-
-// The points of a freeform lamp at most
-#define COMPOSITOR_LAMP_POINTS 64u
 
 // The part of a command in the shadows of the lamps, as the passes of Unity's Shadow2D shader give it. A command that
 // takes shadows is no caster's renderer. An unshadowed command is the renderer of a caster without self shadows, and a
@@ -394,8 +392,8 @@ typedef struct
 // surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
 // Then come the glyphs that the atlas holds, and the glyphs that the runs of a layer hold together.
 //
-// Last come the lamps, the freeform points and the caster edges of a surface. A compositor with 0 lamps has no lamps
-// and takes no room for them
+// Last comes `lit`, 1 where lamps light the layers of the compositor, and then it takes the work of a lit tile. The
+// lamps, the freeform points and the caster edges go in a room that the caller gives (compositor_lamp.roomed)
 struct CompositorLimitsCfg
 {
     embed_u32 width_max;
@@ -407,9 +405,7 @@ struct CompositorLimitsCfg
     embed_u32 atlas_pages;
     embed_u32 glyphs_max;
     embed_u32 items_max;
-    embed_u32 lamps_max;
-    embed_u32 points_max;
-    embed_u32 edges_max;
+    embed_u32 lit;
 };
 
 // A layer of a surface. It holds the commands that it recorded last and the commands that it records now, with how many
@@ -484,8 +480,10 @@ typedef struct
 //
 // Last is the work of a lit tile, all surfaces share it. It holds a tile of one command's pixels and a tile of normals,
 // four floats a pixel. It holds the light of each blend style over the tile, three floats a pixel. It holds the self
-// plane, the stencil and the unshadow plane of the tile, three floats a pixel. It holds the lamps and the edges that
-// reach the tile
+// plane, the stencil and the unshadow plane of the tile, three floats a pixel.
+//
+// Then come the lamps and the edges that reach the tile, in the room of the lamps. The room holds the lamps with their
+// boxes, the points and the edges of each surface, at the counts that it names. The caller owns the block of the room
 typedef struct
 {
     CompositorLimitsCfg limits;
@@ -510,6 +508,10 @@ typedef struct
     float *lamp_planes;
     embed_u32 *lamp_reaching;
     embed_u32 *edge_reaching;
+    void *room;
+    embed_u32 lamps_room;
+    embed_u32 points_room;
+    embed_u32 edges_room;
 } Compositor;
 
 // the bytes of the block a compositor needs for `limits`, 0 where a limit is 0 or the tiles pass COMPOSITOR_NONE
@@ -581,6 +583,14 @@ int compositor_lamps(const CompositorLampsCfg *args);
 // The caster edges over `surface` set to the `count` of `edges`. The call marks the tiles that each shadowed lamp
 // reaches. The result is 1, or 0 with no change where the surface is not open or the count passes its limit
 int compositor_casters(const CompositorCastersCfg *args);
+// the bytes of a room of `lamps` lamps, `points` points and `edges` edges for each surface
+embed_u64 compositor_lamp_room_bytes(const CompositorRoomCfg *args);
+// The room of the lamps of `compositor` placed in `block` of `bytes`, at `lamps`, `points` and `edges`. The block is
+// apart from the room before it. The lamps, boxes, points and edges of each surface go over into it, and the call then
+// keeps nothing of the room before it. A NULL block with counts of 0 leaves the compositor with no room. The result is
+// 1, or 0 with no change. The call refuses a compositor that is not lit, a short block, or a count below what a
+// surface holds
+int compositor_lamp_roomed(const CompositorRoomCfg *args);
 // The attenuation of a lamp at `share`, 0 to 1, with the falloff strength `strength`, 0 to 1. It is the falloff curve
 // of Unity: `share` to the power ln(1 - b) / ln(b), with b = (127 * strength + 64) / 256
 float compositor_lamp_falloff(float share, float strength);
@@ -797,6 +807,16 @@ struct CompositorCastersCfg
     embed_u32 surface;
     const CompositorEdge *edges;
     embed_u32 count;
+};
+
+struct CompositorRoomCfg
+{
+    Compositor *compositor;
+    void *block;
+    embed_u64 bytes;
+    embed_u32 lamps;
+    embed_u32 points;
+    embed_u32 edges;
 };
 
 struct CompositorNormalsCfg
@@ -1057,12 +1077,16 @@ typedef struct
     int (*set)(const CompositorLampsCfg *args);
     int (*casters)(const CompositorCastersCfg *args);
     float (*falloff)(float share, float strength);
+    embed_u64 (*room_bytes)(const CompositorRoomCfg *args);
+    int (*roomed)(const CompositorRoomCfg *args);
 } CompositorLampNs;
-EMBED_TABLE_LAYOUT(CompositorLampNs, set, casters, falloff);
+EMBED_TABLE_LAYOUT(CompositorLampNs, set, casters, falloff, room_bytes, roomed);
 EMBED_TABLE_STORAGE CompositorLampNs compositor_lamp EMBED_UNUSED = {
     .set = compositor_lamps,
     .casters = compositor_casters,
     .falloff = compositor_lamp_falloff,
+    .room_bytes = compositor_lamp_room_bytes,
+    .roomed = compositor_lamp_roomed,
 };
 
 typedef struct

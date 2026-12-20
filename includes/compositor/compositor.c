@@ -55,28 +55,22 @@ EMBED_INLINE embed_u64 compositor_surface_bytes(const CompositorCtx *args)
            COMPOSITOR_ALIGNED(cells * COMPOSITOR_LAYERS * sizeof(embed_u16)) +
            COMPOSITOR_ALIGNED((embed_u64)args->limits->commands_max * COMPOSITOR_LAYERS * 2ULL *
                               sizeof(CompositorCommand)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->items_max * COMPOSITOR_LAYERS * 2ULL * sizeof(CompositorGlyph)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->lamps_max * sizeof(CompositorLamp)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->lamps_max * sizeof(CompositorRect)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->points_max * sizeof(CompositorPoint)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->edges_max * sizeof(CompositorEdge));
+           COMPOSITOR_ALIGNED((embed_u64)args->limits->items_max * COMPOSITOR_LAYERS * 2ULL * sizeof(CompositorGlyph));
 }
 
 // The bytes of the work of a lit tile, which the surfaces share. It holds a tile of pixels and a tile of normals of
 // four floats. It holds the light of each style, three floats a pixel, and the three planes of the shadows, three
-// floats a pixel. It holds the lamps and the edges that reach the tile. A compositor with no lamps has no such work
+// floats a pixel. A compositor that is not lit has no such work
 EMBED_INLINE embed_u64 compositor_lamp_work_bytes(const CompositorCtx *args)
 {
-    if (args->limits->lamps_max == 0u)
+    if (args->limits->lit == 0u)
     {
         return 0ULL;
     }
     return COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * sizeof(embed_u32)) +
            COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 4ULL * sizeof(float)) +
            COMPOSITOR_ALIGNED(COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float)) +
-           COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->lamps_max * sizeof(embed_u32)) +
-           COMPOSITOR_ALIGNED((embed_u64)args->limits->edges_max * sizeof(embed_u32));
+           COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
 }
 
 embed_u64 compositor_bytes(const CompositorLimitsCfg *args)
@@ -136,14 +130,6 @@ int compositor_init(const CompositorInitCfg *args)
             COMPOSITOR_ALIGNED((embed_u64)limits->commands_max * COMPOSITOR_LAYERS * 2ULL * sizeof(CompositorCommand));
         CompositorGlyph *const glyphs = (CompositorGlyph *)(void *)place;
         place += COMPOSITOR_ALIGNED((embed_u64)limits->items_max * COMPOSITOR_LAYERS * 2ULL * sizeof(CompositorGlyph));
-        surface->lamp = (CompositorLamp *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->lamps_max * sizeof(CompositorLamp));
-        surface->lamp_box = (CompositorRect *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->lamps_max * sizeof(CompositorRect));
-        surface->point = (CompositorPoint *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->points_max * sizeof(CompositorPoint));
-        surface->edge = (CompositorEdge *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->edges_max * sizeof(CompositorEdge));
         for (embed_u32 layer = 0u; layer < COMPOSITOR_LAYERS; layer += 1u)
         {
             surface->layer[layer].dirty = bits + ((embed_u64)words * (layer + 1u));
@@ -154,7 +140,7 @@ int compositor_init(const CompositorInitCfg *args)
             surface->layer[layer].glyphs_recorded = surface->layer[layer].glyphs_shown + limits->items_max;
         }
     }
-    if (limits->lamps_max != 0u)
+    if (limits->lit != 0u)
     {
         compositor->lamp_pixels = (embed_u32 *)(void *)place;
         place += COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * sizeof(embed_u32));
@@ -163,11 +149,90 @@ int compositor_init(const CompositorInitCfg *args)
         compositor->lamp_field = (float *)(void *)place;
         place += COMPOSITOR_ALIGNED(COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
         compositor->lamp_planes = (float *)(void *)place;
-        place += COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
-        compositor->lamp_reaching = (embed_u32 *)(void *)place;
-        place += COMPOSITOR_ALIGNED((embed_u64)limits->lamps_max * sizeof(embed_u32));
-        compositor->edge_reaching = (embed_u32 *)(void *)place;
     }
+    return 1;
+}
+
+// The bytes of one surface's part of a room of the lamps: its lamps, their boxes, its points and its edges
+EMBED_INLINE embed_u64 compositor_room_surface_bytes(const CompositorRoomCfg *args)
+{
+    return COMPOSITOR_ALIGNED((embed_u64)args->lamps * sizeof(CompositorLamp)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->lamps * sizeof(CompositorRect)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->points * sizeof(CompositorPoint)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->edges * sizeof(CompositorEdge));
+}
+
+embed_u64 compositor_lamp_room_bytes(const CompositorRoomCfg *args)
+{
+    return COMPOSITOR_ALIGN + (COMPOSITOR_SURFACES * compositor_room_surface_bytes(args)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->lamps * sizeof(embed_u32)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->edges * sizeof(embed_u32));
+}
+
+int compositor_lamp_roomed(const CompositorRoomCfg *args)
+{
+    Compositor *const compositor = args->compositor;
+    const int empty = (args->block == NULL) && (args->lamps == 0u) && (args->points == 0u) && (args->edges == 0u);
+    int fits = empty || ((compositor->limits.lit != 0u) && (args->block != NULL) &&
+                         (args->bytes >= compositor_lamp_room_bytes(args)));
+    for (embed_u32 at = 0u; at < COMPOSITOR_SURFACES; at += 1u)
+    {
+        const CompositorSurface *const surface = &compositor->surface[at];
+        fits = fits && (surface->lamps <= args->lamps) && (surface->points <= args->points) &&
+               (surface->edges <= args->edges);
+    }
+    if (!fits)
+    {
+        return 0;
+    }
+    // the block's first byte on a cache line: the block is the caller's, its address a plain number here
+    unsigned char *place = empty ? NULL
+                                 : (unsigned char *)(void *)(((embed_word)args->block + COMPOSITOR_ALIGN - 1ULL) &
+                                                             ~(embed_word)(COMPOSITOR_ALIGN - 1ULL));
+    for (embed_u32 at = 0u; (at < COMPOSITOR_SURFACES) && !empty; at += 1u)
+    {
+        CompositorSurface *const surface = &compositor->surface[at];
+        CompositorLamp *const lamp = (CompositorLamp *)(void *)place;
+        place += COMPOSITOR_ALIGNED((embed_u64)args->lamps * sizeof(CompositorLamp));
+        CompositorRect *const lamp_box = (CompositorRect *)(void *)place;
+        place += COMPOSITOR_ALIGNED((embed_u64)args->lamps * sizeof(CompositorRect));
+        CompositorPoint *const point = (CompositorPoint *)(void *)place;
+        place += COMPOSITOR_ALIGNED((embed_u64)args->points * sizeof(CompositorPoint));
+        CompositorEdge *const edge = (CompositorEdge *)(void *)place;
+        place += COMPOSITOR_ALIGNED((embed_u64)args->edges * sizeof(CompositorEdge));
+        // each count is in both rooms, and the old room holds that many of each
+        if (surface->lamps != 0u)
+        {
+            __builtin_memcpy(lamp, surface->lamp, (embed_u64)surface->lamps * sizeof(CompositorLamp));
+            __builtin_memcpy(lamp_box, surface->lamp_box, (embed_u64)surface->lamps * sizeof(CompositorRect));
+        }
+        if (surface->points != 0u)
+        {
+            __builtin_memcpy(point, surface->point, (embed_u64)surface->points * sizeof(CompositorPoint));
+        }
+        if (surface->edges != 0u)
+        {
+            __builtin_memcpy(edge, surface->edge, (embed_u64)surface->edges * sizeof(CompositorEdge));
+        }
+        surface->lamp = lamp;
+        surface->lamp_box = lamp_box;
+        surface->point = point;
+        surface->edge = edge;
+    }
+    for (embed_u32 at = 0u; (at < COMPOSITOR_SURFACES) && empty; at += 1u)
+    {
+        compositor->surface[at].lamp = NULL;
+        compositor->surface[at].lamp_box = NULL;
+        compositor->surface[at].point = NULL;
+        compositor->surface[at].edge = NULL;
+    }
+    compositor->lamp_reaching = (embed_u32 *)(void *)place;
+    compositor->edge_reaching =
+        empty ? NULL : (embed_u32 *)(void *)(place + COMPOSITOR_ALIGNED((embed_u64)args->lamps * sizeof(embed_u32)));
+    compositor->room = args->block;
+    compositor->lamps_room = args->lamps;
+    compositor->points_room = args->points;
+    compositor->edges_room = args->edges;
     return 1;
 }
 

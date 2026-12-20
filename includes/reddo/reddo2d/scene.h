@@ -31,13 +31,6 @@ typedef struct Reddo2dSceneCfg Reddo2dSceneCfg;
 #define REDDO2D_SCENE_IMAGES COMPOSITOR_IMAGES
 #define REDDO2D_SCENE_BASES (REDDO2D_SCENE_IMAGES / 3u)
 
-// The lamps of one frame at most, the points of their freeform shapes, and the edges of their shadow casters
-#define REDDO2D_LAMPS 64u
-#define REDDO2D_LAMP_POINTS (REDDO2D_LAMPS * REDDO2D_LIGHT_POINTS)
-#define REDDO2D_EDGES 4096u
-// the points of the outline of a sprite renderer shadow caster at most
-#define REDDO2D_OUTLINE_POINTS 32u
-_Static_assert(REDDO2D_LIGHT_POINTS <= COMPOSITOR_LAMP_POINTS, "a freeform light fits a lamp of the compositor");
 _Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light are the layers of the compositor");
 
 // The glyphs of the words that the texts of a game draw, all together at most, and of the texts of one frame. Then the
@@ -128,7 +121,11 @@ typedef struct
 //
 // The lamps of the last draw follow, as it gathers them and in their light order, with the keys of their sort. Then
 // come the points of the freeform lamps and the edges of the shadow casters. The composite group of the caster of each
-// edge comes next, 0 for no group.
+// edge comes next, 0 for no group. The room of each of these comes after them.
+//
+// These tables lie in one cell with the room of the lamps of the compositor, which `light_room` names. A draw that
+// needs more takes a larger cell at its counts and gives back the cell before it. The play gives back the last cell at
+// its end.
 //
 // Last are the texts. A word that a rule draws is a run of glyphs in the atlas of the compositor. Each glyph has its
 // pen from the top left of the text, in the pixels of the window. Each rule holds the first glyph of its run and their
@@ -171,13 +168,19 @@ typedef struct
     unsigned int drawn_scale;
     embed_u64 order[REDDO2D_INSTANCES];
     embed_u64 order_spare[REDDO2D_INSTANCES];
-    CompositorLamp lamps_gathered[REDDO2D_LAMPS];
-    CompositorLamp lamps[REDDO2D_LAMPS];
-    embed_u64 lamp_order[REDDO2D_LAMPS];
-    embed_u64 lamp_order_spare[REDDO2D_LAMPS];
-    CompositorPoint lamp_points[REDDO2D_LAMP_POINTS];
-    CompositorEdge edges[REDDO2D_EDGES];
-    embed_u32 edge_group[REDDO2D_EDGES];
+    CompositorLamp *lamps_gathered;
+    CompositorLamp *lamps;
+    embed_u64 *lamp_order;
+    embed_u64 *lamp_order_spare;
+    CompositorPoint *lamp_points;
+    CompositorEdge *edges;
+    embed_u32 *edge_group;
+    unsigned int lamps_room;
+    unsigned int points_room;
+    unsigned int edges_room;
+    void *light_cell;
+    void *light_room;
+    embed_u64 light_room_bytes;
     CompositorGlyph text_glyphs[REDDO2D_TEXT_GLYPHS];
     unsigned int text_glyphs_count;
     unsigned int text_first[REDDO2D_EVENTS];
@@ -221,7 +224,8 @@ unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
 // outlines before it, and `ended` gives back this one. The trace of a frame takes one more cell from `owner`, which the
 // call gives back. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the pool has no cell (scene_outline.c)
 unsigned int reddo2d_scene_outlined(const Reddo2dSceneCfg *args);
-// the cell of the outlines of `scene` given back to `owner`, and the scene with no outlines (scene_outline.c)
+// The cell of the outlines of `scene` and the cell of its lamps given back to `owner`, and the scene with neither. A
+// compositor that holds the room of the lamps of the scene lights no lamp after it, until its init (scene_outline.c)
 void reddo2d_scene_ended(const Reddo2dSceneCfg *args);
 // The glyphs of the texts of `game_read` baked from the font `program`, each once. They bake at `size` times `scale`,
 // the whole scale of the window, 1 where it is 0, and FONT_PROGRAM_PIXELS_MAX at most. They go into the atlas of
@@ -237,9 +241,10 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 // after, in 16.16 from 0 to 1. An instance takes the sign of its image scale as a flip.
 //
 // A game with lights gives the compositor its lamps, its blend styles and the edges of its shadow casters before the
-// record (scene_light.c). A region on a layer that a lamp lights then reads its normal map and its mask, where its
-// image has them. The answer is the count of the commands that the compositor refused, 0 for a whole draw. It also
-// counts each lamp, point and edge past its bound, and each that the compositor refused
+// record (scene_light.c). They take their cell from `owner` at their counts. A region on a layer that a lamp lights
+// then reads its normal map and its mask, where its image has them. The answer is the count of the commands that the
+// compositor refused, 0 for a whole draw. It also counts each lamp and edge that the compositor refused. Where the pool
+// has no cell for them, it counts each lamp and edge of the draw, and the draw lights none
 unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args);
 // The texts of the draw of the GUI of `world_read` laid into `scene` at the places of the window. The view shows at the
 // whole scale `scale` with its top left at `left`, `top`, and `clip` is the view in the window. The rules of the game

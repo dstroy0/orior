@@ -337,6 +337,13 @@ static const Reddo2dLight *light_of(const char *name)
     return &s_game.lights[REDDO2D_GAME_INDEX(place)];
 }
 
+// whether the point `at` of the freeform `light` is `x`, `y` in 16.16
+static int light_point_is(const Reddo2dLight *light, unsigned int at, embed_i32 x, embed_i32 y)
+{
+    const Reddo2dLightPoint *const point = &s_game.light_points[light->point_first + at];
+    return (at < light->points) && (point->x == x) && (point->y == y);
+}
+
 static void lights_checked(void)
 {
     unsigned int line = 0u;
@@ -375,14 +382,14 @@ static void lights_checked(void)
                   (torch->value[REDDO2D_LIGHT_SHADOW_SOFTNESS] == (REDDO2D_FIXED(1) / 2)),
               "a spot light keeps its radii, its angles, its turn and its layers");
     const Reddo2dLight *const glow = light_of("glow");
-    cli_check((glow->points == 3u) && (glow->point[0][0] == 0) && (glow->point[0][1] == REDDO2D_FIXED(10)) &&
-                  (glow->point[2][0] == REDDO2D_FIXED(10)) && (glow->point[2][1] == -REDDO2D_FIXED(10)) &&
+    cli_check((glow->points == 3u) && light_point_is(glow, 0u, 0, REDDO2D_FIXED(10)) &&
+                  light_point_is(glow, 2u, REDDO2D_FIXED(10), -REDDO2D_FIXED(10)) &&
                   (glow->value[REDDO2D_LIGHT_OVERLAP] == REDDO2D_FIXED(1)) &&
                   (glow->value[REDDO2D_LIGHT_NORMALS] == REDDO2D_FIXED(2)),
               "a freeform light takes its points in the order of the file, before its line or after it");
     const Reddo2dLight *const room = light_of("room");
-    cli_check((room->points == 4u) && (room->point[0][0] == -REDDO2D_FIXED(50)) &&
-                  (room->point[2][1] == REDDO2D_FIXED(50)),
+    cli_check((room->points == 4u) && (s_game.light_points[room->point_first].x == -REDDO2D_FIXED(50)) &&
+                  (s_game.light_points[room->point_first + 2u].y == REDDO2D_FIXED(50)),
               "a freeform light with no points is the square of Unity");
     const Reddo2dLight *const halo = light_of("halo");
     cli_check((halo->kind == REDDO2D_LIGHT_SPRITE) && same(halo->sprite, "hero.halo") &&
@@ -433,6 +440,16 @@ static void lights_checked(void)
                   (small->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_SELF)),
               "an object with no points takes the shape of its parent");
 }
+
+// A freeform light of 20 points, and a second light whose points come between them
+static const char s_many_points[] =
+    "game g\nlight many freeform\nlight second freeform\n"
+    "light_point many 0 0\nlight_point many 1 1\nlight_point many 2 0\nlight_point many 3 1\n"
+    "light_point second 0 0\nlight_point second 5 0\nlight_point second 5 5\n"
+    "light_point many 4 0\nlight_point many 5 1\nlight_point many 6 0\nlight_point many 7 1\n"
+    "light_point many 8 0\nlight_point many 9 1\nlight_point many 10 0\nlight_point many 11 1\n"
+    "light_point many 12 0\nlight_point many 13 1\nlight_point many 14 0\nlight_point many 15 1\n"
+    "light_point many 16 0\nlight_point many 17 1\nlight_point many 18 0\nlight_point many 19 1\n";
 
 // whether the text is a refusal of `answer` at the line `line`
 static int refused(const char *text, unsigned int answer, unsigned int line)
@@ -527,6 +544,13 @@ static void light_refusals_checked(void)
     cli_check(refused("game g\nlight a freeform\nlight_point a 0 0\n", REDDO2D_RANGE, 2u),
               "a freeform light of fewer than 3 points is a refusal at its line");
     cli_check(refused("game g\nlight_point b 0 0\n", REDDO2D_NAME_UNKNOWN, 2u), "a point of no light is a refusal");
+    unsigned int line = 0u;
+    const Reddo2dLight *const many = (read_of(s_many_points, &line) == REDDO2D_READ) ? light_of("many") : NULL;
+    const Reddo2dLight *const second = (many != NULL) ? light_of("second") : NULL;
+    cli_check((many != NULL) && (many->points == 20u) && light_point_is(many, 0u, 0, 0) &&
+                  light_point_is(many, 19u, REDDO2D_FIXED(19), REDDO2D_FIXED(1)) && (second->points == 3u) &&
+                  light_point_is(second, 1u, REDDO2D_FIXED(5), 0),
+              "a freeform light takes each of its points, past 16, and the points of two lights stay apart");
     cli_check(refused("game g\nlight a freeform\nlight_point a 0\n", REDDO2D_WORD_COUNT, 3u),
               "a point with no y is a refusal");
     cli_check(refused("game g\nlight a sprite\n", REDDO2D_NAME_UNKNOWN, 2u),

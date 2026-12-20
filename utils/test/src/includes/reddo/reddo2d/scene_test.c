@@ -168,8 +168,8 @@ static void images_given(void)
 static unsigned int drawn(embed_i32 alpha)
 {
     const unsigned int refused =
-        EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
-                   .compositor = &s_compositor, .surface = 0u, .alpha = alpha);
+        EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
+                   .world_read = &s_world, .compositor = &s_compositor, .surface = 0u, .alpha = alpha);
     Raster raster = {CHECK_WIDTH, CHECK_HEIGHT, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
                      .raster = &raster);
@@ -545,7 +545,7 @@ static void lights_checked(void)
     cli_check((s_scene.light_sprite[2] == 0u) && (s_scene.light_sprite[0] == REDDO2D_NONE) &&
                   (s_scene.shadow_bit[0] == 1u),
               "a sprite light has the place of its sprite, and the flag shadow of the map has its bit");
-    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 8u, 16u, 32u};
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
@@ -564,6 +564,11 @@ static void lights_checked(void)
     cli_check((surface->lamps == 3u) && (lamp[0].kind == COMPOSITOR_LAMP_SPRITE) &&
                   (lamp[1].kind == COMPOSITOR_LAMP_GLOBAL) && (lamp[2].kind == COMPOSITOR_LAMP_SPOT),
               "the lamps come in their order, the least first, and in the order of the gather inside one order");
+    cli_check((s_scene.light_cell != NULL) && (s_compositor.room == s_scene.light_room) &&
+                  (s_compositor.lamps_room == s_scene.lamps_room) && (s_scene.lamps_room >= 3u) &&
+                  (s_compositor.edges_room == s_scene.edges_room) && (s_scene.edges_room >= surface->edges),
+              "the first frame takes one cell for its lamps, points and edges, and the compositor takes its tables "
+              "in that cell");
     cli_check(near(lamp[2].x, 14.0f) && near(lamp[2].y, 11.0f) && near(lamp[2].facing_x, 1.0f) &&
                   near(lamp[2].facing_y, 0.0f) && near(lamp[2].outer_radius, 10.0f),
               "the light of an instance comes at its place plus the place of the light, and faces its direction");
@@ -602,12 +607,18 @@ static void lights_checked(void)
     cli_check((edge[0].fills == 1u) && (edge[3].fills == 1u) && (layer->shown_count == 1u),
               "the shape of a caster that draws no sprite fills the planes in place of its renderer");
     s_world.flags[hero] |= REDDO2D_VISIBLE;
+    const void *const first_cell = s_scene.light_cell;
+    const unsigned int first_edges = s_scene.edges_room;
     options_checked(hero);
     composites_checked(hero);
     skins_checked(hero);
     s_world.image_xscale[hero] = REDDO2D_FIXED(-1);
     (void)drawn(REDDO2D_FIXED(1));
-    cli_check(near(lamp[2].x, 10.0f) && near(lamp[2].facing_x, -1.0f),
+    cli_check((s_scene.edges_room > first_edges) && (s_scene.light_cell != first_cell) &&
+                  (s_compositor.room == s_scene.light_room) && (s_compositor.edges_room == s_scene.edges_room),
+              "a frame of more edges than the room takes a larger cell, and the compositor moves its tables into it");
+    const CompositorLamp *const turned = s_compositor.surface[0].lamp;
+    cli_check(near(turned[2].x, 10.0f) && near(turned[2].facing_x, -1.0f),
               "a negative scale mirrors the place and the direction of the light of an instance");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check(
@@ -682,12 +693,13 @@ static int outline_is(const Reddo2dSceneOutline *outline, unsigned int at, embed
            (s_scene.outline_points[outline->first + at][1] == y);
 }
 
-// Whether each point of the outline `outline` of the disc lies 28 to 32 pixels from its pivot. The shape must also
-// have the area of the disc, with the outside at the right of each edge
+// Whether each point of the outline `outline` of the disc lies 28 to 32 pixels from its pivot. The trace of the disc
+// has more than 200 corners, and the outline keeps fewer than 80 of them. The shape must also have the area of the
+// disc, with the outside at the right of each edge
 static int disc_outlined(const Reddo2dSceneOutline *outline)
 {
     const unsigned int count = outline->count;
-    int about = (count >= 8u) && (count <= REDDO2D_OUTLINE_POINTS);
+    int about = (count >= 8u) && (count < 80u);
     embed_i32 twice = 0;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -730,7 +742,7 @@ static void outlines_checked(void)
                   outline_is(first, 5u, -1, -4),
               "an outline of few corners keeps each, from the origin of the sprite, with the shape at their left");
     cli_check(disc_outlined(outline_of(ball, 0u, 0u)),
-              "an outline of many corners keeps 32 at most, each near the edge of the shape, and keeps its area");
+              "an outline of many corners keeps fewer than 80, each near the edge of the shape, and keeps its area");
     const Reddo2dSceneOutline *const low = outline_of(hero, 1u, 1u);
     const Reddo2dSceneOutline *const high = outline_of(shade, 1u, 1u);
     cli_check((low->count == 4u) && outline_is(low, 0u, -1, 0) && outline_is(low, 1u, 1, 0) &&
@@ -739,7 +751,7 @@ static void outlines_checked(void)
     cli_check((high->count == 4u) && outline_is(high, 0u, -1, 0) && outline_is(high, 1u, 1, 0) &&
                   outline_is(high, 2u, 1, -2) && outline_is(high, 3u, -1, -2),
               "a pixel below the alpha cutoff is out of the outline at that cutoff");
-    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 8u, 16u, 32u};
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
                   EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,

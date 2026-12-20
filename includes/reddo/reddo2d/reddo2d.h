@@ -45,9 +45,10 @@
 #define REDDO2D_SOUNDS 64u
 #define REDDO2D_SOUNDS_PLAYED 16u
 
-// The lights of a game at most, the points of a freeform light at most, and the blend styles of the lights
+// The lights of a game at most, and the blend styles of the lights. A freeform light with no points is a square of
+// these points
 #define REDDO2D_LIGHTS 64u
-#define REDDO2D_LIGHT_POINTS 16u
+#define REDDO2D_LIGHT_SQUARE 4u
 #define REDDO2D_STYLES 4u
 
 // The answers of each read, bake and check. The first is a whole result. Each other is the reason of a refusal, with

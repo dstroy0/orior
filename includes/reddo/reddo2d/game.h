@@ -320,7 +320,7 @@ typedef struct
 } Reddo2dPlacement;
 
 // A light: its name, its kind, the bits of the layers that it lights, and the sprite of a sprite light. Then its
-// values, and the points of a freeform light, each across and down from the place of the light in 16.16. Last, its line
+// values, and the points of a freeform light. They are the `points` light points from `point_first`. Last, its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -328,14 +328,15 @@ typedef struct
     unsigned int layers;
     char sprite[REDDO2D_CHAIN_BYTES];
     embed_i32 value[REDDO2D_LIGHT_VALUES];
+    unsigned int point_first;
     unsigned int points;
-    embed_i32 point[REDDO2D_LIGHT_POINTS][2];
     unsigned int line;
 } Reddo2dLight;
 
-// A point of a freeform light as its line gives it. The record holds the place of its light and its own place in 16.16.
-// Then it holds its line and the place of that line in the text. After the sort of the names, the read reads that line
-// again for its light
+// A point of a freeform light as its line gives it. The record holds the place of its light and its own place across
+// and down from the place of the light, in 16.16. Then it holds its line and the place of that line in the text. After
+// the sort of the names, the read reads that line again for its light. Then the points sort by their light, each in
+// the order of the file. The points of the square of a light with no points come after them
 typedef struct
 {
     unsigned int light;

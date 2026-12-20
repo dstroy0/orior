@@ -48,10 +48,11 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
 unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigned int count);
 unsigned int game_light_point_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
 unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigned int count);
-// The light of each point found and its point put in the light, then the shape and the sprite of each light checked.
-// The answer is REDDO2D_READ, or a refusal at the line in `line_out`. The text is the `length` bytes at `text`
-// (game_light.c)
-unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned int length, unsigned int *line_out);
+// The light of each point found, then the points sorted by their light, each in the order of the file. Then the shape
+// and the sprite of each light checked. The sort takes a cell from `owner`, which it gives back. The answer is
+// REDDO2D_READ, or a refusal at the line in `line_out`. The text is the `length` bytes at `text` (game_light.c)
+unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned int length, const CellOwner *owner,
+                                  unsigned int *line_out);
 // The bits of the layers that the word names, the names apart by commas, into `layers`. The answer is REDDO2D_READ,
 // REDDO2D_UNKNOWN for a word of no layer or an empty name, or REDDO2D_TWICE (game_light.c)
 unsigned int game_layers_read(StatementWord word, unsigned int *layers);

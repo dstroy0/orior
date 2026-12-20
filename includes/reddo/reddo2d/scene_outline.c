@@ -8,9 +8,8 @@
 // The trace goes on the lines between the pixels, with the shape at the left of its way. Thus the outside is at the
 // right, as the edges of a box caster have it. A point of the outline is a corner where the way turns.
 //
-// An outline of more than REDDO2D_OUTLINE_POINTS corners keeps that many. The first point is the start of the trace.
-// Each next point is the corner farthest from the lines of the points before it. The points stop where no corner is a
-// pixel off a line.
+// The first point of an outline is the start of the trace. Each next point is the corner farthest from the lines of
+// the points before it. The points stop where no corner is more than half a pixel off a line.
 //
 // Each frame of each sprite of pixels has an outline at each cutoff of the scene. A first pass counts the points, and
 // the cell of the outlines then takes their count. A second pass writes them
@@ -18,8 +17,10 @@
 #include "memoria_operor/memoria_operor.h"
 #include "scene.h"
 
-// the square of the distance in pixels that a corner must pass to come into a simplified outline
-#define OUTLINE_TOLERANCE 1.0
+// The square of the distance in pixels that a corner must pass to come into a simplified outline. It is half of the
+// diagonal of a pixel. A stair of single pixels lies at that distance from its line, and the outline drops it. An arm
+// one pixel wide lies a whole pixel off, and the outline keeps its corners
+#define OUTLINE_TOLERANCE 0.5
 
 // The frame of a trace. It holds the pixels of its top left in its image and the pixels of a row of that image. Then
 // it holds the width and the height of the frame, and the least alpha of a pixel of the shape, 1 at least
@@ -181,15 +182,12 @@ static unsigned int outline_kept(const OutlineFrame *shape, embed_i32 left, embe
     embed_i32(*const points)[2] = (embed_i32(*)[2])(void *)cell;
     unsigned char *const kept = &cell[(size_t)count * sizeof(embed_i32[2])];
     (void)outline_walked(shape, start, left, top, points);
-    const int whole = count <= REDDO2D_OUTLINE_POINTS;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .bytes = count, .val = whole ? 1u : 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .bytes = count, .val = 0u);
     kept[0] = 1u;
-    unsigned int marked = whole ? count : 1u;
     unsigned int farthest = 0u;
-    while ((marked < REDDO2D_OUTLINE_POINTS) && (outline_farthest(points, kept, count, &farthest) > OUTLINE_TOLERANCE))
+    while (outline_farthest(points, kept, count, &farthest) > OUTLINE_TOLERANCE)
     {
         kept[farthest] = 1u;
-        marked += 1u;
     }
     unsigned int written = 0u;
     for (unsigned int at = 0u; at < count; at = outline_next(kept, at, count))
@@ -276,4 +274,21 @@ void reddo2d_scene_ended(const Reddo2dSceneCfg *args)
     scene->outlines = NULL;
     scene->outline_points = NULL;
     scene->outline_points_count = 0u;
+    if (scene->light_cell != NULL)
+    {
+        g_platform_guard->buf_release(scene->light_cell, args->owner);
+    }
+    scene->light_cell = NULL;
+    scene->light_room = NULL;
+    scene->light_room_bytes = 0u;
+    scene->lamps_gathered = NULL;
+    scene->lamps = NULL;
+    scene->lamp_order = NULL;
+    scene->lamp_order_spare = NULL;
+    scene->lamp_points = NULL;
+    scene->edges = NULL;
+    scene->edge_group = NULL;
+    scene->lamps_room = 0u;
+    scene->points_room = 0u;
+    scene->edges_room = 0u;
 }

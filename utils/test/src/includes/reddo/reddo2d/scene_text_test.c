@@ -95,19 +95,18 @@ static unsigned int baked(embed_u32 glyphs, unsigned int *line)
                                      .limits = limits, .block = s_block, .bytes = sizeof(s_block))
                               ? REDDO2D_READ
                               : REDDO2D_NO_CELL;
-    answer = ((answer == REDDO2D_READ) && EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg,
-                                                     .compositor = &s_compositor, .surface = 0u, .width = CHECK_WIDTH,
-                                                     .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u))
+    answer = ((answer == REDDO2D_READ) &&
+              EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                         .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u))
                  ? REDDO2D_READ
                  : REDDO2D_NO_CELL;
     answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_scene.made, Reddo2dSceneCfg, .scene = &s_scene,
                                                    .game_read = &s_game, .owner = g_view_owner, .line_out = line)
                                       : answer;
-    return (answer == REDDO2D_READ)
-               ? EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
-                            .program = &s_program, .size = s_game.font_size, .compositor = &s_compositor,
-                            .owner = g_view_owner, .line_out = line)
-               : answer;
+    return (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_scene.texts, Reddo2dSceneCfg, .scene = &s_scene,
+                                                 .game_read = &s_game, .program = &s_program, .size = s_game.font_size,
+                                                 .compositor = &s_compositor, .owner = g_view_owner, .line_out = line)
+                                    : answer;
 }
 
 // The world drawn and composed, then its texts laid at the scale `scale` and shown over a raster at that scale. The box
@@ -115,8 +114,8 @@ static unsigned int baked(embed_u32 glyphs, unsigned int *line)
 static unsigned int drawn(unsigned int scale, CompositorRect *box)
 {
     unsigned int refused_count =
-        EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
-                   .compositor = &s_compositor, .surface = 0u, .alpha = REDDO2D_FIXED(1));
+        EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
+                   .world_read = &s_world, .compositor = &s_compositor, .surface = 0u, .alpha = REDDO2D_FIXED(1));
     for (unsigned int at = 0u; at < (CHECK_WIDTH * CHECK_HEIGHT * 4u); at += 1u)
     {
         s_pixels[at] = CHECK_BLACK;
@@ -124,9 +123,9 @@ static unsigned int drawn(unsigned int scale, CompositorRect *box)
     // a scale of the check is 2 at most, far inside an int
     const CompositorRect clip = {0, 0, (embed_i32)(CHECK_WIDTH * scale), (embed_i32)(CHECK_HEIGHT * scale)};
     Raster raster = {CHECK_WIDTH * scale, CHECK_HEIGHT * scale, s_pixels, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
-    refused_count +=
-        EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &s_scene, .world_read = &s_world,
-                   .compositor = &s_compositor, .scale = scale, .left = 0, .top = 0, .clip = clip, .box_out = box);
+    refused_count += EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
+                                .world_read = &s_world, .compositor = &s_compositor, .scale = scale, .left = 0,
+                                .top = 0, .clip = clip, .box_out = box);
     refused_count += EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &s_scene, .compositor = &s_compositor,
                                 .raster = &raster, .clip = clip);
     return refused_count;
@@ -188,8 +187,8 @@ static void drawn_checked(void)
     cli_check((s_scene.reddo_end - s_scene.reddo_first == 1u) && (s_scene.text_count[s_scene.reddo_first] == 1u) &&
                   (s_scene.text_baseline == REDDO2D_FIXED(6)),
               "the word of the game is a run of one glyph, with the baseline of the font at its size");
-    cli_check((s_scene.figure_entry[0] != COMPOSITOR_NO_GLYPH) &&
-                  (s_scene.figure_entry[11] != COMPOSITOR_NO_GLYPH) && (s_scene.figure_advance[0] > 0),
+    cli_check((s_scene.figure_entry[0] != COMPOSITOR_NO_GLYPH) && (s_scene.figure_entry[11] != COMPOSITOR_NO_GLYPH) &&
+                  (s_scene.figure_advance[0] > 0),
               "the figures of a value bake where a text draws a variable");
     cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game, .line_out = &line) ==
                   REDDO2D_READ,

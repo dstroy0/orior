@@ -189,8 +189,8 @@ static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, 
     }
     if (lamp->kind == COMPOSITOR_LAMP_FREEFORM)
     {
-        return (lamp->point_count >= 3u) && (lamp->point_count <= COMPOSITOR_LAMP_POINTS) &&
-               (lamp->first_point <= point_count) && (lamp->point_count <= (point_count - lamp->first_point));
+        return (lamp->point_count >= 3u) && (lamp->first_point <= point_count) &&
+               (lamp->point_count <= (point_count - lamp->first_point));
     }
     if (lamp->kind == COMPOSITOR_LAMP_SPRITE)
     {
@@ -295,7 +295,7 @@ int compositor_lamps(const CompositorLampsCfg *args)
 {
     Compositor *const compositor = args->compositor;
     if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
-        (args->count > compositor->limits.lamps_max) || (args->point_count > compositor->limits.points_max) ||
+        (args->count > compositor->lamps_room) || (args->point_count > compositor->points_room) ||
         ((args->count != 0u) && (args->lamps == NULL)) || ((args->point_count != 0u) && (args->points == NULL)))
     {
         return 0;
@@ -376,7 +376,7 @@ int compositor_casters(const CompositorCastersCfg *args)
 {
     Compositor *const compositor = args->compositor;
     if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
-        (args->count > compositor->limits.edges_max) || ((args->count != 0u) && (args->edges == NULL)))
+        (args->count > compositor->edges_room) || ((args->count != 0u) && (args->edges == NULL)))
     {
         return 0;
     }

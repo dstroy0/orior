@@ -42,9 +42,13 @@ _Static_assert((REDDO2D_STYLES == COMPOSITOR_STYLES) && (REDDO2D_CHANNEL_ALPHA =
 #define LIGHT_NUDGE (1.0f / 64.0f)
 #define LIGHT_CUT_GAP 1.0e-6f
 
+// the rounds of a gather at most: a room at the old counts, then at the counts of the casters, then at their cuts
+#define LIGHT_ROUNDS 3u
+
 // The gather of a draw. It holds the view and its scale. Then it holds the count of the lamps, of their points and of
-// the edges, and the count of each that passes its bound. Last is the box that the lamps with shadows reach. It is the
-// left, top, right and bottom in the pixels of the window, with 1 where a lamp reaches one
+// the edges. A gather counts each of them, and it puts only those inside the room of the scene. Last is the box that
+// the lamps with shadows reach. It is the left, top, right and bottom in the pixels of the window, with 1 where a lamp
+// reaches one
 typedef struct
 {
     const SceneView *view;
@@ -52,7 +56,6 @@ typedef struct
     unsigned int lamps;
     unsigned int points;
     unsigned int edges;
-    unsigned int refused;
     float reach[4];
     int reached;
 } LightGather;
@@ -91,19 +94,25 @@ static void light_reached(LightGather *gather, float left, float top, float righ
 }
 
 // The points of the freeform `light` after the points of the gather, from the place `place` of the window and turned
-// over as it says. The box of the points and the band of `falloff` pixels goes into `box`
+// over as it says. They go into the scene where `put` is 1. The box of the points and the band of `falloff` pixels goes
+// into `box`
 static void light_points_put(LightGather *gather, const Reddo2dLight *light, const float place[4], float falloff,
-                             float box[4])
+                             int put, float box[4])
 {
-    CompositorPoint *const points = &gather->view->scene->lamp_points[gather->points];
+    const Reddo2dGame *const game = gather->view->world->game;
     for (unsigned int at = 0u; at < light->points; at += 1u)
     {
-        points[at].x = place[0] + (place[2] * light_float(light->point[at][0]) * gather->scale);
-        points[at].y = place[1] + (place[3] * light_float(light->point[at][1]) * gather->scale);
-        box[0] = ((at == 0u) || (points[at].x < box[0])) ? points[at].x : box[0];
-        box[1] = ((at == 0u) || (points[at].y < box[1])) ? points[at].y : box[1];
-        box[2] = ((at == 0u) || (points[at].x > box[2])) ? points[at].x : box[2];
-        box[3] = ((at == 0u) || (points[at].y > box[3])) ? points[at].y : box[3];
+        const Reddo2dLightPoint *const from = &game->light_points[light->point_first + at];
+        const CompositorPoint point = {place[0] + (place[2] * light_float(from->x) * gather->scale),
+                                       place[1] + (place[3] * light_float(from->y) * gather->scale)};
+        if (put)
+        {
+            gather->view->scene->lamp_points[gather->points + at] = point;
+        }
+        box[0] = ((at == 0u) || (point.x < box[0])) ? point.x : box[0];
+        box[1] = ((at == 0u) || (point.y < box[1])) ? point.y : box[1];
+        box[2] = ((at == 0u) || (point.x > box[2])) ? point.x : box[2];
+        box[3] = ((at == 0u) || (point.y > box[3])) ? point.y : box[3];
     }
     box[0] -= falloff;
     box[1] -= falloff;
@@ -139,56 +148,54 @@ static void light_cookie_put(const LightGather *gather, unsigned int index, Comp
 }
 
 // The lamp of the light `index` of the game at the place `place` of the window. The place is x and y, then -1 or 1
-// across and down where the instance turns over. A lamp or points past their bounds count as refused
+// across and down where the instance turns over. The lamp and its points go into the scene where they fit in its room.
+// The gather counts them in every case
 static void light_put(LightGather *gather, unsigned int index, const float place[4])
 {
     Reddo2dScene *const scene = gather->view->scene;
     const Reddo2dLight *const light = &gather->view->world->game->lights[index];
     const embed_i32 *const value = light->value;
     const int freeform = light->kind == REDDO2D_LIGHT_FREEFORM;
-    if ((gather->lamps == REDDO2D_LAMPS) || (freeform && ((gather->points + light->points) > REDDO2D_LAMP_POINTS)))
-    {
-        gather->refused += 1u;
-        return;
-    }
+    const unsigned int points = freeform ? light->points : 0u;
+    const int put = (gather->lamps < scene->lamps_room) && ((gather->points + points) <= scene->points_room);
     const float scale = gather->scale;
     const float turn = light_float(value[REDDO2D_LIGHT_DIRECTION]) * LIGHT_RADIANS;
     // an alpha from 0 to 1 is a byte once scaled and rounded
     const embed_u32 alpha = (embed_u32)((light_float(value[REDDO2D_LIGHT_ALPHA]) * 255.0f) + 0.5f);
     const int shadows = value[REDDO2D_LIGHT_SHADOWS] != 0;
-    CompositorLamp *const lamp = &scene->lamps_gathered[gather->lamps];
     // the bits of a color go as they are
     const embed_u32 color = (embed_u32)value[REDDO2D_LIGHT_COLOR] & 0x00ffffffu;
-    *lamp = (CompositorLamp){.kind = light->kind,
-                             .layers = light->layers,
-                             .style = light_code(value[REDDO2D_LIGHT_BLEND_STYLE]),
-                             .overlap = light_code(value[REDDO2D_LIGHT_OVERLAP]),
-                             .color = (alpha << 24u) | color,
-                             .intensity = light_float(value[REDDO2D_LIGHT_INTENSITY]),
-                             .x = place[0],
-                             .y = place[1],
-                             .facing_x = place[2] * arith_cos_f32(turn),
-                             .facing_y = -place[3] * arith_sin_f32(turn),
-                             .inner_radius = light_float(value[REDDO2D_LIGHT_INNER_RADIUS]) * scale,
-                             .outer_radius = light_float(value[REDDO2D_LIGHT_OUTER_RADIUS]) * scale,
-                             .inner_angle = light_float(value[REDDO2D_LIGHT_INNER_ANGLE]),
-                             .outer_angle = light_float(value[REDDO2D_LIGHT_OUTER_ANGLE]),
-                             .falloff = light_float(value[REDDO2D_LIGHT_FALLOFF]) * scale,
-                             .falloff_strength = light_float(value[REDDO2D_LIGHT_FALLOFF_STRENGTH]),
-                             .first_point = gather->points,
-                             .point_count = freeform ? light->points : 0u,
-                             .shadow_strength = shadows ? light_float(value[REDDO2D_LIGHT_SHADOW_STRENGTH]) : 0.0f,
-                             .shadow_softness = light_float(value[REDDO2D_LIGHT_SHADOW_SOFTNESS]),
-                             .shadow_falloff = light_float(value[REDDO2D_LIGHT_SHADOW_FALLOFF]),
-                             .volume = light_float(value[REDDO2D_LIGHT_VOLUME]),
-                             .volume_shadow = shadows ? light_float(value[REDDO2D_LIGHT_VOLUME_SHADOW]) : 0.0f,
-                             .normals = light_code(value[REDDO2D_LIGHT_NORMALS]),
-                             .normal_distance = light_float(value[REDDO2D_LIGHT_NORMAL_DISTANCE]) * scale};
+    CompositorLamp made = {.kind = light->kind,
+                           .layers = light->layers,
+                           .style = light_code(value[REDDO2D_LIGHT_BLEND_STYLE]),
+                           .overlap = light_code(value[REDDO2D_LIGHT_OVERLAP]),
+                           .color = (alpha << 24u) | color,
+                           .intensity = light_float(value[REDDO2D_LIGHT_INTENSITY]),
+                           .x = place[0],
+                           .y = place[1],
+                           .facing_x = place[2] * arith_cos_f32(turn),
+                           .facing_y = -place[3] * arith_sin_f32(turn),
+                           .inner_radius = light_float(value[REDDO2D_LIGHT_INNER_RADIUS]) * scale,
+                           .outer_radius = light_float(value[REDDO2D_LIGHT_OUTER_RADIUS]) * scale,
+                           .inner_angle = light_float(value[REDDO2D_LIGHT_INNER_ANGLE]),
+                           .outer_angle = light_float(value[REDDO2D_LIGHT_OUTER_ANGLE]),
+                           .falloff = light_float(value[REDDO2D_LIGHT_FALLOFF]) * scale,
+                           .falloff_strength = light_float(value[REDDO2D_LIGHT_FALLOFF_STRENGTH]),
+                           .first_point = gather->points,
+                           .point_count = points,
+                           .shadow_strength = shadows ? light_float(value[REDDO2D_LIGHT_SHADOW_STRENGTH]) : 0.0f,
+                           .shadow_softness = light_float(value[REDDO2D_LIGHT_SHADOW_SOFTNESS]),
+                           .shadow_falloff = light_float(value[REDDO2D_LIGHT_SHADOW_FALLOFF]),
+                           .volume = light_float(value[REDDO2D_LIGHT_VOLUME]),
+                           .volume_shadow = shadows ? light_float(value[REDDO2D_LIGHT_VOLUME_SHADOW]) : 0.0f,
+                           .normals = light_code(value[REDDO2D_LIGHT_NORMALS]),
+                           .normal_distance = light_float(value[REDDO2D_LIGHT_NORMAL_DISTANCE]) * scale};
+    CompositorLamp *const lamp = &made;
     float box[4] = {place[0] - lamp->outer_radius, place[1] - lamp->outer_radius, place[0] + lamp->outer_radius,
                     place[1] + lamp->outer_radius};
     if (freeform)
     {
-        light_points_put(gather, light, place, lamp->falloff, box);
+        light_points_put(gather, light, place, lamp->falloff, put, box);
     }
     if (light->kind == REDDO2D_LIGHT_SPRITE)
     {
@@ -198,11 +205,15 @@ static void light_put(LightGather *gather, unsigned int index, const float place
     {
         light_reached(gather, box[0], box[1], box[2], box[3]);
     }
-    // the bits of an order, its sign turned, so that the order of the words is the order of the light orders
-    const embed_u32 order = (embed_u32)value[REDDO2D_LIGHT_ORDER] ^ 0x80000000u;
-    scene->lamp_order[gather->lamps] = ((embed_u64)order << 32u) | gather->lamps;
+    if (put)
+    {
+        // the bits of an order, its sign turned, so that the order of the words is the order of the light orders
+        const embed_u32 order = (embed_u32)value[REDDO2D_LIGHT_ORDER] ^ 0x80000000u;
+        scene->lamps_gathered[gather->lamps] = made;
+        scene->lamp_order[gather->lamps] = ((embed_u64)order << 32u) | gather->lamps;
+    }
     gather->lamps += 1u;
-    gather->points += lamp->point_count;
+    gather->points += points;
 }
 
 // whether the row `row` of the world is in it
@@ -278,29 +289,20 @@ typedef struct
 } LightCaster;
 
 // The edge from x0, y0 to x1, y1 of the window put at the end of the edges, with the flags of `caster`. Its shape is
-// the `count` edges from the edge `first`, and a count of 0 names none. An edge past REDDO2D_EDGES counts as refused
+// the `count` edges from the edge `first`, and a count of 0 names none. The edge goes into the scene where it fits in
+// the room of the edges. The gather counts it in every case
 static void light_edge(LightGather *gather, const float ends[4], const LightCaster *caster, embed_u32 first,
                        embed_u32 count)
 {
-    if (gather->edges == REDDO2D_EDGES)
-    {
-        gather->refused += 1u;
-        return;
-    }
     Reddo2dScene *const scene = gather->view->scene;
-    scene->edges[gather->edges] = (CompositorEdge){ends[0],      ends[1],      ends[2],       ends[3], caster->layers,
-                                                   caster->cast, caster->self, caster->fills, first,   count};
-    scene->edge_group[gather->edges] = caster->group;
+    if (gather->edges < scene->edges_room)
+    {
+        scene->edges[gather->edges] =
+            (CompositorEdge){ends[0],      ends[1],      ends[2],       ends[3], caster->layers,
+                             caster->cast, caster->self, caster->fills, first,   count};
+        scene->edge_group[gather->edges] = caster->group;
+    }
     gather->edges += 1u;
-}
-
-// Whether the `count` edges of one shape go after the edges put. A shape that passes REDDO2D_EDGES goes whole into
-// the count of the refused, and none of its edges go
-static int light_room(LightGather *gather, unsigned int count)
-{
-    const int room = (REDDO2D_EDGES - gather->edges) >= count;
-    gather->refused += room ? 0u : count;
-    return room;
 }
 
 // whether the box from `left`, `top` to `right`, `bottom` of the window meets the box that the lamps with shadows reach
@@ -423,7 +425,7 @@ static void light_polygon(LightGather *gather, const LightShape *shape, const fl
     }
     // the trimmed area keeps the sign of the area where the shape keeps its way round
     const int kept = (sign * trimmed) < -LIGHT_LEAST_AREA;
-    if (!kept || !light_meets(gather, box[0], box[1], box[2], box[3]) || !light_room(gather, count))
+    if (!kept || !light_meets(gather, box[0], box[1], box[2], box[3]))
     {
         return;
     }
@@ -961,15 +963,14 @@ static void light_tiles(LightGather *gather)
     }
 }
 
-unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
+// The lamps and the edges of the draw of `view`, gathered into the room of its scene and counted. The lamps go into
+// their light order where they all fit. The cuts of the composite groups read every edge of the casters. Thus they
+// come only where the room holds all of those edges
+static LightGather light_gathered(const SceneView *view)
 {
     const Reddo2dGame *const game = view->world->game;
-    *layers_out = 0u;
-    if (game->count.lights == 0u)
-    {
-        return 0u;
-    }
-    LightGather gather = {view, (float)view->scale, 0u, 0u, 0u, 0u, {0.0f, 0.0f, 0.0f, 0.0f}, 0};
+    const Reddo2dScene *const scene = view->scene;
+    LightGather gather = {view, (float)view->scale, 0u, 0u, 0u, {0.0f, 0.0f, 0.0f, 0.0f}, 0};
     const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     for (unsigned int light = 0u; light < game->count.lights; light += 1u)
     {
@@ -979,12 +980,129 @@ unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
         }
     }
     light_instances(&gather);
-    light_ordered(&gather);
+    if ((gather.lamps <= scene->lamps_room) && (gather.points <= scene->points_room))
+    {
+        light_ordered(&gather);
+    }
     if (gather.reached)
     {
         light_casters(&gather);
-        light_composites(&gather);
+        if (gather.edges <= scene->edges_room)
+        {
+            light_composites(&gather);
+        }
         light_tiles(&gather);
+    }
+    return gather;
+}
+
+// whether the room of the scene of `view` holds each count of `gather`, and the compositor holds that room
+static int light_fits(const SceneView *view, const LightGather *gather)
+{
+    const Reddo2dScene *const scene = view->scene;
+    return (gather->lamps <= scene->lamps_room) && (gather->points <= scene->points_room) &&
+           (gather->edges <= scene->edges_room) && (view->compositor->room == scene->light_room);
+}
+
+// the greatest of three counts
+static unsigned int light_greatest(unsigned int one, unsigned int two, unsigned int three)
+{
+    const unsigned int greater = (one > two) ? one : two;
+    return (greater > three) ? greater : three;
+}
+
+// The bytes of the tables of the lamps of a scene at `lamps`, `points` and `edges`. The keys of the sort come first,
+// and the alignment of their words thus holds
+static embed_u64 light_tables_bytes(unsigned int lamps, unsigned int points, unsigned int edges)
+{
+    return ((embed_u64)lamps * ((2u * sizeof(embed_u64)) + (2u * sizeof(CompositorLamp)))) +
+           ((embed_u64)points * sizeof(CompositorPoint)) +
+           ((embed_u64)edges * (sizeof(CompositorEdge) + sizeof(embed_u32)));
+}
+
+// The tables of the lamps of `scene` laid out in `cell` at `lamps`, `points` and `edges`, in the order that
+// light_tables_bytes counts
+static void light_tables_laid(Reddo2dScene *scene, unsigned char *cell, unsigned int lamps, unsigned int points,
+                              unsigned int edges)
+{
+    unsigned char *place = cell;
+    scene->lamp_order = (embed_u64 *)(void *)place;
+    place += (embed_u64)lamps * sizeof(embed_u64);
+    scene->lamp_order_spare = (embed_u64 *)(void *)place;
+    place += (embed_u64)lamps * sizeof(embed_u64);
+    scene->lamps_gathered = (CompositorLamp *)(void *)place;
+    place += (embed_u64)lamps * sizeof(CompositorLamp);
+    scene->lamps = (CompositorLamp *)(void *)place;
+    place += (embed_u64)lamps * sizeof(CompositorLamp);
+    scene->lamp_points = (CompositorPoint *)(void *)place;
+    place += (embed_u64)points * sizeof(CompositorPoint);
+    scene->edges = (CompositorEdge *)(void *)place;
+    place += (embed_u64)edges * sizeof(CompositorEdge);
+    scene->edge_group = (embed_u32 *)(void *)place;
+    scene->lamps_room = lamps;
+    scene->points_room = points;
+    scene->edges_room = edges;
+}
+
+// The cell of the lamps of the scene of `view` taken anew from the owner of the view. Each room in it is the greatest
+// of its count in `gather`, its room in the scene and its room in the compositor. The cell holds the tables of the
+// scene, then the room of the compositor. The compositor moves its lamps, points and edges into that room. Then the
+// cell before it goes back. The answer is 1, or 0 with no change where the compositor lights no lamps, the pool has
+// no cell, or the compositor refuses the room
+static int light_grown(const SceneView *view, const LightGather *gather)
+{
+    Reddo2dScene *const scene = view->scene;
+    Compositor *const compositor = view->compositor;
+    const unsigned int lamps = light_greatest(gather->lamps, scene->lamps_room, compositor->lamps_room);
+    const unsigned int points = light_greatest(gather->points, scene->points_room, compositor->points_room);
+    const unsigned int edges = light_greatest(gather->edges, scene->edges_room, compositor->edges_room);
+    const embed_u64 tables = light_tables_bytes(lamps, points, edges);
+    const embed_u64 room_bytes = EMBED_CALL(compositor_lamp.room_bytes, CompositorRoomCfg, .compositor = compositor,
+                                            .lamps = lamps, .points = points, .edges = edges);
+    unsigned char *const cell =
+        (compositor->limits.lit != 0u)
+            ? (unsigned char *)g_platform_guard->persistent_buf_alloc((size_t)(tables + room_bytes), view->owner)
+            : NULL;
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    if (!EMBED_CALL(compositor_lamp.roomed, CompositorRoomCfg, .compositor = compositor, .block = &cell[tables],
+                    .bytes = room_bytes, .lamps = lamps, .points = points, .edges = edges))
+    {
+        g_platform_guard->buf_release(cell, view->owner);
+        return 0;
+    }
+    if (scene->light_cell != NULL)
+    {
+        g_platform_guard->buf_release(scene->light_cell, view->owner);
+    }
+    light_tables_laid(scene, cell, lamps, points, edges);
+    scene->light_cell = cell;
+    scene->light_room = &cell[tables];
+    scene->light_room_bytes = room_bytes;
+    return 1;
+}
+
+unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
+{
+    const Reddo2dGame *const game = view->world->game;
+    *layers_out = 0u;
+    if (game->count.lights == 0u)
+    {
+        return 0u;
+    }
+    // The first round fills the room that the scene holds. Each round after a growth fills a room at the counts of the
+    // round before it. The second holds every lamp and every edge of a caster, and its cuts add parts. The third
+    // holds those parts too
+    LightGather gather = light_gathered(view);
+    int fits = light_fits(view, &gather);
+    int grown = fits || light_grown(view, &gather);
+    for (unsigned int round = 1u; !fits && grown && (round < LIGHT_ROUNDS); round += 1u)
+    {
+        gather = light_gathered(view);
+        fits = light_fits(view, &gather);
+        grown = fits || light_grown(view, &gather);
     }
     CompositorStyle styles[REDDO2D_STYLES];
     for (unsigned int style = 0u; style < REDDO2D_STYLES; style += 1u)
@@ -993,12 +1111,17 @@ unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
             (CompositorStyle){light_float(game->style[style].multiplicative), light_float(game->style[style].additive),
                               game->style[style].channel, game->style[style].inverted};
     }
-    Reddo2dScene *const scene = view->scene;
+    // a draw with no room for its counts lights nothing, and each of its lamps and edges counts as refused
+    const Reddo2dScene *const scene = view->scene;
+    const unsigned int lamps = fits ? gather.lamps : 0u;
+    const unsigned int points = fits ? gather.points : 0u;
+    const unsigned int edges = fits ? gather.edges : 0u;
     const int lit = EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = view->compositor,
-                               .surface = view->surface, .lamps = scene->lamps, .count = gather.lamps,
-                               .points = scene->lamp_points, .point_count = gather.points, .styles = styles);
+                               .surface = view->surface, .lamps = scene->lamps, .count = lamps,
+                               .points = scene->lamp_points, .point_count = points, .styles = styles);
     const int cast = EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = view->compositor,
-                                .surface = view->surface, .edges = scene->edges, .count = gather.edges);
+                                .surface = view->surface, .edges = scene->edges, .count = edges);
     *layers_out = view->compositor->surface[view->surface].lamp_layers;
-    return gather.refused + (lit ? 0u : gather.lamps) + (cast ? 0u : gather.edges);
+    const unsigned int held = fits ? 0u : (gather.lamps + gather.edges);
+    return held + (lit ? 0u : lamps) + (cast ? 0u : edges);
 }

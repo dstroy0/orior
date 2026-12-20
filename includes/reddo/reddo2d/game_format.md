@@ -407,14 +407,17 @@ the sprite in the same way. The outline goes round the pixels whose alpha is at 
 object. It starts at the first such pixel in the order of the rows. It keeps each pixel that touches the shape at a
 side or at a corner.
 
-An outline of more than 32 corners keeps 32 at most. Each corner that the outline keeps is the corner farthest from the
-lines between the corners before it. It stops where no corner is more than a pixel from those lines. The outline
-mirrors with the instance.
+Each corner that the outline keeps is the corner farthest from the lines between the corners before it. It stops where
+no corner is more than half of the diagonal of a pixel from those lines. Thus a stair of single pixels goes, and an arm
+one pixel wide keeps its corners. The outline mirrors with the instance.
 
 Each frame of each sprite of pixels has its outline at each alpha cutoff of the `sprite_renderer` casters. Thus a change
 of the sprite or the mask in the play casts the shape of the new frame. The outlines take one cell at their count when
 the game starts. A `sprite_renderer` caster of a sprite with live limbs casts a shape of eight sides about each
 capsule of the limbs. The sides of each shape touch its capsule.
+
+The lights, their points and the sides of the casters of a frame have no bound of count. They take one cell at their
+count. A frame of more than that cell holds takes a larger cell, and the cell before it goes back.
 
 A `sprite_renderer` caster whose object has no mask and no sprite stops the game at the line of the object.
 
@@ -455,8 +458,8 @@ past the outer radius, and an inner angle must not be past the outer angle. A sp
 kind must not name one.
 
 `light_point <light> <x> <y>` puts a point at the end of the shape of a freeform light, from the place of the light.
-A shape has 3 points at least and 16 at most. A freeform light with no points is a square 100 pixels on a side about
-its place. A point on a light of another kind is a refusal.
+A shape has 3 points at least, and it takes each point that the file gives it. A freeform light with no points is
+a square 100 pixels on a side about its place. A point on a light of another kind is a refusal.
 
 `blend_style <index> <mode> [mask <channel> [inverted]]` gives the blend of a style. The light of the style multiplies
 the colors of the layers, adds to them, or takes from them, as the mode is `multiply`, `additive` or `subtractive`. A

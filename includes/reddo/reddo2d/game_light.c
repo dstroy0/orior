@@ -72,10 +72,10 @@ static const double s_light_defaults[REDDO2D_LIGHT_VALUES] = {1.0,   1.0,   0.0,
 
 // The shape of a freeform light with no points. It is a square 100 pixels on a side about the place of the light, as
 // the shape of a new freeform light of Unity is
-static const embed_i32 s_square[4][2] = {{REDDO2D_FIXED(-50), REDDO2D_FIXED(-50)},
-                                         {REDDO2D_FIXED(50), REDDO2D_FIXED(-50)},
-                                         {REDDO2D_FIXED(50), REDDO2D_FIXED(50)},
-                                         {REDDO2D_FIXED(-50), REDDO2D_FIXED(50)}};
+static const embed_i32 s_square[REDDO2D_LIGHT_SQUARE][2] = {{REDDO2D_FIXED(-50), REDDO2D_FIXED(-50)},
+                                                            {REDDO2D_FIXED(50), REDDO2D_FIXED(-50)},
+                                                            {REDDO2D_FIXED(50), REDDO2D_FIXED(50)},
+                                                            {REDDO2D_FIXED(-50), REDDO2D_FIXED(50)}};
 
 unsigned int game_layers_read(StatementWord word, unsigned int *layers)
 {
@@ -246,9 +246,9 @@ unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigne
     return answer;
 }
 
-// The light of the point `point` found, and the point put after the points of the light. The answer is REDDO2D_READ,
-// REDDO2D_UNKNOWN for a light that is not freeform, or REDDO2D_TABLE_FULL past REDDO2D_LIGHT_POINTS
-static unsigned int light_point_put(Reddo2dGame *game, const char *text, unsigned int length, Reddo2dLightPoint *point)
+// The light of the point `point` found. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a light that is not freeform
+static unsigned int light_point_found(Reddo2dGame *game, const char *text, unsigned int length,
+                                      Reddo2dLightPoint *point)
 {
     unsigned int index = 0u;
     const unsigned int answer = game_line_named(game, text, length, point->at, REDDO2D_GAME_LIGHT, &index);
@@ -256,31 +256,38 @@ static unsigned int light_point_put(Reddo2dGame *game, const char *text, unsigne
     {
         return answer;
     }
-    Reddo2dLight *const light = &game->lights[index];
-    if (light->kind != REDDO2D_LIGHT_FREEFORM)
-    {
-        return REDDO2D_UNKNOWN;
-    }
-    if (light->points == REDDO2D_LIGHT_POINTS)
-    {
-        return REDDO2D_TABLE_FULL;
-    }
     point->light = index;
-    light->point[light->points][0] = point->x;
-    light->point[light->points][1] = point->y;
-    light->points += 1u;
-    return REDDO2D_READ;
+    return (game->lights[index].kind == REDDO2D_LIGHT_FREEFORM) ? REDDO2D_READ : REDDO2D_UNKNOWN;
 }
 
-// The shape and the sprite of the light `light` checked. A freeform light with no points takes the square of Unity,
-// and one with 1 or 2 points is a refusal. A sprite light names a sprite of an atlas, and no other light names one.
-// The answer is REDDO2D_READ, or a refusal
-static unsigned int light_checked(const Reddo2dGame *game, Reddo2dLight *light)
+// the order of two light points by the place of their light, then by the place of their line in the text
+static int light_point_order(const void *left, const void *right)
 {
+    const Reddo2dLightPoint *const one = (const Reddo2dLightPoint *)left;
+    const Reddo2dLightPoint *const other = (const Reddo2dLightPoint *)right;
+    const int same = one->light == other->light;
+    const int before = (one->light < other->light) || (same && (one->at < other->at));
+    const int after = (one->light > other->light) || (same && (one->at > other->at));
+    return before ? -1 : (after ? 1 : 0);
+}
+
+// The shape and the sprite of the light `index` checked. A freeform light with no points takes the square of Unity,
+// after the points of the lines, and one with 1 or 2 points is a refusal. A sprite light names a sprite of an atlas,
+// and no other light names one. The answer is REDDO2D_READ, or a refusal
+static unsigned int light_checked(Reddo2dGame *game, unsigned int index)
+{
+    Reddo2dLight *const light = &game->lights[index];
     if ((light->kind == REDDO2D_LIGHT_FREEFORM) && (light->points == 0u))
     {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = light->point, .src = s_square, .bytes = sizeof(s_square));
-        light->points = 4u;
+        // the count of the game keeps room for the square of each light
+        light->point_first = game->count.light_points;
+        for (unsigned int at = 0u; at < REDDO2D_LIGHT_SQUARE; at += 1u)
+        {
+            game->light_points[game->count.light_points] =
+                (Reddo2dLightPoint){index, s_square[at][0], s_square[at][1], light->line, 0u};
+            game->count.light_points += 1u;
+        }
+        light->points = REDDO2D_LIGHT_SQUARE;
     }
     if ((light->kind == REDDO2D_LIGHT_FREEFORM) && (light->points < 3u))
     {
@@ -294,18 +301,36 @@ static unsigned int light_checked(const Reddo2dGame *game, Reddo2dLight *light)
     return game_sprite_found(game, light->sprite);
 }
 
-unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned int length, unsigned int *line_out)
+unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned int length, const CellOwner *owner,
+                                  unsigned int *line_out)
 {
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.light_points); at += 1u)
     {
         *line_out = game->light_points[at].line;
-        answer = light_point_put(game, text, length, &game->light_points[at]);
+        answer = light_point_found(game, text, length, &game->light_points[at]);
+    }
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    if (statement_sorted(game->light_points, game->count.light_points, sizeof(Reddo2dLightPoint), light_point_order,
+                         owner) == REDDO2D_NONE)
+    {
+        *line_out = 0u;
+        return REDDO2D_NO_CELL;
+    }
+    // The walk goes from the last point to the first. Thus the first point of each light is the last that it puts
+    for (unsigned int at = game->count.light_points; at > 0u; at -= 1u)
+    {
+        Reddo2dLight *const light = &game->lights[game->light_points[at - 1u].light];
+        light->point_first = at - 1u;
+        light->points += 1u;
     }
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < game->count.lights); at += 1u)
     {
         *line_out = game->lights[at].line;
-        answer = light_checked(game, &game->lights[at]);
+        answer = light_checked(game, at);
     }
     return answer;
 }

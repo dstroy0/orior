@@ -21,26 +21,23 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
     const unsigned int tiles = ((width + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE) *
                                ((height + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE);
     const CompositorLimitsCfg limits = {.width_max = width,
-                                           .height_max = height,
-                                           .commands_max = REDDO2D_RUNNER_COMMANDS,
-                                           .ring_max = REDDO2D_RUNNER_RING,
-                                           .tiles_max = tiles * REDDO2D_RUNNER_RETAINED,
-                                           .atlas_side = REDDO2D_RUNNER_ATLAS_SIDE,
-                                           .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
-                                           .glyphs_max = REDDO2D_RUNNER_GLYPHS,
-                                           .items_max = 1u,
-                                           .lamps_max = lit ? REDDO2D_LAMPS : 0u,
-                                           .points_max = lit ? REDDO2D_LAMP_POINTS : 0u,
-                                           .edges_max = lit ? REDDO2D_EDGES : 0u};
+                                        .height_max = height,
+                                        .commands_max = REDDO2D_RUNNER_COMMANDS,
+                                        .ring_max = REDDO2D_RUNNER_RING,
+                                        .tiles_max = tiles * REDDO2D_RUNNER_RETAINED,
+                                        .atlas_side = REDDO2D_RUNNER_ATLAS_SIDE,
+                                        .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
+                                        .glyphs_max = REDDO2D_RUNNER_GLYPHS,
+                                        .items_max = 1u,
+                                        .lit = lit ? 1u : 0u};
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     runner->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
-    const int begun =
-        (runner->compositor_block != NULL) &&
-        EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &runner->compositor, .limits = limits,
-                   .block = runner->compositor_block, .bytes = bytes) &&
-        EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &runner->compositor,
-                   .surface = 0u, .width = width, .height = height, .clear = REDDO2D_RUNNER_CLEAR,
-                   .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
+    const int begun = (runner->compositor_block != NULL) &&
+                      EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &runner->compositor,
+                                 .limits = limits, .block = runner->compositor_block, .bytes = bytes) &&
+                      EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &runner->compositor,
+                                 .surface = 0u, .width = width, .height = height, .clear = REDDO2D_RUNNER_CLEAR,
+                                 .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
     unsigned int answer = begun ? EMBED_CALL(reddo2d_play.scaled, Reddo2dPlayCfg, .play = &runner->play, .scale = scale,
                                              .owner = runner->owner)
                                 : REDDO2D_NO_CELL;
@@ -105,9 +102,8 @@ unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args)
     Reddo2dRunner *const runner = args->runner;
     Reddo2dPlay *const play = &runner->play;
     runner->owner = args->owner;
-    unsigned int answer =
-        EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path, .text = args->text,
-                   .length = args->length, .owner = args->owner);
+    unsigned int answer = EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path,
+                                     .text = args->text, .length = args->length, .owner = args->owner);
     *args->path_out = play->path;
     *args->line_out = play->line;
     if (answer != REDDO2D_READ)
@@ -209,12 +205,12 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
     Reddo2dRunner *const runner = args->runner;
     // the rest of a step is below one step, and thus its share is below 65536
     const embed_i32 alpha = (embed_i32)((runner->clock.remaining / runner->clock.step) * (float)PHYSICS_ONE);
-    (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &runner->play.scene, .world_read = &runner->world,
-                     .compositor = &runner->compositor, .surface = 0u, .alpha = alpha);
+    (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &runner->play.scene, .owner = runner->owner,
+                     .world_read = &runner->world, .compositor = &runner->compositor, .surface = 0u, .alpha = alpha);
     CompositorRect texts = {0, 0, 0, 0};
-    (void)EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &runner->play.scene, .world_read = &runner->world,
-                     .compositor = &runner->compositor, .scale = runner->scale, .left = args->left, .top = args->top,
-                     .clip = args->clip, .box_out = &texts);
+    (void)EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &runner->play.scene, .owner = runner->owner,
+                     .world_read = &runner->world, .compositor = &runner->compositor, .scale = runner->scale,
+                     .left = args->left, .top = args->top, .clip = args->clip, .box_out = &texts);
     *args->box_out = texts;
     if ((args->whole == 0u) && (texts.width > 0) && (texts.height > 0))
     {
