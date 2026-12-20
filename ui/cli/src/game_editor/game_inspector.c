@@ -11,6 +11,7 @@
 #include "../../../../includes/editor/view.h"
 #include "../../../../includes/reddo/reddo2d/answer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "game_layer_rows.h"
 #include "memoria_operor/memoria_operor.h"
 
 // a key and its value, a gap before each, and the 0 at the end
@@ -186,12 +187,31 @@ static void inspector_head_read(const Reddo2dGame *game, const char *text, unsig
     }
 }
 
+// the count of the rows: those of the game, then those of the layers
+static unsigned int inspector_rows(void)
+{
+    return s_inspector.count + game_layer_rows_count(&(GameLayerRowsCfg){.index = 0u});
+}
+
+// The row `index` into `row`. 1, or 0 past the rows
+static int inspector_row(unsigned int index, CliGameEditorRow *row)
+{
+    if (index < s_inspector.count)
+    {
+        *row = s_inspector.rows[index].shown;
+        return 1;
+    }
+    return game_layer_rows_row(&(GameLayerRowsCfg){.index = index - s_inspector.count, .row_out = row});
+}
+
 void game_inspector_read(const GameInspectorCfg *args)
 {
     s_inspector.count = 0u;
+    game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
     if ((args->selected == CLI_GAME_EDITOR_NONE) && (args->length <= REDDO2D_FILE_BYTES))
     {
         inspector_head_read(args->game, args->text, args->length);
+        game_layer_rows_read(&(GameLayerRowsCfg){.play_read = args->play_read, .room = args->room});
     }
     if ((args->selected != CLI_GAME_EDITOR_NONE) && (args->length <= REDDO2D_FILE_BYTES))
     {
@@ -210,7 +230,7 @@ void game_inspector_read(const GameInspectorCfg *args)
             inspector_line_read(args->text, args->length, args->point_at, args->point_line);
         }
     }
-    if ((s_inspector.editing != CLI_GAME_EDITOR_NONE) && (s_inspector.editing >= s_inspector.count))
+    if ((s_inspector.editing != CLI_GAME_EDITOR_NONE) && (s_inspector.editing >= inspector_rows()))
     {
         inspector_edit_ended();
     }
@@ -220,13 +240,14 @@ void game_inspector_cleared(const GameInspectorCfg *args)
 {
     (void)args;
     s_inspector.count = 0u;
+    game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
     inspector_edit_ended();
 }
 
 void game_inspector_shown(const GameInspectorCfg *args)
 {
     CliGameEditorShown *const shown = args->shown_out;
-    shown->rows = s_inspector.count;
+    shown->rows = inspector_rows();
     shown->editing = s_inspector.editing;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = shown->field, .src = s_inspector.field,
                .bytes = s_inspector.field_length + 1u);
@@ -239,24 +260,19 @@ void game_inspector_shown(const GameInspectorCfg *args)
 
 int cli_game_editor_inspected(const CliGameEditorCfg *args)
 {
-    if (args->index >= s_inspector.count)
-    {
-        return 0;
-    }
-    *args->row_out = s_inspector.rows[args->index].shown;
-    return 1;
+    return inspector_row(args->index, args->row_out);
 }
 
 int cli_game_editor_row_pressed(const CliGameEditorCfg *args)
 {
-    if ((args->index >= s_inspector.count) || (s_inspector.rows[args->index].shown.refused != 0u))
+    CliGameEditorRow row;
+    if (!inspector_row(args->index, &row) || (row.refused != 0u))
     {
         return 0;
     }
-    const CliGameEditorRow *const row = &s_inspector.rows[args->index].shown;
     s_inspector.editing = args->index;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_inspector.field, .src = row->value, .bytes = row->length + 1u);
-    s_inspector.field_length = row->length;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_inspector.field, .src = row.value, .bytes = row.length + 1u);
+    s_inspector.field_length = row.length;
     s_inspector.refused = REDDO2D_READ;
     return 1;
 }
@@ -402,7 +418,12 @@ int game_inspector_keyed(const GameInspectorCfg *args)
     {
         return CLI_GAME_EDITOR_TAKEN;
     }
-    const int written = inspector_entered(args->key);
+    const int written =
+        (s_inspector.editing < s_inspector.count)
+            ? inspector_entered(args->key)
+            : game_layer_rows_entered(&(GameLayerRowsCfg){.index = s_inspector.editing - s_inspector.count,
+                                                          .field = s_inspector.field,
+                                                          .field_length = s_inspector.field_length});
     if (s_inspector.refused != REDDO2D_READ)
     {
         return CLI_GAME_EDITOR_TAKEN;

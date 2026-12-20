@@ -90,6 +90,31 @@ int game_texts_key(const GameTextsCfg *args)
     return mmgr_line_finish(&key) != 0u;
 }
 
+int game_texts_opened(const GameTextsCfg *args)
+{
+    DocumentMarks marks;
+    if (!EMBED_CALL(game_texts_key, GameTextsCfg, .path = args->path, .key_out = args->key_out))
+    {
+        return 0;
+    }
+    if (document_marks(args->key_out, &marks))
+    {
+        return 1;
+    }
+    const size_t head = sizeof(VIEW_KEY_HEAD) - 1u;
+    const int shown = editor_view_displayed();
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    const int opened = view_file_open(s_texts.root, args->key_out + head, GAME_TEXTS_VIEW_ROWS, GAME_TEXTS_VIEW_COLUMNS,
+                                      NULL, &err_msg);
+    if (shown >= 0)
+    {
+        // the place of a view on display is not negative, as checked
+        view_show(&(ViewAtCfg){.at = (unsigned int)shown});
+    }
+    return opened >= 0;
+}
+
 int game_texts_each(const char *path, void (*each)(const EachTextLengthCfg *args), void *context)
 {
     char key[GAME_TEXTS_KEY_BYTES];

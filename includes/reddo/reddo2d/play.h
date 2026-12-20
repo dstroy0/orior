@@ -97,6 +97,11 @@ unsigned int reddo2d_play_texts(const Reddo2dPlayCfg *args);
 // The path into `path_out` of `name` from the folder of the file at `path`, as the play reads each file of a game.
 // The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG for a path past REDDO2D_MAP_PATH_BYTES
 unsigned int reddo2d_play_beside(const Reddo2dPlayCfg *args);
+// The text file at `path` read into one cell from `owner` on the temporary tier, with a 0 after its bytes. Where the
+// open texts of `play_read` hold a text of the file, the cell takes that text, else the text of the disk. The cell goes
+// into `text_out` and its bytes into `length_out`, and the caller gives the cell back. The answer is REDDO2D_READ,
+// REDDO2D_UNREAD for a file that does not read, REDDO2D_TOO_LARGE, or REDDO2D_NO_CELL
+unsigned int reddo2d_play_text_read(const Reddo2dPlayCfg *args);
 // Each cell of `play` given back to `owner`
 void reddo2d_play_ended(const Reddo2dPlayCfg *args);
 
@@ -113,6 +118,8 @@ struct Reddo2dPlayCfg
     unsigned int scale;
     const char *name;
     char *path_out;
+    char **text_out;
+    unsigned int *length_out;
 };
 
 typedef struct
@@ -123,8 +130,9 @@ typedef struct
     unsigned int (*texts)(const Reddo2dPlayCfg *args);
     void (*ended)(const Reddo2dPlayCfg *args);
     unsigned int (*beside)(const Reddo2dPlayCfg *args);
+    unsigned int (*text_read)(const Reddo2dPlayCfg *args);
 } Reddo2dPlayNs;
-EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, scaled, shown, texts, ended, beside);
+EMBED_TABLE_LAYOUT(Reddo2dPlayNs, made, scaled, shown, texts, ended, beside, text_read);
 EMBED_TABLE_STORAGE Reddo2dPlayNs reddo2d_play EMBED_UNUSED = {
     .made = reddo2d_play_made,
     .scaled = reddo2d_play_scaled,
@@ -132,6 +140,7 @@ EMBED_TABLE_STORAGE Reddo2dPlayNs reddo2d_play EMBED_UNUSED = {
     .texts = reddo2d_play_texts,
     .ended = reddo2d_play_ended,
     .beside = reddo2d_play_beside,
+    .text_read = reddo2d_play_text_read,
 };
 
 #endif

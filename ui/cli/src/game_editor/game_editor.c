@@ -71,7 +71,9 @@ static void editor_inspected(const char *text, unsigned long long length)
                                             .text = text,
                                             .length = length,
                                             .point_at = point_at,
-                                            .point_line = point_line});
+                                            .point_line = point_line,
+                                            .play_read = &s_editor.runner.play,
+                                            .room = s_editor.runner.world.room});
 }
 
 // the selection, its point, its drag and the rows of the inspector taken back

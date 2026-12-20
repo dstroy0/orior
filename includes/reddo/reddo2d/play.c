@@ -495,3 +495,8 @@ unsigned int reddo2d_play_beside(const Reddo2dPlayCfg *args)
 {
     return play_beside(args->path_out, args->path, args->name);
 }
+
+unsigned int reddo2d_play_text_read(const Reddo2dPlayCfg *args)
+{
+    return play_text_read(args->play_read, args->path, args->owner, args->text_out, args->length_out);
+}

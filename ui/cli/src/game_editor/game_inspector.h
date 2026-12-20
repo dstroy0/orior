@@ -4,13 +4,15 @@
 // inspector holds the rows of the keys of the selection, and the field of the edit of one row
 #ifndef CLI_GAME_INSPECTOR_H
 #define CLI_GAME_INSPECTOR_H
+#include "../../../../includes/reddo/reddo2d/play.h"
 #include "game_editor.h"
 
 typedef struct GameInspectorCfg GameInspectorCfg;
 
 // The rows of the selection `selected` of `game`, read from the `length` bytes at `text`. The rows of the line
 // `point_line` at `point_at` come last, where that line is not 0. A selection of CLI_GAME_EDITOR_NONE leaves the rows
-// of the head. Each blend style and scale that a line gives shows its rows, and each other shows one row.
+// of the head, then the rows of the layers of the map of the room `room` of `play_read` (game_layer_rows.h). Each blend
+// style and scale that a line gives shows its rows, and each other shows one row.
 // An edit ends where its row no longer stands
 void game_inspector_read(const GameInspectorCfg *args);
 // the rows and the edit gone, as a close or a refusal of the game leaves them
@@ -34,6 +36,8 @@ struct GameInspectorCfg
     unsigned int point_line;
     const char *key;
     const char *name;
+    const Reddo2dPlay *play_read;
+    unsigned int room;
 };
 
 #endif
