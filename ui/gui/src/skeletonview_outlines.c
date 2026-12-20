@@ -135,8 +135,8 @@ static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutl
 void skeletonview_outlines_draw(const SkeletonviewCtx *args)
 {
     const CliSkeletonEditorShown *const shown = args->shown;
-    // while New makes the path again, the path of New takes the place of the outline of the selection
-    const int renewed = shown->path_new_places != NULL;
+    // the places that the editor holds take the place of the outline of the selection
+    const int renewed = shown->shape_places != NULL;
     for (unsigned int at = 0u; at < shown->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
@@ -146,9 +146,10 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
                                              .attachment = outline->attachment,
                                              .type = REDDO2D_ATTACHMENT_PATH,
                                              .color = outline->color,
-                                             .count = shown->path_new_count};
-            outlines_one(args, &made, shown->path_new_places);
-            outlines_vertices(args, &made, shown->path_new_places);
+                                             .count = shown->shape_count,
+                                             .closed = shown->shape_places_closed};
+            outlines_one(args, &made, shown->shape_places);
+            outlines_vertices(args, &made, shown->shape_places);
             continue;
         }
         outlines_one(args, outline, shown->outline_places);

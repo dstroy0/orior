@@ -419,6 +419,12 @@ their places are in the axes of the bone of the `slot`.
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.
 
+In animate mode, a drag of the vertices of the selected path deforms it, as Spine deforms a path. The viewport shows
+the new path, and no key holds it yet. K keys the deform at the frame on show, with the changes of the bones. With
+Auto Key, each move of the drag keys it, and one undo takes back the drag. A change of the frame on show or of the mode
+loses a deform that no key holds. A key of `deform` gives the offsets from the setup pose, from the first offset that
+is not 0 to the last.
+
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
 Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups
 Skins, Constraints, Events and Animations follow, each with its records under it.

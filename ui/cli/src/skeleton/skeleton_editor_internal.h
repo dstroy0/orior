@@ -270,6 +270,18 @@ unsigned int skeleton_editor_vertices_shown(const Reddo2dSkeleton *skeleton, con
 // next replace of the view takes it
 void skeleton_editor_vertices_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton,
                                   const Reddo2dEditVertices *made, unsigned int line);
+// the bytes of the block of an attachment that a write puts at most
+#define SKELETON_VERTEX_BLOCK_BYTES (64u * 1024u)
+// The `lines` lines from the line `line`, from 1, of the text of `read` that the write of `out` replaces, kept on the
+// write of a block (skeleton_editor_vertices.c)
+void skeleton_editor_vertices_span_kept(const SkeletonVertexRead *read, unsigned int line, unsigned int lines,
+                                        const VerbaLinea *out);
+// the line over the room of the write of a block
+VerbaLinea skeleton_editor_vertices_write_over(void);
+// the write of a block emptied before a read that can put one
+void skeleton_editor_vertices_write_emptied(void);
+// the vertices of the drag, which a write that holds no drag can take for its own work
+Reddo2dEditVertices *skeleton_editor_vertices_made(void);
 // The block of the path at the line `line` from 1, in the text of `read`, written with the vertices `made`. Its first
 // line takes the key `key` of CLI_SKELETON_SHAPE_* at the value that `made` holds. The next replace of the view takes
 // it
@@ -516,10 +528,34 @@ int skeleton_editor_box_edge_moved(float place, int free);
 void skeleton_editor_box_edge_released(void);
 // The keys of the tools whose bits `tools` holds for each bone, at the frame on show, written into the body of the
 // active animation. Where `lines` is not NULL, its `lines_count` sorted lines of keys give the tools into `tools`. The
-// values are those of the pose at that frame, with its changes. `drag` is the step of undo of the replace. 1 where
-// the text changed (skeleton_editor_pose.c)
-int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, unsigned int lines_count,
+// values are those of the pose at that frame, with its changes. With `deform` at 1, the deform that the editor holds
+// takes a key too. `drag` is the step of undo of the replace. 1 where the text changed (skeleton_editor_pose.c)
+int skeleton_editor_keys_put(unsigned int *tools, const unsigned int *lines, unsigned int lines_count, int deform,
                              unsigned int drag);
+// Auto Key of the deform that the editor holds, with the step of undo `drag`. 1 where the text changed
+// (skeleton_editor_pose.c)
+int skeleton_editor_deform_automatic(unsigned int drag);
+// The vertices `made` of a drag in animate mode kept as the deform of the selection, with no key
+// (skeleton_editor_deform.c)
+void skeleton_editor_deform_moved(const Reddo2dEditVertices *made);
+// the press of a drag that `drag` begins takes the deform that the editor holds for its attachment
+void skeleton_editor_deform_pressed(Reddo2dEditVertexDrag *drag);
+// 1 while the editor holds a deform that no key holds
+int skeleton_editor_deform_held(void);
+// the deform that the editor holds keyed, and on show until the next bake
+void skeleton_editor_deform_keyed(void);
+// the deform that the editor holds lost
+void skeleton_editor_deform_cleared(void);
+// a new bake on show, which shows each key of a deform
+void skeleton_editor_deform_followed(void);
+// The key of the deform that the editor holds put into `take`, the take of the animation `animation` of `skeleton`, at
+// the frame on show. 1, or 0 where the take has no room
+int skeleton_editor_deform_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take);
+// The world places of the deform that the editor holds for the `slot` `slot` in animate mode, NULL where it holds
+// none
+const float *skeleton_editor_deform_places(unsigned int slot);
+// the deform that the editor holds for the selection put into `shown`
+void skeleton_editor_deform_shown(CliSkeletonEditorShown *shown);
 // Key shown of Spine, with the step of undo `drag`. Each tool of a bone whose timeline has a key on show at the foot
 // takes a key at the frame on show. 1 where the text changed (skeleton_editor_pose.c)
 int skeleton_editor_key_shown(unsigned int drag);

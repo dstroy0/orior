@@ -161,6 +161,10 @@ void skeleton_editor_paths_new_released(void)
 void skeleton_editor_paths_new_shown(CliSkeletonEditorShown *shown)
 {
     const int showing = s_new.held && (shown->path_editing != 0u) && (shown->path_tool == CLI_SKELETON_PATH_NEW);
-    shown->path_new_places = showing ? s_new.made.world : NULL;
-    shown->path_new_count = showing ? s_new.made.vertices : 0u;
+    if (showing)
+    {
+        shown->shape_places = s_new.made.world;
+        shown->shape_count = s_new.made.vertices;
+        shown->shape_places_closed = 0u;
+    }
 }

@@ -347,8 +347,11 @@ typedef struct
 //
 // The selected path, `boundingbox` or clip follows. Its `slot` comes first, REDDO2D_NONE for none, then the type of
 // its attachment. Then come whether a path closes, whether its speed is constant, and the bits of its selected
-// vertices. Whether Edit Path of Spine is on and its tool of CLI_SKELETON_PATH_* follow. The world places of the path
-// that New makes end the record, x and y of each vertex, with their count. They are NULL and 0 outside New
+// vertices. Whether Edit Path of Spine is on and its tool of CLI_SKELETON_PATH_* follow.
+//
+// The world places of the selection that the editor keeps end the record, x and y of each vertex. Their count and
+// whether the path closes come with them. They are the path that New makes, or a deform that the bake does not show
+// yet. They are NULL and 0 else
 typedef struct
 {
     const char *key;
@@ -434,8 +437,9 @@ typedef struct
     const unsigned long long *vertex_picks;
     unsigned int path_editing;
     unsigned int path_tool;
-    const float *path_new_places;
-    unsigned int path_new_count;
+    const float *shape_places;
+    unsigned int shape_count;
+    unsigned int shape_places_closed;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one

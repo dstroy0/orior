@@ -2796,11 +2796,11 @@ static void edit_path_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     cli_check(shown_read().vertex_picks[0] == 24ULL, "a box in empty space selects the vertices of the path in it");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PATH_TOOLS) == (int)WORK_TAKEN) &&
-                  (shown_read().path_tool == CLI_SKELETON_PATH_NEW) && (shown_read().path_new_count == 0u) &&
+                  (shown_read().path_tool == CLI_SKELETON_PATH_NEW) && (shown_read().shape_count == 0u) &&
                   view_holds(key, split),
               "New deletes the vertices on show, and the text keeps them until the second knot");
-    cli_check((arm_clicked(work, frame, glyphs, -6.0f, 0.0f, 1u) == WORK_TAKEN) &&
-                  (shown_read().path_new_count == 3u) && view_holds(key, split),
+    cli_check((arm_clicked(work, frame, glyphs, -6.0f, 0.0f, 1u) == WORK_TAKEN) && (shown_read().shape_count == 3u) &&
+                  view_holds(key, split),
               "the first knot of New stays in the editor");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     cli_check((arm_clicked(work, frame, glyphs, 6.0f, 0.0f, 1u) == WORK_EDITED) &&
@@ -2820,6 +2820,69 @@ static void edit_path_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && (shown_read().path_editing == 0u) &&
                   (shown_read().shape_slot == 1u),
               "Escape turns Edit Path off and keeps the selection");
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
+// The rope with an animation of two keys of the root, a second apart
+static const char s_rope_bend[] = "skeleton rope\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root length 4\n"
+                                  "slot root.line attachment line\n"
+                                  "skin default\n"
+                                  "attachment root.line.line path\n"
+                                  "vertices -8 3 -6 3 -4 3\n"
+                                  "vertices 4 3 6 3 8 3\n"
+                                  "end\n"
+                                  "end\n"
+                                  "animation bend\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "time 1\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+
+// The deform of Spine on the rope in animate mode. A drag of a knot shows the new path with no key, and K keys it at
+// the frame on show. With Auto Key, each move of a drag keys it, and one undo takes back the drag
+static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/rope_bend.skeleton", s_rope_bend);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rope_bend.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/rope_bend.skeleton", s_rope_bend, 1ULL);
+    (void)editor_stepped(key, "skel/rope_bend.skeleton");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE + 1u);
+    (void)arm_pressed(work, frame, glyphs, 6.0f, 3.0f, 0u);
+    const unsigned int moved = arm_moved(work, frame, glyphs, 6.0f, 5.0f);
+    const CliSkeletonEditorShown held = shown_read();
+    cli_check((moved == WORK_EDITED) && (held.shape_places != NULL) && (held.shape_count == 6u) &&
+                  near(held.shape_places[9] - held.shape_places[1], 2.0f) &&
+                  near(held.shape_places[7] - held.shape_places[1], 2.0f) && !view_holds(key, ".deform("),
+              "in animate mode, a drag of a knot of the path shows the deform with no key");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)k_typed(work, frame, glyphs);
+    cli_check(view_holds(key, "root.rotate(deg 0)\nroot.line.deform(line offset 7)\nvertices 2 0 2 0 2\ntime 1\n"),
+              "K keys the deform of the path at the frame on show");
+    arm_undone(work, frame, glyphs, key);
+    baked("skel/rope_bend.skeleton", s_rope_bend, 2ULL);
+    (void)editor_stepped(key, "skel/rope_bend.skeleton");
+    cli_check(!view_holds(key, ".deform(") && (shown_read().shape_places == NULL),
+              "an undo takes back the key, and the bake shows the path again");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO);
+    (void)arm_pressed(work, frame, glyphs, 6.0f, 3.0f, 0u);
+    cli_check((arm_moved(work, frame, glyphs, 6.0f, 4.0f) == WORK_EDITED) &&
+                  view_holds(key, "root.line.deform(line offset 7)\nvertices 1 0 1 0 1\n"),
+              "with Auto Key, a move of the drag keys the deform");
+    cli_check((arm_moved(work, frame, glyphs, 6.0f, 6.0f) == WORK_EDITED) &&
+                  view_holds(key, "root.line.deform(line offset 7)\nvertices 3 0 3 0 3\n"),
+              "the next move keys the deform again in place of the key before it");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(!view_holds(key, ".deform("), "one undo takes back the keys of the drag");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO);
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 
@@ -2963,6 +3026,7 @@ int program_main(int word_count, char **words)
     pose_checked(&raster, &work, &frame, &glyphs, palette);
     vertices_checked(&raster, &work, &frame, &glyphs, palette);
     edit_path_checked(&work, &frame, &glyphs);
+    deform_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];
