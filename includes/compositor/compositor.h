@@ -141,8 +141,9 @@ typedef struct
 #define COMPOSITOR_OVERLAP_ADDITIVE 0u
 #define COMPOSITOR_OVERLAP_ALPHA_BLEND 1u
 
-// How a lamp reads the normal maps: not at all, or with the light at its normal distance over the plane. Fast and
-// accurate give the same pixels, as no step here needs a shorter way
+// How a lamp reads the normal maps: not at all, or with the light at its normal distance over the plane. Accurate takes
+// the way to the light at each pixel. Fast blends the ways at the corners of the whole box of the lamp. Unity takes them
+// at the vertices of the mesh of the light
 #define COMPOSITOR_NORMALS_OFF 0u
 #define COMPOSITOR_NORMALS_FAST 1u
 #define COMPOSITOR_NORMALS_ACCURATE 2u

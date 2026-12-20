@@ -471,6 +471,10 @@ kind must not name one.
 Only a spot or a freeform light names a cookie. The box of a spot is its outer radius on each side. The box of a
 freeform light holds its points and its falloff band. Up in the cookie is the direction of the light.
 
+An `accurate` light takes the direction to the light at each pixel of a normal map. A `fast` light takes it at the
+four corners of its box, as Unity takes it at the vertices of the mesh of the light. Then it blends the four across the
+box with no new unit length. The box of a sprite light is its sprite.
+
 The `rendering_layers` of a light and of a sprite are the rendering layers of Unity. Layer 0 is the Default layer. A
 light lights a sprite only where the two share a rendering layer. A tile is on the Default layer. The light of a light
 in empty space lights every rendering layer. A layer from 32 on, or a layer that comes twice, stops the game at its

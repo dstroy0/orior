@@ -591,6 +591,21 @@ static void normals_checked(void)
     lamp.normal_distance = 4.0f;
     cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(9u, 9u) < whole) && (red_at(9u, 9u) > 0u),
               "a flat normal takes less of a low lamp off to its side");
+    // A lamp over the pixel 9, 9, of the radius 16. Its whole box runs from -6.5 to 25.5 on each axis. From each
+    // corner, the way to the lamp points 16 across, 16 down and 4 out. Thus its unit part out of the plane is 4
+    // over 22.98
+    lamp = spot_lamp(9.5f, 9.5f, 16.0f);
+    lamp.falloff_strength = 0.0f;
+    lamp.normals = COMPOSITOR_NORMALS_ACCURATE;
+    lamp.normal_distance = 4.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u), "an accurate lamp over a flat normal draws");
+    const embed_u32 over = red_at(9u, 9u);
+    lamp.normals = COMPOSITOR_NORMALS_FAST;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u), "a fast lamp over a flat normal draws");
+    const float share = (float)red_at(9u, 9u) / (float)over;
+    cli_check((over > 0x30u) && (share > 0.15f) && (share < 0.20f),
+              "a fast lamp blends the ways at the corners of its whole box, not cut to the surface, as Unity's "
+              "vertices give them");
 }
 
 static void volumes_checked(void)

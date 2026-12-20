@@ -42,7 +42,11 @@
 // 1 where every shadow goes the one way `aim_x`, `aim_y`, a unit.
 //
 // Last come the share of each channel that a full shadow keeps, and the volume color times the intensity and the
-// alpha. The unit of the way that a cookie faces follows, up where the lamp faces nowhere
+// alpha. The unit of the way that a cookie faces follows, up where the lamp faces nowhere.
+//
+// For fast normals, they hold the unit way to the lamp at each corner of the whole box of the lamp. The corners are top
+// left, top right, bottom left and bottom right. Then come the top left corner and 1 over the width and the height of
+// the box
 typedef struct
 {
     const CompositorLamp *lamp;
@@ -70,7 +74,21 @@ typedef struct
     float aim_x;
     float aim_y;
     embed_u32 edges;
+    float corner[4][3];
+    float corner_x;
+    float corner_y;
+    float corner_across;
+    float corner_down;
 } LampTerms;
+
+// the sides of the box that a lamp lights, in surface pixels and not cut to the surface
+typedef struct
+{
+    float left;
+    float top;
+    float right;
+    float bottom;
+} LampExtent;
 
 // The light of a lamp at a place, before the normal and the shadow. It holds its share, 0 to 1. It holds the color of
 // its cookie on each channel, 1 where it has none
@@ -226,10 +244,9 @@ static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, 
     return 1;
 }
 
-// The box that a lamp lights, cut to the surface, in whole pixels. A global lamp lights the whole surface. The box is
-// empty where the lamp lights nothing on the surface
-static CompositorRect lamp_box(const CompositorSurface *surface, const CompositorLamp *lamp,
-                               const CompositorPoint *points)
+// The box that a lamp lights, as the mesh of its light covers it in Unity. A global lamp lights the whole surface
+static LampExtent lamp_extent(const CompositorSurface *surface, const CompositorLamp *lamp,
+                              const CompositorPoint *points)
 {
     float left = 0.0f;
     float top = 0.0f;
@@ -269,6 +286,19 @@ static CompositorRect lamp_box(const CompositorSurface *surface, const Composito
         right = lamp->left + lamp->wide;
         bottom = lamp->top + lamp->high;
     }
+    return (LampExtent){left, top, right, bottom};
+}
+
+// The box that a lamp lights, cut to the surface, in whole pixels. The box is empty where the lamp lights nothing on
+// the surface
+static CompositorRect lamp_box(const CompositorSurface *surface, const CompositorLamp *lamp,
+                               const CompositorPoint *points)
+{
+    const LampExtent extent = lamp_extent(surface, lamp, points);
+    float left = extent.left;
+    float top = extent.top;
+    float right = extent.right;
+    float bottom = extent.bottom;
     left = (left < 0.0f) ? 0.0f : left;
     top = (top < 0.0f) ? 0.0f : top;
     right = (right > (float)surface->width) ? (float)surface->width : right;
@@ -956,6 +986,34 @@ static LampLight lamp_light(const LampTile *tile, const LampTerms *terms, float 
     return light;
 }
 
+// The unit way to the lamp at each corner of its whole box, for the fast normals of Unity. Its vertex shader takes the
+// way at each vertex of the mesh of the light. Then each pixel blends the ways of the vertices without a new unit
+// length
+static void lamp_corners_make(const CompositorSurface *surface, const CompositorLamp *lamp, LampTerms *terms)
+{
+    const LampExtent extent = lamp_extent(surface, lamp, surface->point);
+    const float wide = extent.right - extent.left;
+    const float high = extent.bottom - extent.top;
+    terms->corner_x = extent.left;
+    terms->corner_y = extent.top;
+    terms->corner_across = (wide > LAMP_NEAR) ? (1.0f / wide) : 0.0f;
+    terms->corner_down = (high > LAMP_NEAR) ? (1.0f / high) : 0.0f;
+    for (embed_u32 at = 0u; at < 4u; at += 1u)
+    {
+        // bit 0 of a corner is its right side, and bit 1 is its bottom side
+        const float x = ((at & 1u) != 0u) ? extent.right : extent.left;
+        const float y = ((at & 2u) != 0u) ? extent.bottom : extent.top;
+        const float way_x = lamp->x - x;
+        const float way_y = lamp->y - y;
+        const float way_z = lamp->normal_distance;
+        const float length = arith_root_f32((way_x * way_x) + (way_y * way_y) + (way_z * way_z));
+        const float unit = (length < LAMP_NEAR) ? 0.0f : (1.0f / length);
+        terms->corner[at][0] = way_x * unit;
+        terms->corner[at][1] = way_y * unit;
+        terms->corner[at][2] = way_z * unit;
+    }
+}
+
 // The terms of the lamp `lamp` in the tile, and the edges that reach the box that it lights there. The result is 0
 // where the lamp does not reach the tile
 static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, const CompositorRect *box,
@@ -1014,6 +1072,10 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
     terms->aimed = aim >= LAMP_NEAR;
     terms->aim_x = terms->aimed ? (lamp->shadow_way_x / aim) : 0.0f;
     terms->aim_y = terms->aimed ? (lamp->shadow_way_y / aim) : 0.0f;
+    if (lamp->normals == COMPOSITOR_NORMALS_FAST)
+    {
+        lamp_corners_make(tile->surface, lamp, terms);
+    }
     terms->edges = 0u;
     if (!shadows || (lamp->kind == COMPOSITOR_LAMP_GLOBAL))
     {
@@ -1123,15 +1185,30 @@ static void lamp_normals_make(const LampTile *tile)
 }
 
 // The share of the light of a lamp that the normal at `place` takes, as Unity gives it. The share is the dot of the
-// normal and the unit way to the light, which its normal distance raises. A pixel with no normal takes the whole light
-static float lamp_facing(const LampTile *tile, const CompositorLamp *lamp, embed_u32 place, float x, float y)
+// normal and the unit way to the light, which its normal distance raises. Accurate normals take the way at the pixel.
+// Fast normals blend the ways at the corners of the box of the lamp. A pixel with no normal takes the whole light
+static float lamp_facing(const LampTile *tile, const LampTerms *terms, embed_u32 place, float x, float y)
 {
+    const CompositorLamp *const lamp = terms->lamp;
     const float *const normal = tile->compositor->lamp_normals + ((embed_u64)place * 4u);
     const float normal_length =
         arith_root_f32((normal[0] * normal[0]) + (normal[1] * normal[1]) + (normal[2] * normal[2]));
     if ((normal[3] <= 0.0f) || (normal_length < LAMP_NEAR))
     {
         return 1.0f;
+    }
+    if (lamp->normals == COMPOSITOR_NORMALS_FAST)
+    {
+        const float across = lamp_saturate((x - terms->corner_x) * terms->corner_across);
+        const float down = lamp_saturate((y - terms->corner_y) * terms->corner_down);
+        float dot = 0.0f;
+        for (embed_u32 axis = 0u; axis < 3u; axis += 1u)
+        {
+            const float top = terms->corner[0][axis] + ((terms->corner[1][axis] - terms->corner[0][axis]) * across);
+            const float bottom = terms->corner[2][axis] + ((terms->corner[3][axis] - terms->corner[2][axis]) * across);
+            dot += (top + ((bottom - top) * down)) * normal[axis];
+        }
+        return lamp_saturate(dot / normal_length);
     }
     const float way_x = lamp->x - x;
     const float way_y = lamp->y - y;
@@ -1169,7 +1246,7 @@ static void lamp_field_add(const LampTile *tile, const LampTerms *terms, float *
             float scale = light.share;
             if (facing)
             {
-                scale *= lamp_facing(tile, lamp, place, x, y);
+                scale *= lamp_facing(tile, terms, place, x, y);
             }
             // the share of each channel that the shadow keeps. A full shadow keeps the shadow color of the channel
             float kept[3] = {1.0f, 1.0f, 1.0f};
