@@ -38,7 +38,8 @@
 //
 // For a spot, they are the unit of the way that it faces and the inner multiplier of Unity. Then come the outer and the
 // inner angle as shares of a full turn, and 1 where it lights all round. Last come the powers of the falloff and of the
-// edge of a shadow. Then come the sine of the half width of that edge, and how many edges reach the tile.
+// edge of a shadow. Then come the sine of the half width of that edge, and how many edges reach the tile. `aimed` is
+// 1 where every shadow goes the one way `aim_x`, `aim_y`, a unit.
 //
 // Last come the share of each channel that a full shadow keeps, and the volume color times the intensity and the
 // alpha. The unit of the way that a cookie faces follows, up where the lamp faces nowhere
@@ -65,6 +66,9 @@ typedef struct
     float power;
     float shadow_power;
     float soft;
+    int aimed;
+    float aim_x;
+    float aim_y;
     embed_u32 edges;
 } LampTerms;
 
@@ -171,7 +175,9 @@ static int lamp_same(const CompositorLamp *one, const CompositorLamp *other)
            (one->shadow_falloff == other->shadow_falloff) && (one->volume == other->volume) &&
            (one->volume_shadow == other->volume_shadow) && (one->normals == other->normals) &&
            (one->normal_distance == other->normal_distance) && (one->cookie == other->cookie) &&
-           (one->shadow_color == other->shadow_color) && (one->volume_color == other->volume_color);
+           (one->shadow_color == other->shadow_color) && (one->volume_color == other->volume_color) &&
+           (one->shadow_length == other->shadow_length) && (one->shadow_way_x == other->shadow_way_x) &&
+           (one->shadow_way_y == other->shadow_way_y) && (one->shadow_back == other->shadow_back);
 }
 
 // 1 where two edges are the same, field by field
@@ -459,15 +465,31 @@ static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge,
 {
     const float edge_x = edge->x1 - edge->x0;
     const float edge_y = edge->y1 - edge->y0;
+    const float corner_x[4] = {(float)terms->left, (float)terms->right + 1.0f, (float)terms->left,
+                               (float)terms->right + 1.0f};
+    const float corner_y[4] = {(float)terms->top, (float)terms->top, (float)terms->bottom + 1.0f,
+                               (float)terms->bottom + 1.0f};
+    if (terms->aimed)
+    {
+        // An aimed shadow reaches a box that some corner of it lies past the edge's line on the aim. A fin also
+        // reaches a corner past an end of the edge on the aim. An edge along the aim casts nothing
+        const float aim_side = lamp_cross(edge_x, edge_y, terms->aim_x, terms->aim_y);
+        int past = 0;
+        for (embed_u32 at = 0u; (at < 4u) && (aim_side != 0.0f); at += 1u)
+        {
+            past |= (lamp_cross(edge_x, edge_y, corner_x[at] - edge->x0, corner_y[at] - edge->y0) * aim_side) > 0.0f;
+            past |= (terms->soft > 0.0f) &&
+                    ((((corner_x[at] - edge->x0) * terms->aim_x) + ((corner_y[at] - edge->y0) * terms->aim_y)) > 0.0f);
+            past |= (terms->soft > 0.0f) &&
+                    ((((corner_x[at] - edge->x1) * terms->aim_x) + ((corner_y[at] - edge->y1) * terms->aim_y)) > 0.0f);
+        }
+        return past;
+    }
     const float light_side = lamp_cross(edge_x, edge_y, light_x - edge->x0, light_y - edge->y0);
     if (light_side == 0.0f)
     {
         return 0;
     }
-    const float corner_x[4] = {(float)terms->left, (float)terms->right + 1.0f, (float)terms->left,
-                               (float)terms->right + 1.0f};
-    const float corner_y[4] = {(float)terms->top, (float)terms->top, (float)terms->bottom + 1.0f,
-                               (float)terms->bottom + 1.0f};
     // The box lies on the side of the light of the edge's line: it is not behind the edge. A fin of a soft shadow also
     // reaches a box past an end of the edge on the way from the light
     const int soft = terms->soft > 0.0f;
@@ -521,10 +543,27 @@ static int lamp_side(float sine, float cosine, int closed)
     return (toward > 0.0f) || (closed && (toward == 0.0f));
 }
 
+// The share of a shadow at `depth` pixels past the edge that casts it. A lamp with no shadow length gives 1. Past the
+// length it gives 0. Over the back band of the length, the share falls from 1 to 0
+static float lamp_end(const LampTerms *terms, float depth)
+{
+    const float length = terms->lamp->shadow_length;
+    if (length <= 0.0f)
+    {
+        return 1.0f;
+    }
+    if (depth > length)
+    {
+        return 0.0f;
+    }
+    const float band = length * lamp_saturate(terms->lamp->shadow_back);
+    return (depth <= (length - band)) ? 1.0f : lamp_saturate((length - depth) / band);
+}
+
 // The fin of the soft shadow at the corner `corner_x`, `corner_y`, as Unity draws it. `unit_x`, `unit_y` is the way
 // from the light through the corner. The fin starts at the corner and covers each way from it that turns less than the
 // angle of the softness. It is 1 along the way from the light and falls to 0 at that angle. A place before the
-// corner is out of the fin
+// corner is out of the fin. The fin ends with the length of the shadow
 static float lamp_fin(const LampTerms *terms, float corner_x, float corner_y, float unit_x, float unit_y, float x,
                       float y)
 {
@@ -537,7 +576,7 @@ static float lamp_fin(const LampTerms *terms, float corner_x, float corner_y, fl
     }
     const float gap = arith_root_f32((gap_x * gap_x) + (gap_y * gap_y));
     const float across = lamp_cross(unit_x, unit_y, gap_x, gap_y) / gap;
-    return lamp_saturate(1.0f - (((across < 0.0f) ? -across : across) / terms->soft));
+    return lamp_saturate(1.0f - (((across < 0.0f) ? -across : across) / terms->soft)) * lamp_end(terms, along);
 }
 
 // 1 where the place `x`, `y` lies inside the shape of the edge `edge`, by the rule of an odd count of crossings
@@ -605,11 +644,39 @@ static void lamp_shape_fill(const LampTile *tile, const CompositorEdge *edge)
     }
 }
 
+// The shadow of the edge `edge` at the place `x`, `y`, where every shadow goes the one aim of the lamp. The hard
+// shadow is the strip from the edge along the aim, and its two sides keep the rule of lamp_side. Each end of the edge
+// gives a fin along the aim. The edge gives the most of the three
+static float lamp_shadow_aimed(const LampTerms *terms, const CompositorEdge *edge, float x, float y)
+{
+    const float edge_x = edge->x1 - edge->x0;
+    const float edge_y = edge->y1 - edge->y0;
+    const float aim_side = lamp_cross(edge_x, edge_y, terms->aim_x, terms->aim_y);
+    if (aim_side == 0.0f)
+    {
+        return 0.0f;
+    }
+    // the place lies `depth` pixels past the edge's line along the aim, and the aim is a unit
+    const float depth = lamp_cross(edge_x, edge_y, x - edge->x0, y - edge->y0) / aim_side;
+    const float orient = (aim_side < 0.0f) ? 1.0f : -1.0f;
+    const int hard = (depth > 0.0f) &&
+                     lamp_side(lamp_cross(terms->aim_x, terms->aim_y, x - edge->x0, y - edge->y0) * orient, 1.0f, 1) &&
+                     lamp_side(lamp_cross(terms->aim_x, terms->aim_y, x - edge->x1, y - edge->y1) * -orient, 1.0f, 0);
+    const float first_fin = lamp_fin(terms, edge->x0, edge->y0, terms->aim_x, terms->aim_y, x, y);
+    const float second_fin = lamp_fin(terms, edge->x1, edge->y1, terms->aim_x, terms->aim_y, x, y);
+    const float fin = (first_fin > second_fin) ? first_fin : second_fin;
+    const float body = hard ? lamp_end(terms, depth) : 0.0f;
+    return (body > fin) ? body : fin;
+}
+
 // The shadow at the place `x`, `y`, the pixel `place` of the tile, from 0 to 1, as Unity's APPLY_SHADOWS gives it.
 // Each edge that reaches the tile gives a hard shadow, the product of its two sides, where the place is behind it.
-// Each end of the edge gives a fin of the soft shadow, and the edge gives the most of the three.
-// The edges join by their greatest, and the hard shadows of the edges of one caster meet with no line of light. The
-// falloff curve of the shadow then shapes the greatest.
+// Each end of the edge gives a fin of the soft shadow, and the edge gives the most of the three. The edges join by
+// their greatest, and the hard shadows of the edges of one caster meet with no line of light. The falloff curve of the
+// shadow then shapes the greatest.
+//
+// The hard shadow ends with the length of the shadow, past the place where the ray from the lamp crosses the edge. An
+// aimed lamp takes lamp_shadow_aimed for each edge.
 //
 // Off the stencil, the shadow is the greatest of the self plane and the shadow of every edge. On the stencil, the
 // edges of casters with self shadows give nothing. There the shadow of the other edges takes 1 less the unshadow
@@ -623,12 +690,12 @@ static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, 
     const float way_x = x - lamp->x;
     const float way_y = y - lamp->y;
     const float length = arith_root_f32((way_x * way_x) + (way_y * way_y));
-    if (length < LAMP_NEAR)
+    if (!terms->aimed && (length < LAMP_NEAR))
     {
         return plane[0];
     }
-    const float unit_x = way_x / length;
-    const float unit_y = way_y / length;
+    const float unit_x = terms->aimed ? 0.0f : (way_x / length);
+    const float unit_y = terms->aimed ? 0.0f : (way_y / length);
     float shadow = 0.0f;
     for (embed_u32 at = 0u; (at < terms->edges) && (shadow < 1.0f); at += 1u)
     {
@@ -639,6 +706,12 @@ static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, 
         }
         const float edge_x = edge->x1 - edge->x0;
         const float edge_y = edge->y1 - edge->y0;
+        if (terms->aimed)
+        {
+            const float cast = lamp_shadow_aimed(terms, edge, x, y);
+            shadow = (cast > shadow) ? cast : shadow;
+            continue;
+        }
         const float light_side = lamp_cross(edge_x, edge_y, lamp->x - edge->x0, lamp->y - edge->y0);
         const int behind = (lamp_cross(edge_x, edge_y, x - edge->x0, y - edge->y0) * light_side) < 0.0f;
         const float first_x = edge->x0 - lamp->x;
@@ -664,7 +737,11 @@ static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, 
         const float first_fin = lamp_fin(terms, edge->x0, edge->y0, first_unit_x, first_unit_y, x, y);
         const float second_fin = lamp_fin(terms, edge->x1, edge->y1, second_unit_x, second_unit_y, x, y);
         const float fin = (first_fin > second_fin) ? first_fin : second_fin;
-        const float cast = hard ? 1.0f : fin;
+        // The ray from the lamp through the place crosses the edge's line `crossing` pixels from the lamp. The place
+        // is behind the edge only where that cross is not zero
+        const float crossing = hard ? (-light_side / lamp_cross(edge_x, edge_y, unit_x, unit_y)) : 0.0f;
+        const float body = hard ? lamp_end(terms, length - crossing) : 0.0f;
+        const float cast = (body > fin) ? body : fin;
         shadow = (cast > shadow) ? cast : shadow;
     }
     const float curved = lamp_curve(shadow, terms->shadow_power);
@@ -931,6 +1008,11 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
     const float way = arith_root_f32((lamp->facing_x * lamp->facing_x) + (lamp->facing_y * lamp->facing_y));
     terms->cookie_x = (way < LAMP_NEAR) ? 0.0f : (lamp->facing_x / way);
     terms->cookie_y = (way < LAMP_NEAR) ? -1.0f : (lamp->facing_y / way);
+    const float aim =
+        arith_root_f32((lamp->shadow_way_x * lamp->shadow_way_x) + (lamp->shadow_way_y * lamp->shadow_way_y));
+    terms->aimed = aim >= LAMP_NEAR;
+    terms->aim_x = terms->aimed ? (lamp->shadow_way_x / aim) : 0.0f;
+    terms->aim_y = terms->aimed ? (lamp->shadow_way_y / aim) : 0.0f;
     terms->edges = 0u;
     if (!shadows || (lamp->kind == COMPOSITOR_LAMP_GLOBAL))
     {

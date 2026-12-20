@@ -127,6 +127,9 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // - a truth for its shadows, their strength, their softness, and the falloff of their edge.
 // - the strength of its light in empty space, and the share of that light that the casters block.
 // - the normal mode, a code of REDDO2D_NORMALS_*, and the height of the light over the plane in pixels.
+// - the length of a shadow in pixels, 0 to the end of the light, and the angle of every shadow in degrees.
+// - a truth that the line gives that angle, and the side and the back softness as shares of the softness.
+// - the alpha of a shadow, a share of its strength.
 // Last are its color, the color of the light in its shadow, and the color of its light in empty space. Each is the bits
 // 0x00rrggbb outside the 16.16 of the other values
 #define REDDO2D_LIGHT_ALPHA 0u
@@ -149,10 +152,16 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_LIGHT_VOLUME_SHADOW 17u
 #define REDDO2D_LIGHT_NORMALS 18u
 #define REDDO2D_LIGHT_NORMAL_DISTANCE 19u
-#define REDDO2D_LIGHT_COLOR 20u
-#define REDDO2D_LIGHT_SHADOW_COLOR 21u
-#define REDDO2D_LIGHT_VOLUME_COLOR 22u
-#define REDDO2D_LIGHT_VALUES 23u
+#define REDDO2D_LIGHT_SHADOW_LENGTH 20u
+#define REDDO2D_LIGHT_SHADOW_ANGLE 21u
+#define REDDO2D_LIGHT_SHADOW_AIMED 22u
+#define REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS 23u
+#define REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS 24u
+#define REDDO2D_LIGHT_SHADOW_ALPHA 25u
+#define REDDO2D_LIGHT_COLOR 26u
+#define REDDO2D_LIGHT_SHADOW_COLOR 27u
+#define REDDO2D_LIGHT_VOLUME_COLOR 28u
+#define REDDO2D_LIGHT_VALUES 29u
 
 // how a light joins the lights before it: it adds its light, or it blends over them by its share
 #define REDDO2D_OVERLAP_ADDITIVE 0u

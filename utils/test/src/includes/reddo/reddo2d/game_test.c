@@ -312,7 +312,8 @@ static const char s_lit[] =
     "light_point glow 0 10\n"
     "light sun global color ffe0c0 intensity 0.5\n"
     "light torch spot outer_radius 80 inner_radius 20 inner_angle 40 outer_angle 60 direction 270 "
-    "layers instances,front shadow_softness 0.5 cookie hero.cone shadow_color 203040\n"
+    "layers instances,front shadow_softness 0.5 cookie hero.cone shadow_color 203040 shadow_length 24 shadow_angle 45 "
+    "shadow_side_softness 0.5 shadow_back_softness 0.25 shadow_alpha 0.5\n"
     "light glow freeform falloff 10 overlap alpha_blend normals accurate cookie hero.cone volume_color 00ff00\n"
     "light_point glow -10 -10\n"
     "light_point glow 10 -10\n"
@@ -387,6 +388,18 @@ static void lights_checked(void)
                   (sun->value[REDDO2D_LIGHT_VOLUME_COLOR] == 0x00ffe0c0) && (sun->cookie[0] == '\0'),
               "a light keeps its cookie and its shadow color, and its volume color is its color where its line names "
               "none");
+    cli_check((torch->value[REDDO2D_LIGHT_SHADOW_LENGTH] == REDDO2D_FIXED(24)) &&
+                  (torch->value[REDDO2D_LIGHT_SHADOW_ANGLE] == REDDO2D_FIXED(45)) &&
+                  (torch->value[REDDO2D_LIGHT_SHADOW_AIMED] == REDDO2D_FIXED(1)) &&
+                  (torch->value[REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS] == (REDDO2D_FIXED(1) / 2)) &&
+                  (torch->value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS] == (REDDO2D_FIXED(1) / 4)) &&
+                  (torch->value[REDDO2D_LIGHT_SHADOW_ALPHA] == (REDDO2D_FIXED(1) / 2)) &&
+                  (sun->value[REDDO2D_LIGHT_SHADOW_LENGTH] == 0) && (sun->value[REDDO2D_LIGHT_SHADOW_AIMED] == 0) &&
+                  (sun->value[REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS] == REDDO2D_FIXED(1)) &&
+                  (sun->value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS] == 0) &&
+                  (sun->value[REDDO2D_LIGHT_SHADOW_ALPHA] == REDDO2D_FIXED(1)),
+              "a light keeps its shadow length, angle, side and back softness and alpha, and a light that names no "
+              "angle is not aimed");
     const Reddo2dLight *const glow = light_of("glow");
     cli_check((glow->points == 3u) && light_point_is(glow, 0u, 0, REDDO2D_FIXED(10)) &&
                   light_point_is(glow, 2u, REDDO2D_FIXED(10), -REDDO2D_FIXED(10)) &&
@@ -573,6 +586,12 @@ static void light_refusals_checked(void)
               "a shadow color past 6 hex digits is a refusal");
     cli_check(refused("game g\nlight a spot volume_color 12345g\n", REDDO2D_NUMBER, 2u),
               "a volume color with a letter past the hex digits is a refusal");
+    cli_check(refused("game g\nlight a spot shadow_length -1\n", REDDO2D_RANGE, 2u),
+              "a shadow length below 0 is a refusal");
+    cli_check(refused("game g\nlight a spot shadow_alpha 1.5\n", REDDO2D_RANGE, 2u),
+              "a shadow alpha past 1 is a refusal");
+    cli_check(refused("game g\nlight a spot shadow_back_softness -0.5\n", REDDO2D_RANGE, 2u),
+              "a back softness below 0 is a refusal");
     cli_check(refused("game g\nlight a sprite sprite b.c\n", REDDO2D_NAME_UNKNOWN, 2u),
               "a sprite light of no atlas is a refusal");
     cli_check(refused("game g\nblend_style 4 additive\n", REDDO2D_RANGE, 2u), "a style past the styles is a refusal");

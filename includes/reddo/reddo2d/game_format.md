@@ -450,6 +450,11 @@ its start.
 | `shadow_softness` | the blur of the edge of a shadow, from 0 to 1 | 0.3 |
 | `shadow_falloff` | the curve of the soft edge, from 0 to 1 | 0.5 |
 | `shadow_color` | 6 hex digits: the light in a shadow takes this color times its own, by the part that the shadow blocks | `000000` |
+| `shadow_length` | the length of a shadow past the edge that casts it, in pixels: 0 gives a shadow to the end of the light | 0 |
+| `shadow_angle` | the turn of every shadow in degrees, as from a sun: a light that names none sends each shadow away from it | none |
+| `shadow_side_softness` | the part of the softness at the sides of a shadow, from 0 to 1 | 1 |
+| `shadow_back_softness` | the part of the softness at the end of a shadow, from 0 to 1: the shadow fades over that part of its length | 0 |
+| `shadow_alpha` | the part of the strength that a shadow keeps, from 0 to 1 | 1 |
 | `volume` | the part of the light that shows in empty space, from 0 to 1 | 0 |
 | `volume_color` | 6 hex digits: the color of the light in empty space | the `color` of the light |
 | `volume_shadow` | the part of that light that a shadow blocks, from 0 to 1 | 0 |

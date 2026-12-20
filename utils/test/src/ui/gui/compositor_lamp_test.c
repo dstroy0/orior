@@ -387,6 +387,38 @@ static void casters_checked(void)
               "with no caster the light falls behind the box again");
 }
 
+// The Shadow2D material on the box of casters_checked under the same lamp. A shadow 8 pixels long ends before the
+// column 48. A back band of the whole length makes the shadow fall to 0 along it. An aim down sends the shadow of the
+// box below it, and the light falls behind the box again
+static void shadow_material_checked(void)
+{
+    filled(TEST_GRAY);
+    CompositorLamp lamp = spot_lamp(8.5f, 32.5f, 80.0f);
+    lamp.falloff_strength = 0.0f;
+    lamp.shadow_strength = 1.0f;
+    lamp.shadow_length = 8.0f;
+    const CompositorEdge box[4] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u},
+                                   {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u},
+                                   {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u},
+                                   {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 1u, 0u, 1u, 0u, 4u}};
+    cli_check(casters_set(box, 4u) && lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) &&
+                  (at_raster(36u, 32u) == 0xff000000u) && (red_at(48u, 32u) > 0u),
+              "a shadow length of 8 pixels ends the shadow 8 pixels past the box");
+    lamp.shadow_back = 1.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(34u, 32u) > 0u) &&
+                  (red_at(38u, 32u) > red_at(34u, 32u)),
+              "a back softness of the whole length fades the shadow along it");
+    lamp.shadow_length = 0.0f;
+    lamp.shadow_back = 0.0f;
+    lamp.shadow_way_y = 1.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (red_at(48u, 32u) > 0u) &&
+                  (at_raster(28u, 48u) == 0xff000000u) && (red_at(20u, 48u) > 0u) && (red_at(36u, 48u) > 0u),
+              "a shadow way down sends the shadow of the box down, whatever the place of the lamp");
+    cli_check(EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = &s_compositor, .surface = 0u,
+                         .edges = NULL, .count = 0u),
+              "the casters go");
+}
+
 // A caster that bends: a U, open at the top, from 24 to 32 across and 24 to 40 down. Its outside is at the right of
 // each edge's way. The lamp at the left shines through the left arm onto the right arm. The shape fills the stencil,
 // and so the whole shape stays lit, as Unity keeps a caster's sprite lit without self shadows. The gap between the arms
@@ -596,6 +628,7 @@ int program_main(int word_count, char **words)
     masks_checked();
     shapes_checked();
     casters_checked();
+    shadow_material_checked();
     outlines_checked();
     penumbras_checked();
     roles_checked();

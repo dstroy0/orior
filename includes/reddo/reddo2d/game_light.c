@@ -57,6 +57,11 @@ static const StatementKey s_light_keys[] = {
     {"shadow_softness", REDDO2D_LIGHT_SHADOW_SOFTNESS, STATEMENT_NUMBER, 0u},
     {"shadow_falloff", REDDO2D_LIGHT_SHADOW_FALLOFF, STATEMENT_NUMBER, 0u},
     {"shadow_color", REDDO2D_LIGHT_SHADOW_COLOR, STATEMENT_DARK, 0u},
+    {"shadow_length", REDDO2D_LIGHT_SHADOW_LENGTH, STATEMENT_NUMBER, 0u},
+    {"shadow_angle", REDDO2D_LIGHT_SHADOW_ANGLE, STATEMENT_NUMBER, 0u},
+    {"shadow_side_softness", REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS, STATEMENT_NUMBER, 0u},
+    {"shadow_back_softness", REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS, STATEMENT_NUMBER, 0u},
+    {"shadow_alpha", REDDO2D_LIGHT_SHADOW_ALPHA, STATEMENT_NUMBER, 0u},
     {"volume", REDDO2D_LIGHT_VOLUME, STATEMENT_NUMBER, 0u},
     {"volume_shadow", REDDO2D_LIGHT_VOLUME_SHADOW, STATEMENT_NUMBER, 0u},
     {"volume_color", REDDO2D_LIGHT_VOLUME_COLOR, STATEMENT_DARK, 0u},
@@ -70,10 +75,12 @@ static const StatementKey s_light_keys[] = {
 //   strength of half.
 // - shadows on, at a strength of 0.75, a softness of 0.3, and a falloff of half.
 // - no light in empty space, no normal map, and a light 300 pixels over the plane.
+// - shadows to the end of the light, away from it, with the whole softness at the sides, none at the back, and the
+//   whole strength.
 // - black in the shadow. The light in empty space takes the color of the light where its line names no volume color
 static const double s_light_defaults[REDDO2D_LIGHT_VALUES] = {
-    1.0, 1.0,  0.0, 0.0, 0.0, 0.0, 100.0, 360.0, 360.0,      90.0, 50.0,      0.5,
-    1.0, 0.75, 0.3, 0.5, 0.0, 0.0, 0.0,   300.0, 16777215.0, 0.0,  16777215.0};
+    1.0, 1.0, 0.0, 0.0, 0.0,   0.0, 100.0, 360.0, 360.0, 90.0, 50.0, 0.5,        1.0, 0.75,      0.3,
+    0.5, 0.0, 0.0, 0.0, 300.0, 0.0, 0.0,   0.0,   1.0,   0.0,  1.0,  16777215.0, 0.0, 16777215.0};
 
 // The shape of a freeform light with no points. It is a square 100 pixels on a side about the place of the light, as
 // the shape of a new freeform light of Unity is
@@ -110,12 +117,14 @@ static int light_whole(double number)
 }
 
 // The values of a light, as the read of its keys put them in `number`, put in 16.16. An alpha, a falloff strength, the
-// strength, the softness and the falloff of a shadow, and the shares of a volume are from 0 to 1. An intensity, a band
-// and a height are not below 0. The inner radius is from 0 to the outer, and the inner angle from 0 to the outer, at
+// strength, the softness and the falloff of a shadow, and the shares of a volume are from 0 to 1. The side softness,
+// the back softness and the alpha of a shadow are from 0 to 1 too. An intensity, a band, a height and the length of a
+// shadow are not below 0. The inner radius is from 0 to the outer, and the inner angle from 0 to the outer, at
 // most 360. A blend style is a whole number below REDDO2D_STYLES, and an order is whole.
 //
-// The bits `given` name the keys that the line gives. A volume color that the line does not give is the color. The
-// answer is REDDO2D_READ, or REDDO2D_RANGE
+// The bits `given` name the keys that the line gives. A volume color that the line does not give is the color. A
+// shadow angle that the line gives sets the truth REDDO2D_LIGHT_SHADOW_AIMED. The answer is REDDO2D_READ, or
+// REDDO2D_RANGE
 static unsigned int light_values(Reddo2dLight *light, const double *number, unsigned int given)
 {
     unsigned int answer = REDDO2D_READ;
@@ -129,12 +138,15 @@ static unsigned int light_values(Reddo2dLight *light, const double *number, unsi
     const int volume_given = (given & (1u << REDDO2D_LIGHT_VOLUME_COLOR)) != 0u;
     light->value[REDDO2D_LIGHT_VOLUME_COLOR] =
         (embed_i32)number[volume_given ? REDDO2D_LIGHT_VOLUME_COLOR : REDDO2D_LIGHT_COLOR];
-    const unsigned int shares[7] = {REDDO2D_LIGHT_ALPHA,           REDDO2D_LIGHT_FALLOFF_STRENGTH,
-                                    REDDO2D_LIGHT_SHADOW_STRENGTH, REDDO2D_LIGHT_SHADOW_SOFTNESS,
-                                    REDDO2D_LIGHT_SHADOW_FALLOFF,  REDDO2D_LIGHT_VOLUME,
-                                    REDDO2D_LIGHT_VOLUME_SHADOW};
-    int fits = 1;
-    for (unsigned int at = 0u; at < 7u; at += 1u)
+    const int aimed = (given & (1u << REDDO2D_LIGHT_SHADOW_ANGLE)) != 0u;
+    light->value[REDDO2D_LIGHT_SHADOW_AIMED] = aimed ? REDDO2D_FIXED(1) : 0;
+    const unsigned int shares[10] = {
+        REDDO2D_LIGHT_ALPHA,           REDDO2D_LIGHT_FALLOFF_STRENGTH,     REDDO2D_LIGHT_SHADOW_STRENGTH,
+        REDDO2D_LIGHT_SHADOW_SOFTNESS, REDDO2D_LIGHT_SHADOW_FALLOFF,       REDDO2D_LIGHT_VOLUME,
+        REDDO2D_LIGHT_VOLUME_SHADOW,   REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS, REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS,
+        REDDO2D_LIGHT_SHADOW_ALPHA};
+    int fits = number[REDDO2D_LIGHT_SHADOW_LENGTH] >= 0.0;
+    for (unsigned int at = 0u; at < 10u; at += 1u)
     {
         fits = fits && (number[shares[at]] >= 0.0) && (number[shares[at]] <= 1.0);
     }

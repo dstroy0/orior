@@ -285,7 +285,9 @@ static const char s_lit_text[] = "game lit\n"
                                  "atlas a a.atlas\n"
                                  "map one maps/one.tmx\n"
                                  "light sun global intensity 0.5\n"
-                                 "light torch spot outer_radius 10 direction 0 cookie a.coin shadow_color 102030\n"
+                                 "light torch spot outer_radius 10 direction 0 cookie a.coin shadow_color 102030 "
+                                 "shadow_length 6 shadow_angle 90 shadow_side_softness 0.5 shadow_back_softness 1 "
+                                 "shadow_alpha 0.5\n"
                                  "light halo sprite sprite a.coin order -1\n"
                                  "object hero sprite_index a.hero light torch light_x 2 light_y -1 shadow_caster "
                                  "collider_2d\n"
@@ -581,6 +583,12 @@ static void lights_checked(void)
                   (lamp[0].cookie == 0u),
               "a spot with a cookie covers the box of its radius with the first frame of its cookie, and keeps its "
               "shadow color and the volume color of its color");
+    cli_check(near(lamp[2].shadow_strength, 0.375f) && near(lamp[2].shadow_softness, 0.15f) &&
+                  near(lamp[2].shadow_length, 6.0f) && near(lamp[2].shadow_way_x, 0.0f) &&
+                  near(lamp[2].shadow_way_y, -1.0f) && near(lamp[2].shadow_back, 0.3f) &&
+                  near(lamp[1].shadow_way_x, 0.0f) && near(lamp[1].shadow_way_y, 0.0f),
+              "the shadow alpha scales the strength and the side softness the softness, the angle aims the shadow up, "
+              "and the back band is the back softness times the softness");
     cli_check(
         (surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) && edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) &&
             edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),

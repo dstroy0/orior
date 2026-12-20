@@ -172,6 +172,13 @@ static void light_put(LightGather *gather, unsigned int index, const float place
     const int shadows = value[REDDO2D_LIGHT_SHADOWS] != 0;
     // the bits of a color go as they are
     const embed_u32 color = (embed_u32)value[REDDO2D_LIGHT_COLOR] & 0x00ffffffu;
+    // The alpha of a shadow scales its strength, and the side softness scales the softness at its sides. An aimed
+    // light sends its shadows at its angle, turned over with the instance as its direction is
+    const float strength =
+        light_float(value[REDDO2D_LIGHT_SHADOW_STRENGTH]) * light_float(value[REDDO2D_LIGHT_SHADOW_ALPHA]);
+    const float softness = light_float(value[REDDO2D_LIGHT_SHADOW_SOFTNESS]);
+    const int aimed = value[REDDO2D_LIGHT_SHADOW_AIMED] != 0;
+    const float aim = light_float(value[REDDO2D_LIGHT_SHADOW_ANGLE]) * LIGHT_RADIANS;
     CompositorLamp made = {.kind = light->kind,
                            .layers = light->layers,
                            .style = light_code(value[REDDO2D_LIGHT_BLEND_STYLE]),
@@ -190,15 +197,19 @@ static void light_put(LightGather *gather, unsigned int index, const float place
                            .falloff_strength = light_float(value[REDDO2D_LIGHT_FALLOFF_STRENGTH]),
                            .first_point = gather->points,
                            .point_count = points,
-                           .shadow_strength = shadows ? light_float(value[REDDO2D_LIGHT_SHADOW_STRENGTH]) : 0.0f,
-                           .shadow_softness = light_float(value[REDDO2D_LIGHT_SHADOW_SOFTNESS]),
+                           .shadow_strength = shadows ? strength : 0.0f,
+                           .shadow_softness = softness * light_float(value[REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS]),
                            .shadow_falloff = light_float(value[REDDO2D_LIGHT_SHADOW_FALLOFF]),
                            .volume = light_float(value[REDDO2D_LIGHT_VOLUME]),
                            .volume_shadow = shadows ? light_float(value[REDDO2D_LIGHT_VOLUME_SHADOW]) : 0.0f,
                            .normals = light_code(value[REDDO2D_LIGHT_NORMALS]),
                            .normal_distance = light_float(value[REDDO2D_LIGHT_NORMAL_DISTANCE]) * scale,
                            .shadow_color = (embed_u32)value[REDDO2D_LIGHT_SHADOW_COLOR] & 0x00ffffffu,
-                           .volume_color = (embed_u32)value[REDDO2D_LIGHT_VOLUME_COLOR] & 0x00ffffffu};
+                           .volume_color = (embed_u32)value[REDDO2D_LIGHT_VOLUME_COLOR] & 0x00ffffffu,
+                           .shadow_length = light_float(value[REDDO2D_LIGHT_SHADOW_LENGTH]) * scale,
+                           .shadow_way_x = aimed ? (place[2] * arith_cos_f32(aim)) : 0.0f,
+                           .shadow_way_y = aimed ? (-place[3] * arith_sin_f32(aim)) : 0.0f,
+                           .shadow_back = softness * light_float(value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS])};
     CompositorLamp *const lamp = &made;
     float box[4] = {place[0] - lamp->outer_radius, place[1] - lamp->outer_radius, place[0] + lamp->outer_radius,
                     place[1] + lamp->outer_radius};

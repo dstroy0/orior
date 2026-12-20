@@ -194,7 +194,12 @@ typedef struct
 //
 // `shadow_color` is 0x00RRGGBB. In a shadow, each channel of the light mixes toward its product with the shadow color,
 // by the share that the shadow blocks. Black gives the plain shadow. `volume_color` is 0x00RRGGBB, the
-// color of the light in empty space. The intensity and the alpha of the color scale it
+// color of the light in empty space. The intensity and the alpha of the color scale it.
+//
+// The last fields are the Shadow2D material of Unity. A shadow ends `shadow_length` pixels past the edge that casts
+// it, and 0 gives a shadow to the end of the light. `shadow_back` is the share of that length where the shadow falls
+// to 0 at its end, from 0 to 1. A shadow way that is not zero sends every shadow that way, as from a sun. A zero way
+// sends each shadow away from the lamp
 typedef struct
 {
     embed_u32 kind;
@@ -234,8 +239,12 @@ typedef struct
     embed_u32 cookie;
     embed_u32 shadow_color;
     embed_u32 volume_color;
+    float shadow_length;
+    float shadow_way_x;
+    float shadow_way_y;
+    float shadow_back;
 } CompositorLamp;
-_Static_assert(sizeof(CompositorLamp) == 148u, "a lamp is 148 bytes of 4-byte fields, with no padding");
+_Static_assert(sizeof(CompositorLamp) == 164u, "a lamp is 164 bytes of 4-byte fields, with no padding");
 
 // A point of a freeform lamp, in the pixels of the surface
 typedef struct
