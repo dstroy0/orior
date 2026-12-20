@@ -90,17 +90,42 @@ static Color pixel_at(const Raster *raster, int x, int y)
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
 }
 
-// what the editor shows for the room of the view of `frame` inside the pad
-static void shown_read(const WindowFrame *frame, CliGameEditorShown *shown)
+// the room of the frame across: the view inside the pad, less the inspector and the pad left of it
+static int room_across(const WindowFrame *frame)
 {
-    const Rect rect = frame->editor;
-    // the room of the check is far wider and taller than twice the pad
-    EMBED_CALL(cli_game_editor.view, CliGameEditorCfg, .width = (unsigned int)(rect.width - (2 * GUI_GAMEVIEW_PAD)),
-               .height = (unsigned int)(rect.height - (2 * GUI_GAMEVIEW_PAD)), .shown_out = shown);
+    return frame->editor.width - (3 * GUI_GAMEVIEW_PAD) - GUI_GAMEVIEW_INSPECTOR;
 }
 
-// The frame of the room at the largest whole scale inside the pad, in the middle of the view. The hero's red square
-// stands at the middle, and the well stays at the corner of the view
+// the room of the frame down: the view inside the pad
+static int room_down(const WindowFrame *frame)
+{
+    return frame->editor.height - (2 * GUI_GAMEVIEW_PAD);
+}
+
+// what the editor shows for the room of the frame of the view of `frame`
+static void shown_read(const WindowFrame *frame, CliGameEditorShown *shown)
+{
+    // the room of the check is far wider and taller than the pads and the inspector
+    EMBED_CALL(cli_game_editor.view, CliGameEditorCfg, .width = (unsigned int)room_across(frame),
+               .height = (unsigned int)room_down(frame), .shown_out = shown);
+}
+
+// the left of the frame that `shown` lays, in the middle of its room
+static int frame_left(const WindowFrame *frame, const CliGameEditorShown *shown)
+{
+    // the sides of a frame are far inside an int
+    return frame->editor.x + GUI_GAMEVIEW_PAD + ((room_across(frame) - (int)shown->width) / 2);
+}
+
+// the top of the frame that `shown` lays, in the middle of its room
+static int frame_top(const WindowFrame *frame, const CliGameEditorShown *shown)
+{
+    // the sides of a frame are far inside an int
+    return frame->editor.y + GUI_GAMEVIEW_PAD + ((room_down(frame) - (int)shown->height) / 2);
+}
+
+// The frame of the room at the largest whole scale that fits its room, in the middle of that room. The hero's red
+// square stands at the middle of the frame, and the well stays at the corner of the view
 static void frame_checked(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs,
                           const Palette *palette)
 {
@@ -109,13 +134,15 @@ static void frame_checked(Raster *raster, const Work *work, const WindowFrame *f
     shown_read(frame, &shown);
     const Rect rect = frame->editor;
     // the room of the check is far inside an unsigned int
-    const unsigned int across = (unsigned int)(rect.width - (2 * GUI_GAMEVIEW_PAD)) / 32u;
-    const unsigned int down = (unsigned int)(rect.height - (2 * GUI_GAMEVIEW_PAD)) / 24u;
+    const unsigned int across = (unsigned int)room_across(frame) / 32u;
+    const unsigned int down = (unsigned int)room_down(frame) / 24u;
     const unsigned int scale = (across < down) ? across : down;
     cli_check((shown.framed != 0u) && (shown.refusal_length == 0u), "the game shows a frame and no refusal");
     cli_check((shown.width == 32u * scale) && (shown.height == 24u * scale),
               "the frame comes at the largest whole scale that fits the room");
-    const Color middle = pixel_at(raster, rect.x + (rect.width / 2), rect.y + (rect.height / 2));
+    // the sides of a frame are far inside an int
+    const Color middle = pixel_at(raster, frame_left(frame, &shown) + ((int)shown.width / 2),
+                                  frame_top(frame, &shown) + ((int)shown.height / 2));
     cli_check((middle != palette->well) && (middle != 0u), "the hero's square stands at the middle of the frame");
     cli_check(pixel_at(raster, rect.x + 2, rect.y + 2) == palette->well, "the well stays round the frame");
 }
@@ -149,11 +176,10 @@ static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
 {
     CliGameEditorShown shown;
     shown_read(frame, &shown);
-    const Rect rect = frame->editor;
     // the sides and the scale of the frame are far inside an int
     const int scale = (int)shown.scale;
-    const int x = rect.x + ((rect.width - (int)shown.width) / 2) + (16 * scale);
-    const int y = rect.y + ((rect.height - (int)shown.height) / 2) + (12 * scale);
+    const int x = frame_left(frame, &shown) + (16 * scale);
+    const int y = frame_top(frame, &shown) + (12 * scale);
     CliGameEditorHandle handle;
     cli_check((shown.handles == 1u) && (shown.selected == CLI_GAME_EDITOR_NONE) &&
                   EMBED_CALL(cli_game_editor.handle, CliGameEditorCfg, .index = 0u, .handle_out = &handle) &&
@@ -188,11 +214,131 @@ static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
               "one undo takes back the whole drag");
     cli_check(editor_stepped(key, "room/lit.game"), "the step reads the game as it was");
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
-                     .x = rect.x + (rect.width / 2) - (10 * scale), .y = y);
+                     .x = x - (10 * scale), .y = y);
     shown_read(frame, &shown);
-    cli_check(shown.selected == CLI_GAME_EDITOR_NONE, "a press on no handle selects nothing");
+    cli_check((shown.selected == CLI_GAME_EDITOR_NONE) && (shown.rows == 0u),
+              "a press on no handle selects nothing, and the inspector shows no rows");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+}
+
+// whether the row `index` of the inspector has the key `name` and the value `value`
+static int row_holds(unsigned int index, const char *name, const char *value)
+{
+    CliGameEditorRow row;
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_GAME_EDITOR_VALUE_BYTES});
+    return EMBED_CALL(cli_game_editor.inspected, CliGameEditorCfg, .index = index, .row_out = &row) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = row.key, .other = name, .cap = CLI_GAME_EDITOR_VALUE_BYTES}) &&
+           (row.length == length) &&
+           ((length == 0u) || (memor.cmp(&(MemoriaCfg){.src = row.value, .other = value, .bytes = length}) == 0));
+}
+
+// the key `name` sent to the view, and the answer of the view
+static int key_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *name)
+{
+    return EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = name);
+}
+
+// the text `text` typed into the view, and the answer of the view
+static int text_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
+{
+    return EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = text,
+                      .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_GAME_EDITOR_VALUE_BYTES}));
+}
+
+// a press on the row `row` of the inspector, which the view shows from its first row
+static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row)
+{
+    const Rect rect = frame->editor;
+    const int height = 2 * (int)GUI_GAMEVIEW_TEXT_SIZE;
+    // a row of the check is far inside an int
+    const int x = rect.x + rect.width - GUI_GAMEVIEW_PAD - (GUI_GAMEVIEW_INSPECTOR / 2);
+    const int y = rect.y + GUI_GAMEVIEW_PAD + ((int)row * height) + (height / 2);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(index == (1u + row), "the row of the inspector takes a press");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index, .x = x,
+                     .y = y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+}
+
+// The rows of the hero: the words of its instance, then the name and the keys of its object. An edit of a row writes
+// its value into the text, and one undo takes it back
+static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    CliGameEditorShown shown;
+    shown_read(frame, &shown);
+    // the sides and the scale of the frame are far inside an int
+    const int scale = (int)shown.scale;
+    const int x = frame_left(frame, &shown) + (16 * scale);
+    const int y = frame_top(frame, &shown) + (12 * scale);
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = 0u, .x = x,
+                     .y = y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    shown_read(frame, &shown);
+    cli_check((shown.selected == 0u) && (shown.rows > 9u) && (shown.editing == CLI_GAME_EDITOR_NONE),
+              "a press on the hero shows its rows, and no edit is open");
+    cli_check(row_holds(0u, "object", "hero") && row_holds(1u, "x", "16") && row_holds(2u, "y", "12"),
+              "the first rows are the words of the instance");
+    cli_check(row_holds(3u, "name", "hero") && row_holds(4u, "sprite_index", "dot.dot.move") &&
+                  row_holds(9u, "light_x", ""),
+              "the rows of the object follow, and a key that the line does not give is empty");
+    row_pressed(work, frame, glyphs, 1u);
+    shown_read(frame, &shown);
+    cli_check((shown.editing == 1u) && (shown.field_length == 2u), "a press on a row opens its value as a field");
+    cli_check((key_sent(work, frame, glyphs, "Backspace") == (int)WORK_TAKEN) &&
+                  (key_sent(work, frame, glyphs, "Backspace") == (int)WORK_TAKEN) &&
+                  (text_sent(work, frame, glyphs, "20") == (int)WORK_TAKEN),
+              "the field takes Backspace and a typed text");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && view_holds(key, "instance hero 20 12\n"),
+              "Enter writes the field in place of the value");
+    cli_check(editor_stepped(key, "room/lit.game") && row_holds(1u, "x", "20"), "the step reads the new value");
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg) &&
+                  view_holds(key, "instance hero 16 12\n") && editor_stepped(key, "room/lit.game"),
+              "one undo takes back the edit");
+}
+
+// A text with a gap is a refusal, and Escape ends the edit. A key that the line does not give goes after its last
+// word, and an empty field takes the key out. An empty field on a word of the line is a refusal
+static void fields_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    CliGameEditorShown shown;
+    row_pressed(work, frame, glyphs, 1u);
+    (void)text_sent(work, frame, glyphs, "1 2");
+    shown_read(frame, &shown);
+    cli_check((shown.field_refusal != NULL) && (shown.field_length == 2u), "a typed gap is a refusal");
+    (void)key_sent(work, frame, glyphs, "Escape");
+    shown_read(frame, &shown);
+    cli_check((shown.editing == CLI_GAME_EDITOR_NONE) && (shown.key[0] != '\0') &&
+                  view_holds(key, "instance hero 16 12\n"),
+              "Escape ends the edit, writes nothing, and keeps the view open");
+    row_pressed(work, frame, glyphs, 9u);
+    (void)text_sent(work, frame, glyphs, "-4");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "object hero sprite_index dot.dot.move light_x -4\n"),
+              "a key that the line does not give goes after its last word");
+    cli_check(editor_stepped(key, "room/lit.game") && row_holds(9u, "light_x", "-4"), "the step reads the new key");
+    row_pressed(work, frame, glyphs, 9u);
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "object hero sprite_index dot.dot.move\n"),
+              "an empty field takes the key and its value out");
+    cli_check(editor_stepped(key, "room/lit.game"), "the step reads the line without the key");
+    row_pressed(work, frame, glyphs, 1u);
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    cli_check(key_sent(work, frame, glyphs, "Enter") == (int)WORK_TAKEN,
+              "an empty word of the instance writes nothing");
+    shown_read(frame, &shown);
+    cli_check((shown.field_refusal != NULL) && view_holds(key, "instance hero 16 12\n"),
+              "an empty word of the instance is a refusal");
+    (void)key_sent(work, frame, glyphs, "Escape");
     EMBED_CALL(cli_game_editor.closed, CliGameEditorCfg, .key = key);
+    shown_read(frame, &shown);
+    cli_check((shown.rows == 0u) && (shown.editing == CLI_GAME_EDITOR_NONE), "a close clears the inspector");
     cli_check(mmgr_owner_in_use(g_game_editor_owner) == 0u, "a close gives back each cell of the game");
 }
 
@@ -262,6 +408,8 @@ int program_main(int word_count, char **words)
     cli_check(!editor_stepped(key, "room/lit.game"), "a step with no change reads nothing");
     frame_checked(&raster, &work, &frame, &glyphs, palette);
     drag_checked(&work, &frame, &glyphs, key);
+    rows_checked(&work, &frame, &glyphs, key);
+    fields_checked(&work, &frame, &glyphs, key);
     refusal_checked(&raster, &work, &frame, &glyphs, palette);
     return cli_on_check();
 }

@@ -45,7 +45,7 @@ static const StatementWords s_object_tables[3] = {
 
 // The keys of an object. The sprite, the mask, the light, the caster layers and the rendering layers are texts. Each
 // other key is a value of REDDO2D_OBJECT_*
-static const StatementKey s_object_keys[] = {
+const StatementKey g_game_object_keys[] = {
     {"sprite_index", 0u, STATEMENT_TEXT, 0u},
     {"mask_index", 1u, STATEMENT_TEXT, 0u},
     {"light", 2u, STATEMENT_TEXT, 0u},
@@ -84,6 +84,8 @@ static const StatementKey s_object_keys[] = {
     {"material", REDDO2D_OBJECT_MATERIAL, STATEMENT_WORD, 2u},
     {"image_blend", REDDO2D_OBJECT_IMAGE_BLEND, STATEMENT_DARK, 0u},
 };
+const unsigned int g_game_object_keys_count =
+    (unsigned int)(sizeof(g_game_object_keys) / sizeof(g_game_object_keys[0]));
 
 // The values of an object with no parent, in 16.16: visible, an image speed of 1, a scale of 1, full opacity, and a
 // gravity that goes down. An object has no pushbox, and its root motion and its ragdoll are off. The drives of a
@@ -237,8 +239,10 @@ static unsigned int game_object_values(Reddo2dObject *object, const double *numb
     return ((answer == REDDO2D_READ) && !fits) ? REDDO2D_RANGE : answer;
 }
 
-// An object: its chain and its keys. The answer is REDDO2D_READ, or a refusal
-static unsigned int game_object_read(const GameRead *read, const StatementWord *words, unsigned int count)
+// An object: its chain and its keys, and `at`, the place of its line in the text. The answer is REDDO2D_READ, or a
+// refusal
+static unsigned int game_object_read(const GameRead *read, const StatementWord *words, unsigned int count,
+                                     unsigned int at)
 {
     Reddo2dGame *const game = read->game;
     if (game->count.objects == game->room.objects)
@@ -266,7 +270,7 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
                                             0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8, 0.5,       0.1,
                                             0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 0.0, 16777215.0};
     unsigned int text[10] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
-    StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
+    StatementRecord record = statement_record(STATEMENT_KEYS(g_game_object_keys), number, &object->given);
     record.text = text;
     answer = statement_keys_read(read->text, s_object_tables, words + 2u, count - 2u, &record);
     char *const names[3] = {object->sprite, object->mask, object->light};
@@ -287,6 +291,7 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     object->lamp = REDDO2D_NONE;
     object->parent = REDDO2D_NONE;
     object->line = read->line;
+    object->at = at;
     game->count.objects += (answer == REDDO2D_READ) ? 1u : 0u;
     return answer;
 }
@@ -397,11 +402,11 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
     case GAME_STATEMENT_SOUND:
         return game_file_read(read, words, count, game->sounds, &game->count.sounds, game->room.sounds);
     case GAME_STATEMENT_OBJECT:
-        return game_object_read(read, words, count);
+        return game_object_read(read, words, count, at);
     case GAME_STATEMENT_FONT:
         return game_font_read(read, words, count);
     case GAME_STATEMENT_LIGHT:
-        return game_light_read(read, words, count);
+        return game_light_read(read, words, count, at);
     case GAME_STATEMENT_LIGHT_POINT:
         return game_light_point_read(read, words, count, at);
     case GAME_STATEMENT_BLEND_STYLE:

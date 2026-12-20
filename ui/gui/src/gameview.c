@@ -3,11 +3,14 @@
 // gameview.c: the game editor over the editor from the CLI's model (gameview.h). The draw gives the model the room
 // inside the pad, and the model lays its frame at the largest whole scale that fits. The frame then goes over the well
 // one pixel of the frame to one pixel of the window. The shape of the draw copies the viewport of the skeleton view
-// (skeletonview_draw.c)
+// (skeletonview_draw.c). The rows of the inspector copy the fields of the print form (printform.c)
 #include "gameview.h"
 
 #include "../../cli/src/game_editor/game_editor.h"
 #include "preview.h"
+
+// the first row of the inspector that shows, as the wheel moved it
+static unsigned int s_top;
 
 // `pixels` of the page at the frame's scale
 static int gameview_scaled(const WorkCfg *args, int pixels)
@@ -15,29 +18,58 @@ static int gameview_scaled(const WorkCfg *args, int pixels)
     return EMBED_CALL(window_frame_pixels.scale, FramePixelsCfg, .pixels = pixels, .scale = args->frame->scale);
 }
 
+// the text size at the frame's scale
+static unsigned int gameview_size(const WorkCfg *args)
+{
+    // a text size is far inside an int and stays positive at any scale
+    return (unsigned int)gameview_scaled(args, (int)GUI_GAMEVIEW_TEXT_SIZE);
+}
+
+// the height of a row of the inspector
+static int gameview_row_height(const WorkCfg *args)
+{
+    // a text size is far inside an int
+    return (int)gameview_size(args) * 2;
+}
+
+// the `length` bytes of `text` drawn in `color` on the line `line`, from its left, no further than `clip`
+static void gameview_text_draw(const WorkCfg *args, Rect line, const char *text, unsigned long long length, Color color,
+                               Rect clip)
+{
+    const unsigned int size = gameview_size(args);
+    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
+                     .face = FACE_HEAD, .size = size, .x_f32 = (float)line.x,
+                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
+                                     .face = FACE_HEAD, .size = size, .top = line.y, .pixel_height = line.height),
+                     .text = text, .length = length, .color = color,
+                     .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = clip));
+}
+
 // the refusal `text` of `length` bytes drawn at the top left of the view, inside the pad, in the signal color
 static void gameview_refusal_draw(const WorkCfg *args, const char *text, unsigned int length)
 {
     const Rect rect = args->rect;
     const int pad = gameview_scaled(args, GUI_GAMEVIEW_PAD);
-    // a text size is far inside an int and stays positive at any scale
-    const unsigned int size = (unsigned int)gameview_scaled(args, (int)GUI_GAMEVIEW_TEXT_SIZE);
-    const Rect line = {rect.x + pad, rect.y + pad, rect.width - (2 * pad), (int)size * 2};
-    (void)EMBED_CALL(glyphs_face_size.text_draw, GlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
-                     .face = FACE_HEAD, .size = size, .x_f32 = (float)line.x,
-                     .y = EMBED_CALL(glyphs_face.baseline, GlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                     .face = FACE_HEAD, .size = size, .top = line.y, .pixel_height = line.height),
-                     .text = text, .length = length, .color = args->palette->signal,
-                     .clip = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = rect));
+    const Rect line = {rect.x + pad, rect.y + pad, rect.width - (2 * pad), gameview_row_height(args)};
+    gameview_text_draw(args, line, text, length, args->palette->signal, rect);
 }
 
-// The frame laid for the room of the view inside the pad, with the editor into `shown`. The answer is the place of the
-// frame in the middle of the view, and an empty place where no frame shows
+// the inspector at the right of the view, inside the pad
+static Rect gameview_inspector(const WorkCfg *args)
+{
+    const Rect rect = args->rect;
+    const int pad = gameview_scaled(args, GUI_GAMEVIEW_PAD);
+    const int width = gameview_scaled(args, GUI_GAMEVIEW_INSPECTOR);
+    return (Rect){rect.x + rect.width - pad - width, rect.y + pad, width, rect.height - (2 * pad)};
+}
+
+// The frame laid for the room of the view left of the inspector, inside the pad, with the editor into `shown`. The
+// answer is the place of the frame in the middle of that room, and an empty place where no frame shows
 static Rect gameview_laid(const WorkCfg *args, CliGameEditorShown *shown)
 {
     const Rect rect = args->rect;
     const int pad = gameview_scaled(args, GUI_GAMEVIEW_PAD);
-    const int across = rect.width - (2 * pad);
+    const int across = rect.width - (3 * pad) - gameview_scaled(args, GUI_GAMEVIEW_INSPECTOR);
     const int down = rect.height - (2 * pad);
     // a room of none or less asks the model for the least view
     EMBED_CALL(cli_game_editor.view, CliGameEditorCfg, .width = (across > 0) ? (unsigned int)across : 0u,
@@ -49,7 +81,15 @@ static Rect gameview_laid(const WorkCfg *args, CliGameEditorShown *shown)
     // the sides of a frame are a few thousand pixels, far inside an int
     const int width = (int)shown->width;
     const int height = (int)shown->height;
-    return (Rect){rect.x + ((rect.width - width) / 2), rect.y + ((rect.height - height) / 2), width, height};
+    return (Rect){rect.x + pad + ((across - width) / 2), rect.y + pad + ((down - height) / 2), width, height};
+}
+
+// the rows of the inspector that its height holds, with a row kept at its foot for the refusal of the field
+static unsigned int gameview_rows_held(const WorkCfg *args)
+{
+    const int rows = (gameview_inspector(args).height / gameview_row_height(args)) - 1;
+    // a count of rows is far inside an unsigned int
+    return (rows > 0) ? (unsigned int)rows : 0u;
 }
 
 // the outline of a square of the side `side` round `x`, `y` in `color`, no further than the view
@@ -86,13 +126,78 @@ static void gameview_handles_draw(const WorkCfg *args, Rect place, const CliGame
     }
 }
 
-// The view drawn: the well, then the frame in the middle of the room with its handles, or the refusal in its place
+// One row of the inspector at `line`. The key stands at the left in the quiet color. The value stands at the right,
+// in the signal color where it is a refusal. The row of the edit shows the field on the ground of a selection, with
+// the caret after its last character
+static void gameview_row_draw(const WorkCfg *args, Rect line, unsigned int index, const CliGameEditorShown *shown)
+{
+    CliGameEditorRow row;
+    if (EMBED_CALL(cli_game_editor.inspected, CliGameEditorCfg, .index = index, .row_out = &row) == 0)
+    {
+        return;
+    }
+    const Palette *const palette = args->palette;
+    const int half = line.width / 2;
+    const Rect key = {line.x, line.y, half, line.height};
+    const Rect value = {line.x + half, line.y, line.width - half, line.height};
+    const unsigned long long key_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row.key, .cap = CLI_GAME_EDITOR_VALUE_BYTES);
+    gameview_text_draw(args, key, row.key, key_length, palette->status_quiet, key);
+    if (index != shown->editing)
+    {
+        gameview_text_draw(args, value, row.value, row.length, (row.refused != 0u) ? palette->signal : palette->text,
+                           value);
+        return;
+    }
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = value, .other = args->rect),
+               .color = palette->selection);
+    gameview_text_draw(args, value, shown->field, shown->field_length, palette->editor_text, value);
+    const float width =
+        EMBED_CALL(glyphs_face_size.text_width, GlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = FACE_HEAD,
+                   .size = gameview_size(args), .text = shown->field, .length = shown->field_length);
+    // the width of a field is far inside the view, and so inside an int
+    const Rect caret = {value.x + (int)width, value.y + (value.height / 6), 1, (value.height * 2) / 3};
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = caret, .other = value),
+               .color = palette->caret);
+}
+
+// The inspector: its ground, then each row that its height holds from the first that shows. The reason that the field
+// refused its last text stands at its foot
+static void gameview_inspector_draw(const WorkCfg *args, const CliGameEditorShown *shown)
+{
+    const Rect inspector = gameview_inspector(args);
+    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = inspector, .other = args->rect),
+               .color = args->palette->surface);
+    const int height = gameview_row_height(args);
+    const unsigned int held = gameview_rows_held(args);
+    for (unsigned int shown_row = 0u; (shown_row < held) && ((s_top + shown_row) < shown->rows); shown_row += 1u)
+    {
+        // a row of the inspector is far inside an int
+        const Rect line = {inspector.x, inspector.y + ((int)shown_row * height), inspector.width, height};
+        gameview_row_draw(args, line, s_top + shown_row, shown);
+    }
+    if (shown->field_refusal != NULL)
+    {
+        const Rect foot = {inspector.x, inspector.y + inspector.height - height, inspector.width, height};
+        gameview_text_draw(args, foot, shown->field_refusal,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shown->field_refusal, .cap = 256u),
+                           args->palette->signal, foot);
+    }
+}
+
+// The view drawn: the well, then the frame in the middle of the room with its handles, or the refusal in its place.
+// The inspector stands at the right
 static void gameview_drawn(const WorkCfg *args)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->rect,
                .color = args->palette->well);
     CliGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
+    s_top = (s_top < shown.rows) ? s_top : 0u;
+    gameview_inspector_draw(args, &shown);
     if (shown.refusal_length != 0u)
     {
         gameview_refusal_draw(args, shown.refusal, shown.refusal_length);
@@ -107,25 +212,43 @@ static void gameview_drawn(const WorkCfg *args)
     gameview_handles_draw(args, place, &shown);
 }
 
-// each point of the frame is on the frame, which takes the press, and each other point is on nothing
+// Each point of the frame is on the frame, which is 0. Each row of the inspector that shows is 1 past its place among
+// the rows. Each other point is on nothing
 static int gameview_hit(const WorkCfg *args)
 {
     CliGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
-    const int inside = (args->x >= place.x) && (args->x < place.x + place.width) && (args->y >= place.y) &&
+    const int framed = (args->x >= place.x) && (args->x < place.x + place.width) && (args->y >= place.y) &&
                        (args->y < place.y + place.height);
-    if (inside)
+    if (framed)
     {
         *args->index_out = 0u;
+        return 1;
     }
-    return inside;
+    const Rect inspector = gameview_inspector(args);
+    const int inside = (args->x >= inspector.x) && (args->x < inspector.x + inspector.width) &&
+                       (args->y >= inspector.y) && (args->y < inspector.y + inspector.height);
+    // a point inside the inspector is at or below its top
+    const unsigned int shown_row = inside ? (unsigned int)((args->y - inspector.y) / gameview_row_height(args)) : 0u;
+    const unsigned int row = s_top + shown_row;
+    if (!inside || (shown_row >= gameview_rows_held(args)) || (row >= shown.rows))
+    {
+        return 0;
+    }
+    *args->index_out = 1u + row;
+    return 1;
 }
 
-// a press on the frame selects the nearest handle and holds it
+// a press on the frame selects the nearest handle and holds it, and a press on a row opens its field
 static unsigned int gameview_press(const WorkCfg *args)
 {
     CliGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
+    if (args->index != 0u)
+    {
+        (void)EMBED_CALL(cli_game_editor.row_pressed, CliGameEditorCfg, .index = args->index - 1u);
+        return WORK_TAKEN;
+    }
     (void)EMBED_CALL(cli_game_editor.pressed, CliGameEditorCfg, .x = args->x - place.x, .y = args->y - place.y);
     return WORK_TAKEN;
 }
@@ -147,25 +270,40 @@ static void gameview_released(const WorkCfg *args)
     EMBED_CALL(cli_game_editor.released, CliGameEditorCfg, .key = NULL);
 }
 
-// the wheel does nothing over the view
+// the wheel moves the rows of the inspector, from the first row to the last
 static unsigned int gameview_wheel(const WorkCfg *args)
 {
-    (void)args;
+    CliGameEditorShown shown;
+    (void)gameview_laid(args, &shown);
+    const long long top = (long long)s_top + (long long)args->rows;
+    const long long last = (shown.rows > 0u) ? ((long long)shown.rows - 1LL) : 0LL;
+    // the top lies from 0 to the last row, inside an unsigned int
+    s_top = (unsigned int)((top < 0LL) ? 0LL : ((top > last) ? last : top));
     return WORK_TAKEN;
 }
 
-// each key passes on, and undo and redo go to tab
+// A key goes to the field while one is open, and Enter writes the field into the text. Each key passes on while no
+// field is open. Thus undo and redo go to tab
 static unsigned int gameview_key(const WorkCfg *args)
 {
-    (void)args;
-    return WORK_PASSED;
+    CliGameEditorShown shown;
+    (void)gameview_laid(args, &shown);
+    const int answer = EMBED_CALL(cli_game_editor.keyed, CliGameEditorCfg, .key = shown.key, .name = args->name);
+    return (answer == CLI_GAME_EDITOR_WRITTEN) ? WORK_EDITED
+                                               : ((answer == CLI_GAME_EDITOR_TAKEN) ? WORK_TAKEN : WORK_PASSED);
 }
 
-// a typed text passes on
+// a typed text goes to the field while one is open, and passes on while none is open
 static unsigned int gameview_text_typed(const WorkCfg *args)
 {
-    (void)args;
-    return WORK_PASSED;
+    CliGameEditorShown shown;
+    (void)gameview_laid(args, &shown);
+    if (shown.editing == CLI_GAME_EDITOR_NONE)
+    {
+        return WORK_PASSED;
+    }
+    (void)EMBED_CALL(cli_game_editor.typed, CliGameEditorCfg, .text = args->text, .length = args->length);
+    return WORK_TAKEN;
 }
 
 const WorkTable gui_gameview_table = {

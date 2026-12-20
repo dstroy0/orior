@@ -6,6 +6,7 @@
 // The shape copies the game of the preview (ui/cli/src/preview/preview_game.c): the refusal, the scale and the draw.
 // The read of the text copies the bake of r2d (ui/r2d/r2d_frame.c): the serial of the text tells a change
 #include "game_editor.h"
+#include "game_inspector.h"
 
 #include "../../../../includes/editor/document.h"
 #include "../../../../includes/editor/view.h"
@@ -121,11 +122,24 @@ static void editor_text_read(const EachTextLengthCfg *args)
             s_editor.selected = CLI_GAME_EDITOR_NONE;
             s_editor.held = 0u;
         }
+        game_inspector_read(&(GameInspectorCfg){.game = &s_editor.runner.play.game,
+                                                .selected = s_editor.selected,
+                                                .text = args->text,
+                                                .length = args->length});
     }
     else
     {
+        game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_refused(refused, line, answer);
     }
+}
+
+// the rows of the inspector read for the selection, inside the call that reads the text
+static void editor_rows_read(const EachTextLengthCfg *args)
+{
+    (void)args->context;
+    game_inspector_read(&(GameInspectorCfg){
+        .game = &s_editor.runner.play.game, .selected = s_editor.selected, .text = args->text, .length = args->length});
 }
 
 int cli_game_editor_opened(const CliGameEditorCfg *args)
@@ -139,6 +153,7 @@ int cli_game_editor_opened(const CliGameEditorCfg *args)
     s_editor.read = 0u;
     s_editor.selected = CLI_GAME_EDITOR_NONE;
     s_editor.held = 0u;
+    game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
     return 1;
 }
 
@@ -153,6 +168,7 @@ void cli_game_editor_closed(const CliGameEditorCfg *args)
     s_editor.read = 0u;
     s_editor.selected = CLI_GAME_EDITOR_NONE;
     s_editor.held = 0u;
+    game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
 }
 
 int cli_game_editor_step(const CliGameEditorCfg *args)
@@ -189,6 +205,7 @@ static void editor_rescaled(void)
     {
         // the refused runner gave back its cells, and its play keeps the path and the line of the refusal
         s_editor.running = 0u;
+        game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_refused(s_editor.runner.play.game_path, s_editor.runner.play.line, answer);
     }
 }
@@ -230,6 +247,7 @@ void cli_game_editor_view(const CliGameEditorCfg *args)
     shown->scale = (s_editor.running != 0u) ? s_editor.runner.scale : 0u;
     shown->handles = (s_editor.running != 0u) ? s_editor.runner.play.game.count.placements : 0u;
     shown->selected = (s_editor.running != 0u) ? s_editor.selected : CLI_GAME_EDITOR_NONE;
+    game_inspector_shown(&(GameInspectorCfg){.shown_out = shown});
 }
 
 // The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of
@@ -292,6 +310,12 @@ int cli_game_editor_pressed(const CliGameEditorCfg *args)
         const Reddo2dPlacement *const placement = &s_editor.runner.play.game.placements[nearest];
         s_editor.start_x = placement->x;
         s_editor.start_y = placement->y;
+    }
+    if (nearest != before)
+    {
+        game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_rows_read,
+                         .context = NULL);
     }
     return nearest != before;
 }

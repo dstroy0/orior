@@ -309,7 +309,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // its parent's.
 //
 // Then the places of its variables in the table of variables, those of its parents first. Then, for each key of its
-// light that names a variable, that variable of the object as a code of REDDO2D_VARIABLE_*. Last, its line
+// light that names a variable, that variable of the object as a code of REDDO2D_VARIABLE_*. Last, its line and the
+// place of its line in the text
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -328,6 +329,7 @@ typedef struct
     unsigned int variable[REDDO2D_VARIABLES];
     unsigned int light_variable[REDDO2D_LIGHT_BINDS];
     unsigned int line;
+    unsigned int at;
 } Reddo2dObject;
 
 // A variable of an object: the place of its object, its name, and its value in 16.16. Then its line, and the place
@@ -357,7 +359,8 @@ typedef struct
 // its values, and the points of a freeform or a mesh light. They are the `points` light points from `point_first`.
 //
 // Then come the `binds` keys that name a variable, in the order of the values. Each has its place among the values and
-// the name of its variable. The value of such a key keeps its default. Last, its line
+// the name of its variable. The value of such a key keeps its default. Last, its line and the place of its line in
+// the text
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -373,6 +376,7 @@ typedef struct
     unsigned int bound_key[REDDO2D_LIGHT_BINDS];
     char bound[REDDO2D_LIGHT_BINDS][REDDO2D_CHAIN_BYTES];
     unsigned int line;
+    unsigned int at;
 } Reddo2dLight;
 
 // A point of a freeform light as its line gives it. The record holds the place of its light and its own place across
@@ -523,6 +527,22 @@ typedef struct
     Reddo2dCasterPoint *caster_points;
 } Reddo2dGame;
 
+// A key of a statement of a game. `key` is the word of the key, or the name of a word that the statement holds by its
+// place. `at` and `length` are the place and the bytes of its value in the text, and `at` is REDDO2D_NONE where the
+// line gives no value. For a key that the line writes before its value, `from` is the place of that word. `keyed` is 1
+// for such a key, and 0 for a word by its place or a word that stands alone
+typedef struct
+{
+    const char *key;
+    unsigned int at;
+    unsigned int length;
+    unsigned int from;
+    unsigned int keyed;
+} Reddo2dGameKey;
+
+// the keys of one statement at most: the words by their place, then each row of its table of keys
+#define REDDO2D_GAME_KEYS 72u
+
 // The room of each table of the `length` bytes at `text` into `counts_out`. The answer is REDDO2D_READ,
 // REDDO2D_NOT_TEXT for a text with a 0 byte, or REDDO2D_TOO_LARGE for a text past its bound
 unsigned int reddo2d_game_counted(const Reddo2dGameCfg *args);
@@ -539,6 +559,11 @@ unsigned int reddo2d_game_read(const Reddo2dGameCfg *args);
 unsigned int reddo2d_game_checked(const Reddo2dGameCfg *args);
 // The place of the thing that `name` names in `game_read`, REDDO2D_NONE where none
 unsigned int reddo2d_game_found(const Reddo2dGameCfg *args);
+// The keys of the statement on the line that begins at `at` of the `length` bytes at `text`, into `keys_out`, which
+// holds REDDO2D_GAME_KEYS, and their count into `keys_count_out`. The words by their place come first, then each row of
+// the table of keys of the statement, in the order of the table (game_keys.c). The answer is REDDO2D_READ, or a
+// refusal of game_format.md for a line that is not a statement or whose keys do not read
+unsigned int reddo2d_game_keys(const Reddo2dGameCfg *args);
 
 struct Reddo2dGameCfg
 {
@@ -552,6 +577,9 @@ struct Reddo2dGameCfg
     const CellOwner *owner;
     unsigned int *line_out;
     const char *name;
+    unsigned int at;
+    Reddo2dGameKey *keys_out;
+    unsigned int *keys_count_out;
 };
 
 typedef struct
@@ -562,8 +590,9 @@ typedef struct
     unsigned int (*read)(const Reddo2dGameCfg *args);
     unsigned int (*found)(const Reddo2dGameCfg *args);
     unsigned int (*checked)(const Reddo2dGameCfg *args);
+    unsigned int (*keys)(const Reddo2dGameCfg *args);
 } Reddo2dGameNs;
-EMBED_TABLE_LAYOUT(Reddo2dGameNs, counted, bytes, laid, read, found, checked);
+EMBED_TABLE_LAYOUT(Reddo2dGameNs, counted, bytes, laid, read, found, checked, keys);
 EMBED_TABLE_STORAGE Reddo2dGameNs reddo2d_game EMBED_UNUSED = {
     .counted = reddo2d_game_counted,
     .bytes = reddo2d_game_bytes,
@@ -571,6 +600,7 @@ EMBED_TABLE_STORAGE Reddo2dGameNs reddo2d_game EMBED_UNUSED = {
     .read = reddo2d_game_read,
     .found = reddo2d_game_found,
     .checked = reddo2d_game_checked,
+    .keys = reddo2d_game_keys,
 };
 
 #endif

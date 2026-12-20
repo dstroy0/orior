@@ -9,9 +9,35 @@
 // holds the path, the line and the reason, as a compiler gives a fault (game_editor.c)
 #ifndef CLI_GAME_EDITOR_H
 #define CLI_GAME_EDITOR_H
+#include "../../../../includes/reddo/reddo2d/game.h"
 #include "../preview/preview.h"
 
 typedef struct CliGameEditorCfg CliGameEditorCfg;
+
+// the bytes of the value of a key and of the field of an edit, with the 0 at the end
+#define CLI_GAME_EDITOR_VALUE_BYTES REDDO2D_CHAIN_BYTES
+
+// the rows of the inspector: the keys of an instance, then those of its object and its light
+#define CLI_GAME_EDITOR_ROWS (3u * REDDO2D_GAME_KEYS)
+
+// the answers of a key to the editor: it passes on, the editor takes it, or the text of the view changed
+#define CLI_GAME_EDITOR_PASSED 0
+#define CLI_GAME_EDITOR_TAKEN 1
+#define CLI_GAME_EDITOR_WRITTEN 2
+
+// A row of the inspector: a key of a statement and its value. `line` is the line of the statement, from 1. `given` is
+// 1 where the line gives the value. `keyed` is 1 for a key that the line writes before its value. A value past
+// CLI_GAME_EDITOR_VALUE_BYTES is a refusal. Then `refused` is 1 and `value` holds the reason in its place
+typedef struct
+{
+    const char *key;
+    char value[CLI_GAME_EDITOR_VALUE_BYTES];
+    unsigned int length;
+    unsigned int line;
+    unsigned int given;
+    unsigned int keyed;
+    unsigned int refused;
+} CliGameEditorRow;
 
 // the bytes of a refusal: its path, its line and its reason
 #define CLI_GAME_EDITOR_REFUSAL_BYTES (PATH_MAX_LEN + 256u)
@@ -27,7 +53,10 @@ typedef struct CliGameEditorCfg CliGameEditorCfg;
 
 // The editor as the window shows it. First the key of the view, empty where no editor is open. Then whether a frame
 // shows, its width and height in the pixels of the window, and its scale. Then the count of the handles and the
-// selected handle, CLI_GAME_EDITOR_NONE for none. Last, the text of the refusal and its bytes, 0 where none
+// selected handle, CLI_GAME_EDITOR_NONE for none. Then the text of the refusal and its bytes, 0 where none.
+//
+// Last come the rows of the inspector and the row of the edit, CLI_GAME_EDITOR_NONE for none. Then the text of the
+// field of the edit and its bytes, and the reason that the field refused its last text, NULL for none
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -39,6 +68,11 @@ typedef struct
     unsigned int selected;
     char refusal[CLI_GAME_EDITOR_REFUSAL_BYTES];
     unsigned int refusal_length;
+    unsigned int rows;
+    unsigned int editing;
+    char field[CLI_GAME_EDITOR_VALUE_BYTES];
+    unsigned int field_length;
+    const char *field_refusal;
 } CliGameEditorShown;
 
 // A handle: an instance at the start of the game. It holds its place on the frame in the pixels of the window, and
@@ -79,6 +113,20 @@ int cli_game_editor_pressed(const CliGameEditorCfg *args);
 int cli_game_editor_moved(const CliGameEditorCfg *args);
 // the press let go, and the selection kept
 void cli_game_editor_released(const CliGameEditorCfg *args);
+// the row `index` of the inspector into `row_out`. 1, or 0 where the inspector has no such row
+int cli_game_editor_inspected(const CliGameEditorCfg *args);
+// An edit of the row `index` begun, its field the value of the row. A refused row takes no edit. 1 where the edit
+// began
+int cli_game_editor_row_pressed(const CliGameEditorCfg *args);
+// The `length` bytes of `text` added to the field of the edit. A text past the field or with a gap in it is a refusal.
+// Then the field stays as it was and holds the reason. 1 where the field changed
+int cli_game_editor_typed(const CliGameEditorCfg *args);
+// The key `name` while an edit is open. Backspace takes the last character of the field, and Escape ends the edit.
+// Enter writes the field into the view `key` as one step of the undo, and ends the edit:
+// - a value that the line gives takes the field in its place, and an empty field takes out a key with its value.
+// - a value that the line does not give goes at the end of the line, after its key.
+// The answer is one of CLI_GAME_EDITOR_PASSED, CLI_GAME_EDITOR_TAKEN and CLI_GAME_EDITOR_WRITTEN
+int cli_game_editor_keyed(const CliGameEditorCfg *args);
 
 struct CliGameEditorCfg
 {
@@ -91,6 +139,10 @@ struct CliGameEditorCfg
     CliGameEditorHandle *handle_out;
     int x;
     int y;
+    CliGameEditorRow *row_out;
+    const char *text;
+    unsigned long long length;
+    const char *name;
 };
 
 typedef struct
@@ -104,8 +156,13 @@ typedef struct
     int (*pressed)(const CliGameEditorCfg *args);
     int (*moved)(const CliGameEditorCfg *args);
     void (*released)(const CliGameEditorCfg *args);
+    int (*inspected)(const CliGameEditorCfg *args);
+    int (*row_pressed)(const CliGameEditorCfg *args);
+    int (*typed)(const CliGameEditorCfg *args);
+    int (*keyed)(const CliGameEditorCfg *args);
 } CliGameEditorNs;
-EMBED_TABLE_LAYOUT(CliGameEditorNs, opened, closed, step, view, row, handle, pressed, moved, released);
+EMBED_TABLE_LAYOUT(CliGameEditorNs, opened, closed, step, view, row, handle, pressed, moved, released, inspected,
+                   row_pressed, typed, keyed);
 EMBED_TABLE_STORAGE CliGameEditorNs cli_game_editor EMBED_UNUSED = {
     .opened = cli_game_editor_opened,
     .closed = cli_game_editor_closed,
@@ -116,6 +173,10 @@ EMBED_TABLE_STORAGE CliGameEditorNs cli_game_editor EMBED_UNUSED = {
     .pressed = cli_game_editor_pressed,
     .moved = cli_game_editor_moved,
     .released = cli_game_editor_released,
+    .inspected = cli_game_editor_inspected,
+    .row_pressed = cli_game_editor_row_pressed,
+    .typed = cli_game_editor_typed,
+    .keyed = cli_game_editor_keyed,
 };
 
 #endif
