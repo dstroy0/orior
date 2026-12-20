@@ -79,6 +79,18 @@ static int r2d_words_read(R2d *r2d, int word_count, char **words)
     }
     // the number of the link is below R2D_LINKS, as tested
     r2d->link = (unsigned int)link;
+    // the width of tab is a number of pixels below the largest monitor, and a width that does not read gives none
+    char width[32];
+    const unsigned long long width_size =
+        r2d_setting_read(R2D_SETTING_WIDTH, width, sizeof(width))
+            ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = width, .cap = sizeof(width))
+            : 0ULL;
+    unsigned long long width_end = 0ULL;
+    const unsigned long long pixels = (width_size != 0ULL)
+                                          ? EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = width, .at = 0ULL,
+                                                       .size = width_size, .end = &width_end)
+                                          : 0ULL;
+    r2d->tab_width = ((width_end == width_size) && (pixels <= 0xffffffffULL)) ? (unsigned int)pixels : 0u;
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = r2d->relative, .joined = r2d->path);
     return EMBED_CALL(r2d_channel_named, R2dLinkCfg, .channel_out = r2d->channel_edits, .link = r2d->link,
                       .tail = R2D_CHANNEL_EDITS) &&
@@ -148,13 +160,16 @@ static int r2d_parts_taken(R2d *r2d)
     return 1;
 }
 
-// The window opened at three quarters of the largest monitor, at its middle, titled with the name of the file. The
-// skeleton view opens in its frame. 1, or 0 with the reason said
+// The window opened at the width of the window of tab and three quarters of the height of the largest monitor, at
+// its middle. A width wider than the monitor is the width of the monitor. Where tab gave no width, the window takes
+// three quarters of the width of the monitor. Its title is the name of the file, and the skeleton view opens in its
+// frame. 1, or 0 with the reason said
 static int r2d_window_opened(R2d *r2d)
 {
-    const unsigned int width = (r2d->monitor_width * 3u) / 4u;
+    const unsigned int tab = (r2d->tab_width < r2d->monitor_width) ? r2d->tab_width : r2d->monitor_width;
+    const unsigned int width = (tab != 0u) ? tab : ((r2d->monitor_width * 3u) / 4u);
     const unsigned int height = (r2d->monitor_height * 3u) / 4u;
-    // a window at three quarters of a monitor has sides far below the range of an int
+    // a window inside a monitor has sides far below the range of an int
     const WindowPosition place = {(int)((r2d->monitor_width - width) / 2u), (int)((r2d->monitor_height - height) / 2u),
                                   width, height, 0};
     const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->path, .cap = PATH_MAX_LEN);

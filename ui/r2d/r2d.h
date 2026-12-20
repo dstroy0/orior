@@ -101,6 +101,8 @@ typedef struct
     int view_place;
     unsigned int monitor_width;
     unsigned int monitor_height;
+    // the width of the window of tab, which r2d opens at, 0 where tab gave none
+    unsigned int tab_width;
     System *system;
     const char *title;
     Framebuffer framebuffer;

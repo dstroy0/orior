@@ -125,10 +125,10 @@ static int window_skeleton_program(char *path)
 }
 
 // The link at `at` opened on the tab under `key`, whose file is `relative` from the top of the tree `root`. The tab
-// registers the part of r2d with no process, as the interface refuses a join until it binds. Then r2d starts, and its
-// process binds to the part. 1, or 0 with why given and the part let go
+// registers the part of r2d with no process, as the interface refuses a join until it binds. Then r2d starts at the
+// width `width` of the window of tab, and its process binds to the part. 1, or 0 with why given and the part let go
 static int window_skeleton_started(unsigned int at, const char *key, const char *root, const char *relative,
-                                   VerbaLinea *err_msg)
+                                   unsigned int width, VerbaLinea *err_msg)
 {
     WindowSkeletonLink *const link = &s_skeleton.links[at];
     memor.set(&(MemoriaCfg){.dst = link, .val = 0, .bytes = sizeof(*link)});
@@ -159,10 +159,15 @@ static int window_skeleton_started(unsigned int at, const char *key, const char 
     VerbaLinea counted = mmgr_line_over(number, sizeof(number));
     mmgr_line_decimal(&counted, at, 1u);
     (void)mmgr_line_finish(&counted);
-    const PlatformSetting settings[4] = {{R2D_SETTING_ADDRESS, address},
+    char pixels[16];
+    VerbaLinea wide = mmgr_line_over(pixels, sizeof(pixels));
+    mmgr_line_decimal(&wide, width, 1u);
+    (void)mmgr_line_finish(&wide);
+    const PlatformSetting settings[5] = {{R2D_SETTING_ADDRESS, address},
                                          {R2D_SETTING_KEY, link->key},
                                          {R2D_SETTING_LINK, number},
-                                         {R2D_SETTING_ROOT, root}};
+                                         {R2D_SETTING_ROOT, root},
+                                         {R2D_SETTING_WIDTH, pixels}};
     const char *const words[3] = {program, relative, NULL};
     const int started =
         EMBED_CALL(comms_channel.listen, CommsChannelCfg, .key = s_skeleton.key, .channel = channel_edits, .queued = 0,
@@ -170,7 +175,7 @@ static int window_skeleton_started(unsigned int at, const char *key, const char 
                    .err_msg = err_msg) &&
         window_skeleton_program(program) &&
         EMBED_CALL(words_err_msg_internal.spawn, WordsErrMsgCtx, .words = words, .err_msg = err_msg,
-                   .spawned = &link->program, .folder = NULL, .settings = settings, .count = 4u, .detached = 1);
+                   .spawned = &link->program, .folder = NULL, .settings = settings, .count = 5u, .detached = 1);
     if (!started)
     {
         if (link->listener != 0u)
@@ -319,7 +324,7 @@ int window_skeleton_set(const GuiWindowCtx *args)
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     const int started = (at < R2D_LINKS) && (root != NULL) && (tab < editor_view_count()) &&
                         view_path_at(&(ViewAtCfg){.at = tab, .path_out = relative}) &&
-                        window_skeleton_started(at, args->key, root, relative, &why);
+                        window_skeleton_started(at, args->key, root, relative, args->window->frame.width, &why);
     if (!started)
     {
         notice_post(&(NoticesCfg){.text = command_line_message("window-notice.cannot-open-file"), .failed = 1});

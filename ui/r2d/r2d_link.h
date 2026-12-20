@@ -16,12 +16,13 @@
 #include "../../includes/command_line/commands.h"
 #include "../../includes/editor/document.h"
 
-// the settings that tab gives r2d at its start: the address of the comms of tab and the key of the part of r2d. Then
-// the number of the link, and the top of the tree
+// The settings that tab gives r2d at its start: the address of the comms of tab and the key of the part of r2d. Then
+// come the number of the link and the top of the tree. Last comes the width of the window of tab, which r2d opens at
 #define R2D_SETTING_ADDRESS "ORIOR_R2D_ADDRESS"
 #define R2D_SETTING_KEY "ORIOR_R2D_KEY"
 #define R2D_SETTING_LINK "ORIOR_R2D_LINK"
 #define R2D_SETTING_ROOT "ORIOR_ROOT"
+#define R2D_SETTING_WIDTH "ORIOR_R2D_WIDTH"
 
 // The channels of a link: `skeleton/<n>/edit` carries the edits of r2d to tab, and `skeleton/<n>/text` carries the
 // whole text and the quit of tab to r2d. The grant of tab names every channel of every link
