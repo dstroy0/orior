@@ -114,6 +114,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
     {
         pose->constraints[at] = orders[at].constraint;
     }
+    pose_skin_activated(pose);
 }
 
 // The four numbers of the local matrix of a turn of x and a turn of y in degrees, each at its scale
@@ -299,6 +300,10 @@ void reddo2d_pose_world(const Reddo2dPoseCfg *args)
     unsigned char under[REDDO2D_BONES];
     for (unsigned int each = 0u; each < skeleton->count.constraints; each += 1u)
     {
+        if (!pose_bit(pose->constraints_active, pose->constraints[each]))
+        {
+            continue;
+        }
         EMBED_CALL(memor.set, MemoriaCfg, .dst = moved, .val = 0, .bytes = skeleton->count.bones);
         pose_constraint_applied(pose, pose->constraints[each], moved);
         for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
@@ -311,6 +316,11 @@ void reddo2d_pose_world(const Reddo2dPoseCfg *args)
                 pose_bone_world(pose, at);
             }
         }
+    }
+    for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
+    {
+        Reddo2dPoseSlot *const slot = &pose->slots[at];
+        slot->attachment = pose_bit(pose->bones_active, skeleton->slots[at].bone) ? slot->attachment : REDDO2D_NONE;
     }
 }
 

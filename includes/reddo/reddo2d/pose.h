@@ -7,7 +7,10 @@
 // A bone holds its local values, which the setup and the keys put. The world copies them to the applied values, and
 // its matrix comes from those. A constraint changes the applied values, and the bones under it take their matrices
 // again. The pose holds no cell: its tables are at the bounds of a skeleton (pose.c, pose_animation.c,
-// pose_constraint.c, pose_path.c, pose_physics.c, pose_track.c).
+// pose_constraint.c, pose_path.c, pose_physics.c, pose_skin.c, pose_track.c).
+//
+// The skin of the pose chooses its skin bones and its skin constraints, as in Spine. A bone or a constraint that is not
+// active moves nothing. A `slot` of a bone that is not active shows no attachment after the world
 //
 // A physics constraint keeps its state from one pose to the next in a Reddo2dPhysics, apart from the pose. A track
 // entry plays one animation from its start, and steps the pose and its physics by the time since the step before
@@ -106,8 +109,10 @@ typedef struct
 
 // A pose of `skeleton` in its skin `skin`, REDDO2D_NONE for the default skin alone. It holds the place of the root, its
 // bones and its `slot` records, and the draw order as the `slot` at each place. Then come the values of each
-// constraint, in the row of Reddo2dConstraint, which the keys of a mix change. Last come the constraints in the order
-// of their `order`, which the setup sorts once
+// constraint, in the row of Reddo2dConstraint, which the keys of a mix change. The constraints follow in the order of
+// their `order`, which the setup sorts once.
+//
+// Last come a bit for each bone and a bit for each constraint, 1 where it is active in the skin. The setup finds them
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
@@ -122,10 +127,13 @@ typedef struct
     Reddo2dPhysics *physics;
     unsigned int physics_mode;
     double time;
+    unsigned long long bones_active[REDDO2D_BONES / 64u];
+    unsigned long long constraints_active[(REDDO2D_CONSTRAINTS + 63u) / 64u];
 } Reddo2dPose;
+_Static_assert((REDDO2D_BONES % 64u) == 0u, "pose.h: the bits of the bones fill whole words");
 
 // The setup pose of `skeleton_read` in the skin `skin` put on `pose`, at the place `x`, `y`. A `slot` finds its
-// attachment in the skin first, then in the skin `default`
+// attachment in the skin first, then in the skin `default`. The skin chooses the active bones and constraints
 void reddo2d_pose_setup(const Reddo2dPoseCfg *args);
 // The keys of the animation `animation` at the time `time` in seconds put on `pose`. A timeline before its first key
 // leaves the pose as it is. A time past the last key holds the last key

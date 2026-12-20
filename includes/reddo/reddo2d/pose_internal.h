@@ -10,6 +10,16 @@
 #include "../../arith/arith.h"
 #include "pose.h"
 
+// the words of the bits of the constraints that are active
+#define POSE_CONSTRAINT_WORDS ((REDDO2D_CONSTRAINTS + 63u) / 64u)
+
+// 1 where the bit of `place` is on in `bits`, else 0
+EMBED_INLINE int pose_bit(const unsigned long long *bits, unsigned int place)
+{
+    // the bit is 0 or 1
+    return (int)((bits[place >> 6u] >> (place & 63u)) & 1ULL);
+}
+
 // the radians of one degree, and the degrees of one radian
 #define POSE_RADIANS ((float)(ARITH_PI / 180.0))
 #define POSE_DEGREES ((float)(180.0 / ARITH_PI))
@@ -61,6 +71,8 @@ EMBED_INLINE PoseMatrix pose_parent(const Reddo2dPose *pose, unsigned int bone)
 // The attachment of the `slot` `slot` named `name` in the skin of the pose, then in the skin `default`. The answer is
 // its place in the table of the skeleton, REDDO2D_NONE where neither skin has it or the name is empty
 unsigned int pose_attachment_found(const Reddo2dPose *pose, unsigned int slot, const char *name);
+// The bones and the constraints of the pose that are active in its skin, into their bits (pose_skin.c)
+void pose_skin_activated(Reddo2dPose *pose);
 // the matrix of the bone `bone` of the pose and its place, from its applied values and its parent
 void pose_bone_world(Reddo2dPose *pose, unsigned int bone);
 // the applied values of the bone `bone` of the pose, from its matrix and its parent

@@ -129,6 +129,11 @@ A skin block begins with `skin`, its name and its keys, and ends with `end`. The
 skin, and the keys `ik`, `transform`, `path` and `physics` name the constraints of the skin. Each takes the words after
 it up to the next key.
 
+A pose has one skin, as in the runtimes of Spine. A bone with `skin true` is active only where that skin names it. The
+skin makes the parents of each bone that it names active too, and each bone with `skin false` is active. A constraint
+is active where the bone of its target is active. A constraint with `skin true` must also be in the skin. A constraint
+that is not active moves nothing, and a `slot` of a bone that is not active shows no attachment.
+
 A skin block holds its attachments. An attachment is `attachment <slot chain>.<name> <type>` and the keys of the type.
 The statements of its body follow it on their own lines. An attachment with a body ends with `end`.
 
