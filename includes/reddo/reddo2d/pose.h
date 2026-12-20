@@ -145,6 +145,11 @@ float reddo2d_pose_bezier(const Reddo2dPoseCfg *args);
 // room for `room` numbers. A linked mesh takes the vertices of its parent. The answer is the count of the vertices, or
 // 0 where the attachment has none or the room is too small
 unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args);
+// The deform of the `slot` `slot` of `pose_read` added onto the numbers of its attachment at `positions_out`, in the
+// order of the attachment. That is x and y of each vertex. A vertex with weights gives the count of its bones, then x,
+// y and the weight of each bone. `room` is the count of the numbers. A linked mesh takes the numbers of its parent. The
+// answer is 1, or 0 where the attachment has no vertices or the room is too small (pose_mesh.c)
+int reddo2d_pose_deformed(const Reddo2dPoseCfg *args);
 
 struct Reddo2dPoseCfg
 {
@@ -181,8 +186,9 @@ typedef struct
     float (*curved)(const Reddo2dPoseCfg *args);
     float (*bezier)(const Reddo2dPoseCfg *args);
     unsigned int (*vertices)(const Reddo2dPoseCfg *args);
+    int (*deformed)(const Reddo2dPoseCfg *args);
 } Reddo2dPoseNs;
-EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved, bezier, vertices);
+EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved, bezier, vertices, deformed);
 EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .setup = reddo2d_pose_setup,
     .animated = reddo2d_pose_animated,
@@ -190,6 +196,7 @@ EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .curved = reddo2d_pose_curved,
     .bezier = reddo2d_pose_bezier,
     .vertices = reddo2d_pose_vertices,
+    .deformed = reddo2d_pose_deformed,
 };
 
 // The play of the animation `animation` of `skeleton_read` begun on `track`, with `loop`. The play starts at

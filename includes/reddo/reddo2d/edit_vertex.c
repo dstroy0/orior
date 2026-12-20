@@ -131,6 +131,9 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
     {
         set->bone[weight] = REDDO2D_SKELETON_INDEX(skeleton->links[attachment->first_link + weight]);
     }
+    // the numbers take the deform of the pose, as the world places do
+    (void)EMBED_CALL(reddo2d_pose.deformed, Reddo2dPoseCfg, .pose_read = pose, .slot = args->slot,
+                     .positions_out = set->number, .room = REDDO2D_EDIT_NUMBERS);
     (void)EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = pose, .slot = args->slot,
                      .positions_out = set->world, .room = 2u * REDDO2D_EDIT_VERTICES);
     return 1;

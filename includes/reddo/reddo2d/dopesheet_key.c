@@ -11,7 +11,7 @@
 //
 // Adjust adds the change of a drag of the bone to each selected key of the timeline of the tool. The change is the
 // difference of the values that a key would take before and after the drag
-#include "dopesheet.h"
+#include "dopesheet_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"
@@ -115,25 +115,21 @@ static unsigned int dopesheet_entry_found(const Reddo2dDopesheetCfg *args, unsig
     return found;
 }
 
-// The keys of the bone at the frame, of the timelines of the tool, taken out of the take. The first of them in the
-// take stays. Each key that goes loses its statement, then one pass keeps the others in their order. The answer is the
-// place of the first key after the pass, REDDO2D_NONE where the take holds none of them. The new count goes into
-// `count`
-static unsigned int dopesheet_keys_gone(const Reddo2dDopesheetCfg *args, unsigned int *count)
+// The keys at the frame that `hit` finds, taken out of the take. The first of them in the take stays. Each key that
+// goes loses its statement, then one pass keeps the others in their order. The answer is the place of the first key
+// after the pass, REDDO2D_NONE where the take holds none of them. The new count goes into `count`
+static unsigned int dopesheet_keys_gone(const Reddo2dDopesheetCfg *args, unsigned int *count, DopesheetKeyHit hit)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
-    const unsigned int target = (REDDO2D_SKELETON_BONE << 24u) | args->bone;
     unsigned int first = REDDO2D_NONE;
     for (unsigned int key = 0u; key < animation->keys; key += 1u)
     {
         const Reddo2dKey *const held = &skeleton->keys[animation->first_key + key];
         // a time of an animation is a few minutes at most, and its frame is far inside a long long
         const long long frame = (long long)((held->time * skeleton->fps) + 0.5);
-        const int hit =
-            (held->target == target) && (frame == (long long)args->frame) &&
-            (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = held->timeline) == args->tool);
-        const unsigned int at = hit ? dopesheet_entry_found(args, *count, held->line) : REDDO2D_NONE;
+        const int found = (frame == (long long)args->frame) && hit(args, held);
+        const unsigned int at = found ? dopesheet_entry_found(args, *count, held->line) : REDDO2D_NONE;
         if (at == REDDO2D_NONE)
         {
             continue;
@@ -158,52 +154,66 @@ static unsigned int dopesheet_keys_gone(const Reddo2dDopesheetCfg *args, unsigne
     return place;
 }
 
-int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
+// whether the line `line` is a line of `vertices`
+static int dopesheet_vertices_line(StatementLine line)
 {
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (skeleton->fps <= 0.0))
-    {
-        return 0;
-    }
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    return (statement_words_split(line.text, line.length, words, &count) == REDDO2D_READ) && (count > 0u) &&
+           statement_word_is(words[0], "vertices");
+}
+
+Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, DopesheetKeyHit hit,
+                                            DopesheetStatementPut put, unsigned int timeline)
+{
     unsigned int count = args->entries_count;
-    const unsigned int first = dopesheet_keys_gone(args, &count);
+    const unsigned int first = dopesheet_keys_gone(args, &count, hit);
     if ((first == REDDO2D_NONE) && (count >= args->entries_room))
     {
-        return 0;
+        return NULL;
     }
     const unsigned int length = args->length;
     VerbaLinea out = mmgr_line_over(args->text_out + length, args->text_room - length);
     Reddo2dDopesheetEntry *const entry = &args->entries[(first != REDDO2D_NONE) ? first : count];
+    const int replaced = first != REDDO2D_NONE;
     // a key in the take keeps the lines before and after its statement, and a new key has none
-    const unsigned int from = (first != REDDO2D_NONE) ? entry->from : length;
-    const unsigned int end = (first != REDDO2D_NONE) ? (entry->from + entry->bytes) : length;
+    const unsigned int from = replaced ? entry->from : length;
+    const unsigned int end = replaced ? (entry->from + entry->bytes) : length;
     unsigned int at = from;
-    for (unsigned int lead = 0u; (first != REDDO2D_NONE) && (lead < entry->lead); lead += 1u)
+    for (unsigned int lead = 0u; replaced && (lead < entry->lead); lead += 1u)
     {
         at = statement_line(args->text_out, end, at).next;
     }
     const StatementLine statement = statement_line(args->text_out, end, at);
-    // the lines before the statement and its blanks lie inside the key, after its first byte
-    const unsigned int before = (first != REDDO2D_NONE) ? (unsigned int)(statement.text - (args->text_out + from)) : 0u;
-    const unsigned int after = (first != REDDO2D_NONE) ? (end - statement.next) : 0u;
-    double numbers[2] = {0.0, 0.0};
-    dopesheet_numbers(args, numbers);
-    (void)mmgr_line_put_n(&out, args->text_out + from, before);
-    const int put = dopesheet_statement_put(args, numbers, &out);
-    (void)mmgr_line_put_n(&out, args->text_out + statement.next, after);
-    if (!put || !mmgr_line_ok(&out))
+    // the lines of `vertices` under the statement give way to those of the new key
+    unsigned int rest = replaced ? statement.next : end;
+    StatementLine under = statement_line(args->text_out, end, rest);
+    while ((rest < end) && dopesheet_vertices_line(under))
     {
-        return 0;
+        rest = under.next;
+        under = statement_line(args->text_out, end, rest);
+    }
+    unsigned int after_lines = 0u;
+    for (unsigned int walk = rest; walk < end; walk = statement_line(args->text_out, end, walk).next)
+    {
+        after_lines += 1u;
+    }
+    // the lines before the statement and its blanks lie inside the key, after its first byte
+    const unsigned int before = replaced ? (unsigned int)(statement.text - (args->text_out + from)) : 0u;
+    unsigned int lines = 0u;
+    (void)mmgr_line_put_n(&out, args->text_out + from, before);
+    const int written = put(args, &out, &lines);
+    (void)mmgr_line_put_n(&out, args->text_out + rest, end - rest);
+    if (!written || !mmgr_line_ok(&out))
+    {
+        return NULL;
     }
     // A key of the take keeps its place, its curves and its selection. A curve of its own and the states of its
     // handles stay where the timeline stays. Its handles follow the new values at the write
-    const unsigned int timeline = s_dopesheet_timelines[args->tool];
-    const int replaced = first != REDDO2D_NONE;
     const Reddo2dDopesheetEntry kept = replaced ? *entry : (Reddo2dDopesheetEntry){0};
     *entry = (Reddo2dDopesheetEntry){.time = kept.time,
                                      .curve = kept.curve,
                                      .bezier = {kept.bezier[0], kept.bezier[1], kept.bezier[2], kept.bezier[3]},
-                                     .lines = kept.lines,
                                      .lead = kept.lead,
                                      .statement = kept.statement,
                                      .selected = kept.selected,
@@ -217,23 +227,58 @@ int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
     if (!replaced)
     {
         // a frame of an animation is far inside the places of a double
-        *entry = (Reddo2dDopesheetEntry){.time = (double)args->frame / skeleton->fps,
+        *entry = (Reddo2dDopesheetEntry){.time = (double)args->frame / args->skeleton_read->fps,
                                          .curve = REDDO2D_CURVE_LINEAR,
                                          .bezier = {0.0f, 0.0f, 1.0f, 1.0f},
-                                         .lines = 1u,
                                          .span = 1.0};
     }
+    entry->lines = entry->lead + lines + after_lines;
     entry->from = length;
     entry->bytes = (unsigned int)out.at;
-    entry->group = dopesheet_group(args);
     entry->timeline = timeline;
+    *args->entries_count_out = count + (replaced ? 0u : 1u);
+    // the text of the take is far below 4 GB, and so is the place after the new key
+    *args->length_out = length + (unsigned int)out.at;
+    return entry;
+}
+
+// whether the key `key` is a key of the tool of the put on its bone
+static int dopesheet_bone_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key)
+{
+    const unsigned int target = (REDDO2D_SKELETON_BONE << 24u) | args->bone;
+    return (key->target == target) &&
+           (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = key->timeline) == args->tool);
+}
+
+// the statement of the key of the tool of the put on its bone, with the values of the bone, as one line
+static int dopesheet_bone_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
+{
+    double numbers[2] = {0.0, 0.0};
+    dopesheet_numbers(args, numbers);
+    *lines = 1u;
+    return dopesheet_statement_put(args, numbers, out);
+}
+
+int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->bone >= skeleton->count.bones) || (args->tool >= REDDO2D_TOOLS) || (skeleton->fps <= 0.0))
+    {
+        return 0;
+    }
+    Reddo2dDopesheetEntry *const entry =
+        dopesheet_key_placed(args, dopesheet_bone_hit, dopesheet_bone_put, s_dopesheet_timelines[args->tool]);
+    if (entry == NULL)
+    {
+        return 0;
+    }
+    double numbers[2] = {0.0, 0.0};
+    dopesheet_numbers(args, numbers);
+    entry->group = dopesheet_group(args);
     entry->curves = (args->tool == REDDO2D_TOOL_ROTATE) ? 1u : 2u;
     // a value of a bone lies far inside the range of a float
     entry->values[0] = (float)numbers[0];
     entry->values[1] = (float)numbers[1];
-    *args->entries_count_out = count + ((first != REDDO2D_NONE) ? 0u : 1u);
-    // the text of the take is far below 4 GB, and so is the place after the new key
-    *args->length_out = length + (unsigned int)out.at;
     return 1;
 }
 

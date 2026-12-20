@@ -1,0 +1,152 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// dopesheet_deform_test.c: the check of the deform keys of a path. A key goes in at a frame with no key. A key takes
+// the place of the key at its frame with new lines of `vertices`. A key with no offset but 0 gives no `vertices`.
+// The text of the keys reads whole. The take of the path in a pose of the animation holds the deform in its numbers
+#include "../../../../../../includes/arith/arith.h"
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../../../../includes/reddo/reddo2d/edit.h"
+#include "../../../ui/cli/cli_check.h"
+
+// the cell of the tables of the check, at the alignment of a double
+#define CHECK_CELL_DOUBLES (1u << 16u)
+static double s_cell[CHECK_CELL_DOUBLES];
+static Reddo2dSkeleton s_skeleton;
+static Reddo2dPose s_pose;
+static Reddo2dEditVertices s_taken;
+
+// The skeleton of the check. The path has two knots along x on the root. The animation keys the root at the frame 0,
+// and the deform of the path at the frame 2
+static const char s_text[] = "skeleton p\n"
+                             "fps 10\n"
+                             "bone root\n"
+                             "slot root.line attachment line\n"
+                             "skin default\n"
+                             "attachment root.line.line path\n"
+                             "vertices -1 0 0 0 1 0\n"
+                             "vertices 9 0 10 0 11 0\n"
+                             "end\n"
+                             "end\n"
+                             "animation bend\n"
+                             "time 0\n"
+                             "root.rotate(deg 0)\n"
+                             "time 0.2\n"
+                             "root.line.deform(line offset 6)\n"
+                             "vertices 0 1 0 1 0 1\n"
+                             "end\n";
+
+// The body that the keys must give. The second knot goes up 2 at the frame 1, and the first vertex goes 1 across at the
+// frame 2. The path is at its setup pose at the frame 3
+static const char s_deformed[] = "time 0\n"
+                                 "root.rotate(deg 0)\n"
+                                 "time 0.1\n"
+                                 "root.line.deform(line offset 7)\n"
+                                 "vertices 2 0 2 0 2\n"
+                                 "time 0.2\n"
+                                 "root.line.deform(line)\n"
+                                 "vertices 1\n"
+                                 "time 0.3\n"
+                                 "root.line.deform(line)\n";
+
+// the `length` bytes of `text` read into the skeleton of the check: 1 where they read whole
+static int text_read(const char *text, unsigned int length)
+{
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
+                    .counts_out = &counts) != REDDO2D_READ) ||
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+    {
+        return 0;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
+    return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+}
+
+// the setup numbers of the path of the check, with `moved` added at each place of `places` up to `count`
+static void numbers_made(float *numbers, const unsigned int *places, unsigned int count, float moved)
+{
+    const float setup[12] = {-1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 9.0f, 0.0f, 10.0f, 0.0f, 11.0f, 0.0f};
+    for (unsigned int at = 0u; at < 12u; at += 1u)
+    {
+        numbers[at] = setup[at];
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        numbers[places[at]] += moved;
+    }
+}
+
+// three deform keys put into a take, and the body that the write gives
+static void deform_checked(void)
+{
+    Reddo2dDopesheetEntry entries[8];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    int keyed = text_read(s_text, (unsigned int)(sizeof(s_text) - 1u)) &&
+                (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                            .text = s_text, .length = (unsigned int)(sizeof(s_text) - 1u), .body_out = &body,
+                            .entries_out = entries, .entries_room = 8u, .entries_count_out = &count,
+                            .owner = g_view_owner) == REDDO2D_READ);
+    char text[1024];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_text + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    const unsigned int up[3] = {7u, 9u, 11u};
+    const unsigned int across[1] = {0u};
+    float numbers[3][12];
+    numbers_made(numbers[0], up, 3u, 2.0f);
+    numbers_made(numbers[1], across, 1u, 1.0f);
+    numbers_made(numbers[2], across, 0u, 0.0f);
+    for (unsigned int frame = 1u; frame <= 3u; frame += 1u)
+    {
+        keyed = keyed && EMBED_CALL(reddo2d_dopesheet.deformed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                    .animation = 0u, .slot = 0u, .attachment = 0u, .numbers_read = numbers[frame - 1u],
+                                    .frame = frame, .entries = entries, .entries_count = count, .entries_room = 8u,
+                                    .entries_count_out = &count, .text_out = text, .length = length,
+                                    .text_room = sizeof(text), .length_out = &length);
+    }
+    char put[512];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    const unsigned long long wanted = sizeof(s_deformed) - 1u;
+    cli_check(keyed && (count == 4u) && (lines == 10u) && (out.at == wanted) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_deformed, .bytes = (size_t)wanted) == 0),
+              "each deform key goes at its frame, and a key of the frame takes the place of the key there");
+    char whole[1024];
+    VerbaLinea joined = mmgr_line_over(whole, sizeof(whole));
+    (void)mmgr_line_put_n(&joined, s_text, body.from);
+    (void)mmgr_line_put(&joined, s_deformed);
+    (void)mmgr_line_put(&joined, "end\n");
+    // the text of the check is far inside an unsigned int
+    cli_check(text_read(whole, (unsigned int)joined.at) && (s_skeleton.animations[0].keys == 4u),
+              "the text of the deform keys reads whole");
+}
+
+// The take of the path in the pose at the frame 1 of the text of the keys. Its numbers and its world places hold the
+// deform of that frame
+static void taken_checked(void)
+{
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
+    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = 0.1);
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+    const int taken = EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = 0u,
+                                 .vertices_out = &s_taken);
+    cli_check(taken && (arith_abs_f32(s_taken.number[9] - 2.0f) < 0.01f) &&
+                  (arith_abs_f32(s_taken.number[1]) < 0.01f) && (arith_abs_f32(s_taken.world[9] - 2.0f) < 0.01f),
+              "the take of a path in a pose of the animation holds its deform");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    deform_checked();
+    taken_checked();
+    return cli_on_check();
+}

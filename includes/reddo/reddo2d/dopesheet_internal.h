@@ -31,5 +31,20 @@ void dopesheet_curve_made(Reddo2dDopesheetEntry *entry);
 // handle in goes into the curve of the key before it where that is a bezier (dopesheet_preset.c)
 void dopesheet_automatic_placed(Reddo2dDopesheetEntry *entry, double time, Reddo2dDopesheetEntry *previous,
                                 double previous_time, const Reddo2dDopesheetEntry *next, double next_time);
+// whether the key `key` of the skeleton lies on the timeline that a new key of a put goes on
+typedef int (*DopesheetKeyHit)(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key);
+// The statement of a new key of a put onto `out`, with the lines under it. The count of its lines goes into `lines`.
+// 1, or 0 where `out` is full
+typedef int (*DopesheetStatementPut)(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines);
+// The new key of a put on `timeline`, among the `entries_count` keys at `entries` of a take. The keys at the frame
+// `frame` that `hit` finds go. The first of them gives its place, its time and its curve to the new key. It gives the
+// lines round its statement too, but for its lines of `vertices`. Else the new key goes after the last key, at the time
+// of the frame, and linear. `put` writes the statement after the `length` bytes at `text_out`, inside `text_room`
+// bytes.
+//
+// The new length goes into `length_out`, and the count of the keys into `entries_count_out`. The answer is the new
+// key, or NULL where the keys or the text have no room (dopesheet_key.c)
+Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, DopesheetKeyHit hit,
+                                            DopesheetStatementPut put, unsigned int timeline);
 
 #endif

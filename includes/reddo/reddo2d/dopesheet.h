@@ -182,6 +182,12 @@ unsigned int reddo2d_dopesheet_tool(const Reddo2dDopesheetCfg *args);
 // its curve to the new key. Else the new key goes after the last key, at the time of the frame, and linear. The count
 // of the keys goes into `entries_count_out`. The answer is 1, or 0 where the keys or the text have no room
 int reddo2d_dopesheet_keyed(const Reddo2dDopesheetCfg *args);
+// The deform key of the attachment `attachment` of the `slot` `slot` of `skeleton_read`, at the frame `frame` of the
+// animation `animation`. The attachment is a path or a mesh, and `numbers_read` holds its new numbers in its own
+// order. The key goes among the `entries_count` keys at `entries` of a take of that animation, as a key of a bone goes.
+// Its offsets are the new numbers less those of the setup pose, from the first offset that is not 0 to the last. The
+// answer is 1, or 0 where the keys or the text have no room (dopesheet_deform.c)
+int reddo2d_dopesheet_deformed(const Reddo2dDopesheetCfg *args);
 // The curve `value` of the key `entry` of the `entries_count` keys at `entries` of a take set to `number`, in the unit
 // of the curve. The `length` bytes at `text_out` are the bytes of the take. The lines of the key go after them, with
 // the new value in its statement, inside `text_room` bytes. The new length goes into `length_out`.
@@ -310,6 +316,9 @@ struct Reddo2dDopesheetCfg
     double loop_from;
     double loop_to;
     const Reddo2dPoseValues *values_before;
+    unsigned int slot;
+    unsigned int attachment;
+    const float *numbers_read;
 };
 
 typedef struct
@@ -328,9 +337,10 @@ typedef struct
     int (*pasted)(const Reddo2dDopesheetCfg *args);
     int (*offset)(const Reddo2dDopesheetCfg *args);
     int (*adjusted)(const Reddo2dDopesheetCfg *args);
+    int (*deformed)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset, adjusted);
+                   pasted, offset, adjusted, deformed);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -346,6 +356,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .pasted = reddo2d_dopesheet_pasted,
     .offset = reddo2d_dopesheet_offset,
     .adjusted = reddo2d_dopesheet_adjusted,
+    .deformed = reddo2d_dopesheet_deformed,
 };
 
 #endif

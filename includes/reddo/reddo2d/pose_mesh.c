@@ -62,6 +62,56 @@ static const Reddo2dAttachment *pose_mesh_of(const Reddo2dPose *pose, unsigned i
     return vertexed ? attachment : NULL;
 }
 
+// the deform of the `slot` `slot` of the pose, with no key where the `slot` has no deform
+static PoseDeform pose_deform_made(const Reddo2dPose *pose, unsigned int slot)
+{
+    const Reddo2dSkeleton *const skeleton = pose->skeleton;
+    const Reddo2dPoseSlot *const held = &pose->slots[slot];
+    const int deformed = held->deform_key != REDDO2D_NONE;
+    return (PoseDeform){
+        .skeleton = skeleton,
+        .key = deformed ? &skeleton->keys[held->deform_key] : NULL,
+        .next = (deformed && (held->deform_share != 0.0f)) ? &skeleton->keys[held->deform_key + 1u] : NULL,
+        .share = held->deform_share,
+    };
+}
+
+int reddo2d_pose_deformed(const Reddo2dPoseCfg *args)
+{
+    const Reddo2dPose *const pose = args->pose_read;
+    const Reddo2dAttachment *const mesh = pose_mesh_of(pose, args->slot);
+    if ((mesh == NULL) || (mesh->numbers > args->room))
+    {
+        return 0;
+    }
+    const PoseDeform deform = pose_deform_made(pose, args->slot);
+    float *const numbers = args->positions_out;
+    if (mesh->weighted == 0u)
+    {
+        for (unsigned int at = 0u; at < (2u * mesh->vertices); at += 1u)
+        {
+            numbers[at] += pose_deform_at(&deform, at);
+        }
+        return 1;
+    }
+    unsigned int read = 0u;
+    unsigned int weight = 0u;
+    for (unsigned int vertex = 0u; vertex < mesh->vertices; vertex += 1u)
+    {
+        // the count of the bones of a vertex is a whole number that the read keeps from 1 to 7
+        const unsigned int bones = (unsigned int)numbers[read];
+        read += 1u;
+        for (unsigned int each = 0u; each < bones; each += 1u)
+        {
+            numbers[read] += pose_deform_at(&deform, 2u * weight);
+            numbers[read + 1u] += pose_deform_at(&deform, (2u * weight) + 1u);
+            read += 3u;
+            weight += 1u;
+        }
+    }
+    return 1;
+}
+
 unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args)
 {
     const Reddo2dPose *const pose = args->pose_read;
@@ -71,14 +121,7 @@ unsigned int reddo2d_pose_vertices(const Reddo2dPoseCfg *args)
     {
         return 0u;
     }
-    const Reddo2dPoseSlot *const slot = &pose->slots[args->slot];
-    const int deformed = slot->deform_key != REDDO2D_NONE;
-    const PoseDeform deform = {
-        .skeleton = skeleton,
-        .key = deformed ? &skeleton->keys[slot->deform_key] : NULL,
-        .next = (deformed && (slot->deform_share != 0.0f)) ? &skeleton->keys[slot->deform_key + 1u] : NULL,
-        .share = slot->deform_share,
-    };
+    const PoseDeform deform = pose_deform_made(pose, args->slot);
     const float *const numbers = &skeleton->numbers[mesh->first_number];
     float *const out = args->positions_out;
     if (mesh->weighted == 0u)
