@@ -83,9 +83,21 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_COMPOSITE 29u
 // the most composite group of a caster, which a value in 16.16 holds
 #define REDDO2D_COMPOSITE_MOST 32767
-// the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
-#define REDDO2D_OBJECT_IMAGE_BLEND 30u
-#define REDDO2D_OBJECT_VALUES 31u
+// The material of the sprite, a code of REDDO2D_MATERIAL_*. Then the tint of the sprite: the bits 0x00rrggbb of a
+// color, outside the 16.16 of the other values. The tint is the last value
+#define REDDO2D_OBJECT_MATERIAL 30u
+#define REDDO2D_OBJECT_IMAGE_BLEND 31u
+#define REDDO2D_OBJECT_VALUES 32u
+
+// The materials of a sprite, as Unity has them for 2D. A lit sprite takes the light of the lights. An unlit sprite
+// shows its own color
+#define REDDO2D_MATERIAL_LIT 0u
+#define REDDO2D_MATERIAL_UNLIT 1u
+
+// The rendering layers that a light lights and that a sprite is on, from 0 to 31, as the rendering layers of Unity.
+// A light or a sprite that names none is on the first, the Default layer
+#define REDDO2D_RENDERING_LAYERS 32u
+#define REDDO2D_RENDERING_DEFAULT 1u
 
 // The sources of the shape of a caster, in the order of Unity's casting sources. None gives no shape. The shape editor
 // gives the points of the `caster_point` lines of the object, else the box of its mask. The sprite renderer gives the
@@ -287,8 +299,9 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // of lights and the place of its parent, REDDO2D_NONE where none. Then its values, each its own or its parent's, and a
 // bit for each value that its own line gives.
 //
-// Then come the bits of the layers that its caster shadows, its own or its parent's. Then come the first of the points
-// of its shape in the table of caster points and their count, its own or its parent's.
+// Then come the bits of the layers that its caster shadows, and the bits of its rendering layers, each its own or its
+// parent's. Then come the first of the points of its shape in the table of caster points and their count, its own or
+// its parent's.
 //
 // Then the places of its variables in the table of variables, those of its parents first. Last, its line
 typedef struct
@@ -302,6 +315,7 @@ typedef struct
     embed_i32 value[REDDO2D_OBJECT_VALUES];
     unsigned int given;
     unsigned int caster_layers;
+    unsigned int rendering;
     unsigned int caster_first;
     unsigned int caster_points;
     unsigned int variables;
@@ -331,14 +345,15 @@ typedef struct
     unsigned int at;
 } Reddo2dPlacement;
 
-// A light: its name, its kind, the bits of the layers that it lights, and the sprite of a sprite light. The cookie of a
-// spot or a freeform light names a sprite too, or it is empty. Then its values, and the points of a freeform light.
-// They are the `points` light points from `point_first`. Last, its line
+// A light: its name and its kind. Then the bits of the layers that it lights and of its rendering layers, and the
+// sprite of a sprite light. The cookie of a spot or a freeform light names a sprite too, or it is empty. Then its
+// values, and the points of a freeform light. They are the `points` light points from `point_first`. Last, its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
     unsigned int kind;
     unsigned int layers;
+    unsigned int rendering;
     char sprite[REDDO2D_CHAIN_BYTES];
     char cookie[REDDO2D_CHAIN_BYTES];
     embed_i32 value[REDDO2D_LIGHT_VALUES];

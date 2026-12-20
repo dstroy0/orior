@@ -56,6 +56,10 @@ unsigned int game_lights_resolved(Reddo2dGame *game, const char *text, unsigned 
 // The bits of the layers that the word names, the names apart by commas, into `layers`. The answer is REDDO2D_READ,
 // REDDO2D_UNKNOWN for a word of no layer or an empty name, or REDDO2D_TWICE (game_light.c)
 unsigned int game_layers_read(StatementWord word, unsigned int *layers);
+// The bits of the rendering layers that the word names into `rendering`. Each is a whole number below
+// REDDO2D_RENDERING_LAYERS, and a comma comes between two. The answer is REDDO2D_READ, REDDO2D_RANGE for a number past
+// the layers, or REDDO2D_TWICE. A word that is no number or is empty gives its refusal (game_light.c)
+unsigned int game_rendering_read(StatementWord word, unsigned int *rendering);
 // A point of a shape caster from the words of one line of the first walk. The point keeps `at`, the place of its line
 // in the text. The answer is REDDO2D_READ, or a refusal of game_format.md (game_caster.c)
 unsigned int game_caster_point_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);

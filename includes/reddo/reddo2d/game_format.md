@@ -51,7 +51,7 @@ and the world keeps its fraction to 1/65536.
 |---|---|
 | bytes of a file | 64 MiB |
 | bytes of a line | 1023 |
-| words of a statement | 32 |
+| words of a statement | 96 |
 | bytes of a name or a chain | 63 |
 | words in the brackets of a chain | 8 |
 | objects | 256 |
@@ -227,6 +227,8 @@ value of its parent, and of the default where it has no parent.
 | `alpha_cutoff` | the alpha of the sprite of the caster, from 0 to 1, at and above which the sprite is the renderer of the caster | 0.1 |
 | `trim_edge` | the pixels that the shape of the caster goes in before it casts, 0 or more | 0 |
 | `composite` | the composite group of the caster, a whole number from 0 to 32767, 0 for no group | 0 |
+| `rendering_layers` | the rendering layers of the sprite, each a whole number from 0 to 31, with a comma and no space between two (Lights) | 0 |
+| `material` | the material of the sprite: `lit` takes the light of the lights, and `unlit` shows its own colors (Lights) | `lit` |
 
 A pushbox goes across by its width, and down from the top to the bottom of the mask. Last in each step, after the
 motion, the solid tiles and the ragdolls, two instances whose pushboxes overlap move apart across. Each moves by half
@@ -435,6 +437,7 @@ its start.
 | `alpha` | the opacity of the light, from 0 to 1 | 1 |
 | `intensity` | the multiplier of the color, 0 or more | 1 |
 | `layers` | the layers that the light lights, `far`, `near`, `instances` and `front`, with a comma and no space between two | all four |
+| `rendering_layers` | the rendering layers that the light lights, each a whole number from 0 to 31, with a comma and no space between two | 0 |
 | `blend_style` | the blend style of the light, from 0 to 3 | 0 |
 | `order` | the order of the light in its blend style, a whole number: a lower order draws first | 0 |
 | `overlap` | `additive` adds the light to the light under it, and `alpha_blend` lays it over by its alpha | `additive` |
@@ -467,6 +470,14 @@ kind must not name one.
 
 Only a spot or a freeform light names a cookie. The box of a spot is its outer radius on each side. The box of a
 freeform light holds its points and its falloff band. Up in the cookie is the direction of the light.
+
+The `rendering_layers` of a light and of a sprite are the rendering layers of Unity. Layer 0 is the Default layer. A
+light lights a sprite only where the two share a rendering layer. A tile is on the Default layer. The light of a light
+in empty space lights every rendering layer. A layer from 32 on, or a layer that comes twice, stops the game at its
+line.
+
+A sprite with the `unlit` material takes no light and reads no normal map, as the Sprite-Unlit material of Unity draws
+it.
 
 `light_point <light> <x> <y>` puts a point at the end of the shape of a freeform light, from the place of the light.
 A shape has 3 points at least, and it takes each point that the file gives it. A freeform light with no points is

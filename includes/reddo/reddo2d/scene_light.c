@@ -209,7 +209,8 @@ static void light_put(LightGather *gather, unsigned int index, const float place
                            .shadow_length = light_float(value[REDDO2D_LIGHT_SHADOW_LENGTH]) * scale,
                            .shadow_way_x = aimed ? (place[2] * arith_cos_f32(aim)) : 0.0f,
                            .shadow_way_y = aimed ? (-place[3] * arith_sin_f32(aim)) : 0.0f,
-                           .shadow_back = softness * light_float(value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS])};
+                           .shadow_back = softness * light_float(value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS]),
+                           .rendering = light->rendering};
     CompositorLamp *const lamp = &made;
     float box[4] = {place[0] - lamp->outer_radius, place[1] - lamp->outer_radius, place[0] + lamp->outer_radius,
                     place[1] + lamp->outer_radius};

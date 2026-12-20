@@ -67,7 +67,7 @@ name.
 |---|---|
 | bytes of a file | 64 MiB |
 | bytes of a line | 1023 |
-| words of a statement | 32 |
+| words of a statement | 96 |
 | bytes of a name or a chain | 63 |
 | words in the brackets of a chain | 8 |
 | bones | 256 |
@@ -495,7 +495,7 @@ wheel scrolls the rows.
 A press with Ctrl adds a key to the selection, or takes it out of the selection. Ctrl+A selects each key of the row of
 the last press on a key. Where the selection holds each of them, Ctrl+A selects each key on show. A drag in empty room
 draws a box, and the box selects each key whose frame and row it holds. With Ctrl the box adds its keys to the
-selection. With Ctrl held before the press, a drag that starts on a key draws a box too.
+selection. With Ctrl down before the press, a drag that starts on a key draws a box too.
 
 A quick release leaves no box. A pause before the release keeps the box round the keys that it holds. Ctrl keeps the
 boxes before it, and a box without Ctrl takes their place. A drag of an edge of a kept box scales the selected keys in
@@ -672,7 +672,7 @@ no names, and its keys take the whole width.
 
 With Sync on, the foot shows the Graph in its top half and the Dopesheet in the half under it. The Dopesheet shows the
 rows of the curves on show in the Graph alone, and it shows no lock and no filter button. A zoom or a pan of either
-view moves the frames of each, and so a frame stands at one place across the two. Rows then hides the names of each
+view moves the frames of each, and thus a frame stands at one place across the two. Rows then hides the names of each
 half. A press or a turn of the wheel in a half puts its view on show for the keys. Sync off gives back the tabs.
 
 The gear at the foot of the strip of r2d opens and closes the floating Preferences, and the gear is lit while they are

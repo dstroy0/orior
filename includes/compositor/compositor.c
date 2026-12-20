@@ -59,8 +59,8 @@ EMBED_INLINE embed_u64 compositor_surface_bytes(const CompositorCtx *args)
 }
 
 // The bytes of the work of a lit tile, which the surfaces share. It holds a tile of pixels and a tile of normals of
-// four floats. It holds the light of each style, three floats a pixel, and the three planes of the shadows, three
-// floats a pixel. A compositor that is not lit has no such work
+// four floats. It holds the light of each style for each set of rendering layers, three floats a pixel. It holds the
+// three planes of the shadows, three floats a pixel. A compositor that is not lit has no such work
 EMBED_INLINE embed_u64 compositor_lamp_work_bytes(const CompositorCtx *args)
 {
     if (args->limits->lit == 0u)
@@ -69,7 +69,8 @@ EMBED_INLINE embed_u64 compositor_lamp_work_bytes(const CompositorCtx *args)
     }
     return COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * sizeof(embed_u32)) +
            COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 4ULL * sizeof(float)) +
-           COMPOSITOR_ALIGNED(COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float)) +
+           COMPOSITOR_ALIGNED((embed_u64)args->limits->lit * COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL *
+                              sizeof(float)) +
            COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
 }
 
@@ -77,7 +78,8 @@ embed_u64 compositor_bytes(const CompositorLimitsCfg *args)
 {
     const embed_u64 atlas = compositor_atlas_bytes(args);
     if ((args->width_max == 0u) || (args->height_max == 0u) || (args->commands_max == 0u) || (args->ring_max == 0u) ||
-        (args->tiles_max == 0u) || (args->tiles_max >= COMPOSITOR_NONE) || (atlas == 0ULL))
+        (args->tiles_max == 0u) || (args->tiles_max >= COMPOSITOR_NONE) || (args->lit > COMPOSITOR_LIGHT_SETS) ||
+        (atlas == 0ULL))
     {
         return 0ULL;
     }
@@ -147,7 +149,8 @@ int compositor_init(const CompositorInitCfg *args)
         compositor->lamp_normals = (float *)(void *)place;
         place += COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 4ULL * sizeof(float));
         compositor->lamp_field = (float *)(void *)place;
-        place += COMPOSITOR_ALIGNED(COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
+        place += COMPOSITOR_ALIGNED((embed_u64)limits->lit * COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL *
+                                    sizeof(float));
         compositor->lamp_planes = (float *)(void *)place;
     }
     return 1;
@@ -600,7 +603,9 @@ int compositor_region(const CompositorRegionCfg *args)
                                        .mask = args->masked ? (args->mask + 1u) : 0u,
                                        .shadow = (embed_u8)args->shadow,
                                        .cutoff = (embed_u8)args->cutoff,
-                                       .caster_layers = (embed_u8)args->caster_layers};
+                                       .caster_layers = (embed_u8)args->caster_layers,
+                                       .rendering = args->rendering,
+                                       .unlit = (embed_u8)(args->unlit != 0)};
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 
@@ -635,7 +640,9 @@ int compositor_capsule(const CompositorCapsuleCfg *args)
                                        .flip = turned ? (embed_u8)COMPOSITOR_FLIP_ACROSS : 0u,
                                        .shadow = (embed_u8)args->shadow,
                                        .cutoff = (embed_u8)args->cutoff,
-                                       .caster_layers = (embed_u8)args->caster_layers};
+                                       .caster_layers = (embed_u8)args->caster_layers,
+                                       .rendering = args->rendering,
+                                       .unlit = (embed_u8)(args->unlit != 0)};
     return compositor_record(args->compositor, args->surface, args->layer, &command);
 }
 

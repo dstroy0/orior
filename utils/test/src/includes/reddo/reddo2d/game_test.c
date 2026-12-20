@@ -313,7 +313,7 @@ static const char s_lit[] =
     "light sun global color ffe0c0 intensity 0.5\n"
     "light torch spot outer_radius 80 inner_radius 20 inner_angle 40 outer_angle 60 direction 270 "
     "layers instances,front shadow_softness 0.5 cookie hero.cone shadow_color 203040 shadow_length 24 shadow_angle 45 "
-    "shadow_side_softness 0.5 shadow_back_softness 0.25 shadow_alpha 0.5\n"
+    "shadow_side_softness 0.5 shadow_back_softness 0.25 shadow_alpha 0.5 rendering_layers 1,3\n"
     "light glow freeform falloff 10 overlap alpha_blend normals accurate cookie hero.cone volume_color 00ff00\n"
     "light_point glow -10 -10\n"
     "light_point glow 10 -10\n"
@@ -321,7 +321,7 @@ static const char s_lit[] =
     "light halo sprite sprite hero.halo order 2 blend_style 1\n"
     "blend_style 1 subtractive mask g inverted\n"
     "object lamp light torch light_y -8 shadow_caster collider_2d casting_option cast_and_self_shadow "
-    "alpha_cutoff 0.5 caster_layers instances,front trim_edge 1.5 composite 3\n"
+    "alpha_cutoff 0.5 caster_layers instances,front trim_edge 1.5 composite 3 rendering_layers 2 material unlit\n"
     "object lamp.child\n"
     "object wall shadow_caster sprite_renderer\n"
     "object skin shadow_caster sprite_skin\n"
@@ -460,6 +460,14 @@ static void lights_checked(void)
     cli_check((small->caster_first == stone->caster_first) && (small->caster_points == 3u) &&
                   (small->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_SELF)),
               "an object with no points takes the shape of its parent");
+    cli_check((torch->rendering == ((1u << 1u) | (1u << 3u))) && (sun->rendering == REDDO2D_RENDERING_DEFAULT),
+              "a light keeps its rendering layers, and a light that names none is on the Default layer");
+    cli_check((lamp->rendering == (1u << 2u)) &&
+                  (lamp->value[REDDO2D_OBJECT_MATERIAL] == REDDO2D_FIXED(REDDO2D_MATERIAL_UNLIT)) &&
+                  (child->rendering == (1u << 2u)) && (wall->rendering == REDDO2D_RENDERING_DEFAULT) &&
+                  (wall->value[REDDO2D_OBJECT_MATERIAL] == REDDO2D_FIXED(REDDO2D_MATERIAL_LIT)),
+              "an object keeps its rendering layers and its material, its child takes its layers, and an object that "
+              "names none is lit on the Default layer");
 }
 
 // A freeform light of 20 points, and a second light whose points come between them
@@ -625,6 +633,15 @@ static void light_refusals_checked(void)
     cli_check(refused("game g\ncaster_point b 0 0\n", REDDO2D_NAME_UNKNOWN, 2u), "a point of no object is a refusal");
     cli_check(refused("game g\nobject a shadow_caster shape_editor\ncaster_point a 0\n", REDDO2D_WORD_COUNT, 3u),
               "a caster point with no y is a refusal");
+    cli_check(refused("game g\nlight a spot rendering_layers 32\n", REDDO2D_RANGE, 2u),
+              "a rendering layer past the 32 layers is a refusal");
+    cli_check(refused("game g\nobject a rendering_layers 0,0\n", REDDO2D_TWICE, 2u),
+              "a rendering layer named twice is a refusal");
+    cli_check(refused("game g\nobject a rendering_layers 1,\n", REDDO2D_UNKNOWN, 2u),
+              "an empty rendering layer is a refusal");
+    cli_check(refused("game g\nobject a rendering_layers 1.5\n", REDDO2D_RANGE, 2u),
+              "a rendering layer that is not whole is a refusal");
+    cli_check(refused("game g\nobject a material shiny\n", REDDO2D_UNKNOWN, 2u), "an unknown material is a refusal");
 }
 
 int program_main(int word_count, char **words)

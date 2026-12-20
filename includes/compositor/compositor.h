@@ -149,6 +149,9 @@ typedef struct
 
 // The blend styles of a surface, and the channel of the mask image that a style reads: none, red, green, blue, alpha
 #define COMPOSITOR_STYLES 4u
+
+// the most sets of rendering layers whose light a lit tile keeps at once
+#define COMPOSITOR_LIGHT_SETS 8u
 #define COMPOSITOR_MASK_NONE 0u
 #define COMPOSITOR_MASK_RED 1u
 #define COMPOSITOR_MASK_GREEN 2u
@@ -199,7 +202,10 @@ typedef struct
 // The last fields are the Shadow2D material of Unity. A shadow ends `shadow_length` pixels past the edge that casts
 // it, and 0 gives a shadow to the end of the light. `shadow_back` is the share of that length where the shadow falls
 // to 0 at its end, from 0 to 1. A shadow way that is not zero sends every shadow that way, as from a sun. A zero way
-// sends each shadow away from the lamp
+// sends each shadow away from the lamp.
+//
+// `rendering` holds the bits of the rendering layers of the lamp, 0 for each layer. The lamp lights a region or a
+// capsule only where the two share a bit, or where either is 0. The light of the lamp in empty space has no such test
 typedef struct
 {
     embed_u32 kind;
@@ -243,8 +249,9 @@ typedef struct
     float shadow_way_x;
     float shadow_way_y;
     float shadow_back;
+    embed_u32 rendering;
 } CompositorLamp;
-_Static_assert(sizeof(CompositorLamp) == 164u, "a lamp is 164 bytes of 4-byte fields, with no padding");
+_Static_assert(sizeof(CompositorLamp) == 168u, "a lamp is 168 bytes of 4-byte fields, with no padding");
 
 // A point of a freeform lamp, in the pixels of the surface
 typedef struct
@@ -413,8 +420,10 @@ typedef struct
 // surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
 // Then come the glyphs that the atlas holds, and the glyphs that the runs of a layer hold together.
 //
-// Last comes `lit`, 1 where lamps light the layers of the compositor, and then it takes the work of a lit tile. The
-// lamps, the freeform points and the caster edges go in a room that the caller gives (compositor_lamp.roomed)
+// Last comes `lit`, the count of sets of rendering layers whose light a lit tile keeps at once, from 1 to
+// COMPOSITOR_LIGHT_SETS. It is 0 where no lamp lights the layers, and then the compositor takes no work of a lit tile.
+// More sets than `lit` on one layer give the same pixels, as the tile makes the light of a set again. The lamps, the
+// freeform points and the caster edges go in a room that the caller gives (compositor_lamp.roomed)
 struct CompositorLimitsCfg
 {
     embed_u32 width_max;
@@ -562,7 +571,9 @@ int compositor_put(const CompositorPutCfg *args);
 // says, and blends by `mode`. Where `lit` is 1, the image `normals` is its normal map, and the lights of the surface
 // light it through that map. Where `masked` is 1, the image `mask` is its mask for the blend styles of the lamps.
 //
-// `shadow`, `cutoff` and `caster_layers` are its part in the shadows, as the command holds them.
+// `shadow`, `cutoff` and `caster_layers` are its part in the shadows, as the command holds them. `rendering` holds the
+// bits of its rendering layers, 0 for each layer. Where `unlit` is 1, the lamps do not light it, as the Unlit material
+// of Unity draws a sprite.
 //
 // The result is 1, or 0 as for a fill. It is 0 where the handle names no image. It is 0 where the rectangle passes the
 // image or a side of 65535. It is 0 for a mode or a flip past its table. It is 0 where a region is lit and `normals`
@@ -571,7 +582,7 @@ int compositor_put(const CompositorPutCfg *args);
 int compositor_region(const CompositorRegionCfg *args);
 // The line from x0, y0 to x1, y1 with round ends `radius` from it, all in 16.16, recorded in `color`. A pixel takes the
 // share of the color that the distance from its middle to the edge gives, from 0 to 1. A line of no length is a disc.
-// `shadow`, `cutoff` and `caster_layers` are as for a region.
+// `shadow`, `cutoff`, `caster_layers`, `rendering` and `unlit` are as for a region.
 //
 // The result is 1, or 0 as for a fill. It is 0 where the radius is below 0, or the box passes 32767 pixels. It is 0
 // for a shadow part that a region refuses
@@ -757,6 +768,8 @@ struct CompositorRegionCfg
     embed_u32 shadow;
     embed_u32 cutoff;
     embed_u32 caster_layers;
+    embed_u32 rendering;
+    int unlit;
 };
 
 struct CompositorCapsuleCfg
@@ -773,6 +786,8 @@ struct CompositorCapsuleCfg
     embed_u32 shadow;
     embed_u32 cutoff;
     embed_u32 caster_layers;
+    embed_u32 rendering;
+    int unlit;
 };
 
 struct CompositorCapsuleRowCfg

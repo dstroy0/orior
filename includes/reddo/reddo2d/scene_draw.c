@@ -83,19 +83,22 @@ static embed_i32 draw_scaled(const SceneDraw *draw, embed_i32 place, embed_i32 p
 }
 
 // The role of a region or a capsule in the shadows, a code of COMPOSITOR_SHADOW_*. Then the alpha cutoff of its
-// stencil as a byte, and the bits of the layers that it shadows as the renderer of a caster
+// stencil as a byte, and the bits of the layers that it shadows as the renderer of a caster. Last come the bits of its
+// rendering layers, and 1 where it is unlit
 typedef struct
 {
     embed_u32 shadow;
     embed_u32 cutoff;
     embed_u32 caster_layers;
+    embed_u32 rendering;
+    int unlit;
 } DrawRole;
 
 // The role in the shadows of a region or a capsule of an instance of `object`. The renderer of a caster whose casting
 // option has self shadows takes COMPOSITOR_SHADOW_SELF. The renderer of another caster takes
 // COMPOSITOR_SHADOW_UNSHADOWED, and any other renderer takes the shadow. The renderer of a caster takes the alpha
 // cutoff and the caster layers of its object. A pixel at or above the cutoff marks the stencil, as Unity's test keeps
-// it, and so the cutoff in a byte rounds up
+// it, and so the cutoff in a byte rounds up. The region takes the rendering layers and the material of its object
 static DrawRole draw_role(const Reddo2dObject *object)
 {
     const embed_i32 *const value = object->value;
@@ -104,18 +107,20 @@ static DrawRole draw_role(const Reddo2dObject *object)
     const embed_u32 casting = (embed_u32)(value[REDDO2D_OBJECT_CASTING_OPTION] >> REDDO2D_FIXED_SHIFT);
     const int self = (casting == REDDO2D_CASTING_SELF) || (casting == REDDO2D_CASTING_CAST_AND_SELF);
     const embed_u32 renderer = self ? COMPOSITOR_SHADOW_SELF : COMPOSITOR_SHADOW_UNSHADOWED;
+    const embed_u32 material = (embed_u32)(value[REDDO2D_OBJECT_MATERIAL] >> REDDO2D_FIXED_SHIFT);
     return (DrawRole){(caster == REDDO2D_CASTER_NONE) ? COMPOSITOR_SHADOW_TAKES : renderer, scene_cutoff(object),
-                      object->caster_layers};
+                      object->caster_layers, object->rendering, material == REDDO2D_MATERIAL_UNLIT};
 }
 
 // The rectangle of the image of `frame` from its source, at the place x, y of the view in 16.16 moved by `left`, `top`
 // pixels of the window. On a layer that a lamp lights, the region reads the normal map and the mask of its image. It
-// reads each where the compositor holds its pixels. The region has the role `role` in the shadows
+// reads each where the compositor holds its pixels. An unlit region reads neither. The region has the role `role` in
+// the shadows
 static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32 y, embed_i32 left, embed_i32 top,
                         const Reddo2dSceneFrame *frame, embed_u32 light, embed_u32 flip, DrawRole role)
 {
     const unsigned int bases = draw->scene->bases;
-    const int lit = (((draw->lit >> layer) & 1u) != 0u) && (frame->image < bases);
+    const int lit = (((draw->lit >> layer) & 1u) != 0u) && (frame->image < bases) && !role.unlit;
     const embed_u32 normals = lit ? (frame->image + bases) : 0u;
     const embed_u32 mask = lit ? (frame->image + (2u * bases)) : 0u;
     const int recorded = EMBED_CALL(
@@ -125,7 +130,7 @@ static void draw_region(SceneDraw *draw, embed_u32 layer, embed_i32 x, embed_i32
         .height = frame->height, .light = light, .dark = 0u, .mode = COMPOSITOR_NORMAL, .flip = flip,
         .lit = lit && (draw->compositor->image[normals].pixels != NULL), .normals = normals,
         .masked = lit && (draw->compositor->image[mask].pixels != NULL), .mask = mask, .shadow = role.shadow,
-        .cutoff = role.cutoff, .caster_layers = role.caster_layers);
+        .cutoff = role.cutoff, .caster_layers = role.caster_layers, .rendering = role.rendering, .unlit = role.unlit);
     draw->refused += recorded ? 0u : 1u;
 }
 
@@ -152,7 +157,7 @@ static void draw_tile(SceneDraw *draw, const Reddo2dMap *map, unsigned int file,
     const embed_u32 bits = map->gid_bits[(gid < map->gid_end) ? gid : 0u];
     const DrawRole role = {((bits & draw->scene->shadow_bit[file]) != 0u) ? COMPOSITOR_SHADOW_UNSHADOWED
                                                                           : COMPOSITOR_SHADOW_TAKES,
-                           SCENE_CASTER_CUTOFF, REDDO2D_LAYERS_ALL};
+                           SCENE_CASTER_CUTOFF, REDDO2D_LAYERS_ALL, REDDO2D_RENDERING_DEFAULT, 0};
     const unsigned int at = EMBED_CALL(reddo2d_map.tileset, Reddo2dMapCfg, .map_read = map, .gid = gid);
     const Reddo2dMapTileset *const tileset = &map->tilesets[at];
     const unsigned int local = gid - tileset->first_gid;
@@ -220,7 +225,7 @@ static void draw_picture(SceneDraw *draw, const Reddo2dMap *map, unsigned int fi
     embed_i32 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
     draw_region(draw, draw->scene->layer_place[file][at], origin_x, origin_y, 0, 0, &frame, draw_light(layer->opacity),
-                0u, (DrawRole){COMPOSITOR_SHADOW_TAKES, 0u, 0u});
+                0u, (DrawRole){COMPOSITOR_SHADOW_TAKES, 0u, 0u, REDDO2D_RENDERING_DEFAULT, 0});
 }
 
 // the order of two keys of the draw of the instances
@@ -284,13 +289,13 @@ static void draw_capsule(void *context, const SceneCapsule *capsule)
     SceneDraw *const draw = live->draw;
     const embed_u32 light = draw_product(capsule->light, live->light);
     // a radius of a limb times the scale of the window stays inside 32767 pixels
-    const int recorded =
-        EMBED_CALL(compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
-                   .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, capsule->x0, 0),
-                   .y0 = draw_scaled(draw, capsule->y0, 0), .x1 = draw_scaled(draw, capsule->x1, 0),
-                   .y1 = draw_scaled(draw, capsule->y1, 0), .radius = capsule->radius * draw->scale,
-                   .color = draw_product(capsule->color, light), .shadow = live->role.shadow,
-                   .cutoff = live->role.cutoff, .caster_layers = live->role.caster_layers);
+    const int recorded = EMBED_CALL(
+        compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
+        .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, capsule->x0, 0),
+        .y0 = draw_scaled(draw, capsule->y0, 0), .x1 = draw_scaled(draw, capsule->x1, 0),
+        .y1 = draw_scaled(draw, capsule->y1, 0), .radius = capsule->radius * draw->scale,
+        .color = draw_product(capsule->color, light), .shadow = live->role.shadow, .cutoff = live->role.cutoff,
+        .caster_layers = live->role.caster_layers, .rendering = live->role.rendering, .unlit = live->role.unlit);
     draw->refused += recorded ? 0u : 1u;
 }
 

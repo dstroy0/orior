@@ -287,7 +287,7 @@ static const char s_lit_text[] = "game lit\n"
                                  "light sun global intensity 0.5\n"
                                  "light torch spot outer_radius 10 direction 0 cookie a.coin shadow_color 102030 "
                                  "shadow_length 6 shadow_angle 90 shadow_side_softness 0.5 shadow_back_softness 1 "
-                                 "shadow_alpha 0.5\n"
+                                 "shadow_alpha 0.5 rendering_layers 0,2\n"
                                  "light halo sprite sprite a.coin order -1\n"
                                  "object hero sprite_index a.hero light torch light_x 2 light_y -1 shadow_caster "
                                  "collider_2d\n"
@@ -535,6 +535,16 @@ static void options_checked(unsigned int hero)
     object->caster_layers = 0xFu;
     value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D);
     value[REDDO2D_OBJECT_ALPHA_CUTOFF] = REDDO2D_FIXED(1) / 10;
+    cli_check((hero_shown()->rendering == REDDO2D_RENDERING_DEFAULT) && (hero_shown()->unlit == 0u) &&
+                  (hero_shown()->normals != 0u),
+              "a lit sprite on the Default layer reads its normal map");
+    object->rendering = 1u << 2u;
+    value[REDDO2D_OBJECT_MATERIAL] = REDDO2D_FIXED(REDDO2D_MATERIAL_UNLIT);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((hero_shown()->rendering == (1u << 2u)) && (hero_shown()->unlit == 1u) && (hero_shown()->normals == 0u),
+              "a sprite takes the rendering layers of its object, and an unlit sprite reads no normal map");
+    object->rendering = REDDO2D_RENDERING_DEFAULT;
+    value[REDDO2D_OBJECT_MATERIAL] = REDDO2D_FIXED(REDDO2D_MATERIAL_LIT);
 }
 
 static void lights_checked(void)
@@ -589,6 +599,8 @@ static void lights_checked(void)
                   near(lamp[1].shadow_way_x, 0.0f) && near(lamp[1].shadow_way_y, 0.0f),
               "the shadow alpha scales the strength and the side softness the softness, the angle aims the shadow up, "
               "and the back band is the back softness times the softness");
+    cli_check((lamp[2].rendering == 5u) && (lamp[1].rendering == REDDO2D_RENDERING_DEFAULT),
+              "a lamp takes the rendering layers of its light");
     cli_check(
         (surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f) && edge_is(3u, 15.0f, 8.0f, 11.0f, 8.0f) &&
             edge_is(4u, 0.0f, 16.0f, 0.0f, 24.0f),

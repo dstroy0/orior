@@ -33,13 +33,14 @@ static const StatementWords s_channel_words = {s_channels, (unsigned int)(sizeof
 // factors to its blend modes
 static const embed_i32 s_mode_factors[3][2] = {{REDDO2D_FIXED(1), 0}, {0, REDDO2D_FIXED(1)}, {0, -REDDO2D_FIXED(1)}};
 
-// The keys of a light. The layers, the sprite and the cookie are texts, and each other key is a value of
-// REDDO2D_LIGHT_*
+// The keys of a light. The layers, the sprite, the cookie and the rendering layers are texts, and each other key is a
+// value of REDDO2D_LIGHT_*
 static const StatementKey s_light_keys[] = {
     {"color", REDDO2D_LIGHT_COLOR, STATEMENT_DARK, 0u},
     {"alpha", REDDO2D_LIGHT_ALPHA, STATEMENT_NUMBER, 0u},
     {"intensity", REDDO2D_LIGHT_INTENSITY, STATEMENT_NUMBER, 0u},
     {"layers", 0u, STATEMENT_TEXT, 0u},
+    {"rendering_layers", 3u, STATEMENT_TEXT, 0u},
     {"blend_style", REDDO2D_LIGHT_BLEND_STYLE, STATEMENT_NUMBER, 0u},
     {"order", REDDO2D_LIGHT_ORDER, STATEMENT_NUMBER, 0u},
     {"overlap", REDDO2D_LIGHT_OVERLAP, STATEMENT_WORD, 0u},
@@ -104,6 +105,29 @@ unsigned int game_layers_read(StatementWord word, unsigned int *layers)
         const unsigned int bit = 1u << layer;
         answer = ((answer == REDDO2D_READ) && ((*layers & bit) != 0u)) ? REDDO2D_TWICE : answer;
         *layers |= bit;
+        at = end + 1u;
+    }
+    // a comma at the end names an empty layer
+    return ((answer == REDDO2D_READ) && (word.text[word.length - 1u] == ',')) ? REDDO2D_UNKNOWN : answer;
+}
+
+unsigned int game_rendering_read(StatementWord word, unsigned int *rendering)
+{
+    *rendering = 0u;
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < word.length);)
+    {
+        const char *const comma =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = word.text + at, .cap = word.length - at, .byte = ',');
+        // the comma, where found, lies inside the word
+        const unsigned int end = (comma != NULL) ? (unsigned int)(comma - word.text) : word.length;
+        unsigned int layer = 0u;
+        answer =
+            game_whole((StatementWord){word.text + at, end - at}, 0.0, (double)(REDDO2D_RENDERING_LAYERS - 1u), &layer);
+        // a layer that the read refuses takes no bit
+        const unsigned int bit = (answer == REDDO2D_READ) ? (1u << layer) : 0u;
+        answer = ((answer == REDDO2D_READ) && ((*rendering & bit) != 0u)) ? REDDO2D_TWICE : answer;
+        *rendering |= bit;
         at = end + 1u;
     }
     // a comma at the end names an empty layer
@@ -181,7 +205,7 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
     double number[REDDO2D_LIGHT_VALUES];
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_light_defaults, .bytes = sizeof(number));
     unsigned int given = 0u;
-    unsigned int text[6] = {0u, 0u, 0u, 0u, 0u, 0u};
+    unsigned int text[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_light_keys), number, &given);
     record.text = text;
     answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, s_light_tables, words + 3u, count - 3u, &record)
@@ -195,6 +219,10 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
                  : answer;
     answer = ((answer == REDDO2D_READ) && (text[5] != 0u))
                  ? statement_name_set(light->cookie, (StatementWord){read->text + text[4], text[5]})
+                 : answer;
+    light->rendering = REDDO2D_RENDERING_DEFAULT;
+    answer = ((answer == REDDO2D_READ) && (text[7] != 0u))
+                 ? game_rendering_read((StatementWord){read->text + text[6], text[7]}, &light->rendering)
                  : answer;
     answer = (answer == REDDO2D_READ) ? light_values(light, number, given) : answer;
     light->line = read->line;

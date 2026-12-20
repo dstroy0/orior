@@ -8,11 +8,12 @@
 #define REDDO2D_H
 #include "embed_types.h"
 
-// The bytes of a file that a read takes, and of one statement. Then the words of a statement, and the bytes of a dot
-// chain with its end. Then the links of a chain, and the words between the brackets of a chain
+// The bytes of a file that a read takes, and of one statement. Then the words of a statement, which hold a light or an
+// object with each of its keys. Then the bytes of a dot chain with its end. Then the links of a chain, and the words
+// between the brackets of a chain
 #define REDDO2D_FILE_BYTES (1ULL << 26u)
 #define REDDO2D_STATEMENT 1024u
-#define REDDO2D_WORDS 32u
+#define REDDO2D_WORDS 96u
 #define REDDO2D_CHAIN_BYTES 64u
 #define REDDO2D_CHAIN_LINKS 32u
 #define REDDO2D_ARGUMENTS 8u

@@ -616,6 +616,50 @@ static void volumes_checked(void)
               "a layer with no lamp draws a region as it is");
 }
 
+// The content layer recorded as the image 0, 2 by 2, at 8, 20, 32, 44 and 50 across and 8 down. The first and the third
+// have the rendering layer 1, and the second has the rendering layer 2. The fourth is unlit, and the fifth has each
+// rendering layer
+static int renderings_recorded(void)
+{
+    static const embed_i32 across[5] = {8, 20, 32, 44, 50};
+    static const embed_u32 rendering[5] = {1u, 2u, 1u, 1u, 0u};
+    EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = COMPOSITOR_CONTENT);
+    int recorded = 1;
+    for (embed_u32 at = 0u; at < 5u; at += 1u)
+    {
+        recorded = recorded &&
+                   EMBED_CALL(compositor_compositor_record.region, CompositorRegionCfg, .compositor = &s_compositor,
+                              .surface = 0u, .layer = COMPOSITOR_CONTENT, .x = COMPOSITOR_FIXED(across[at]),
+                              .y = COMPOSITOR_FIXED(8), .image = 0u, .width = 2u, .height = 2u,
+                              .light = COMPOSITOR_LIGHT_NONE, .rendering = rendering[at], .unlit = at == 3u);
+    }
+    (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT);
+    return recorded;
+}
+
+// A lamp lights a region only where they share a rendering layer, as the light of Unity 6 tests its rendering layer
+// mask. The compositor of the check keeps the light of one set. Thus the third region makes the light of its set again.
+// An unlit region keeps its own color under each lamp
+static void renderings_checked(void)
+{
+    CompositorLamp pair[2] = {global_lamp(0u, 0.5f), global_lamp(0u, 0.25f)};
+    pair[0].rendering = 1u;
+    pair[1].rendering = 2u;
+    cli_check(renderings_recorded() && lamps_set(pair, 2u, NULL, 0u) && (composed() == 1u) &&
+                  (at_raster(9u, 9u) == 0xff202020u) && (at_raster(21u, 9u) == 0xff101010u) &&
+                  (at_raster(33u, 9u) == 0xff202020u),
+              "each region takes the light of the lamps of its rendering layers alone, in the order of the layer");
+    cli_check((at_raster(45u, 9u) == 0xff404040u) && (at_raster(51u, 9u) == 0xff303030u),
+              "an unlit region keeps its color, and a region of each rendering layer takes the light of both lamps");
+    const CompositorLimitsCfg limits = {TEST_WIDTH, TEST_HEIGHT, 64u, 4u,  16u,
+                                        64u,        2u,          64u, 64u, COMPOSITOR_LIGHT_SETS + 1u};
+    cli_check(compositor_compositor.bytes(&limits) == 0ULL,
+              "a compositor that keeps the light of more sets than COMPOSITOR_LIGHT_SETS has no size");
+    cli_check(lamps_set(NULL, 0u, NULL, 0u) && region_recorded(0u, 0u), "the lamps of the check go");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -629,6 +673,7 @@ int program_main(int word_count, char **words)
     shapes_checked();
     casters_checked();
     shadow_material_checked();
+    renderings_checked();
     outlines_checked();
     penumbras_checked();
     roles_checked();

@@ -20,20 +20,24 @@ static const char *const s_kept[] = {"self", "other", "instance", "view", "room"
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 
 // The tables of words of the keys of an object. First come the sources of the shape of a caster, in the order of
-// REDDO2D_CASTER_*. Then come the casting options, in the order of REDDO2D_CASTING_*
+// REDDO2D_CASTER_*. Then come the casting options, in the order of REDDO2D_CASTING_*, and the materials, in the order
+// of REDDO2D_MATERIAL_*
 static const char *const s_casters[] = {"none", "shape_editor", "sprite_renderer", "collider_2d", "sprite_skin"};
 static const char *const s_castings[] = {"self_shadow", "cast_shadow", "cast_and_self_shadow", "none"};
-static const StatementWords s_object_tables[2] = {
+static const char *const s_materials[] = {"lit", "unlit"};
+static const StatementWords s_object_tables[3] = {
     {s_casters, (unsigned int)(sizeof(s_casters) / sizeof(s_casters[0]))},
-    {s_castings, (unsigned int)(sizeof(s_castings) / sizeof(s_castings[0]))}};
+    {s_castings, (unsigned int)(sizeof(s_castings) / sizeof(s_castings[0]))},
+    {s_materials, (unsigned int)(sizeof(s_materials) / sizeof(s_materials[0]))}};
 
-// The keys of an object. The sprite, the mask, the light and the caster layers are texts. Each other key is a value
-// of REDDO2D_OBJECT_*
+// The keys of an object. The sprite, the mask, the light, the caster layers and the rendering layers are texts. Each
+// other key is a value of REDDO2D_OBJECT_*
 static const StatementKey s_object_keys[] = {
     {"sprite_index", 0u, STATEMENT_TEXT, 0u},
     {"mask_index", 1u, STATEMENT_TEXT, 0u},
     {"light", 2u, STATEMENT_TEXT, 0u},
     {"caster_layers", 3u, STATEMENT_TEXT, 0u},
+    {"rendering_layers", 4u, STATEMENT_TEXT, 0u},
     {"light_x", REDDO2D_OBJECT_LIGHT_X, STATEMENT_NUMBER, 0u},
     {"light_y", REDDO2D_OBJECT_LIGHT_Y, STATEMENT_NUMBER, 0u},
     {"shadow_caster", REDDO2D_OBJECT_SHADOW_CASTER, STATEMENT_WORD, 0u},
@@ -64,6 +68,7 @@ static const StatementKey s_object_keys[] = {
     {"dynamic_friction", REDDO2D_OBJECT_DYNAMIC_FRICTION, STATEMENT_NUMBER, 0u},
     {"restitution", REDDO2D_OBJECT_RESTITUTION, STATEMENT_NUMBER, 0u},
     {"slack", REDDO2D_OBJECT_SLACK, STATEMENT_NUMBER, 0u},
+    {"material", REDDO2D_OBJECT_MATERIAL, STATEMENT_WORD, 2u},
     {"image_blend", REDDO2D_OBJECT_IMAGE_BLEND, STATEMENT_DARK, 0u},
 };
 
@@ -77,7 +82,7 @@ static const StatementKey s_object_keys[] = {
 // frames. Its light is at its place, and it has no shadow caster.
 //
 // A caster casts its shadow and cuts at an alpha of 0.1, as a Shadow Caster 2D of Unity does. It has no trim edge and
-// no composite group. The tint is white
+// no composite group. The sprite is lit, and the tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -108,6 +113,7 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1) / 10,
                                                                    0,
                                                                    0,
+                                                                   REDDO2D_FIXED(REDDO2D_MATERIAL_LIT),
                                                                    0x00ffffff};
 
 unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
@@ -243,10 +249,10 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0,  1.0, 0.0, 1.0, 1.0,  1.0, 1.0, 0.0, 0.0,       0.0, 270.0,
-                                            0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8,       0.5, 0.1,
-                                            0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 16777215.0};
-    unsigned int text[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0,  1.0, 0.0, 1.0, 1.0,  1.0, 1.0, 0.0, 0.0, 0.0,       270.0,
+                                            0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8, 0.5,       0.1,
+                                            0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 0.0, 16777215.0};
+    unsigned int text[10] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
     record.text = text;
     answer = statement_keys_read(read->text, s_object_tables, words + 2u, count - 2u, &record);
@@ -260,6 +266,9 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     }
     answer = ((answer == REDDO2D_READ) && (text[7] != 0u))
                  ? game_layers_read((StatementWord){read->text + text[6], text[7]}, &object->caster_layers)
+                 : answer;
+    answer = ((answer == REDDO2D_READ) && (text[9] != 0u))
+                 ? game_rendering_read((StatementWord){read->text + text[8], text[9]}, &object->rendering)
                  : answer;
     answer = (answer == REDDO2D_READ) ? game_object_values(object, number) : answer;
     object->lamp = REDDO2D_NONE;
@@ -434,6 +443,9 @@ static unsigned int game_object_parented(Reddo2dGame *game, unsigned int at)
         object->value[value] = ((object->given & (1u << value)) != 0u) ? object->value[value] : from[value];
     }
     game_caster_parented(object, parented ? &game->objects[object->parent] : NULL);
+    // an object that names no rendering layers takes those of its parent, or else the Default layer
+    const unsigned int inherited = parented ? game->objects[object->parent].rendering : REDDO2D_RENDERING_DEFAULT;
+    object->rendering = (object->rendering != 0u) ? object->rendering : inherited;
     if (parented)
     {
         const Reddo2dObject *const parent = &game->objects[object->parent];

@@ -8,11 +8,31 @@
 // the nanoseconds of a second
 #define RUN_SECOND_NS 1000000000ULL
 
+// The count of sets of rendering layers that the objects of `game` name, with the Default layer of the tiles, from 1 to
+// COMPOSITOR_LIGHT_SETS. A game of more sets gives the same pixels, as the compositor makes the light of a set again
+static unsigned int run_light_sets(const Reddo2dGame *game)
+{
+    embed_u32 found[COMPOSITOR_LIGHT_SETS] = {REDDO2D_RENDERING_DEFAULT};
+    unsigned int count = 1u;
+    for (unsigned int object = 0u; (object < game->count.objects) && (count < COMPOSITOR_LIGHT_SETS); object += 1u)
+    {
+        const embed_u32 rendering = game->objects[object].rendering;
+        unsigned int at = 0u;
+        while ((at < count) && (found[at] != rendering))
+        {
+            at += 1u;
+        }
+        found[count] = rendering;
+        count += (at == count) ? 1u : 0u;
+    }
+    return count;
+}
+
 // The compositor of the view of `runner` begun in a block of its own, with its surface at the view times the whole
 // scale `scale`. Then the play makes its drawn set at the scale, and the compositor takes its images and the glyphs of
 // its texts. No layer of the view records a text. A game with lights takes room for the lamps, their points and the
-// caster edges of the scene. The answer is REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of
-// the play
+// caster edges of the scene. It takes room for the light of each set of rendering layers too. The answer is
+// REDDO2D_READ, REDDO2D_NO_CELL where the pool has no cell, or a refusal of the play
 static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int scale)
 {
     const int lit = runner->play.game.count.lights != 0u;
@@ -29,7 +49,7 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
                                         .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
                                         .glyphs_max = REDDO2D_RUNNER_GLYPHS,
                                         .items_max = 1u,
-                                        .lit = lit ? 1u : 0u};
+                                        .lit = lit ? run_light_sets(&runner->play.game) : 0u};
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     runner->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
     const int begun = (runner->compositor_block != NULL) &&
