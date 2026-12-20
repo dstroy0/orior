@@ -9,7 +9,8 @@
 typedef struct GameInspectorCfg GameInspectorCfg;
 
 // The rows of the selection `selected` of `game`, read from the `length` bytes at `text`. The rows of the line
-// `point_line` at `point_at` come last, where that line is not 0. A selection of CLI_GAME_EDITOR_NONE leaves no rows.
+// `point_line` at `point_at` come last, where that line is not 0. A selection of CLI_GAME_EDITOR_NONE leaves the rows
+// of the head. Each blend style and scale that a line gives shows its rows, and each other shows one row.
 // An edit ends where its row no longer stands
 void game_inspector_read(const GameInspectorCfg *args);
 // the rows and the edit gone, as a close or a refusal of the game leaves them

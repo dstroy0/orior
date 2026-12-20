@@ -235,8 +235,8 @@ static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
     (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
                      .x = x - (10 * scale), .y = y);
     shown_read(frame, &shown);
-    cli_check((shown.selected == CLI_GAME_EDITOR_NONE) && (shown.rows == 0u),
-              "a press on no handle selects nothing, and the inspector shows no rows");
+    cli_check((shown.selected == CLI_GAME_EDITOR_NONE) && (shown.rows == REDDO2D_HEAD_GAME),
+              "a press on no handle selects nothing, and the inspector shows a row for each head statement");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
 }
 

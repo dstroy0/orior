@@ -50,12 +50,12 @@ extern const unsigned int g_game_light_keys_count;
 // The statement of the words of one line of the first walk, which begins at `at` in the text. The answer is
 // REDDO2D_READ, or a refusal of game_format.md (game_statement.c)
 unsigned int game_statement_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
-// A light, a point of a freeform light, or a blend style, from the words of one line of the first walk. A light and a
-// point keep `at`, the place of its line in the text. The answer is REDDO2D_READ, or a refusal of game_format.md
+// A light, a point of a freeform light, or a blend style, from the words of one line of the first walk. Each keeps
+// `at`, the place of its line in the text. The answer is REDDO2D_READ, or a refusal of game_format.md
 // (game_light.c)
 unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
 unsigned int game_light_point_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
-unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigned int count);
+unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at);
 // The light of each point found, then the points sorted by their light, each in the order of the file. Then the shape
 // and the sprite of each light checked. The sort takes a cell from `owner`, which it gives back. The answer is
 // REDDO2D_READ, or a refusal at the line in `line_out`. The text is the `length` bytes at `text` (game_light.c)

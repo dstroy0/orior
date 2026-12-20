@@ -303,7 +303,7 @@ unsigned int game_light_point_read(GameRead *read, const StatementWord *words, u
     return answer;
 }
 
-unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigned int count)
+unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at)
 {
     Reddo2dGame *const game = read->game;
     if ((count < 3u) || (count > 6u))
@@ -345,6 +345,7 @@ unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigne
     {
         game->style[index] = style;
         game->styles_given |= 1u << index;
+        game->head[index] = (Reddo2dHeadPlace){.line = read->line, .at = at};
     }
     return answer;
 }

@@ -369,6 +369,17 @@ static unsigned int game_scale_read(const StatementWord *words, unsigned int cou
     return (answer == REDDO2D_READ) ? statement_fixed(number, value) : answer;
 }
 
+// The place of the head statement `head` kept, on the line of `read` at `at`, where `answer` is REDDO2D_READ. The
+// answer is `answer`
+static unsigned int game_head_kept(const GameRead *read, unsigned int head, unsigned int at, unsigned int answer)
+{
+    if (answer == REDDO2D_READ)
+    {
+        read->game->head[head] = (Reddo2dHeadPlace){.line = read->line, .at = at};
+    }
+    return answer;
+}
+
 unsigned int game_statement_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at)
 {
     Reddo2dGame *const game = read->game;
@@ -381,7 +392,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
             return REDDO2D_TWICE;
         }
         read->headed = 1;
-        return (count == 2u) ? statement_name_set(game->name, words[1]) : REDDO2D_WORD_COUNT;
+        return game_head_kept(read, REDDO2D_HEAD_GAME, at,
+                              (count == 2u) ? statement_name_set(game->name, words[1]) : REDDO2D_WORD_COUNT);
     }
     if (!read->headed)
     {
@@ -410,13 +422,15 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
     case GAME_STATEMENT_LIGHT_POINT:
         return game_light_point_read(read, words, count, at);
     case GAME_STATEMENT_BLEND_STYLE:
-        return game_style_read(read, words, count);
+        return game_style_read(read, words, count, at);
     case GAME_STATEMENT_CASTER_POINT:
         return game_caster_point_read(read, words, count, at);
     case GAME_STATEMENT_HDR_SCALE:
-        return game_scale_read(words, count, 1.0, 32767.0, &game->hdr_scale);
+        return game_head_kept(read, REDDO2D_HEAD_HDR, at,
+                              game_scale_read(words, count, 1.0, 32767.0, &game->hdr_scale));
     case GAME_STATEMENT_LIGHT_SCALE:
-        return game_scale_read(words, count, 0.0625, 1.0, &game->light_scale);
+        return game_head_kept(read, REDDO2D_HEAD_LIGHT_SCALE, at,
+                              game_scale_read(words, count, 0.0625, 1.0, &game->light_scale));
     default:
         return game_named_read(read, statement, words, count, at);
     }

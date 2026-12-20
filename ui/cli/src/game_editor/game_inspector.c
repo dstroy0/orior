@@ -17,7 +17,8 @@
 #define GAME_INSPECTOR_ENTRY_BYTES (CLI_GAME_EDITOR_VALUE_BYTES + 64u)
 
 // A row of the inspector and the places in the text that its write needs. First the row as the window shows it. Then
-// the place of its line, of its value and of its key, and the place after the last word of its line
+// the place of its line, of its value and of its key, and the place after the last word of its line. Last, 1 for a
+// head statement that no line gives: its write adds its line after the line of the statement `game`
 typedef struct
 {
     CliGameEditorRow shown;
@@ -25,6 +26,7 @@ typedef struct
     unsigned int at;
     unsigned int from;
     unsigned int end;
+    unsigned int added;
 } GameInspectorRow;
 
 // The inspector: its rows and their count, then the row of the edit, CLI_GAME_EDITOR_NONE for none. Last, the field of
@@ -60,6 +62,14 @@ static const char s_follows[] = "\x80\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8A\x8
 
 // the bytes that part the words of a line, and those that end it
 static const char s_gaps[] = " \t\r\n";
+
+_Static_assert(REDDO2D_STYLES == 4u, "the words of the head rows name four blend styles");
+_Static_assert(CLI_GAME_EDITOR_ROWS >= (REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS), "the rows hold each head statement");
+_Static_assert(CLI_GAME_EDITOR_ROWS >= (4u * REDDO2D_GAME_KEYS), "the rows hold the four lines of a selection");
+
+// the words before the value of each head statement that the inspector shows, at its REDDO2D_HEAD_* code
+static const char *const s_head_words[REDDO2D_HEAD_GAME] = {
+    "blend_style 0", "blend_style 1", "blend_style 2", "blend_style 3", "hdr_emulation_scale", "light_render_scale"};
 
 static GameInspector s_inspector = {.editing = CLI_GAME_EDITOR_NONE};
 static Reddo2dGameKey s_keys[REDDO2D_GAME_KEYS];
@@ -143,9 +153,46 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
     s_inspector.count = first + count;
 }
 
+// The rows of the head of the game, from the `length` bytes at `text`. A head statement that a line gives shows the
+// rows of its line. A head statement that no line gives shows one row, whose write adds its line after the statement
+// `game`
+static void inspector_head_read(const Reddo2dGame *game, const char *text, unsigned long long length)
+{
+    const Reddo2dHeadPlace *const named = &game->head[REDDO2D_HEAD_GAME];
+    if (named->line == 0u)
+    {
+        return;
+    }
+    // the place of the statement `game` is inside the text, and the bytes to the end of its line are what it holds
+    const unsigned int named_end =
+        named->at + (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + named->at,
+                                             .cap = length - named->at, .other = s_gaps + 2, .other_cap = 2u);
+    for (unsigned int head = 0u; head < REDDO2D_HEAD_GAME; head += 1u)
+    {
+        const Reddo2dHeadPlace *const place = &game->head[head];
+        if (place->line != 0u)
+        {
+            inspector_line_read(text, length, place->at, place->line);
+            continue;
+        }
+        GameInspectorRow *const row = &s_inspector.rows[s_inspector.count];
+        *row = (GameInspectorRow){.shown = {.key = s_head_words[head], .line = named->line, .keyed = 1u},
+                                  .line_at = named->at,
+                                  .at = named_end,
+                                  .from = REDDO2D_NONE,
+                                  .end = named_end,
+                                  .added = 1u};
+        s_inspector.count += 1u;
+    }
+}
+
 void game_inspector_read(const GameInspectorCfg *args)
 {
     s_inspector.count = 0u;
+    if ((args->selected == CLI_GAME_EDITOR_NONE) && (args->length <= REDDO2D_FILE_BYTES))
+    {
+        inspector_head_read(args->game, args->text, args->length);
+    }
     if ((args->selected != CLI_GAME_EDITOR_NONE) && (args->length <= REDDO2D_FILE_BYTES))
     {
         const Reddo2dGame *const game = args->game;
@@ -255,7 +302,8 @@ static void inspector_erased(void)
 
 // The span of a row in its line, in bytes from the start of the line, and the text that goes there. A value that the
 // line gives takes the field, and an empty field takes out its key and the gap before it. A value that the line does
-// not give goes after the last word of the line. The answer is 0 where no write follows
+// not give goes after the last word of the line. The row of a head statement that no line gives writes a new line
+// there. The answer is 0 where no write follows
 static int inspector_span(const GameInspectorRow *row, const char *line, GameInspectorEntry *entry,
                           unsigned long long *from, unsigned long long *to)
 {
@@ -277,7 +325,7 @@ static int inspector_span(const GameInspectorRow *row, const char *line, GameIns
     {
         *from = row->end - row->line_at;
         *to = *from;
-        mmgr_line_ch(&put, ' ');
+        mmgr_line_ch(&put, (row->added != 0u) ? '\n' : ' ');
         if (row->shown.keyed != 0u)
         {
             mmgr_line_put(&put, row->shown.key);

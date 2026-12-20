@@ -414,6 +414,20 @@ typedef struct
     unsigned int inverted;
 } Reddo2dStyle;
 
+// The head statements that an editor finds by their place. Each blend style is at its index. Then come the HDR
+// emulation scale, the light render scale and the statement `game`
+#define REDDO2D_HEAD_HDR REDDO2D_STYLES
+#define REDDO2D_HEAD_LIGHT_SCALE (REDDO2D_STYLES + 1u)
+#define REDDO2D_HEAD_GAME (REDDO2D_STYLES + 2u)
+#define REDDO2D_HEADS (REDDO2D_STYLES + 3u)
+
+// the line of a head statement from 1, 0 where no line gives it, and the place of its line in the text
+typedef struct
+{
+    unsigned int line;
+    unsigned int at;
+} Reddo2dHeadPlace;
+
 // An atlas, a map or a sound: its name, its path from the folder of the game, and its line
 typedef struct
 {
@@ -495,7 +509,8 @@ typedef struct
 // A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
 // The head holds the path of the font of its texts, empty where none, with its size in pixels and its line. Then it
 // holds the blend styles of its lights, with a bit for each style that a line gives. Then it holds the HDR emulation
-// scale and the light render scale, each in 16.16, 0 where no line gives it.
+// scale and the light render scale, each in 16.16, 0 where no line gives it. Last it holds the place of each head
+// statement, at its REDDO2D_HEAD_* code.
 //
 // The names are in the order of their bytes. The rules go by their event, their object, their other object, their
 // detail, their state and their key. Inside that, they keep the order of the file
@@ -512,6 +527,7 @@ typedef struct
     unsigned int styles_given;
     embed_i32 hdr_scale;
     embed_i32 light_scale;
+    Reddo2dHeadPlace head[REDDO2D_HEADS];
     Reddo2dGameCounts room;
     Reddo2dGameCounts count;
     Reddo2dObject *objects;

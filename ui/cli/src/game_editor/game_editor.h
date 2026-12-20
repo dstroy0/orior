@@ -17,8 +17,9 @@ typedef struct CliGameEditorCfg CliGameEditorCfg;
 // the bytes of the value of a key and of the field of an edit, with the 0 at the end
 #define CLI_GAME_EDITOR_VALUE_BYTES REDDO2D_CHAIN_BYTES
 
-// the rows of the inspector: the keys of an instance, then those of its object, its light and its selected point
-#define CLI_GAME_EDITOR_ROWS (4u * REDDO2D_GAME_KEYS)
+// The rows of the inspector: the keys of an instance, then those of its object, its light and its selected point. With
+// no selection, they are the keys of each blend style and of the two scales of the head
+#define CLI_GAME_EDITOR_ROWS (REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS)
 
 // the answers of a key to the editor: it passes on, the editor takes it, or the text of the view changed
 #define CLI_GAME_EDITOR_PASSED 0
