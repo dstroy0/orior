@@ -233,6 +233,62 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     }
 }
 
+// The button `at` of CLI_SKELETON_TREE_DOT_* in `rect`. The skin icon of Spine stands in the color of a text of the
+// second rank. The visibility dot of a skin is a square in the line color, filled in the text color where it is on
+void skeletonview_dot_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Palette *const palette = work->palette;
+    // the side of a row button is far inside an int and stays positive at any scale
+    const RasterMask *const icon = ((args->at == CLI_SKELETON_TREE_DOT_SKIN) && (work->icons != NULL))
+                                       ? EMBED_CALL(window_icons.icon, IconsCfg, .icons = work->icons, .name = "skin",
+                                                    .size = (unsigned int)args->rect.width,
+                                                    .stroke = ICON_STROKE * (float)args->rect.width / ICON_UNITS)
+                                       : NULL;
+    if (args->at == CLI_SKELETON_TREE_DOT_SKIN)
+    {
+        if (icon != NULL)
+        {
+            EMBED_CALL(raster_xy_color.mask_bits, RasterXYColorCfg, .raster = work->raster, .mask_bits = icon,
+                       .x = args->rect.x, .y = args->rect.y, .color = palette->text_2, .clip = args->rect);
+        }
+        return;
+    }
+    const int side = args->rect.width / 2;
+    const int inset = (args->rect.width - side) / 2;
+    const Rect dot = {args->rect.x + inset, args->rect.y + inset, side, side};
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = dot, .color = palette->line);
+    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+               .rect = (Rect){dot.x + 1, dot.y + 1, dot.width - 2, dot.height - 2},
+               .color = (args->at == CLI_SKELETON_TREE_DOT_ON) ? palette->text : palette->surface);
+}
+
+unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
+{
+    const CliSkeletonEditorShown *const shown = args->shown;
+    const unsigned int row = args->at;
+    const unsigned int dot = (row < shown->rows) ? shown->tree[row].dot : CLI_SKELETON_TREE_DOT_NONE;
+    // the skin icon picks the row of the record under the active skin, and the cursor goes to its statement
+    if (dot == CLI_SKELETON_TREE_DOT_SKIN)
+    {
+        const unsigned int under = EMBED_CALL(cli_skeleton_editor.skin_row, CliSkeletonEditorCfg, .at = row);
+        if (under == REDDO2D_NONE)
+        {
+            return WORK_TAKEN;
+        }
+        EMBED_CALL(cli_skeleton_editor.tree_picked, CliSkeletonEditorCfg, .at = under);
+        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown->key, .line = shown->tree[under].line);
+        return WORK_CURSOR;
+    }
+    if (dot != CLI_SKELETON_TREE_DOT_NONE)
+    {
+        (void)EMBED_CALL(cli_skeleton_editor.skinned, CliSkeletonEditorCfg, .at = row);
+        return WORK_TAKEN;
+    }
+    return EMBED_CALL(cli_skeleton_key.deformed, CliSkeletonEditorCfg, .key = shown->key, .at = row) ? WORK_EDITED
+                                                                                                     : WORK_TAKEN;
+}
+
 unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
 {
     const unsigned int index = args->work->index;

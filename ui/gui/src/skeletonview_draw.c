@@ -23,20 +23,6 @@ EMBED_INLINE void skeletonview_key_draw(const SkeletonviewCtx *args)
                .rect = (Rect){args->rect.x + inset, args->rect.y + inset, side, side}, .color = colors[args->at & 3u]);
 }
 
-// The visibility dot of a skin in `rect`: a square in the line color, filled in the text color where `at` is 1
-EMBED_INLINE void skeletonview_dot_draw(const SkeletonviewCtx *args)
-{
-    const WorkCfg *const work = args->work;
-    const Palette *const palette = work->palette;
-    const int side = args->rect.width / 2;
-    const int inset = (args->rect.width - side) / 2;
-    const Rect dot = {args->rect.x + inset, args->rect.y + inset, side, side};
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = dot, .color = palette->line);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){dot.x + 1, dot.y + 1, dot.width - 2, dot.height - 2},
-               .color = (args->at != 0u) ? palette->text : palette->surface);
-}
-
 // The toolbar drawn: its ground and the line over it, then each word. The picked tool and axes stand on the hover's
 // ground. In animate mode a key button follows each tool, and Auto Key stands on the hover's ground where it is on
 EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
@@ -418,8 +404,7 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
         }
         if (row->dot != CLI_SKELETON_TREE_DOT_NONE)
         {
-            EMBED_CALL(skeletonview_dot_draw, SkeletonviewCtx, .work = work, .rect = button,
-                       .at = row->dot == CLI_SKELETON_TREE_DOT_ON);
+            EMBED_CALL(skeletonview_dot_draw, SkeletonviewCtx, .work = work, .rect = button, .at = row->dot);
         }
         rect.y += laid->row;
     }

@@ -206,39 +206,54 @@ static int link_written(const char *key, int adds)
     return written;
 }
 
+// 1 where the row `at` stands under a skin: the row of a skin comes before it, one shallower, with no shallower row
+// between them
+static int link_row_under(unsigned int at)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int above = at;
+    while ((above > 0u) && (editor->tree[above - 1u].depth >= editor->tree[at].depth))
+    {
+        above -= 1u;
+    }
+    return (above > 0u) && (editor->tree[above - 1u].kind == REDDO2D_TREE_SKIN);
+}
+
 void skeleton_editor_link_picked(unsigned int at)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int kind = (at < editor->rows) ? editor->tree[at].kind : REDDO2D_TREE_GROUP;
     const int record = (kind == REDDO2D_TREE_BONE) || (kind == REDDO2D_TREE_CONSTRAINT);
-    // a row under a skin follows the row of the skin, one shallower, with no shallower row between them
-    unsigned int above = at;
-    while (record && (above > 0u) && (editor->tree[above - 1u].depth >= editor->tree[at].depth))
-    {
-        above -= 1u;
-    }
     editor->link_kind = record ? kind : REDDO2D_TREE_GROUP;
     editor->link_place = record ? editor->tree_places[at] : REDDO2D_NONE;
     editor->link_row = record ? at : REDDO2D_NONE;
-    editor->link_under = record && (above > 0u) && (editor->tree[above - 1u].kind == REDDO2D_TREE_SKIN);
+    editor->link_under = record && link_row_under(at);
 }
 
 void skeleton_editor_link_found(unsigned int at)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const CliSkeletonTreeRow *const row = &editor->tree[at];
-    if ((row->kind != editor->link_kind) || (editor->tree_places[at] != editor->link_place))
-    {
-        return;
-    }
+    const int same = (editor->tree[at].kind == editor->link_kind) && (editor->tree_places[at] == editor->link_place);
     // the row under the skin and the row of the record keep apart by the row above them
-    unsigned int above = at;
-    while ((above > 0u) && (editor->tree[above - 1u].depth >= row->depth))
+    editor->link_row = (same && (link_row_under(at) == editor->link_under)) ? at : editor->link_row;
+}
+
+unsigned int cli_skeleton_editor_skin_row(const CliSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    if (args->at >= editor->rows)
     {
-        above -= 1u;
+        return REDDO2D_NONE;
     }
-    const int under = (above > 0u) && (editor->tree[above - 1u].kind == REDDO2D_TREE_SKIN);
-    editor->link_row = (under == editor->link_under) ? at : editor->link_row;
+    const unsigned int kind = editor->tree[args->at].kind;
+    const unsigned int place = editor->tree_places[args->at];
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; (found == REDDO2D_NONE) && (at < editor->rows); at += 1u)
+    {
+        const int same = (editor->tree[at].kind == kind) && (editor->tree_places[at] == place);
+        found = (same && link_row_under(at)) ? at : found;
+    }
+    return found;
 }
 
 int cli_skeleton_editor_skin_added(const CliSkeletonEditorCfg *args)

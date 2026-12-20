@@ -452,6 +452,10 @@ attachment of the slot, once for all the skins. The attachment of the active ski
 The bones and the constraints that the active skin names stand under its row, in the order of its keys. A skin that is
 not active shows no rows under it, as a closed node of Spine.
 
+A bone or a constraint with `skin true` shows the skin icon of Spine at the right of its row. A press on the icon picks
+the row of the record under the active skin, and puts the cursor on the statement of that skin. Where the active skin
+does not name it, the press does nothing.
+
 Each skin in the tree has a visibility dot at the right of its row, as in Spine, and the skin `default` has none. A
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The
 viewport shows the frame on show in the active skin, with its skin bones and its skin constraints.

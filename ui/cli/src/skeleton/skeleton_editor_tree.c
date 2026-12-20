@@ -42,6 +42,15 @@ int skeleton_editor_read(const SkeletonEditorRead *args)
     return read;
 }
 
+// 1 where the row `row` of `skeleton` is a bone or a constraint with `skin true`, which shows the skin icon of Spine
+static int tree_skinned(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row)
+{
+    const int bone = (row->kind == REDDO2D_TREE_BONE) && (row->place < skeleton->count.bones);
+    const int constraint = (row->kind == REDDO2D_TREE_CONSTRAINT) && (row->place < skeleton->count.constraints);
+    return (bone && (skeleton->bones[row->place].value[REDDO2D_BONE_SKIN] != 0.0)) ||
+           (constraint && (skeleton->constraints[row->place].value[REDDO2D_CONSTRAINT_SKIN] != 0.0));
+}
+
 // The rows of the tree of `skeleton` into a temporary cell at their count. The attachments of the active skin stand
 // under their placeholders, and its bones and constraints under it. Each row goes into the table of the editor with
 // the name that it shows, and the cell goes back
@@ -67,14 +76,18 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     editor->skins_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
+    // the rows under a skin follow its row, deeper than it
+    int in_skin = 0;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
+        in_skin = (rows[at].kind == REDDO2D_TREE_SKIN) || (in_skin && (rows[at].depth > 1u));
         CliSkeletonTreeRow *const row = &editor->tree[at];
         row->kind = rows[at].kind;
         row->depth = rows[at].depth;
         row->line = rows[at].line;
         row->key_state = CLI_SKELETON_EDITOR_KEY_OFF;
-        row->dot = CLI_SKELETON_TREE_DOT_NONE;
+        row->dot =
+            (!in_skin && tree_skinned(skeleton, &rows[at])) ? CLI_SKELETON_TREE_DOT_SKIN : CLI_SKELETON_TREE_DOT_NONE;
         editor->tree_places[at] = rows[at].place;
         editor->skins_row =
             ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == REDDO2D_TREE_SKINS)) ? at : editor->skins_row;

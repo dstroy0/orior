@@ -331,14 +331,8 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if ((args->index >= GUI_SKELETONVIEW_ROW_BUTTONS) &&
         (args->index < (GUI_SKELETONVIEW_ROW_BUTTONS + CLI_SKELETON_EDITOR_TREE_ROWS)))
     {
-        const unsigned int row = args->index - GUI_SKELETONVIEW_ROW_BUTTONS;
-        if ((row < shown.rows) && (shown.tree[row].dot != CLI_SKELETON_TREE_DOT_NONE))
-        {
-            (void)EMBED_CALL(cli_skeleton_editor.skinned, CliSkeletonEditorCfg, .at = row);
-            return WORK_TAKEN;
-        }
-        return EMBED_CALL(cli_skeleton_key.deformed, CliSkeletonEditorCfg, .key = shown.key, .at = row) ? WORK_EDITED
-                                                                                                        : WORK_TAKEN;
+        return EMBED_CALL(skeletonview_row_button_press, SkeletonviewCtx, .work = args, .shown = &shown,
+                          .at = args->index - GUI_SKELETONVIEW_ROW_BUTTONS);
     }
     if ((args->index >= GUI_SKELETONVIEW_ROWS) && (args->index < GUI_SKELETONVIEW_SHEET))
     {

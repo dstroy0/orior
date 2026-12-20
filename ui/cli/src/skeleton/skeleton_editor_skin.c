@@ -106,7 +106,10 @@ void skeleton_editor_skin_states(void)
     {
         const unsigned int shown =
             (editor->tree_places[row] == editor->skin) ? CLI_SKELETON_TREE_DOT_ON : CLI_SKELETON_TREE_DOT_OFF;
-        editor->tree[row].dot = skin_dotted(row) ? shown : CLI_SKELETON_TREE_DOT_NONE;
+        // the skin icon of a bone or a constraint stays
+        const unsigned int kept = (editor->tree[row].dot == CLI_SKELETON_TREE_DOT_SKIN) ? CLI_SKELETON_TREE_DOT_SKIN
+                                                                                        : CLI_SKELETON_TREE_DOT_NONE;
+        editor->tree[row].dot = skin_dotted(row) ? shown : kept;
     }
 }
 

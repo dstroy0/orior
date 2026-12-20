@@ -433,6 +433,11 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args);
 void skeletonview_properties_draw(const SkeletonviewCtx *args);
 // A press on a property of the selected path turns it. WORK_PASSED for a press on another part
 unsigned int skeletonview_properties_press(const SkeletonviewCtx *args);
+// A press on the button `at` at the right of a row of the tree. It turns the key of a deform or the visibility dot of a
+// skin. The skin icon of Spine picks the row of its record under the active skin
+unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args);
+// the button `at` of CLI_SKELETON_TREE_DOT_* drawn in `rect` at the right of a row of the tree
+void skeletonview_dot_draw(const SkeletonviewCtx *args);
 // the tools of Edit Path laid at the top of the viewport while Edit Path is on (skeletonview_paths.c)
 void skeletonview_paths_laid(const SkeletonviewCtx *args);
 // the tools of Edit Path drawn while it is on, with the tool lit

@@ -3012,7 +3012,8 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 }
 
 // Add to Skin and Remove of Spine. With crown active, its skin bone stands under it. A press on the bone root picks
-// it, and Add to Skin puts it in crown with `skin true`, as one step of undo. The mode stays on until a second press.
+// it, and Add to Skin puts it in crown with `skin true`, as one step of undo. A skin bone shows the skin icon, and a
+// press on it picks the bone under the skin. The mode stays on until a second press.
 // Remove takes the bone under crown out, and its key `skin` goes with it
 static void link_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
@@ -3032,6 +3033,15 @@ static void link_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                              .cap = REDDO2D_CHAIN_BYTES) &&
                   (active.tree[shifted + 1u].depth == (active.tree[shifted].depth + 1u)),
               "the skin bone of the active skin stands under it");
+    const unsigned int hat = tree_row_found(REDDO2D_TREE_BONE, "hat");
+    cli_check((active.tree[hat].dot == CLI_SKELETON_TREE_DOT_SKIN) &&
+                  (active.tree[shifted + 1u].dot == CLI_SKELETON_TREE_DOT_NONE) &&
+                  (active.tree[tree_row_found(REDDO2D_TREE_BONE, "root")].dot == CLI_SKELETON_TREE_DOT_NONE),
+              "a bone with `skin true` shows the skin icon, and a bone under its skin and a bone of no skin show none");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + hat) == (int)WORK_CURSOR) &&
+                  (shown_read().picked_row == (shifted + 1u)) &&
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_UNLINK),
+              "a press on the skin icon picks the bone under the active skin");
     const unsigned int root = tree_row_found(REDDO2D_TREE_BONE, "root");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + root) == (int)WORK_CURSOR) &&
                   (shown_read().properties == CLI_SKELETON_PROPERTIES_LINK),
