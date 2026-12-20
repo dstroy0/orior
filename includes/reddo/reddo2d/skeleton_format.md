@@ -447,6 +447,11 @@ Each skin in the tree has a visibility dot at the right of its row, as in Spine,
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The
 viewport shows the frame on show in the active skin, with its skin bones and its skin constraints.
 
+A press on the group Skins picks it, and New Skin of Spine stands under the tree (`edit_skin.c`). New Skin puts the
+block of a new skin into the text as one step of undo, and the cursor goes to its statement. The new skin takes the
+name `skin`, or `skin` and the first number from 2 that no other thing has. Its block goes after the last skin. A
+skeleton with no skin takes it before its first constraint, event or animation, else at the end.
+
 The row whose statement holds the cursor is lit. A press on a row puts the cursor on its statement, and thus a press on a bone's row selects the bone in
 the viewport. The wheel scrolls the rows.
 

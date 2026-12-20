@@ -189,6 +189,10 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args);
 // `key_word`. A key that the statement leaves out goes at its end. 1, or 0 where the text is no statement of an
 // attachment or `out` is full (edit_vertex_write.c)
 int reddo2d_edit_attachment_keyed(const Reddo2dEditCfg *args);
+// The block of a new skin of `skeleton_read` onto `out`, as New Skin of Spine makes it. The line from 1 before which it
+// goes goes into `lines_out`, 0 for the end of the text. 1, or 0 where no name is free or `out` is full
+// (edit_skin.c)
+int reddo2d_edit_skin_made(const Reddo2dEditCfg *args);
 
 struct Reddo2dEditCfg
 {
@@ -242,10 +246,11 @@ typedef struct
     int (*knot_pulled)(const Reddo2dEditCfg *args);
     int (*vertices_written)(const Reddo2dEditCfg *args);
     int (*attachment_keyed)(const Reddo2dEditCfg *args);
+    int (*skin_made)(const Reddo2dEditCfg *args);
 } Reddo2dEditNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved, vertices_taken, vertex_found,
                    vertices_begun, vertices_moved, knot_inserted, vertex_deleted, knot_appended, knot_pulled,
-                   vertices_written, attachment_keyed);
+                   vertices_written, attachment_keyed, skin_made);
 EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .begun = reddo2d_edit_begun,
     .moved = reddo2d_edit_moved,
@@ -262,6 +267,7 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .knot_pulled = reddo2d_edit_knot_pulled,
     .vertices_written = reddo2d_edit_vertices_written,
     .attachment_keyed = reddo2d_edit_attachment_keyed,
+    .skin_made = reddo2d_edit_skin_made,
 };
 
 #endif

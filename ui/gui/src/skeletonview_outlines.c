@@ -10,8 +10,9 @@
 //
 // The selected outline draws a mark on each vertex, and a path draws a line from each knot to its handles. A knot has
 // a larger mark than a handle, and a selected vertex draws in the color of a selection. Closed and Constant Speed of
-// Spine stand at the foot of the tree while a path is the selection. While New makes the path again, its knots draw in
-// place of the outline of the path
+// Spine stand at the foot of the tree while a path is the selection. New Skin stands there after a press on the group
+// Skins.
+// While New makes the path again, its knots draw in place of the outline of the path
 #include "skeletonview_internal.h"
 
 // the straight lines of each curve of a path, enough for a smooth curve at the zoom of the viewport
@@ -87,10 +88,21 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
     }
 }
 
-// the properties of a path under the tree, as Spine names them: Edit Path, then the keys of CLI_SKELETON_SHAPE_*
-static const char *const s_property_words[GUI_SKELETONVIEW_PROPERTY_WORDS] = {"Edit Path", "Closed", "Constant Speed"};
-_Static_assert(GUI_SKELETONVIEW_PROPERTY_WORDS == (1u + CLI_SKELETON_SHAPE_KEYS),
-               "skeletonview_outlines.c: Edit Path comes before a word for each key of a path");
+// The properties under the tree for each set of CLI_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
+// A path has Edit Path, then the keys of CLI_SKELETON_SHAPE_*. The group Skins has New Skin
+#define OUTLINES_PROPERTY_SETS 3u
+static const char *const s_property_words[OUTLINES_PROPERTY_SETS][GUI_SKELETONVIEW_PROPERTY_WORDS] = {
+    {"", "", ""}, {"Edit Path", "Closed", "Constant Speed"}, {"New Skin", "", ""}};
+static const unsigned int s_property_counts[OUTLINES_PROPERTY_SETS] = {0u, GUI_SKELETONVIEW_PROPERTY_WORDS, 1u};
+_Static_assert((GUI_SKELETONVIEW_PROPERTY_WORDS == (1u + CLI_SKELETON_SHAPE_KEYS)) &&
+                   (CLI_SKELETON_PROPERTIES_SKINS < OUTLINES_PROPERTY_SETS),
+               "skeletonview_outlines.c: Edit Path comes before a word for each key of a path, and each set has words");
+
+// the set of the properties of `shown`, the set with no words for a set past the table
+static unsigned int outlines_property_set(const CliSkeletonEditorShown *shown)
+{
+    return (shown->properties < OUTLINES_PROPERTY_SETS) ? shown->properties : CLI_SKELETON_PROPERTIES_NONE;
+}
 
 // The mark of the vertex `vertex` of `places`, a square `half` pixels to each side of it, in the color `color`
 static void outlines_mark(const SkeletonviewCtx *args, const float *places, unsigned int vertex, int half, Color color)
@@ -168,9 +180,9 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
-    const int path = (args->shown->shape_slot != REDDO2D_NONE) && (args->shown->shape_type == REDDO2D_ATTACHMENT_PATH);
+    const unsigned int set = outlines_property_set(args->shown);
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_BAR);
-    const int room = (path && (laid->tree.height > (2 * bar))) ? bar : 0;
+    const int room = ((set != CLI_SKELETON_PROPERTIES_NONE) && (laid->tree.height > (2 * bar))) ? bar : 0;
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_SKELETONVIEW_GAP);
     laid->tree.height -= room;
@@ -178,9 +190,10 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
     int x = laid->tree.x + pad;
     for (unsigned int at = 0u; at < GUI_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
     {
-        const int width = (room != 0) ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work,
-                                                   .text = s_property_words[at])
-                                      : 0;
+        const int width =
+            ((room != 0) && (at < s_property_counts[set]))
+                ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_property_words[set][at])
+                : 0;
         laid->properties[at] = (Rect){x, laid->properties_bar.y + gap, width, (room != 0) ? (room - (2 * gap)) : 0};
         x += width + gap;
     }
@@ -198,22 +211,39 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = bar, .color = work->palette->surface);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){bar.x, bar.y, bar.width, 1},
                .color = work->palette->line);
-    const unsigned int on[GUI_SKELETONVIEW_PROPERTY_WORDS] = {args->shown->path_editing, args->shown->shape_closed,
-                                                              args->shown->shape_constant};
-    for (unsigned int at = 0u; at < GUI_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
+    const unsigned int set = outlines_property_set(args->shown);
+    const int path = set == CLI_SKELETON_PROPERTIES_PATH;
+    const unsigned int on[GUI_SKELETONVIEW_PROPERTY_WORDS] = {path ? args->shown->path_editing : 0u,
+                                                              path ? args->shown->shape_closed : 0u,
+                                                              path ? args->shown->shape_constant : 0u};
+    for (unsigned int at = 0u; at < s_property_counts[set]; at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->properties[at],
-                   .text = s_property_words[at], .lit = (unsigned long long)on[at]);
+                   .text = s_property_words[set][at], .lit = (unsigned long long)on[at]);
     }
 }
 
 unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
 {
     const unsigned int index = args->work->index;
-    if ((index < GUI_SKELETONVIEW_PROPERTIES) ||
-        (index >= (GUI_SKELETONVIEW_PROPERTIES + GUI_SKELETONVIEW_PROPERTY_WORDS)))
+    const unsigned int set = outlines_property_set(args->shown);
+    if ((index < GUI_SKELETONVIEW_PROPERTIES) || (index >= (GUI_SKELETONVIEW_PROPERTIES + s_property_counts[set])))
     {
-        return WORK_PASSED;
+        return ((index >= GUI_SKELETONVIEW_PROPERTIES) &&
+                (index < (GUI_SKELETONVIEW_PROPERTIES + GUI_SKELETONVIEW_PROPERTY_WORDS)))
+                   ? WORK_TAKEN
+                   : WORK_PASSED;
+    }
+    // New Skin puts the cursor on the statement of the new skin
+    if (set == CLI_SKELETON_PROPERTIES_SKINS)
+    {
+        const unsigned int line =
+            EMBED_CALL(cli_skeleton_editor.skin_made, CliSkeletonEditorCfg, .key = args->shown->key);
+        if (line != 0u)
+        {
+            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = args->shown->key, .line = line);
+        }
+        return (line != 0u) ? WORK_EDITED : WORK_TAKEN;
     }
     if (index == GUI_SKELETONVIEW_PROPERTIES)
     {

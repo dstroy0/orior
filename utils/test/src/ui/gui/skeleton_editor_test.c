@@ -2983,6 +2983,22 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                   (shown_read().tree[crown].dot == CLI_SKELETON_TREE_DOT_OFF) && !cap_shown() &&
                   (tree_row_found(REDDO2D_TREE_ATTACHMENT, "cap") == shown_read().rows),
               "a second press leaves no skin active, and the placeholder has no attachment under it");
+    const unsigned int skins = tree_row_found(REDDO2D_TREE_GROUP, "Skins");
+    cli_check((shown_read().properties == CLI_SKELETON_PROPERTIES_NONE) &&
+                  (pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + skins) == (int)WORK_CURSOR) &&
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_SKINS),
+              "a press on the group Skins picks it, and its properties show under the tree");
+    int new_x = 0;
+    int new_y = 0;
+    cli_check(part_found(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES, &new_x, &new_y) &&
+                  !part_found(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES + 1u, &new_x, &new_y),
+              "New Skin stands alone under the tree");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "end\nend\nskin skin\nend\n"),
+              "New Skin puts the block of the skin skin after the last skin, at the end of the text");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + crown) == (int)WORK_CURSOR) &&
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_NONE),
+              "a press on another row ends the pick of the group Skins");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 

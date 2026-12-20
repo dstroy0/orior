@@ -343,6 +343,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if ((args->index >= GUI_SKELETONVIEW_ROWS) && (args->index < GUI_SKELETONVIEW_SHEET))
     {
         const unsigned int row = args->index - GUI_SKELETONVIEW_ROWS;
+        EMBED_CALL(cli_skeleton_editor.tree_picked, CliSkeletonEditorCfg, .at = row);
         if ((row >= shown.rows) || (shown.tree[row].line == 0u))
         {
             return WORK_TAKEN;
