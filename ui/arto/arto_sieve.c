@@ -783,10 +783,162 @@ static void arto_sieve_begun(const char *source, const ArtoSieveRun *run, unsign
     arto_sieve_said(0, &line);
 }
 
-int arto_sieve(const char *source, const char *member, const char *axes, unsigned int channel, unsigned int goal)
+// The sums of the sieve over the tiles of a grid. They are the first prices, the ends and the kept terms. The samples
+// and the samples that differ after the restore follow.
+typedef struct
+{
+    unsigned long long start;
+    unsigned long long end;
+    unsigned long long kept;
+    unsigned long long samples;
+    unsigned long long differ;
+} ArtoSieveTotal;
+
+// The sieve over one field, `lanes` of `extent` with the element `element`, under the name `name`. The sums go into
+// `total`. 1, or 0 where a code or the rebuild fails
+static int arto_sieve_field(const char *name, unsigned short *lanes, const unsigned long long extent[4],
+                            unsigned long long element, unsigned int goal, ArtoSieveTotal *total)
 {
     ArtoSieveRun run;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = sizeof(run), .val = 0);
+    const unsigned long long count = entry_lanes(extent);
+    // A wide element lays its planes of 16 bits along t, each a tower of its own. A term across those planes would mix
+    // the words of one sample. The sieve thus takes an element of one plane alone
+    const int narrow = entry_parent_planes(element) == 1u;
+    // an element of one byte clips at 255, and any wider one at the top of the lane
+    run.top = (KREP_PARENT_ELEMENT_BYTES(element) == 1u) ? 255u : 65535u;
+    run.field = (NoiseField){.samples = lanes,
+                             .frames = (unsigned int)(extent[0] * extent[1]),
+                             .rows = (unsigned int)extent[2],
+                             .columns = (unsigned int)extent[3]};
+    unsigned long long start = 0ULL;
+    int ok = narrow && (count != 0ULL) && arto_sieve_cells(&run, count) && arto_sieve_rest_priced(&run, &start);
+    run.sieve = (NoiseSieve){.held = start, .kept = run.kept, .kept_count = 0u, .offered = 0u};
+    if (ok)
+    {
+        arto_sieve_begun(name, &run, start);
+    }
+    ok = ok && arto_sieve_alone(&run, start, goal) && arto_sieve_sieved(&run);
+    if (ok)
+    {
+        arto_sieve_unread();
+        const unsigned long long differ = arto_sieve_rebuilt(&run, count);
+        arto_sieve_ended(name, &run, start, count, differ);
+        total->start += start;
+        total->end += run.sieve.held;
+        total->kept += run.sieve.kept_count;
+        total->samples += count;
+        total->differ += differ;
+        ok = differ == 0ULL;
+    }
+    else
+    {
+        arto_sieve_failed(name, narrow ? "the sieve failed" : "-N takes an element of 16 bits or fewer");
+    }
+    arto_sieve_cells_released(&run);
+    return ok;
+}
+
+// A grid's run: the source's name, -P's goal, the count of tiles and the sums over them
+typedef struct
+{
+    const char *source;
+    unsigned int goal;
+    unsigned long long tiles;
+    ArtoSieveTotal total;
+} ArtoSieveTiles;
+
+// A tile of one value throughout has no crystal, and nothing to sieve. Each other tile goes through the sieve under
+// the source's name with its place among the tiles. It is a field of its own.
+static int arto_sieve_tile(void *context, unsigned long long tile, unsigned long long tiles, const EngineStream *head,
+                           unsigned short *lanes)
+{
+    // Explicit cast takes the context that arto_sieve gave as its run over the grid
+    ArtoSieveTiles *const run = (ArtoSieveTiles *)context;
+    run->tiles = tiles;
+    char name[ARTO_SIEVE_LINE_BYTES];
+    VerbaLinea named = mmgr_line_over(name, sizeof(name));
+    mmgr_line_put(&named, run->source);
+    mmgr_line_put(&named, ", tile ");
+    mmgr_line_decimal(&named, tile + 1ULL, 1u);
+    mmgr_line_put(&named, " of ");
+    mmgr_line_decimal(&named, tiles, 1u);
+    if (!mmgr_line_ok(&named))
+    {
+        return 0;
+    }
+    (void)mmgr_line_finish(&named);
+    if (lanes == NULL)
+    {
+        char text[ARTO_SIEVE_LINE_BYTES];
+        VerbaLinea line = mmgr_line_over(text, sizeof(text));
+        mmgr_line_put(&line, name);
+        mmgr_line_put(&line, ": one value throughout, and no crystal\n");
+        arto_sieve_said(0, &line);
+        return 1;
+    }
+    return arto_sieve_field(name, lanes, head->extent, head->parent.element, run->goal, &run->total);
+}
+
+// the sums of the sieve over every tile of the grid
+static void arto_sieve_tiles_ended(const char *source, unsigned long long tiles, const ArtoSieveTotal *total)
+{
+    char text[ARTO_SIEVE_LINE_BYTES];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, source);
+    mmgr_line_put(&line, ": the sieve over ");
+    mmgr_line_decimal(&line, tiles, 1u);
+    mmgr_line_put(&line, " tiles ends at ");
+    mmgr_line_decimal(&line, total->end, 1u);
+    mmgr_line_put(&line, " bytes against ");
+    mmgr_line_decimal(&line, total->start, 1u);
+    mmgr_line_put(&line, ", with ");
+    mmgr_line_decimal(&line, total->kept, 1u);
+    mmgr_line_put(&line, " terms kept. The restore gives ");
+    mmgr_line_decimal(&line, total->samples - total->differ, 1u);
+    mmgr_line_put(&line, " of ");
+    mmgr_line_decimal(&line, total->samples, 1u);
+    mmgr_line_put(&line, " samples back\n");
+    arto_sieve_said(0, &line);
+}
+
+// The sieve over each tile of the grid that the compress cuts at `source`. Only one tile is in memory at a time.
+static int arto_sieve_gridded(const char *source, const char *axes, unsigned int goal, unsigned long long lanes_most)
+{
+    EngineSampleRecord record;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &record, .bytes = sizeof(record), .val = 0);
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EntryPrefer prefer;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &prefer, .bytes = sizeof(prefer), .val = 0);
+    const EntryCrystalIngest ingest = {source, NULL, axes, 0u, NULL, &record, &error, lanes_most, prefer};
+    ArtoSieveTiles run = {source, goal, 0ULL, {0ULL, 0ULL, 0ULL, 0ULL, 0ULL}};
+    if (entry_tiles_each(&ingest, arto_sieve_tile, &run) == 0)
+    {
+        arto_sieve_failed(source, "its tiles were not sieved");
+        return 0;
+    }
+    arto_sieve_tiles_ended(source, run.tiles, &run.total);
+    return run.total.differ == 0ULL;
+}
+
+int arto_sieve(const char *source, const char *member, const char *axes, unsigned int channel, unsigned int goal,
+               unsigned long long lanes_most)
+{
+    // A source whose image passes the budget goes as a grid, as the compress cuts it. Each tile is a field of its own
+    unsigned long long images = 0ULL;
+    int tiled = 0;
+    EngineError counted;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counted, .bytes = sizeof(counted), .val = 0);
+    if ((member == NULL) && (entry_shard_images(source, axes, lanes_most, &images, &tiled, &counted) != 0) &&
+        (tiled != 0) && (images == 1ULL))
+    {
+        return arto_sieve_gridded(source, axes, goal, lanes_most);
+    }
+    ArtoSieveTotal total;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &total, .bytes = sizeof(total), .val = 0);
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     EngineSideBytes side;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
     EngineParent parent;
@@ -799,7 +951,7 @@ int arto_sieve(const char *source, const char *member, const char *axes, unsigne
                                          .side = &side,
                                          .lane_offset = &lane_offset,
                                          .parent = &parent,
-                                         .error = &run.error};
+                                         .error = &error};
     unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned short *lanes = NULL;
     if (engine_source_read(&request, extent, &lanes) != 0L)
@@ -808,36 +960,7 @@ int arto_sieve(const char *source, const char *member, const char *axes, unsigne
         arto_sieve_failed(source, "not read");
         return 0;
     }
-    const unsigned long long count = entry_lanes(extent);
-    // A wide element lays its planes of 16 bits along t, each a tower of its own. A term across those planes would mix
-    // the words of one sample, and so the sieve takes an element of one plane alone
-    const int narrow = entry_parent_planes(parent.element) == 1u;
-    // an element of one byte clips at 255, and any wider one at the top of the lane
-    run.top = (KREP_PARENT_ELEMENT_BYTES(parent.element) == 1u) ? 255u : 65535u;
-    run.field = (NoiseField){.samples = lanes,
-                             .frames = (unsigned int)(extent[0] * extent[1]),
-                             .rows = (unsigned int)extent[2],
-                             .columns = (unsigned int)extent[3]};
-    unsigned long long start = 0ULL;
-    int ok = narrow && (count != 0ULL) && arto_sieve_cells(&run, count) && arto_sieve_rest_priced(&run, &start);
-    run.sieve = (NoiseSieve){.held = start, .kept = run.kept, .kept_count = 0u, .offered = 0u};
-    if (ok)
-    {
-        arto_sieve_begun(source, &run, start);
-    }
-    ok = ok && arto_sieve_alone(&run, start, goal) && arto_sieve_sieved(&run);
-    if (ok)
-    {
-        arto_sieve_unread();
-        const unsigned long long differ = arto_sieve_rebuilt(&run, count);
-        arto_sieve_ended(source, &run, start, count, differ);
-        ok = differ == 0ULL;
-    }
-    else
-    {
-        arto_sieve_failed(source, narrow ? "the sieve failed" : "-N takes an element of 16 bits or fewer");
-    }
-    arto_sieve_cells_released(&run);
+    const int ok = arto_sieve_field(source, lanes, extent, parent.element, goal, &total);
     platform_cell_released(lanes, ARTO_SIEVE_PLACE);
     krep_side_release(&side);
     return ok;

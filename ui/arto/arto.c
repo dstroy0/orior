@@ -14,9 +14,9 @@
 // `fusermount3 -u <folder>`. A parent's files show at once. The bridge writes a parent into the cache only as a reader
 // opens one of its files. A read waits for its own bytes alone. On Linux alone, through FUSE (platform_mount.h).
 //
-// `arto -N [-m <member>] [-a <axes>] [-n <channel>] [-P <goal>] <source>` runs the sieve of the set N* over the source
-// and reports each term's bytes against kcr's crystal. It writes no file (arto_sieve.c). -P's goal picks the readers
-// that the sieve offers.
+// `arto -N [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] [-P <goal>] <source>` runs the sieve of the set N*
+// over the source. It reports each term's bytes against kcr's crystal. It writes no file (arto_sieve.c). -P's goal
+// picks the readers that the sieve offers. An image that -M tiles goes through the sieve one tile at a time.
 //
 // A FITS source of two or more images goes into a shard, <out.ksh>, a crystal for each image and the construction set
 // they share.
@@ -166,9 +166,10 @@ static void arto_usage(void)
               "     arto -t <in.kcr>...\n"
               "     arto -l <in.kcr>...\n"
               "     arto -F <folder> [-o <cache>] <in.kcr>...\n"
-              "     arto -N [-m <member>] [-a <axes>] [-n <channel>] [-P <goal>] <source>\n"
+              "     arto -N [-m <member>] [-a <axes>] [-n <channel>] [-M <bytes>] [-P <goal>] <source>\n"
               "     -N runs the sieve of the noise catalog over the source and writes no file. Under the size\n"
-              "     it offers each reader with a term, and under the encode or the decode only those that pay alone\n"
+              "     it offers each reader with a term, and under the encode or the decode only those that pay alone.\n"
+              "     An image that -M tiles runs the sieve over each tile, one tile in memory at a time\n"
               "     -F mounts each parent at <folder>/<in.kcr>.parent, read only, and writes a parent into the\n"
               "     cache (<folder>.cache where -o names none) as a reader opens one of its files; Linux alone\n"
               "     a FITS source of many images gives <source>.ksh, a shard, and -d, -t and -l take it\n"
@@ -1153,7 +1154,10 @@ int program_main(int argc, char **argv)
     }
     else if (args.mode == ARTO_SIEVE)
     {
-        failed = arto_sieve(argv[args.first_path], args.member, args.axes, args.channel, args.prefer.goal) ? 0 : 1;
+        failed = arto_sieve(argv[args.first_path], args.member, args.axes, args.channel, args.prefer.goal,
+                            args.memory / ENTRY_TILE_LANE_BYTES)
+                     ? 0
+                     : 1;
     }
     else
     {

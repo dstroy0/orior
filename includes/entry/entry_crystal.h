@@ -511,6 +511,17 @@ extern "C"
     // file. On 0 the call removes the shard
     int entry_shard_ingest(const EntryCrystalIngest *ingest);
 
+    // One tile of a grid as entry_tiles_each reads it: the tile's place, the count of tiles, and its head. `lanes` holds
+    // its lanes in a temporary cell that the call gives back after the return. `lanes` is NULL for a tile of one value
+    // throughout, which a shard keeps in its construction set alone. 1 goes on to the next tile, and 0 stops the read
+    typedef int (*EntryTileRead)(void *context, unsigned long long tile, unsigned long long tiles,
+                                 const EngineStream *head, unsigned short *lanes);
+
+    // Each tile of the grid that the ingest of `ingest->source` cuts under `ingest->lanes_most`, read in turn into
+    // `each`. Only one tile's lanes take memory at a time. The source is a TIFF array or one FITS image that goes as a
+    // grid. The call writes no file. 1, or 0 with the error set where the read or `each` fails
+    int entry_tiles_each(const EntryCrystalIngest *ingest, EntryTileRead each, void *context);
+
     // The shard at `shard` read, each crystal checked against its seal and rebuilt, and the parent written again and
     // checked against its CRC-32 and bytes. Where `folder` is not NULL the parent goes there by its name. `heard`,
     // where not NULL, takes the word of each piece as it reaches the file. On a device, the tiles of a grid load in
