@@ -7,10 +7,13 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "play_internal.h"
+#include "spine.h"
 #include "verba_scribo/verba_linea.h"
 
 // the end of the path of an atlas that is a skeleton, which the play bakes
 static const char s_skeleton_end[] = ".skeleton";
+// the end of the path of an atlas that is a skeleton of Spine, which the play imports, then bakes
+static const char s_spine_end[] = ".json";
 
 // A bake of the play. It holds the table of its pages and the owner of their cells. Its answer is REDDO2D_NO_CELL
 // where a page found no cell
@@ -21,19 +24,24 @@ typedef struct
     unsigned int answer;
 } PlayBake;
 
-unsigned int play_beside(char *out, const char *file, const char *name)
+// The first byte of the name of the file at `path`, after its last separator of either kind. A path with no separator
+// is a bare name, and the name starts at the path
+static const char *play_name_start(const char *path)
 {
     const char *const slash =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '/');
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '/');
     const char *const back =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = file, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '\\');
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES, .byte = '\\');
     const char *const last = ((slash != NULL) && ((back == NULL) || (slash > back))) ? slash : back;
+    return (last != NULL) ? (last + 1u) : path;
+}
+
+unsigned int play_beside(char *out, const char *file, const char *name)
+{
+    const char *const start = play_name_start(file);
     VerbaLinea line = mmgr_line_over(out, REDDO2D_MAP_PATH_BYTES);
-    if (last != NULL)
-    {
-        // the separator lies inside the path, after its start
-        (void)mmgr_line_put_n(&line, file, (size_t)(last - file) + 1u);
-    }
+    // the name starts inside the path, at or after its start
+    (void)mmgr_line_put_n(&line, file, (size_t)(start - file));
     mmgr_line_put(&line, name);
     return (mmgr_line_finish(&line) > 0u) ? REDDO2D_READ : REDDO2D_TEXT_LONG;
 }
@@ -250,17 +258,82 @@ static unsigned int play_live_kept(Reddo2dPlay *play, unsigned int file, const C
     return REDDO2D_READ;
 }
 
+// whether the path `path` ends in `end` of `end_bytes` bytes, its 0 among them
+static int play_ends(const char *path, const char *end, size_t end_bytes)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
+    return (length + 1u >= end_bytes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path + length + 1u - end_bytes,
+                                                     .other = end, .bytes = end_bytes) == 0);
+}
+
+// The JSON of Spine at `path`, `length` bytes at `text`, written onto `skeleton_out` as the text of a skeleton. The
+// skeleton takes the name of the file without its end. Then the atlas beside the JSON cuts into the folder of the art,
+// before the bake reads that art. The answer is REDDO2D_READ, or a refusal put into the play. A refusal of the import
+// names its line in the JSON. A refusal of the cut names its file and its line in the atlas
+static unsigned int play_spine_imported(Reddo2dPlay *play, const char *path, const char *text, unsigned int length,
+                                        PlatformText *skeleton_out, const CellOwner *owner)
+{
+    const char *const start = play_name_start(path);
+    const size_t path_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
+    const char *const end = path + path_length + 1u - sizeof(s_spine_end);
+    char name[REDDO2D_CHAIN_BYTES];
+    VerbaLinea name_line = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
+    // The caller checks the end of the path first. A separator is never in the end, and so the end is at or after
+    // the start of the name
+    (void)mmgr_line_put_n(&name_line, start, (size_t)(end - start));
+    if (mmgr_line_finish(&name_line) == 0u)
+    {
+        return play_refused(play, path, 0u, REDDO2D_TEXT_LONG);
+    }
+    unsigned int line = 0u;
+    char images[REDDO2D_CHAIN_BYTES];
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = text, .length = length, .name = name,
+                   .text_out = skeleton_out, .owner = owner, .line_out = &line, .images_out = images);
+    if (answer != REDDO2D_READ)
+    {
+        return play_refused(play, path, line, answer);
+    }
+    char refused[REDDO2D_ART_PATH];
+    const unsigned int cut = EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = images,
+                                        .owner = owner, .line_out = &line, .path_out = refused);
+    // a cut that refuses before it names a file names the JSON
+    return (cut == REDDO2D_READ) ? cut : play_refused(play, (refused[0u] != '\0') ? refused : path, line, cut);
+}
+
 unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live, Raster *pages,
                               const CellOwner *owner)
 {
     char folder[REDDO2D_MAP_PATH_BYTES];
     (void)play_beside(folder, path, ".");
-    char *text = NULL;
+    char *read = NULL;
     unsigned int length = 0u;
-    unsigned int answer = play_text_read(play, path, owner, &text, &length);
+    unsigned int answer = play_text_read(play, path, owner, &read, &length);
     if (answer != REDDO2D_READ)
     {
         return play_refused(play, path, 0u, answer);
+    }
+    // The import of a skeleton of Spine grows across many writes, and so it takes the movable tier, as each text of a
+    // run does. The JSON goes back after the import, and the bake reads the text of the import
+    const embed_bool of_spine = play_ends(path, s_spine_end, sizeof(s_spine_end)) ? EMBED_TRUE : EMBED_FALSE;
+    PlatformText imported;
+    // the place of an owner is a row of the list of owners, which an unsigned int holds
+    platform_text_begun(&imported, PLAY_FILE_BYTES, (unsigned int)owner->place, PLATFORM_TIER_MOVABLE);
+    const char *text = read;
+    if (of_spine)
+    {
+        answer = play_spine_imported(play, path, read, length, &imported, owner);
+        g_platform_guard->buf_release(read, owner);
+        read = NULL;
+        text = (answer == REDDO2D_READ) ? platform_text_bytes(&imported) : NULL;
+        answer = ((answer == REDDO2D_READ) && (text == NULL)) ? play_refused(play, path, 0u, REDDO2D_NO_CELL) : answer;
+        // the text of the import is PLAY_FILE_BYTES at most, which an unsigned int holds
+        length = (unsigned int)platform_text_size(&imported);
+    }
+    if (answer != REDDO2D_READ)
+    {
+        platform_text_ended(&imported);
+        return answer;
     }
     PlayBake bake = {pages, owner, REDDO2D_READ};
     unsigned int line = 0u;
@@ -268,7 +341,8 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
     answer = EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = text, .length = length, .folder = folder,
                         .page_side = REDDO2D_BAKE_SIDE, .scale = scale, .live = live, .page_put = play_page_put,
                         .context = &bake, .sheet = &play->sheet, .owner = owner, .line_out = &line, .step_out = &step);
-    g_platform_guard->buf_release(text, owner);
+    g_platform_guard->buf_release(read, owner);
+    platform_text_ended(&imported);
     if ((answer == REDDO2D_READ) && (bake.answer != REDDO2D_READ))
     {
         EMBED_CALL(reddo2d_sheet.ended, Reddo2dSheetCfg, .sheet = &play->sheet, .owner = owner);
@@ -277,7 +351,9 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
     char art[REDDO2D_MAP_PATH_BYTES];
     const int of_art = (answer != REDDO2D_READ) && (step == REDDO2D_SHEET_ART) &&
                        (play_beside(art, path, play->sheet.skeleton.images) == REDDO2D_READ);
-    return (answer == REDDO2D_READ) ? answer : play_refused(play, of_art ? art : path, line, answer);
+    // a line of the imported text is not a line of the JSON, and thus a refusal of the skeleton names no line
+    const unsigned int refused_line = (of_spine && !of_art) ? 0u : line;
+    return (answer == REDDO2D_READ) ? answer : play_refused(play, of_art ? art : path, refused_line, answer);
 }
 
 // The skeleton at `path` baked into the atlas `file` of the play, with its pages. The answer is REDDO2D_READ, or a
@@ -297,14 +373,6 @@ static unsigned int play_skeleton_baked(Reddo2dPlay *play, unsigned int file, co
     return (answer == REDDO2D_READ) ? answer : play_refused(play, path, 0u, answer);
 }
 
-// whether the path `path` ends in `end` of `end_bytes` bytes, its 0 among them
-static int play_ends(const char *path, const char *end, size_t end_bytes)
-{
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = REDDO2D_MAP_PATH_BYTES);
-    return (length + 1u >= end_bytes) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path + length + 1u - end_bytes,
-                                                     .other = end, .bytes = end_bytes) == 0);
-}
-
 // The atlas `file` of the game read, or baked where it is a skeleton. The answer is REDDO2D_READ, or a refusal put
 // into the play
 static unsigned int play_atlas_read(Reddo2dPlay *play, unsigned int file, const CellOwner *owner)
@@ -315,7 +383,7 @@ static unsigned int play_atlas_read(Reddo2dPlay *play, unsigned int file, const 
     {
         return play_refused(play, play->game_path, named->line, REDDO2D_TEXT_LONG);
     }
-    if (play_ends(path, s_skeleton_end, sizeof(s_skeleton_end)))
+    if (play_ends(path, s_skeleton_end, sizeof(s_skeleton_end)) || play_ends(path, s_spine_end, sizeof(s_spine_end)))
     {
         return play_skeleton_baked(play, file, path, owner);
     }

@@ -6,7 +6,6 @@
     { "label": "command-line-help.deploy", "command": "deploy", "args": "<deployment> <preview|send|roll back> [replace them|retain them] [delete them|retain them]" },
     { "label": "command-line-help.libraries", "command": "libraries", "args": "<program>" },
     { "label": "command-line-help.sea", "command": "sea", "args": "<script> <program> [module]" },
-    { "label": "command-line-help.bake", "command": "bake", "args": "<skeleton> <folder>" },
     { "label": "command-line-help.write-raised", "command": "write-raised", "args": "<staged> <file>", "hidden": true },
     { "label": "command-line-help.tessera-raised", "command": "tessera-raised", "args": "<job> <tree> <account>", "hidden": true },
     { "label": "command-line-help.root", "command": "--root" },
@@ -451,19 +450,6 @@
         { "label": "menu.tab.notebook-clear", "command": "notebook-clear", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-delete", "command": "notebook-delete", "args": "[file]", "hidden": true },
         { "label": "menu.tab.notebook-kernel", "command": "notebook-kernel", "args": "<kernel>", "hidden": true }
-      ]
-    },
-    {
-      "title": "menu.r2d",
-      "popup": true,
-      "items": [
-        { "label": "menu.r2d.r2d-setup", "command": "r2d-setup", "args": "[file]" },
-        { "label": "menu.r2d.r2d-animate", "command": "r2d-animate", "args": "[file]" },
-        { "label": "menu.r2d.r2d-dopesheet", "command": "r2d-dopesheet", "args": "[file]" },
-        { "label": "menu.r2d.r2d-graph", "command": "r2d-graph", "args": "[file]" },
-        { "label": "menu.r2d.r2d-play", "command": "r2d-play", "args": "[file]" },
-        { "label": "menu.r2d.r2d-preview", "command": "r2d-preview", "args": "[file]" },
-        { "label": "menu.r2d.r2d-preferences", "command": "r2d-preferences", "args": "[file]" }
       ]
     },
     {

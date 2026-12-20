@@ -48,10 +48,24 @@ bash "$TOP/ui/cli/build.sh" window-library "$TARGET" || exit 1
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
 GUI_NAME="$(awk -F'\t' '$1 == "gui" { print $2 }' "$TOP/bin_names.tsv")"
 NAME="$(awk -F'\t' '$1 == "r2d" { print $2 }' "$TOP/bin_names.tsv")"
+BUNDLE_NAME="$(awk -F'\t' '$1 == "plugins_bundle" { print $2 }' "$TOP/bin_names.tsv")"
 OUT="$TOP/build/cli/$TARGET"
-SOURCES=("$HERE"/*.c "$BODY")
+# What comes with r2d, which the bundler of ui/cli/build.sh for this machine writes. It holds the catalog of the
+# commands of r2d, and the messages of the library joined with those of r2d. Its object links before the library, and
+# thus the catalog of the library stays out of r2d
+HOST_SUFFIX=""
+case "$HOST" in *windows*) HOST_SUFFIX=".exe" ;; *) ;; esac
+CLI="$TOP/ui/cli"
+"$TOP/build/cli/$HOST/bundle/$BUNDLE_NAME$HOST_SUFFIX" "$TOP/ui/plugins" "$CLI/toolchains.json" "$HERE/commands.json" \
+    "$CLI/src/scripts/host.js" "$CLI/release_notes.md" "$CLI/messages" "$HERE/messages" "$OUT/r2d_bundled.c" ||
+    { echo "  build failed: the bundler did not write r2d_bundled.c"; exit 1; }
+# every source of r2d, in each of its folders, with the system's body and what comes with it
+SOURCES=("$BODY" "$OUT/r2d_bundled.c")
 [ -n "$BODY_CLIENT" ] && SOURCES+=("$BODY_CLIENT" "$BODY_REQUESTS")
-"$CC" "--target=$TARGET" -std=c11 -O2 -g "${LTO_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" \
+while IFS= read -r source; do
+    SOURCES+=("$source")
+done < <(find "$HERE" -name '*.c' | sort)
+"$CC" "--target=$TARGET" -std=c11 -O2 -g -I "$CLI/src" -I "$TOP/includes" "${LTO_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" \
     ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$OUT/$NAME$SUFFIX" \
     "${SOURCES[@]}" "$OUT/lib$GUI_NAME.a" "$OUT/lib$CLI_NAME.a" "${LIBRARIES[@]}" || exit 1
 echo "$OUT/$NAME$SUFFIX"

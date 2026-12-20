@@ -9,9 +9,10 @@
 //
 // Then comes the host that runs a script plugin's code, the bytes of scripts/host.js as g_cli_scripts_host. Then come
 // the notes of the release, the bytes of release_notes.md as g_release_notes. Last come the message catalogs, one
-// for each locale's file in the messages' folder, with the table g_messages of their tags.
+// for each locale's file in the first messages' folder, with the table g_messages of their tags. A later messages'
+// folder, as the folder of a program of its own, joins its members to the catalog of each locale.
 //
-// Run it as `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <messages>
+// Run it as `plugins_bundle <plugins> <toolchains.json> <commands.json> <host.js> <release_notes.md> <messages>...
 // <out.c>`. The program writes the file a piece at a time. A plugin's array goes through a line of fixed bytes, which
 // puts its text on the end of the file each time it fills. Each other piece's text goes in a cell of the temporary
 // tier, sized to the bytes it encodes
@@ -81,6 +82,9 @@ typedef struct
     unsigned long long needed;
     CliBundlePlugin *plugin;
     CliBundleFound *found;
+    char *const *folders;
+    unsigned int folders_count;
+    unsigned long long *size_out;
 } PluginsBundleCtx;
 
 // The folder that the code reads a coded plugin's code from, and the bytes of its files, summed as the code finds each
@@ -331,9 +335,39 @@ EMBED_INLINE int cli_plugin_path(const PluginsBundleCtx *args)
     return mmgr_line_finish(&line) != 0ULL;
 }
 
-// the bytes of the file at `path_read` written as the array `name`, ended by a 0 that its size leaves out. Its size
-// goes as `name`_size, on the end of the file at `written`: 1, or 0 where the code cannot read the file or the text
-// refused
+// the `size` bytes at `bytes` written as the array `name`, ended by a 0 that its size leaves out. Its size goes as
+// `name`_size, on the end of the file at `written`: 1, or 0 where the text has no cell or the file refused it
+EMBED_INLINE int cli_bytes_bundle(const PluginsBundleCtx *args)
+{
+    const unsigned long long text_bytes =
+        EMBED_CALL(cli_array_text_bytes, PluginsBundleCtx, .size = args->size, .name = args->name);
+    char *const text = g_platform_guard->temporary_buf_alloc(text_bytes, g_bundle_owner);
+    if (text == NULL)
+    {
+        return 0;
+    }
+    VerbaLinea out = {text, text_bytes, 0ULL};
+    mmgr_line_put(&out, "const unsigned char ");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, "[] = {");
+    for (unsigned long long byte = 0ULL; byte < args->size; byte += 1ULL)
+    {
+        mmgr_line_put(&out, ((byte % CLI_BUNDLE_LINE_BYTES) == 0ULL) ? "\n    0x" : " 0x");
+        mmgr_line_hex(&out, args->bytes[byte], 2u);
+        mmgr_line_ch(&out, ',');
+    }
+    mmgr_line_put(&out, "\n    0x00};\n\nconst unsigned long long ");
+    mmgr_line_put(&out, args->name);
+    mmgr_line_put(&out, "_size = ");
+    mmgr_line_decimal(&out, args->size, 1u);
+    mmgr_line_put(&out, "ull;\n");
+    const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
+    g_platform_guard->buf_release(text, g_bundle_owner);
+    return appended;
+}
+
+// The bytes of the file at `path_read` written as the array `name`, as cli_bytes_bundle writes them. 1, or 0 where the
+// code cannot read the file or the text refused
 EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
 {
     unsigned long long size = 0ULL;
@@ -343,31 +377,8 @@ EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
     {
         return 0;
     }
-    const unsigned long long text_bytes =
-        EMBED_CALL(cli_array_text_bytes, PluginsBundleCtx, .size = size, .name = args->name);
-    char *const text = g_platform_guard->temporary_buf_alloc(text_bytes, g_bundle_owner);
-    if (text == NULL)
-    {
-        g_platform_guard->buf_release((void *)(embed_word)bytes, g_bundle_owner);
-        return 0;
-    }
-    VerbaLinea out = {text, text_bytes, 0ULL};
-    mmgr_line_put(&out, "const unsigned char ");
-    mmgr_line_put(&out, args->name);
-    mmgr_line_put(&out, "[] = {");
-    for (unsigned long long byte = 0ULL; byte < size; byte += 1ULL)
-    {
-        mmgr_line_put(&out, ((byte % CLI_BUNDLE_LINE_BYTES) == 0ULL) ? "\n    0x" : " 0x");
-        mmgr_line_hex(&out, bytes[byte], 2u);
-        mmgr_line_ch(&out, ',');
-    }
-    mmgr_line_put(&out, "\n    0x00};\n\nconst unsigned long long ");
-    mmgr_line_put(&out, args->name);
-    mmgr_line_put(&out, "_size = ");
-    mmgr_line_decimal(&out, size, 1u);
-    mmgr_line_put(&out, "ull;\n");
-    const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
-    g_platform_guard->buf_release(text, g_bundle_owner);
+    const int appended = EMBED_CALL(cli_bytes_bundle, PluginsBundleCtx, .bytes = bytes, .size = size,
+                                    .name = args->name, .written = args->written);
     g_platform_guard->buf_release((void *)(embed_word)bytes, g_bundle_owner);
     return appended;
 }
@@ -514,13 +525,117 @@ static int cli_locale_order(const void *one, const void *other)
                       .other_pointer = (const char *)other);
 }
 
-// The catalog of each locale in the folder `folder` bundled on the end of the file at `written`, as the array
-// cli_messages_text_ and its place. Then the table g_messages of each one's tag, in the order of the tags, and its
-// count. 1, or 0 where a catalog does not read, a tag does not fit, or the folder holds no en.json
+// the message folders that one bundle joins at max: the folder of the library, and the folder of a program of its own
+#define CLI_BUNDLE_FOLDERS 4u
+
+// The members of the object "messages" of the catalog `bytes`, `size` bytes, between the braces of the object. Their
+// first byte goes into `from_out` and their count into `length_out`. Each catalog of orior ends with that object. 1, or
+// 0 where the catalog holds no such object
+static int cli_members_found(const unsigned char *bytes, unsigned long long size, unsigned long long *from_out,
+                             unsigned long long *length_out)
+{
+    // Explicit cast reads the bytes of the catalog as its text
+    const char *const text = (const char *)bytes;
+    const char *const named = cellul.find(&(CatenaFinitaCfg){.src = text, .cap = size, .other = "\"messages\""});
+    // the name is inside the text, at or after its start
+    const char *const open = (named != NULL)
+                                 ? cellul.chr(&(CatenaFinitaCfg){
+                                       .src = named, .cap = size - (unsigned long long)(named - text), .byte = '{'})
+                                 : NULL;
+    const char *const outer = cellul.chr_last(&(CatenaFinitaCfg){.src = text, .cap = size, .byte = '}'});
+    // the brace of the object is before the brace that ends the catalog, as tested
+    const char *const close =
+        ((open != NULL) && (outer != NULL) && (outer > open))
+            ? cellul.chr_last(&(CatenaFinitaCfg){.src = open, .cap = (unsigned long long)(outer - open), .byte = '}'})
+            : NULL;
+    if ((close == NULL) || (close <= open))
+    {
+        return 0;
+    }
+    // both braces are inside the text, the close after the open, as tested
+    *from_out = (unsigned long long)(open - text) + 1ULL;
+    *length_out = (unsigned long long)(close - open) - 1ULL;
+    return 1;
+}
+
+// The catalog of the locale `id` in each of the `folders_count` folders `folders`, bundled as the array `name` on the
+// end of the file at `written`. Its size goes into `size_out`. The first folder holds the catalog, and a later folder
+// that holds none adds nothing. One catalog goes as its file is. More go as one catalog that holds the members of each,
+// in the order of the folders. 1, or 0 where a catalog does not read or has no object "messages"
+EMBED_INLINE int cli_catalog_joined(const PluginsBundleCtx *args)
+{
+    const unsigned char *bytes[CLI_BUNDLE_FOLDERS] = {NULL};
+    unsigned long long sizes[CLI_BUNDLE_FOLDERS] = {0ULL};
+    unsigned long long froms[CLI_BUNDLE_FOLDERS] = {0ULL};
+    unsigned long long lengths[CLI_BUNDLE_FOLDERS] = {0ULL};
+    unsigned long long total = 64ULL;
+    int read = 1;
+    for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        VerbaLinea path_line = {path, sizeof(path), 0ULL};
+        mmgr_line_put(&path_line, args->folders[folder]);
+        mmgr_line_ch(&path_line, '/');
+        mmgr_line_put(&path_line, args->id);
+        mmgr_line_put(&path_line, ".json");
+        bytes[folder] = (mmgr_line_finish(&path_line) != 0ULL)
+                            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                         .size_pointer = &sizes[folder], .owner = g_bundle_owner)
+                            : NULL;
+        read = read && ((folder != 0u) || (bytes[0] != NULL)) &&
+               ((bytes[folder] == NULL) ||
+                cli_members_found(bytes[folder], sizes[folder], &froms[folder], &lengths[folder]));
+        total += lengths[folder] + 1ULL;
+    }
+    int bundled = 0;
+    if (read && (args->folders_count == 1u))
+    {
+        *args->size_out = sizes[0];
+        bundled = EMBED_CALL(cli_bytes_bundle, PluginsBundleCtx, .bytes = bytes[0], .size = sizes[0],
+                             .name = args->name, .written = args->written);
+    }
+    else if (read)
+    {
+        char *const joined = g_platform_guard->temporary_buf_alloc(total, g_bundle_owner);
+        VerbaLinea out = {joined, (joined != NULL) ? total : 0ULL, 0ULL};
+        mmgr_line_put(&out, "{\"messages\": {");
+        int members = 0;
+        for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
+        {
+            // Explicit cast reads the bytes of the catalog as its text
+            const char *const inside = (const char *)bytes[folder] + froms[folder];
+            // a catalog with no member holds no quote between its braces, and adds nothing
+            if ((bytes[folder] != NULL) &&
+                (cellul.chr(&(CatenaFinitaCfg){.src = inside, .cap = lengths[folder], .byte = '"'}) != NULL))
+            {
+                mmgr_line_put(&out, members ? "," : "");
+                (void)mmgr_line_put_n(&out, inside, (size_t)lengths[folder]);
+                members = 1;
+            }
+        }
+        mmgr_line_put(&out, "}}");
+        *args->size_out = out.at;
+        // Explicit cast reads the joined text as the bytes of the array
+        bundled = mmgr_line_ok(&out) && (joined != NULL) &&
+                  EMBED_CALL(cli_bytes_bundle, PluginsBundleCtx, .bytes = (const unsigned char *)joined, .size = out.at,
+                             .name = args->name, .written = args->written);
+        g_platform_guard->buf_release(joined, g_bundle_owner);
+    }
+    for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
+    {
+        g_platform_guard->buf_release((void *)(embed_word)bytes[folder], g_bundle_owner);
+    }
+    return bundled;
+}
+
+// The catalog of each locale of the first folder of `folders` bundled on the end of the file at `written`, as the
+// array cli_messages_text_ and its place. The catalog of a locale joins its catalogs in each folder. Then the table
+// g_messages of each one's tag, in the order of the tags, and its count. 1, or 0 where a catalog does not read, a tag
+// does not fit, or the first folder holds no en.json
 EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
 {
     static CliBundleLocales s_locales;
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
+    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[0],
                .each = cli_locale_each, .context_bytess = &s_locales);
     EMBED_CALL(cli_sort, CliSortCfg, .base = s_locales.tag, .count = s_locales.count, .size = MESSAGES_TAG,
                .order = cli_locale_order);
@@ -533,20 +648,17 @@ EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
     {
         return 0;
     }
-    char path[PATH_MAX_LEN];
     char name[NAME_MAX_LEN];
+    unsigned long long sizes[CLI_BUNDLE_LOCALES] = {0ULL};
     for (unsigned int at = 0u; at < s_locales.count; at += 1u)
     {
-        VerbaLinea path_line = {path, sizeof(path), 0ULL};
-        mmgr_line_put(&path_line, args->folder);
-        mmgr_line_ch(&path_line, '/');
-        mmgr_line_put(&path_line, s_locales.tag[at]);
-        mmgr_line_put(&path_line, ".json");
         VerbaLinea name_line = {name, sizeof(name), 0ULL};
         mmgr_line_put(&name_line, "cli_messages_text_");
         mmgr_line_decimal(&name_line, at, 1u);
-        if ((mmgr_line_finish(&path_line) == 0ULL) || (mmgr_line_finish(&name_line) == 0ULL) ||
-            !EMBED_CALL(cli_file_bundle, PluginsBundleCtx, .path_read = path, .name = name, .written = args->written) ||
+        if ((mmgr_line_finish(&name_line) == 0ULL) ||
+            !EMBED_CALL(cli_catalog_joined, PluginsBundleCtx, .folders = args->folders,
+                        .folders_count = args->folders_count, .id = s_locales.tag[at], .name = name,
+                        .written = args->written, .size_out = &sizes[at]) ||
             !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->written, .bytes = "\n",
                         .size = 1ULL, .fresh = 0))
         {
@@ -559,14 +671,7 @@ EMBED_INLINE int cli_messages_appended(const PluginsBundleCtx *args)
     for (unsigned int at = 0u; at < s_locales.count; at += 1u)
     {
         // the size as a number, since an initializer of the table takes no other object
-        VerbaLinea path_line = {path, sizeof(path), 0ULL};
-        mmgr_line_put(&path_line, args->folder);
-        mmgr_line_ch(&path_line, '/');
-        mmgr_line_put(&path_line, s_locales.tag[at]);
-        mmgr_line_put(&path_line, ".json");
-        (void)mmgr_line_finish(&path_line);
-        unsigned long long size = 0ULL;
-        EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = path, .size_pointer = &size);
+        const unsigned long long size = sizes[at];
         mmgr_line_put(&out, "    {\"");
         mmgr_line_put(&out, s_locales.tag[at]);
         mmgr_line_put(&out, "\", cli_messages_text_");
@@ -595,11 +700,14 @@ int program_main(int count, char **words)
         "\"plugins/plugins.h\"\n"
         "#include \"scripts/scripts.h\"\n#include \"toolchains/toolchains.h\"\n\n";
     (void)pool_made(POOL_BYTES);
-    if (count != 8)
+    // the words of the folders of the messages, one or more, are between the notes of the release and the output
+    if ((count < 8) || (count > (int)(7u + CLI_BUNDLE_FOLDERS)))
     {
         return 2;
     }
-    const char *const written = words[7];
+    // the count of the words is at least 8, as tested
+    const unsigned int folders_count = (unsigned int)count - 7u;
+    const char *const written = words[count - 1];
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = words[1], .each = cli_folder_each,
                .context_bytess = &found);
     if (!EMBED_CALL(cli_found_sorted, PluginsBundleCtx, .found = &found) ||
@@ -633,7 +741,8 @@ int program_main(int count, char **words)
                     .written = written) ||
         !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = "\n", .size = 1ULL,
                     .fresh = 0) ||
-        !EMBED_CALL(cli_messages_appended, PluginsBundleCtx, .folder = words[6], .written = written))
+        !EMBED_CALL(cli_messages_appended, PluginsBundleCtx, .folders = words + 6, .folders_count = folders_count,
+                    .written = written))
     {
         return 1;
     }

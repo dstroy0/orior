@@ -121,6 +121,50 @@ typedef struct
     ReachAnswer answer;
 } CliRunWindowCell;
 
+// The command sent to a window open on the tree `found_text`, none where `found` is 0, and its answer written with its
+// exit. 1 where a window answered or the send failed, and 0 where no window is open there
+static int run_reached(const CommandLineRunCtx *args, CliRunWindowCell *cell, int found, const char *found_text)
+{
+    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+    const int requested = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = found ? found_text : NULL,
+                                     .menu = args->menu, .command = args->command, .request = args->request,
+                                     .count = args->count, .answer = &cell->answer, .err_msg = &err_msg);
+    if (requested == 0)
+    {
+        EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
+                   .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
+        EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
+        return 1;
+    }
+    if (requested < 0)
+    {
+        return 0;
+    }
+    const int answered = cell->answer.text[0] != '\0';
+    if (answered && cell->answer.done)
+    {
+        EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = cell->answer.text);
+    }
+    if (answered && !cell->answer.done)
+    {
+        EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx, .text = cell->answer.text);
+    }
+    EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = cell->answer.done ? 0 : WRONG);
+    return 1;
+}
+
+// the tree of the command into `found_text`: the one that `named` names, or the one around the current folder. 1, or 0
+// where there is none
+static int run_tree_found(const CommandLineRunCtx *args, char *found_text)
+{
+    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
+    const int found = (args->named != NULL) ? EMBED_CALL(command_line_named.tree, CommandLineNamedCfg,
+                                                         .named = args->named, .root = found_text, .err_msg = &err_msg)
+                                            : EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found_text);
+    args->scratch->msg_buf[0] = '\0';
+    return found;
+}
+
 // run_window, working in `cell`
 static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cell)
 {
@@ -129,39 +173,13 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
     const char *command = args->command;
     const char *const *arguments = args->request;
     unsigned int count = args->count;
-    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
     char found_text[PATH_MAX_LEN];
-    const int found = (named != NULL) ? EMBED_CALL(command_line_named.tree, CommandLineNamedCfg, .named = named,
-                                                   .root = found_text, .err_msg = &err_msg)
-                                      : EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = found_text);
-    err_msg.at = 0ULL;
-    if (command[0] != '\0')
+    const int found = run_tree_found(args, found_text);
+    if ((command[0] != '\0') && run_reached(args, cell, found, found_text))
     {
-        const int requested = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = found ? found_text : NULL,
-                                         .menu = menu, .command = command, .request = arguments, .count = count,
-                                         .answer = &cell->answer, .err_msg = &err_msg);
-        if (requested == 0)
-        {
-            EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
-                       .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
-            EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = WRONG);
-            return;
-        }
-        if (requested > 0)
-        {
-            const int answered = cell->answer.text[0] != '\0';
-            if (answered && cell->answer.done)
-            {
-                EMBED_CALL(command_line_internal.out, CommandLineCommandLineCtx, .text = cell->answer.text);
-            }
-            if (answered && !cell->answer.done)
-            {
-                EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx, .text = cell->answer.text);
-            }
-            EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = cell->answer.done ? 0 : WRONG);
-            return;
-        }
+        return;
     }
+    VerbaLinea err_msg = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
     if (EMBED_CALL(cli_at_terminal_command.runs, CliAtTerminalCommandCfg, .command = command))
     {
         if (!found && !EMBED_CALL(path_capacity_internal.folder_current, PathCapacityCtx, .path_out = found_text,
@@ -222,6 +240,24 @@ static void run_window(const CommandLineRunCtx *args)
     g_platform_guard->buf_release(cell, g_command_line_owner);
 }
 
+// A command of a menu that the catalog does not hold, sent to the windows open on the tree. A program of its own, as
+// r2d, opens a window with menus of its own, and the window that holds the menu runs the command. 1 where a window
+// answered or the send failed, and 0 where no window is open there
+static int run_other_window(const CommandLineRunCtx *args)
+{
+    CliRunWindowCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_command_line_owner);
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
+    char found_text[PATH_MAX_LEN];
+    const int found = run_tree_found(args, found_text);
+    const int reached = run_reached(args, cell, found, found_text);
+    g_platform_guard->buf_release(cell, g_command_line_owner);
+    return reached;
+}
+
 // the help written to the output, its spaces at the end not
 static void run_help(void)
 {
@@ -280,6 +316,16 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
             EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->msg_buf,
                        .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = NO_CODE);
+            return;
+        }
+        if ((count >= 2u) && run_other_window(&(CommandLineRunCtx){.scratch = args->scratch,
+                                                                   .outcome = args->outcome,
+                                                                   .named = named,
+                                                                   .menu = first,
+                                                                   .command = words[1],
+                                                                   .request = words + 2,
+                                                                   .count = count - 2u}))
+        {
             return;
         }
         VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};

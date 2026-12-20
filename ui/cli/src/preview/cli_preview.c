@@ -18,10 +18,8 @@
 #include "../../../../includes/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "preview_game.h"
 #include "preview_latex.h"
 #include "preview_markdown.h"
-#include "preview_skeleton.h"
 
 // a scale's whole, in percent; a line's fraction's whole; and no block
 #define PREVIEW_SCALE_ONE 100
@@ -35,15 +33,14 @@ typedef struct
     unsigned int type;
 } PreviewEnding;
 
-// the endings of preview.js TYPES, in its order, then the skeleton and the game of reddo2d
+// the endings of preview.js TYPES, in its order
 static const PreviewEnding s_endings[] = {
     {"md", CLI_PREVIEW_MARKDOWN},   {"markdown", CLI_PREVIEW_MARKDOWN}, {"mdown", CLI_PREVIEW_MARKDOWN},
     {"mkd", CLI_PREVIEW_MARKDOWN},  {"mdx", CLI_PREVIEW_MARKDOWN},      {"html", CLI_PREVIEW_HTML},
     {"htm", CLI_PREVIEW_HTML},      {"xhtml", CLI_PREVIEW_HTML},        {"css", CLI_PREVIEW_CSS},
     {"svg", CLI_PREVIEW_SVG},       {"mmd", CLI_PREVIEW_MERMAID},       {"mermaid", CLI_PREVIEW_MERMAID},
     {"tex", CLI_PREVIEW_LATEX},     {"latex", CLI_PREVIEW_LATEX},       {"ltx", CLI_PREVIEW_LATEX},
-    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS},     {"skeleton", CLI_PREVIEW_SKELETON},
-    {"game", CLI_PREVIEW_GAME},
+    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS},
 };
 
 // the modes' words, as the setting saves them and the command reads them, in the modes' order
@@ -71,7 +68,6 @@ typedef struct
     int positioned;
     int width_px;
     int height_px;
-    int scale;
     int top_px;
     unsigned long long looked_ms;
     unsigned long long editor_top;
@@ -613,8 +609,6 @@ int cli_preview_show(const CliPreviewCfg *args)
     {
         const int was = s_preview.bound;
         EMBED_CALL(items_released, PreviewCtx, .key = NULL);
-        EMBED_CALL(cli_preview_skeleton.ended, CliPreviewSkeletonCfg, .items = NULL);
-        EMBED_CALL(cli_preview_game.ended, CliPreviewGameCfg, .items = NULL);
         s_preview.bound = 0;
         s_preview.key[0] = '\0';
         s_preview.path[0] = '\0';
@@ -635,8 +629,6 @@ int cli_preview_show(const CliPreviewCfg *args)
         return 0;
     }
     EMBED_CALL(items_released, PreviewCtx, .key = NULL);
-    EMBED_CALL(cli_preview_skeleton.ended, CliPreviewSkeletonCfg, .items = NULL);
-    EMBED_CALL(cli_preview_game.ended, CliPreviewGameCfg, .items = NULL);
     memor.cpy(&(MemoriaCfg){.dst = s_preview.key, .src = args->key, .bytes = key_bytes});
     memor.cpy(&(MemoriaCfg){.dst = s_preview.path, .src = path, .bytes = path_bytes});
     s_preview.bound = 1;
@@ -670,14 +662,6 @@ static int preview_laid(const char *text, unsigned long long size, const Preview
     case CLI_PREVIEW_LATEX:
         return EMBED_CALL(cli_preview_latex.layout, CliPreviewLatexCfg, .text = text, .length = size,
                           .folder = looked->folder, .plugin = looked->plugin, .first_line = 0u, .items = fresh);
-    case CLI_PREVIEW_SKELETON:
-        return EMBED_CALL(cli_preview_skeleton.layout, CliPreviewSkeletonCfg, .text = text, .length = size,
-                          .root = command_line_root(), .path = s_preview.path, .width_px = looked->width,
-                          .items = fresh, .line = looked->line);
-    case CLI_PREVIEW_GAME:
-        return EMBED_CALL(cli_preview_game.layout, CliPreviewGameCfg, .text = text, .length = size,
-                          .root = command_line_root(), .path = s_preview.path, .width_px = looked->width,
-                          .height_px = s_preview.height_px, .scale = s_preview.scale, .items = fresh);
     default:
         return EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = text, .length = size,
                           .first_line = 0u, .width_px = looked->width, .items = fresh);
@@ -746,11 +730,10 @@ static void preview_text_looked(const EachTextLengthCfg *args)
     }
 }
 
-// whether the bound view's type has items: Markdown, LaTeX, a skeleton and a game
+// whether the bound view's type has items: Markdown and LaTeX
 static int preview_laid_out(void)
 {
-    return (s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX) ||
-           (s_preview.type == CLI_PREVIEW_SKELETON) || (s_preview.type == CLI_PREVIEW_GAME);
+    return (s_preview.type == CLI_PREVIEW_MARKDOWN) || (s_preview.type == CLI_PREVIEW_LATEX);
 }
 
 int cli_preview_step(const CliPreviewCfg *args)
@@ -760,20 +743,15 @@ int cli_preview_step(const CliPreviewCfg *args)
     {
         return redrawn;
     }
-    const int skeleton = s_preview.type == CLI_PREVIEW_SKELETON;
-    const int game = s_preview.type == CLI_PREVIEW_GAME;
     const int scale = (args->scale > 0) ? args->scale : PREVIEW_SCALE_ONE;
     // a rectangle's sides in the page's pixels are smaller than in the frame's at any scale past a whole
     const int width = (int)(((long long)args->width_px * PREVIEW_SCALE_ONE) / scale);
-    const int height = (int)(((long long)args->height_px * PREVIEW_SCALE_ONE) / scale);
-    s_preview.height_px = height;
-    s_preview.scale = scale;
+    s_preview.height_px = (int)(((long long)args->height_px * PREVIEW_SCALE_ONE) / scale);
     if (width != s_preview.width_px)
     {
-        // a text set on pages keeps its layout at any width, and only its zoom moves. A skeleton sets its items out
-        // again at its step, and does not bake again. A game makes its view again at its step, and does not begin again
+        // a text set on pages keeps its layout at any width, and only its zoom moves
         s_preview.width_px = width;
-        s_preview.positioned = s_preview.positioned && ((s_preview.items.pages != 0u) || skeleton || game);
+        s_preview.positioned = s_preview.positioned && (s_preview.items.pages != 0u);
         s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px);
         redrawn = 1;
     }
@@ -796,18 +774,6 @@ int cli_preview_step(const CliPreviewCfg *args)
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_preview.key, .each = preview_text_looked,
                          .context = &looked);
         redrawn = looked.redrawn || redrawn;
-    }
-    if (skeleton)
-    {
-        return EMBED_CALL(cli_preview_skeleton.step, CliPreviewSkeletonCfg, .width_px = width,
-                          .items = &s_preview.items, .line = cursor.line, .now_ms = args->now_ms) ||
-               redrawn;
-    }
-    if (game)
-    {
-        return EMBED_CALL(cli_preview_game.step, CliPreviewGameCfg, .width_px = width, .height_px = height,
-                          .scale = scale, .items = &s_preview.items, .now_ms = args->now_ms) ||
-               redrawn;
     }
     // the editor's top moved by the editor: the preview follows it to the same place between two blocks
     const unsigned long long editor_top = editor_view_top(&(ViewAtCfg){.key = s_preview.key});
@@ -835,25 +801,7 @@ unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args)
     {
         return 0ULL;
     }
-    const unsigned long long look = s_preview.looked_ms + CLI_PREVIEW_LOOK_MS;
-    // the next frame of a skeleton or the next step of a game, where it comes before the next look
-    const unsigned long long skeleton =
-        (s_preview.type == CLI_PREVIEW_SKELETON)
-            ? EMBED_CALL(cli_preview_skeleton.deadline_ms, CliPreviewSkeletonCfg, .items = NULL)
-            : 0ULL;
-    const unsigned long long frame = (s_preview.type == CLI_PREVIEW_GAME)
-                                         ? EMBED_CALL(cli_preview_game.deadline_ms, CliPreviewGameCfg, .items = NULL)
-                                         : skeleton;
-    return ((frame != 0ULL) && (frame < look)) ? frame : look;
-}
-
-int cli_preview_image_row(const CliPreviewImageCfg *args)
-{
-    return (s_preview.type == CLI_PREVIEW_GAME)
-               ? EMBED_CALL(cli_preview_game.row, CliPreviewImageCfg, .page = args->page, .x = args->x, .y = args->y,
-                            .width = args->width, .out = args->out)
-               : EMBED_CALL(cli_preview_skeleton.row, CliPreviewImageCfg, .page = args->page, .x = args->x,
-                            .y = args->y, .width = args->width, .out = args->out);
+    return s_preview.looked_ms + CLI_PREVIEW_LOOK_MS;
 }
 
 unsigned int cli_preview_item_count(const CliPreviewItemCfg *args)
@@ -874,7 +822,7 @@ const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args)
     s_row = (CliPreviewItem){0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(args->at), .dst = &s_row, .bytes = sizeof(s_row)});
-    if ((s_row.type == CLI_PREVIEW_ITEM_TEXT) || (s_row.type == CLI_PREVIEW_ITEM_IMAGE))
+    if (s_row.type == CLI_PREVIEW_ITEM_TEXT)
     {
         s_row.length = (s_row.length < CLI_PREVIEW_ROW_TEXT) ? s_row.length : CLI_PREVIEW_ROW_TEXT;
         if (s_row.length != 0u)

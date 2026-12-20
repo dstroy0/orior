@@ -20,20 +20,6 @@ static int cli_is_build(const NameCfg *args)
            (!cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "build_stamp.sh", .cap = POOL_BYTES}));
 }
 
-int cli_catalog_is_skeleton(const NameCfg *args)
-{
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    return (length > 9u) &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 9u, .other = ".skeleton", .cap = POOL_BYTES}));
-}
-
-int cli_catalog_is_game(const NameCfg *args)
-{
-    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
-    return (length > 5u) &&
-           (cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 5u, .other = ".game", .cap = POOL_BYTES}));
-}
-
 int cli_catalog_is_cfg(const NameCfg *args)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
@@ -143,61 +129,8 @@ void cli_catalog_bash_alone(const CliCatalogPathCtx *args)
     }
 }
 
-// The Build job of the skeleton at `path`. Its one step is the bake of impero, which writes the atlas and the pages of
-// the skeleton into CLI_SKELETON_BUILT. A refusal of the bake fails the job, and the Run view shows its line and its
-// reason
-#define CLI_SKELETON_BUILT "build/reddo2d"
-static void cli_skeleton_job(const CliCatalogPathCtx *args)
-{
-    Catalog *catalog = args->catalog;
-    char file[PATH_MAX_LEN];
-    char title[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path, .relative_out = file);
-    EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = file, .out = title);
-    EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = args->root,
-               .group = "build", .path = args->path, .title = title, .opens = "");
-    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_ORIOR,
-               .text = NULL, .tool_program = NULL, .system = 0);
-    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = "bake",
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = file,
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT,
-               .a = CLI_SKELETON_BUILT, .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-}
-
-// The Run job of the game at `path`. Its one step is the game compositor on the game, in a window of its own. The keys
-// `record`, `replay` and `speed` give the words of the game compositor of the same names
-static void cli_game_job(const CliCatalogPathCtx *args)
-{
-    Catalog *catalog = args->catalog;
-    char file[PATH_MAX_LEN];
-    char title[PATH_MAX_LEN];
-    EMBED_CALL(path_root_internal.relative, PathRootCtx, .root = args->root, .path = args->path, .relative_out = file);
-    EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = file, .out = title);
-    EMBED_CALL(cli_catalog_path_internal.script_job, CliCatalogPathCtx, .catalog = catalog, .root = args->root,
-               .group = "run", .path = args->path, .title = title, .opens = "");
-    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "record", .type = "save",
-               .required = 0);
-    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "replay", .type = "file",
-               .required = 0);
-    EMBED_CALL(catalog_key_type.param, CatalogKeyTypeCfg, .catalog = catalog, .key = "speed", .type = "word",
-               .required = 0);
-    EMBED_CALL(catalog_text_program.step, CatalogTextProgramCfg, .catalog = catalog, .program = PROGRAM_BUILT,
-               .text = "reddo2d", .tool_program = NULL, .system = 0);
-    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_LIT, .a = file,
-               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--record",
-               .b = "record", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--replay",
-               .b = "replay", .c = NULL, .d = NULL, .separated = 0);
-    EMBED_CALL(command_line_catalog_type.arg, CatalogTypeCfg, .catalog = catalog, .type_u32 = ARG_FLAG, .a = "--speed",
-               .b = "speed", .c = NULL, .d = NULL, .separated = 0);
-}
-
 // The build scripts: the engine's, each example's, and the maintenance builds. build_stamp.sh is a library the others
-// source and never a build of its own. Each skeleton of reddo2d in the same folders is a Build job too, and each game
-// of reddo2d is a Run job
+// source and never a build of its own
 void cli_catalog_builds(const CliCatalogPathCtx *args)
 {
     static const char *const s_positions[3] = {"/src", "/utils/maint/engine", "/utils/maint/texbuild"};
@@ -240,22 +173,6 @@ void cli_catalog_builds(const CliCatalogPathCtx *args)
                        .name = builds.name[each], .path_out = path);
             EMBED_CALL(cli_catalog_path_internal.bash_alone, CliCatalogPathCtx, .catalog = args->catalog,
                        .root = args->root, .group = "build", .path = path);
-        }
-        EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = list_entries.path[at],
-                   .folders = 0, .filter = cli_catalog_is_skeleton, .entries = &builds);
-        for (unsigned int each = 0u; each < builds.count; each += 1u)
-        {
-            EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = list_entries.path[at],
-                       .name = builds.name[each], .path_out = path);
-            EMBED_CALL(cli_skeleton_job, CliCatalogPathCtx, .catalog = args->catalog, .root = args->root, .path = path);
-        }
-        EMBED_CALL(cli_catalog_folder_internal.entries, CliCatalogFolderCtx, .folder = list_entries.path[at],
-                   .folders = 0, .filter = cli_catalog_is_game, .entries = &builds);
-        for (unsigned int each = 0u; each < builds.count; each += 1u)
-        {
-            EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = list_entries.path[at],
-                       .name = builds.name[each], .path_out = path);
-            EMBED_CALL(cli_game_job, CliCatalogPathCtx, .catalog = args->catalog, .root = args->root, .path = path);
         }
     }
     g_platform_guard->buf_release(builds.name, g_catalog_owner);

@@ -29,12 +29,13 @@ typedef struct ReachCfg ReachCfg;
 
 // The fields before a command's words. Then the first byte of an answer: the command ran, or it did not. Or the window
 // holds its answer until a person answers in the window. A command on hold sends the hold byte first, and its answer
-// after it. Last, what `run` returns for a command whose answer the window holds, and for a command that is none of the
-// window's
+// after it. Or the command is none of the window's, and the request goes on to the next window of the tree. Last, what
+// `run` returns for a command whose answer the window holds, and for a command that is none of the window's
 #define REACH_HEAD_FIELDS 3u
 #define REACH_DONE '1'
 #define REACH_REFUSED '0'
 #define REACH_HELD '2'
+#define REACH_OTHER '3'
 #define REACH_HOLD 2
 #define REACH_NONE (-1)
 
@@ -63,8 +64,11 @@ void reach_forget(void);
 int reach_open(const ReachCfg *args);
 // on the window's thread, every command in the queue run by `run` in the order it came, with its name, words and their
 // count passed on. The call answers it on the command's own channel as `run` returns. That is 1 where it ran, 0 where
-// the window refused it, and REACH_NONE where the command is none of the window's. Then it wakes the interface's
-// thread. 1 where any came
+// the window refused it, and REACH_NONE where the command is none of the window's. Then the call wakes the interface's
+// thread. 1 where any came.
+//
+// A command of a menu that the catalog of this program does not hold is none of the window's, and `run` does not see
+// it. An empty menu is the menu of every window
 int reach_take(const ReachCfg *args);
 // the interface closed. Every command in the queue wakes with no run, and the call lets the interface's key go
 void reach_close(void);
@@ -74,8 +78,9 @@ void reach_close(void);
 void reach_held_answer(const ReachCfg *args);
 
 // `command` of `menu`, with `args`, `count` of them, sent to a window open on `root` among those stored in `home`. With
-// no tree named, it goes to the one open window where there is only one. Its answer goes into `answer`. 1, 0 with why,
-// or -1 where no window is open there
+// no tree named, it goes to the one open window where there is only one. A window that has no such command passes it
+// to the next window of the tree. Where no window takes it, the answer of the last window stays. Its answer goes into
+// `answer`. 1, 0 with why, or -1 where no window is open there
 int reach_request_in(const ReachMenuCfg *args);
 // the same in orior's home. It answers as reach_request_in does
 int reach_request(const ReachMenuCfg *args);

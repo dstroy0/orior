@@ -81,15 +81,12 @@ unsigned int cli_catalog_paths(const CliCatalogFilterCtx *args);
 void cli_catalog_builds(const CliCatalogPathCtx *args);
 // the sims
 void cli_catalog_sims(const CliCatalogPathCtx *args);
-// whether a name is a cfg's, a qasm circuit's, a Python script's, a view builder's, or a figure builder's. The last
-// two tell a skeleton of reddo2d, a name before `.skeleton`, and a game of reddo2d, a name before `.game`
+// whether a name is a cfg's, a qasm circuit's, a Python script's, a view builder's, or a figure builder's
 int cli_catalog_is_cfg(const NameCfg *args);
 int cli_catalog_is_qasm(const NameCfg *args);
 int cli_catalog_is_py(const NameCfg *args);
 int cli_catalog_is_builder(const NameCfg *args);
 int cli_catalog_is_figure(const NameCfg *args);
-int cli_catalog_is_skeleton(const NameCfg *args);
-int cli_catalog_is_game(const NameCfg *args);
 
 struct CliCatalogPathCtx
 {
@@ -278,18 +275,14 @@ typedef struct
     int (*is_py)(const NameCfg *args);
     int (*is_builder)(const NameCfg *args);
     int (*is_figure)(const NameCfg *args);
-    int (*is_skeleton)(const NameCfg *args);
-    int (*is_game)(const NameCfg *args);
 } CliNameNs;
-EMBED_TABLE_LAYOUT(CliNameNs, is_cfg, is_qasm, is_py, is_builder, is_figure, is_skeleton, is_game);
+EMBED_TABLE_LAYOUT(CliNameNs, is_cfg, is_qasm, is_py, is_builder, is_figure);
 EMBED_TABLE_STORAGE CliNameNs cli_name_table EMBED_UNUSED = {
     .is_cfg = cli_catalog_is_cfg,
     .is_qasm = cli_catalog_is_qasm,
     .is_py = cli_catalog_is_py,
     .is_builder = cli_catalog_is_builder,
     .is_figure = cli_catalog_is_figure,
-    .is_skeleton = cli_catalog_is_skeleton,
-    .is_game = cli_catalog_is_game,
 };
 
 #endif

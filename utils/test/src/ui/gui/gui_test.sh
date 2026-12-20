@@ -91,6 +91,20 @@ LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/lib$CLI_NAME.a"
 export ORIOR_IMP="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/$CLI_NAME$SUFFIX"
 RUN="$TOP/build/$CHECKS_RUN$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
 mkdir -p "$RUN"
+# A program with a catalog of its own, as r2d, links what comes with it ahead of the library, as its build.sh links
+# it. The bundler that ui/cli/build.sh built writes it once: the catalog of the program, and the messages of the
+# library joined with the program's own
+PROGRAM_BUNDLE=()
+BUNDLED_PROGRAM="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-}"
+if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]; then
+    BUNDLE_NAME="$(awk -F'\t' '$1 == "plugins_bundle" { print $2 }' "$TOP/bin_names.tsv")"
+    CLI="$TOP/ui/cli"
+    "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$BUNDLE_NAME$SUFFIX" "$TOP/ui/plugins" \
+        "$CLI/toolchains.json" "$BUNDLED_PROGRAM/commands.json" "$CLI/src/scripts/host.js" "$CLI/release_notes.md" \
+        "$CLI/messages" "$BUNDLED_PROGRAM/messages" "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c" ||
+        { echo "  build failed: the bundler did not write ${ORIOR_CHECKS_PROGRAM}_bundled.c"; echo "test exit 1"; exit 1; }
+    PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")
+fi
 sanitized_checks_begin
 # Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check
 # reads what another saved
@@ -205,9 +219,12 @@ if [ "$SHARED_FAILED" -ne 0 ]; then
 fi
 
 # Each check compiled and linked against the shared objects, the links at once to $LINKS. A check that does not build
-# leaves its log and a mark. A check `<program>_test.c` can be of a program of its own in ui/<program>, as r2d_test.c
-# is of ui/r2d. That check compiles the sources of the program with it, without its main.c. The check then holds the
-# state that main.c defines
+# leaves its log and a mark.
+#
+# A check can be of a program of its own in ui/<program>. That is ORIOR_CHECKS_PROGRAM where the caller sets it, as
+# r2d_test.sh sets it for each check of r2d. Else it is the program that the name of a check `<program>_test.c` gives.
+# That check compiles every source of the program with it, in each of its folders, without its main.c. The check then
+# holds the state that main.c defines
 link_one() {
     local test="$1" name="$2" optimized="$3" source relative program
     local objects=()
@@ -215,16 +232,17 @@ link_one() {
         relative="${source#"$TOP"/}"
         objects+=("$OBJECTS/${optimized#-}/${relative//\//_}.o")
     done
-    program="$TOP/ui/${name%_test}"
+    program="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-${name%_test}}"
     if [ -f "$program/build.sh" ] && [ -f "$program/main.c" ]; then
-        for source in "$program"/*.c; do
+        while IFS= read -r source; do
             case "$source" in
-                */main.c) ;;
+                "$program/main.c") ;;
                 *) objects+=("$source") ;;
             esac
-        done
+        done < <(find "$program" -name '*.c' | sort)
     fi
     "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "${objects[@]}" \
+        ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"} -I "$TOP/ui/cli/src" -I "$TOP/includes" \
         "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
 }
 LIMIT="$LINKS"

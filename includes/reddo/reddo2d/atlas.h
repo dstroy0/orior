@@ -4,7 +4,7 @@
 // page begins at the first line and after each blank line. Its first line is the name of its PNG file, and its keys
 // follow. Each other line with no `:` begins a region, and the keys after it are the region's.
 //
-// A page holds `size`, `format`, `filter`, `repeat` and `pma`. A region holds `bounds`, `offsets`, `rotate`, `index`,
+// A page holds `size`, `format`, `filter`, `repeat`, `pma` and `scale`. A region holds `bounds`, `offsets`, `rotate`, `index`,
 // `split` and `pad`. The older keys `xy`, `size`, `orig` and `offset` give the same facts. A region also holds the
 // four keys of reddo2d:
 // - `pivot` is the place of the root in the region, as a slice of Aseprite gives it.
@@ -54,7 +54,7 @@ typedef struct Reddo2dAtlasCfg Reddo2dAtlasCfg;
 #define REDDO2D_ATLAS_NO_INDEX (-1)
 
 // A page: the name of its file, its size, its format, its two filters, its repeat, and whether its colors carry their
-// alpha
+// alpha. Last is the scale that Spine packed its images at, 0 where the atlas gives none
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -65,6 +65,7 @@ typedef struct
     unsigned int filter_mag;
     unsigned int repeat;
     unsigned int pma;
+    float scale;
 } Reddo2dAtlasPage;
 
 // A region. It holds its name, its page and its index, and its place and size on the page. It holds where the trim cut

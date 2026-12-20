@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_frame.c: the frames of r2d, on the thread of the window. The chrome takes an input first (r2d_chrome.c). An
 // input that the chrome does not take goes to the skeleton view as the floated view of tab routes it
-// (ui/gui/src/window_floated_view.c). A key that the view passes can undo or redo, and tab does the undo.
+// (ui/gui/src/window_floated_view.c). A key that the view passes runs its command of the catalog of r2d.
 //
-// Each frame applies the whole text that waits and bakes the sheet again where the text changed. Then it steps the
-// editor and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's parts over
+// Each frame runs the commands of the door and bakes the sheet again where the text changed. Then it steps the editor
+// and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's parts over
 // them, in the order of tab (ui/gui/src/window_step.c). Last it tells the pacer the next wake
 #include "r2d.h"
 
@@ -14,21 +14,18 @@
 #define R2D_CLICK_ADJACENT 4
 
 // The whole text of the view baked into its sheet, inside the call that reads the text. The bake reads the whole
-// path, and the editor reads the sheet at that path. The bake writes its diagnostics, and r2d does not show them
+// path, and the editor reads the sheet at that path
 static void r2d_text_baked(const EachTextLengthCfg *args)
 {
     // Explicit cast reads the context as the state that the call gave
     R2d *const r2d = (R2d *)args->context;
-    char found[ERR_MSG_MAX_LEN];
-    VerbaLinea out = mmgr_line_over(found, sizeof(found));
     r2d->bakes += 1ULL;
-    EMBED_CALL(cli_servers_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
-               .size = args->length, .run = r2d->bakes, .out = &out);
-    (void)mmgr_line_finish(&out);
+    EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
+               .size = args->length, .run = r2d->bakes);
 }
 
 // where the serial of the text of the view moved, the text read whole and its sheet baked again
-static void r2d_baked(R2d *r2d)
+static void r2d_sheet_baked(R2d *r2d)
 {
     DocumentMarks marks;
     if (!document_marks(r2d->view_key, &marks) || (marks.serial == r2d->baked_serial))
@@ -45,7 +42,7 @@ static void r2d_baked(R2d *r2d)
 static void r2d_drawn(R2d *r2d)
 {
     r2d->owed = 0;
-    EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
     EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
     if (!r2d->chrome.wordmark.exists)
     {
@@ -57,6 +54,14 @@ static void r2d_drawn(R2d *r2d)
                .border_active = r2d->palette->signal, .border_inactive = r2d->palette->line);
 }
 
+// A command of the door run on the window thread, as the strip and the keys run it. The window then owes a frame
+static int r2d_door_run(const char *command, const char *const *words, unsigned int count)
+{
+    const int ran = EMBED_CALL(r2d_command_run, R2dCfg, .r2d = &g_r2d, .text = command, .words = words, .count = count);
+    g_r2d.owed = 1;
+    return ran;
+}
+
 void r2d_framed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -64,10 +69,10 @@ void r2d_framed(const R2dCfg *args)
     {
         return;
     }
-    EMBED_CALL(r2d_message_taken, R2dCfg, .r2d = r2d);
-    r2d_baked(r2d);
-    EMBED_CALL(cli_skeleton_editor.shown, CliSkeletonEditorCfg, .key = r2d->view_key, .root = NULL, .path = r2d->path);
-    r2d->owed = EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = r2d->view_key,
+    (void)reach_take(&(ReachCfg){.run = r2d_door_run});
+    r2d_sheet_baked(r2d);
+    EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = NULL, .path = r2d->path);
+    r2d->owed = EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
                            .now_ms = clock_milliseconds()) ||
                 r2d->owed;
     EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
@@ -78,11 +83,10 @@ void r2d_framed(const R2dCfg *args)
     EMBED_CALL(r2d_pace_told, R2dCfg, .r2d = r2d);
 }
 
-// The window closed where the link ended or the view closed. The answer is 1 where it closes
+// The window closed where the view closed. The answer is 1 where it closes
 static int r2d_closed(R2d *r2d)
 {
-    const int ended = EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->ended) != 0u;
-    if (!ended && EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &r2d->work))
+    if (EMBED_CALL(window_work.is_open, WorkCfg, .work_read = &r2d->work))
     {
         return 0;
     }
@@ -145,9 +149,8 @@ static void r2d_released(R2d *r2d, const Input *input)
     r2d->held = R2D_HELD_NONE;
 }
 
-// A key that the view passes runs the command of its item in the catalog, as the keys of tab do (window_step.c). R2d
-// can choose only undo, redo and the commands of its tools. Tab keeps the undo of the text, and its whole text comes
-// back after each step
+// A key that the view passes runs the command of its item in the catalog of r2d, as the keys of tab do
+// (window_step.c)
 static void r2d_key_passed(R2d *r2d, const char *name)
 {
     CommandLineItem item;

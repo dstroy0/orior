@@ -133,14 +133,11 @@ static void window_floated_part_move(const InputHandlerCfg *args)
     window->floated_pending = 1;
 }
 
-// A press on the preview gives the focus to its game, and opens a link as the main window opens it
+// a press on the preview opens a link as the main window opens it
 EMBED_INLINE void window_floated_preview_press(const GuiWindowCtx *args)
 {
     WindowWindow *const window = args->window;
     const WindowFrame *const frame = &window->floated_frame;
-    EMBED_CALL(cli_preview_game.focus, CliPreviewGameCfg,
-               .focused = EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = frame->preview, .x = args->x,
-                                     .y = args->y));
     CliPreviewOpen open;
     const unsigned int target =
         EMBED_CALL(gui_preview.press, GuiPreviewCfg, .frame = frame, .x = args->x, .y = args->y, .open_out = &open);
@@ -308,15 +305,9 @@ static const InputHandlers s_part_handlers = {{[INPUT_MOVED] = window_floated_pa
                                                [INPUT_FOCUS] = window_floated_part_focus,
                                                [INPUT_BLUR] = window_floated_part_focus}};
 
-// The input of the floated view or preview. The game of the floated preview takes its keys, its text and its pads
-// while it has the focus
+// the input of the floated view or preview
 void window_floated_part_input(const GuiWindowCtx *args)
 {
-    if ((args->window->floated_part == GUI_FLOATED_PREVIEW) &&
-        EMBED_CALL(cli_preview_game.input, CliPreviewGameCfg, .input = args->input))
-    {
-        return;
-    }
     EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_part_handlers, .window = args->window,
                .input = args->input);
 }

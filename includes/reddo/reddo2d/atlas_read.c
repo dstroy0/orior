@@ -56,13 +56,15 @@ static const AtlasWord s_truths[ATLAS_TRUTHS] = {{"false", 0u}, {"true", 1u}};
 #define ATLAS_PAGE_FILTER 2u
 #define ATLAS_PAGE_REPEAT 3u
 #define ATLAS_PAGE_PMA 4u
-#define ATLAS_PAGE_KEYS 5u
-static const AtlasWord s_page_keys[ATLAS_PAGE_KEYS] = {{"size", ATLAS_PAGE_SIZE},
-                                                       {"format", ATLAS_PAGE_FORMAT},
-                                                       {"filter", ATLAS_PAGE_FILTER},
-                                                       {"repeat", ATLAS_PAGE_REPEAT},
-                                                       {"pma", ATLAS_PAGE_PMA}};
-static const unsigned int s_page_values[ATLAS_PAGE_KEYS] = {2u, 1u, 2u, 1u, 1u};
+#define ATLAS_PAGE_SCALE 5u
+#define ATLAS_PAGE_KEYS 6u
+static const AtlasWord s_page_keys[ATLAS_PAGE_KEYS] = {{"size", ATLAS_PAGE_SIZE},     {"format", ATLAS_PAGE_FORMAT},
+                                                       {"filter", ATLAS_PAGE_FILTER}, {"repeat", ATLAS_PAGE_REPEAT},
+                                                       {"pma", ATLAS_PAGE_PMA},       {"scale", ATLAS_PAGE_SCALE}};
+static const unsigned int s_page_values[ATLAS_PAGE_KEYS] = {2u, 1u, 2u, 1u, 1u, 1u};
+
+// the most scale of a page, past which a scale is out of range
+#define ATLAS_SCALE_MOST 1024.0
 
 #define ATLAS_BOUNDS 0u
 #define ATLAS_XY 1u
@@ -203,6 +205,33 @@ static unsigned int atlas_name_set(char *name, AtlasPiece piece)
     return REDDO2D_READ;
 }
 
+// The value of the context read as the scale of `page`, a decimal above 0. The answer is REDDO2D_READ, REDDO2D_NUMBER
+// for a value that is no decimal, or REDDO2D_RANGE for a scale at 0 or below, or past ATLAS_SCALE_MOST
+static unsigned int atlas_scale_read(const AtlasCtx *read, Reddo2dAtlasPage *page)
+{
+    const AtlasPiece value = read->value[0];
+    char digits[ATLAS_NUMBER_BYTES];
+    if (value.length >= ATLAS_NUMBER_BYTES)
+    {
+        return REDDO2D_NUMBER;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = digits, .src = value.text, .bytes = value.length);
+    digits[value.length] = '\0';
+    const char *end = NULL;
+    const double scale = EMBED_CALL(cellul.to_double, TransfiguroCfg, .src = digits, .end = &end);
+    if (end != (digits + value.length))
+    {
+        return REDDO2D_NUMBER;
+    }
+    if (!(scale > 0.0) || (scale > ATLAS_SCALE_MOST))
+    {
+        return REDDO2D_RANGE;
+    }
+    // the scale is above 0 and at ATLAS_SCALE_MOST or below, inside the range of a float
+    page->scale = (float)scale;
+    return REDDO2D_READ;
+}
+
 // The key of the context put on the last page. The answer is REDDO2D_READ, or a refusal of the format
 static unsigned int atlas_page_key(AtlasCtx *read)
 {
@@ -228,8 +257,12 @@ static unsigned int atlas_page_key(AtlasCtx *read)
         page->height = (unsigned int)read->number[1];
         return REDDO2D_READ;
     }
-    const AtlasWord *const words[ATLAS_PAGE_KEYS] = {NULL, s_formats, s_filters, s_repeats, s_truths};
-    const unsigned int counts[ATLAS_PAGE_KEYS] = {0u, ATLAS_FORMATS, ATLAS_FILTERS, ATLAS_REPEATS, ATLAS_TRUTHS};
+    if (key == ATLAS_PAGE_SCALE)
+    {
+        return atlas_scale_read(read, page);
+    }
+    const AtlasWord *const words[ATLAS_PAGE_KEYS] = {NULL, s_formats, s_filters, s_repeats, s_truths, NULL};
+    const unsigned int counts[ATLAS_PAGE_KEYS] = {0u, ATLAS_FORMATS, ATLAS_FILTERS, ATLAS_REPEATS, ATLAS_TRUTHS, 0u};
     unsigned int codes[2] = {0u, 0u};
     for (unsigned int at = 0u; at < read->values; at += 1u)
     {

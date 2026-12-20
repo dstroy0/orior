@@ -34,7 +34,7 @@
 #define REDDO2D_XML_ATTRIBUTES 262144u
 
 // The records of an atlas at most: its pages and its regions
-#define REDDO2D_PAGES 32u
+#define REDDO2D_PAGES 512u
 #define REDDO2D_REGIONS 16384u
 
 // The records of a game at most: its objects, its events, its instances at once, its maps, and its sounds. Then the

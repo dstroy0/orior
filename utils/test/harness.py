@@ -45,8 +45,8 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     `harness.py source ...`               the C sources read by the compiler and the linker's tools (harness_build.py).
     `harness.py package [--check]`        the install bundle: imp, tab and the license texts archived, installed and removed (harness_package.py).
     `harness.py push`                     main rebased onto origin/main, the source table joined, and pushed (harness_push.py).
-    `harness.py reddo2d check | demo | full`  the checks of the sprite engine, its demo, and both with the window's
-                                          checks and builds (harness_reddo2d.py).
+    `harness.py reddo2d check | r2d | demo | full`  the checks of the sprite engine and of r2d, its demo, and each
+                                          with the window's checks and builds (harness_reddo2d.py).
     `harness.py services up | status | down`  the servers that the CLI's suites sign in to, as containers of this
                                           machine's Docker: PostgreSQL, MySQL, MariaDB and an ssh hop (harness_services.py).
 

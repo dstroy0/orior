@@ -1,0 +1,394 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// spine.c: the import of a skeleton of Spine. The import parses the JSON once into a cell of the temporary tier, as
+// the read of a map does (map.c). It counts the bones, the `slot` records and the constraints, and takes one cell for
+// their tables. It sorts each table once by name, and gives each bone and `slot` its chain. The keys of an animation
+// take one more cell, at the most keys of one animation. The import writes the text, and gives each cell back before
+// it returns.
+//
+// The import keeps no data that only the editor of Spine reads. That data is the edges of a mesh, the hash, and the
+// turn and the size of the icon of a bone
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+#include "spine_internal.h"
+
+// the first and the last versions of Spine that the import reads
+#define SPINE_VERSION_FIRST SPINE_VERSION(3u, 5u)
+#define SPINE_VERSION_LAST SPINE_VERSION(4u, 3u)
+
+// the bound of the records of each table, in the order of the tables
+static const unsigned int s_table_bounds[SPINE_TABLES] = {REDDO2D_BONES, REDDO2D_SLOTS, REDDO2D_CONSTRAINTS};
+
+// The members of the JSON that hold the constraints up to version 4.2, in the order of the kinds of skeleton.h. From
+// version 4.3 one member `constraints` holds them all, each with its `type`
+static const char *const s_constraint_groups[REDDO2D_CONSTRAINT_PHYSICS + 1u] = {"ik", "transform", "path",
+                                                                               "physics"};
+
+// The cells of an import: the parse of the JSON, the tables of the records, and the keys of an animation
+typedef struct
+{
+    void *tokens;
+    void *tables;
+    void *keys;
+} SpineCells;
+
+// the bytes of a table of `count` records of `size` bytes, aligned to 8
+static unsigned long long spine_table_bytes(unsigned long long count, unsigned long long size)
+{
+    return ((count * size) + 7ULL) & ~7ULL;
+}
+
+// the order of two records by their names in Spine
+static int spine_record_order(const void *left, const void *right)
+{
+    const SpineRecord *const left_record = (const SpineRecord *)left;
+    const SpineRecord *const right_record = (const SpineRecord *)right;
+    const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left_record->name, .other = right_record->name,
+                                         .bytes = REDDO2D_CHAIN_BYTES);
+    return (order < 0) ? -1 : ((order > 0) ? 1 : 0);
+}
+
+// The version of the import from the member `spine` of the head `skeleton`, as SPINE_VERSION gives it. The answer is
+// REDDO2D_READ, or REDDO2D_UNKNOWN for a version that the import does not read
+static unsigned int spine_version_read(SpineImport *import, unsigned int root)
+{
+    char text[REDDO2D_CHAIN_BYTES];
+    const unsigned int head = spine_member(import, root, "skeleton");
+    const unsigned int answer =
+        (head == 0u) ? REDDO2D_UNKNOWN : spine_text(import, head, "spine", SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    const char *end = NULL;
+    const embed_word major = EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = text, .end = &end);
+    const embed_bool dotted = (end != text) && (end[0] == '.');
+    const char *const second = dotted ? (end + 1) : end;
+    const embed_word minor = dotted ? EMBED_CALL(cellul.to_ulong, TransfiguroCfg, .src = second, .end = &end) : 0u;
+    const embed_bool whole = dotted && (end != second) && (major < 100u) && (minor < 100u);
+    // a version of two numbers below 100 is far inside an unsigned int
+    import->version = whole ? SPINE_VERSION((unsigned int)major, (unsigned int)minor) : 0u;
+    return ((import->version < SPINE_VERSION_FIRST) || (import->version > SPINE_VERSION_LAST)) ? REDDO2D_UNKNOWN
+                                                                                             : REDDO2D_READ;
+}
+
+// The kind of the constraint `node` of the list of version 4.3 into `kind`. The answer is REDDO2D_READ, or
+// REDDO2D_UNKNOWN for a kind that the format does not hold, a slider among them
+static unsigned int spine_kind_read(SpineImport *import, unsigned int node, unsigned int *kind)
+{
+    char type[REDDO2D_CHAIN_BYTES];
+    const unsigned int answer = spine_text(import, node, "type", SPINE_NAME, type, REDDO2D_CHAIN_BYTES);
+    *kind = REDDO2D_NONE;
+    for (unsigned int at = 0u; at <= REDDO2D_CONSTRAINT_PHYSICS; at += 1u)
+    {
+        *kind = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = type, .other = s_constraint_groups[at],
+                           .cap = REDDO2D_CHAIN_BYTES)
+                    ? at
+                    : *kind;
+    }
+    return ((answer == REDDO2D_READ) && (*kind == REDDO2D_NONE)) ? REDDO2D_UNKNOWN : answer;
+}
+
+// The count of the records of each table into `counts`. The answer is REDDO2D_READ, or REDDO2D_TOO_LARGE for a table
+// past its bound
+static unsigned int spine_counted(SpineImport *import, unsigned int root, unsigned int *counts)
+{
+    counts[SPINE_BONES] = spine_count(import, spine_member(import, root, "bones"));
+    counts[SPINE_SLOTS] = spine_count(import, spine_member(import, root, "slots"));
+    counts[SPINE_CONSTRAINTS] = spine_count(import, spine_member(import, root, "constraints"));
+    for (unsigned int kind = 0u; (import->version < SPINE_VERSION(4u, 3u)) && (kind <= REDDO2D_CONSTRAINT_PHYSICS);
+         kind += 1u)
+    {
+        counts[SPINE_CONSTRAINTS] += spine_count(import, spine_member(import, root, s_constraint_groups[kind]));
+    }
+    for (unsigned int table = 0u; table < SPINE_TABLES; table += 1u)
+    {
+        if (counts[table] > s_table_bounds[table])
+        {
+            return REDDO2D_TOO_LARGE;
+        }
+    }
+    return REDDO2D_READ;
+}
+
+// The record of the place `order` of the table `table` from the node `node` of the kind `kind`, with its name. The
+// name of a bone or a `slot` is a link of a chain. The answer is REDDO2D_READ, or a refusal of spine_text
+static unsigned int spine_record_filled(SpineImport *import, unsigned int table, unsigned int order, unsigned int node,
+                                        unsigned int kind)
+{
+    SpineRecord *const record = &import->records[table][order];
+    record->order = order;
+    record->node = node;
+    record->kind = kind;
+    return spine_text(import, node, "name", (table == SPINE_CONSTRAINTS) ? SPINE_NAME : SPINE_LINK, record->name,
+                      REDDO2D_CHAIN_BYTES);
+}
+
+// The records of the table `table` from the array `array`, from the place `first`, each of the kind `kind`. A kind of
+// REDDO2D_NONE takes the kind of each from its `type`. The answer is REDDO2D_READ, or a refusal of a read
+static unsigned int spine_records_filled(SpineImport *import, unsigned int table, unsigned int array,
+                                         unsigned int first, unsigned int kind)
+{
+    unsigned int element = array + 1u;
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, array)); at += 1u)
+    {
+        unsigned int element_kind = kind;
+        answer = (kind == REDDO2D_NONE) ? spine_kind_read(import, element, &element_kind) : REDDO2D_READ;
+        answer =
+            (answer == REDDO2D_READ) ? spine_record_filled(import, table, first + at, element, element_kind) : answer;
+        element = import->tokens[element].next;
+    }
+    return answer;
+}
+
+// The chain `front`, a dot and `name` put into `chain`, or `name` alone where `front` is empty. The answer is
+// REDDO2D_READ, or REDDO2D_TEXT_LONG past REDDO2D_CHAIN_BYTES
+static unsigned int spine_chain_joined(char *chain, const char *front, const char *name)
+{
+    // a chain and a name are below REDDO2D_CHAIN_BYTES bytes
+    const unsigned int front_length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = front, .cap = REDDO2D_CHAIN_BYTES);
+    const unsigned int name_length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const unsigned int dot = (front_length == 0u) ? 0u : 1u;
+    if ((front_length + dot + name_length) >= REDDO2D_CHAIN_BYTES)
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = chain, .val = 0u, .bytes = REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain, .src = front, .bytes = front_length);
+    chain[front_length] = (dot != 0u) ? '.' : '\0';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = chain + front_length + dot, .src = name, .bytes = name_length);
+    return REDDO2D_READ;
+}
+
+// The `slot` `slot` of the bone of the chain `front`, its link changed where a child bone of that bone has its name.
+// Spine keeps the names of the bones apart from those of the `slot` records, and the chains of the format share one
+// table. Thus the link of such a `slot` is its name and `-slot`. The answer is REDDO2D_READ, REDDO2D_TEXT_LONG, or
+// REDDO2D_TWICE where a bone or a `slot` has the name of that link
+static unsigned int spine_slot_apart(SpineImport *import, SpineRecord *slot, const char *front)
+{
+    static const char s_slot[] = "-slot";
+    const SpineRecord *const bones = import->records[SPINE_BONES];
+    const unsigned int bone = spine_found(bones, import->counts[SPINE_BONES], slot->name);
+    if ((bone == REDDO2D_NONE) ||
+        !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = bones[bone].chain, .other = slot->chain,
+                    .cap = REDDO2D_CHAIN_BYTES))
+    {
+        return REDDO2D_READ;
+    }
+    import->node = slot->node;
+    // a name is below REDDO2D_CHAIN_BYTES bytes, and the link takes the suffix after it where both fit
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = slot->name, .cap = REDDO2D_CHAIN_BYTES);
+    if ((length + sizeof(s_slot)) > REDDO2D_CHAIN_BYTES)
+    {
+        return REDDO2D_TEXT_LONG;
+    }
+    char link[REDDO2D_CHAIN_BYTES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = link, .val = 0u, .bytes = REDDO2D_CHAIN_BYTES);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = link, .src = slot->name, .bytes = length);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = link + length, .src = s_slot, .bytes = sizeof(s_slot));
+    const unsigned int answer = spine_chain_joined(slot->chain, front, link);
+    const embed_bool taken =
+        (spine_found(import->records[SPINE_SLOTS], import->counts[SPINE_SLOTS], link) != REDDO2D_NONE) ||
+        (spine_found(bones, import->counts[SPINE_BONES], link) != REDDO2D_NONE);
+    return ((answer == REDDO2D_READ) && taken) ? REDDO2D_TWICE : answer;
+}
+
+// The chain of each bone and each `slot`, in the order of the file. A bone takes the chain of its parent, which comes
+// before it, and a `slot` the chain of its bone. The answer is REDDO2D_READ, REDDO2D_NAME_UNKNOWN for a parent that
+// comes after its bone, or a refusal of a read
+static unsigned int spine_chains_found(SpineImport *import)
+{
+    SpineRecord *const bones = import->records[SPINE_BONES];
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int order = 0u; (answer == REDDO2D_READ) && (order < import->counts[SPINE_BONES]); order += 1u)
+    {
+        SpineRecord *const bone = &bones[import->orders[SPINE_BONES][order]];
+        unsigned int parent = REDDO2D_NONE;
+        const unsigned int named = spine_member(import, bone->node, "parent");
+        answer = (named == 0u) ? REDDO2D_READ : spine_record_named(import, named, NULL, SPINE_BONES, &parent);
+        if ((answer == REDDO2D_READ) && (parent != REDDO2D_NONE) && (bones[parent].order >= order))
+        {
+            answer = REDDO2D_NAME_UNKNOWN;
+        }
+        answer = (answer == REDDO2D_READ)
+                     ? spine_chain_joined(bone->chain, (parent == REDDO2D_NONE) ? "" : bones[parent].chain, bone->name)
+                     : answer;
+    }
+    SpineRecord *const slots = import->records[SPINE_SLOTS];
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < import->counts[SPINE_SLOTS]); at += 1u)
+    {
+        unsigned int bone = 0u;
+        answer = spine_record_named(import, slots[at].node, "bone", SPINE_BONES, &bone);
+        answer = (answer == REDDO2D_READ) ? spine_chain_joined(slots[at].chain, bones[bone].chain, slots[at].name)
+                                          : answer;
+        answer = (answer == REDDO2D_READ) ? spine_slot_apart(import, &slots[at], bones[bone].chain) : answer;
+    }
+    return answer;
+}
+
+// The tables of the import laid in one cell at `counts`, filled, and sorted by name. The answer is REDDO2D_READ, a
+// refusal of a read, REDDO2D_TWICE for two records of one name, or REDDO2D_NO_CELL
+static unsigned int spine_tables_laid(SpineImport *import, unsigned int root, const unsigned int *counts,
+                                      SpineCells *cells)
+{
+    unsigned long long total = 0ULL;
+    for (unsigned int table = 0u; table < SPINE_TABLES; table += 1u)
+    {
+        total += spine_table_bytes(counts[table], sizeof(SpineRecord)) +
+                 spine_table_bytes(counts[table], sizeof(unsigned int));
+    }
+    // the counts are inside their bounds, as spine_counted checks, and their bytes fit a size
+    unsigned char *const cell = g_platform_guard->temporary_buf_alloc((size_t)total + 8u, import->owner);
+    cells->tables = cell;
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    // the bytes of the cell fit a size, as the take above holds
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)total + 8u);
+    unsigned long long at = 0ULL;
+    for (unsigned int table = 0u; table < SPINE_TABLES; table += 1u)
+    {
+        import->records[table] = (SpineRecord *)(void *)(cell + at);
+        at += spine_table_bytes(counts[table], sizeof(SpineRecord));
+        import->orders[table] = (unsigned int *)(void *)(cell + at);
+        at += spine_table_bytes(counts[table], sizeof(unsigned int));
+        import->counts[table] = counts[table];
+    }
+    unsigned int answer = spine_records_filled(import, SPINE_BONES, spine_member(import, root, "bones"), 0u, 0u);
+    answer = (answer == REDDO2D_READ)
+                 ? spine_records_filled(import, SPINE_SLOTS, spine_member(import, root, "slots"), 0u, 0u)
+                 : answer;
+    unsigned int first = 0u;
+    for (unsigned int kind = 0u; (import->version < SPINE_VERSION(4u, 3u)) && (kind <= REDDO2D_CONSTRAINT_PHYSICS);
+         kind += 1u)
+    {
+        const unsigned int group = spine_member(import, root, s_constraint_groups[kind]);
+        answer = (answer == REDDO2D_READ) ? spine_records_filled(import, SPINE_CONSTRAINTS, group, first, kind)
+                                          : answer;
+        first += spine_count(import, group);
+    }
+    answer = ((answer == REDDO2D_READ) && (import->version >= SPINE_VERSION(4u, 3u)))
+                 ? spine_records_filled(import, SPINE_CONSTRAINTS, spine_member(import, root, "constraints"), 0u,
+                                        REDDO2D_NONE)
+                 : answer;
+    for (unsigned int table = 0u; (answer == REDDO2D_READ) && (table < SPINE_TABLES); table += 1u)
+    {
+        const unsigned int second_place = statement_sorted(import->records[table], counts[table], sizeof(SpineRecord),
+                                                           spine_record_order, import->owner);
+        answer = (second_place == REDDO2D_NONE) ? REDDO2D_NO_CELL
+                                                : ((second_place != 0u) ? REDDO2D_TWICE : REDDO2D_READ);
+        // the place after the first of two records of one name is its second record
+        import->node = ((second_place != REDDO2D_NONE) && (second_place != 0u))
+                           ? import->records[table][second_place].node
+                           : import->node;
+        for (unsigned int place = 0u; place < counts[table]; place += 1u)
+        {
+            import->orders[table][import->records[table][place].order] = place;
+        }
+    }
+    return (answer == REDDO2D_READ) ? spine_chains_found(import) : answer;
+}
+
+// The cell of the keys of an animation, at the most keys of one animation. The answer is REDDO2D_READ, a refusal of
+// the walk of the timelines, or REDDO2D_NO_CELL
+static unsigned int spine_keys_laid(SpineImport *import, SpineCells *cells)
+{
+    unsigned int most_keys = 0u;
+    const unsigned int answer = spine_keys_counted(import, &most_keys);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    // each key comes from a node of the JSON, and thus the keys are fewer than the tokens, whose cell fits a size
+    cells->keys = g_platform_guard->temporary_buf_alloc((size_t)spine_table_bytes(most_keys, sizeof(SpineKey)) + 8u,
+                                                        import->owner);
+    import->keys = (SpineKey *)cells->keys;
+    return (cells->keys == NULL) ? REDDO2D_NO_CELL : REDDO2D_READ;
+}
+
+// The line of the JSON that holds the node `node`, from 1
+static unsigned int spine_line(const SpineImport *import, unsigned int node)
+{
+    unsigned int line = 1u;
+    const char *at = import->text;
+    const char *const end = import->text + import->tokens[node].start;
+    while (at < end)
+    {
+        // the loop holds at below end, and so the distance between them is above zero
+        const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = at, .bytes = (size_t)(end - at), .val = '\n');
+        if (next == NULL)
+        {
+            break;
+        }
+        line += 1u;
+        at = next + 1;
+    }
+    return line;
+}
+
+// the cells of the import given back
+static void spine_cells_ended(SpineCells *cells, const CellOwner *owner)
+{
+    void **const held_cells[] = {&cells->keys, &cells->tables, &cells->tokens};
+    for (unsigned int at = 0u; at < SPINE_ROWS(held_cells); at += 1u)
+    {
+        if (*held_cells[at] != NULL)
+        {
+            g_platform_guard->buf_release(*held_cells[at], owner);
+            *held_cells[at] = NULL;
+        }
+    }
+}
+
+unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
+{
+    const unsigned long long size = platform_text_size(args->text_out);
+    *args->line_out = 0u;
+    SpineCells cells = {NULL, NULL, NULL};
+    const unsigned int bound = cfg_json_tokens_counted(args->text, args->length);
+    // the tokens are no more than the bytes of the text, and so their bytes fit a size
+    cells.tokens =
+        g_platform_guard->temporary_buf_alloc((size_t)spine_table_bytes(bound, sizeof(CfgJsonToken)) + 8u, args->owner);
+    if (cells.tokens == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    CfgJsonParse parsed;
+    if (!cfg_json_parse_metadata(args->text, args->length, cells.tokens, bound, &parsed))
+    {
+        spine_cells_ended(&cells, args->owner);
+        // the line of a refusal in a file whose length is an unsigned int
+        *args->line_out = (unsigned int)parsed.line;
+        return REDDO2D_MARKUP;
+    }
+    SpineImport import;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &import, .val = 0u, .bytes = sizeof(import));
+    import.text = args->text;
+    import.tokens = (const CfgJsonToken *)cells.tokens;
+    import.out = &args->text_out->line;
+    import.owner = args->owner;
+    unsigned int counts[SPINE_TABLES] = {0u, 0u, 0u};
+    unsigned int answer = (import.tokens[0].type == CFG_JSON_OBJECT) ? spine_version_read(&import, 0u) : REDDO2D_MARKUP;
+    answer = (answer == REDDO2D_READ) ? spine_counted(&import, 0u, counts) : answer;
+    answer = (answer == REDDO2D_READ) ? spine_tables_laid(&import, 0u, counts, &cells) : answer;
+    answer = (answer == REDDO2D_READ) ? spine_keys_laid(&import, &cells) : answer;
+    answer = (answer == REDDO2D_READ) ? spine_records_written(&import, args->name) : answer;
+    answer = (answer == REDDO2D_READ) ? spine_skins_written(&import) : answer;
+    answer = (answer == REDDO2D_READ) ? spine_animations_written(&import) : answer;
+    // the head wrote `images` through a text of this kind and room, and so this read gives REDDO2D_READ too
+    answer = ((answer == REDDO2D_READ) && (args->images_out != NULL))
+                 ? spine_text(&import, spine_member(&import, 0u, "skeleton"), "images", SPINE_TEXT, args->images_out,
+                              REDDO2D_CHAIN_BYTES)
+                 : answer;
+    if (answer != REDDO2D_READ)
+    {
+        *args->line_out = (answer == REDDO2D_NO_CELL) ? 0u : spine_line(&import, import.node);
+        platform_text_cut(args->text_out, size);
+    }
+    spine_cells_ended(&cells, args->owner);
+    return answer;
+}

@@ -256,8 +256,13 @@ int system_calls_started_outside(const WordsIdCtx *args)
     // process that outlives it
     char why[PATH_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const PlatformStart start = {
-        .words = args->words, .output = PLATFORM_OUTPUT_NONE, .windowless = 1, .outlives = 1, .err_msg = &err_msg};
+    const PlatformStart start = {.words = args->words,
+                                 .settings = args->settings,
+                                 .setting_count = args->count,
+                                 .output = PLATFORM_OUTPUT_NONE,
+                                 .windowless = 1,
+                                 .outlives = 1,
+                                 .err_msg = &err_msg};
     PlatformProgram started;
     if (!platform_program_started(&start, &started))
     {

@@ -29,7 +29,8 @@ the --within function. Meanwhile the ACTION runs: a window command of the harnes
 The debugger detaches as it quits, and the process goes on. The log goes to build/harness/window_probe.txt.
 
 r2d starts tab alone on the display, opens FILE in r2d through tab, and puts the window of r2d on top. The process id
-of r2d goes to build/harness/r2d.pid, and the command prints it.
+of r2d goes to build/harness/r2d.pid, and the command prints it. With --alone, the harness starts r2d on FILE itself,
+with no tab, and keeps its output in build/harness/r2d_alone.txt.
 
 Each --shot NAME writes the whole window to build/harness/NAME.png, and at half its size to NAME_half.png."""
 
@@ -55,6 +56,8 @@ PROBE_LOG = os.path.join(harness_window.HARNESS_BUILD, "window_probe.txt")
 R2D_PID = os.path.join(harness_window.HARNESS_BUILD, "r2d.pid")
 # the seconds that the search for the process of r2d waits after tab opens the file
 R2D_START_S = 30.0
+# what r2d alone writes, its output and its errors together
+R2D_ALONE_LOG = os.path.join(harness_window.HARNESS_BUILD, "r2d_alone.txt")
 
 
 def edge_places(edge, width, height):
@@ -225,7 +228,34 @@ def r2d_processes():
             win.image_path(process_id).lower() == wanted}
 
 
+def r2d_alone(a):
+    """r2d started by the harness on the file, with no tab, its output kept. Where it ends within --wait seconds, the
+    command prints its exit and its output. Else it puts the window on top and writes the process id."""
+    program = os.path.join(os.path.dirname(harness_window.program()), harness_window.bin_named("r2d") +
+                           (".exe" if os.name == "nt" else ""))
+    env = dict(os.environ, ORIOR_ROOT=harness_window.ROOT)
+    with open(R2D_ALONE_LOG, "wb") as out:
+        process = subprocess.Popen([program, a.file], cwd=harness_window.ROOT, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=out, stderr=subprocess.STDOUT)
+    try:
+        code = process.wait(a.wait)
+    except subprocess.TimeoutExpired:
+        code = None
+    if code is not None:
+        with open(R2D_ALONE_LOG, encoding="utf-8", errors="replace") as kept:
+            print("r2d ended with %d:\n%s" % (code, kept.read()))
+        return 1
+    if not harness_window.window_placed(process.pid, a.display, titled=False):
+        return 1
+    with open(R2D_PID, "w", encoding="utf-8") as out:
+        out.write("%d\n" % process.pid)
+    print("r2d %d on top: %s, its output in %s" % (process.pid, R2D_PID, R2D_ALONE_LOG))
+    return 0
+
+
 def cmd_r2d(a):
+    if a.alone:
+        return r2d_alone(a)
     if harness_window.cmd_start(argparse.Namespace(display=a.display, id=0, telemetry=False)):
         return 1
     tab_id = harness_window.pid_read()
@@ -297,4 +327,6 @@ def register(window):
     p.add_argument("--kind", default="skeleton", help="the kind that tab opens the file as")
     p.add_argument("--display", default=harness_window.DISPLAY, help="the display's device name")
     p.add_argument("--wait", type=float, default=4.0, help="the seconds after the start of tab before the open")
+    p.add_argument("--alone", action="store_true", help="r2d started by the harness with no tab, its output to "
+                   "build/harness/r2d_alone.txt; --wait is the seconds in which an end of r2d prints its output")
     p.set_defaults(fn=cmd_r2d)

@@ -10,7 +10,6 @@
 #include "../../../includes/messages/messages.h"
 #include "../../../includes/window/lights.h"
 #include "../../cli/src/editor/definitions.h"
-#include "../../cli/src/servers/sheets.h"
 #include "definitions.h"
 #include "window_internal.h"
 
@@ -204,7 +203,6 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(cli_forge_comments.waited, CliForgeCommentsCfg, .at = 0u);
     servers_problems_end();
     servers_panels_end();
-    cli_servers_sheets_ended();
     folder_watch_stop();
     plugins_languages_end();
     cli_files_explorer_end();

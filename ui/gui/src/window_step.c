@@ -536,7 +536,6 @@ static void window_step_called(const GuiWindowCfg *args)
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
     }
     EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
-    EMBED_CALL(window_skeleton_follow, GuiWindowCtx, .window = window);
     window->pending = notices_step() || window->pending;
     if (menus_rest())
     {

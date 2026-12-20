@@ -2,14 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // play.h: a game made ready to play from the path of its `.game` file. The play reads the game and the font of its
 // texts. Then it reads each atlas with its regions, each map with the files of its tilesets, and each sound. An atlas
-// that is a `.skeleton` bakes once, as the play begins. Then the scene of the game comes, and each of its images reads
-// once. The play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them
-// so.
+// that is a `.skeleton` bakes once, as the play begins.
+//
+// An atlas that is the `.json` of a skeleton of Spine imports first. The atlas beside the JSON cuts into the folder of
+// its art, and then the skeleton bakes (spine.h). Then the scene of the game comes, and each of its images reads once.
+// The play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them so.
 //
 // Last, the play makes its drawn set at the scale of the window, where the caller gives that scale. Each input file
 // reads once into one cell at its size, and that cell goes back after the read. What the play keeps, it keeps on the
-// persistent tier: the process reads it once and keeps it while it runs. The game compositor, the run of impero and the
-// preview of TABVLA each make a play through this one call (play.c, play_image.c, play_scale.c, play_sound.c)
+// persistent tier: the process reads it once and keeps it while it runs. The game compositor and the runner each make
+// a play through this one call (play.c, play_image.c, play_scale.c, play_sound.c, runner.c)
 #ifndef REDDO2D_PLAY_H
 #define REDDO2D_PLAY_H
 #include "../../callback_cfg/callback_cfg.h"

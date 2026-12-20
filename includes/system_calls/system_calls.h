@@ -109,7 +109,7 @@ typedef struct
 
 // the platform calls of the command line. This one puts this process at the head of its container, the job on Windows
 int container_init(void);
-// a process started outside the container, with its id
+// A process started outside the container, with its id and with the settings of the start. It outlives this process
 int system_calls_started_outside(const WordsIdCtx *args);
 // every process in the container but this one, by id
 unsigned int platform_container_members(const IdsCtx *args);
@@ -1182,6 +1182,10 @@ struct WordsIdCtx
 {
     const char *const *words;
     unsigned int *id;
+    // the changes of the environment of the process, `count` of them, after the environment of this process. NULL
+    // for none
+    const PlatformSetting *settings;
+    unsigned int count;
 };
 
 struct ErrorCtx

@@ -1,0 +1,24 @@
+{
+  "line": [
+    { "label": "r2d.help.bake", "command": "bake", "args": "<skeleton|game> <folder>" }
+  ],
+  "menus": [
+    {
+      "title": "menu.r2d",
+      "items": [
+        { "label": "menu.r2d.r2d-setup", "command": "r2d-setup" },
+        { "label": "menu.r2d.r2d-animate", "command": "r2d-animate" },
+        { "label": "menu.r2d.r2d-dopesheet", "command": "r2d-dopesheet" },
+        { "label": "menu.r2d.r2d-graph", "command": "r2d-graph" },
+        { "label": "menu.r2d.r2d-play", "command": "r2d-play" },
+        { "label": "menu.r2d.r2d-preview", "command": "r2d-preview" },
+        { "label": "menu.r2d.r2d-preferences", "command": "r2d-preferences" },
+        "-",
+        { "label": "menu.edit.undo", "command": "undo", "keys": "Ctrl+Z" },
+        { "label": "menu.edit.redo", "command": "redo", "keys": "Ctrl+Y", "also": "Ctrl+Shift+Z" },
+        { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
+        { "label": "menu.r2d.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "<json>" }
+      ]
+    }
+  ]
+}

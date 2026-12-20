@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// atlas_test.c: the check of the atlas. An atlas of two pages reads with the keys of Spine, the older keys of libGDX,
-// and the three keys of reddo2d. A region with no offsets has its own size as its frame. The regions sort by name and
-// index. A find gives a region at its index, and the frames of an animation in order.
+// atlas_test.c: the check of the atlas. An atlas of two pages reads with the keys of Spine and its scale, the older
+// keys of libGDX, and the three keys of reddo2d. A region with no offsets has its own size as its frame. The regions
+// sort by name and index. A find gives a region at its index, and the frames of an animation in order.
 //
 // The write gives a text that reads back to the same tables. An unknown key or word and a key before a page are
 // refusals at their line. So are a wrong count of values, a name that is too long, and a name and index that come twice
@@ -23,6 +23,7 @@ static const char s_text[] = "\n"
                              "size: 256, 128\n"
                              "filter: Linear, Linear\n"
                              "pma: true\n"
+                             "scale: 0.5\n"
                              "walk\n"
                              "  bounds: 40, 0, 20, 30\n"
                              "  index: 2\n"
@@ -95,11 +96,12 @@ static void read_checked(void)
     cli_check((s_atlas.pages_count == 2u) && same(hero->name, "hero.png") && (hero->width == 256u) &&
                   (hero->height == 128u) && (hero->filter_min == REDDO2D_ATLAS_LINEAR) &&
                   (hero->filter_mag == REDDO2D_ATLAS_LINEAR) && (hero->pma == 1u) &&
-                  (hero->format == REDDO2D_ATLAS_RGBA8888) && (hero->repeat == REDDO2D_ATLAS_REPEAT_NONE),
+                  (hero->format == REDDO2D_ATLAS_RGBA8888) && (hero->repeat == REDDO2D_ATLAS_REPEAT_NONE) &&
+                  (hero->scale == 0.5f),
               "a page holds its keys, and the format and repeat that it leaves out");
     cli_check(same(tiles->name, "tiles.png") && (tiles->width == 64u) && (tiles->format == REDDO2D_ATLAS_RGB888) &&
                   (tiles->repeat == REDDO2D_ATLAS_REPEAT_XY) && (tiles->filter_min == REDDO2D_ATLAS_NEAREST) &&
-                  (tiles->pma == 0u),
+                  (tiles->pma == 0u) && (tiles->scale == 0.0f),
               "a page after a blank line is a page of its own");
     cli_check((s_atlas.regions_count == 5u) && same(s_regions[0].name, "grass") && same(s_regions[1].name, "idle") &&
                   same(s_regions[2].name, "walk") && (s_regions[2].index == 0) && (s_regions[3].index == 1) &&
@@ -156,7 +158,8 @@ static void written_checked(void)
 static void refusals_checked(void)
 {
     Reddo2dAtlasRegion regions[CHECK_REGIONS];
-    Reddo2dAtlas atlas;
+    // an atlas holds REDDO2D_PAGES pages inline, too large for the stack
+    static Reddo2dAtlas atlas;
     unsigned int line = 0u;
     cli_check((read_of("size: 4, 4\n", &atlas, regions, &line) == REDDO2D_NO_HEAD) && (line == 1u),
               "a key before a page is a refusal");
@@ -168,6 +171,12 @@ static void refusals_checked(void)
                   (read_of("a.png\nr\nbounds: 1, 2, x, 4\n", &atlas, regions, &line) == REDDO2D_NUMBER) &&
                   (read_of("a.png\nr\nbounds: 1, -2, 3, 4\n", &atlas, regions, &line) == REDDO2D_RANGE),
               "a wrong word, a wrong count of values, and a value that is no number or below 0 are refusals");
+    cli_check((read_of("a.png\nscale: half\n", &atlas, regions, &line) == REDDO2D_NUMBER) &&
+                  (read_of("a.png\nscale: 0\n", &atlas, regions, &line) == REDDO2D_RANGE) &&
+                  (read_of("a.png\nscale: 2048\n", &atlas, regions, &line) == REDDO2D_RANGE) &&
+                  (read_of("a.png\nscale: 1.25\n", &atlas, regions, &line) == REDDO2D_READ) &&
+                  (atlas.pages[0].scale == 1.25f),
+              "a scale is a decimal above 0 and at 1024 or below");
     cli_check(read_of("a.png\n"
                       "an_animation_name_that_runs_past_the_bytes_of_a_chain_name_and_on_"
                       "an_animation_name_that_runs_past_the_bytes_of_a_chain_name_and_on_"

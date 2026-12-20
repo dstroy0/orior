@@ -56,8 +56,8 @@
     owner_(g_overseer_owner, "cli_overseer")                         \
     owner_(g_scripts_owner, "cli_scripts")                           \
     owner_(g_preview_owner, "cli_preview")                           \
-    owner_(g_skeleton_owner, "cli_skeleton")                         \
-    owner_(g_game_editor_owner, "cli_game_editor")                   \
+    owner_(g_skeleton_owner, "r2d_skeleton")                         \
+    owner_(g_game_editor_owner, "r2d_game_editor")                   \
     owner_(g_quick_owner, "cli_quick")                               \
     owner_(g_remote_owner, "cli_remote")                             \
     owner_(g_vim_owner, "cli_vim")                                   \

@@ -1,0 +1,25 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// gameview.h: a .game as its editor over the text, the work host's view of the CLI's game editor
+// (game_editor/game_editor.h).
+//
+// The room fills the view on the well's ground. The inspector stands at its right inside the pad. The frame of the room
+// stands in the middle of the rest, at the largest whole scale that fits. A text that the read refuses shows its
+// refusal at the top left in place of the frame, in the signal color.
+//
+// The inspector shows a row for each key of the selection, its key at the left and its value at the right. A press on
+// a row opens its value as a field. The field takes the typed text, and Enter writes it into the text of the view.
+// Each other key passes on while no field is open. Thus undo and redo go to tab (gameview.c)
+#ifndef GUI_WINDOW_GAMEVIEW_H
+#define GUI_WINDOW_GAMEVIEW_H
+#include "../../../includes/window/work.h"
+
+// the pad round the frame, the text size, and the width of the inspector, in unscaled pixels
+#define R2D_GAMEVIEW_PAD 8
+#define R2D_GAMEVIEW_TEXT_SIZE 12u
+#define R2D_GAMEVIEW_INSPECTOR 280
+
+// the table of the game view
+extern const WorkTable r2d_gameview_table;
+
+#endif

@@ -4,9 +4,9 @@
 // calls of tab in the order of tab (ui/gui/src/window.c, window_step.c, window_input.c and thread.c). The frame holds
 // one view alone, with no tools in the bar and no menu bar.
 //
-// The strip holds the tools of r2d. Each tool runs its command of the menu R2D_MENU, as a key or tab runs it. Setup and
-// Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph set the view at the foot,
-// and the tool of that view is lit. Play starts and stops the play, and its tool is lit while the animation plays.
+// The strip holds the tools of r2d. Each tool runs its command of the menu R2D_MENU, as a key or the door runs it.
+// Setup and Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph set the view at
+// the foot, and the tool of that view is lit. Play starts and stops the play, and its tool is lit while the animation plays.
 //
 // Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the strip, opens and closes
 // the floating Preferences. The tool of each floating window is lit while the window is open.
@@ -43,9 +43,10 @@ static const Tool s_r2d_tools[R2D_TOOLS] = {
     {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", "r2d-preferences", TOOL_FOOTER, 0, 0},
 };
 
-// the commands of the menu edit that r2d runs: tab keeps the undo of the text, and r2d asks it for each step
+// the commands of the menu of r2d that step the undo of the view, and the command that writes the view to its file
 #define R2D_COMMAND_UNDO "undo"
 #define R2D_COMMAND_REDO "redo"
+#define R2D_COMMAND_SAVE "save"
 
 static const GuiStatusItem s_r2d_items[R2D_ITEMS] = {
     {"r2d.frame", GUI_STATUS_ITEM_HOST},
@@ -65,9 +66,9 @@ static void r2d_ground_painted(void)
 // empty in setup mode and where no animation is active
 static void r2d_item_text(const GuiStatusbarCfg *args)
 {
-    const CliSkeletonEditorShown *const shown = &g_r2d.shown;
+    const R2dSkeletonEditorShown *const shown = &g_r2d.shown;
     VerbaLinea line = {args->text, args->size, 0ULL};
-    if ((shown->mode == CLI_SKELETON_EDITOR_ANIMATE) && (shown->span != NULL))
+    if ((shown->mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown->span != NULL))
     {
         if (args->item == R2D_ITEM_ANIMATION)
         {
@@ -95,15 +96,10 @@ static unsigned int r2d_tool_of(const char *name)
     return at;
 }
 
-// Whether the reader cannot choose `item` in r2d. R2d runs undo, redo and the commands of its tools alone. The keys of
-// every other item of the catalog pass on to the view
+// Whether the reader cannot choose `item` in r2d: an item that the menu R2D_MENU does not hold
 static int r2d_item_disabled(const CommandLineItem *item)
 {
-    return !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = R2D_COMMAND_UNDO,
-                       .cap = LABEL_MAX_LEN) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item->command, .other = R2D_COMMAND_REDO,
-                       .cap = LABEL_MAX_LEN) &&
-           (r2d_tool_of(item->command) == R2D_TOOLS);
+    return !EMBED_CALL(r2d_command_named, R2dCfg, .text = item->command);
 }
 
 int r2d_chrome_begun(const R2dCfg *args)
@@ -224,26 +220,26 @@ static void r2d_tool_used(unsigned int at)
 {
     if ((at == R2D_TOOL_SETUP) || (at == R2D_TOOL_ANIMATE))
     {
-        EMBED_CALL(cli_skeleton_editor.moded, CliSkeletonEditorCfg,
-                   .mode = (at == R2D_TOOL_SETUP) ? CLI_SKELETON_EDITOR_SETUP : CLI_SKELETON_EDITOR_ANIMATE);
+        EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg,
+                   .mode = (at == R2D_TOOL_SETUP) ? R2D_SKELETON_EDITOR_SETUP : R2D_SKELETON_EDITOR_ANIMATE);
     }
     else if ((at == R2D_TOOL_DOPESHEET) || (at == R2D_TOOL_GRAPH))
     {
-        EMBED_CALL(cli_skeleton_graph.tabbed, CliSkeletonEditorCfg,
-                   .at = (at == R2D_TOOL_DOPESHEET) ? CLI_SKELETON_EDITOR_DOPESHEET : CLI_SKELETON_EDITOR_GRAPH);
+        EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
+                   .at = (at == R2D_TOOL_DOPESHEET) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH);
     }
     else if (at == R2D_TOOL_PLAY)
     {
-        (void)EMBED_CALL(cli_skeleton_editor.played, CliSkeletonEditorCfg, .control = CLI_SKELETON_EDITOR_PLAY,
+        (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
                          .now_ms = clock_milliseconds());
     }
     else if (at == R2D_TOOL_PREVIEW)
     {
-        EMBED_CALL(cli_skeleton_preview.turned, CliSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
     }
     else if (at == R2D_TOOL_PREFERENCES)
     {
-        EMBED_CALL(cli_skeleton_preferences.turned, CliSkeletonEditorCfg, .key = NULL);
+        EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
     }
 }
 
@@ -286,24 +282,59 @@ int r2d_chrome_pressed(const R2dCfg *args)
     return 1;
 }
 
+// The undo or the redo that `name` names, sent to the view as a key, as the keys of tab send it (window_step.c). 1, or
+// 0 with the reason said
+static int r2d_view_stepped(R2d *r2d, const char *name)
+{
+    const ViewInput keyed = {.type = EDITOR_VIEW_KEY, .name = name};
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    if (!EMBED_CALL(view_input_table.input, ViewInputCfg, .key = r2d->view_key, .input = &keyed, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
+    }
+    return 1;
+}
+
+// The view written to its file, as tab saves a tab (window_tabs.c). 1, or 0 with the reason said
+static int r2d_view_saved(R2d *r2d)
+{
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    if (!EMBED_CALL(view_save_table.save, ViewSaveCfg, .key = r2d->view_key, .full = r2d->path, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
+    }
+    return 1;
+}
+
 int r2d_command_run(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     const char *const name = args->text;
+    if (!EMBED_CALL(r2d_command_named, R2dCfg, .text = name))
+    {
+        return REACH_NONE;
+    }
+    r2d->owed = 1;
     const int undo =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_UNDO, .cap = LABEL_MAX_LEN);
     if (undo || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_REDO, .cap = LABEL_MAX_LEN))
     {
-        EMBED_CALL(r2d_link_sent, R2dCfg, .r2d = r2d, .mark = undo ? R2D_MARK_UNDO : R2D_MARK_REDO);
-        return 1;
+        return r2d_view_stepped(r2d, name);
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = R2D_COMMAND_SAVE, .cap = LABEL_MAX_LEN))
+    {
+        return r2d_view_saved(r2d);
     }
     const unsigned int at = r2d_tool_of(name);
-    if ((at == R2D_TOOLS) || !EMBED_CALL(r2d_command_named, R2dLinkCfg, .name = name))
+    if (at == R2D_TOOLS)
     {
-        return 0;
+        return EMBED_CALL(r2d_import_run, R2dCfg, .r2d = r2d, .text = name, .words = args->words, .count = args->count);
     }
     r2d_tool_used(at);
-    r2d->owed = 1;
     return 1;
 }
 
@@ -427,14 +458,14 @@ void r2d_chrome_ground(const R2dCfg *args)
 void r2d_chrome_parts(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    const CliSkeletonEditorShown *const shown = &r2d->shown;
+    const R2dSkeletonEditorShown *const shown = &r2d->shown;
     SideMenu *const strip = &r2d->chrome.side_menu;
     // The tool of the mode, the tool of the view at the foot in animate mode, and the play while it plays. Preview and
     // Preferences are each lit while their window is open
-    strip->displayed = (shown->mode == CLI_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
+    strip->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
     strip->collapsed = 0;
-    strip->foot = (shown->mode != CLI_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
-                  : (shown->tab == CLI_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
+    strip->foot = (shown->mode != R2D_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
+                  : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
                                                                : (int)R2D_TOOL_DOPESHEET;
     strip->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
     strip->window_lit = ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
@@ -461,7 +492,7 @@ void r2d_chrome_parts(const R2dCfg *args)
 embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
 {
     const R2d *const r2d = args->r2d;
-    const unsigned long long playing = EMBED_CALL(cli_skeleton_editor.deadline_ms, CliSkeletonEditorCfg, .key = NULL);
+    const unsigned long long playing = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
     if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL))
     {
         return R2D_PACER_REFRESH;

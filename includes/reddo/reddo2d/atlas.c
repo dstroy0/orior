@@ -11,6 +11,9 @@
 // the blanks at the ends of a line
 static const char s_blanks[] = " \t\r";
 
+// the significant digits of the scale of a page that the write gives, which a float reads back whole
+#define ATLAS_SCALE_DIGITS 9u
+
 // the words that the write gives for the formats, the filters and the repeats, in the order of their codes
 static const char *const s_format_words[] = {"Alpha",  "Intensity", "LuminanceAlpha", "RGB565",
                                              "RGB888", "RGBA4444",  "RGBA8888"};
@@ -309,6 +312,13 @@ static void atlas_page_put(VerbaLinea *line, const Reddo2dAtlasPage *page)
         mmgr_line_ch(line, '\n');
     }
     mmgr_line_put(line, page->pma ? "pma: true\n" : "");
+    if (page->scale > 0.0f)
+    {
+        mmgr_line_put(line, "scale: ");
+        // a double holds each float whole
+        mmgr_line_general(line, (double)page->scale, ATLAS_SCALE_DIGITS, 0u, EMBED_FALSE);
+        mmgr_line_ch(line, '\n');
+    }
 }
 
 void reddo2d_atlas_written(const Reddo2dAtlasCfg *args)

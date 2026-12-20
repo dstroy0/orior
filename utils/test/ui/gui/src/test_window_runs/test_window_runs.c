@@ -1170,7 +1170,7 @@ void test_the_debug_pane_shows_once_with_its_view(void)
     window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" toggle-debug pane-view", s_calls);
     // the debugger's tool is the foot's, at its place in the list
-    s_window.side_menu.foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
+    s_window.chrome.side_menu.foot = (int)window_tool_named(&(GuiWindowCtx){.name = "debug"});
     s_calls[0] = '\0';
     window_debug_shown(&(GuiWindowCtx){.window = &s_window, .at = DEBUG_VIEW_CONSOLE});
     TEST_ASSERT_EQUAL_STRING(" pane-view", s_calls);

@@ -58,7 +58,7 @@ typedef struct
 // `setup` is 1, one more frame holds the setup pose
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
 // The bytes of the cells that the bake of `skeleton_read` takes at most, for pages of `page_side`. They are the frame,
-// its layer, its clip, and the records and the pixels of the frames. Then they are a page, the text of the document
+// its layer, its clip, and the records of the frames. Then they are a page, the text of the document
 // of its shapes, the paint of the art, and the images of its meshes. The tables of that document, and the cells of
 // each paint, are not among them
 unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);

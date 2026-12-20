@@ -12,7 +12,6 @@
 #include "../../../includes/window/glyphs.h"
 #include "../../../includes/window/palette.h"
 #include "../../cli/src/preview/preview.h"
-#include "../../cli/src/preview/preview_game.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPreviewCfg GuiPreviewCfg;
@@ -56,31 +55,6 @@ EMBED_TABLE_STORAGE GuiPreviewNs gui_preview EMBED_UNUSED = {
     .draw = gui_preview_draw,
     .wheel = gui_preview_wheel,
     .press = gui_preview_press,
-};
-
-typedef struct GuiPreviewImageCfg GuiPreviewImageCfg;
-
-// The image `source` drawn into `place`, no further than `clip` and the clip of the raster. The call `row` reads each
-// row of the source. Each pixel takes the nearest pixel of its source. It goes over the raster as the compositor puts
-// a pixel with its colors multiplied by its alpha. A row of the source reads once for each row that it gives, and the
-// rows that it gives share one sample
-void gui_preview_image_draw(const GuiPreviewImageCfg *args);
-struct GuiPreviewImageCfg
-{
-    Raster *raster;
-    Rect place;
-    Rect clip;
-    CliPreviewImage source;
-    int (*row)(const CliPreviewImageCfg *args);
-};
-
-typedef struct
-{
-    void (*draw)(const GuiPreviewImageCfg *args);
-} GuiPreviewImageNs;
-EMBED_TABLE_LAYOUT(GuiPreviewImageNs, draw);
-EMBED_TABLE_STORAGE GuiPreviewImageNs gui_preview_image EMBED_UNUSED = {
-    .draw = gui_preview_image_draw,
 };
 
 #endif

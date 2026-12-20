@@ -384,17 +384,9 @@ int window_notebook_put(const GuiWindowCtx *args);
 int window_tab_changed(const GuiWindowCtx *args);
 void window_notebook_closed(const GuiWindowCtx *args);
 void window_notebook_follow(const GuiWindowCtx *args);
-// The tabs open in r2d (window_skeleton.c). First the tab under `key` open in r2d where `on` is 1, and back to its text
-// where it is 0: 1, or 0 with a notice. Then the r2d of the tab under `key` ended as its tab closes. Then each link
-// followed: the edits of r2d applied, and the text sent to r2d where it changed.
-//
-// Last, whether `name` is a command of the r2d menu. Then the command sent to the r2d of a tab: 1 where it went, 2
-// where it refused with a notice
-int window_skeleton_set(const GuiWindowCtx *args);
-void window_skeleton_closed(const GuiWindowCtx *args);
-void window_skeleton_follow(const GuiWindowCtx *args);
-int window_skeleton_is(const GuiWindowCtx *args);
-int window_skeleton_run(const GuiWindowCtx *args);
+// r2d started on the file at `name` from the top of the tree, a program of its own that tab lets go
+// (window_r2d.c). 1, or 0 with a notice
+int window_r2d_started(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
 // Export as PDF for the displayed TeX file, its PDF beside it (window_runs.c). 1 where `name` is the command
 int window_export_run(const GuiWindowCtx *args);

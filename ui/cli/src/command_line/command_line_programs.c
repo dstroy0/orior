@@ -3,24 +3,18 @@
 // command_line_programs.c: the command line's words that are programs of their own. The word `write-raised` copies a
 // file that impero staged over the file that the reader gave the rights to write. The word `tessera-raised` runs a job
 // of tessera's service with the rights that the reader gave (tessera_service.h). The word `deploy` previews, sends or
-// rolls back a deployment that the tree names. The word `libraries` reports what a program loads and from where.
-//
-// The word `sea` builds a script into Node's single executable. The word `bake` writes the sheet of a skeleton of
-// reddo2d, or of each skeleton that a game of reddo2d names
+// rolls back a deployment that the tree names. The word `libraries` reports what a program loads and from where. The
+// word `sea` builds a script into Node's single executable
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_internal.h"
 #include "../../../../includes/executables/executables.h"
 #include "../../../../includes/messages/messages.h"
-#include "../../../../includes/reddo/reddo2d/answer.h"
-#include "../../../../includes/reddo/reddo2d/game.h"
-#include "../../../../includes/reddo/reddo2d/sheet.h"
 #include "../../../../includes/sea/sea.h"
 #include "../../../../includes/tessera_service/tessera_service.h"
 #include "../../../../includes/toolchains/toolchains.h"
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
 #include "../programs/binary.h"
-#include "catalog_internal.h"
 
 // What the call reads a program's libraries with, a cell taken as it reads them. That is the report of what it loads,
 // and the PATH of orior's jobs, whose folders the call looks in
@@ -189,164 +183,6 @@ EMBED_INLINE int programs_sea(const CommandLineProgramsCtx *args)
     return 0;
 }
 
-// The file at `path` read once into a temporary cell at its size, into `text_out` with its bytes in `got_out`. The
-// answer is REDDO2D_READ, REDDO2D_UNREAD for a file that does not read, REDDO2D_TOO_LARGE past 64 MiB, or
-// REDDO2D_NO_CELL. The caller gives back the cell where it is not NULL
-static unsigned int programs_file_read(const char *path, char **text_out, unsigned long long *got_out)
-{
-    unsigned long long size = 0ULL;
-    unsigned int answer = !platform_file_size(path, &size) ? REDDO2D_UNREAD
-                          : (size >= REDDO2D_FILE_BYTES)   ? REDDO2D_TOO_LARGE
-                                                           : REDDO2D_READ;
-    char *const text = (answer == REDDO2D_READ)
-                           ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, g_command_line_owner)
-                           : NULL;
-    answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
-    answer = ((answer == REDDO2D_READ) && !platform_file_read(path, text, size, got_out)) ? REDDO2D_UNREAD : answer;
-    *text_out = text;
-    return answer;
-}
-
-// The sheet of the skeleton at `path` written into the folder `out`, made where it is not there. Each page is a PNG
-// beside the atlas. A refusal goes to the errors as a compiler gives a fault: the path, the line and the reason. The
-// answer is 0, or WRONG for a refusal
-static int programs_skeleton_baked(const CommandLineProgramsCtx *args, const char *path, const char *out)
-{
-    // the sheet is too large for the stack, and a run of impero makes one sheet at a time
-    static Reddo2dSheet s_sheet;
-    char *text = NULL;
-    unsigned long long got = 0ULL;
-    unsigned int answer = programs_file_read(path, &text, &got);
-    answer = ((answer == REDDO2D_READ) && !platform_folders_made(out, 0755u)) ? REDDO2D_UNWRITTEN : answer;
-    char folder[PATH_MAX_LEN];
-    if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder))
-    {
-        folder[0] = '.';
-        folder[1] = '\0';
-    }
-    unsigned int line = 0u;
-    unsigned int step = REDDO2D_SHEET_SKELETON;
-    // the text is under 64 MiB, as checked, and fits an unsigned int
-    answer = (answer == REDDO2D_READ)
-                 ? EMBED_CALL(reddo2d_sheet.written, Reddo2dSheetCfg, .text = text, .length = (unsigned int)got,
-                              .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .sheet = &s_sheet,
-                              .owner = g_command_line_owner, .line_out = &line, .step_out = &step, .out = out)
-                 : answer;
-    if (text != NULL)
-    {
-        g_platform_guard->buf_release(text, g_command_line_owner);
-    }
-    if (answer == REDDO2D_READ)
-    {
-        return 0;
-    }
-    VerbaLinea refusal = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-    EMBED_CALL(reddo2d_sheet.refusal_put, Reddo2dSheetCfg, .sheet = &s_sheet, .path = path, .answer = answer,
-               .line = line, .step = step, .text_out = &refusal);
-    EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->line,
-               .size = mmgr_line_ok(&refusal) ? refusal.at : 0ULL);
-    return WRONG;
-}
-
-// The refusal of the game at `path` to the errors. It gives the path, the line where it is not 0, and the reason of
-// the answers table of game_format.md. The answer is WRONG
-static int programs_game_refused(const CommandLineProgramsCtx *args, const char *path, unsigned int line,
-                                 unsigned int answer)
-{
-    VerbaLinea refusal = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-    mmgr_line_put(&refusal, path);
-    if (line != 0u)
-    {
-        mmgr_line_ch(&refusal, ':');
-        mmgr_line_decimal(&refusal, line, 1u);
-    }
-    mmgr_line_put(&refusal, ": ");
-    mmgr_line_put(&refusal, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer, .game = 1u));
-    EMBED_CALL(command_line_text_size_internal.err_line, CommandLineTextSizeCtx, .text = args->scratch->line,
-               .size = mmgr_line_ok(&refusal) ? refusal.at : 0ULL);
-    return WRONG;
-}
-
-// Each skeleton that an atlas of the game at `path` names, baked into the folder `out`. The game reads whole into a
-// temporary cell, which the call gives back. An atlas that names a `.atlas` file is a sheet already, and the call
-// passes it. Each skeleton bakes, though one before it refuses. The answer is 0, or WRONG where one refuses
-static int programs_game_baked(const CommandLineProgramsCtx *args, const char *path, const char *out)
-{
-    char *text = NULL;
-    unsigned long long got = 0ULL;
-    unsigned int answer = programs_file_read(path, &text, &got);
-    Reddo2dGameCounts counts;
-    // the text is under REDDO2D_FILE_BYTES, as the read checked, and fits an unsigned int
-    const unsigned int length = (unsigned int)got;
-    answer = (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.counted, Reddo2dGameCfg, .text = text, .length = length,
-                                                   .counts_out = &counts)
-                                      : answer;
-    const unsigned long long bytes =
-        (answer == REDDO2D_READ) ? EMBED_CALL(reddo2d_game.bytes, Reddo2dGameCfg, .counts = &counts) : 0ULL;
-    // the bytes of the tables are under the bound of the game, which a size_t holds
-    void *const cell =
-        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)bytes, g_command_line_owner) : NULL;
-    answer = ((answer == REDDO2D_READ) && (cell == NULL)) ? REDDO2D_NO_CELL : answer;
-    Reddo2dGame game;
-    unsigned int line = 0u;
-    if (answer == REDDO2D_READ)
-    {
-        EMBED_CALL(reddo2d_game.laid, Reddo2dGameCfg, .counts = &counts, .cell = cell, .game = &game);
-        answer = EMBED_CALL(reddo2d_game.read, Reddo2dGameCfg, .text = text, .length = length, .game = &game,
-                            .owner = g_command_line_owner, .line_out = &line);
-    }
-    if (text != NULL)
-    {
-        g_platform_guard->buf_release(text, g_command_line_owner);
-    }
-    if (answer != REDDO2D_READ)
-    {
-        if (cell != NULL)
-        {
-            g_platform_guard->buf_release(cell, g_command_line_owner);
-        }
-        return programs_game_refused(args, path, line, answer);
-    }
-    char folder[PATH_MAX_LEN];
-    const int parent = EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = path, .out = folder);
-    int code = 0;
-    for (unsigned int at = 0u; at < game.count.atlases; at += 1u)
-    {
-        const Reddo2dGameFile *const named = &game.atlases[at];
-        char skeleton[PATH_MAX_LEN];
-        VerbaLinea joined = mmgr_line_over(skeleton, PATH_MAX_LEN);
-        mmgr_line_put(&joined, parent ? folder : ".");
-        mmgr_line_ch(&joined, '/');
-        mmgr_line_put(&joined, named->path);
-        const int whole = mmgr_line_finish(&joined) != 0ULL;
-        if (!whole)
-        {
-            code |= programs_game_refused(args, path, named->line, REDDO2D_TEXT_LONG);
-        }
-        else if (cli_catalog_is_skeleton(&(NameCfg){.name = skeleton}))
-        {
-            code |= programs_skeleton_baked(args, skeleton, out);
-        }
-    }
-    g_platform_guard->buf_release(cell, g_command_line_owner);
-    return code;
-}
-
-// `imp bake <skeleton|game> <folder>`: the sheet of the skeleton written into the folder, made where it is not there.
-// For a game, each skeleton that its atlases name bakes into the folder
-EMBED_INLINE int programs_bake(const CommandLineProgramsCtx *args)
-{
-    if (args->count < 3u)
-    {
-        EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx,
-                   .text = command_line_message("command-line-programs.bake-usage"));
-        return WRONG;
-    }
-    return cli_catalog_is_game(&(NameCfg){.name = args->words[1]})
-               ? programs_game_baked(args, args->words[1], args->words[2])
-               : programs_skeleton_baked(args, args->words[1], args->words[2]);
-}
-
 // command_line_line_program, with its scratch texts in the cell `scratch`
 static int cli_line_program_with(const CommandLineWordsCtx *args, CliProgramsScratch *scratch)
 {
@@ -394,12 +230,6 @@ static int cli_line_program_with(const CommandLineWordsCtx *args, CliProgramsScr
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "sea", .cap = POOL_BYTES}))
     {
         *code = EMBED_CALL(programs_sea, CommandLineProgramsCtx, .scratch = scratch, .words = args->words,
-                           .count = args->count);
-        return 1;
-    }
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->first, .other = "bake", .cap = POOL_BYTES}))
-    {
-        *code = EMBED_CALL(programs_bake, CommandLineProgramsCtx, .scratch = scratch, .words = args->words,
                            .count = args->count);
         return 1;
     }

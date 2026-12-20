@@ -11,13 +11,12 @@
 // and a trim each clear only the box that they covered. The blend works only in the box of its layer. Each place of
 // the pose goes into the pixels of the frame times the scale of the bake.
 //
-// The trim then finds the covered box of the frame. The pixels of the box go onto the movable text of the bake. Their
-// digest goes on the frame, and the pack finds frames with the same pixels by it. A live skeleton paints no region.
-// Its frame keeps the joints of its pose instead (bake_live.c)
+// The trim then finds the covered box of the frame. The digest of the pixels of the box goes on the frame, and the pack
+// finds frames with the same pixels by it. The pack then draws the frame again onto its page. A live skeleton paints
+// no region. Its frame keeps the joints of its pose instead (bake_live.c)
 #include "../../arith/arith.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
-#include "verba_scribo/verba_linea.h"
 
 _Static_assert((REDDO2D_BLEND_NORMAL == COMPOSITOR_NORMAL) && (REDDO2D_BLEND_ADDITIVE == COMPOSITOR_ADDITIVE) &&
                    (REDDO2D_BLEND_MULTIPLY == COMPOSITOR_MULTIPLY) && (REDDO2D_BLEND_SCREEN == COMPOSITOR_SCREEN),
@@ -302,49 +301,45 @@ static unsigned int frame_slots_drawn(Bake *bake, BakeFrame *frame)
     return REDDO2D_READ;
 }
 
-// The covered box of the frame onto the record, and its pixels onto the text and into the digest, row after row. The
-// box then goes clear. A frame with no covered pixel keeps one clear pixel. The answer is REDDO2D_READ, or
-// REDDO2D_NO_CELL where the text cannot grow
-static unsigned int frame_trimmed(Bake *bake, BakeFrame *frame)
+// The covered box of the frame onto the record, and its pixels into the digest, row after row. The box then goes
+// clear. A frame with no covered pixel keeps one clear pixel
+static void frame_trimmed(Bake *bake, BakeFrame *frame)
 {
-    unsigned int box[4];
+    unsigned int box[4u];
     if (bake_covered(&bake->frame, box) == 0u)
     {
-        box[0] = 0u;
-        box[1] = 0u;
-        box[2] = 1u;
-        box[3] = 1u;
+        box[0u] = 0u;
+        box[1u] = 0u;
+        box[2u] = 1u;
+        box[3u] = 1u;
     }
-    frame->left = box[0];
-    frame->top = box[1];
-    frame->width = box[2];
-    frame->height = box[3];
-    frame->pixels = platform_text_size(&bake->pixels);
-    const size_t row_bytes = (size_t)box[2] * sizeof(Color);
+    frame->left = box[0u];
+    frame->top = box[1u];
+    frame->width = box[2u];
+    frame->height = box[3u];
+    // a width inside a frame widens to a size
+    const size_t row_bytes = (size_t)box[2u] * sizeof(Color);
     Blake3 digest;
     blake3_begun(&digest);
-    for (unsigned int y = 0u; y < box[3]; y += 1u)
+    for (unsigned int line = 0u; line < box[3u]; line += 1u)
     {
-        const Color *const row = bake->frame.pixels + ((size_t)(box[1] + y) * bake->width) + box[0];
-        if (mmgr_line_put_n(&bake->pixels.line, (const char *)(const void *)row, row_bytes) != row_bytes)
-        {
-            return REDDO2D_NO_CELL;
-        }
+        // a row inside a frame widens to a size
+        const Color *const row = bake->frame.pixels + ((size_t)(box[1u] + line) * bake->width) + box[0u];
         blake3_taken(&digest, row, row_bytes);
     }
     blake3_digest(&digest, frame->digest);
     bake_cleared(&bake->frame, box);
-    // the place of the root is the place of the pose in pixels less the box of the trim
-    frame->pivot_x = (bake->pose.x * bake->scale) - (float)box[0];
-    frame->pivot_y = (bake->pose.y * bake->scale) - (float)box[1];
+    // The place of the root is the place of the pose in pixels less the box of the trim. A place inside a frame is a
+    // whole number that a float holds exactly
+    frame->pivot_x = (bake->pose.x * bake->scale) - (float)box[0u];
+    frame->pivot_y = (bake->pose.y * bake->scale) - (float)box[1u];
     if (frame->has_box != 0u)
     {
-        frame->box[0] -= (float)box[0];
-        frame->box[1] -= (float)box[1];
-        frame->box[2] -= (float)box[0];
-        frame->box[3] -= (float)box[1];
+        frame->box[0u] -= (float)box[0u];
+        frame->box[1u] -= (float)box[1u];
+        frame->box[2u] -= (float)box[0u];
+        frame->box[3u] -= (float)box[1u];
     }
-    return REDDO2D_READ;
 }
 
 // Each bone of the pose into the bones of the caller at the frame `frame`. A bone holds its origin, and its tip one
@@ -365,7 +360,7 @@ static void frame_bones_put(const Bake *bake, unsigned int frame)
     }
 }
 
-unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time)
+void bake_pose_stepped(Bake *bake, unsigned int animation, double time)
 {
     if (animation == REDDO2D_NONE)
     {
@@ -377,6 +372,11 @@ unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int i
         (void)EMBED_CALL(reddo2d_track.stepped, Reddo2dPoseCfg, .track = &bake->track, .pose = &bake->pose,
                          .pose_read = &bake->setup, .physics = &bake->physics, .time = time);
     }
+}
+
+unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time)
+{
+    bake_pose_stepped(bake, animation, time);
     if (bake->args->bones_out != NULL)
     {
         frame_bones_put(bake, bake->frames_count);
@@ -396,9 +396,36 @@ unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int i
     {
         bake_live_posed(bake, bake->frames_count);
     }
-    unsigned int answer = frame_slots_drawn(bake, frame);
-    answer = (answer == REDDO2D_READ) ? frame_trimmed(bake, frame) : answer;
-    bake->frames_count += (answer == REDDO2D_READ) ? 1u : 0u;
+    const unsigned int answer = frame_slots_drawn(bake, frame);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    frame_trimmed(bake, frame);
+    bake->frames_count += 1u;
+    return REDDO2D_READ;
+}
+
+unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
+{
+    // the draw writes its boxes and its points on a record of its own, and the record of the frame stays
+    BakeFrame drawn;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &drawn, .val = 0u, .bytes = sizeof(BakeFrame));
+    const unsigned int answer = frame_slots_drawn(bake, &drawn);
+    // a width and the rows inside a frame and a page widen to a size
+    const size_t row_bytes = (size_t)frame->width * sizeof(Color);
+    for (unsigned int line = 0u; (answer == REDDO2D_READ) && (line < frame->height); line += 1u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg,
+                   .dst = page->pixels + ((size_t)(frame->y + line) * page->width) + frame->x,
+                   .src = bake->frame.pixels + ((size_t)(frame->top + line) * bake->width) + frame->left,
+                   .bytes = row_bytes);
+    }
+    unsigned int box[4u];
+    if (bake_covered(&bake->frame, box) != 0u)
+    {
+        bake_cleared(&bake->frame, box);
+    }
     return answer;
 }
 

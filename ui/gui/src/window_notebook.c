@@ -183,7 +183,7 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
         // a word that is none of them: the box of the words opens for a person, else a notice names the words it takes
         return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name) ? 1 : 2;
     }
-    // the tab is a skeleton, a notebook or text, and one of the three at a time
+    // the tab is a notebook or text, one of the two at a time, and a skeleton also opens in r2d
     int done = 1;
     if (notebook && !modeled)
     {
@@ -198,16 +198,13 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
         }
     }
-    // a notebook that keeps its model keeps the tab from the skeleton editor
-    done = done && EMBED_CALL(window_skeleton_set, GuiWindowCtx, .window = window, .key = key,
-                              .on = skeleton &&
-                                    !EMBED_CALL(cli_notebook_cells_open.is_open, CliNotebookCellsOpenCfg, .key = key));
+    // a skeleton opens in r2d, a program of its own, and the tab stays a view of its text
+    done = done && (!skeleton || EMBED_CALL(window_r2d_started, GuiWindowCtx, .window = window, .name = path));
     if ((int)at != editor_view_displayed())
     {
         EMBED_CALL(window_tab_show, GuiWindowCtx, .window = window, .at = at);
     }
     EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
-    EMBED_CALL(window_skeleton_follow, GuiWindowCtx, .window = window);
     return done ? 1 : 2;
 }
 

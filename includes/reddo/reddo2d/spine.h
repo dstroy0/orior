@@ -1,0 +1,92 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// spine.h: the import of a skeleton of Spine, from its JSON of the versions 3.5 to 4.3. The import writes the text of a
+// skeleton of reddo2d (skeleton_format.md), and the read of that text gives the skeleton. The words of the text are
+// the words of Spine.
+//
+// Spine puts y up, and a turn above 0 goes counterclockwise. The text puts y down, and a turn above 0 goes clockwise.
+// Thus the import changes the sign of each y, each turn and each shear, and the bend of each ik. A value of Spine that
+// the format does not hold is a refusal at its line. The import keeps no data of the editor of Spine alone, such as
+// the edges of a mesh (spine.c)
+#ifndef REDDO2D_SPINE_H
+#define REDDO2D_SPINE_H
+#include "../../platform/platform.h"
+#include "embed_dispatch_layout.h"
+#include "locus_carcerum/locus_carcerum.h"
+#include "reddo2d.h"
+
+typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
+
+// The `length` bytes at `text`, the JSON of a skeleton of Spine, written onto `text_out` as the text of the skeleton
+// `name`. The tables of the import take cells of the temporary tier from `owner`, and give them back before the call
+// returns. Each member is necessary. The answer is REDDO2D_READ, or one of these refusals:
+// - REDDO2D_MARKUP for a file that does not read as JSON.
+// - REDDO2D_UNKNOWN for a version, a key or a word that the format does not hold.
+// - REDDO2D_NUMBER for a value that is not a number or a truth, and REDDO2D_NAME_UNKNOWN for a name that names nothing.
+// - REDDO2D_TEXT_LONG for a name or a chain past REDDO2D_CHAIN_BYTES, and REDDO2D_TOO_LARGE for a table past its bound.
+// - REDDO2D_RANGE for a count or an offset outside its list, and REDDO2D_WORD_COUNT for a mesh with no vertices.
+// - REDDO2D_TWICE for a name that two records of one table have.
+// - REDDO2D_NO_CELL.
+//
+// The line of a refusal in the JSON goes into `line_out`, 0 where it names no line. A refusal cuts `text_out` back to
+// its size at the call.
+//
+// Where `images_out` is not NULL, the import puts the `images` of the head into it, REDDO2D_CHAIN_BYTES bytes, empty
+// where Spine gives none
+unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args);
+// The image `name` of Spine put into `file_out`, REDDO2D_CHAIN_BYTES bytes, as the path of its PNG file in the folder
+// of the art, with no `.png`. Where nothing but digits follows the last `_` of the name, that `_` becomes `-`, as the
+// digits would else give the index of a frame (png_art.h). The import names each image of an attachment by the part of
+// that file, and the cut writes each region into that file. The answer is REDDO2D_READ, or REDDO2D_TEXT_LONG for a
+// name past REDDO2D_CHAIN_BYTES
+unsigned int reddo2d_spine_image_named(const Reddo2dSpineCfg *args);
+// The atlas of Spine beside the JSON at `path` cut into the folder of the art. That folder is the folder that `images`
+// names from the folder of the JSON, as the art of the skeleton reads it (art.h). The atlas is the file of the name of
+// the JSON with `.atlas` at its end, else the one atlas of its folder. The cut does nothing where it finds no atlas,
+// or where `images` is empty, as the skeleton then names no art.
+//
+// Each region goes into the file that reddo2d_spine_image_named gives its name. The file has the whole size of the
+// frame of the region, with the pixels at their offsets in the frame. A region that its page turns 90, 180 or 270
+// degrees turns back, and the colors of a page with `pma` lose their alpha. A name with frames of an index cuts its first frame
+// alone. A file that is there stays, as the images of the project of Spine are the art itself. The cells come from
+// `owner` on the temporary tier, and go back before the call returns.
+//
+// The answer is REDDO2D_READ or one of these refusals:
+// - a refusal of the read of the atlas or of a page, or of reddo2d_png_written.
+// - REDDO2D_RANGE for a region outside its page or its frame.
+// - REDDO2D_UNKNOWN for a turn other than 0, 90, 180 or 270 degrees.
+// - REDDO2D_TEXT_LONG for a path past REDDO2D_ART_PATH, REDDO2D_UNWRITTEN, or REDDO2D_NO_CELL.
+//
+// The path of the file of a refusal goes into `path_out`, REDDO2D_ART_PATH bytes. Its line in the atlas goes into
+// `line_out`, 0 where it has none
+unsigned int reddo2d_spine_cut(const Reddo2dSpineCfg *args);
+
+struct Reddo2dSpineCfg
+{
+    const char *text;
+    unsigned int length;
+    const char *name;
+    PlatformText *text_out;
+    const CellOwner *owner;
+    unsigned int *line_out;
+    char *images_out;
+    char *file_out;
+    const char *path;
+    const char *images;
+    char *path_out;
+};
+
+typedef struct
+{
+    unsigned int (*imported)(const Reddo2dSpineCfg *args);
+    unsigned int (*image_named)(const Reddo2dSpineCfg *args);
+    unsigned int (*cut)(const Reddo2dSpineCfg *args);
+} Reddo2dSpineNs;
+EMBED_TABLE_LAYOUT(Reddo2dSpineNs, imported, image_named, cut);
+EMBED_TABLE_STORAGE Reddo2dSpineNs reddo2d_spine EMBED_UNUSED = {
+    .imported = reddo2d_spine_imported,
+    .image_named = reddo2d_spine_image_named,
+    .cut = reddo2d_spine_cut,
+};
+
+#endif

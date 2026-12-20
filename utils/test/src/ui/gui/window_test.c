@@ -101,7 +101,7 @@ static void window_ask_run(void *context)
     WindowAsk *const ask = (WindowAsk *)context;
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    ask->requested = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = command_line_root(), .menu = "window",
+    ask->requested = EMBED_CALL(reach_menu.request, ReachMenuCfg, .root = command_line_root(), .menu = "",
                                 .command = ask->command, .request = ask->words, .count = ask->count,
                                 .answer = &ask->answer, .err_msg = &err_msg);
     // an ask that did not reach the window keeps the reason in place of the answer, for the note of the refusal

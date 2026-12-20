@@ -83,12 +83,13 @@ typedef struct
     unsigned int capsules;
 } BakeRegion;
 
-// A frame. It holds its animation and its index, and the box of its covered pixels in the frame. It holds the place of
-// its pixels in the text of the pixels, their digest, and the place of the root in the frame. It holds the box of its
-// boundingbox attachments where it has one: left, top, right and bottom.
+// A frame. It holds its animation and its index, and the box of its covered pixels in the frame. It holds the digest of
+// those pixels, and the place of the root in the frame. It holds the box of its boundingbox attachments where it has
+// one: left, top, right and bottom.
 //
 // Then come its point attachments, each with its slot and its place in the units of the skeleton. The place across of
-// its root and of the root of the next frame follow. Last come its page and its place on the page
+// its root and of the root of the next frame follow. Then come its page and its place on the page. Last comes 1 where
+// the frame takes the place of a frame with the same pixels, as the `alias` of the packer of Spine does
 typedef struct
 {
     unsigned int animation;
@@ -97,7 +98,6 @@ typedef struct
     unsigned int top;
     unsigned int width;
     unsigned int height;
-    unsigned long long pixels;
     unsigned char digest[BLAKE3_BYTES];
     float pivot_x;
     float pivot_y;
@@ -112,17 +112,16 @@ typedef struct
     unsigned int page;
     unsigned int x;
     unsigned int y;
+    unsigned int alias;
 } BakeFrame;
 
-// A frame in the order of the pack: its height, its width and the digest of its pixels, then its place among the
-// frames. After the pack it holds its page, REDDO2D_PAGES for a frame with the pixels of a frame before it
+// a frame in the order of the pack: its height, its width and the digest of its pixels, then its place among the frames
 typedef struct
 {
     unsigned int height;
     unsigned int width;
     unsigned char digest[BLAKE3_BYTES];
     unsigned int frame;
-    unsigned int page;
 } BakeOrder;
 
 // The work of the clip of a frame: the outline of its polygon, and the room of the fill of its cover. The polygon has
@@ -142,8 +141,10 @@ typedef struct
 // A bake. It holds its call, its measure, its skeleton, the size of a frame and its scale. It holds the document of the
 // inline shapes and of the PNG parts, with the raster of each of its shapes. It holds the region of each attachment,
 // the setup pose, and the pose of a frame. It holds the frame and the layer of a `slot`, each multiplied by its alpha,
-// and the cover of the clip with its work. Then come the frames and the text of the movable tier that holds their
-// pixels.
+// and the cover of the clip with its work.
+//
+// Then come the records of the frames. The bake keeps no pixels of a frame. The pack draws each frame again onto its
+// page (bake.c).
 //
 // Then come the meshes. The paint of the art puts the pixels of each group that a mesh takes onto a text of the movable
 // tier. After the paint, one cell of the temporary tier takes them whole. The places of the vertices of a mesh and the
@@ -178,7 +179,6 @@ typedef struct
     unsigned int frames_count;
     unsigned int outlines;
     unsigned int outline_room;
-    PlatformText pixels;
     PlatformText mesh_text;
     Color *mesh_pixels;
     float *positions;
@@ -220,10 +220,19 @@ unsigned int bake_mesh_kept(Bake *bake, const Raster *raster, const unsigned int
 unsigned int bake_meshes_made(Bake *bake);
 // the cells of the meshes given back
 void bake_meshes_ended(Bake *bake);
-// The frame `index` of the animation `animation` drawn, trimmed, and put on the text of the pixels (bake_frame.c).
-// The track of the bake steps to the time `time` in seconds since its start, with its physics. The animation
-// REDDO2D_NONE draws the setup pose with no physics. The answer is REDDO2D_READ, or a refusal of a paint or of the text
+// The pose of the bake at the time `time` in seconds since the start of the animation `animation` (bake_frame.c). The
+// track of the bake steps to that time, with its physics. The animation REDDO2D_NONE gives the setup pose with no
+// physics
+void bake_pose_stepped(Bake *bake, unsigned int animation, double time);
+// The frame `index` of the animation `animation` drawn at the time `time`, and trimmed into its record. The digest of
+// its pixels goes on the record, and the frame then goes clear. The answer is REDDO2D_READ, or a refusal of a paint
 unsigned int bake_frame_drawn(Bake *bake, unsigned int animation, unsigned int index, double time);
+// The pose of the bake drawn again for the record `frame`. The box of the record then goes onto `page` at the place of
+// the record, and the frame goes clear. The answer is REDDO2D_READ, or a refusal of a paint
+unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page);
+// The frames of the page `page` drawn again onto `page_raster` (bake.c). Each animation with a frame on the page runs
+// again from its start to its last frame on the page. The answer is REDDO2D_READ, or a refusal of a paint
+unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster);
 // The pose of the bake drawn into its frame, with no trim (bake_frame.c). The box of its pixels with cover goes into
 // `box`, 0 by 0 where no pixel has cover. The answer is REDDO2D_READ, or the refusal of a paint
 unsigned int bake_frame_posed(Bake *bake, unsigned int *box);

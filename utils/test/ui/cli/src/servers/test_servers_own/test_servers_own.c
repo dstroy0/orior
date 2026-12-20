@@ -6,8 +6,7 @@
 //
 // The checks of a build file and of JSON are stand-ins, as are the names that a build gives a file. A job runs at once
 // on the case's thread, and the findings stored land in the case's record. A file's key is its path. The stores of the
-// servers are real, and so are the files of a tree, which a folder of the case holds. The bake of a skeleton is real,
-// and so is the read of a game
+// servers are real, and so are the files of a tree, which a folder of the case holds
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"
 #include "includes/callback_cfg/callback_cfg.h"
@@ -255,44 +254,7 @@ void test_orior_reads_build_files_and_json_itself(void)
 {
     TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/CMakeLists.txt"}));
     TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/a.json"}));
-    TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/hero.SKELETON"}));
-    TEST_ASSERT_TRUE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/fight.game"}));
-    TEST_ASSERT_FALSE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/.game"}));
     TEST_ASSERT_FALSE(servers_own_reads(&(ServersPathSizeRootSinkCtx){.path = "/tree/a.py"}));
-}
-
-void test_a_skeleton_bakes_and_its_refusal_is_a_diagnostic_at_its_line(void)
-{
-    static const char s_bad[] = "skeleton bad\nwobble 3\n";
-    own_checked("/tree/bad.skeleton", s_bad, sizeof(s_bad) - 1ULL);
-    TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
-    TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_found,
-                                         .cap = sizeof(s_found),
-                                         .other = "[[\"/tree/bad.skeleton\",[{\"range\":{\"start\":{\"line\":1,"}));
-    TEST_ASSERT_TRUE(
-        cellul.has(&(CatenaFinitaCfg){.src = s_found, .cap = sizeof(s_found), .other = "\"code\":\"reddo2d\""}));
-}
-
-void test_a_game_reads_through_its_grammar_and_its_refusal_is_a_diagnostic_at_its_line(void)
-{
-    static const char s_bad[] = "game bad\nview 320 180\nwobble 3\n";
-    own_checked("/tree/bad.game", s_bad, sizeof(s_bad) - 1ULL);
-    TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
-    TEST_ASSERT_TRUE(
-        cellul.starts(&(CatenaFinitaCfg){.src = s_found,
-                                         .cap = sizeof(s_found),
-                                         .other = "[[\"/tree/bad.game\",[{\"range\":{\"start\":{\"line\":2,"}));
-    TEST_ASSERT_TRUE(
-        cellul.has(&(CatenaFinitaCfg){.src = s_found, .cap = sizeof(s_found), .other = "\"code\":\"reddo2d\""}));
-}
-
-void test_a_game_that_reads_whole_has_no_diagnostics(void)
-{
-    static const char s_good[] = "; Two fighters meet.\ngame good\nview 320 180\nspeed 60\n";
-    own_checked("/tree/good.game", s_good, sizeof(s_good) - 1ULL);
-    TEST_ASSERT_EQUAL_UINT(1u, s_jobs);
-    TEST_ASSERT_EQUAL_STRING("[[\"/tree/good.game\",[]]]", s_found);
 }
 
 // ---- servers_check_own and own_job ----

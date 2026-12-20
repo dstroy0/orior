@@ -2,17 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_preview.c: the preview's items drawn as the CLI lays them out, each type in the raster's own strokes. That is a
 // run of text in its face and size, struck through or underlined by its flags. Also a box filled in its role and
-// bordered in its stroke, a rule, a line segment, and an image. Last, a block that the cursor's line marks, outlined
+// bordered in its stroke, a rule and a line segment. Last, a block that the cursor's line marks, outlined
 // in the signal. Every color is a role that the palette gives. Every place is an unscaled pixel that the frame's scale
 // lays out.
 //
 // A text set on pages draws as its pages on a desk, each white, at the zoom that fits a page's width to the rectangle.
-// Its items draw in the ink that a printed page takes, and each run of text moves its pen at its exact size. The edge
-// of the rectangle draws in the signal while the game of the preview has the focus
+// Its items draw in the ink that a printed page takes, and each run of text moves its pen at its exact size
 #include "preview.h"
 
 #include "../../../includes/arith/arith.h"
-#include "../../../includes/compositor/compositor.h"
 #include "../../cli/src/preview/latex_faces.h"
 
 // The changes of the LaTeX preview's faces that the glyphs drew from last. The glyphs are those of the one window
@@ -128,67 +126,6 @@ EMBED_INLINE void preview_border(const PreviewCtx *args)
         EMBED_CALL(preview_fill, PreviewCtx, .preview = args->preview, .place = edges[at], .clip = args->clip,
                    .color = args->color);
     }
-}
-
-// An image of a preview item drawn into `place`, its source the bytes of the item's text
-EMBED_INLINE void preview_image_draw(const PreviewCtx *args)
-{
-    CliPreviewImage source = {0};
-    memor.cpy(&(MemoriaCfg){.dst = &source, .src = args->text, .bytes = sizeof(source)});
-    EMBED_CALL(gui_preview_image.draw, GuiPreviewImageCfg, .raster = args->preview->raster, .place = args->place,
-               .clip = args->clip, .source = source, .row = cli_preview_image_row);
-}
-
-void gui_preview_image_draw(const GuiPreviewImageCfg *args)
-{
-    Raster *const raster = args->raster;
-    const CliPreviewImage source = args->source;
-    Rect shown = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->place, .other = args->clip);
-    shown = EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = raster->clip)
-                ? shown
-                : EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = shown, .other = raster->clip);
-    if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = shown) || (source.width == 0u) ||
-        (source.height == 0u))
-    {
-        return;
-    }
-    // the shown rectangle is inside the raster, and its sides are not negative
-    const unsigned int across = (unsigned int)shown.width;
-    Color *const row =
-        g_platform_guard->temporary_buf_alloc(((size_t)source.width + across) * sizeof(Color), g_preview_owner);
-    if (row == NULL)
-    {
-        return;
-    }
-    Color *const sample = row + source.width;
-    const long long place_width = args->place.width;
-    const long long place_height = args->place.height;
-    unsigned int read = 0xffffffffu;
-    for (int y = shown.y; y < shown.y + shown.height; y += 1)
-    {
-        // a place inside the item maps to a row of its source, far inside an unsigned int
-        const unsigned int from =
-            (unsigned int)(((long long)(y - args->place.y) * (long long)source.height) / place_height);
-        if (from != read)
-        {
-            read = from;
-            if (!args->row(&(CliPreviewImageCfg){
-                    .page = source.page, .x = source.x, .y = source.y + from, .width = source.width, .out = row}))
-            {
-                break;
-            }
-            for (unsigned int x = 0u; x < across; x += 1u)
-            {
-                const long long inside = (long long)(shown.x - args->place.x) + (long long)x;
-                sample[x] = row[(unsigned int)((inside * (long long)source.width) / place_width)];
-            }
-        }
-        // the row is inside the raster, as the shown rectangle is
-        EMBED_CALL(compositor_blend.over, CompositorOverCfg,
-                   .target = &raster->pixels[((unsigned int)y * raster->width) + (unsigned int)shown.x],
-                   .source = sample, .count = across);
-    }
-    g_platform_guard->buf_release(row, g_preview_owner);
 }
 
 // The faces of the pages and the math face let go where the LaTeX preview's plugin chose other files. That is, other
@@ -366,10 +303,6 @@ EMBED_INLINE void preview_item_draw(const PreviewCtx *args)
                    .clip = args->clip, .color = color);
         return;
     }
-    case CLI_PREVIEW_ITEM_IMAGE:
-        EMBED_CALL(preview_image_draw, PreviewCtx, .preview = preview, .text = args->text, .place = args->place,
-                   .clip = args->clip);
-        return;
     case CLI_PREVIEW_ITEM_SEGMENT:
         EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = preview->raster, .x0 = args->place.x,
                    .y0 = args->place.y, .x1 = args->place.x + args->place.width,
@@ -474,12 +407,6 @@ void gui_preview_draw(const GuiPreviewCfg *args)
                    .clip = rect, .top = top, .pages = &pages);
     }
     EMBED_CALL(preview_thumb_draw, PreviewCtx, .preview = args, .top = top, .pages = &pages);
-    // the edge of the rectangle in the signal while the game of the preview has the focus, and thus each key
-    if (EMBED_CALL(cli_preview_game.focused, CliPreviewGameCfg, .focused = 0))
-    {
-        EMBED_CALL(preview_border, PreviewCtx, .preview = args, .place = rect, .clip = rect,
-                   .color = args->palette->signal);
-    }
 }
 
 int gui_preview_wheel(const GuiPreviewCfg *args)

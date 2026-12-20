@@ -5,6 +5,7 @@
 #include "../../../../includes/machine/reach.h"
 #include "../../../../includes/callback_cfg/callback_cfg.h"
 #include "../../../../includes/command_line/command_line_base_calls.h"
+#include "../../../../includes/command_line/commands.h"
 #include "../../../../includes/command_line/rings.h"
 #include "../../../../includes/pool/pool.h"
 
@@ -350,7 +351,8 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     {
         args->answer->text[0] = '\0';
     }
-    return 1;
+    // a window with no such command gives the request to the next window of the tree
+    return ((body.at != 0ULL) && (body.out[0] == REACH_OTHER)) ? REACH_NONE : 1;
 }
 
 int reach_request_in(const ReachMenuCfg *args)
@@ -362,6 +364,8 @@ int reach_request_in(const ReachMenuCfg *args)
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = reach_entry,
                      .context_bytess = &read);
     int answered = -1;
+    // 1 once a window answered that the command is none of its own. That answer stays where no other window takes it
+    int other = 0;
     for (unsigned int at = 0u; (at < read.count) && (answered < 0); at += 1u)
     {
         CliReachEntry read_entry;
@@ -396,8 +400,10 @@ int reach_request_in(const ReachMenuCfg *args)
         answered =
             EMBED_CALL(reach_window, ReachCtx, .client = client, .menu = args->menu, .command = args->command,
                        .request = args->request, .count = args->count, .answer = args->answer, .err_msg = err_msg);
+        other = other || (answered == REACH_NONE);
         EMBED_CALL(ipc_client.leave, IpcClientCfg, .client = client);
     }
+    answered = ((answered < 0) && other) ? 1 : answered;
     if (read.entries != NULL)
     {
         (void)g_platform_guard->movable_buf_release(read.entries, g_machine_owner);
@@ -426,6 +432,7 @@ int reach_request(const ReachMenuCfg *args)
 struct CliReachCommand
 {
     const char *id;
+    const char *menu;
     const char *command;
     const char *const *word_list;
     unsigned int words;
@@ -542,6 +549,7 @@ static int reach_received(const CommsRecvCfg *args)
     CliReachCommand command;
     command.id = args->body;
     unsigned long long at = cellul.len(&(CatenaFinitaCfg){.src = args->body, .cap = args->size}) + 1ULL;
+    command.menu = args->body + at;
     at += cellul.len(&(CatenaFinitaCfg){.src = args->body + at, .cap = args->size - at}) + 1ULL;
     command.command = args->body + at;
     at += cellul.len(&(CatenaFinitaCfg){.src = args->body + at, .cap = args->size - at}) + 1ULL;
@@ -654,8 +662,8 @@ static void reach_answer_text(const ReachCtx *args)
                      .err_msg = &err_msg);
 }
 
-// what a command came to, sent on its own channel: `1` where it ran, else `0` and why. That is, the window has no such
-// command, or the window refused it
+// What a command came to, sent on its own channel. It is `1` where it ran, and `3` and why where the window has no such
+// command. Else it is `0` and why where the window refused it
 static void reach_answer(const ReachCtx *args)
 {
     if (args->message_read->ran == 1)
@@ -682,7 +690,8 @@ static void reach_answer(const ReachCtx *args)
                                                .count = 1u});
     }
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = REACH_REFUSED, .text = why);
+    EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id,
+               .mark = (args->message_read->ran == REACH_NONE) ? REACH_OTHER : REACH_REFUSED, .text = why);
 }
 
 int reach_take(const ReachCfg *args)
@@ -695,7 +704,13 @@ int reach_take(const ReachCfg *args)
     while (reach_popped(&command, &stamp))
     {
         taken = 1;
-        command->ran = args->run(command->command, command->word_list, command->words);
+        // A menu that the catalog of this program does not hold is the menu of another program. Its command goes on to
+        // the next window. An empty menu is the menu of every window
+        unsigned int menu = 0u;
+        const int ours =
+            (command->menu[0] == '\0') ||
+            command_line_menu_by_name(&(CommandsWordCfg){.word_text = command->menu, .menu_pointer = &menu});
+        command->ran = ours ? args->run(command->command, command->word_list, command->words) : REACH_NONE;
         // A kept command keeps its id, and the byte `held` tells its requester to wait on. Its thread wakes at once,
         // because the interface's answer to the process that sent it waits on that thread. The window holds one command
         // at a time, and thus it refuses a second hold

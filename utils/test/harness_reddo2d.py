@@ -3,6 +3,7 @@
 """harness.py reddo2d: the checks of the sprite engine and its demo. The source group gains the checks of a change.
 
     `harness.py reddo2d check [name...]`  each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named.
+    `harness.py reddo2d r2d [name...]`    each *_test.c under utils/test/src/ui/r2d, or those named.
     `harness.py reddo2d demo`             the demo game played from its replay, its digests compared.
     `harness.py reddo2d lights [--at S]`  the lights example played from its replay on the harness's display, and its
                                           window pictured after S seconds to build/harness/lights.png. `--game` plays
@@ -33,6 +34,7 @@ import harness_unity  # noqa: E402
 ROOT = findroot.root()
 GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
 REDDO2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "reddo2d", "reddo2d_test.sh")
+R2D_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "r2d", "r2d_test.sh")
 GAME_BUILD = os.path.join(ROOT, "includes", "reddo", "reddo2d", "game_compositor", "build.sh")
 DEMO_GAME = os.path.join(ROOT, "examples", "reddo2d", "demo.game")
 DEMO_FOLDER = os.path.join(ROOT, "build", "demo_try")
@@ -80,6 +82,11 @@ def checks_ran(script, names, label):
 def cmd_check(a):
     """The checks of reddo2d, each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named"""
     return checks_ran(REDDO2D_CHECKS, a.names, "reddo2d check")
+
+
+def cmd_r2d(a):
+    """The checks of r2d, each *_test.c under utils/test/src/ui/r2d, or those named"""
+    return checks_ran(R2D_CHECKS, a.names, "r2d check")
 
 
 def game_program(label):
@@ -156,6 +163,7 @@ def cmd_full(a):
     step runs where the steps before it pass, and one summary follows"""
     steps = (("window check", lambda: checks_ran(GUI_CHECKS, [], "window check")),
              ("reddo2d check", lambda: checks_ran(REDDO2D_CHECKS, [], "reddo2d check")),
+             ("r2d check", lambda: checks_ran(R2D_CHECKS, [], "r2d check")),
              ("window build", lambda: harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, "window"])),
              ("game compositor build", lambda: harness_cli.streamed([harness_cli.bash(), GAME_BUILD])),
              ("demo", lambda: cmd_demo(a)))
@@ -264,6 +272,9 @@ def register(sub):
     p = reddo2d.add_parser("check", help="each *_test.c under utils/test/src/includes/reddo/reddo2d, or those named")
     p.add_argument("names", nargs="*", help="checks by name, pose or edit")
     p.set_defaults(fn=cmd_check)
+    p = reddo2d.add_parser("r2d", help="each *_test.c under utils/test/src/ui/r2d, or those named")
+    p.add_argument("names", nargs="*", help="checks by name")
+    p.set_defaults(fn=cmd_r2d)
     p = reddo2d.add_parser("demo", help="the demo game played from its replay, each digest compared with the record")
     p.set_defaults(fn=cmd_demo)
     p = reddo2d.add_parser("lights", help="the lights example played from its replay on the harness's display, and "

@@ -1,0 +1,518 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// gameview_test.c: the game editor of a .game on a tree of its own, open as a view of the work over its text. Before
+// the first step the editor shows no frame. The step reads the text, and a second step with no change reads nothing.
+//
+// After the step the frame of the room stands in the middle of the view, at the largest whole scale that fits. The
+// red square of the hero stands at the middle of the frame, and the well stays round the frame. A change of the text
+// begins the game again. A text that the read refuses shows its refusal with its path and its line, and no frame
+#include "../../../../../includes/editor/view.h"
+#include "../../../../../includes/window/block.h"
+#include "../../../../../ui/r2d/game/game_editor.h"
+#include "../../../../../ui/r2d/view/gameview.h"
+#include "../../../../../ui/r2d/r2d.h"
+#include "../cli/cli_check.h"
+
+// The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
+// runs the editor alone, with no window of r2d
+R2d g_r2d;
+
+// The editor of the check gives no text of r2d, and thus a text is a failure
+void r2d_said(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+}
+
+// The editor of the check refuses nothing of r2d, and thus a refusal is a failure. The answer is 1, as main.c gives it
+int r2d_refused(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+    return 1;
+}
+
+static char s_root[PATH_MAX_LEN];
+
+// A room of 32 by 24 under a white global light. The hero stands at its middle, a red square of eight units
+static const char s_game[] = "game lit\n"
+                             "view 32 24\n"
+                             "atlas dot dot.skeleton\n"
+                             "light sun global color ffffff intensity 1\n"
+                             "object hero sprite_index dot.dot.move\n"
+                             "instance hero 16 12\n";
+
+// the skeleton of the hero: a red square of eight units round its root, and an animation that holds it still
+static const char s_skeleton[] = "skeleton dot\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root\n"
+                                 "slot root.body attachment square\n"
+                                 "skin default\n"
+                                 "attachment root.body.square region\n"
+                                 "rect -4 -4 8 8 color ff0000ff\n"
+                                 "end\n"
+                                 "end\n"
+                                 "animation move\n"
+                                 "time 0\n"
+                                 "root.translate(px 0 0)\n"
+                                 "end\n";
+
+// The hero under a freeform light of four points, with a caster of three points of its own
+static const char s_shaped[] = "game shaped\n"
+                               "view 32 24\n"
+                               "atlas dot dot.skeleton\n"
+                               "light glow freeform color ffffff intensity 1\n"
+                               "light_point glow -4 -4\n"
+                               "light_point glow 4 -4\n"
+                               "light_point glow 4 4\n"
+                               "light_point glow -4 4\n"
+                               "object hero sprite_index dot.dot.move light glow shadow_caster shape_editor\n"
+                               "caster_point hero -2 -2\n"
+                               "caster_point hero 2 -2\n"
+                               "caster_point hero 0 2\n"
+                               "instance hero 16 12\n";
+
+// a game with a statement that the grammar does not hold, at the line 3
+static const char s_bad[] = "game bad\n"
+                            "view 32 24\n"
+                            "wobble 3\n";
+
+// the file `relative` of the tree written with `text`
+static void file_written(const char *relative, const char *text)
+{
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
+    cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
+                         .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u})),
+              relative);
+}
+
+// the view of the file `relative` opened, its key into `key`. NULL where the view does not open
+static const char *view_opened(const char *relative, char *key)
+{
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    const int place = view_file_open(s_root, relative, 40u, 120u, NULL, &why);
+    cli_check(place >= 0, relative);
+    // the place of the view is not negative, as checked
+    return ((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key})) ? key : NULL;
+}
+
+// the editor of the view `key` of the file `relative` stepped. 1 where the frame or the refusal changed
+static int editor_stepped(const char *key, const char *relative)
+{
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = path);
+    return EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
+}
+
+// the raster cleared and the view drawn over it
+static void drawn(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    memor.set(&(MemoriaCfg){
+        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
+               .palette = palette);
+}
+
+// the pixel at x, y of the raster, both inside it
+static Color pixel_at(const Raster *raster, int x, int y)
+{
+    // the places of the check are inside the raster, and so not negative
+    return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
+}
+
+// the room of the frame across: the view inside the pad, less the inspector and the pad left of it
+static int room_across(const WindowFrame *frame)
+{
+    return frame->editor.width - (3 * R2D_GAMEVIEW_PAD) - R2D_GAMEVIEW_INSPECTOR;
+}
+
+// the room of the frame down: the view inside the pad
+static int room_down(const WindowFrame *frame)
+{
+    return frame->editor.height - (2 * R2D_GAMEVIEW_PAD);
+}
+
+// what the editor shows for the room of the frame of the view of `frame`
+static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
+{
+    // the room of the check is far wider and taller than the pads and the inspector
+    EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (unsigned int)room_across(frame),
+               .height = (unsigned int)room_down(frame), .shown_out = shown);
+}
+
+// the left of the frame that `shown` lays, in the middle of its room
+static int frame_left(const WindowFrame *frame, const R2dGameEditorShown *shown)
+{
+    // the sides of a frame are far inside an int
+    return frame->editor.x + R2D_GAMEVIEW_PAD + ((room_across(frame) - (int)shown->width) / 2);
+}
+
+// the top of the frame that `shown` lays, in the middle of its room
+static int frame_top(const WindowFrame *frame, const R2dGameEditorShown *shown)
+{
+    // the sides of a frame are far inside an int
+    return frame->editor.y + R2D_GAMEVIEW_PAD + ((room_down(frame) - (int)shown->height) / 2);
+}
+
+// The frame of the room at the largest whole scale that fits its room, in the middle of that room. The hero's red
+// square stands at the middle of the frame, and the well stays at the corner of the view
+static void frame_checked(Raster *raster, const Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                          const Palette *palette)
+{
+    drawn(raster, work, frame, glyphs, palette);
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    const Rect rect = frame->editor;
+    // the room of the check is far inside an unsigned int
+    const unsigned int across = (unsigned int)room_across(frame) / 32u;
+    const unsigned int down = (unsigned int)room_down(frame) / 24u;
+    const unsigned int scale = (across < down) ? across : down;
+    cli_check((shown.framed != 0u) && (shown.refusal_length == 0u), "the game shows a frame and no refusal");
+    cli_check((shown.width == 32u * scale) && (shown.height == 24u * scale),
+              "the frame comes at the largest whole scale that fits the room");
+    // the sides of a frame are far inside an int
+    const Color middle = pixel_at(raster, frame_left(frame, &shown) + ((int)shown.width / 2),
+                                  frame_top(frame, &shown) + ((int)shown.height / 2));
+    cli_check((middle != palette->well) && (middle != 0u), "the hero's square stands at the middle of the frame");
+    cli_check(pixel_at(raster, rect.x + 2, rect.y + 2) == palette->well, "the well stays round the frame");
+}
+
+// the text of a view copied into the text of the context, cut at its room
+static void text_copied(const EachTextLengthCfg *args)
+{
+    // Explicit cast reads the context as the text of the check
+    char *const out = (char *)args->context;
+    const size_t bytes = (args->length < 1023ULL) ? (size_t)args->length : 1023u;
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = args->text, .bytes = bytes});
+    out[bytes] = '\0';
+}
+
+// whether the text of the view `key` holds `line`. The text clears first. Thus no text of an earlier read stays past
+// the end of this one
+static int view_holds(const char *key, const char *line)
+{
+    char text[1024];
+    memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
+    return cellul.has(&(CatenaFinitaCfg){
+        .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
+}
+
+// One undo of the view `key`. 1 where the view took it
+static int undone(const char *key)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg);
+}
+
+// The press on the hero's handle selects it, and a drag writes the new place of the instance into its statement. One
+// pixel of the game is `scale` pixels of the window. One undo takes back the whole drag, and a press on no handle
+// selects nothing
+static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    // the sides and the scale of the frame are far inside an int
+    const int scale = (int)shown.scale;
+    const int x = frame_left(frame, &shown) + (16 * scale);
+    const int y = frame_top(frame, &shown) + (12 * scale);
+    R2dGameEditorHandle handle;
+    cli_check((shown.handles == 1u) && (shown.selected == R2D_GAME_EDITOR_NONE) &&
+                  EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = 0u, .handle_out = &handle) &&
+                  (handle.line == 6u) && (handle.lit == 0u),
+              "the hero has one handle, on its statement at the line 6, and none is selected");
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(index == 0u, "the frame takes a press");
+    cli_check(EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
+                         .x = x, .y = y) == (int)WORK_TAKEN,
+              "a press on the frame is taken");
+    shown_read(frame, &shown);
+    cli_check(shown.selected == 0u, "a press on the hero's handle selects it");
+    cli_check(EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y) ==
+                  WORK_TAKEN,
+              "a drag that does not move writes nothing");
+    cli_check((EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .x = x + (3 * scale), .y = y - (2 * scale)) == WORK_EDITED) &&
+                  view_holds(key, "instance hero 19 10\n"),
+              "a drag writes the new place of the instance in its statement");
+    cli_check(editor_stepped(key, "room/lit.game"), "the step reads the moved game");
+    cli_check((EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .x = x + (5 * scale) + 1, .y = y - (2 * scale)) == WORK_EDITED) &&
+                  view_holds(key, "instance hero 21 10\n"),
+              "a later move writes the place again, from the place at the press");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(undone(key) && view_holds(key, "instance hero 16 12\n"), "one undo takes back the whole drag");
+    cli_check(editor_stepped(key, "room/lit.game"), "the step reads the game as it was");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index,
+                     .x = x - (10 * scale), .y = y);
+    shown_read(frame, &shown);
+    cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == REDDO2D_HEAD_GAME),
+              "a press on no handle selects nothing, and the inspector shows a row for each head statement");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+}
+
+// whether the row `index` of the inspector has the key `name` and the value `value`
+static int row_holds(unsigned int index, const char *name, const char *value)
+{
+    R2dGameEditorRow row;
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = R2D_GAME_EDITOR_VALUE_BYTES});
+    return EMBED_CALL(r2d_game_editor.inspected, R2dGameEditorCfg, .index = index, .row_out = &row) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = row.key, .other = name, .cap = R2D_GAME_EDITOR_VALUE_BYTES}) &&
+           (row.length == length) &&
+           ((length == 0u) || (memor.cmp(&(MemoriaCfg){.src = row.value, .other = value, .bytes = length}) == 0));
+}
+
+// the key `name` sent to the view, and the answer of the view
+static int key_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *name)
+{
+    return EMBED_CALL(window_work.key, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .name = name);
+}
+
+// the text `text` typed into the view, and the answer of the view
+static int text_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *text)
+{
+    return EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = text,
+                      .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = R2D_GAME_EDITOR_VALUE_BYTES}));
+}
+
+// a press on the row `row` of the inspector, which the view shows from its first row
+static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row)
+{
+    const Rect rect = frame->editor;
+    const int height = 2 * (int)R2D_GAMEVIEW_TEXT_SIZE;
+    // a row of the check is far inside an int
+    const int x = rect.x + rect.width - R2D_GAMEVIEW_PAD - (R2D_GAMEVIEW_INSPECTOR / 2);
+    const int y = rect.y + R2D_GAMEVIEW_PAD + ((int)row * height) + (height / 2);
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check(index == (1u + row), "the row of the inspector takes a press");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index, .x = x,
+                     .y = y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+}
+
+// a press on the frame at `x`, `y`, let go at once where `released` is not 0
+static void frame_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, int x, int y, int released)
+{
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = 0u, .x = x,
+                     .y = y);
+    if (released != 0)
+    {
+        EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    }
+}
+
+// The rows of the hero: the words of its instance, then the name and the keys of its object. An edit of a row writes
+// its value into the text, and one undo takes it back
+static void rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    // the sides and the scale of the frame are far inside an int
+    const int scale = (int)shown.scale;
+    const int x = frame_left(frame, &shown) + (16 * scale);
+    const int y = frame_top(frame, &shown) + (12 * scale);
+    frame_pressed(work, frame, glyphs, x, y, 1);
+    shown_read(frame, &shown);
+    cli_check((shown.selected == 0u) && (shown.rows > 9u) && (shown.editing == R2D_GAME_EDITOR_NONE),
+              "a press on the hero shows its rows, and no edit is open");
+    cli_check(row_holds(0u, "object", "hero") && row_holds(1u, "x", "16") && row_holds(2u, "y", "12"),
+              "the first rows are the words of the instance");
+    cli_check(row_holds(3u, "name", "hero") && row_holds(4u, "sprite_index", "dot.dot.move") &&
+                  row_holds(9u, "light_x", ""),
+              "the rows of the object follow, and a key that the line does not give is empty");
+    row_pressed(work, frame, glyphs, 1u);
+    shown_read(frame, &shown);
+    cli_check((shown.editing == 1u) && (shown.field_length == 2u), "a press on a row opens its value as a field");
+    cli_check((key_sent(work, frame, glyphs, "Backspace") == (int)WORK_TAKEN) &&
+                  (key_sent(work, frame, glyphs, "Backspace") == (int)WORK_TAKEN) &&
+                  (text_sent(work, frame, glyphs, "20") == (int)WORK_TAKEN),
+              "the field takes Backspace and a typed text");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) && view_holds(key, "instance hero 20 12\n"),
+              "Enter writes the field in place of the value");
+    cli_check(editor_stepped(key, "room/lit.game") && row_holds(1u, "x", "20"), "the step reads the new value");
+    cli_check(undone(key) && view_holds(key, "instance hero 16 12\n") && editor_stepped(key, "room/lit.game"),
+              "one undo takes back the edit");
+}
+
+// A text with a gap is a refusal, and Escape ends the edit. A key that the line does not give goes after its last
+// word, and an empty field takes the key out. An empty field on a word of the line is a refusal
+static void fields_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    R2dGameEditorShown shown;
+    row_pressed(work, frame, glyphs, 1u);
+    (void)text_sent(work, frame, glyphs, "1 2");
+    shown_read(frame, &shown);
+    cli_check((shown.field_refusal != NULL) && (shown.field_length == 2u), "a typed gap is a refusal");
+    (void)key_sent(work, frame, glyphs, "Escape");
+    shown_read(frame, &shown);
+    cli_check((shown.editing == R2D_GAME_EDITOR_NONE) && (shown.key[0] != '\0') &&
+                  view_holds(key, "instance hero 16 12\n"),
+              "Escape ends the edit, writes nothing, and keeps the view open");
+    row_pressed(work, frame, glyphs, 9u);
+    (void)text_sent(work, frame, glyphs, "-4");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "object hero sprite_index dot.dot.move light_x -4\n"),
+              "a key that the line does not give goes after its last word");
+    cli_check(editor_stepped(key, "room/lit.game") && row_holds(9u, "light_x", "-4"), "the step reads the new key");
+    row_pressed(work, frame, glyphs, 9u);
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "object hero sprite_index dot.dot.move\n"),
+              "an empty field takes the key and its value out");
+    cli_check(editor_stepped(key, "room/lit.game"), "the step reads the line without the key");
+    row_pressed(work, frame, glyphs, 1u);
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    (void)key_sent(work, frame, glyphs, "Backspace");
+    cli_check(key_sent(work, frame, glyphs, "Enter") == (int)WORK_TAKEN,
+              "an empty word of the instance writes nothing");
+    shown_read(frame, &shown);
+    cli_check((shown.field_refusal != NULL) && view_holds(key, "instance hero 16 12\n"),
+              "an empty word of the instance is a refusal");
+    (void)key_sent(work, frame, glyphs, "Escape");
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
+    shown_read(frame, &shown);
+    cli_check((shown.rows == 0u) && (shown.editing == R2D_GAME_EDITOR_NONE), "a close clears the inspector");
+    cli_check(mmgr_owner_in_use(g_game_editor_owner) == 0u, "a close gives back each cell of the game");
+}
+
+// The points of the light and the caster of the hero stand round the hero. A drag of a point writes its place, a press
+// on an edge adds a point, and Delete takes a point out. A shape keeps 3 points, and undo takes back each change
+static void shapes_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("room/shaped.game", key_text);
+    cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key) &&
+                  editor_stepped(key, "room/shaped.game"),
+              "the editor opens and reads the shaped game");
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    // the sides and the scale of the frame are far inside an int
+    const int scale = (int)shown.scale;
+    const int left = frame_left(frame, &shown);
+    const int top = frame_top(frame, &shown);
+    frame_pressed(work, frame, glyphs, left + (16 * scale), top + (12 * scale), 1);
+    shown_read(frame, &shown);
+    R2dGameEditorPoint point;
+    cli_check((shown.points == 7u) && (shown.point == R2D_GAME_EDITOR_NONE) &&
+                  EMBED_CALL(r2d_game_editor.point, R2dGameEditorCfg, .index = 4u, .point_out = &point) &&
+                  (point.x == 14 * scale) && (point.y == 10 * scale) && (point.line == 10u) && (point.next == 5u),
+              "the hero shows the 4 points of its light, then the 3 points of its caster");
+    frame_pressed(work, frame, glyphs, left + (12 * scale), top + (8 * scale), 0);
+    shown_read(frame, &shown);
+    cli_check((shown.point == 0u) && row_holds(shown.rows - 2u, "x", "-4") && row_holds(shown.rows - 1u, "y", "-4"),
+              "a press on a point selects it, and the rows of its line come last");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(pixel_at(raster, left + (12 * scale) - 2, top + (8 * scale) - 2) == palette->signal,
+              "the square of the selected point takes the signal color");
+    cli_check((EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                          .x = left + (14 * scale), .y = top + (9 * scale)) == WORK_EDITED) &&
+                  view_holds(key, "light_point glow -2 -3\n"),
+              "a drag of a point writes its new place in its line");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = left, .y = top);
+    cli_check(undone(key) && view_holds(key, "light_point glow -4 -4\n") && editor_stepped(key, "room/shaped.game"),
+              "one undo takes back the drag of the point");
+    frame_pressed(work, frame, glyphs, left + (16 * scale), top + (8 * scale), 1);
+    cli_check(view_holds(key, "light_point glow -4 -4\nlight_point glow 0 -4\nlight_point glow 4 -4\n"),
+              "a press on an edge adds a point after the first point of the edge");
+    cli_check(editor_stepped(key, "room/shaped.game"), "the step reads the added point");
+    shown_read(frame, &shown);
+    cli_check((shown.points == 8u) && (shown.point == 1u), "the added point is the selected point");
+    cli_check((key_sent(work, frame, glyphs, "Delete") == (int)WORK_EDITED) &&
+                  view_holds(key, "light_point glow -4 -4\nlight_point glow 4 -4\n"),
+              "Delete takes the selected point out");
+    cli_check(editor_stepped(key, "room/shaped.game"), "the step reads the shape without the point");
+    shown_read(frame, &shown);
+    cli_check((shown.points == 7u) && (shown.point == R2D_GAME_EDITOR_NONE), "no point stays selected after Delete");
+    frame_pressed(work, frame, glyphs, left + (14 * scale), top + (10 * scale), 1);
+    shown_read(frame, &shown);
+    cli_check((shown.point == 4u) && (key_sent(work, frame, glyphs, "Delete") == (int)WORK_TAKEN) &&
+                  view_holds(key, "caster_point hero -2 -2\ncaster_point hero 2 -2\n"),
+              "a shape of 3 points keeps its point after Delete");
+    cli_check(undone(key) && undone(key) && view_holds(key, "light_point glow -4 -4\nlight_point glow 4 -4\n") &&
+                  !view_holds(key, "light_point glow 0 -4\n"),
+              "two undos take back the Delete and the added point");
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
+}
+
+// a text that the read refuses shows its refusal, with the path and the line, in place of the frame
+static void refusal_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                            const Palette *palette)
+{
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("room/bad.game", key_text);
+    cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key), "the editor opens on the bad game");
+    cli_check(editor_stepped(key, "room/bad.game"), "the step reads the bad game");
+    drawn(raster, work, frame, glyphs, palette);
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    cli_check(shown.framed == 0u, "a refused game shows no frame");
+    cli_check(cellul.has(&(CatenaFinitaCfg){.src = shown.refusal,
+                                            .cap = shown.refusal_length,
+                                            .other = "bad.game:3: ",
+                                            .other_cap = 13u,
+                                            .other_len = 12u}),
+              "the refusal names the file and the line");
+    EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = key);
+    shown_read(frame, &shown);
+    cli_check((shown.key[0] == '\0') && (shown.refusal_length == 0u), "a close leaves no editor and no refusal");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = CLI_CHECK_MONITOR_WIDTH,
+                         .height = CLI_CHECK_MONITOR_HEIGHT),
+              "the block is reserved for the monitor");
+    char error_text[1024];
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    Glyphs glyphs;
+    if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        cli_check(0, error_text);
+        return cli_on_check();
+    }
+    const Palette *const palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    WindowFrame frame = {0};
+    EMBED_CALL(frame_scale.layout, FrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
+    Raster raster;
+    cli_check(EMBED_CALL(block_raster.init, BlockRasterCfg, .raster = &raster, .width = 1440u, .height = 920u),
+              "the raster is taken");
+    cli_check_folder("gameview_tree", s_root);
+    char room[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room", .joined = room);
+    (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
+    file_written("room/lit.game", s_game);
+    file_written("room/dot.skeleton", s_skeleton);
+    file_written("room/bad.game", s_bad);
+    file_written("room/shaped.game", s_shaped);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("room/lit.game", key_text);
+    cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key), "the tab opens as a game");
+    Work work;
+    EMBED_CALL(window_work.init, WorkCfg, .work = &work);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_gameview_table, .frame = &frame);
+    R2dGameEditorShown shown;
+    shown_read(&frame, &shown);
+    cli_check((shown.framed == 0u) && (shown.refusal_length == 0u), "before the first step the editor shows nothing");
+    cli_check(editor_stepped(key, "room/lit.game"), "the first step reads the game");
+    cli_check(!editor_stepped(key, "room/lit.game"), "a step with no change reads nothing");
+    frame_checked(&raster, &work, &frame, &glyphs, palette);
+    drag_checked(&work, &frame, &glyphs, key);
+    rows_checked(&work, &frame, &glyphs, key);
+    fields_checked(&work, &frame, &glyphs, key);
+    shapes_checked(&raster, &work, &frame, &glyphs, palette);
+    refusal_checked(&raster, &work, &frame, &glyphs, palette);
+    return cli_on_check();
+}

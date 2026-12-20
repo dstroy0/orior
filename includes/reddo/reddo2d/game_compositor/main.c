@@ -18,8 +18,9 @@
 
 // The pool of the game compositor, the regions of the temporary tier among them. The frames of a skeleton bake at the
 // scale of the window, and thus they take the square of the scale times their pixels. A game on a large monitor needs
-// more than the pool of the command line. The system gives a page only where the game writes it
-#define GAME_POOL_BYTES (1ULL << 30u)
+// more than the pool of the command line. The bake of a large skeleton of Spine gives 2 GiB of pages. The system
+// gives a page only where the game writes it
+#define GAME_POOL_BYTES (3ULL << 30u)
 
 static GameCompositor s_game;
 

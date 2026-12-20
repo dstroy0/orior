@@ -1,0 +1,178 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// r2d_import.c: Import Spine Skeleton, the command `import-spine <json>` of r2d. The JSON of a skeleton of Spine, at
+// its path from the top of the tree, imports as the text of a skeleton (spine.h). The skeleton goes beside the JSON,
+// with .skeleton in place of the end of its name. The atlas beside the JSON then cuts into the folder of the art. A
+// refusal names the file, the line and the reason. Then r2d starts on the skeleton, as tab starts it
+// (ui/gui/src/window_r2d.c)
+#include "../../includes/reddo/reddo2d/answer.h"
+#include "../../includes/reddo/reddo2d/art.h"
+#include "../../includes/reddo/reddo2d/spine.h"
+#include "r2d.h"
+
+// the command of Import Spine Skeleton in the menu R2D_MENU
+#define R2D_COMMAND_IMPORT "import-spine"
+
+// The refusal `answer` of the file `path` at `line` put on `text`, as a checker writes it: the path, the line where it
+// is not 0, and the reason
+static void r2d_import_refusal_put(VerbaLinea *text, const char *path, unsigned int line, unsigned int answer)
+{
+    mmgr_line_put(text, path);
+    if (line != 0u)
+    {
+        mmgr_line_ch(text, ':');
+        mmgr_line_decimal(text, line, 1u);
+    }
+    mmgr_line_put(text, ": ");
+    mmgr_line_put(text, EMBED_CALL(reddo2d_answer.reason, Reddo2dAnswerCfg, .answer = answer));
+}
+
+// The message command-line-files.cannot-write of the file `path` put on `text`
+static void r2d_import_unwritten_put(VerbaLinea *text, const char *path)
+{
+    command_line_message_put(&(MessageCfg){.id = "command-line-files.cannot-write",
+                                           .out = text,
+                                           .names = (const char *const[]){"file"},
+                                           .values = (const char *const[]){path},
+                                           .count = 1u});
+}
+
+// The JSON at the whole path `json` imported into the text `text` as the skeleton `name`. The JSON goes once into a
+// temporary cell at its size, as the bake reads a file (r2d_bake.c). The line of a refusal goes into `line_out`, and the
+// folder of the art into `images`. The answer is that of the import, or REDDO2D_UNREAD, REDDO2D_TOO_LARGE or
+// REDDO2D_NO_CELL where the JSON does not read
+static unsigned int r2d_import_read(const char *json, const char *name, PlatformText *text, unsigned int *line_out,
+                                    char *images)
+{
+    unsigned long long size = 0ULL;
+    unsigned long long got = 0ULL;
+    unsigned int answer = !platform_file_size(json, &size) ? REDDO2D_UNREAD
+                          : (size >= REDDO2D_FILE_BYTES)   ? REDDO2D_TOO_LARGE
+                                                           : REDDO2D_READ;
+    // a file below REDDO2D_FILE_BYTES has a size that a size_t holds
+    char *const bytes =
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, g_r2d_owner) : NULL;
+    answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;
+    answer = ((answer == REDDO2D_READ) && !platform_file_read(json, bytes, size, &got)) ? REDDO2D_UNREAD : answer;
+    if (answer == REDDO2D_READ)
+    {
+        // the text is below REDDO2D_FILE_BYTES, which an unsigned int holds
+        answer = EMBED_CALL(reddo2d_spine.imported, Reddo2dSpineCfg, .text = bytes, .length = (unsigned int)got,
+                            .name = name, .text_out = text, .owner = g_skeleton_owner, .line_out = line_out,
+                            .images_out = images);
+    }
+    if (bytes != NULL)
+    {
+        g_platform_guard->buf_release(bytes, g_r2d_owner);
+    }
+    return answer;
+}
+
+// R2d started on the skeleton `relative` of the tree `root`, beside this r2d, and let go. 1, or 0 where it does not
+// start
+static int r2d_import_started(const char *root, const char *relative)
+{
+    char program[PATH_MAX_LEN];
+    const PlatformSetting settings[1u] = {{R2D_SETTING_ROOT, root}};
+    const char *const words[3u] = {program, relative, NULL};
+    unsigned int id = 0u;
+    // the new r2d starts outside the job of this r2d, which ends each process in it, and so it runs on alone
+    return EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = program,
+                      .capacity_bytes = PATH_MAX_LEN) &&
+           EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id, .settings = settings,
+                      .count = 1u);
+}
+
+int r2d_import_run(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_IMPORT, .cap = LABEL_MAX_LEN))
+    {
+        return REACH_NONE;
+    }
+    if (args->count != 1u)
+    {
+        EMBED_CALL(r2d_said, R2dCfg, .text = command_line_message("r2d.import-spine-usage"));
+        EMBED_CALL(r2d_said, R2dCfg, .text = "\n");
+        return 0;
+    }
+    const char *const path = args->words[0];
+    // the file's ending starts at the last dot after the last slash, and a name with no dot keeps all of it
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '/'});
+    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN, .byte = '.'});
+    const char *const start = (slash != NULL) ? (slash + 1u) : path;
+    const char *const end = ((dot != NULL) && (dot > start))
+                                ? dot
+                                : (path + cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}));
+    char name[REDDO2D_CHAIN_BYTES];
+    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    // the name of the skeleton starts at or before the ending of the file, inside the path
+    (void)mmgr_line_put_n(&name_line, start, (size_t)(end - start));
+    char relative[PATH_MAX_LEN];
+    VerbaLinea relative_line = {relative, sizeof(relative), 0ULL};
+    // the ending of the file is inside the path, at or after its start
+    (void)mmgr_line_put_n(&relative_line, path, (size_t)(end - path));
+    mmgr_line_put(&relative_line, ".skeleton");
+    char json[PATH_MAX_LEN];
+    char whole[PATH_MAX_LEN];
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea why_line = {why, sizeof(why), 0ULL};
+    const int named = (mmgr_line_finish(&name_line) != 0ULL) && (mmgr_line_finish(&relative_line) != 0ULL);
+    if (named)
+    {
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = path, .joined = json);
+        EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = relative, .joined = whole);
+    }
+    int written = 0;
+    int cut = 0;
+    if (!named)
+    {
+        r2d_import_unwritten_put(&why_line, path);
+    }
+    else
+    {
+        // the text of the import grows across many writes, and so it takes the movable tier, as a text of a run does
+        PlatformText text;
+        platform_text_begun(&text, REDDO2D_FILE_BYTES, platform_place_g_skeleton_owner, PLATFORM_TIER_MOVABLE);
+        unsigned int line = 0u;
+        char images[REDDO2D_CHAIN_BYTES] = {'\0'};
+        const unsigned int answer = r2d_import_read(json, name, &text, &line, images);
+        const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&text) : NULL;
+        written = (bytes != NULL) && platform_file_written(whole, bytes, platform_text_size(&text));
+        if (answer != REDDO2D_READ)
+        {
+            r2d_import_refusal_put(&why_line, path, line, answer);
+        }
+        else if (!written)
+        {
+            r2d_import_unwritten_put(&why_line, whole);
+        }
+        else
+        {
+            char refused[REDDO2D_ART_PATH];
+            unsigned int cut_line = 0u;
+            const unsigned int cut_answer =
+                EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = json, .images = images,
+                           .owner = g_skeleton_owner, .line_out = &cut_line, .path_out = refused);
+            cut = cut_answer == REDDO2D_READ;
+            if (!cut)
+            {
+                r2d_import_refusal_put(&why_line, refused, cut_line, cut_answer);
+            }
+        }
+        platform_text_ended(&text);
+    }
+    // a skeleton that went opens, where its atlas did not cut too
+    const int started = written && r2d_import_started(r2d->root, relative);
+    if (written && !started)
+    {
+        mmgr_line_put(&why_line, cut ? "" : " ");
+        mmgr_line_put(&why_line, command_line_message("window-notice.cannot-open-file"));
+    }
+    if (!cut || !started)
+    {
+        (void)mmgr_line_finish(&why_line);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = why) == 0;
+    }
+    return 1;
+}

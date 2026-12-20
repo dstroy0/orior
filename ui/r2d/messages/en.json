@@ -1,0 +1,23 @@
+{
+  "locale": "en",
+  "messages": {
+    "menu.r2d": "r2d",
+    "menu.r2d.import-spine": "Import Spine Skeleton",
+    "menu.r2d.r2d-animate": "Animate",
+    "menu.r2d.r2d-dopesheet": "Dopesheet",
+    "menu.r2d.r2d-graph": "Graph",
+    "menu.r2d.r2d-play": "Play",
+    "menu.r2d.r2d-preferences": "Preferences",
+    "menu.r2d.r2d-preview": "Preview",
+    "menu.r2d.r2d-setup": "Setup",
+    "r2d.bake-usage": "Usage: r2d bake <skeleton|game> <folder>",
+    "r2d.block-not-there": "the block of the monitor is not there",
+    "r2d.editor-not-open": "the skeleton editor does not open",
+    "r2d.help.bake": "Bake a skeleton into its atlas and its pages",
+    "r2d.import-spine-usage": "Usage: r2d import-spine <json>",
+    "r2d.lattice-no-place": "the lattice has no place",
+    "r2d.refused": "r2d: {path}: {reason}",
+    "r2d.usage": "r2d <skeleton>",
+    "r2d.view-not-open": "the view does not open"
+  }
+}

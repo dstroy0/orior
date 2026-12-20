@@ -1,0 +1,414 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// r2d_test.c: the chrome of r2d (ui/r2d/r2d_chrome.c) on a skeleton of a tree of its own. The script gui_test.sh
+// compiles the sources of r2d with this check, without main.c, and the check holds the state that main.c defines. No
+// system window opens, and the check calls the chrome of r2d as the events of its window call it.
+//
+// The chrome begins with one view and no tools in the bar, and the strip holds the seven tools of r2d. The first size
+// makes the claim, and the claim takes the edges. The sides and the corners are borders, and the middle is the client.
+//
+// A rest in the corner brings the controls, and each control is its own hit. A press on Close holds Close, and a
+// release off it lets the press go. A rest on a control shows its name over it, and a rest on the eye shows the name
+// of the program. A rest at the left edge brings the strip. Each tool of the strip sets the mode, the view at the foot
+// or the play, and the strip lights the tools of that state. Preview and Preferences each open and close their window,
+// and the strip lights the tool of each open window.
+//
+// A rest at the foot brings the status bar. In animate mode the bar shows the animation and its frame at its right.
+// Each part goes again as the pointer goes off it
+#include "../../../../../includes/window/claim.h"
+#include "../../../../../includes/window/controls.h"
+#include "../../../../../ui/gui/src/faces.h"
+#include "../../../../../ui/gui/src/pages.h"
+#include "../../../../../ui/r2d/r2d.h"
+#include "../cli/cli_check.h"
+#include "../gui/test_clock.h"
+
+// the size of the client of the check, and its middle
+#define R2D_TEST_WIDTH 1440u
+#define R2D_TEST_HEIGHT 920u
+#define R2D_TEST_MIDDLE_X 720
+#define R2D_TEST_MIDDLE_Y 460
+
+// The rows of the status bar that the check keeps. The bar at the scale of 100 is far below them
+#define R2D_TEST_STATUS_ROWS 64u
+
+R2d g_r2d;
+
+// the right half of the rows of the status bar, as the first of two frames drew them
+static Color s_status[R2D_TEST_STATUS_ROWS * R2D_TEST_WIDTH];
+
+static char s_root[PATH_MAX_LEN];
+
+// A square of eight units on a frame of sixteen, with a bone of four units from its middle. The animation turn turns
+// the bone a half turn in a second, at two frames a second
+static const char s_square[] = "skeleton dot\n"
+                               "x -8\n"
+                               "y -8\n"
+                               "size 16 16\n"
+                               "fps 2\n"
+                               "bone root length 4\n"
+                               "slot root.body attachment square\n"
+                               "skin default\n"
+                               "attachment root.body.square region\n"
+                               "rect -4 -4 8 8 color ff0000ff\n"
+                               "end\n"
+                               "end\n"
+                               "animation turn\n"
+                               "time 0\n"
+                               "root.rotate(deg 0)\n"
+                               "time 1\n"
+                               "root.rotate(deg 180)\n"
+                               "end\n";
+
+// R2d says a text only where a command or a file refuses. No case of the check refuses, and thus a text is a failure
+void r2d_said(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+}
+
+// No case of the check refuses, and thus a refusal is a failure. The answer is 1, as main.c gives it
+int r2d_refused(const R2dCfg *args)
+{
+    cli_check(0, args->text);
+    return 1;
+}
+
+// the clock moved on by `ms`, and the chrome ticked at that time
+static void r2d_waited(R2d *r2d, unsigned long long ms)
+{
+    g_test_clock_ms += ms;
+    EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
+}
+
+// The pointer moved to x, y and kept there for a rest. Then the part that the rest brings slides out, and the part
+// that goes slides away first
+static void r2d_rested(R2d *r2d, int x, int y)
+{
+    EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(x, y));
+    r2d_waited(r2d, AUTOHIDE_HIDE_DELAY_MS + 1ULL);
+    r2d_waited(r2d, AUTOHIDE_ANIMATION_MS + 1ULL);
+    r2d_waited(r2d, AUTOHIDE_ANIMATION_MS + 1ULL);
+}
+
+// the middle of the rectangle `rect`
+static Input r2d_middle(Rect rect)
+{
+    return (Input){.type = INPUT_DOWN, .x = rect.x + (rect.width / 2), .y = rect.y + (rect.height / 2)};
+}
+
+// what the place x, y is on the window, as the system asks r2d
+static unsigned int r2d_hit_at(R2d *r2d, int x, int y)
+{
+    return g_r2d_events.hit(&(EachInputCfg){.context = r2d, .input = MOVED_INPUT(x, y)});
+}
+
+// The editor shown on the view and stepped, as each frame of r2d does. Then what the editor shows read into the state,
+// as r2d reads it before it draws
+static void r2d_viewed(R2d *r2d)
+{
+    EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = NULL, .path = r2d->path);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
+                     .now_ms = clock_milliseconds());
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+}
+
+// the base and the chrome's parts drawn, as r2d draws a frame
+static void r2d_drawn_here(R2d *r2d)
+{
+    r2d_viewed(r2d);
+    EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
+    EMBED_CALL(r2d_chrome_parts, R2dCfg, .r2d = r2d);
+}
+
+// the tool `at` of the strip pressed and let go at its middle, with the pointer on it first
+static int r2d_tool_pressed(R2d *r2d, unsigned int at)
+{
+    const Rect button = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &r2d->chrome.side_menu,
+                                   .at = at, .frame = &r2d->frame);
+    const Input press = r2d_middle(button);
+    EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(press.x, press.y));
+    const int taken = EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = &press);
+    EMBED_CALL(r2d_chrome_released, R2dCfg, .r2d = r2d, .input = UP_INPUT(press.x, press.y));
+    r2d_waited(r2d, 20ULL);
+    r2d_viewed(r2d);
+    return taken;
+}
+
+// The right half of each row of the status bar kept, or compared with what the check kept. 1 where each row is the same
+static int r2d_status_same(const R2d *r2d, int keep)
+{
+    const Rect status = r2d->frame.status;
+    const Raster *const raster = r2d->raster;
+    const unsigned int half = (unsigned int)status.width / 2u;
+    int same = 1;
+    for (unsigned int row = 0u; (row < (unsigned int)status.height) && (row < R2D_TEST_STATUS_ROWS); row += 1u)
+    {
+        const Color *const from =
+            &raster->pixels[(((unsigned int)status.y + row) * raster->width) + (unsigned int)status.x + half];
+        Color *const kept = &s_status[row * R2D_TEST_WIDTH];
+        if (keep)
+        {
+            memor.cpy(&(MemoriaCfg){.dst = kept, .src = from, .bytes = half * sizeof(Color)});
+        }
+        else
+        {
+            same = same && (memor.cmp(&(MemoriaCfg){.src = kept, .other = from, .bytes = half * sizeof(Color)}) == 0);
+        }
+    }
+    return same;
+}
+
+// the file of the skeleton written into the tree, its view opened, and the editor opened on the view
+static int r2d_file_opened(R2d *r2d)
+{
+    cli_check_folder("r2d_tree", s_root);
+    char skel[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel", .joined = skel);
+    (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = skel);
+    memor.cpy(&(MemoriaCfg){.dst = r2d->root, .src = s_root, .bytes = sizeof(s_root)});
+    r2d->relative = "skel/dot.skeleton";
+    r2d->title = "dot.skeleton";
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = r2d->relative, .joined = r2d->path);
+    cli_check(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = r2d->path,
+                         .bytes = s_square, .size = sizeof(s_square) - 1u),
+              "the skeleton is written");
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    r2d->view_place = view_file_open(r2d->root, r2d->relative, 40u, 120u, NULL, &why);
+    // the place of a view is not negative where the open took the file
+    if ((r2d->view_place < 0) ||
+        !editor_view_key(&(ViewAtCfg){.at = (unsigned int)r2d->view_place, .key_out = r2d->view_key}) ||
+        !EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = r2d->view_key))
+    {
+        cli_check(0, "the view of the skeleton opens in the skeleton editor");
+        return 0;
+    }
+    EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = s_square,
+               .size = sizeof(s_square) - 1u, .run = 1ULL);
+    return 1;
+}
+
+// the hits of the edges, the middle, and each control while the controls show
+static void r2d_hits_checked(R2d *r2d)
+{
+    cli_check(r2d_hit_at(r2d, 0, R2D_TEST_MIDDLE_Y) == HIT_LEFT, "the left side is a border");
+    cli_check(r2d_hit_at(r2d, (int)R2D_TEST_WIDTH - 1, (int)R2D_TEST_HEIGHT - 1) == HIT_BOTTOM_RIGHT,
+              "the bottom right corner is a border");
+    cli_check(r2d_hit_at(r2d, R2D_TEST_MIDDLE_X, 0) == HIT_TOP, "the top side is a border");
+    cli_check(r2d_hit_at(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y) == HIT_CLIENT, "the middle is the client");
+    r2d_rested(r2d, (int)R2D_TEST_WIDTH - 10, 8);
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_CONTROLS, "a rest in the corner brings the controls");
+    static const unsigned int s_hits[WINDOW_CONTROLS] = {HIT_MINIMIZE, HIT_MAXIMIZE, HIT_CLOSE};
+    for (unsigned int which = 0u; which < WINDOW_CONTROLS; which += 1u)
+    {
+        const Rect control = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = which);
+        const Input middle = r2d_middle(control);
+        cli_check((control.width > 0) && (control.x >= 0) && ((control.x + control.width) <= (int)R2D_TEST_WIDTH) &&
+                      (control.y >= 0) && (control.y < (int)(R2D_TEST_HEIGHT / 4u)),
+                  "each control stands in the top right of the window");
+        cli_check(r2d_hit_at(r2d, middle.x, middle.y) == s_hits[which], "each control is its own hit");
+    }
+    const Input close =
+        r2d_middle(EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = CONTROL_CLOSE));
+    cli_check(EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = &close) && (r2d->chrome.pressed == HIT_CLOSE),
+              "a press on Close is the chrome's, and holds Close");
+    EMBED_CALL(r2d_chrome_released, R2dCfg, .r2d = r2d, .input = UP_INPUT(R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y));
+    cli_check(r2d->chrome.pressed == HIT_CLIENT, "a release off Close lets the press go");
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "off the controls, the claim takes the corner back");
+}
+
+// 1 where the pointer of r2d is on the window in `shape` at x, y, after a move there
+static int r2d_pointer_at(R2d *r2d, int x, int y, unsigned int shape)
+{
+    (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(x, y));
+    return r2d->pointer.shown && (r2d->pointer.shape == shape) && (r2d->pointer.x == x) && (r2d->pointer.y == y);
+}
+
+// The pointer that r2d draws, as the pointer of tab is. It is the arrow over the view, and the arrow both ways on a
+// side. It is the hand on a control and on a tool of the strip. It goes off the window as the pointer leaves
+static void r2d_pointer_checked(R2d *r2d)
+{
+    cli_check(r2d_pointer_at(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y, POINTER_ARROW),
+              "over the view the pointer is the arrow");
+    cli_check(r2d_pointer_at(r2d, 0, R2D_TEST_MIDDLE_Y, POINTER_RESIZE_EW),
+              "on the left side the pointer is the arrow both ways");
+    cli_check(r2d_pointer_at(r2d, R2D_TEST_MIDDLE_X, 0, POINTER_RESIZE_NS),
+              "on the top side the pointer is the arrow up and down");
+    r2d_rested(r2d, (int)R2D_TEST_WIDTH - 10, 8);
+    const Input close =
+        r2d_middle(EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = CONTROL_CLOSE));
+    cli_check(r2d_pointer_at(r2d, close.x, close.y, POINTER_HAND), "on Close the pointer is the hand");
+    r2d_rested(r2d, 10, R2D_TEST_MIDDLE_Y);
+    const Rect tool = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &r2d->chrome.side_menu,
+                                 .at = R2D_TOOL_PLAY, .frame = &r2d->frame);
+    const Input play = r2d_middle(tool);
+    cli_check((tool.width > 0) && r2d_pointer_at(r2d, play.x, play.y, POINTER_HAND),
+              "on a tool of the strip the pointer is the hand");
+    (void)EMBED_CALL(r2d_chrome_pointed, R2dCfg, .r2d = r2d, .input = NULL);
+    cli_check(!r2d->pointer.shown, "the pointer goes off the window as it leaves");
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
+}
+
+// 1 where the tip shows the label `label` over the rectangle `anchor`, after a rest on that rectangle
+static int r2d_tip_shows(R2d *r2d, const char *label, Rect anchor)
+{
+    const Input middle = r2d_middle(anchor);
+    EMBED_CALL(r2d_chrome_moved, R2dCfg, .r2d = r2d, .input = MOVED_INPUT(middle.x, middle.y));
+    r2d_waited(r2d, TIP_REST_MS + 1ULL);
+    return r2d->tip.displayed && (r2d->tip.label != NULL) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->tip.label, .other = label, .cap = LABEL_MAX_LEN) &&
+           (r2d->tip.anchor.x == anchor.x) && (r2d->tip.anchor.y == anchor.y) &&
+           (r2d->tip.anchor.width == anchor.width) && (r2d->tip.anchor.height == anchor.height);
+}
+
+// The tips of the controls and of the eye. Each control shows its name over it, as the controls of tab do. The eye in
+// the bar shows the name of the program over it, as the eye of tab does
+static void r2d_tips_checked(R2d *r2d)
+{
+    static const char *const s_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
+    r2d_rested(r2d, (int)R2D_TEST_WIDTH - 10, 8);
+    for (unsigned int which = 0u; which < WINDOW_CONTROLS; which += 1u)
+    {
+        const Rect control = EMBED_CALL(window_controls.rect, ControlsCfg, .frame = &r2d->frame, .which = which);
+        cli_check(r2d_tip_shows(r2d, command_line_message(s_labels[which]), control),
+                  "a rest on a control shows its name over it");
+    }
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, 8);
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_TOP, "a rest at the top brings the bar");
+    const Rect eye =
+        EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = clock_milliseconds());
+    cli_check(r2d_tip_shows(r2d, "orior", eye), "a rest on the eye shows the name of the program over it");
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
+    cli_check(!r2d->tip.displayed && (r2d->chrome.claim.displayed == AUTOHIDE_NONE),
+              "off the bar, the tip goes and the claim takes the top back");
+}
+
+// the strip brought at the left edge, and each of its tools pressed
+static void r2d_strip_checked(R2d *r2d)
+{
+    r2d_rested(r2d, 10, R2D_TEST_MIDDLE_Y);
+    const Rect strip = r2d->frame.side_menu;
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_LEFT, "a rest at the left edge brings the strip");
+    cli_check((strip.width > 0) && (strip.x >= 0) && ((strip.x + strip.width) < (int)(R2D_TEST_WIDTH / 4u)),
+              "the strip stands at the left of the window");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_ANIMATE) && (r2d->shown.mode == R2D_SKELETON_EDITOR_ANIMATE),
+              "Animate puts the editor in animate mode");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_GRAPH) && (r2d->shown.tab == R2D_SKELETON_EDITOR_GRAPH),
+              "Graph puts the Graph at the foot");
+    r2d_drawn_here(r2d);
+    cli_check((r2d->chrome.side_menu.displayed == (int)R2D_TOOL_ANIMATE) &&
+                  (r2d->chrome.side_menu.foot == (int)R2D_TOOL_GRAPH),
+              "the strip lights the tool of the mode and the tool of the view at the foot");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_DOPESHEET) && (r2d->shown.tab == R2D_SKELETON_EDITOR_DOPESHEET),
+              "Dopesheet puts the Dopesheet at the foot");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PLAY) && (r2d->shown.playing != 0), "Play plays the animation");
+    r2d_drawn_here(r2d);
+    cli_check(r2d->chrome.side_menu.right == (int)R2D_TOOL_PLAY, "the strip lights Play while the animation plays");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PLAY) && (r2d->shown.playing == 0), "Play again stops the play");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_SETUP) && (r2d->shown.mode == R2D_SKELETON_EDITOR_SETUP),
+              "Setup puts the editor in setup mode");
+    r2d_drawn_here(r2d);
+    cli_check((r2d->chrome.side_menu.displayed == (int)R2D_TOOL_SETUP) &&
+                  (r2d->chrome.side_menu.foot == SIDE_MENU_NONE),
+              "in setup mode the strip lights Setup and no view at the foot");
+    const unsigned int preview = 1u << R2D_TOOL_PREVIEW;
+    const unsigned int preferences = 1u << R2D_TOOL_PREFERENCES;
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open != 0), "Preview opens the Preview");
+    r2d_drawn_here(r2d);
+    cli_check(r2d->chrome.side_menu.window_lit == preview, "the strip lights Preview while the Preview is open");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && (r2d->shown.preferences_open != 0),
+              "Preferences opens the Preferences");
+    r2d_drawn_here(r2d);
+    cli_check(r2d->chrome.side_menu.window_lit == (preview | preferences),
+              "the strip lights Preview and Preferences while both are open");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open == 0),
+              "Preview again closes the Preview");
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && (r2d->shown.preferences_open == 0),
+              "Preferences again closes the Preferences");
+    r2d_drawn_here(r2d);
+    cli_check(r2d->chrome.side_menu.window_lit == 0u, "the strip lights no window where none is open");
+}
+
+// the status bar brought at the foot, with its text in setup mode and in animate mode
+static void r2d_status_checked(R2d *r2d)
+{
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, (int)R2D_TEST_HEIGHT - 12);
+    const Rect status = r2d->frame.status;
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_BOTTOM, "a rest at the foot brings the status bar");
+    cli_check((status.height > 0) && (status.height <= (int)R2D_TEST_STATUS_ROWS) &&
+                  (status.y > (int)(R2D_TEST_HEIGHT / 2u)) && ((status.y + status.height) <= (int)R2D_TEST_HEIGHT),
+              "the status bar stands at the foot of the window");
+    r2d_drawn_here(r2d);
+    (void)r2d_status_same(r2d, 1);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    r2d_drawn_here(r2d);
+    cli_check((r2d->shown.span != NULL) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->shown.span->name,
+                                                      .other = "turn", .cap = REDDO2D_CHAIN_BYTES),
+              "animate mode shows the animation turn");
+    cli_check(!r2d_status_same(r2d, 0),
+              "animate mode writes the animation and its frame at the right of the status bar");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    r2d_drawn_here(r2d);
+    cli_check(r2d_status_same(r2d, 0), "setup mode leaves the right of the status bar as it was");
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "off the status bar, the claim takes the foot back");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    R2d *const r2d = &g_r2d;
+    g_test_clock_ms = 10000ULL;
+    (void)pool_made(POOL_BYTES);
+    // no paint of the lattice wakes a window, as the check opens none
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = R2D_PACER_ENDED);
+    r2d->monitor_width = CLI_CHECK_MONITOR_WIDTH;
+    r2d->monitor_height = CLI_CHECK_MONITOR_HEIGHT;
+    cli_check(EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = r2d->monitor_width,
+                         .height = r2d->monitor_height),
+              "the block is reserved for the monitor");
+    char error_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
+    // the catalog read first, as main.c reads it: each tool of the strip runs only a command of the catalog
+    if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
+        !EMBED_CALL(window_glyphs.init, GlyphsCfg, .glyphs = &r2d->glyphs, .faces = &g_gui_faces, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        cli_check(0, error_text);
+        return cli_on_check();
+    }
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
+    r2d->palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    if (!r2d_file_opened(r2d))
+    {
+        return cli_on_check();
+    }
+    cli_check(EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d), "the chrome of r2d begins");
+    cli_check(r2d->frame.single_view && (r2d->frame.top_menu_tools_count == 0u),
+              "the frame of r2d holds one view and no tools in the bar");
+    cli_check(r2d->chrome.side_menu.tools_count == R2D_TOOLS, "the strip holds the seven tools of r2d");
+    cli_check(EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = r2d, .width = R2D_TEST_WIDTH, .height = R2D_TEST_HEIGHT,
+                         .scale = 100),
+              "the chrome takes the first size");
+    cli_check((r2d->frame.width == R2D_TEST_WIDTH) && (r2d->frame.height == R2D_TEST_HEIGHT) &&
+                  r2d->chrome.claim.autohidden,
+              "the first size makes the claim, and the claim takes the edges");
+    // the frame that follows the first size shows the editor on the view, as r2d_sized does
+    r2d_viewed(r2d);
+    r2d_waited(r2d, AUTOHIDE_ANIMATION_MS + 1ULL);
+    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "with the claim at rest, no part shows");
+    r2d_hits_checked(r2d);
+    r2d_pointer_checked(r2d);
+    r2d_tips_checked(r2d);
+    r2d_strip_checked(r2d);
+    r2d_status_checked(r2d);
+    EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
+    // the place of the view is not negative, as the open checked
+    view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
+    EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &r2d->glyphs);
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
+    return cli_on_check();
+}

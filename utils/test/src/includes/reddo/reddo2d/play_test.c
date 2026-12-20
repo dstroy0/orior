@@ -6,8 +6,9 @@
 // each image, and the drawn set comes again at the scale 2 and at the scale 1.
 //
 // A tileset with an SVG image paints it once at each scale. A sprite caster on an SVG page traces that page painted at
-// the scale 1. Last, a file that is not there and a line that does not read each stop the play at the path and the
-// line. A sound reads from its WAV file, and a sound that does not read stops the play at its path
+// the scale 1. The JSON of a skeleton of Spine imports, its atlas cuts into its art, then it bakes. Last, a file that is not there and a line that does
+// not read each stop the play at the path and the line. A sound reads from its WAV file, and a sound that does not read
+// stops the play at its path
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/play.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
@@ -62,6 +63,14 @@ static const char s_map[] =
 static const char s_tileset[] = "<tileset name=\"t\" tilewidth=\"8\" tileheight=\"8\" tilecount=\"1\" columns=\"1\">\n"
                                 " <image source=\"tiles.png\" width=\"8\" height=\"8\"/>\n"
                                 "</tileset>\n";
+
+// the JSON of a skeleton of Spine: a square of side 8 on its root, which moves 4 to the right in one second
+static const char s_spine[] =
+    "{\"skeleton\":{\"spine\":\"4.2.11\",\"x\":-4,\"y\":-4,\"width\":8,\"height\":8,\"images\":\"./art/\"},\n"
+    "\"bones\":[{\"name\":\"root\"}],\n"
+    "\"slots\":[{\"name\":\"body\",\"bone\":\"root\",\"attachment\":\"square\"}],\n"
+    "\"skins\":[{\"name\":\"default\",\"attachments\":{\"body\":{\"square\":{\"width\":8,\"height\":8}}}}],\n"
+    "\"animations\":{\"move\":{\"bones\":{\"root\":{\"translate\":[{},{\"time\":1,\"x\":4}]}}}}}\n";
 
 // the length of a terminated text of the check
 static unsigned int length_of(const char *text)
@@ -279,6 +288,39 @@ static void svg_outlined_checked(void)
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
 }
 
+// The JSON of a skeleton of Spine imports as the play reads it. The atlas beside it cuts into the folder of its art,
+// and then the skeleton bakes as a skeleton does. Its sprite takes the name of the file. A JSON that does not import
+// stops the play at its path and at its line in the JSON. An atlas whose page is not there stops the play at that page
+static void spine_checked(void)
+{
+    char art[PATH_MAX_LEN];
+    path_of("art", art);
+    (void)platform_folder_made(art);
+    char square[PATH_MAX_LEN];
+    path_of("art/square.png", square);
+    (void)platform_file_removed(square);
+    png_written("hero.png", 8u, 8u, CHECK_GRAY);
+    text_written("hero.atlas", "hero.png\nsize: 8, 8\nsquare\n  bounds: 0, 0, 8, 8\n");
+    text_written("hero.json", s_spine);
+    text_written("game.game", "game play\nview 32 24\natlas hero hero.json\n"
+                              "object runner sprite_index hero.hero.move\n");
+    const unsigned int answer = play_of();
+    unsigned long long size = 0ULL;
+    cli_check((answer == REDDO2D_READ) && (s_play.baked[0u] == 1u) && platform_file_size(square, &size) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_play.scene.sprites[0u].name, .other = "hero.hero.move",
+                              .bytes = 15u) == 0),
+              "the JSON of a skeleton of Spine imports as the play reads it, its atlas cuts into the folder of its "
+              "art, and it bakes as a skeleton does");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+    text_written("hero.atlas", "gone.png\nsize: 8, 8\nsquare\n  bounds: 0, 0, 8, 8\n");
+    cli_check((play_of() == REDDO2D_NAME_UNKNOWN) && refused_at("gone.png"),
+              "an atlas beside the JSON whose page is not there stops the play at that page");
+    text_written("hero.json", "{\"skeleton\":{\"spine\":\"3.8.99\"},\n\"bones\":[{\"name\":\"root\"},\n"
+                              "{\"name\":\"arm\",\"parent\":\"hand\"}]}\n");
+    cli_check((play_of() == REDDO2D_NAME_UNKNOWN) && refused_at("hero.json") && (s_play.line == 3u),
+              "a skeleton of Spine that does not import stops the play at its path and its line in the JSON");
+}
+
 static void refusals_checked(void)
 {
     text_written("game.game", "game play\nview 32 24\natlas a gone.atlas\n");
@@ -334,6 +376,7 @@ int program_main(int word_count, char **words)
     made_checked();
     painted_checked();
     svg_outlined_checked();
+    spine_checked();
     refusals_checked();
     sounds_checked();
     return cli_on_check();

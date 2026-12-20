@@ -341,7 +341,6 @@ void window_tab_close(const GuiWindowCtx *args)
         return;
     }
     EMBED_CALL(window_notebook_closed, GuiWindowCtx, .window = args->window, .key = key);
-    EMBED_CALL(window_skeleton_closed, GuiWindowCtx, .window = args->window, .key = key);
     view_file_close(&(ViewAtCfg){.at = args->at});
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = args->window);
 }

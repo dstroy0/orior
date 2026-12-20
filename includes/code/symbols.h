@@ -385,10 +385,8 @@ typedef struct
 typedef struct OutlineCfg OutlineCfg;
 
 // The outline of the text under `key`, the file at `path`, in the language of the path, its rows in the order of their
-// lines. A skeleton of reddo2d gives the rows of its tree (tree.h) at their depths in the tree. A skeleton that
-// refuses keeps the rows of its last read. 1 where the call reads it anew. 0 where the outline in place is of this
-// text at its serial, and it stays. 0 also where `key` is NULL or has no whole text under it, and then no outline
-// stays
+// lines. 1 where the call reads it anew. 0 where the outline in place is of this text at its serial, and it stays. 0
+// also where `key` is NULL or has no whole text under it, and then no outline stays
 int code_outline_read(const OutlineCfg *args);
 // how many rows the outline has; and the row `at` into `row`: 1, or 0 past the last
 unsigned int outline_rows(const OutlineCfg *args);

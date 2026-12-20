@@ -81,11 +81,35 @@ of the regions of an atlas.
   the program `reddo2d`, plays a `.game` in a window of its own. It records the inputs of a play,
   and it plays a record again.
 
-r2d ([`ui/r2d/`](ui/r2d)) is the skeleton editor in a window of its own. tabvla starts it on the file
-of a tab. Each edit in r2d goes to tabvla, and tabvla keeps the text and its undo. It has the
-chrome of tabvla: the lattice, the glass, the bar, the controls and the claim. The strip down the
-left holds its tools: Setup, Animate, Dopesheet, Graph and Play. The status bar shows the state of
-the editor.
+r2d ([`ui/r2d/`](ui/r2d)) is the skeleton editor, a separate program with a window of its own.
+When tabvla starts r2d on the file of a tab, r2d runs alone. It reads and saves the file, and it
+keeps its own undo. Its commands are in its own catalog,
+[`ui/r2d/commands.json`](ui/r2d/commands.json). Each command runs from the menu, from its keyboard
+shortcut, and from impero as `imp r2d <command>`, which reaches r2d over IPC.
+
+r2d has the chrome of tabvla: the lattice, the glass, the bar, the controls and the claim. The strip
+down the left holds its tools: Setup, Animate, Dopesheet, Graph and Play. The status bar shows the
+state of the editor.
+
+### Spine import
+
+r2d imports Spine skeleton data from its JSON export, versions 3.5 to 4.3. Run **r2d > Import Spine
+Skeleton** (Ctrl+Alt+I), or `imp r2d import-spine <json>` with the path of the `.json` file from the
+project root. The import:
+
+1. Converts the bones, slots, skins, constraints, attachments and animations to a `.skeleton` file
+   beside the JSON, with the same base name.
+2. Unpacks the texture atlas into one PNG per region, in the images folder that the skeleton data
+   names. The atlas is the `.atlas` file with the base name of the JSON, else the one `.atlas` file
+   in its folder. Rotated regions turn back, stripped whitespace comes back as transparent pixels,
+   and pages with premultiplied alpha convert to straight alpha. A PNG that is already there stays.
+3. Opens the new skeleton in r2d.
+
+Spine is y-up, and a positive rotation is counterclockwise. reddo2d is y-down, and a positive
+rotation is clockwise. Thus the import negates each y, each rotation and each shear, and it flips the
+bend direction of each IK constraint. It drops data that only the Spine editor uses, such as the
+edges of a mesh. A value that the skeleton format cannot hold stops the import, with the file, the
+line and the reason. The binary `.skel` export does not import.
 
 ```sh
 ui/cli/build.sh library                          # the library that each program links
@@ -93,6 +117,7 @@ ui/cli/build.sh window-library                   # the objects of the window, fo
 ui/r2d/build.sh                                  # r2d, into build/cli/<target>/
 includes/reddo/reddo2d/game_compositor/build.sh  # reddo2d, into build/cli/<target>/
 imp tab tab-open-as examples/reddo2d/raze.skeleton skeleton  # the skeleton in r2d, with tab open
+imp r2d import-spine art/hero.json                           # a Spine JSON export into r2d
 build/cli/<target>/reddo2d examples/reddo2d/demo.game          # the demo game
 ```
 
