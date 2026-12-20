@@ -29,6 +29,8 @@ typedef struct
     unsigned int plain;
     unsigned int active;
     unsigned long long opened;
+    const unsigned long long *bones_shown;
+    const unsigned long long *constraints_shown;
     unsigned int child_first[REDDO2D_BONES + 1u];
     unsigned int child[REDDO2D_BONES];
     unsigned int slot_first[REDDO2D_BONES + 1u];
@@ -236,7 +238,14 @@ static void tree_lists_laid(TreeWalk *walk)
     walk->slot_first[0] = 0u;
 }
 
-// Each root bone and the bones under it, depth first, by a stack of each bone and the next of its children
+// 1 where the bit of `place` in `bits` is on, or where `bits` is NULL
+static int tree_shown(const unsigned long long *bits, unsigned int place)
+{
+    return (bits == NULL) || (((bits[place >> 6u] >> (place & 63u)) & 1ULL) != 0ULL);
+}
+
+// Each root bone and the bones under it, depth first, by a stack of each bone and the next of its children. A bone
+// that is not shown leaves out the bones under it too
 static void tree_bones_put(TreeWalk *walk)
 {
     const Reddo2dSkeleton *const skeleton = walk->skeleton;
@@ -244,7 +253,7 @@ static void tree_bones_put(TreeWalk *walk)
     unsigned int next[REDDO2D_BONES];
     for (unsigned int root = 0u; root < skeleton->count.bones; root += 1u)
     {
-        if (skeleton->bones[root].parent < skeleton->count.bones)
+        if ((skeleton->bones[root].parent < skeleton->count.bones) || !tree_shown(walk->bones_shown, root))
         {
             continue;
         }
@@ -262,6 +271,10 @@ static void tree_bones_put(TreeWalk *walk)
             }
             const unsigned int child = walk->child[next[top - 1u]];
             next[top - 1u] += 1u;
+            if (!tree_shown(walk->bones_shown, child))
+            {
+                continue;
+            }
             tree_bone_put(walk, child, top);
             // A parent comes before its child. Thus the depth of a chain stays under the count of the bones
             stack[top] = child;
@@ -293,7 +306,10 @@ static void tree_group_put(TreeWalk *walk, unsigned int group, unsigned int kind
     tree_put(walk, REDDO2D_TREE_GROUP, group, 0u, (count > 0u) ? tree_record_line(walk->skeleton, kind, 0u) : 0u);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        tree_put(walk, kind, at, 1u, tree_record_line(walk->skeleton, kind, at));
+        if ((kind != REDDO2D_TREE_CONSTRAINT) || tree_shown(walk->constraints_shown, at))
+        {
+            tree_put(walk, kind, at, 1u, tree_record_line(walk->skeleton, kind, at));
+        }
     }
 }
 
@@ -339,6 +355,8 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     walk.active =
         ((args->active != 0u) && (args->active <= skeleton->count.skins)) ? (args->active - 1u) : REDDO2D_NONE;
     walk.opened = args->opened;
+    walk.bones_shown = args->bones_shown;
+    walk.constraints_shown = args->constraints_shown;
     tree_lists_laid(&walk);
     tree_bones_put(&walk);
     tree_skins_put(&walk);

@@ -6,7 +6,8 @@
 //
 // A constraint is active where the bone of its target is active. A constraint with `skin true` must also be in the
 // skin of the pose. The world applies the active constraints alone, and a `slot` of a bone that is not active shows no
-// attachment
+// attachment. Where each bone is active, as in Spine with Hide viewport skin bones off, the skin chooses the
+// constraints alone
 #include "pose_internal.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -35,10 +36,10 @@ static unsigned int skin_target_bone(const Reddo2dSkeleton *skeleton, const Redd
 }
 
 // The bits of each bone and each constraint that the skin `skin` names put on. A bone puts its bit and the bits of its
-// parents into the pose, and a constraint puts its bit into `named`
-static void skin_named(Reddo2dPose *pose, const Reddo2dSkin *skin, unsigned long long *named)
+// parents into `bones`, and a constraint puts its bit into `named`
+static void skin_named(const Reddo2dSkeleton *skeleton, const Reddo2dSkin *skin, unsigned long long *bones,
+                       unsigned long long *named)
 {
-    const Reddo2dSkeleton *const skeleton = pose->skeleton;
     for (unsigned int at = 0u; at < skin->links; at += 1u)
     {
         const unsigned int place = skeleton->links[skin->first_link + at];
@@ -51,35 +52,48 @@ static void skin_named(Reddo2dPose *pose, const Reddo2dSkin *skin, unsigned long
         for (unsigned int bone = (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_BONE) ? index : REDDO2D_NONE;
              bone != REDDO2D_NONE; bone = skeleton->bones[bone].parent)
         {
-            skin_bit_put(pose->bones_active, bone);
+            skin_bit_put(bones, bone);
         }
     }
 }
 
-void pose_skin_activated(Reddo2dPose *pose)
+// The bits of the bones and the constraints of `skeleton` that are active in the skin `skin` into `bones` and
+// `constraints`. `every` makes each bone active
+static void skin_bits_put(const Reddo2dSkeleton *skeleton, unsigned int skin, int every, unsigned long long *bones,
+                          unsigned long long *constraints)
 {
-    const Reddo2dSkeleton *const skeleton = pose->skeleton;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pose->bones_active, .val = 0, .bytes = sizeof(pose->bones_active));
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pose->constraints_active, .val = 0,
-               .bytes = sizeof(pose->constraints_active));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = bones, .val = 0,
+               .bytes = REDDO2D_POSE_BONE_WORDS * sizeof(unsigned long long));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = constraints, .val = 0,
+               .bytes = REDDO2D_POSE_CONSTRAINT_WORDS * sizeof(unsigned long long));
     for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
     {
         // a bone outside the skins is active, and its bit is 1
-        const unsigned long long free = (skeleton->bones[at].value[REDDO2D_BONE_SKIN] == 0.0) ? 1ULL : 0ULL;
-        pose->bones_active[at >> 6u] |= free << (at & 63u);
+        const unsigned long long free = (every || (skeleton->bones[at].value[REDDO2D_BONE_SKIN] == 0.0)) ? 1ULL : 0ULL;
+        bones[at >> 6u] |= free << (at & 63u);
     }
     unsigned long long named[POSE_CONSTRAINT_WORDS] = {0ULL};
-    if (pose->skin < skeleton->count.skins)
+    if (skin < skeleton->count.skins)
     {
-        skin_named(pose, &skeleton->skins[pose->skin], named);
+        skin_named(skeleton, &skeleton->skins[skin], bones, named);
     }
     for (unsigned int at = 0u; at < skeleton->count.constraints; at += 1u)
     {
         const Reddo2dConstraint *const constraint = &skeleton->constraints[at];
         const unsigned int bone = skin_target_bone(skeleton, constraint);
-        const int target = (bone == REDDO2D_NONE) || pose_bit(pose->bones_active, bone);
-        const int skin = (constraint->value[REDDO2D_CONSTRAINT_SKIN] == 0.0) || pose_bit(named, at);
+        const int target = (bone == REDDO2D_NONE) || pose_bit(bones, bone);
+        const int skinned = (constraint->value[REDDO2D_CONSTRAINT_SKIN] == 0.0) || pose_bit(named, at);
         // an active constraint has the bit 1
-        pose->constraints_active[at >> 6u] |= (unsigned long long)(target && skin) << (at & 63u);
+        constraints[at >> 6u] |= (unsigned long long)(target && skinned) << (at & 63u);
     }
+}
+
+void pose_skin_activated(Reddo2dPose *pose, int every)
+{
+    skin_bits_put(pose->skeleton, pose->skin, every, pose->bones_active, pose->constraints_active);
+}
+
+void reddo2d_pose_active(const Reddo2dPoseCfg *args)
+{
+    skin_bits_put(args->skeleton_read, args->skin, args->every_bone != 0u, args->bones_out, args->constraints_out);
 }

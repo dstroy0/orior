@@ -114,7 +114,7 @@ void reddo2d_pose_setup(const Reddo2dPoseCfg *args)
     {
         pose->constraints[at] = orders[at].constraint;
     }
-    pose_skin_activated(pose);
+    pose_skin_activated(pose, args->every_bone != 0u);
 }
 
 // The four numbers of the local matrix of a turn of x and a turn of y in degrees, each at its scale

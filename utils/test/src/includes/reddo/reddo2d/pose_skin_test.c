@@ -110,6 +110,39 @@ static void skin_checked(void)
               "the skin default names no bone, and its skin bones are not active");
 }
 
+// Every bone active, as in Spine with Hide viewport skin bones off. The skin still chooses the skin constraints. The
+// bits with no pose match the bits of the setup pose
+static void every_bone_checked(void)
+{
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = REDDO2D_NONE,
+               .every_bone = 1u);
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+    const unsigned long long *const bones = s_pose.bones_active;
+    cli_check(bit_of(bones, 1u) && bit_of(bones, 2u) && bit_of(bones, 4u) && !bit_of(s_pose.constraints_active, 0u) &&
+                  bit_of(s_pose.constraints_active, 1u),
+              "with every bone active, each bone is active and a skin constraint of no skin is not");
+    cli_check(s_pose.slots[0].attachment != REDDO2D_NONE, "a `slot` of a skin bone shows its attachment");
+    unsigned long long bone_bits[REDDO2D_POSE_BONE_WORDS];
+    unsigned long long constraint_bits[REDDO2D_POSE_CONSTRAINT_WORDS];
+    int same = 1;
+    for (unsigned int skin = 0u; skin < 3u; skin += 1u)
+    {
+        const unsigned int picked = (skin == 2u) ? REDDO2D_NONE : skin;
+        posed_in(picked);
+        EMBED_CALL(reddo2d_pose.active, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .skin = picked,
+                   .bones_out = bone_bits, .constraints_out = constraint_bits);
+        for (unsigned int at = 0u; at < REDDO2D_POSE_BONE_WORDS; at += 1u)
+        {
+            same = same && (bone_bits[at] == s_pose.bones_active[at]);
+        }
+        for (unsigned int at = 0u; at < REDDO2D_POSE_CONSTRAINT_WORDS; at += 1u)
+        {
+            same = same && (constraint_bits[at] == s_pose.constraints_active[at]);
+        }
+    }
+    cli_check(same, "the active bits with no pose match those of the setup pose in each skin");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -117,5 +150,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     no_skin_checked();
     skin_checked();
+    every_bone_checked();
     return cli_on_check();
 }

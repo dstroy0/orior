@@ -207,6 +207,16 @@ static void link_checked(void)
                   (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
                               .room = 16u, .deepest = 8u, .opened = 2ULL) == 8u),
               "an opened skin shows its names as the active skin does, and the bit of no skin opens nothing");
+    // the bones are root and root.hat, and the constraint is aim
+    const unsigned long long bones_shown[REDDO2D_POSE_BONE_WORDS] = {1ULL};
+    const unsigned long long constraints_shown[REDDO2D_POSE_CONSTRAINT_WORDS] = {0ULL};
+    cli_check((EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                          .room = 16u, .deepest = 8u, .active = 1u, .bones_shown = bones_shown,
+                          .constraints_shown = constraints_shown) == 8u) &&
+                  row_is(rows, 0u, REDDO2D_TREE_BONE, "root") && row_is(rows, 1u, REDDO2D_TREE_GROUP, "Skins") &&
+                  row_is(rows, 3u, REDDO2D_TREE_BONE, "hat") && row_is(rows, 4u, REDDO2D_TREE_CONSTRAINT, "aim") &&
+                  row_is(rows, 5u, REDDO2D_TREE_GROUP, "Constraints") && row_is(rows, 6u, REDDO2D_TREE_GROUP, "Events"),
+              "a bone and a constraint whose bits are 0 show no rows, and the rows under a skin stay");
     cli_check(statement_edited(reddo2d_edit.skin_linked, "skin crown bones root.hat ik aim", "bones", "root",
                                "skin crown bones root.hat root ik aim"),
               "Add to Skin puts a bone at the end of the list `bones`");

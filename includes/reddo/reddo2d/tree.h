@@ -53,7 +53,11 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args);
 // The rows of the tree of `skeleton_read` into `rows_out`, at most `room` of them. The answer is the count of rows. A
 // depth past `deepest` is `deepest`. The active skin is the skin at the place `active` less 1, and 0 gives none. Each
 // bit of `opened` opens the skin at its place, as a press on an open node of Spine does. An open skin shows its bones
-// and its constraints
+// and its constraints.
+//
+// A bone whose bit in `bones_shown` is 0 shows no row, nor do the bones under it. A constraint whose bit in
+// `constraints_shown` is 0 shows no row in the group Constraints. A NULL for either shows each record. The rows under
+// a skin stay
 unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args);
 // The name that the row `row` shows. A bone and a `slot` show the last link of their chain. A group shows its title
 // as Spine names it. Each other record shows its name
@@ -71,6 +75,8 @@ struct Reddo2dTreeCfg
     const Reddo2dTreeRow *row;
     unsigned int active;
     unsigned long long opened;
+    const unsigned long long *bones_shown;
+    const unsigned long long *constraints_shown;
 };
 
 _Static_assert(REDDO2D_SKINS <= 64u, "a word holds a bit for each skin that the tree opens");

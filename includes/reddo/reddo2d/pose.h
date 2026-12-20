@@ -21,6 +21,10 @@
 
 typedef struct Reddo2dPoseCfg Reddo2dPoseCfg;
 
+// the words of the bits of the active bones and of the active constraints, a bit for each
+#define REDDO2D_POSE_BONE_WORDS (REDDO2D_BONES / 64u)
+#define REDDO2D_POSE_CONSTRAINT_WORDS ((REDDO2D_CONSTRAINTS + 63u) / 64u)
+
 // the values of a bone that its matrix comes from, and its inherit
 typedef struct
 {
@@ -127,14 +131,19 @@ typedef struct
     Reddo2dPhysics *physics;
     unsigned int physics_mode;
     double time;
-    unsigned long long bones_active[REDDO2D_BONES / 64u];
-    unsigned long long constraints_active[(REDDO2D_CONSTRAINTS + 63u) / 64u];
+    unsigned long long bones_active[REDDO2D_POSE_BONE_WORDS];
+    unsigned long long constraints_active[REDDO2D_POSE_CONSTRAINT_WORDS];
 } Reddo2dPose;
 _Static_assert((REDDO2D_BONES % 64u) == 0u, "pose.h: the bits of the bones fill whole words");
 
 // The setup pose of `skeleton_read` in the skin `skin` put on `pose`, at the place `x`, `y`. A `slot` finds its
-// attachment in the skin first, then in the skin `default`. The skin chooses the active bones and constraints
+// attachment in the skin first, then in the skin `default`. The skin chooses the active bones and constraints. With
+// `every_bone` each bone is active, as in Spine with Hide viewport skin bones off
 void reddo2d_pose_setup(const Reddo2dPoseCfg *args);
+// The bits of the bones and the constraints of `skeleton_read` that are active in the skin `skin`, as the setup pose
+// finds them. They go into `bones_out`, REDDO2D_POSE_BONE_WORDS words, and `constraints_out`,
+// REDDO2D_POSE_CONSTRAINT_WORDS words. `every_bone` makes each bone active (pose_skin.c)
+void reddo2d_pose_active(const Reddo2dPoseCfg *args);
 // The keys of the animation `animation` at the time `time` in seconds put on `pose`. A timeline before its first key
 // leaves the pose as it is. A time past the last key holds the last key
 void reddo2d_pose_animated(const Reddo2dPoseCfg *args);
@@ -184,6 +193,9 @@ struct Reddo2dPoseCfg
     float from;
     float to;
     const float *handles_read;
+    unsigned int every_bone;
+    unsigned long long *bones_out;
+    unsigned long long *constraints_out;
 };
 
 typedef struct
@@ -195,8 +207,9 @@ typedef struct
     float (*bezier)(const Reddo2dPoseCfg *args);
     unsigned int (*vertices)(const Reddo2dPoseCfg *args);
     int (*deformed)(const Reddo2dPoseCfg *args);
+    void (*active)(const Reddo2dPoseCfg *args);
 } Reddo2dPoseNs;
-EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved, bezier, vertices, deformed);
+EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved, bezier, vertices, deformed, active);
 EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .setup = reddo2d_pose_setup,
     .animated = reddo2d_pose_animated,
@@ -205,6 +218,7 @@ EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .bezier = reddo2d_pose_bezier,
     .vertices = reddo2d_pose_vertices,
     .deformed = reddo2d_pose_deformed,
+    .active = reddo2d_pose_active,
 };
 
 // The play of the animation `animation` of `skeleton_read` begun on `track`, with `loop`. The play starts at
