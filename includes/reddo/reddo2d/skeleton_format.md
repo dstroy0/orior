@@ -404,10 +404,17 @@ While a path is the selection, Edit Path, Closed and Constant Speed of Spine sta
 Constant Speed are lit while they are on, and a press turns the key in the statement of the path. A path whose speed
 is not constant takes its `lengths` again, measured as Spine measures them.
 
-Edit Path goes on in setup mode, and Create and Delete then float at the top of the viewport. With Create, a press on
+Edit Path goes on in setup mode, and New, Create and Delete then float at the top of the viewport. With Create, a press on
 a curve puts a new knot there, and the knot follows the pointer until the release. The curve keeps its shape. With
 Delete, a press on a vertex deletes its knot and both handles, and a double press does the same with Create. A path
 keeps two knots at least. A right press in the viewport changes the tool.
+
+New deletes each vertex of the path. Each press then puts a knot after the last knot, with its handles on it. A drag
+from the press pulls the handle after the knot to the pointer. The handle before the knot goes to the place across the
+knot. The path stays open, and a press on its first knot closes it and picks Create again.
+
+A path has two knots at least, and thus the first knot of New stays in the editor until the second. The knots of New have no weights, and
+their places are in the axes of the bone of the `slot`.
 
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.

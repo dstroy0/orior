@@ -170,6 +170,14 @@ int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args);
 // The vertex `vertex` of `vertices_read` deleted into `vertices_out`. A vertex of a path takes its knot and both its
 // handles with it. 1, or 0 where a path has two knots or a polygon has three vertices (edit_knot.c)
 int reddo2d_edit_vertex_deleted(const Reddo2dEditCfg *args);
+// A new knot after the last knot of the path of `vertices_read`, at the place `x`, `y`, into `vertices_out`. Its two
+// handles lie on it. Its numbers take the place into the axes of the bone of the `slot` in `pose_read`. The two sets
+// can be one. 1, or 0 where the vertices have weights or are at their bound (edit_knot_new.c)
+int reddo2d_edit_knot_appended(const Reddo2dEditCfg *args);
+// The handles of the knot `vertex` of the path of `vertices_read` pulled into `vertices_out`. The handle after the knot
+// goes to the place `x`, `y`, and the handle before it to the place across the knot. The two sets can be one. 1, or 0
+// where `vertex` is no knot or the vertices have weights
+int reddo2d_edit_knot_pulled(const Reddo2dEditCfg *args);
 // The block of the attachment of `vertices_read` in the `length` bytes at `text`, onto `out` with the new vertices.
 // The block begins at the line `line`, from 1, and ends at its `end`. The count of its lines goes into `lines_out`.
 //
@@ -230,11 +238,14 @@ typedef struct
     void (*vertices_moved)(const Reddo2dEditCfg *args);
     int (*knot_inserted)(const Reddo2dEditCfg *args);
     int (*vertex_deleted)(const Reddo2dEditCfg *args);
+    int (*knot_appended)(const Reddo2dEditCfg *args);
+    int (*knot_pulled)(const Reddo2dEditCfg *args);
     int (*vertices_written)(const Reddo2dEditCfg *args);
     int (*attachment_keyed)(const Reddo2dEditCfg *args);
 } Reddo2dEditNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved, vertices_taken, vertex_found,
-                   vertices_begun, vertices_moved, knot_inserted, vertex_deleted, vertices_written, attachment_keyed);
+                   vertices_begun, vertices_moved, knot_inserted, vertex_deleted, knot_appended, knot_pulled,
+                   vertices_written, attachment_keyed);
 EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .begun = reddo2d_edit_begun,
     .moved = reddo2d_edit_moved,
@@ -247,6 +258,8 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .vertices_moved = reddo2d_edit_vertices_moved,
     .knot_inserted = reddo2d_edit_knot_inserted,
     .vertex_deleted = reddo2d_edit_vertex_deleted,
+    .knot_appended = reddo2d_edit_knot_appended,
+    .knot_pulled = reddo2d_edit_knot_pulled,
     .vertices_written = reddo2d_edit_vertices_written,
     .attachment_keyed = reddo2d_edit_attachment_keyed,
 };

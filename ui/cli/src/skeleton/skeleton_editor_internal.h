@@ -239,10 +239,10 @@ typedef struct
 int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor_tree.c)
 void skeleton_editor_tree_read(void);
-// A read of the text of the view: the text, the use of its skeleton, and the place of a press or a move with its keys
-// and its grip. The line of a row of the tree from 1 follows, then a key or a count of presses, and whether a drag
-// begins. The line from 1 of the statement of the selected attachment that the read finds comes next. A vertex and an
-// answer of the use end the record
+// A read of the text of the view: the text, the use of its skeleton, and the place of a press or a move. The keys and
+// the grip of the press follow. The line of a row of the tree from 1 follows, then a key or a count of presses, and
+// whether a drag begins. The line from 1 of the statement of the selected attachment that the read finds comes next. A
+// vertex and an answer of the use end the record
 typedef struct
 {
     const char *text;
@@ -270,6 +270,11 @@ unsigned int skeleton_editor_vertices_shown(const Reddo2dSkeleton *skeleton, con
 // next replace of the view takes it
 void skeleton_editor_vertices_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton,
                                   const Reddo2dEditVertices *made, unsigned int line);
+// The block of the path at the line `line` from 1, in the text of `read`, written with the vertices `made`. Its first
+// line takes the key `key` of CLI_SKELETON_SHAPE_* at the value that `made` holds. The next replace of the view takes
+// it
+void skeleton_editor_vertices_keyed_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton,
+                                        const Reddo2dEditVertices *made, unsigned int line, unsigned int key);
 // The text of the view `key` replaced by the last block that a write put, as the step of undo `drag`. The cursor then
 // goes to the first line of the block. 1 where the text changed
 int skeleton_editor_vertices_replaced(const char *key, unsigned int drag);
@@ -280,6 +285,20 @@ void skeleton_editor_vertices_grabbed(const char *key, float x, float y);
 // selection, and with `adds` at 0 they become the whole selection. 1 where Edit Path takes the box
 // (skeleton_editor_paths.c)
 int skeleton_editor_paths_boxed(const float *box, int adds);
+// New begun on the path of the selection in the view `key`, with each vertex deleted (skeleton_editor_paths_new.c)
+void skeleton_editor_paths_new_begun(const char *key);
+// New ended, and the editor drops a knot that it holds alone
+void skeleton_editor_paths_new_ended(void);
+// A press of New, with the CLI_SKELETON_PATH_* answer of cli_skeleton_paths_pressed
+unsigned int skeleton_editor_paths_new_pressed(const CliSkeletonEditorCfg *args);
+// 1 while a press of New holds the handles of its knot
+int skeleton_editor_paths_new_held(void);
+// The handles of the new knot pulled to `x`, `y` in the view `key`. 1 where the view shows a change
+int skeleton_editor_paths_new_dragged(const char *key, float x, float y);
+// the pull of the handles of the new knot ended
+void skeleton_editor_paths_new_released(void);
+// the path of New put into `shown`, while New is the tool of Edit Path
+void skeleton_editor_paths_new_shown(CliSkeletonEditorShown *shown);
 
 // The selected path, `boundingbox` or clip ended, with its vertices (skeleton_editor_vertices.c)
 void skeleton_editor_shape_cleared(void);

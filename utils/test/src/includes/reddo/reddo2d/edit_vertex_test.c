@@ -304,6 +304,39 @@ static void read_back_checked(void)
               "the block that Create writes reads again, with its new knot on the path");
 }
 
+// New on the path of the arm: two knots put on an empty set, and the handles of the last knot pulled. The arm turns a
+// place x, y in the world into the place y - 20, 10 - x in its axes
+static void new_checked(void)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_again, .src = &s_taken, .bytes = sizeof(s_again));
+    s_again.vertices = 0u;
+    s_again.numbers = 0u;
+    const int appended = EMBED_CALL(reddo2d_edit.knot_appended, Reddo2dEditCfg, .vertices_read = &s_again,
+                                    .pose_read = &s_pose, .x = 10.0f, .y = 25.0f, .vertices_out = &s_again) &&
+                         EMBED_CALL(reddo2d_edit.knot_appended, Reddo2dEditCfg, .vertices_read = &s_again,
+                                    .pose_read = &s_pose, .x = 12.0f, .y = 30.0f, .vertices_out = &s_again);
+    const float first[6] = {5.0f, 0.0f, 5.0f, 0.0f, 5.0f, 0.0f};
+    const float last[2] = {10.0f, -2.0f};
+    cli_check(appended && (s_again.vertices == 6u) && (s_again.numbers == 12u) &&
+                  numbers_are(&s_again, 0u, first, 6u) && numbers_are(&s_again, 8u, last, 2u) &&
+                  placed(&s_again, 5u, 12.0f, 30.0f),
+              "New puts each knot after the last, with its handles on it, in the axes of the arm");
+    const int pulled = EMBED_CALL(reddo2d_edit.knot_pulled, Reddo2dEditCfg, .vertices_read = &s_again,
+                                  .pose_read = &s_pose, .vertex = 4u, .x = 13.0f, .y = 31.0f, .vertices_out = &s_again);
+    const float handles[6] = {9.0f, -1.0f, 10.0f, -2.0f, 11.0f, -3.0f};
+    cli_check(pulled && placed(&s_again, 5u, 13.0f, 31.0f) && placed(&s_again, 3u, 11.0f, 29.0f) &&
+                  numbers_are(&s_again, 6u, handles, 6u),
+              "a drag from the new knot pulls its handle after to the pointer, and its handle before across the knot");
+    cli_check(!EMBED_CALL(reddo2d_edit.knot_pulled, Reddo2dEditCfg, .vertices_read = &s_again, .pose_read = &s_pose,
+                          .vertex = 3u, .x = 0.0f, .y = 0.0f, .vertices_out = &s_made),
+              "a handle pulls no handles");
+    (void)EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = CHECK_SOFT,
+                     .vertices_out = &s_made);
+    cli_check(!EMBED_CALL(reddo2d_edit.knot_appended, Reddo2dEditCfg, .vertices_read = &s_made, .pose_read = &s_pose,
+                          .x = 0.0f, .y = 0.0f, .vertices_out = &s_made),
+              "New puts no knot on a path with weights");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -316,5 +349,6 @@ int program_main(int word_count, char **words)
     knots_checked();
     written_checked();
     read_back_checked();
+    new_checked();
     return cli_on_check();
 }

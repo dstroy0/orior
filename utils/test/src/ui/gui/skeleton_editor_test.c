@@ -2796,6 +2796,25 @@ static void edit_path_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     cli_check(shown_read().vertex_picks[0] == 24ULL, "a box in empty space selects the vertices of the path in it");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PATH_TOOLS) == (int)WORK_TAKEN) &&
+                  (shown_read().path_tool == CLI_SKELETON_PATH_NEW) && (shown_read().path_new_count == 0u) &&
+                  view_holds(key, split),
+              "New deletes the vertices on show, and the text keeps them until the second knot");
+    cli_check((arm_clicked(work, frame, glyphs, -6.0f, 0.0f, 1u) == WORK_TAKEN) &&
+                  (shown_read().path_new_count == 3u) && view_holds(key, split),
+              "the first knot of New stays in the editor");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((arm_clicked(work, frame, glyphs, 6.0f, 0.0f, 1u) == WORK_EDITED) &&
+                  view_holds(key, "path closed false\nvertices -6 0 -6 0 -6 0\nvertices 6 0 6 0 6 0\nend\n"),
+              "the second knot of New writes the open path");
+    cli_check((arm_moved(work, frame, glyphs, 8.0f, 2.0f) == WORK_EDITED) && view_holds(key, "vertices 4 -2 6 0 8 2\n"),
+              "a drag from the new knot pulls its handles to each side of it");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((arm_clicked(work, frame, glyphs, -6.0f, 0.0f, 1u) == WORK_EDITED) &&
+                  view_holds(key, "path closed true\nvertices -6 0 -6 0 -6 0\n") &&
+                  (shown_read().path_tool == CLI_SKELETON_PATH_CREATE),
+              "a press of New on the first knot closes the path, and Create is the tool again");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PATH_TOOLS + 1u) == (int)WORK_TAKEN) &&
                   (shown_read().path_tool == CLI_SKELETON_PATH_CREATE),
               "a press on Create at the top of the viewport picks it");
     cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && (shown_read().path_editing == 0u) &&

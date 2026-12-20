@@ -305,7 +305,7 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return property;
     }
-    const unsigned int path_tool = EMBED_CALL(skeletonview_paths_press, SkeletonviewCtx, .work = args);
+    const unsigned int path_tool = EMBED_CALL(skeletonview_paths_press, SkeletonviewCtx, .work = args, .shown = &shown);
     if (path_tool != WORK_PASSED)
     {
         return path_tool;

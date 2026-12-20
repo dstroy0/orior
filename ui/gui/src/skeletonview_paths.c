@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeletonview_paths.c: Edit Path of Spine in the skeleton view. While it is on, Create and Delete float at the top of
-// the viewport, and the tool is lit. A press on one picks it, and a right press in the viewport changes the tool.
+// skeletonview_paths.c: Edit Path of Spine in the skeleton view. While it is on, New, Create and Delete float at the
+// top of the viewport, and the tool is lit. A press on one picks it, and a right press in the viewport changes the
+// tool.
 //
 // A press in the viewport goes to the tool. A press that finds no vertex and no curve begins a box. At the release,
 // the vertices of the path in the box become the selection, and with Ctrl they join it
@@ -10,7 +11,7 @@
 #include "../../../includes/window/input_event.h"
 
 // the tools of Edit Path, as Spine names them, in the order of CLI_SKELETON_PATH_*
-static const char *const s_path_tool_words[GUI_SKELETONVIEW_PATH_TOOL_WORDS] = {"Create", "Delete"};
+static const char *const s_path_tool_words[GUI_SKELETONVIEW_PATH_TOOL_WORDS] = {"New", "Create", "Delete"};
 _Static_assert(GUI_SKELETONVIEW_PATH_TOOL_WORDS == CLI_SKELETON_PATH_TOOLS,
                "skeletonview_paths.c: each tool of Edit Path has one word");
 
@@ -61,7 +62,8 @@ unsigned int skeletonview_paths_press(const SkeletonviewCtx *args)
     {
         return WORK_PASSED;
     }
-    EMBED_CALL(cli_skeleton_paths.picked, CliSkeletonEditorCfg, .at = index - GUI_SKELETONVIEW_PATH_TOOLS);
+    EMBED_CALL(cli_skeleton_paths.picked, CliSkeletonEditorCfg, .key = args->shown->key,
+               .at = index - GUI_SKELETONVIEW_PATH_TOOLS);
     return WORK_TAKEN;
 }
 

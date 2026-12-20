@@ -27,6 +27,17 @@
 static Reddo2dEditVertices s_paths_taken;
 static Reddo2dEditVertices s_paths_made;
 
+// the selection of the vertices emptied, and the vertex `vertex` selected where it is inside the bound
+static void paths_picks_put(unsigned int vertex)
+{
+    unsigned long long *const picks = g_skeleton_editor.vertex_picks;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = picks, .val = 0, .bytes = sizeof(g_skeleton_editor.vertex_picks));
+    if (vertex < REDDO2D_EDIT_VERTICES)
+    {
+        picks[vertex / 64u] = 1ULL << (vertex % 64u);
+    }
+}
+
 void cli_skeleton_paths_turned(const CliSkeletonEditorCfg *args)
 {
     (void)args;
@@ -35,11 +46,22 @@ void cli_skeleton_paths_turned(const CliSkeletonEditorCfg *args)
                     (editor->mode == CLI_SKELETON_EDITOR_SETUP);
     editor->path_editing = !editor->path_editing && can;
     editor->path_tool = CLI_SKELETON_PATH_CREATE;
+    skeleton_editor_paths_new_ended();
 }
 
 void cli_skeleton_paths_picked(const CliSkeletonEditorCfg *args)
 {
-    g_skeleton_editor.path_tool = (args->at < CLI_SKELETON_PATH_TOOLS) ? args->at : g_skeleton_editor.path_tool;
+    if (args->at >= CLI_SKELETON_PATH_TOOLS)
+    {
+        return;
+    }
+    g_skeleton_editor.path_tool = args->at;
+    skeleton_editor_paths_new_ended();
+    if (args->at == CLI_SKELETON_PATH_NEW)
+    {
+        paths_picks_put(REDDO2D_NONE);
+        skeleton_editor_paths_new_begun(args->key);
+    }
 }
 
 void cli_skeleton_paths_switched(const CliSkeletonEditorCfg *args)
@@ -47,6 +69,7 @@ void cli_skeleton_paths_switched(const CliSkeletonEditorCfg *args)
     (void)args;
     g_skeleton_editor.path_tool =
         (g_skeleton_editor.path_tool == CLI_SKELETON_PATH_CREATE) ? CLI_SKELETON_PATH_DELETE : CLI_SKELETON_PATH_CREATE;
+    skeleton_editor_paths_new_ended();
 }
 
 // The edit of a press on the path `at` of the selection, with the vertices of the path taken from `pose`. The edit
@@ -107,19 +130,12 @@ static void paths_pressed(const Reddo2dSkeleton *skeleton, void *context)
     g_platform_guard->buf_release(pose, g_skeleton_owner);
 }
 
-// the selection of the vertices emptied, and the vertex `vertex` selected where it is inside the bound
-static void paths_picks_put(unsigned int vertex)
-{
-    unsigned long long *const picks = g_skeleton_editor.vertex_picks;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = picks, .val = 0, .bytes = sizeof(g_skeleton_editor.vertex_picks));
-    if (vertex < REDDO2D_EDIT_VERTICES)
-    {
-        picks[vertex / 64u] = 1ULL << (vertex % 64u);
-    }
-}
-
 unsigned int cli_skeleton_paths_pressed(const CliSkeletonEditorCfg *args)
 {
+    if (g_skeleton_editor.path_tool == CLI_SKELETON_PATH_NEW)
+    {
+        return skeleton_editor_paths_new_pressed(args);
+    }
     // Ctrl selects and puts no knot, as the read holds it in `begins`
     SkeletonVertexRead read = {.use = paths_pressed,
                                .x = args->x,

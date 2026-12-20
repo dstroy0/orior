@@ -274,6 +274,7 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
                             : 0u,
         .path_tool = editor->path_tool};
     skeleton_editor_preview_shown(&args->shown_out->preview);
+    skeleton_editor_paths_new_shown(args->shown_out);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 

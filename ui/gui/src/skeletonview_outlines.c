@@ -10,7 +10,8 @@
 //
 // The selected outline draws a mark on each vertex, and a path draws a line from each knot to its handles. A knot has
 // a larger mark than a handle, and a selected vertex draws in the color of a selection. Closed and Constant Speed of
-// Spine stand at the foot of the tree while a path is the selection
+// Spine stand at the foot of the tree while a path is the selection. While New makes the path again, its knots draw in
+// place of the outline of the path
 #include "skeletonview_internal.h"
 
 // the straight lines of each curve of a path, enough for a smooth curve at the zoom of the viewport
@@ -134,11 +135,25 @@ static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutl
 void skeletonview_outlines_draw(const SkeletonviewCtx *args)
 {
     const CliSkeletonEditorShown *const shown = args->shown;
+    // while New makes the path again, the path of New takes the place of the outline of the selection
+    const int renewed = shown->path_new_places != NULL;
     for (unsigned int at = 0u; at < shown->outline_count; at += 1u)
     {
-        outlines_one(args, &shown->outlines[at], shown->outline_places);
+        const Reddo2dBakeOutline *const outline = &shown->outlines[at];
+        if (renewed && (outline->slot == shown->shape_slot))
+        {
+            const Reddo2dBakeOutline made = {.slot = outline->slot,
+                                             .attachment = outline->attachment,
+                                             .type = REDDO2D_ATTACHMENT_PATH,
+                                             .color = outline->color,
+                                             .count = shown->path_new_count};
+            outlines_one(args, &made, shown->path_new_places);
+            outlines_vertices(args, &made, shown->path_new_places);
+            continue;
+        }
+        outlines_one(args, outline, shown->outline_places);
     }
-    for (unsigned int at = 0u; (shown->vertex_picks != NULL) && (at < shown->outline_count); at += 1u)
+    for (unsigned int at = 0u; (shown->vertex_picks != NULL) && !renewed && (at < shown->outline_count); at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
         if ((outline->slot == shown->shape_slot) && (outline->attachment != REDDO2D_NONE))
