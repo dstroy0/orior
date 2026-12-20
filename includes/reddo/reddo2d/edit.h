@@ -187,8 +187,20 @@ int reddo2d_edit_knot_pulled(const Reddo2dEditCfg *args);
 int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args);
 // The statement of an attachment, the `length` bytes at `text`, onto `out` with the value `value_word` for the key
 // `key_word`. A key that the statement leaves out goes at its end. 1, or 0 where the text is no statement of an
-// attachment or `out` is full (edit_vertex_write.c)
+// attachment or `out` is full (edit_keyed.c)
 int reddo2d_edit_attachment_keyed(const Reddo2dEditCfg *args);
+// The statement of a bone, a `slot` or a constraint, the `length` bytes at `text`, onto `out` with the value
+// `value_word` for the key `key_word`. A key that the statement leaves out goes at its end. A `value_word` of NULL
+// takes the key and its value out. 1, or 0 where the text has no chain or `out` is full (edit_keyed.c)
+int reddo2d_edit_keyed(const Reddo2dEditCfg *args);
+// Add to Skin of Spine. The skin statement, the `length` bytes at `text`, goes onto `out` with the chain `value_word`
+// at the end of its list `key_word`: `bones`, `ik`, `transform`, `path` or `physics`. 1, or 0 where the text is no
+// skin statement, the list names the chain, or `out` is full (edit_keyed.c)
+int reddo2d_edit_skin_linked(const Reddo2dEditCfg *args);
+// The skin statement, the `length` bytes at `text`, onto `out` with no chain `value_word` in its list `key_word`.
+// A list with no other chain goes out with its key. 1, or 0 where the list does not name the chain or `out` is full
+// (edit_keyed.c)
+int reddo2d_edit_skin_unlinked(const Reddo2dEditCfg *args);
 // The block of a new skin of `skeleton_read` onto `out`, as New Skin of Spine makes it. The line from 1 before which it
 // goes goes into `lines_out`, 0 for the end of the text. 1, or 0 where no name is free or `out` is full
 // (edit_skin.c)
@@ -252,10 +264,13 @@ typedef struct
     int (*attachment_keyed)(const Reddo2dEditCfg *args);
     int (*skin_made)(const Reddo2dEditCfg *args);
     int (*placeholder_made)(const Reddo2dEditCfg *args);
+    int (*keyed)(const Reddo2dEditCfg *args);
+    int (*skin_linked)(const Reddo2dEditCfg *args);
+    int (*skin_unlinked)(const Reddo2dEditCfg *args);
 } Reddo2dEditNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved, vertices_taken, vertex_found,
                    vertices_begun, vertices_moved, knot_inserted, vertex_deleted, knot_appended, knot_pulled,
-                   vertices_written, attachment_keyed, skin_made, placeholder_made);
+                   vertices_written, attachment_keyed, skin_made, placeholder_made, keyed, skin_linked, skin_unlinked);
 EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .begun = reddo2d_edit_begun,
     .moved = reddo2d_edit_moved,
@@ -274,6 +289,9 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .attachment_keyed = reddo2d_edit_attachment_keyed,
     .skin_made = reddo2d_edit_skin_made,
     .placeholder_made = reddo2d_edit_placeholder_made,
+    .keyed = reddo2d_edit_keyed,
+    .skin_linked = reddo2d_edit_skin_linked,
+    .skin_unlinked = reddo2d_edit_skin_unlinked,
 };
 
 #endif

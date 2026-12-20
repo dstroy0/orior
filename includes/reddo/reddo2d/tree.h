@@ -9,7 +9,8 @@
 // an attachment of the `slot`. The attachment of the active skin stands under its placeholder.
 //
 // Then come the groups Skins, Constraints, Events and Animations, each with its records under it, in the order of the
-// file. A row of a record keeps the line of its statement. A group keeps the line of its first record, 0 where it has
+// file. The bones and the constraints of the active skin stand under it. A row of a record keeps the line of its
+// statement. A group keeps the line of its first record, 0 where it has
 // none. A placeholder keeps the line of its statement, or of its first attachment
 #ifndef REDDO2D_TREE_H
 #define REDDO2D_TREE_H
@@ -46,7 +47,7 @@ typedef struct
     unsigned int line;
 } Reddo2dTreeRow;
 
-// the most rows of the tree of `skeleton_read`, the room that `rows_out` takes
+// the most rows of the tree of `skeleton_read` with the active skin `active`, the room that `rows_out` takes
 unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args);
 // The rows of the tree of `skeleton_read` into `rows_out`, at most `room` of them. The answer is the count of rows. A
 // depth past `deepest` is `deepest`. The active skin is the skin at the place `active` less 1, and 0 gives none

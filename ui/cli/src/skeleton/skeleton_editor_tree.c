@@ -42,23 +42,24 @@ int skeleton_editor_read(const SkeletonEditorRead *args)
     return read;
 }
 
-// The rows of the tree of `skeleton` into a temporary cell at their count, with the attachments of the active skin
-// under their placeholders. Each row goes into the table of the editor with the name that it shows, and the cell goes
-// back
+// The rows of the tree of `skeleton` into a temporary cell at their count. The attachments of the active skin stand
+// under their placeholders, and its bones and constraints under it. Each row goes into the table of the editor with
+// the name that it shows, and the cell goes back
 static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     (void)context;
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton);
+    // the tree takes the place of the active skin plus 1, and 0 for none
+    const unsigned int skin = skeleton_editor_skin_of(skeleton);
+    const unsigned int active = (skin != REDDO2D_NONE) ? (skin + 1u) : 0u;
+    const unsigned int count =
+        EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active);
     Reddo2dTreeRow *const rows =
         g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dTreeRow), g_skeleton_owner);
     if (rows == NULL)
     {
         return;
     }
-    // the tree takes the place of the active skin plus 1, and 0 for none
-    const unsigned int skin = skeleton_editor_skin_of(skeleton);
-    const unsigned int active = (skin != REDDO2D_NONE) ? (skin + 1u) : 0u;
     const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
                                          .room = count, .deepest = CLI_SKELETON_EDITOR_TREE_DEEPEST, .active = active);
     // the count of a skeleton's records is inside the bounds of reddo2d.h, and so inside the table

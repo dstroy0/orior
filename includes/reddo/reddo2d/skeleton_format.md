@@ -449,6 +449,9 @@ Under a slot come its attachments in the skin `default`, then its skin placehold
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
 attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder.
 
+The bones and the constraints that the active skin names stand under its row, in the order of its keys. A skin that is
+not active shows no rows under it, as a closed node of Spine.
+
 Each skin in the tree has a visibility dot at the right of its row, as in Spine, and the skin `default` has none. A
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The
 viewport shows the frame on show in the active skin, with its skin bones and its skin constraints.

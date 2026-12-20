@@ -6,7 +6,10 @@
 //
 // A `placeholder` statement gives a skin placeholder with no attachment, which the tree shows under its `slot`. A
 // name that a skin gives too shows once. A second statement of one name, an unknown `slot` and a key are refusals. A
-// new skin placeholder takes a name that no attachment of its `slot` has, after the statement of the `slot`
+// new skin placeholder takes a name that no attachment of its `slot` has, after the statement of the `slot`.
+//
+// The bones and the constraints of the active skin show under it. Add to Skin puts a name at the end of a list of the
+// skin. Remove takes it out, and an empty list loses its key
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../../../includes/reddo/reddo2d/tree.h"
@@ -56,6 +59,14 @@ static const char s_twice[] = "skeleton t\nbone root\nslot root.body\nplaceholde
                               "placeholder root.body.a\n";
 static const char s_unknown[] = "skeleton t\nbone root\nplaceholder root.leg.a\n";
 static const char s_keyed[] = "skeleton t\nbone root\nslot root.body\nplaceholder root.body.a x 1\n";
+
+// a skin that names a bone and an `ik`, each with `skin true`
+static const char s_linked[] = "skeleton t\n"
+                               "bone root\n"
+                               "bone root.hat skin true\n"
+                               "ik aim bones root.hat target root skin true\n"
+                               "skin crown bones root.hat ik aim\n"
+                               "end\n";
 
 // The answer of the read of the text `text` of `length` bytes into the skeleton of the check
 static unsigned int skeleton_answer(const char *text, unsigned int length)
@@ -154,6 +165,63 @@ static void placeholder_checked(void)
               "a placeholder takes no keys");
 }
 
+// The edit `edit` of the statement `text` with `key_word` and `value_word` gives `want`, or no statement where
+// `want` is NULL
+static int statement_edited(int (*edit)(const Reddo2dEditCfg *args), const char *text, const char *key_word,
+                            const char *value_word, const char *want)
+{
+    char put[96];
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    // each statement of the check is under 96 bytes
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = sizeof(put));
+    const int written = EMBED_CALL(edit, Reddo2dEditCfg, .text = text, .length = length, .out = &out,
+                                   .key_word = key_word, .value_word = value_word);
+    mmgr_line_ch(&out, '\0');
+    return (want == NULL)
+               ? !written
+               : (written && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = want, .cap = sizeof(put)));
+}
+
+static void link_checked(void)
+{
+    // each text of the check is a few hundred bytes at most
+    cli_check(skeleton_read(s_linked, (unsigned int)(sizeof(s_linked) - 1u)), "a skin with a bone and an `ik` reads");
+    Reddo2dTreeRow rows[16];
+    const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton,
+                                         .rows_out = rows, .room = 16u, .deepest = 8u, .active = 1u);
+    cli_check((made == 10u) && row_is(rows, 3u, REDDO2D_TREE_SKIN, "crown") &&
+                  row_is(rows, 4u, REDDO2D_TREE_BONE, "hat") && (rows[4].depth == 2u) && (rows[4].line == 3u) &&
+                  row_is(rows, 5u, REDDO2D_TREE_CONSTRAINT, "aim") && (rows[5].depth == 2u) &&
+                  row_is(rows, 6u, REDDO2D_TREE_GROUP, "Constraints"),
+              "the bone and the constraint of the active skin stand under it");
+    cli_check((EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .active = 1u) ==
+               (EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton) + 2u)) &&
+                  (EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                              .room = 16u, .deepest = 8u) == 8u),
+              "the names of a skin show only while it is active");
+    cli_check(statement_edited(reddo2d_edit.skin_linked, "skin crown bones root.hat ik aim", "bones", "root",
+                               "skin crown bones root.hat root ik aim"),
+              "Add to Skin puts a bone at the end of the list `bones`");
+    cli_check(statement_edited(reddo2d_edit.skin_linked, "skin red", "physics", "sway", "skin red physics sway"),
+              "a skin with no such list takes the key and the name at its end");
+    cli_check(statement_edited(reddo2d_edit.skin_linked, "skin crown bones root.hat", "bones", "root.hat", NULL) &&
+                  statement_edited(reddo2d_edit.skin_linked, "skin crown", "x", "root", NULL) &&
+                  statement_edited(reddo2d_edit.skin_linked, "bone root", "bones", "root", NULL),
+              "a name in the list, a key of no skin and a statement of no skin give nothing");
+    cli_check(statement_edited(reddo2d_edit.skin_unlinked, "skin crown bones root.hat root ik aim", "bones", "root.hat",
+                               "skin crown bones root ik aim"),
+              "Remove takes the bone out of its list");
+    cli_check(statement_edited(reddo2d_edit.skin_unlinked, "skin crown bones root.hat ik aim", "ik", "aim",
+                               "skin crown bones root.hat"),
+              "a list with no other name goes out with its key");
+    cli_check(statement_edited(reddo2d_edit.skin_unlinked, "skin crown bones root.hat", "bones", "root", NULL),
+              "a name that the list does not hold gives nothing");
+    cli_check(
+        statement_edited(reddo2d_edit.keyed, "bone root.hat x 2", "skin", "true", "bone root.hat x 2 skin true") &&
+            statement_edited(reddo2d_edit.keyed, "bone root.hat skin true x 2", "skin", NULL, "bone root.hat x 2"),
+        "a key goes at the end of a statement, and a key with no value goes out");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -161,5 +229,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     skin_checked();
     placeholder_checked();
+    link_checked();
     return cli_on_check();
 }

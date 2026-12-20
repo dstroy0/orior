@@ -50,10 +50,11 @@ typedef struct CliSkeletonEditorCfg CliSkeletonEditorCfg;
 // the tabs open as a skeleton at most
 #define CLI_SKELETON_EDITOR_TABS 16u
 // The rows of the tree at most: its groups, and the most records of each kind that a skeleton holds. An attachment
-// can show twice, as a placeholder and under it. Then the deepest depth that a row shows
+// can show twice, as a placeholder and under it. The active skin shows the names of its keys, at most the words of a
+// statement less 2. Then the deepest depth that a row shows
 #define CLI_SKELETON_EDITOR_TREE_ROWS                                                                                  \
     (REDDO2D_TREE_GROUPS + REDDO2D_BONES + REDDO2D_SLOTS + (2u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +                \
-     REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS)
+     REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_WORDS - 2u))
 #define CLI_SKELETON_EDITOR_TREE_DEEPEST 16u
 
 // the modes of the editor

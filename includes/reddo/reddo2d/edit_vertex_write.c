@@ -1,7 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// edit_vertex_write.c: the block of an attachment written with its new vertices, and the statement of an attachment
-// written with a new value for one key.
+// edit_vertex_write.c: the block of an attachment written with its new vertices.
 //
 // The block keeps each of its lines but its lines of `vertices` and `lengths`. The new lines of `vertices` go at the
 // place of the first old line of `vertices`, with its blanks before it. A line holds a knot and its two handles of a
@@ -166,43 +165,4 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
         }
     }
     return 0;
-}
-
-int reddo2d_edit_attachment_keyed(const Reddo2dEditCfg *args)
-{
-    StatementWord words[REDDO2D_WORDS];
-    unsigned int count = 0u;
-    if ((statement_words_split(args->text, args->length, words, &count) != REDDO2D_READ) || (count < 3u) ||
-        !statement_word_is(words[0], "attachment"))
-    {
-        return 0;
-    }
-    VerbaLinea *const out = args->out;
-    const char *put = args->text;
-    const char *const end = args->text + args->length;
-    int found = 0;
-    for (unsigned int at = 3u; !found && ((at + 1u) < count); at += 1u)
-    {
-        if (!statement_word_is(words[at], args->key_word))
-        {
-            continue;
-        }
-        // a quoted value takes its quotes with it
-        const StatementWord value = words[at + 1u];
-        const int quoted = (value.text > args->text) && (value.text[-1] == '"');
-        const char *const from = quoted ? value.text - 1 : value.text;
-        (void)mmgr_line_put_n(out, put, (size_t)(from - put));
-        mmgr_line_put(out, args->value_word);
-        put = value.text + value.length + (quoted ? 1u : 0u);
-        found = 1;
-    }
-    (void)mmgr_line_put_n(out, put, (size_t)(end - put));
-    if (!found)
-    {
-        mmgr_line_ch(out, ' ');
-        mmgr_line_put(out, args->key_word);
-        mmgr_line_ch(out, ' ');
-        mmgr_line_put(out, args->value_word);
-    }
-    return mmgr_line_ok(out) ? 1 : 0;
 }
