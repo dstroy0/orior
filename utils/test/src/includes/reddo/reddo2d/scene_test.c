@@ -911,6 +911,52 @@ static void bounds_checked(void)
               "a value of a variable past the range of its key keeps to the range");
 }
 
+// A game whose hero carries a sprite light of the hero sprite, which has two frames. Its coin carries a spot light with
+// the same sprite as its cookie
+static const char s_framed_text[] = "game framed\n"
+                                    "view 32 24\n"
+                                    "atlas a a.atlas\n"
+                                    "map one maps/one.tmx\n"
+                                    "light glow sprite sprite a.hero\n"
+                                    "light torch spot cookie a.hero\n"
+                                    "object hero sprite_index a.hero light glow\n"
+                                    "object coin sprite_index a.coin light torch\n"
+                                    "instance coin 4 4\n";
+
+static void frames_checked(void)
+{
+    unsigned int line = 0u;
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check((game_of(s_framed_text) == REDDO2D_READ) && (atlas_of(s_atlas_text) == REDDO2D_READ) &&
+                  (map_of(s_lit_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_READ),
+              "the scene of a game with a sprite light and a cookie of two frames is made");
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                         .block = s_block, .bytes = sizeof(s_block)) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
+              "the compositor of the framed lights begins");
+    images_given();
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
+                         .sprites = s_scene.sprites, .sprites_count = s_scene.sprites_count, .maps = s_maps,
+                         .line_out = &line) == REDDO2D_READ,
+              "the world of the framed lights begins");
+    // an image index past the last frame shows the last frame, as the draw of a sprite does
+    for (unsigned int row = 0u; row < s_world.count; row += 1u)
+    {
+        s_world.image_index[row] = REDDO2D_FIXED(5);
+    }
+    cli_check(drawn(REDDO2D_FIXED(1)) == 0u, "the draw gives the framed lamps");
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    unsigned int framed = 0u;
+    for (unsigned int lamp = 0u; lamp < surface->lamps; lamp += 1u)
+    {
+        framed += (surface->lamp[lamp].source_x == 4u) ? 1u : 0u;
+    }
+    cli_check((surface->lamps == 2u) && (framed == 2u),
+              "a sprite light and a cookie show the frame of the image index of their instance");
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -959,6 +1005,7 @@ int program_main(int word_count, char **words)
     outlines_checked();
     meshes_checked();
     bounds_checked();
+    frames_checked();
     refusals_checked();
     return cli_on_check();
 }

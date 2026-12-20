@@ -451,7 +451,7 @@ its start.
 | `falloff` | the width of the band outside the shape of a freeform light, in pixels | 50 |
 | `falloff_strength` | the curve of the falloff, from 0 to 1: a greater strength ends the light sooner | 0.5 |
 | `sprite` | the sprite of a sprite light | none |
-| `cookie` | the sprite whose first frame multiplies the color and the alpha of a spot, freeform or mesh light, over the box of the light, turned with its direction | none |
+| `cookie` | the sprite whose frame multiplies the color and the alpha of a spot, freeform or mesh light, over the box of the light, turned with its direction | none |
 | `shadows` | a truth: the shadow casters block the light | `true` |
 | `shadow_strength` | the part of the light that a shadow blocks, from 0 to 1 | 0.75 |
 | `shadow_softness` | the blur of the edge of a shadow, from 0 to 1 | 0.3 |
@@ -484,6 +484,10 @@ the line of the object.
 Only a spot, a freeform or a mesh light names a cookie. The box of a spot is its outer radius on each side. The box of a
 freeform light holds its points and its falloff band. The box of a mesh light holds its points. Up in the cookie is the
 direction of the light.
+
+A sprite light or a cookie shows the frame that the whole part of the image index of its instance names. The frame
+keeps to the frames of the sprite, as the draw of the sprite keeps it. So the light plays with the animation of the
+instance.
 
 An `accurate` light takes the direction to the light at each pixel of a normal map. A `fast` light takes it at the
 four corners of its box, as Unity takes it at the vertices of the mesh of the light. Then it blends the four across the
