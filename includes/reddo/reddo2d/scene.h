@@ -114,7 +114,8 @@ typedef struct
 // the order of the draw of the instances, with the room that its sort takes.
 //
 // The lamps of the last draw follow, as it gathers them and in their light order, with the keys of their sort. Then
-// come the points of the freeform lamps and the edges of the shadow casters.
+// come the points of the freeform lamps and the edges of the shadow casters. The composite group of the caster of each
+// edge comes next, 0 for no group.
 //
 // Last are the texts. A word that a rule draws is a run of glyphs in the atlas of the compositor. Each glyph has its
 // pen from the top left of the text, in the pixels of the window. Each rule holds the first glyph of its run and their
@@ -158,6 +159,7 @@ typedef struct
     embed_u64 lamp_order_spare[REDDO2D_LAMPS];
     CompositorPoint lamp_points[REDDO2D_LAMP_POINTS];
     CompositorEdge edges[REDDO2D_EDGES];
+    embed_u32 edge_group[REDDO2D_EDGES];
     CompositorGlyph text_glyphs[REDDO2D_TEXT_GLYPHS];
     unsigned int text_glyphs_count;
     unsigned int text_first[REDDO2D_EVENTS];

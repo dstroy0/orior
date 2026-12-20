@@ -320,7 +320,7 @@ static const char s_lit[] =
     "light halo sprite sprite hero.halo order 2 blend_style 1\n"
     "blend_style 1 subtractive mask g inverted\n"
     "object lamp light torch light_y -8 shadow_caster collider_2d casting_option cast_and_self_shadow "
-    "alpha_cutoff 0.5 caster_layers instances,front\n"
+    "alpha_cutoff 0.5 caster_layers instances,front trim_edge 1.5 composite 3\n"
     "object lamp.child\n"
     "object wall shadow_caster sprite_renderer\n"
     "caster_point stone 0 0\n"
@@ -408,12 +408,17 @@ static void lights_checked(void)
                   (child->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_CAST_AND_SELF)) &&
                   (child->caster_layers == front),
               "an object takes the light, the caster and the options of the caster of its parent");
+    cli_check((lamp->value[REDDO2D_OBJECT_TRIM_EDGE] == ((REDDO2D_FIXED(1) * 3) / 2)) &&
+                  (lamp->value[REDDO2D_OBJECT_COMPOSITE] == REDDO2D_FIXED(3)) &&
+                  (child->value[REDDO2D_OBJECT_COMPOSITE] == REDDO2D_FIXED(3)),
+              "an object takes its trim edge and its composite, and its child takes them");
     cli_check((wall->lamp == REDDO2D_NONE) &&
                   (wall->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_RENDERER)),
               "an object with no light has none");
     cli_check((wall->value[REDDO2D_OBJECT_CASTING_OPTION] == REDDO2D_FIXED(REDDO2D_CASTING_CAST)) &&
                   (wall->value[REDDO2D_OBJECT_ALPHA_CUTOFF] == (REDDO2D_FIXED(1) / 10)) &&
-                  (wall->caster_layers == 0xFu) && (wall->caster_points == 0u),
+                  (wall->caster_layers == 0xFu) && (wall->caster_points == 0u) &&
+                  (wall->value[REDDO2D_OBJECT_TRIM_EDGE] == 0) && (wall->value[REDDO2D_OBJECT_COMPOSITE] == 0),
               "a caster that gives no options casts, cuts at an alpha of 0.1 and shadows each layer, as Unity's do");
     const Reddo2dObject *const stone = object_of("stone");
     const Reddo2dObject *const small = object_of("stone.small");
@@ -542,6 +547,10 @@ static void light_refusals_checked(void)
     cli_check(refused("game g\nobject a casting_option shade\n", REDDO2D_UNKNOWN, 2u),
               "an unknown casting option is a refusal");
     cli_check(refused("game g\nobject a alpha_cutoff 2\n", REDDO2D_RANGE, 2u), "an alpha cutoff past 1 is a refusal");
+    cli_check(refused("game g\nobject a trim_edge -1\n", REDDO2D_RANGE, 2u), "a trim edge below 0 is a refusal");
+    cli_check(refused("game g\nobject a composite 1.5\n", REDDO2D_RANGE, 2u),
+              "a composite that is not a whole number is a refusal");
+    cli_check(refused("game g\nobject a composite -1\n", REDDO2D_RANGE, 2u), "a composite below 0 is a refusal");
     cli_check(refused("game g\nobject a caster_layers hud\n", REDDO2D_UNKNOWN, 2u),
               "a caster layer outside the layers of the world is a refusal");
     cli_check(refused("game g\nobject a caster_layers far,far\n", REDDO2D_TWICE, 2u),

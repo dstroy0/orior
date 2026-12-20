@@ -76,9 +76,16 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_OBJECT_SHADOW_CASTER 25u
 #define REDDO2D_OBJECT_CASTING_OPTION 26u
 #define REDDO2D_OBJECT_ALPHA_CUTOFF 27u
+// The trim edge of a caster, the pixels that its shape goes in before it casts, as Unity's Trim Edge does. Then its
+// composite group, a whole number. The casters of one group above 0 cast the outline of their union, as the casters
+// under a Composite Shadow Caster 2D of Unity do. A group of 0 is no group
+#define REDDO2D_OBJECT_TRIM_EDGE 28u
+#define REDDO2D_OBJECT_COMPOSITE 29u
+// the most composite group of a caster, which a value in 16.16 holds
+#define REDDO2D_COMPOSITE_MOST 32767
 // the tint of the sprite: the bits 0x00rrggbb of a color, outside the 16.16 of the other values. It is the last value
-#define REDDO2D_OBJECT_IMAGE_BLEND 28u
-#define REDDO2D_OBJECT_VALUES 29u
+#define REDDO2D_OBJECT_IMAGE_BLEND 30u
+#define REDDO2D_OBJECT_VALUES 31u
 
 // The sources of the shape of a caster, in the order of Unity's casting sources. None gives no shape. The shape editor
 // gives the points of the `caster_point` lines of the object, else the box of its mask. The sprite renderer gives the

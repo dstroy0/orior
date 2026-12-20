@@ -39,6 +39,8 @@ static const StatementKey s_object_keys[] = {
     {"shadow_caster", REDDO2D_OBJECT_SHADOW_CASTER, STATEMENT_WORD, 0u},
     {"casting_option", REDDO2D_OBJECT_CASTING_OPTION, STATEMENT_WORD, 1u},
     {"alpha_cutoff", REDDO2D_OBJECT_ALPHA_CUTOFF, STATEMENT_NUMBER, 0u},
+    {"trim_edge", REDDO2D_OBJECT_TRIM_EDGE, STATEMENT_NUMBER, 0u},
+    {"composite", REDDO2D_OBJECT_COMPOSITE, STATEMENT_NUMBER, 0u},
     {"depth", REDDO2D_OBJECT_DEPTH, STATEMENT_NUMBER, 0u},
     {"visible", REDDO2D_OBJECT_VISIBLE, STATEMENT_TRUTH, 0u},
     {"solid", REDDO2D_OBJECT_SOLID, STATEMENT_TRUTH, 0u},
@@ -72,8 +74,10 @@ static const StatementKey s_object_keys[] = {
 //
 // The density is half a mass for each square pixel, as GameMaker gives a fixture. A contact holds by a static friction
 // of 0.8, rubs by a dynamic friction of 0.5, and gives back a tenth of its speed. A joint bends 0.26 radians past its
-// frames. Its light is at its place, and it has no shadow caster. A caster casts its shadow and cuts at an alpha of
-// 0.1, as a Shadow Caster 2D of Unity does. The tint is white
+// frames. Its light is at its place, and it has no shadow caster.
+//
+// A caster casts its shadow and cuts at an alpha of 0.1, as a Shadow Caster 2D of Unity does. It has no trim edge and
+// no composite group. The tint is white
 static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    REDDO2D_FIXED(1),
                                                                    0,
@@ -102,6 +106,8 @@ static const embed_i32 s_object_defaults[REDDO2D_OBJECT_VALUES] = {0,
                                                                    0,
                                                                    REDDO2D_FIXED(REDDO2D_CASTING_CAST),
                                                                    REDDO2D_FIXED(1) / 10,
+                                                                   0,
+                                                                   0,
                                                                    0x00ffffff};
 
 unsigned int game_whole(StatementWord word, double low, double high, unsigned int *value)
@@ -203,7 +209,12 @@ static unsigned int game_object_values(Reddo2dObject *object, const double *numb
     }
     const double slack = number[REDDO2D_OBJECT_SLACK];
     const int bends = (slack >= 0.0) && (slack <= 3.14159265358979);
-    const int fits = scales && pushes && shares && weighs && contacts && bends;
+    const double group = number[REDDO2D_OBJECT_COMPOSITE];
+    // a group from 0 to REDDO2D_COMPOSITE_MOST holds in an embed_i32, and the cast drops no part of a whole number
+    const int groups =
+        (group >= 0.0) && (group <= (double)REDDO2D_COMPOSITE_MOST) && ((double)(embed_i32)group == group);
+    const int trims = number[REDDO2D_OBJECT_TRIM_EDGE] >= 0.0;
+    const int fits = scales && pushes && shares && weighs && contacts && bends && groups && trims;
     return ((answer == REDDO2D_READ) && !fits) ? REDDO2D_RANGE : answer;
 }
 
@@ -232,9 +243,9 @@ static unsigned int game_object_read(const GameRead *read, const StatementWord *
     {
         return REDDO2D_UNKNOWN;
     }
-    double number[REDDO2D_OBJECT_VALUES] = {0.0,   1.0, 0.0,  1.0, 1.0, 1.0,  1.0, 0.0, 0.0,       0.0,
-                                            270.0, 0.0, 0.0,  0.0, 0.0, 0.25, 1.0, 0.5, 0.5,       0.8,
-                                            0.5,   0.1, 0.26, 0.0, 0.0, 0.0,  1.0, 0.1, 16777215.0};
+    double number[REDDO2D_OBJECT_VALUES] = {0.0,  1.0, 0.0, 1.0, 1.0,  1.0, 1.0, 0.0, 0.0,       0.0, 270.0,
+                                            0.0,  0.0, 0.0, 0.0, 0.25, 1.0, 0.5, 0.5, 0.8,       0.5, 0.1,
+                                            0.26, 0.0, 0.0, 0.0, 1.0,  0.1, 0.0, 0.0, 16777215.0};
     unsigned int text[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_object_keys), number, &object->given);
     record.text = text;

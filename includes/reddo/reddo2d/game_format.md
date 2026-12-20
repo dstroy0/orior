@@ -225,11 +225,13 @@ value of its parent, and of the default where it has no parent.
 | `casting_option` | the shadows of the caster: `self_shadow`, `cast_shadow`, `cast_and_self_shadow` or `none` | `cast_shadow` |
 | `caster_layers` | the layers that the caster shadows, `far`, `near`, `instances` and `front`, with a comma and no space between two | all four |
 | `alpha_cutoff` | the alpha of the sprite of the caster, from 0 to 1, at and above which the sprite is the renderer of the caster | 0.1 |
+| `trim_edge` | the pixels that the shape of the caster goes in before it casts, 0 or more | 0 |
+| `composite` | the composite group of the caster, a whole number from 0 to 32767, 0 for no group | 0 |
 
-A pushbox goes across by its width, and down from the top to the bottom of the mask. In each step, after the motion
-and before the solid tiles, two instances whose pushboxes overlap move apart across. Each moves by half of the
-overlap, less 2/65536 of a pixel that stays. Thus two instances at rest against each other stay still. The instance at
-the left goes left.
+A pushbox goes across by its width, and down from the top to the bottom of the mask. Last in each step, after the
+motion, the solid tiles and the ragdolls, two instances whose pushboxes overlap move apart across. Each moves by half
+of the overlap, less 2/65536 of a pixel that stays. Thus two instances at rest against each other stay still. The
+instance at the left goes left. Where the solid tiles stop the half of one instance, the other takes that part too.
 
 Thus an instance that walks into another pushes it at half its speed, as the pushboxes of a fight game push. The
 pushbox is apart from the mask, and only the masks give collisions.
@@ -383,6 +385,12 @@ other caster keeps the shadow off its sprite.
 The pixels of the sprite at and above the `alpha_cutoff` are the renderer of the caster on the `caster_layers`. A
 caster that draws no sprite has no renderer, and its shape takes the place of the renderer. A tile with the flag
 `shadow` casts on each layer, and its cutoff is 0.1.
+
+The `trim_edge` moves each edge of the shape of a caster in by its pixels before it casts, as Unity's Trim Edge does.
+A shape that the trim closes or turns inside out casts nothing. The casters of one `composite` group above 0 cast the
+outline of their union, as the casters under a Composite Shadow Caster 2D of Unity do. An edge of one of them that
+goes into another of the group casts only its part outside. The tiles with the flag `shadow` of a map are one group in
+the same way.
 
 A `sprite_renderer` caster is the outline of the first frame of the mask sprite of the object, else of its sprite. Unity's
 Shadow Caster 2D takes the shape of the sprite in the same way. The outline goes round the pixels whose alpha is above

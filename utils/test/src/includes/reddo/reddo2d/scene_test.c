@@ -325,9 +325,81 @@ static int edge_shaped(unsigned int edge, embed_u32 first, embed_u32 count)
     return (at->first == first) && (at->count == count);
 }
 
+// whether an edge of the surface goes from x0, y0 to x1, y1 and casts as `cast` says
+static int edge_found(float x0, float y0, float x1, float y1, embed_u32 cast)
+{
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    int found = 0;
+    for (unsigned int at = 0u; at < surface->edges; at += 1u)
+    {
+        found |= edge_is(at, x0, y0, x1, y1) && (surface->edge[at].cast == cast);
+    }
+    return found;
+}
+
 // the 3 points of a shape caster of the check, from the place of its instance in 16.16
 static Reddo2dCasterPoint s_triangle[3] = {
     {0u, 0, 0, 0u, 0u}, {0u, REDDO2D_FIXED(4), 0, 0u, 0u}, {0u, REDDO2D_FIXED(4), REDDO2D_FIXED(4), 0u, 0u}};
+
+// the 4 points of a square shape caster of the check, 4 pixels on a side, from the place of its instance in 16.16
+static Reddo2dCasterPoint s_square[4] = {{0u, 0, 0, 0u, 0u},
+                                         {0u, REDDO2D_FIXED(4), 0, 0u, 0u},
+                                         {0u, REDDO2D_FIXED(4), REDDO2D_FIXED(4), 0u, 0u},
+                                         {0u, 0, REDDO2D_FIXED(4), 0u, 0u}};
+
+// The trim edge of the box caster of the hero insets its box, and a trim past half of the box casts nothing. Then the
+// square of the coin overlaps the corner of that box. In one composite group, the two cast the outline of their union.
+// An edge that goes into the other shape casts no shadow, and its part outside comes after the edges. In two groups,
+// neither cuts the other. Last, the values go back
+static void composites_checked(unsigned int hero)
+{
+    embed_i32 *const value = s_game.objects[s_world.object[hero]].value;
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    value[REDDO2D_OBJECT_TRIM_EDGE] = REDDO2D_FIXED(1);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && edge_is(0u, 12.0f, 9.0f, 12.0f, 11.0f) &&
+                  edge_is(2u, 14.0f, 11.0f, 14.0f, 9.0f),
+              "a trim edge insets the shape of a caster by its pixels before it casts");
+    value[REDDO2D_OBJECT_TRIM_EDGE] = REDDO2D_FIXED(2);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check(surface->edges == 10u, "a trim edge of half the shape or more leaves no shape to cast");
+    value[REDDO2D_OBJECT_TRIM_EDGE] = 0;
+    const unsigned int coin = row_of("coin");
+    Reddo2dObject *const square = &s_game.objects[s_world.object[coin]];
+    Reddo2dCasterPoint *const points = s_game.caster_points;
+    s_game.caster_points = s_square;
+    square->caster_first = 0u;
+    square->caster_points = 4u;
+    square->value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_SHAPE_EDITOR);
+    const embed_i32 place[2] = {s_world.x[coin], s_world.y[coin]};
+    s_world.x[coin] = REDDO2D_FIXED(13);
+    s_world.xprevious[coin] = REDDO2D_FIXED(13);
+    s_world.y[coin] = REDDO2D_FIXED(10);
+    s_world.yprevious[coin] = REDDO2D_FIXED(10);
+    value[REDDO2D_OBJECT_COMPOSITE] = REDDO2D_FIXED(1);
+    square->value[REDDO2D_OBJECT_COMPOSITE] = REDDO2D_FIXED(2);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 18u) && edge_found(11.0f, 12.0f, 15.0f, 12.0f, 1u) &&
+                  edge_found(13.0f, 10.0f, 17.0f, 10.0f, 1u),
+              "two casters of two composite groups do not cut each other");
+    square->value[REDDO2D_OBJECT_COMPOSITE] = REDDO2D_FIXED(1);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 22u) && edge_found(11.0f, 12.0f, 15.0f, 12.0f, 0u) &&
+                  edge_found(13.0f, 10.0f, 17.0f, 10.0f, 0u) && edge_found(11.0f, 12.0f, 13.0f, 12.0f, 1u) &&
+                  edge_found(15.0f, 10.0f, 15.0f, 8.0f, 1u) && edge_found(15.0f, 10.0f, 17.0f, 10.0f, 1u) &&
+                  edge_found(13.0f, 14.0f, 13.0f, 12.0f, 1u) && edge_found(11.0f, 8.0f, 11.0f, 12.0f, 1u) &&
+                  edge_found(17.0f, 10.0f, 17.0f, 14.0f, 1u),
+              "two casters of one composite group cast the outline of their union");
+    value[REDDO2D_OBJECT_COMPOSITE] = 0;
+    square->value[REDDO2D_OBJECT_COMPOSITE] = 0;
+    square->value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_NONE);
+    square->caster_points = 0u;
+    s_game.caster_points = points;
+    s_world.x[coin] = place[0];
+    s_world.xprevious[coin] = place[0];
+    s_world.y[coin] = place[1];
+    s_world.yprevious[coin] = place[1];
+}
 
 // The command of the sprite of the hero on the layer of the instances, in the last draw. The compositor swaps its two
 // lists of commands at each draw, and so the place of the command changes
@@ -456,6 +528,7 @@ static void lights_checked(void)
               "the shape of a caster that draws no sprite fills the planes in place of its renderer");
     s_world.flags[hero] |= REDDO2D_VISIBLE;
     options_checked(hero);
+    composites_checked(hero);
     s_world.image_xscale[hero] = REDDO2D_FIXED(-1);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check(near(lamp[2].x, 10.0f) && near(lamp[2].facing_x, -1.0f),
