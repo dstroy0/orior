@@ -30,7 +30,8 @@
 //
 // Each substep fills the rest. `speed` is the move of the point in one substep, and `before` that move before the
 // substep solves the constraints. `start` is its place at the start of the substep. `move` is the move of its target in
-// the substep. `block` is the depth of its contact with the tiles, the part of its move that they stop.
+// the substep. `block` is the depth of its contact with the tiles, the part of its move that they stop. `contact` is
+// its place after the contacts, which the last links move from against the tiles.
 //
 // `low_*` and `high_*` are the cosine and the sine of the limits of its joint in 16.16, as the mirror gives them.
 // `wide` is all ones where the limits span more than half a turn, and `limit` all ones where the joint has a limit.
@@ -55,6 +56,8 @@ typedef struct
     embed_i32 move_y[PHYSICS_POINTS];
     embed_i32 block_x[PHYSICS_POINTS];
     embed_i32 block_y[PHYSICS_POINTS];
+    embed_i32 contact_x[PHYSICS_POINTS];
+    embed_i32 contact_y[PHYSICS_POINTS];
     embed_i32 low_cosine[PHYSICS_POINTS];
     embed_i32 low_sine[PHYSICS_POINTS];
     embed_i32 high_cosine[PHYSICS_POINTS];

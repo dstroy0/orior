@@ -361,11 +361,13 @@ static unsigned int map_places(Reddo2dMap *map, unsigned int *line_out)
             map->solid_down[(column * map->height) + row] = held;
         }
     }
+    // a solid tile at the edge of the map goes on past it. Thus nothing goes over a wall or under a floor at the edge
     map->tiles = (PhysicsTiles){.solid = map->solid,
                                 .solid_down = map->solid_down,
                                 .columns = map->width,
                                 .rows = map->height,
-                                .size = REDDO2D_FIXED(map->tile_size)};
+                                .size = REDDO2D_FIXED(map->tile_size),
+                                .edges = PHYSICS_EDGES_CLAMPED};
     return REDDO2D_READ;
 }
 

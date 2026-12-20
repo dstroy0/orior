@@ -34,6 +34,12 @@ typedef struct PhysicsCfg PhysicsCfg;
 #define PHYSICS_HIT_TOP 4u
 #define PHYSICS_HIT_BOTTOM 8u
 
+// The tiles of a place outside a grid of tiles. With open edges, each place outside the grid is open. With clamped
+// edges, a line outside the grid takes the tiles of the nearest line at the edge. Thus a wall at the edge of the grid
+// goes on past it, and an open tile at the edge stays open past it
+#define PHYSICS_EDGES_OPEN 0u
+#define PHYSICS_EDGES_CLAMPED 1u
+
 // The bits of an inverse mass or an inverse inertia below the point, 8.24. Thus an inverse holds a mass from 1/128 up,
 // and the inverse of a mass of 70 keeps 18 bits
 #define PHYSICS_INVERSE_SHIFT 24
@@ -108,8 +114,10 @@ typedef struct
 
 // A grid of tiles, `columns` across and `rows` down. `solid` holds a byte for each tile row by row, and `solid_down`
 // holds the same bytes column by column. The reader of the map fills both as it reads each tile. A byte of 0 is open,
-// and any other byte is solid. `size` is the side of a tile in 16.16, above 0. The grid starts at the place 0, 0, and
-// a place outside it is open
+// and any other byte is solid. `size` is the side of a tile in 16.16, above 0.
+//
+// The grid starts at the place 0, 0. `edges` is PHYSICS_EDGES_OPEN or PHYSICS_EDGES_CLAMPED, and it tells the tiles
+// of a place outside the grid
 typedef struct
 {
     const unsigned char *solid;
@@ -117,6 +125,7 @@ typedef struct
     unsigned int columns;
     unsigned int rows;
     embed_i32 size;
+    unsigned int edges;
 } PhysicsTiles;
 
 // A clock of fixed steps: the time of one step in seconds, the time not yet stepped, and the most steps of one call. A
@@ -282,7 +291,12 @@ void physics_body_turned(const PhysicsCfg *args);
 void physics_body_boxed(const PhysicsCfg *args);
 
 // The box `box` moved by `dx` across, then by `dy` down, against `tiles`. Each move stops at the edge of the first
-// solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops
+// solid tile on its way. The answer holds a PHYSICS_HIT_* bit for each side that stops, and for the side of the solid
+// tiles that a box goes off.
+//
+// A box that lies on a solid tile first goes off it to open tiles inside the grid. That move goes down to the edge of
+// a row, or not down. It also goes across to the edge of a column, or not across. Of these, the move with the least
+// sum of its two sizes goes. Thus a box where a wall meets a floor goes up and across, and not through the wall
 unsigned int physics_tiles_moved(const PhysicsCfg *args);
 
 // One step of `ragdoll`, as an active ragdoll moves, in PHYSICS_SUBSTEPS substeps. The speed of a point is its move
@@ -321,10 +335,11 @@ unsigned int physics_tiles_moved(const PhysicsCfg *args);
 // place down, 0 for none. A stop is a contact, and its depth is the part of the move that the stop takes off. Static
 // friction cancels a move along the contact of at most `static_friction` times the depth.
 //
-// Last, each link goes back to its length again, after the contacts. Thus static friction on a foot does not stretch
-// its leg. The speed then comes from the move. Dynamic friction takes off at most `dynamic_friction` times the depth
-// from the speed along the contact. A speed into the contact above twice the gravity of a substep comes back as
-// `restitution` times that speed. The shares are in 16.16, from 0 to PHYSICS_ONE.
+// Last, each link goes back to its length again, after the contacts, and `tiles` stop each of those moves. Thus static
+// friction on a foot does not stretch its leg, and a link does not pull a point into a solid tile. The speed then comes
+// from the move. Dynamic friction takes off at most `dynamic_friction` times the depth from the speed along the
+// contact. A speed into the contact above twice the gravity of a substep comes back as `restitution` times that speed.
+// The shares are in 16.16, from 0 to PHYSICS_ONE.
 //
 // A point must stay inside 16384 pixels of its parent, or the square of a link wraps. A bone of a pose must stay
 // inside 512 pixels. The turn of a joint holds its reference bone inside 512 pixels.

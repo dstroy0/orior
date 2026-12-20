@@ -337,12 +337,21 @@ int world_ragdoll_end(const Reddo2dWorld *world, unsigned int row, const char *b
 }
 
 // The row `row` of a limp ragdoll moved across under the root of `ragdoll`, with the speed of the root across. The
-// row keeps its place down, and its own motion and the solid tiles move it down
+// row keeps its place down, and its own motion and the solid tiles move it down. The solid tiles stop the mask of a
+// solid row on that move across. Thus the mask of a limp row does not go into a wall, and the row rises outside it
 static void ragdoll_followed(Reddo2dWorld *world, unsigned int row, const PhysicsRagdoll *ragdoll)
 {
     const embed_i32 offset = ragdoll->target_x[0] - world->x[row];
     world->hspeed[row] = ragdoll->x[0] - ragdoll->x_previous[0];
-    world->x[row] = ragdoll->x[0] - offset;
+    const embed_i32 move = (ragdoll->x[0] - offset) - world->x[row];
+    PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
+    const embed_i32 left = box.left;
+    const int solid = (world->tiles != NULL) && ((world->flags[row] & REDDO2D_SOLID) != 0u);
+    if (solid)
+    {
+        (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box, .dx = move);
+    }
+    world->x[row] += solid ? (box.left - left) : move;
 }
 
 // `place` mirrored about `axis`
@@ -468,7 +477,34 @@ static PhysicsMass ragdoll_mass(Reddo2dWorld *world, unsigned int row)
     return mass;
 }
 
-void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x)
+embed_i32 world_ragdoll_room(const Reddo2dWorld *world, unsigned int row, embed_i32 x)
+{
+    const unsigned int at = world->ragdoll[row];
+    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL) || (world->strength[row] != 0) ||
+        (world->tiles == NULL))
+    {
+        return x;
+    }
+    const PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
+    embed_i32 room = x;
+    for (unsigned int point = 0u; (room != 0) && (point < ragdoll->count); point += 1u)
+    {
+        PhysicsBox box = {.left = ragdoll->x[point],
+                          .top = ragdoll->y[point],
+                          .right = ragdoll->x[point] + 1,
+                          .bottom = ragdoll->y[point] + 1,
+                          .body = point};
+        (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box, .dx = room);
+        const embed_i32 went = box.left - ragdoll->x[point];
+        // a point that goes the other way, or no way, leaves no room. A shorter move is the new room
+        const int along = (room < 0) ? (went < 0) : (went > 0);
+        const int shorter = (room < 0) ? (went > room) : (went < room);
+        room = !along ? 0 : (shorter ? went : room);
+    }
+    return room;
+}
+
+void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x, embed_i32 asked)
 {
     const unsigned int at = world->ragdoll[row];
     if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL) || (world->strength[row] != 0))
@@ -478,8 +514,11 @@ void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x)
     PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
     for (unsigned int point = 0u; point < ragdoll->count; point += 1u)
     {
+        const embed_i32 speed_x = ragdoll->x[point] - ragdoll->x_previous[point];
+        // the push is a contact, and it stops the speed against it
+        const int against = (asked > 0) ? (speed_x < 0) : ((asked < 0) && (speed_x > 0));
         ragdoll->x[point] += x;
-        ragdoll->x_previous[point] += x;
+        ragdoll->x_previous[point] = ragdoll->x[point] - (against ? 0 : speed_x);
     }
 }
 

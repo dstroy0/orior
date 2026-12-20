@@ -20,6 +20,9 @@
 // the steps one after another at most that two pushboxes may stay over each other by more than DEMO_OVER_ALLOWED
 #define DEMO_OVER_STEPS 4u
 
+// the width in 16.16 of the wall of solid tiles at each side of the stage of the demo, stage.tmx
+#define DEMO_WALL REDDO2D_FIXED(16)
+
 // A key of a round: the step of the round that it goes down or up at, its name, and 1 where it goes down
 typedef struct
 {
@@ -30,6 +33,8 @@ typedef struct
 
 static Reddo2dPlay s_play;
 static Reddo2dWorld s_world;
+// the steps of the last round where a fighter, or a point of its ragdoll, was past a wall of the stage
+static unsigned int s_past_walls;
 
 // The keys of the replay of the demo window, the round that the harness plays (harness_reddo2d.py)
 static const DemoKey s_replay[] = {
@@ -63,6 +68,24 @@ static const DemoKey s_exchanges[] = {
     {340u, "T", 1u}, {341u, "T", 0u},    {390u, "O", 1u},  {391u, "O", 0u},  {440u, "W", 1u}, {441u, "W", 0u},
     {450u, "H", 1u}, {451u, "H", 0u},    {500u, "Up", 1u}, {501u, "Up", 0u}, {510u, "L", 1u}, {511u, "L", 0u},
     {600u, "D", 0u}, {600u, "Left", 0u},
+};
+
+// Player 1 walks player 2 back to the right wall and hits it there with each attack, again and again
+static const DemoKey s_corner_right[] = {
+    {10u, "D", 1u},  {40u, "F", 1u},  {41u, "F", 0u},  {80u, "G", 1u},  {81u, "G", 0u},  {130u, "H", 1u},
+    {131u, "H", 0u}, {180u, "R", 1u}, {181u, "R", 0u}, {240u, "T", 1u}, {241u, "T", 0u}, {300u, "G", 1u},
+    {301u, "G", 0u}, {350u, "R", 1u}, {351u, "R", 0u}, {410u, "T", 1u}, {411u, "T", 0u}, {470u, "H", 1u},
+    {471u, "H", 0u}, {520u, "R", 1u}, {521u, "R", 0u}, {580u, "T", 1u}, {581u, "T", 0u}, {640u, "G", 1u},
+    {641u, "G", 0u}, {700u, "R", 1u}, {701u, "R", 0u}, {760u, "T", 1u}, {761u, "T", 0u}, {900u, "D", 0u},
+};
+
+// Player 2 walks player 1 back to the left wall and hits it there with each attack, again and again
+static const DemoKey s_corner_left[] = {
+    {10u, "Left", 1u}, {40u, "J", 1u},  {41u, "J", 0u},  {80u, "K", 1u},  {81u, "K", 0u},  {130u, "L", 1u},
+    {131u, "L", 0u},   {180u, "I", 1u}, {181u, "I", 0u}, {240u, "O", 1u}, {241u, "O", 0u}, {300u, "K", 1u},
+    {301u, "K", 0u},   {350u, "I", 1u}, {351u, "I", 0u}, {410u, "O", 1u}, {411u, "O", 0u}, {470u, "L", 1u},
+    {471u, "L", 0u},   {520u, "I", 1u}, {521u, "I", 0u}, {580u, "O", 1u}, {581u, "O", 0u}, {640u, "K", 1u},
+    {641u, "K", 0u},   {700u, "I", 1u}, {701u, "I", 0u}, {760u, "O", 1u}, {761u, "O", 0u}, {900u, "Left", 0u},
 };
 
 // the first row of the world whose object is `object`, REDDO2D_NONE where none
@@ -134,8 +157,45 @@ static void step_said(unsigned int step, unsigned int one, unsigned int other, e
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
+// The place in 16.16 across of the row `row` or of a point of its ragdoll that is past a wall of the stage, else 0
+static embed_i32 past_wall_of(unsigned int row)
+{
+    const embed_i32 high = s_world.room_width - DEMO_WALL;
+    embed_i32 past = ((s_world.x[row] < DEMO_WALL) || (s_world.x[row] > high)) ? s_world.x[row] : 0;
+    const unsigned int at = s_world.ragdoll[row];
+    const unsigned int points =
+        ((at != REDDO2D_NONE) && (s_world.ragdoll_live[at] != NULL)) ? s_world.ragdolls[at].count : 0u;
+    for (unsigned int point = 0u; (past == 0) && (point < points); point += 1u)
+    {
+        const embed_i32 x = s_world.ragdolls[at].x[point];
+        past = ((x < DEMO_WALL) || (x > high)) ? x : 0;
+    }
+    return past;
+}
+
+// The line of the step `step` where the place `x` in 16.16 of the row `row` or of its ragdoll is past a wall
+static void past_said(unsigned int step, unsigned int row, embed_i32 x)
+{
+    char text[256];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "    step ");
+    mmgr_line_decimal(&line, step, 1u);
+    mmgr_line_put(&line, " row ");
+    mmgr_line_decimal(&line, row, 1u);
+    mmgr_line_put(&line, " x ");
+    mmgr_line_decimal_signed(&line, s_world.x[row] / 256);
+    mmgr_line_put(&line, " past the wall at ");
+    mmgr_line_decimal_signed(&line, x / 256);
+    mmgr_line_put(&line, " strength ");
+    mmgr_line_decimal_signed(&line, s_world.strength[row]);
+    mmgr_line_ch(&line, '\n');
+    EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = line.out,
+               .length = mmgr_line_ok(&line) ? line.at : 0ULL);
+}
+
 // The round of `keys`, `count` of them, played for `steps` steps from the start of the demo. The answer is the most
-// steps one after another that the two pushboxes stayed over each other by more than DEMO_OVER_ALLOWED
+// steps one after another that the two pushboxes stayed over each other by more than DEMO_OVER_ALLOWED. The steps
+// where a fighter goes past a wall go into s_past_walls
 static unsigned int round_played(const DemoKey *keys, unsigned int count, unsigned int steps)
 {
     if (world_begun() != REDDO2D_READ)
@@ -162,6 +222,16 @@ static unsigned int round_played(const DemoKey *keys, unsigned int count, unsign
         if (over > DEMO_OVER_ALLOWED)
         {
             step_said(step, one, other, over);
+        }
+        const unsigned int rows[2] = {one, other};
+        for (unsigned int at = 0u; at < 2u; at += 1u)
+        {
+            const embed_i32 past = past_wall_of(rows[at]);
+            s_past_walls += (past != 0) ? 1u : 0u;
+            if ((past != 0) && (s_past_walls <= 8u))
+            {
+                past_said(step, rows[at], past);
+            }
         }
     }
     return most;
@@ -206,6 +276,12 @@ static void rounds_checked(void)
               "a fighter that dashes or dodges into the other does not stay over it");
     cli_check(round_played(s_exchanges, sizeof(s_exchanges) / sizeof(s_exchanges[0]), 700u) <= DEMO_OVER_STEPS,
               "two fighters that trade each attack at close range do not stay over each other");
+    s_past_walls = 0u;
+    (void)round_played(s_corner_right, sizeof(s_corner_right) / sizeof(s_corner_right[0]), 1000u);
+    cli_check(s_past_walls == 0u, "a fighter hit again and again at the right wall stays inside the walls");
+    s_past_walls = 0u;
+    (void)round_played(s_corner_left, sizeof(s_corner_left) / sizeof(s_corner_left[0]), 1000u);
+    cli_check(s_past_walls == 0u, "a fighter hit again and again at the left wall stays inside the walls");
 }
 
 int program_main(int word_count, char **words)

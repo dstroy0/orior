@@ -68,10 +68,27 @@ static PhysicsBox step_pushbox(const Reddo2dWorld *world, unsigned int row)
     return (PhysicsBox){.left = left, .top = mask.top, .right = left + width, .bottom = mask.bottom, .body = row};
 }
 
-// Each two rows whose pushboxes overlap move apart across, each by half of the overlap past STEP_PUSH_REST. The row at
-// the left goes left, and of two at one place the first row goes left. Thus a row that walks into another pushes it
-// at half its speed. A push also moves the points of a limp ragdoll, which its row follows. The walls come after, and
-// they stop a row that a push moves into a wall
+// The move across of the row `row` by `move` in 16.16. The solid tiles of the room stop its mask and the points of its
+// limp ragdoll. A row that is not solid takes the move that its ragdoll can make
+static embed_i32 step_push_room(const Reddo2dWorld *world, unsigned int row, embed_i32 move)
+{
+    if ((world->tiles == NULL) || ((world->flags[row] & REDDO2D_SOLID) == 0u) || (move == 0))
+    {
+        return world_ragdoll_room(world, row, move);
+    }
+    PhysicsBox box = world_box(world, row, world->x[row], world->y[row]);
+    const embed_i32 left = box.left;
+    (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = world->tiles, .box = &box, .dx = move);
+    return world_ragdoll_room(world, row, box.left - left);
+}
+
+// Each two rows whose pushboxes overlap move apart across, each by half of the overlap past STEP_PUSH_REST. Where the
+// solid tiles stop the half of one row, the other row takes that part too. Thus a row at a wall does not hold another
+// row over it. The row at the left goes left, and of two at one place the first row goes left. Thus a row that walks
+// into another pushes it at half its speed.
+//
+// A push also moves the points of a limp ragdoll, which its row follows. The pushes come last in the step, after the
+// ragdolls move their limp rows. Thus no two rows stay over each other at the end of a step
 static void step_pushes(Reddo2dWorld *world, unsigned int count)
 {
     unsigned int boxes = 0u;
@@ -96,10 +113,15 @@ static void step_pushes(Reddo2dWorld *world, unsigned int count)
         const PhysicsBox right_box = step_pushbox(world, right);
         const embed_i32 overlap = left_box.right - right_box.left;
         const embed_i32 push = (overlap > STEP_PUSH_REST) ? ((overlap - STEP_PUSH_REST) / 2) : 0;
-        world->x[left] -= push;
-        world->x[right] += push;
-        world_ragdoll_moved(world, left, -push);
-        world_ragdoll_moved(world, right, push);
+        // the part of the push of each row that the tiles stop goes to the other row
+        const embed_i32 left_short = push + step_push_room(world, left, -push);
+        const embed_i32 right_short = push - step_push_room(world, right, push);
+        const embed_i32 left_went = step_push_room(world, left, -(push + right_short));
+        const embed_i32 right_went = step_push_room(world, right, push + left_short);
+        world->x[left] += left_went;
+        world->x[right] += right_went;
+        world_ragdoll_moved(world, left, left_went, -push);
+        world_ragdoll_moved(world, right, right_went, push);
     }
 }
 
@@ -363,13 +385,13 @@ unsigned int reddo2d_world_stepped(const Reddo2dWorldCfg *args)
     EMBED_CALL(physics_motion.moved, PhysicsCfg, .bodies = &bodies);
     step_layers(world);
     step_frames(world, count);
-    step_pushes(world, count);
     step_walls(world, count);
     step_collisions(world, world->count);
     step_tiles(world, world->count);
     step_bounds(world, world->count);
     step_blends(world, world->count);
     world_ragdolls_stepped(world, world->count);
+    step_pushes(world, count);
     world_compacted(world);
     const unsigned int room = world->room_next;
     if (room != REDDO2D_NONE)

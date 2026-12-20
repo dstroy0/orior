@@ -19,11 +19,12 @@
 //
 // A limit turns a bone back inside the angles of its joint. Each link then goes back to its length. Then the tiles
 // and the floor stop each point, and static friction holds a point in a contact. A stop is a contact with friction and
-// restitution. Last, the links go back to their lengths again. Thus a foot that friction holds does not pull its leg
-// apart.
+// restitution. Last, the links go back to their lengths again, and the tiles stop each of those moves. Thus a foot
+// that friction holds does not pull its leg apart, and a link does not pull a point into a wall.
 //
 // The joints, the limits and the links go in the order of their batches. The vector form solves a batch in
 // lanes, and the scalar form solves it one joint at a time, with the same places
+#include "memoria_operor/memoria_operor.h"
 #include "physics_ragdoll_internal.h"
 
 _Static_assert((PHYSICS_SUBSTEPS & (PHYSICS_SUBSTEPS - 1u)) == 0u, "a drive takes the root of a step for each half");
@@ -248,6 +249,22 @@ static void ragdoll_tiled(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned i
     ragdoll->y[at] = box.top;
 }
 
+// The point `at` moved by the last links from its place after the contacts, against the tiles. Thus a link does not
+// pull a point into a solid tile
+static void ragdoll_relinked(PhysicsRagdoll *ragdoll, const RagdollStep *step, unsigned int at,
+                             const PhysicsTiles *tiles)
+{
+    PhysicsBox box = {.left = step->contact_x[at],
+                      .top = step->contact_y[at],
+                      .right = step->contact_x[at] + 1,
+                      .bottom = step->contact_y[at] + 1,
+                      .body = at};
+    (void)EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = tiles, .box = &box,
+                     .dx = ragdoll->x[at] - step->contact_x[at], .dy = ragdoll->y[at] - step->contact_y[at]);
+    ragdoll->x[at] = box.left;
+    ragdoll->y[at] = box.top;
+}
+
 // The point `at` kept above the floor `floor`, 0 for none, and its contacts. The depth below the floor goes into
 // `block`. Static friction cancels a move along a contact up to its share of the depth
 static void ragdoll_floored(PhysicsRagdoll *ragdoll, RagdollStep *step, unsigned int at, embed_i32 floor)
@@ -370,7 +387,14 @@ static void ragdoll_substep(const PhysicsCfg *args, RagdollStep *step, unsigned 
     {
         ragdoll_floored(ragdoll, step, at, args->floor);
     }
+    const size_t bytes = (size_t)count * sizeof(embed_i32);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = step->contact_x, .src = ragdoll->x, .bytes = bytes);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = step->contact_y, .src = ragdoll->y, .bytes = bytes);
     ragdoll_pass(ragdoll, step, batches, vector, RAGDOLL_LINKED);
+    for (unsigned int point = 0u; (args->tiles != NULL) && (point < count); point += 1u)
+    {
+        ragdoll_relinked(ragdoll, step, point, args->tiles);
+    }
     at = 0u;
 #if RAGDOLL_VECTOR
     for (; vector && ((at + PHYSICS_LANES) <= count); at += PHYSICS_LANES)

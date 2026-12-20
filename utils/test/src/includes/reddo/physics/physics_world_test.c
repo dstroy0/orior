@@ -201,6 +201,57 @@ static void tiles_checked(void)
     box = box_of(16, 16, 32, 32);
     hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dy = -CHECK_PIXELS(100));
     cli_check((hit == 0u) && (box.top == -CHECK_PIXELS(84)), "a move with no solid tile on its way goes whole");
+    box = (PhysicsBox){.left = CHECK_PIXELS(66),
+                       .top = CHECK_PIXELS(20),
+                       .right = CHECK_PIXELS(66) + 1,
+                       .bottom = CHECK_PIXELS(20) + 1};
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dx = CHECK_PIXELS(100));
+    cli_check(((hit & PHYSICS_HIT_RIGHT) != 0u) && (box.right == CHECK_PIXELS(64)),
+              "a point inside a wall leaves it by its nearer side, and a move into the wall stops there");
+    box = (PhysicsBox){.left = CHECK_PIXELS(78),
+                       .top = CHECK_PIXELS(20),
+                       .right = CHECK_PIXELS(78) + 1,
+                       .bottom = CHECK_PIXELS(20) + 1};
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dx = CHECK_PIXELS(10));
+    cli_check(((hit & PHYSICS_HIT_LEFT) != 0u) && (box.left == CHECK_PIXELS(90)),
+              "a point inside a wall near its far side leaves by that side and moves on");
+    box = (PhysicsBox){.left = CHECK_PIXELS(20),
+                       .top = CHECK_PIXELS(126),
+                       .right = CHECK_PIXELS(20) + 1,
+                       .bottom = CHECK_PIXELS(126) + 1};
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dy = CHECK_PIXELS(50));
+    cli_check(((hit & PHYSICS_HIT_BOTTOM) != 0u) && (box.bottom == CHECK_PIXELS(112)),
+              "a point inside the floor at the edge of the grid leaves it into the grid, not past its edge");
+    box = box_of(66, 40, 82, 56);
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box);
+    cli_check(((hit & PHYSICS_HIT_LEFT) != 0u) && (box.left == CHECK_PIXELS(80)),
+              "a box over a wall with no move leaves it by the nearer side");
+    box = (PhysicsBox){.left = CHECK_PIXELS(66),
+                       .top = CHECK_PIXELS(114),
+                       .right = CHECK_PIXELS(66) + 1,
+                       .bottom = CHECK_PIXELS(114) + 1};
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dx = CHECK_PIXELS(100));
+    cli_check((hit == (PHYSICS_HIT_RIGHT | PHYSICS_HIT_BOTTOM)) && (box.right == CHECK_PIXELS(64)) &&
+                  (box.bottom == CHECK_PIXELS(112)),
+              "a point where a wall meets the floor leaves it up and across, and does not go through the wall");
+    const PhysicsTiles clamped = {.solid = s_grid,
+                                  .solid_down = s_grid_down,
+                                  .columns = 8u,
+                                  .rows = 8u,
+                                  .size = CHECK_PIXELS(16),
+                                  .edges = PHYSICS_EDGES_CLAMPED};
+    box = box_of(16, -40, 32, -24);
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &clamped, .box = &box, .dx = CHECK_PIXELS(100));
+    cli_check((hit == PHYSICS_HIT_RIGHT) && (box.right == CHECK_PIXELS(64)),
+              "with clamped edges, a wall at the top of the grid goes on above it");
+    box = box_of(96, 140, 112, 156);
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &clamped, .box = &box, .dx = CHECK_PIXELS(10));
+    cli_check(((hit & PHYSICS_HIT_BOTTOM) != 0u) && (box.bottom == CHECK_PIXELS(112)),
+              "with clamped edges, a box under the floor at the edge of the grid goes back up into the grid");
+    box = box_of(16, -40, 32, -24);
+    hit = EMBED_CALL(physics_tiles.moved, PhysicsCfg, .tiles = &tiles, .box = &box, .dx = CHECK_PIXELS(100));
+    cli_check((hit == 0u) && (box.left == CHECK_PIXELS(116)),
+              "with open edges, a box above the grid passes over a wall");
 }
 
 int program_main(int word_count, char **words)
