@@ -3,7 +3,7 @@
 // physics_ragdoll_limit.c: the limits of the joints of a ragdoll from a set of its poses. The angle of a joint in a
 // pose is the angle of its bone less the angle of its reference bone. The first pose that counts is the center, and
 // each angle goes inside half a turn of it. The least and the most of them, with the margin on each side, are the
-// limits.
+// limits. Then the ends of each bone at its limits give the range of each joint to an editor.
 //
 // The angle of a vector comes from CORDIC in 2.30, in whole numbers alone. Thus each target gives the same limits
 #include "physics_ragdoll_internal.h"
@@ -95,4 +95,37 @@ void physics_ragdoll_limited(const PhysicsCfg *args)
         limited |= limits ? (1u << at) : 0u;
     }
     ragdoll->limited = limited;
+}
+
+void physics_ragdoll_spanned(const PhysicsCfg *args)
+{
+    const PhysicsRagdoll *const ragdoll = args->ragdoll;
+    const unsigned int count = (ragdoll->count < PHYSICS_POINTS) ? ragdoll->count : PHYSICS_POINTS;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int parent = ragdoll->parent[at];
+        const unsigned int base = ragdoll->base[at];
+        const int limits = (parent < at) && (base < PHYSICS_POINTS) && (((ragdoll->limited >> at) & 1u) != 0u);
+        embed_i32 *const span = &args->spans_out[4u * at];
+        span[0] = ragdoll->x[at];
+        span[1] = ragdoll->y[at];
+        span[2] = ragdoll->x[at];
+        span[3] = ragdoll->y[at];
+        if (!limits)
+        {
+            continue;
+        }
+        // a mirror turns each angle of a joint the other way, and the low limit comes from the high
+        const embed_i64 low = args->mirrored ? -(embed_i64)ragdoll->high[at] : (embed_i64)ragdoll->low[at];
+        const embed_i64 high = args->mirrored ? -(embed_i64)ragdoll->low[at] : (embed_i64)ragdoll->high[at];
+        const embed_i64 reference = limit_angle((embed_i64)ragdoll->x[parent] - (embed_i64)ragdoll->x[base],
+                                                (embed_i64)ragdoll->y[parent] - (embed_i64)ragdoll->y[base]);
+        const embed_i64 length = ragdoll->rest[at];
+        // A length inside 2 to the power 31 times a sine inside 2 to the power 30 fits 61 bits. The end lies
+        // inside the length of the bone from its parent, which 32 bits hold
+        span[0] = (embed_i32)(ragdoll->x[parent] + ((length * physics_cosine(reference + low)) >> PHYSICS_FINE_SHIFT));
+        span[1] = (embed_i32)(ragdoll->y[parent] + ((length * physics_sine(reference + low)) >> PHYSICS_FINE_SHIFT));
+        span[2] = (embed_i32)(ragdoll->x[parent] + ((length * physics_cosine(reference + high)) >> PHYSICS_FINE_SHIFT));
+        span[3] = (embed_i32)(ragdoll->y[parent] + ((length * physics_sine(reference + high)) >> PHYSICS_FINE_SHIFT));
+    }
 }

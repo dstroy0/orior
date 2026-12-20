@@ -239,6 +239,9 @@ unsigned int reddo2d_world_sourced(const Reddo2dWorldCfg *args);
 // The box of the mask of the row `row` of `world_read` at the place `x`, `y` in 16.16, into `box_out`. A negative image
 // scale turns the box over on its way, as the collisions take it
 void reddo2d_world_boxed(const Reddo2dWorldCfg *args);
+// Each ragdoll of `world` at the pose of its instance, at rest, with the limits of its joints. The call steps nothing.
+// Thus the editor of a game draws the bodies of a world that does not step
+void reddo2d_world_posed(const Reddo2dWorldCfg *args);
 
 struct Reddo2dWorldCfg
 {
@@ -277,8 +280,9 @@ typedef struct
     embed_i32 (*value)(const Reddo2dWorldCfg *args);
     unsigned int (*sourced)(const Reddo2dWorldCfg *args);
     void (*boxed)(const Reddo2dWorldCfg *args);
+    void (*posed)(const Reddo2dWorldCfg *args);
 } Reddo2dWorldNs;
-EMBED_TABLE_LAYOUT(Reddo2dWorldNs, begun, keyed, stepped, created, digest, held, value, sourced, boxed);
+EMBED_TABLE_LAYOUT(Reddo2dWorldNs, begun, keyed, stepped, created, digest, held, value, sourced, boxed, posed);
 EMBED_TABLE_STORAGE Reddo2dWorldNs reddo2d_world EMBED_UNUSED = {
     .begun = reddo2d_world_begun,
     .keyed = reddo2d_world_keyed,
@@ -289,6 +293,7 @@ EMBED_TABLE_STORAGE Reddo2dWorldNs reddo2d_world EMBED_UNUSED = {
     .value = reddo2d_world_value,
     .sourced = reddo2d_world_sourced,
     .boxed = reddo2d_world_boxed,
+    .posed = reddo2d_world_posed,
 };
 
 #endif

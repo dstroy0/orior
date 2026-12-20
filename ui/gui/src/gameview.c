@@ -108,6 +108,44 @@ static void gameview_square_draw(const WorkCfg *args, int x, int y, int side, Co
     }
 }
 
+// The bodies of the physics of the room over the frame at `place`. A box is an outline in the note color. A bone is a
+// line in the link color, with a small square at its joint. A limit is a line in the warning color
+static void gameview_bodies_draw(const WorkCfg *args, Rect place, const CliGameEditorShown *shown)
+{
+    const Palette *const palette = args->palette;
+    const int side = gameview_scaled(args, CLI_GAME_EDITOR_GRIP) / 4;
+    for (unsigned int index = 0u; index < shown->bodies; index += 1u)
+    {
+        CliGameEditorBody body;
+        if (EMBED_CALL(cli_game_editor.body, CliGameEditorCfg, .index = index, .body_out = &body) == 0)
+        {
+            continue;
+        }
+        const int x0 = place.x + body.x0;
+        const int y0 = place.y + body.y0;
+        const int x1 = place.x + body.x1;
+        const int y1 = place.y + body.y1;
+        if (body.kind == CLI_GAME_EDITOR_BOX)
+        {
+            const int edges[4][4] = {{x0, y0, x1, y0}, {x1, y0, x1, y1}, {x1, y1, x0, y1}, {x0, y1, x0, y0}};
+            for (unsigned int edge = 0u; edge < 4u; edge += 1u)
+            {
+                EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->raster, .color = palette->note,
+                           .x0 = edges[edge][0], .y0 = edges[edge][1], .x1 = edges[edge][2], .y1 = edges[edge][3],
+                           .clip = args->rect);
+            }
+            continue;
+        }
+        const Color color = (body.kind == CLI_GAME_EDITOR_BONE) ? palette->link : palette->warning;
+        EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->raster, .color = color, .x0 = x0, .y0 = y0,
+                   .x1 = x1, .y1 = y1, .clip = args->rect);
+        if (body.kind == CLI_GAME_EDITOR_BONE)
+        {
+            gameview_square_draw(args, x0, y0, side, color);
+        }
+    }
+}
+
 // The handles over the frame at `place`. Each instance has a square at its place. The square of the selection takes
 // the signal color, and each other square takes the link color. A light has a smaller square at its place
 static void gameview_handles_draw(const WorkCfg *args, Rect place, const CliGameEditorShown *shown)
@@ -239,6 +277,7 @@ static void gameview_drawn(const WorkCfg *args)
     }
     EMBED_CALL(gui_preview_image.draw, GuiPreviewImageCfg, .raster = args->raster, .place = place, .clip = args->rect,
                .source = (CliPreviewImage){0u, 0u, 0u, shown.width, shown.height}, .row = cli_game_editor_row);
+    gameview_bodies_draw(args, place, &shown);
     gameview_handles_draw(args, place, &shown);
     gameview_points_draw(args, place, &shown);
 }

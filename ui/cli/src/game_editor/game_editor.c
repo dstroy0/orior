@@ -6,6 +6,7 @@
 // The shape copies the game of the preview (ui/cli/src/preview/preview_game.c): the refusal, the scale and the draw.
 // The read of the text copies the bake of r2d (ui/r2d/r2d_frame.c): the serial of the text tells a change
 #include "game_editor.h"
+#include "game_body.h"
 #include "game_inspector.h"
 #include "game_shape.h"
 
@@ -113,6 +114,7 @@ static void editor_ended(void)
     }
     s_editor.running = 0u;
     s_editor.refusal_length = 0u;
+    game_body_cleared(&(GameBodyCfg){.world = NULL});
 }
 
 // The whole text of the view made into the game, inside the call that reads the text. The game that ran before ends
@@ -136,6 +138,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
         s_editor.running = 1u;
         s_editor.whole = 1u;
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
+        game_body_read(&(GameBodyCfg){.world = &s_editor.runner.world});
         // an edit that takes the selected statement out takes the selection with it
         if ((s_editor.selected != CLI_GAME_EDITOR_NONE) &&
             (s_editor.selected >= s_editor.runner.play.game.count.placements))
@@ -220,6 +223,7 @@ static void editor_rescaled(void)
     {
         // the refused runner gave back its cells, and its play keeps the path and the line of the refusal
         s_editor.running = 0u;
+        game_body_cleared(&(GameBodyCfg){.world = NULL});
         game_shape_cleared(&(GameShapeCfg){.game = NULL});
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_refused(s_editor.runner.play.game_path, s_editor.runner.play.line, answer);
@@ -267,6 +271,7 @@ void cli_game_editor_view(const CliGameEditorCfg *args)
     GameShapeCfg shape = editor_shape(s_editor.key);
     shape.shown_out = shown;
     game_shape_shown(&shape);
+    game_body_shown(&(GameBodyCfg){.shown_out = shown});
 }
 
 // The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of
@@ -310,6 +315,14 @@ int cli_game_editor_point(const CliGameEditorCfg *args)
     shape.index = args->index;
     shape.point_out = args->point_out;
     return game_shape_point(&shape);
+}
+
+int cli_game_editor_body(const CliGameEditorCfg *args)
+{
+    return game_body_body(&(GameBodyCfg){.world = &s_editor.runner.world,
+                                         .scale = s_editor.runner.scale,
+                                         .index = args->index,
+                                         .body_out = args->body_out});
 }
 
 int cli_game_editor_pressed(const CliGameEditorCfg *args)

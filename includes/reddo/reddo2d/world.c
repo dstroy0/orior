@@ -399,6 +399,11 @@ unsigned int reddo2d_world_created(const Reddo2dWorldCfg *args)
     return row;
 }
 
+void reddo2d_world_posed(const Reddo2dWorldCfg *args)
+{
+    world_ragdolls_posed(args->world);
+}
+
 void reddo2d_world_digest(const Reddo2dWorldCfg *args)
 {
     // the digest reads the tables and writes none of them

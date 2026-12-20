@@ -58,7 +58,8 @@ typedef struct
 // Then come the rows of the inspector and the row of the edit, CLI_GAME_EDITOR_NONE for none. Then the text of the
 // field of the edit and its bytes, and the reason that the field refused its last text, NULL for none.
 //
-// Last come the points of the shapes of the selection and the selected point, CLI_GAME_EDITOR_NONE for none
+// Then come the points of the shapes of the selection and the selected point, CLI_GAME_EDITOR_NONE for none. Last
+// comes the count of the bodies of the physics of the room
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -77,6 +78,7 @@ typedef struct
     const char *field_refusal;
     unsigned int points;
     unsigned int point;
+    unsigned int bodies;
 } CliGameEditorShown;
 
 // A point of a shape of the selection: a point of its freeform or mesh light, then a point of its shape caster. It
@@ -91,6 +93,24 @@ typedef struct
     unsigned int next;
     unsigned int mesh;
 } CliGameEditorPoint;
+
+// The kinds of a body of the physics of the room. A box is the mask of an instance, which its collisions take. A bone
+// is the link of a point of a ragdoll to its parent, and its joint is at the parent. A limit is the bone of a joint
+// turned to one end of the range of its angle
+#define CLI_GAME_EDITOR_BOX 0u
+#define CLI_GAME_EDITOR_BONE 1u
+#define CLI_GAME_EDITOR_LIMIT 2u
+
+// A body of the physics of the room, on the frame in the pixels of the window. A box goes from `x0`, `y0` at its top
+// left up to `x1`, `y1`, which it does not hold. A bone or a limit goes from `x0`, `y0` at its joint to `x1`, `y1`
+typedef struct
+{
+    int x0;
+    int y0;
+    int x1;
+    int y1;
+    unsigned int kind;
+} CliGameEditorBody;
 
 // A handle: an instance at the start of the game. It holds its place on the frame in the pixels of the window, and
 // the line of its statement, from 1. Last, the place of its light on the frame, and whether its object has a light
@@ -122,6 +142,8 @@ int cli_game_editor_row(const CliPreviewImageCfg *args);
 int cli_game_editor_handle(const CliGameEditorCfg *args);
 // the point `index` of the shapes of the selection into `point_out`. 1, or 0 where the selection has no such point
 int cli_game_editor_point(const CliGameEditorCfg *args);
+// the body `index` of the physics of the room into `body_out`. 1, or 0 where the room has no such body
+int cli_game_editor_body(const CliGameEditorCfg *args);
 // A press at `x`, `y` on the frame, in the pixels of the window. 1 where the selection or the text changed. The press
 // goes to the first of these that it finds:
 // - a point of the shapes of the selection inside CLI_GAME_EDITOR_GRIP, which it selects and holds until the release.
@@ -167,6 +189,7 @@ struct CliGameEditorCfg
     unsigned long long length;
     const char *name;
     CliGameEditorPoint *point_out;
+    CliGameEditorBody *body_out;
 };
 
 typedef struct
@@ -185,9 +208,10 @@ typedef struct
     int (*typed)(const CliGameEditorCfg *args);
     int (*keyed)(const CliGameEditorCfg *args);
     int (*point)(const CliGameEditorCfg *args);
+    int (*body)(const CliGameEditorCfg *args);
 } CliGameEditorNs;
 EMBED_TABLE_LAYOUT(CliGameEditorNs, opened, closed, step, view, row, handle, pressed, moved, released, inspected,
-                   row_pressed, typed, keyed, point);
+                   row_pressed, typed, keyed, point, body);
 EMBED_TABLE_STORAGE CliGameEditorNs cli_game_editor EMBED_UNUSED = {
     .opened = cli_game_editor_opened,
     .closed = cli_game_editor_closed,
@@ -203,6 +227,7 @@ EMBED_TABLE_STORAGE CliGameEditorNs cli_game_editor EMBED_UNUSED = {
     .typed = cli_game_editor_typed,
     .keyed = cli_game_editor_keyed,
     .point = cli_game_editor_point,
+    .body = cli_game_editor_body,
 };
 
 #endif

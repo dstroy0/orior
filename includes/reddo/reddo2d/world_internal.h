@@ -65,6 +65,12 @@ void world_room_left(Reddo2dWorld *world);
 unsigned int world_ragdoll_taken(Reddo2dWorld *world, unsigned int object);
 void world_ragdolls_given(Reddo2dWorld *world);
 void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count);
+// Each ragdoll starts at the pose of its row, at rest, with the limits of its joints. Nothing steps (world_ragdoll.c)
+void world_ragdolls_posed(Reddo2dWorld *world);
+// The reaches of the rig of `live` on the targets of `ragdoll`, the ragdoll `at` of the row `row`, for one step. A
+// limp row plants no foot (world_reach.c)
+void world_ragdoll_reached(Reddo2dWorld *world, unsigned int row, unsigned int at, const Reddo2dLive *live,
+                           PhysicsRagdoll *ragdoll, int limp);
 // The impulse `x`, `y` in 16.16 on the row `row`, at the place of the row `other`, REDDO2D_NONE for the center of its
 // mass. The speed takes the impulse over the mass, and the spin takes its turn about the center over the inertia. The
 // points of a ragdoll near the place take the speed once more (world_ragdoll.c)
@@ -78,10 +84,10 @@ void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x, emb
 // tile stops a point. A row with no limp ragdoll, or a room with no tiles, takes the whole move (world_ragdoll.c)
 embed_i32 world_ragdoll_room(const Reddo2dWorld *world, unsigned int row, embed_i32 x);
 // The place `x`, `y` of the room in 16.16 for one step of the target bone `bone` of an ik of the ragdoll of the row
-// `row`. A row with no ragdoll, or a bone that is the target of no reach of its rig, takes nothing (world_ragdoll.c)
+// `row`. A row with no ragdoll, or a bone that is the target of no reach of its rig, takes nothing (world_reach.c)
 void world_ragdoll_reach_set(Reddo2dWorld *world, unsigned int row, const char *bone, embed_i32 x, embed_i32 y);
 // The place in the room in 16.16 into `place` of the end of the limb of the ik of the row `row` whose target is `bone`.
-// The answer is 1, or 0 where the row has no ragdoll or no such reach (world_ragdoll.c)
+// The answer is 1, or 0 where the row has no ragdoll or no such reach (world_reach.c)
 int world_ragdoll_end(const Reddo2dWorld *world, unsigned int row, const char *bone, embed_i32 *place);
 // The box of the mask of the row `row` at the place `x`, `y` in 16.16. A row with no mask has a box of no size at its
 // place. A scale of -1 mirrors the box across its origin (world_step.c)

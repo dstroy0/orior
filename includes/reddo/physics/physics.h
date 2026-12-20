@@ -371,6 +371,11 @@ void physics_ragdoll_batched(const PhysicsCfg *args);
 // with no base, no pose, or a range and margins of a whole turn or more has no limit. A place must stay inside 16384
 // pixels of each other place of its pose
 void physics_ragdoll_limited(const PhysicsCfg *args);
+// The ends of the bone of each joint of `ragdoll` at its limits, into `spans_out`. Each point gives 4 values in 16.16.
+// First come the end at the low angle across and down, then the end at the high angle. Each end turns about the parent
+// of the point from its reference bone, at the length of the link. `mirrored` 1 gives each limit as a mirror gives it,
+// and a point with no limit gives its own place twice
+void physics_ragdoll_spanned(const PhysicsCfg *args);
 
 struct PhysicsCfg
 {
@@ -418,6 +423,7 @@ struct PhysicsCfg
     embed_i32 center_x;
     embed_i32 center_y;
     embed_i32 density;
+    embed_i32 *spans_out;
 };
 
 typedef struct
@@ -498,8 +504,9 @@ typedef struct
     void (*reached)(const PhysicsCfg *args);
     void (*reached_scalar)(const PhysicsCfg *args);
     void (*limited)(const PhysicsCfg *args);
+    void (*spanned)(const PhysicsCfg *args);
 } PhysicsRagdollNs;
-EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped, stepped_scalar, batched, reached, reached_scalar, limited);
+EMBED_TABLE_LAYOUT(PhysicsRagdollNs, stepped, stepped_scalar, batched, reached, reached_scalar, limited, spanned);
 EMBED_TABLE_STORAGE PhysicsRagdollNs physics_ragdoll EMBED_UNUSED = {
     .stepped = physics_ragdoll_stepped,
     .stepped_scalar = physics_ragdoll_stepped_scalar,
@@ -507,6 +514,7 @@ EMBED_TABLE_STORAGE PhysicsRagdollNs physics_ragdoll EMBED_UNUSED = {
     .reached = physics_ragdoll_reached,
     .reached_scalar = physics_ragdoll_reached_scalar,
     .limited = physics_ragdoll_limited,
+    .spanned = physics_ragdoll_spanned,
 };
 
 #endif
