@@ -344,6 +344,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         const unsigned int row = args->index - GUI_SKELETONVIEW_ROWS;
         EMBED_CALL(cli_skeleton_editor.tree_picked, CliSkeletonEditorCfg, .at = row);
+        // the mode of Add to Skin takes each press on a row
+        if (shown.skin_adding != 0u)
+        {
+            return EMBED_CALL(cli_skeleton_editor.skin_linked, CliSkeletonEditorCfg, .key = shown.key) ? WORK_EDITED
+                                                                                                       : WORK_TAKEN;
+        }
         if ((row >= shown.rows) || (shown.tree[row].line == 0u))
         {
             return WORK_TAKEN;

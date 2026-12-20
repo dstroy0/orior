@@ -102,6 +102,13 @@ typedef struct
     unsigned int skins_row;
     unsigned int slot_picked;
     unsigned int slot_row;
+    // The bone or the constraint that the last press in the tree picked. First come its kind and place, REDDO2D_NONE
+    // for none. Its row follows, and whether the row stands under a skin. Last comes whether Add to Skin is on
+    unsigned int link_kind;
+    unsigned int link_place;
+    unsigned int link_row;
+    int link_under;
+    int skin_adding;
     unsigned int mode;
     CliSheetSpan span;
     unsigned int at;
@@ -566,8 +573,13 @@ void skeleton_editor_deform_states(void);
 unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton);
 // 1 where a skin is active, else 0 (skeleton_editor_skin.c)
 int skeleton_editor_skinned(void);
-// the properties of the pick of the tree, CLI_SKELETON_PROPERTIES_SKINS, _SLOT or _NONE
+// the properties of the pick of the tree, one of CLI_SKELETON_PROPERTIES_*, and the row that the pick lights
 unsigned int skeleton_editor_properties(void);
+unsigned int skeleton_editor_picked_row(void);
+// The pick of the row `at` of the tree: a bone or a constraint, or none (skeleton_editor_link.c)
+void skeleton_editor_link_picked(unsigned int at);
+// the row `at` of a new tree kept as the row of the picked bone or constraint, where it is that row
+void skeleton_editor_link_found(unsigned int at);
 // the visibility dot of each row of the tree that is a skin (skeleton_editor_skin.c)
 void skeleton_editor_skin_states(void);
 // The vertices `made` of a drag in animate mode kept as the deform of the selection, with no key

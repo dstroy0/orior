@@ -10,7 +10,13 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     (void)args;
     CliSkeletonEditorShown shown;
     EMBED_CALL(cli_skeleton_editor.view, CliSkeletonEditorCfg, .shown_out = &shown);
-    // in Edit Path, Space and Escape turn Edit Path off and keep the selection, as in Spine
+    // Space and Escape end the mode of Add to Skin, and in Edit Path they turn Edit Path off. Each keeps the selection,
+    // as in Spine
+    if (shown.skin_adding != 0u)
+    {
+        (void)EMBED_CALL(cli_skeleton_editor.skin_added, CliSkeletonEditorCfg, .key = shown.key);
+        return WORK_TAKEN;
+    }
     if (shown.path_editing != 0u)
     {
         EMBED_CALL(cli_skeleton_paths.turned, CliSkeletonEditorCfg, .key = NULL);

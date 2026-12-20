@@ -116,6 +116,11 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     editor->skins_picked = 0;
     editor->slot_picked = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
+    editor->link_kind = REDDO2D_TREE_GROUP;
+    editor->link_place = REDDO2D_NONE;
+    editor->link_row = REDDO2D_NONE;
+    editor->link_under = 0;
+    editor->skin_adding = 0;
     skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
@@ -283,7 +288,8 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
         .properties = ((editor->shape != 0u) && (editor->shape_type == REDDO2D_ATTACHMENT_PATH))
                           ? CLI_SKELETON_PROPERTIES_PATH
                           : skeleton_editor_properties(),
-        .picked_row = editor->skins_picked ? editor->skins_row : editor->slot_row};
+        .picked_row = skeleton_editor_picked_row(),
+        .skin_adding = editor->skin_adding ? 1u : 0u};
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_deform_shown(args->shown_out);
     skeleton_editor_paths_new_shown(args->shown_out);

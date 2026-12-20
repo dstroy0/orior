@@ -3011,6 +3011,54 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 
+// Add to Skin and Remove of Spine. With crown active, its skin bone stands under it. A press on the bone root picks
+// it, and Add to Skin puts it in crown with `skin true`, as one step of undo. The mode stays on until a second press.
+// Remove takes the bone under crown out, and its key `skin` goes with it
+static void link_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/link.skeleton", s_crown);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/link.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/link.skeleton", s_crown, 1ULL);
+    (void)editor_stepped(key, "skel/link.skeleton");
+    const unsigned int crown = tree_row_found(REDDO2D_TREE_SKIN, "crown");
+    (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown);
+    // the attachment of the active skin takes a row above the skin
+    const unsigned int shifted = tree_row_found(REDDO2D_TREE_SKIN, "crown");
+    const CliSkeletonEditorShown active = shown_read();
+    cli_check((active.tree[shifted + 1u].kind == REDDO2D_TREE_BONE) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = active.tree[shifted + 1u].name, .other = "hat",
+                             .cap = REDDO2D_CHAIN_BYTES) &&
+                  (active.tree[shifted + 1u].depth == (active.tree[shifted].depth + 1u)),
+              "the skin bone of the active skin stands under it");
+    const unsigned int root = tree_row_found(REDDO2D_TREE_BONE, "root");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + root) == (int)WORK_CURSOR) &&
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_LINK),
+              "a press on a bone shows Add to Skin while a skin is active");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root length 4 skin true\n") &&
+                  view_holds(key, "skin crown bones root.hat root\n") && (shown_read().skin_adding == 1u),
+              "Add to Skin puts the bone in the active skin with `skin true`, and its mode stays on");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN) &&
+                  (shown_read().skin_adding == 0u),
+              "a second press of Add to Skin ends its mode");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(cli_skeleton_editor.step, CliSkeletonEditorCfg, .key = key);
+    cli_check(view_holds(key, "bone root length 4\n") && view_holds(key, "skin crown bones root.hat\n"),
+              "one undo takes back both statements of Add to Skin");
+    const unsigned int under = tree_row_found(REDDO2D_TREE_SKIN, "crown") + 1u;
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + under) == (int)WORK_CURSOR) &&
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_UNLINK) && (shown_read().picked_row == under),
+              "a press on the bone under the skin lights its row and shows Remove");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, "bone root.hat y 4\n") && view_holds(key, "skin crown\n"),
+              "Remove takes the bone out of the skin, and with no other skin its key `skin` goes too");
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
 // next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
 // on the row of the animation makes it active again
@@ -3153,6 +3201,7 @@ int program_main(int word_count, char **words)
     edit_path_checked(&work, &frame, &glyphs);
     deform_checked(&work, &frame, &glyphs);
     skin_checked(&work, &frame, &glyphs);
+    link_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

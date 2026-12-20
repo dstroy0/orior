@@ -294,6 +294,8 @@ typedef struct
 #define CLI_SKELETON_PROPERTIES_PATH 1u
 #define CLI_SKELETON_PROPERTIES_SKINS 2u
 #define CLI_SKELETON_PROPERTIES_SLOT 3u
+#define CLI_SKELETON_PROPERTIES_LINK 4u
+#define CLI_SKELETON_PROPERTIES_UNLINK 5u
 
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
 // with no records has the line 0. The state of the key button of the deform of a path follows, one of
@@ -460,6 +462,7 @@ typedef struct
     unsigned int shape_places_closed;
     unsigned int properties;
     unsigned int picked_row;
+    unsigned int skin_adding;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one
@@ -496,6 +499,13 @@ unsigned int cli_skeleton_editor_skin_made(const CliSkeletonEditorCfg *args);
 // one step of undo. The line of the statement from 1, or 0 where no press picked a `slot` or the text takes none
 // (skeleton_editor_skin.c)
 unsigned int cli_skeleton_editor_placeholder_made(const CliSkeletonEditorCfg *args);
+// Add to Skin of Spine on the view `key`. With the mode off, the mode goes on and the picked bone or constraint goes
+// into the active skin. With the mode on, the mode goes off. 1 where the text changes (skeleton_editor_link.c)
+int cli_skeleton_editor_skin_added(const CliSkeletonEditorCfg *args);
+// The picked bone or constraint into the active skin while the mode of Add to Skin is on. 1 where the text changes
+int cli_skeleton_editor_skin_linked(const CliSkeletonEditorCfg *args);
+// Remove of Spine: the picked bone or constraint under the active skin out of it. 1 where the text changes
+int cli_skeleton_editor_skin_removed(const CliSkeletonEditorCfg *args);
 // The control `control` of the playback used at the time `now_ms`. 1, or 0 where no animation is active in animate
 // mode
 int cli_skeleton_editor_played(const CliSkeletonEditorCfg *args);
@@ -649,10 +659,13 @@ typedef struct
     void (*tree_picked)(const CliSkeletonEditorCfg *args);
     unsigned int (*skin_made)(const CliSkeletonEditorCfg *args);
     unsigned int (*placeholder_made)(const CliSkeletonEditorCfg *args);
+    int (*skin_added)(const CliSkeletonEditorCfg *args);
+    int (*skin_linked)(const CliSkeletonEditorCfg *args);
+    int (*skin_removed)(const CliSkeletonEditorCfg *args);
 } CliSkeletonEditorNs;
 EMBED_TABLE_LAYOUT(CliSkeletonEditorNs, opened, closed, is_open, shown, step, deadline_ms, moded, animated, played,
                    view, picked, press, grabbed, dragged, released, row, skinned, tree_picked, skin_made,
-                   placeholder_made);
+                   placeholder_made, skin_added, skin_linked, skin_removed);
 EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .opened = cli_skeleton_editor_opened,
     .closed = cli_skeleton_editor_closed,
@@ -674,6 +687,9 @@ EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .tree_picked = cli_skeleton_editor_tree_picked,
     .skin_made = cli_skeleton_editor_skin_made,
     .placeholder_made = cli_skeleton_editor_placeholder_made,
+    .skin_added = cli_skeleton_editor_skin_added,
+    .skin_linked = cli_skeleton_editor_skin_linked,
+    .skin_removed = cli_skeleton_editor_skin_removed,
 };
 
 // the calls of the Dopesheet of the skeleton editor

@@ -43,12 +43,47 @@ unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton)
     return (skin < skeleton->count.skins) ? skin : REDDO2D_NONE;
 }
 
+// 1 where the picked bone or constraint is the selection, with the cursor on the line of its row
+static int skin_link_held(void)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    return (editor->link_row < editor->rows) &&
+           (skeleton_editor_cursor_line() == (unsigned long long)editor->tree[editor->link_row].line);
+}
+
 unsigned int skeleton_editor_properties(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    return editor->skins_picked
-               ? CLI_SKELETON_PROPERTIES_SKINS
-               : ((editor->slot_picked != REDDO2D_NONE) ? CLI_SKELETON_PROPERTIES_SLOT : CLI_SKELETON_PROPERTIES_NONE);
+    const int skinned = editor->skin != REDDO2D_NONE;
+    const int held = skinned && skin_link_held();
+    if (editor->skins_picked)
+    {
+        return CLI_SKELETON_PROPERTIES_SKINS;
+    }
+    if (editor->slot_picked != REDDO2D_NONE)
+    {
+        return CLI_SKELETON_PROPERTIES_SLOT;
+    }
+    if ((skinned && editor->skin_adding) || (held && !editor->link_under))
+    {
+        return CLI_SKELETON_PROPERTIES_LINK;
+    }
+    return (held && editor->link_under) ? CLI_SKELETON_PROPERTIES_UNLINK : CLI_SKELETON_PROPERTIES_NONE;
+}
+
+unsigned int skeleton_editor_picked_row(void)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    if (editor->skins_picked)
+    {
+        return editor->skins_row;
+    }
+    if (editor->slot_picked != REDDO2D_NONE)
+    {
+        return editor->slot_row;
+    }
+    // a bone or a constraint under a skin lights its own row, and not the row of the record
+    return (editor->link_under && skin_link_held()) ? editor->link_row : REDDO2D_NONE;
 }
 
 int skeleton_editor_skinned(void)
@@ -98,6 +133,7 @@ void cli_skeleton_editor_tree_picked(const CliSkeletonEditorCfg *args)
     const int slot = inside && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT);
     editor->slot_picked = slot ? editor->tree_places[args->at] : REDDO2D_NONE;
     editor->slot_row = slot ? args->at : REDDO2D_NONE;
+    skeleton_editor_link_picked(args->at);
 }
 
 // The count of the line breaks of the `length` bytes at `text`. The walk jumps from each line break to the next

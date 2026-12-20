@@ -66,6 +66,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     editor->rows = (made < CLI_SKELETON_EDITOR_TREE_ROWS) ? made : CLI_SKELETON_EDITOR_TREE_ROWS;
     editor->skins_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
+    editor->link_row = REDDO2D_NONE;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
         CliSkeletonTreeRow *const row = &editor->tree[at];
@@ -85,6 +86,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
                    .src = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &rows[at]),
                    .cap = REDDO2D_CHAIN_BYTES);
+        skeleton_editor_link_found(at);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     skeleton_editor_shape_followed(skeleton);
