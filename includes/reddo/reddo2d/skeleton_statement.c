@@ -347,6 +347,10 @@ static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *w
     {
         return skeleton_linked_read(read, words, count, REDDO2D_NONE);
     }
+    if (statement_word_is(words[0], "placeholder"))
+    {
+        return skeleton_placeholder_read(read, words, count);
+    }
     if (statement_word_is(words[0], "bone") || statement_word_is(words[0], "slot") ||
         statement_word_is(words[0], "event"))
     {

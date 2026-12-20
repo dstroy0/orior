@@ -23,7 +23,7 @@
       "root": [
         ["^\\s*;.*$","comment"],
         [
-          "^(\\s*)(skeleton|bone|slot|skin|animation|event|ik|transform|path|physics|tag)(\\s+)([^\\s\"]+)",
+          "^(\\s*)(skeleton|bone|slot|skin|placeholder|animation|event|ik|transform|path|physics|tag)(\\s+)([^\\s\"]+)",
           ["","keyword","","variable"]
         ],
         [

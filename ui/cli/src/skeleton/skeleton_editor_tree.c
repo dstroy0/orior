@@ -64,6 +64,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     // the count of a skeleton's records is inside the bounds of reddo2d.h, and so inside the table
     editor->rows = (made < CLI_SKELETON_EDITOR_TREE_ROWS) ? made : CLI_SKELETON_EDITOR_TREE_ROWS;
     editor->skins_row = REDDO2D_NONE;
+    editor->slot_row = REDDO2D_NONE;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
     {
         CliSkeletonTreeRow *const row = &editor->tree[at];
@@ -75,6 +76,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         editor->tree_places[at] = rows[at].place;
         editor->skins_row =
             ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == REDDO2D_TREE_SKINS)) ? at : editor->skins_row;
+        editor->slot_row =
+            ((rows[at].kind == REDDO2D_TREE_SLOT) && (rows[at].place == editor->slot_picked)) ? at : editor->slot_row;
         const int path = (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments) &&
                          (skeleton->attachments[rows[at].place].type == REDDO2D_ATTACHMENT_PATH);
         editor->tree_shapes[at] = path ? rows[at].place : REDDO2D_NONE;

@@ -185,9 +185,9 @@
 #define GUI_SKELETONVIEW_PREFERENCES 66u
 #define GUI_SKELETONVIEW_PREFERENCE_ROWS 3u
 #define GUI_SKELETONVIEW_PREFERENCE_PARTS (3u + GUI_SKELETONVIEW_PREFERENCE_ROWS)
-// From GUI_SKELETONVIEW_PROPERTIES on, the properties under the tree: Edit Path, Closed and Constant Speed of the
-// selected path, or New Skin of the group Skins. From GUI_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New,
-// Create and Delete
+// From GUI_SKELETONVIEW_PROPERTIES on, the properties under the tree. They are Edit Path, Closed and Constant Speed of
+// the selected path, New Skin of the group Skins, or New Skin Placeholder of a `slot`. From GUI_SKELETONVIEW_PATH_TOOLS
+// on, the tools of Edit Path: New, Create and Delete
 #define GUI_SKELETONVIEW_PROPERTIES 72u
 #define GUI_SKELETONVIEW_PROPERTY_WORDS 3u
 #define GUI_SKELETONVIEW_PATH_TOOLS 75u

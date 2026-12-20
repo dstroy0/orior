@@ -37,7 +37,9 @@ static void skeleton_line_counted(const StatementWord *words, unsigned int count
     const int listed = vertices || statement_word_is(first, "uvs") || statement_word_is(first, "triangles") ||
                        statement_word_is(first, "lengths");
     counts->links += (linked || vertices || statement_word_is(first, "skin")) ? count : 0u;
-    counts->attachments += statement_word_is(first, "attachment") ? 1u : 0u;
+    // a skin placeholder is an attachment with no skin
+    counts->attachments +=
+        (statement_word_is(first, "attachment") || statement_word_is(first, "placeholder")) ? 1u : 0u;
     counts->numbers += listed ? count : 0u;
     counts->events += statement_word_is(first, "event") ? 1u : 0u;
     counts->animations += statement_word_is(first, "animation") ? 1u : 0u;

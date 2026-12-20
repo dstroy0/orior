@@ -11,7 +11,7 @@
 // The selected outline draws a mark on each vertex, and a path draws a line from each knot to its handles. A knot has
 // a larger mark than a handle, and a selected vertex draws in the color of a selection. Closed and Constant Speed of
 // Spine stand at the foot of the tree while a path is the selection. New Skin stands there after a press on the group
-// Skins.
+// Skins, and New Skin Placeholder after a press on a `slot`.
 // While New makes the path again, its knots draw in place of the outline of the path
 #include "skeletonview_internal.h"
 
@@ -89,13 +89,14 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
 }
 
 // The properties under the tree for each set of CLI_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
-// A path has Edit Path, then the keys of CLI_SKELETON_SHAPE_*. The group Skins has New Skin
-#define OUTLINES_PROPERTY_SETS 3u
+// A path has Edit Path, then the keys of CLI_SKELETON_SHAPE_*. The group Skins has New Skin, and a `slot` has New Skin
+// Placeholder
+#define OUTLINES_PROPERTY_SETS 4u
 static const char *const s_property_words[OUTLINES_PROPERTY_SETS][GUI_SKELETONVIEW_PROPERTY_WORDS] = {
-    {"", "", ""}, {"Edit Path", "Closed", "Constant Speed"}, {"New Skin", "", ""}};
-static const unsigned int s_property_counts[OUTLINES_PROPERTY_SETS] = {0u, GUI_SKELETONVIEW_PROPERTY_WORDS, 1u};
+    {"", "", ""}, {"Edit Path", "Closed", "Constant Speed"}, {"New Skin", "", ""}, {"New Skin Placeholder", "", ""}};
+static const unsigned int s_property_counts[OUTLINES_PROPERTY_SETS] = {0u, GUI_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u};
 _Static_assert((GUI_SKELETONVIEW_PROPERTY_WORDS == (1u + CLI_SKELETON_SHAPE_KEYS)) &&
-                   (CLI_SKELETON_PROPERTIES_SKINS < OUTLINES_PROPERTY_SETS),
+                   (CLI_SKELETON_PROPERTIES_SLOT < OUTLINES_PROPERTY_SETS),
                "skeletonview_outlines.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -234,11 +235,13 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                    ? WORK_TAKEN
                    : WORK_PASSED;
     }
-    // New Skin puts the cursor on the statement of the new skin
-    if (set == CLI_SKELETON_PROPERTIES_SKINS)
+    // New Skin and New Skin Placeholder put the cursor on the new statement
+    if ((set == CLI_SKELETON_PROPERTIES_SKINS) || (set == CLI_SKELETON_PROPERTIES_SLOT))
     {
         const unsigned int line =
-            EMBED_CALL(cli_skeleton_editor.skin_made, CliSkeletonEditorCfg, .key = args->shown->key);
+            (set == CLI_SKELETON_PROPERTIES_SKINS)
+                ? EMBED_CALL(cli_skeleton_editor.skin_made, CliSkeletonEditorCfg, .key = args->shown->key)
+                : EMBED_CALL(cli_skeleton_editor.placeholder_made, CliSkeletonEditorCfg, .key = args->shown->key);
         if (line != 0u)
         {
             EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = args->shown->key, .line = line);

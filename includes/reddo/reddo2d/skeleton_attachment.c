@@ -91,6 +91,30 @@ unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *w
     return statement_keys_read(read->text, g_skeleton_words, words + 3u, count - 3u, &record);
 }
 
+unsigned int skeleton_placeholder_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
+{
+    Reddo2dSkeleton *const skeleton = read->skeleton;
+    if (skeleton->count.attachments == skeleton->room.attachments)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    Reddo2dAttachment *const attachment = &skeleton->attachments[skeleton->count.attachments];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = attachment, .val = 0, .bytes = sizeof(*attachment));
+    const unsigned int answer = (count != 2u) ? REDDO2D_WORD_COUNT : statement_named(words, count, attachment->name);
+    if (answer != REDDO2D_READ)
+    {
+        return answer;
+    }
+    attachment->type = REDDO2D_ATTACHMENT_PLACEHOLDER;
+    attachment->skin = REDDO2D_NONE;
+    attachment->line = read->line;
+    attachment->first_shape = skeleton->count.shapes;
+    attachment->first_number = skeleton->count.numbers;
+    attachment->parent = REDDO2D_NONE;
+    skeleton->count.attachments += 1u;
+    return REDDO2D_READ;
+}
+
 // A shape of the region of the open attachment. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_shape_read(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                         unsigned int kind)

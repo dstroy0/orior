@@ -1,10 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// edit_skin_test.c: the check of New Skin. A new skin takes the name `skin`, or `skin2` where a bone has the name
-// `skin`. Its block goes after the last skin, before the next statement. A skeleton with no skin takes the block
-// before its first event, and at the end where no constraint, event or animation follows
+// edit_skin_test.c: the check of New Skin and of skin placeholders. A new skin takes the name `skin`, or `skin2`
+// where a bone has the name `skin`. Its block goes after the last skin, before the next statement. A skeleton with no
+// skin takes the block before its first event, and at the end where no constraint, event or animation follows.
+//
+// A `placeholder` statement gives a skin placeholder with no attachment, which the tree shows under its `slot`. A
+// name that a skin gives too shows once. A second statement of one name, an unknown `slot` and a key are refusals. A
+// new skin placeholder takes a name that no attachment of its `slot` has, after the statement of the `slot`
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
+#include "../../../../../../includes/reddo/reddo2d/tree.h"
 #include "../../../ui/cli/cli_check.h"
 
 // the cell of the tables of the check, at the alignment of a double
@@ -36,20 +41,43 @@ static const char s_taken[] = "skeleton t\n"
 static const char s_bare[] = "skeleton t\n"
                              "bone root\n";
 
-// the text `text` of `length` bytes read into the skeleton of the check: 1 where it reads whole
-static int skeleton_read(const char *text, unsigned int length)
+// a `slot` on line 3 with a placeholder of a statement, and the skin red with an attachment of the same name
+static const char s_stub[] = "skeleton t\n"
+                             "bone root\n"
+                             "slot root.body\n"
+                             "placeholder root.body.placeholder\n"
+                             "skin red\n"
+                             "attachment root.body.placeholder point\n"
+                             "attachment root.body.cuff point\n"
+                             "end\n";
+
+// the refusals of a `placeholder` statement: a second of one name, an unknown `slot`, and a key
+static const char s_twice[] = "skeleton t\nbone root\nslot root.body\nplaceholder root.body.a\n"
+                              "placeholder root.body.a\n";
+static const char s_unknown[] = "skeleton t\nbone root\nplaceholder root.leg.a\n";
+static const char s_keyed[] = "skeleton t\nbone root\nslot root.body\nplaceholder root.body.a x 1\n";
+
+// The answer of the read of the text `text` of `length` bytes into the skeleton of the check
+static unsigned int skeleton_answer(const char *text, unsigned int length)
 {
     Reddo2dSkeletonCounts counts;
     unsigned int line = 0u;
-    if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
-                    .counts_out = &counts) != REDDO2D_READ) ||
+    const unsigned int counted =
+        EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length, .counts_out = &counts);
+    if ((counted != REDDO2D_READ) ||
         (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
     {
-        return 0;
+        return (counted != REDDO2D_READ) ? counted : REDDO2D_NO_CELL;
     }
     EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
     return EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
-                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+                      .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line);
+}
+
+// the text `text` of `length` bytes read into the skeleton of the check: 1 where it reads whole
+static int skeleton_read(const char *text, unsigned int length)
+{
+    return skeleton_answer(text, length) == REDDO2D_READ;
 }
 
 // New Skin on the text `text` of `length` bytes gives the block `block` before the line `line`
@@ -82,11 +110,56 @@ static void skin_checked(void)
               "a full line refuses the block");
 }
 
+// The kind and the name of the row `at` of `rows`, against `kind` and `name`
+static int row_is(const Reddo2dTreeRow *rows, unsigned int at, unsigned int kind, const char *name)
+{
+    const char *const shown =
+        EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .row = &rows[at]);
+    return (rows[at].kind == kind) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown, .other = name, .cap = REDDO2D_CHAIN_BYTES);
+}
+
+static void placeholder_checked(void)
+{
+    // each text of the check is a few hundred bytes at most
+    cli_check(skeleton_read(s_stub, (unsigned int)(sizeof(s_stub) - 1u)), "a `placeholder` statement reads");
+    Reddo2dTreeRow rows[24];
+    const unsigned int made = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton,
+                                         .rows_out = rows, .room = 24u, .deepest = 8u);
+    cli_check((made > 4u) && row_is(rows, 1u, REDDO2D_TREE_SLOT, "body") &&
+                  row_is(rows, 2u, REDDO2D_TREE_PLACEHOLDER, "placeholder") && (rows[2].line == 4u) &&
+                  row_is(rows, 3u, REDDO2D_TREE_PLACEHOLDER, "cuff") && row_is(rows, 4u, REDDO2D_TREE_GROUP, "Skins"),
+              "the placeholder of the statement comes first, and a name that a skin gives too shows once");
+    cli_check((EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                          .room = 24u, .deepest = 8u, .active = 1u) == (made + 2u)) &&
+                  row_is(rows, 3u, REDDO2D_TREE_ATTACHMENT, "placeholder") && (rows[3].depth == (rows[2].depth + 1u)),
+              "the attachment of the active skin stands under the placeholder of the statement");
+    char put[64];
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    unsigned int before = 0u;
+    cli_check(EMBED_CALL(reddo2d_edit.placeholder_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .slot = 0u,
+                         .out = &out, .lines_out = &before) &&
+                  (before == 4u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = put, .other = "placeholder root.body.placeholder2\n",
+                             .cap = sizeof(put)),
+              "a new placeholder takes a free name, after the statement of its `slot`");
+    cli_check(!EMBED_CALL(reddo2d_edit.placeholder_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .slot = 1u,
+                          .out = &out, .lines_out = &before),
+              "a `slot` past the table gives no placeholder");
+    cli_check(skeleton_answer(s_twice, (unsigned int)(sizeof(s_twice) - 1u)) == REDDO2D_TWICE,
+              "a second placeholder of one name is a refusal");
+    cli_check(skeleton_answer(s_unknown, (unsigned int)(sizeof(s_unknown) - 1u)) == REDDO2D_NAME_UNKNOWN,
+              "a placeholder of an unknown `slot` is a refusal");
+    cli_check(skeleton_answer(s_keyed, (unsigned int)(sizeof(s_keyed) - 1u)) == REDDO2D_WORD_COUNT,
+              "a placeholder takes no keys");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
     (void)pool_made(POOL_BYTES);
     skin_checked();
+    placeholder_checked();
     return cli_on_check();
 }

@@ -6,7 +6,8 @@
 // placeholders.
 //
 // A press on the group Skins picks it, and New Skin then shows under the tree. New Skin puts the block of a new skin
-// into the text (edit_skin.c), and the cursor goes to its statement.
+// into the text (edit_skin.c), and the cursor goes to its statement. A press on a `slot` picks it, and New Skin
+// Placeholder then shows. It puts a `placeholder` statement after the statement of the `slot`.
 //
 // The pose of the editor takes the active skin (pose.h). While a skin is active, the pose bake draws each frame on
 // show in that skin, and its bones and outlines show (skeleton_editor_pose.c)
@@ -17,13 +18,16 @@
 #include "../../../../includes/text/text.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the bytes of the block of a new skin: the word, a name, two line breaks and `end`
+// The bytes of the longest block. That is the word `placeholder` and a blank, a chain, two line breaks and the end of
+// the text
 #define SKIN_BLOCK_BYTES (REDDO2D_CHAIN_BYTES + 16u)
 
-// The read of New Skin: the text of the view and its length. Then the block that goes in, its length, and the place
-// where it goes, as a line from 0 and a column. Last comes the line of the new statement from 1, 0 for none
+// The read of New Skin and New Skin Placeholder. First come the `slot` of a placeholder, REDDO2D_NONE for a skin, and
+// the text of the view and its length. Then the block that goes in, its length, and the place where it goes, as a line
+// from 0 and a column. Last comes the line of the new statement from 1, 0 for none
 typedef struct
 {
+    unsigned int slot;
     const char *text;
     unsigned long long length;
     char block[SKIN_BLOCK_BYTES];
@@ -37,6 +41,14 @@ unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton)
 {
     const unsigned int skin = g_skeleton_editor.skin;
     return (skin < skeleton->count.skins) ? skin : REDDO2D_NONE;
+}
+
+unsigned int skeleton_editor_properties(void)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    return editor->skins_picked
+               ? CLI_SKELETON_PROPERTIES_SKINS
+               : ((editor->slot_picked != REDDO2D_NONE) ? CLI_SKELETON_PROPERTIES_SLOT : CLI_SKELETON_PROPERTIES_NONE);
 }
 
 int skeleton_editor_skinned(void)
@@ -80,8 +92,12 @@ int cli_skeleton_editor_skinned(const CliSkeletonEditorCfg *args)
 void cli_skeleton_editor_tree_picked(const CliSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    editor->skins_picked = (args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_GROUP) &&
+    const int inside = args->at < editor->rows;
+    editor->skins_picked = inside && (editor->tree[args->at].kind == REDDO2D_TREE_GROUP) &&
                            (editor->tree_places[args->at] == REDDO2D_TREE_SKINS);
+    const int slot = inside && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT);
+    editor->slot_picked = slot ? editor->tree_places[args->at] : REDDO2D_NONE;
+    editor->slot_row = slot ? args->at : REDDO2D_NONE;
 }
 
 // The count of the line breaks of the `length` bytes at `text`. The walk jumps from each line break to the next
@@ -103,8 +119,8 @@ static unsigned long long skin_breaks_counted(const char *text, unsigned long lo
     return breaks;
 }
 
-// The block of a new skin of `skeleton` and its place in the text of the read. A text with no line break at its end
-// takes one before the block
+// The block of a new skin or a new skin placeholder of `skeleton`, and its place in the text of the read. A place past
+// the last line is the end of the text. A text with no line break at its end takes one before the block
 static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     SkinNew *const made = (SkinNew *)context;
@@ -112,11 +128,26 @@ static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
     const int open = (made->length > 0ULL) && (made->text[made->length - 1ULL] != '\n');
     VerbaLinea out = mmgr_line_over(made->block, sizeof(made->block));
     (void)mmgr_line_put_n(&out, "\n", open ? 1u : 0u);
+    const size_t opened = out.at;
     unsigned int before = 0u;
-    if (!EMBED_CALL(reddo2d_edit.skin_made, Reddo2dEditCfg, .skeleton_read = skeleton, .out = &out,
-                    .lines_out = &before))
+    const int written = (made->slot != REDDO2D_NONE)
+                            ? EMBED_CALL(reddo2d_edit.placeholder_made, Reddo2dEditCfg, .skeleton_read = skeleton,
+                                         .slot = made->slot, .out = &out, .lines_out = &before)
+                            : EMBED_CALL(reddo2d_edit.skin_made, Reddo2dEditCfg, .skeleton_read = skeleton, .out = &out,
+                                         .lines_out = &before);
+    if (!written)
     {
         return;
+    }
+    // a line inside the text needs no line break before the block
+    const int past = (before != 0u) && ((((unsigned long long)before - 1ULL) > breaks) ||
+                                        ((((unsigned long long)before - 1ULL) == breaks) && open));
+    before = past ? 0u : before;
+    if ((before != 0u) && open)
+    {
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = made->block, .src = made->block + opened,
+                   .bytes = out.at - opened);
+        out.at -= opened;
     }
     const char *const last =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = made->text, .cap = made->length, .byte = '\n');
@@ -140,24 +171,41 @@ static void skin_text_read(const EachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = skin_new_put, .context = made});
 }
 
-unsigned int cli_skeleton_editor_skin_made(const CliSkeletonEditorCfg *args)
+// The block of the read put into the text of the view `key` as one step of undo. The line of its statement from 1, or
+// 0 where the text takes no block
+static unsigned int skin_new_written(const char *key, SkinNew *made)
 {
-    SkinNew made = {.line = 0u};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = skin_text_read,
-                     .context = &made);
-    if (made.line == 0u)
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = skin_text_read, .context = made);
+    if (made->line == 0u)
     {
         return 0u;
     }
     const ViewInput put = {.type = VIEW_REPLACE,
-                           .text = made.block,
-                           .length = made.block_length,
-                           .from = {made.place_line, made.place_units},
-                           .to = {made.place_line, made.place_units},
+                           .text = made->block,
+                           .length = made->block_length,
+                           .from = {made->place_line, made->place_units},
+                           .to = {made->place_line, made->place_units},
                            .drag = VIEW_DRAG_NONE};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    return (EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &put, .err_msg = &err_msg) != 0)
-               ? made.line
+    return (EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg) != 0)
+               ? made->line
                : 0u;
+}
+
+unsigned int cli_skeleton_editor_placeholder_made(const CliSkeletonEditorCfg *args)
+{
+    const unsigned int slot = g_skeleton_editor.slot_picked;
+    if (slot == REDDO2D_NONE)
+    {
+        return 0u;
+    }
+    SkinNew made = {.slot = slot, .line = 0u};
+    return skin_new_written(args->key, &made);
+}
+
+unsigned int cli_skeleton_editor_skin_made(const CliSkeletonEditorCfg *args)
+{
+    SkinNew made = {.slot = REDDO2D_NONE, .line = 0u};
+    return skin_new_written(args->key, &made);
 }

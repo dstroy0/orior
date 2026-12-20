@@ -3,7 +3,8 @@
 // tree.c: the rows of the tree of a skeleton. A counting sort puts the child bones and the slots of each bone in the
 // order of the file, once. A walk with a stack then puts each bone, its slots and their attachments. The attachments
 // of a `slot` in a skin are one run of the sorted attachments, which a binary search finds. A placeholder is the first
-// attachment of its name in the skins after `default`, and a binary search of each skin before it finds that
+// attachment of its name in the skins after `default`, and a binary search of each skin before it finds that. A
+// `placeholder` statement gives a placeholder too, and its record has no skin
 #include "tree.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -98,8 +99,24 @@ static unsigned int tree_run_end(const Reddo2dSkeleton *skeleton, unsigned int s
     return end;
 }
 
-// The attachments of the `slot` `slot` at `depth`: those of the skin `default` first, then the placeholders of the
-// other skins. The attachment of the active skin stands one deeper under its placeholder
+// The placeholder of the attachment `one` of the `slot` `slot` at `depth`, and the attachment of the active skin with
+// its name one deeper under it
+static void tree_placeholder_put(TreeWalk *walk, unsigned int slot, unsigned int depth, unsigned int one)
+{
+    const Reddo2dSkeleton *const skeleton = walk->skeleton;
+    const Reddo2dAttachment *const attachments = skeleton->attachments;
+    tree_put(walk, REDDO2D_TREE_PLACEHOLDER, one, depth, attachments[one].line);
+    const int shows = (walk->active != REDDO2D_NONE) && (walk->active != walk->plain);
+    const unsigned int shown =
+        shows ? tree_attachment_found(skeleton, walk->active, slot, attachments[one].name) : REDDO2D_NONE;
+    if (shown != REDDO2D_NONE)
+    {
+        tree_put(walk, REDDO2D_TREE_ATTACHMENT, shown, depth + 1u, attachments[shown].line);
+    }
+}
+
+// The attachments of the `slot` `slot` at `depth`: those of the skin `default` first. Then come the placeholders of
+// the `placeholder` statements, and last the placeholders of the names that only the other skins give
 static void tree_slot_put(TreeWalk *walk, unsigned int slot, unsigned int depth)
 {
     const Reddo2dSkeleton *const skeleton = walk->skeleton;
@@ -112,23 +129,24 @@ static void tree_slot_put(TreeWalk *walk, unsigned int slot, unsigned int depth)
     {
         tree_put(walk, REDDO2D_TREE_ATTACHMENT, one, depth, attachments[one].line);
     }
+    // a placeholder of a statement has no skin, and the sort puts it after the attachments of each skin
+    const unsigned int stub_from = tree_attachments_from(skeleton, REDDO2D_NONE, slot);
+    const unsigned int stub_end = tree_run_end(skeleton, REDDO2D_NONE, slot, stub_from);
+    for (unsigned int one = stub_from; one < stub_end; one += 1u)
+    {
+        tree_placeholder_put(walk, slot, depth, one);
+    }
     for (unsigned int skin = 0u; skin < skeleton->count.skins; skin += 1u)
     {
         const unsigned int from = tree_attachments_from(skeleton, skin, slot);
         const unsigned int end = (skin != walk->plain) ? tree_run_end(skeleton, skin, slot, from) : from;
         for (unsigned int one = from; one < end; one += 1u)
         {
-            if (tree_named_before(walk, skin, slot, attachments[one].name))
+            const int stubbed =
+                tree_attachment_found(skeleton, REDDO2D_NONE, slot, attachments[one].name) != REDDO2D_NONE;
+            if (!stubbed && !tree_named_before(walk, skin, slot, attachments[one].name))
             {
-                continue;
-            }
-            tree_put(walk, REDDO2D_TREE_PLACEHOLDER, one, depth, attachments[one].line);
-            const int shows = (walk->active != REDDO2D_NONE) && (walk->active != walk->plain);
-            const unsigned int shown =
-                shows ? tree_attachment_found(skeleton, walk->active, slot, attachments[one].name) : REDDO2D_NONE;
-            if (shown != REDDO2D_NONE)
-            {
-                tree_put(walk, REDDO2D_TREE_ATTACHMENT, shown, depth + 1u, attachments[shown].line);
+                tree_placeholder_put(walk, slot, depth, one);
             }
         }
     }

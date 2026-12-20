@@ -1,10 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// edit_skin.c: New Skin of Spine. The new skin takes the name `skin`, or `skin` and the first number from 2 that no
-// other thing has. Its block has no keys and no attachments.
+// edit_skin.c: New Skin and New Skin Placeholder of Spine. The new skin takes the name `skin`, or `skin` and the first
+// number from 2 that no other thing has. Its block has no keys and no attachments.
 //
 // The block goes after the last skin, before the next statement of the file. A skeleton with no skin takes the block
-// before its first constraint, event or animation. Where no such statement follows, the block goes at the end
+// before its first constraint, event or animation. Where no such statement follows, the block goes at the end.
+//
+// A new skin placeholder is a `placeholder` statement after the statement of its `slot`. It takes the name
+// `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has
 #include "edit.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -12,8 +15,9 @@
 
 #include <stddef.h>
 
-// the stem of the name of a new skin, as Spine names a new skin
+// the stems of the names of a new skin and a new skin placeholder
 #define SKIN_STEM "skin"
+#define PLACEHOLDER_STEM "placeholder"
 
 // The first line of a statement in `records` past the line `after` and before the line `before`, else `before`. Each
 // record is `size` bytes, and its line is at `line_at` bytes from its start
@@ -56,6 +60,17 @@ static unsigned int skin_line_found(const Reddo2dSkeleton *skeleton)
     return (next != 0xffffffffu) ? next : 0u;
 }
 
+// The name `stem` into `name`, with the number `number` after it from 2 on
+static void edit_name_numbered(char *name, const char *stem, unsigned int number)
+{
+    VerbaLinea line = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
+    (void)mmgr_line_put(&line, stem);
+    if (number > 1u)
+    {
+        mmgr_line_decimal(&line, number, 1u);
+    }
+}
+
 int reddo2d_edit_skin_made(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -67,12 +82,7 @@ int reddo2d_edit_skin_made(const Reddo2dEditCfg *args)
     int vacant = 0;
     for (unsigned int number = 1u; !vacant && (number <= names); number += 1u)
     {
-        VerbaLinea line = mmgr_line_over(name, sizeof(name));
-        (void)mmgr_line_put(&line, SKIN_STEM);
-        if (number > 1u)
-        {
-            mmgr_line_decimal(&line, number, 1u);
-        }
+        edit_name_numbered(name, SKIN_STEM, number);
         vacant = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name) ==
                  REDDO2D_NONE;
     }
@@ -86,4 +96,49 @@ int reddo2d_edit_skin_made(const Reddo2dEditCfg *args)
     *args->lines_out = skin_line_found(skeleton);
     // the block is the word, the name, a line break, `end` and a line break
     return put == (length + 10u);
+}
+
+// 1 where no skin and no `placeholder` statement gives the `slot` `slot` an attachment named `name`, else 0
+static int placeholder_vacant(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *name)
+{
+    int vacant = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                            .skin = REDDO2D_NONE, .slot = slot, .name = name) == REDDO2D_NONE;
+    for (unsigned int skin = 0u; vacant && (skin < skeleton->count.skins); skin += 1u)
+    {
+        vacant = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .skin = skin,
+                            .slot = slot, .name = name) == REDDO2D_NONE;
+    }
+    return vacant;
+}
+
+int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if (args->slot >= skeleton->count.slots)
+    {
+        return 0;
+    }
+    // Each attachment takes at most one of the names that the walk tries. Thus one past their count is free
+    const unsigned int names = skeleton->count.attachments + 1u;
+    char name[REDDO2D_CHAIN_BYTES];
+    int vacant = 0;
+    for (unsigned int number = 1u; !vacant && (number <= names); number += 1u)
+    {
+        edit_name_numbered(name, PLACEHOLDER_STEM, number);
+        vacant = placeholder_vacant(skeleton, args->slot, name);
+    }
+    const Reddo2dSlot *const slot = &skeleton->slots[args->slot];
+    const size_t chain = cellul.len(&(CatenaFinitaCfg){.src = slot->name, .cap = REDDO2D_CHAIN_BYTES});
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = sizeof(name)});
+    // the chain of the statement is the chain of the `slot`, a dot and the name, inside REDDO2D_CHAIN_BYTES
+    if (!vacant || ((chain + 1u + length) >= REDDO2D_CHAIN_BYTES))
+    {
+        return 0;
+    }
+    const size_t put = mmgr_line_put(args->out, "placeholder ") + mmgr_line_put_n(args->out, slot->name, chain) +
+                       mmgr_line_put(args->out, ".") + mmgr_line_put_n(args->out, name, length) +
+                       mmgr_line_put(args->out, "\n");
+    *args->lines_out = slot->line + 1u;
+    // the statement is the word and a blank, the chain, a dot, the name and a line break
+    return put == (chain + length + 14u);
 }

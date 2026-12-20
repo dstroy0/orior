@@ -137,6 +137,12 @@ that is not active moves nothing, and a `slot` of a bone that is not active show
 A skin block holds its attachments. An attachment is `attachment <slot chain>.<name> <type>` and the keys of the type.
 The statements of its body follow it on their own lines. An attachment with a body ends with `end`.
 
+A skin placeholder is a name of an attachment of a `slot` that each skin can fill, as in Spine. A skin that gives the
+`slot` an attachment of that name fills the placeholder. The statement `placeholder <slot chain>.<name>` stands outside
+each skin, and it keeps a placeholder that no skin fills yet. It takes no keys, and nothing draws it. A second
+`placeholder` statement of one name is a refusal, and so is a chain that names no `slot`. The JSON of Spine has no
+such placeholder.
+
 | Type | Keys | Body |
 |---|---|---|
 | `region` | `path`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color` | shapes |
@@ -439,9 +445,9 @@ The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone co
 Under a bone come its slots, then its child bones. The groups Skins, Constraints, Events and Animations follow, each
 with its records under it.
 
-Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. A placeholder
-is a name that another skin gives an attachment of the slot, and the tree shows it once for all the skins. The
-attachment of the active skin stands under its placeholder.
+Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. The
+placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
+attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder.
 
 Each skin in the tree has a visibility dot at the right of its row, as in Spine, and the skin `default` has none. A
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The
@@ -451,6 +457,10 @@ A press on the group Skins picks it, and New Skin of Spine stands under the tree
 block of a new skin into the text as one step of undo, and the cursor goes to its statement. The new skin takes the
 name `skin`, or `skin` and the first number from 2 that no other thing has. Its block goes after the last skin. A
 skeleton with no skin takes it before its first constraint, event or animation, else at the end.
+
+A press on a `slot` picks it, and New Skin Placeholder of Spine stands under the tree. It puts a `placeholder`
+statement after the statement of the `slot`, and the cursor goes to it. The new placeholder takes the name
+`placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has.
 
 The row whose statement holds the cursor is lit. A press on a row puts the cursor on its statement, and thus a press on a bone's row selects the bone in
 the viewport. The wheel scrolls the rows.

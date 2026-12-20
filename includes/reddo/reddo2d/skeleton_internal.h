@@ -64,6 +64,9 @@ typedef struct
 // the body is REDDO2D_NONE for a statement that is no part of it. Each other answer is REDDO2D_READ, or a refusal
 // (skeleton_attachment.c)
 unsigned int skeleton_attachment_read(SkeletonRead *read, const StatementWord *words, unsigned int count);
+// A skin placeholder of a `placeholder` statement, as an attachment with no skin and no keys. The answer is
+// REDDO2D_READ, or a refusal (skeleton_attachment.c)
+unsigned int skeleton_placeholder_read(SkeletonRead *read, const StatementWord *words, unsigned int count);
 unsigned int skeleton_body_read(SkeletonRead *read, const StatementWord *words, unsigned int count);
 // The statement of the words of one line read in the first walk. `at` is the place of the line in the text, and
 // `next` the place of the line after it. The answer is REDDO2D_READ, or a refusal of skeleton_format.md

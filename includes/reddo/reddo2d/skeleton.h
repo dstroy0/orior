@@ -129,7 +129,8 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_CONSTRAINT_VALUES 23u
 
 // The types of an attachment, and its values. `color` is 0xRRGGBBAA. `hull` is the count of the vertices of the hull
-// of a mesh, and `timelines` is whether a linked mesh takes the deform keys of its parent
+// of a mesh, and `timelines` is whether a linked mesh takes the deform keys of its parent. A skin placeholder of a
+// `placeholder` statement is an attachment of the type PLACEHOLDER with no skin, which nothing draws
 #define REDDO2D_ATTACHMENT_REGION 0u
 #define REDDO2D_ATTACHMENT_BOUNDINGBOX 1u
 #define REDDO2D_ATTACHMENT_POINT 2u
@@ -137,6 +138,7 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_ATTACHMENT_MESH 4u
 #define REDDO2D_ATTACHMENT_LINKEDMESH 5u
 #define REDDO2D_ATTACHMENT_PATH 6u
+#define REDDO2D_ATTACHMENT_PLACEHOLDER 7u
 #define REDDO2D_ATTACHMENT_X 0u
 #define REDDO2D_ATTACHMENT_Y 1u
 #define REDDO2D_ATTACHMENT_ROTATION 2u
@@ -281,7 +283,8 @@ typedef struct
 
 // An attachment: its type, its name in the `slot`, the image that `path` names, or for a clip the `slot` where it
 // ends. Then the places of its `slot` and its skin, its shapes, and its x and y in the table of numbers. Last come its
-// given values and its line. The chain of the file is the chain of the `slot`, a dot, and the name.
+// given values and its line. The chain of the file is the chain of the `slot`, a dot, and the name. A placeholder has
+// the skin REDDO2D_NONE, and so the sort puts it after each attachment of a skin.
 //
 // A mesh holds its vertices in the numbers, as x and y of each. A vertex with weights holds the count of its bones,
 // then x, y and the weight for each bone. The bones of the weights are in the table of links, one for each weight.

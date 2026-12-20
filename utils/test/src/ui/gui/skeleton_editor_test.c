@@ -3000,6 +3000,14 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                   (shown_read().properties == CLI_SKELETON_PROPERTIES_NONE) &&
                   (shown_read().picked_row == REDDO2D_NONE),
               "a press on another row ends the pick of the group Skins");
+    const unsigned int cap = tree_row_found(REDDO2D_TREE_SLOT, "cap");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + cap) == (int)WORK_CURSOR) &&
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_SLOT) && (shown_read().picked_row == cap),
+              "a press on a `slot` picks it, and New Skin Placeholder shows under the tree");
+    cli_check(
+        (pressed(work, frame, glyphs, GUI_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+            view_holds(key, "slot root.hat.cap attachment cap\nplaceholder root.hat.cap.placeholder\nskin default"),
+        "New Skin Placeholder puts a `placeholder` statement after the statement of the `slot`");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 

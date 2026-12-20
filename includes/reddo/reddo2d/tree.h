@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tree.h: the tree of a skeleton as Spine's tree shows it, made from a skeleton that the read gives (skeleton.h).
 //
-// Each root bone comes first, in the order of the file. Under a bone come its slots, then its child bones. Under a
-// `slot` come its attachments in the skin `default`. Its skin placeholders follow, as Spine shows them: one for each
-// name that another skin gives an attachment of the `slot`. The attachment of the active skin stands under its
-// placeholder.
+// Each root bone comes first, in the order of the file. Under a bone come its slots, then its child bones.
+//
+// Under a `slot` come its attachments in the skin `default`. Its skin placeholders follow, as Spine shows them. First
+// comes one for each `placeholder` statement of the `slot`. Then comes one for each other name that another skin gives
+// an attachment of the `slot`. The attachment of the active skin stands under its placeholder.
 //
 // Then come the groups Skins, Constraints, Events and Animations, each with its records under it, in the order of the
 // file. A row of a record keeps the line of its statement. A group keeps the line of its first record, 0 where it has
-// none. A placeholder keeps the line of its first attachment
+// none. A placeholder keeps the line of its statement, or of its first attachment
 #ifndef REDDO2D_TREE_H
 #define REDDO2D_TREE_H
 #include "skeleton.h"

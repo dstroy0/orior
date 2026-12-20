@@ -21,7 +21,9 @@ static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0,        
 // The color of each type of attachment where it gives none, in the order of the codes of the types. A `boundingbox`,
 // a clip and a path take the colors of Spine, and each other type takes white
 static const double s_type_colors[] = {0xffffffffu, 0x60f000ffu, 0xffffffffu, 0xce3a3affu,
-                                       0xffffffffu, 0xffffffffu, 0xff7f00ffu};
+                                       0xffffffffu, 0xffffffffu, 0xff7f00ffu, 0xffffffffu};
+_Static_assert(sizeof(s_type_colors) / sizeof(s_type_colors[0]) == (REDDO2D_ATTACHMENT_PLACEHOLDER + 1u),
+               "skeleton_resolve.c: each type of attachment has a color");
 
 // The values of each kind of constraint where it leaves a value out. A mix of y that a constraint leaves out takes its
 // mix of x after this, as Spine gives it

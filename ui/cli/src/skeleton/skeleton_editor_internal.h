@@ -94,11 +94,14 @@ typedef struct
     // the place of the record of each row of the tree in the table of its kind
     unsigned int tree_places[CLI_SKELETON_EDITOR_TREE_ROWS];
     // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
-    // whether the last press in the tree picked the group Skins, and the row of that group
+    // whether the last press in the tree picked the group Skins, and the row of that group. Last come the `slot` that
+    // the last press picked and its row, REDDO2D_NONE for none
     unsigned int skin;
     unsigned long long posed_puts;
     int skins_picked;
     unsigned int skins_row;
+    unsigned int slot_picked;
+    unsigned int slot_row;
     unsigned int mode;
     CliSheetSpan span;
     unsigned int at;
@@ -563,6 +566,8 @@ void skeleton_editor_deform_states(void);
 unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton);
 // 1 where a skin is active, else 0 (skeleton_editor_skin.c)
 int skeleton_editor_skinned(void);
+// the properties of the pick of the tree, CLI_SKELETON_PROPERTIES_SKINS, _SLOT or _NONE
+unsigned int skeleton_editor_properties(void);
 // the visibility dot of each row of the tree that is a skin (skeleton_editor_skin.c)
 void skeleton_editor_skin_states(void);
 // The vertices `made` of a drag in animate mode kept as the deform of the selection, with no key
