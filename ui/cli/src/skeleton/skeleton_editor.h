@@ -456,6 +456,7 @@ typedef struct
     unsigned int shape_count;
     unsigned int shape_places_closed;
     unsigned int properties;
+    unsigned int picked_row;
 } CliSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where CLI_SKELETON_EDITOR_TABS tabs are open as one

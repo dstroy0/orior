@@ -94,10 +94,11 @@ typedef struct
     // the place of the record of each row of the tree in the table of its kind
     unsigned int tree_places[CLI_SKELETON_EDITOR_TREE_ROWS];
     // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
-    // whether the last press in the tree picked the group Skins
+    // whether the last press in the tree picked the group Skins, and the row of that group
     unsigned int skin;
     unsigned long long posed_puts;
     int skins_picked;
+    unsigned int skins_row;
     unsigned int mode;
     CliSheetSpan span;
     unsigned int at;

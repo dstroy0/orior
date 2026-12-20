@@ -379,7 +379,8 @@ EMBED_INLINE Rect skeletonview_row_rect(const SkeletonviewCtx *args)
 }
 
 // The tree drawn: its ground and the line at its left, then each row on show, stepped in by its depth. A group stands
-// in the second text color. The row whose statement holds the cursor of the text stands on the hover's ground
+// in the second text color. The picked group stands on the hover's ground. With no group picked, each record whose
+// statement holds the cursor of the text stands there
 EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -397,7 +398,11 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
     for (unsigned int at = laid->first; (at < shown->rows) && (rect.y < bottom); at += 1u)
     {
         const CliSkeletonTreeRow *const row = &shown->tree[at];
-        if ((row->line != 0u) && ((unsigned long long)row->line == args->lit))
+        // a group shares the line of its first record. Thus only a press on the group lights it
+        const int lit = (shown->picked_row != REDDO2D_NONE) ? (at == shown->picked_row)
+                                                            : ((row->kind != REDDO2D_TREE_GROUP) && (row->line != 0u) &&
+                                                               ((unsigned long long)row->line == args->lit));
+        if (lit)
         {
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->hover);
         }

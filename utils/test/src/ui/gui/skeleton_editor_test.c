@@ -2986,7 +2986,7 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     const unsigned int skins = tree_row_found(REDDO2D_TREE_GROUP, "Skins");
     cli_check((shown_read().properties == CLI_SKELETON_PROPERTIES_NONE) &&
                   (pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + skins) == (int)WORK_CURSOR) &&
-                  (shown_read().properties == CLI_SKELETON_PROPERTIES_SKINS),
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_SKINS) && (shown_read().picked_row == skins),
               "a press on the group Skins picks it, and its properties show under the tree");
     int new_x = 0;
     int new_y = 0;
@@ -2997,7 +2997,8 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                   view_holds(key, "end\nend\nskin skin\nend\n"),
               "New Skin puts the block of the skin skin after the last skin, at the end of the text");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROWS + crown) == (int)WORK_CURSOR) &&
-                  (shown_read().properties == CLI_SKELETON_PROPERTIES_NONE),
+                  (shown_read().properties == CLI_SKELETON_PROPERTIES_NONE) &&
+                  (shown_read().picked_row == REDDO2D_NONE),
               "a press on another row ends the pick of the group Skins");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
