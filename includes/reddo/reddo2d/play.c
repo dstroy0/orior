@@ -417,6 +417,7 @@ void reddo2d_play_ended(const Reddo2dPlayCfg *args)
         play->drawn_taken[image] = 0u;
     }
     play->drawn_count = 0u;
+    EMBED_CALL(reddo2d_scene.ended, Reddo2dSceneCfg, .scene = &play->scene, .owner = args->owner);
     for (unsigned int file = 0u; file < play->maps_read; file += 1u)
     {
         EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &play->maps[file], .owner = args->owner);

@@ -433,6 +433,12 @@ static void skins_checked(unsigned int hero)
     cli_check((surface->edges == 14u) && edge_is(0u, 12.0f, 12.0f, 12.0f, 14.0f) &&
                   edge_is(2u, 16.0f, 14.0f, 16.0f, 12.0f),
               "a sprite skin casts the box of the points of the bones of its live limbs");
+    value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_RENDERER);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check(
+        (surface->edges == 18u) && edge_is(0u, 16.414214f, 13.0f, 17.0f, 12.414214f) &&
+            edge_is(3u, 16.414214f, 11.0f, 11.585786f, 11.0f) && edge_is(4u, 11.585786f, 11.0f, 11.0f, 11.585786f),
+        "a sprite renderer of live limbs casts a shape of eight sides about each capsule, its sides on the capsule");
     value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check((surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f),
@@ -620,9 +626,12 @@ static const char s_outline_text[] = "game outline\n"
                                      "light torch spot outer_radius 10 direction 0\n"
                                      "object hero sprite_index a.hero light torch light_x 2 light_y -1 "
                                      "shadow_caster sprite_renderer\n"
-                                     "object ball sprite_index a.disc shadow_caster sprite_renderer\n";
+                                     "object ball sprite_index a.disc shadow_caster sprite_renderer\n"
+                                     "object shade sprite_index a.hero mask_index a.disc alpha_cutoff 0.5 "
+                                     "shadow_caster sprite_renderer\n";
 
-// the hero, an L of 7 pixels with its pivot at 1, 4, and the disc of radius 30 about its pivot at 32, 32
+// The hero in two frames with its pivot at 1, 4. Its first frame is an L of 7 pixels, and its second a square of 2
+// under a row of 2 at a quarter of an alpha. Last is the disc of radius 30 about its pivot at 32, 32
 static const char s_outline_atlas_text[] = "a.png\n"
                                            "size: 72, 64\n"
                                            "disc\n"
@@ -630,12 +639,18 @@ static const char s_outline_atlas_text[] = "a.png\n"
                                            "  pivot: 32, 32\n"
                                            "hero\n"
                                            "  bounds: 0, 0, 4, 4\n"
+                                           "  index: 0\n"
+                                           "  pivot: 1, 4\n"
+                                           "hero\n"
+                                           "  bounds: 4, 0, 4, 4\n"
+                                           "  index: 1\n"
                                            "  pivot: 1, 4\n";
 
 static Color s_shape[72u * 64u];
 static Raster s_shapes[REDDO2D_SCENE_IMAGES];
 
-// the page of the outlines: the L of the hero down its first column and along its last row, and the disc
+// The page of the outlines. It holds the L of the first frame of the hero down its first column and along its last
+// row. The second frame holds a square in its last two rows, under a row at a quarter of an alpha. Then comes the disc
 static void shapes_painted(void)
 {
     for (unsigned int y = 0u; y < 64u; y += 1u)
@@ -645,30 +660,39 @@ static void shapes_painted(void)
             const int across = (2 * (int)x) + 1 - 80;
             const int down = (2 * (int)y) + 1 - 64;
             const int hero = (x < 4u) && (y < 4u) && ((x == 0u) || (y == 3u));
+            const int square = (x >= 4u) && (x < 6u) && (y >= 2u) && (y < 4u);
+            const int faint = (x >= 4u) && (x < 6u) && (y == 1u);
             const int disc = (x >= 8u) && (((across * across) + (down * down)) <= 3600);
-            s_shape[(y * 72u) + x] = (hero || disc) ? CHECK_WHITE : 0u;
+            s_shape[(y * 72u) + x] = (hero || square || disc) ? CHECK_WHITE : (faint ? 0x40404040u : 0u);
         }
     }
     s_shapes[0] = (Raster){72u, 64u, s_shape, NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
 }
 
-// whether the point `at` of the outline of the object `object` is `x`, `y`
-static int outline_is(unsigned int object, unsigned int at, embed_i32 x, embed_i32 y)
+// the outline of the frame `frame` of the sprite `sprite`, at the alpha cutoff of the object `object`
+static const Reddo2dSceneOutline *outline_of(unsigned int object, unsigned int sprite, unsigned int frame)
 {
-    return (s_scene.outline[object][at][0] == x) && (s_scene.outline[object][at][1] == y);
+    return &s_scene.outlines[(s_scene.caster_cutoff[object] * s_scene.frames_count) + s_scene.first[sprite] + frame];
 }
 
-// Whether each point of the outline of the ball lies 28 to 32 pixels from its pivot. The shape must also have the area
-// of its disc, with the outside at the right of each edge
-static int disc_outlined(unsigned int object)
+// whether the point `at` of the outline `outline` is `x`, `y`
+static int outline_is(const Reddo2dSceneOutline *outline, unsigned int at, embed_i32 x, embed_i32 y)
 {
-    const unsigned int count = s_scene.outline_count[object];
+    return (at < outline->count) && (s_scene.outline_points[outline->first + at][0] == x) &&
+           (s_scene.outline_points[outline->first + at][1] == y);
+}
+
+// Whether each point of the outline `outline` of the disc lies 28 to 32 pixels from its pivot. The shape must also
+// have the area of the disc, with the outside at the right of each edge
+static int disc_outlined(const Reddo2dSceneOutline *outline)
+{
+    const unsigned int count = outline->count;
     int about = (count >= 8u) && (count <= REDDO2D_OUTLINE_POINTS);
     embed_i32 twice = 0;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const embed_i32 *const point = s_scene.outline[object][at];
-        const embed_i32 *const next = s_scene.outline[object][(at + 1u) % count];
+        const embed_i32 *const point = s_scene.outline_points[outline->first + at];
+        const embed_i32 *const next = s_scene.outline_points[outline->first + ((at + 1u) % count)];
         const embed_i32 square = (point[0] * point[0]) + (point[1] * point[1]);
         about = about && (square >= (28 * 28)) && (square <= (32 * 32));
         twice += (point[0] * next[1]) - (next[0] * point[1]);
@@ -687,18 +711,34 @@ static void outlines_checked(void)
         REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "hero"));
     const unsigned int ball =
         REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "ball"));
-    cli_check((s_scene.caster_sprite[hero] == 1u) && (s_scene.caster_sprite[ball] == 0u),
-              "a sprite caster has the place of the sprite of its mask, else of its sprite");
+    const unsigned int shade =
+        REDDO2D_GAME_INDEX(EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "shade"));
+    cli_check((s_scene.caster_sprite[hero] == REDDO2D_NONE) && (s_scene.caster_sprite[ball] == REDDO2D_NONE) &&
+                  (s_scene.caster_sprite[shade] == 0u),
+              "a sprite caster has the place of the sprite of its mask, else none");
+    cli_check((s_scene.cutoffs_count == 2u) && (s_scene.cutoffs[0] == 26u) && (s_scene.cutoffs[1] == 128u) &&
+                  (s_scene.caster_cutoff[hero] == 0u) && (s_scene.caster_cutoff[ball] == 0u) &&
+                  (s_scene.caster_cutoff[shade] == 1u),
+              "each alpha cutoff of the sprite casters is a byte, rounded up, and casters of one cutoff share it");
     shapes_painted();
     cli_check(EMBED_CALL(reddo2d_scene.outlined, Reddo2dSceneCfg, .scene = &s_scene, .game_read = &s_game,
                          .owner = g_view_owner, .images = s_shapes) == REDDO2D_READ,
               "the outlines of the sprite casters are traced");
-    cli_check((s_scene.outline_count[hero] == 6u) && outline_is(hero, 0u, -1, 0) && outline_is(hero, 1u, 3, 0) &&
-                  outline_is(hero, 2u, 3, -1) && outline_is(hero, 3u, 0, -1) && outline_is(hero, 4u, 0, -4) &&
-                  outline_is(hero, 5u, -1, -4),
+    const Reddo2dSceneOutline *const first = outline_of(hero, 1u, 0u);
+    cli_check((first->count == 6u) && outline_is(first, 0u, -1, 0) && outline_is(first, 1u, 3, 0) &&
+                  outline_is(first, 2u, 3, -1) && outline_is(first, 3u, 0, -1) && outline_is(first, 4u, 0, -4) &&
+                  outline_is(first, 5u, -1, -4),
               "an outline of few corners keeps each, from the origin of the sprite, with the shape at their left");
-    cli_check(disc_outlined(ball),
+    cli_check(disc_outlined(outline_of(ball, 0u, 0u)),
               "an outline of many corners keeps 32 at most, each near the edge of the shape, and keeps its area");
+    const Reddo2dSceneOutline *const low = outline_of(hero, 1u, 1u);
+    const Reddo2dSceneOutline *const high = outline_of(shade, 1u, 1u);
+    cli_check((low->count == 4u) && outline_is(low, 0u, -1, 0) && outline_is(low, 1u, 1, 0) &&
+                  outline_is(low, 2u, 1, -3) && outline_is(low, 3u, -1, -3),
+              "each frame of a sprite has its outline, and a pixel at the cutoff or above it is in the shape");
+    cli_check((high->count == 4u) && outline_is(high, 0u, -1, 0) && outline_is(high, 1u, 1, 0) &&
+                  outline_is(high, 2u, 1, -2) && outline_is(high, 3u, -1, -2),
+              "a pixel below the alpha cutoff is out of the outline at that cutoff");
     const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 8u, 16u, 32u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
@@ -719,10 +759,19 @@ static void outlines_checked(void)
               "a sprite caster gives an edge for each side of its outline, at the place of the instance");
     cli_check(edge_shaped(0u, 0u, 6u) && edge_shaped(5u, 0u, 6u) && edge_shaped(6u, 0u, 0u) && edge_shaped(15u, 0u, 0u),
               "the edges of an outline name that outline as their shape, and the sides of the ground name none");
+    s_world.image_index[row_of("hero")] = REDDO2D_FIXED(1);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && edge_is(0u, 11.0f, 12.0f, 13.0f, 12.0f) &&
+                  edge_is(3u, 11.0f, 9.0f, 11.0f, 12.0f),
+              "a sprite caster casts the outline of the frame on show");
+    s_world.image_index[row_of("hero")] = 0;
     s_world.image_xscale[row_of("hero")] = REDDO2D_FIXED(-1);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check(edge_is(0u, 9.0f, 12.0f, 13.0f, 12.0f) && edge_is(5u, 13.0f, 12.0f, 13.0f, 8.0f),
               "a negative scale mirrors the outline, and its edges go the other way to keep the outside at the right");
+    EMBED_CALL(reddo2d_scene.ended, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner);
+    cli_check((s_scene.outlines == NULL) && (s_scene.outline_cell == NULL),
+              "the end of the outlines gives their cell back");
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     cli_check((game_of("game g\nview 32 24\natlas a a.atlas\nmap one maps/one.tmx\nobject ghost shadow_caster "
                        "sprite_renderer\n") == REDDO2D_READ) &&

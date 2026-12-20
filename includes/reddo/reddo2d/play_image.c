@@ -139,15 +139,20 @@ static unsigned int image_svg_painted(Reddo2dPlay *play, unsigned int image, int
     return answer;
 }
 
-// whether the first frame of the sprite of a sprite caster of `play` is on the image `image`
+// Whether the outlines of `play` trace the image `image`. They do where the game has a sprite caster and a frame of a
+// sprite of pixels is on that image
 static int image_outlined(const Reddo2dPlay *play, unsigned int image)
 {
     const Reddo2dScene *const scene = &play->scene;
     int outlined = 0;
-    for (unsigned int object = 0u; !outlined && (object < play->game.count.objects); object += 1u)
+    for (unsigned int sprite = 0u; !outlined && (scene->cutoffs_count != 0u) && (sprite < scene->sprites_count);
+         sprite += 1u)
     {
-        const unsigned int sprite = scene->caster_sprite[object];
-        outlined = (sprite != REDDO2D_NONE) && (scene->frames[scene->first[sprite]].image == image);
+        const unsigned int frames = (scene->live[sprite] == NULL) ? scene->sprites[sprite].frames : 0u;
+        for (unsigned int index = 0u; !outlined && (index < frames); index += 1u)
+        {
+            outlined = scene->frames[scene->first[sprite] + index].image == image;
+        }
     }
     return outlined;
 }

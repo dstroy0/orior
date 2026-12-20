@@ -1,16 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// scene_outline.c: the outline of each sprite renderer shadow caster, as Unity's Shadow Caster 2D takes the shape of a
-// sprite. The shape is the pixels of the first frame of the mask of the object whose alpha is above 0. The trace starts
-// at the first such pixel in the order of the rows. It keeps that pixel and each pixel that touches the shape at a side
-// or at a corner.
+// scene_outline.c: the outlines of the sprite renderer shadow casters, as Unity's Shadow Caster 2D takes the shape of a
+// sprite. The shape of a frame at a cutoff is its pixels whose alpha is at or above that cutoff. The trace starts at
+// the first such pixel in the order of the rows. It keeps that pixel and each pixel that touches the shape at a side or
+// at a corner.
 //
 // The trace goes on the lines between the pixels, with the shape at the left of its way. Thus the outside is at the
 // right, as the edges of a box caster have it. A point of the outline is a corner where the way turns.
 //
 // An outline of more than REDDO2D_OUTLINE_POINTS corners keeps that many. The first point is the start of the trace.
 // Each next point is the corner farthest from the lines of the points before it. The points stop where no corner is a
-// pixel off a line
+// pixel off a line.
+//
+// Each frame of each sprite of pixels has an outline at each cutoff of the scene. A first pass counts the points, and
+// the cell of the outlines then takes their count. A second pass writes them
 #include "../../platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene.h"
@@ -19,25 +22,26 @@
 #define OUTLINE_TOLERANCE 1.0
 
 // The frame of a trace. It holds the pixels of its top left in its image and the pixels of a row of that image. Then
-// it holds the width and the height of the frame
+// it holds the width and the height of the frame, and the least alpha of a pixel of the shape, 1 at least
 typedef struct
 {
     const Color *pixels;
     unsigned int stride;
     unsigned int width;
     unsigned int height;
+    embed_u32 cutoff;
 } OutlineFrame;
 
-// whether the pixel `x`, `y` of `frame` has an alpha above 0, 0 for a pixel past the frame
+// whether the pixel `x`, `y` of `frame` has an alpha at or above its cutoff, 0 for a pixel past the frame
 static int outline_inside(const OutlineFrame *frame, embed_i32 x, embed_i32 y)
 {
     // a place 0 or more holds in an unsigned int
     const int on = (x >= 0) && (y >= 0) && ((unsigned int)x < frame->width) && ((unsigned int)y < frame->height);
-    return on && ((frame->pixels[((unsigned int)y * frame->stride) + (unsigned int)x] >> 24u) != 0u);
+    return on && ((frame->pixels[((unsigned int)y * frame->stride) + (unsigned int)x] >> 24u) >= frame->cutoff);
 }
 
-// The first pixel of `frame` in the order of the rows whose alpha is above 0, into `start`. Each row jumps over its
-// words of 0. The answer is 0 where the frame has no such pixel
+// The first pixel of `frame` in the order of the rows whose alpha is at or above its cutoff, into `start`. Each row
+// jumps over its words of 0. The answer is 0 where the frame has no such pixel
 static int outline_start(const OutlineFrame *frame, embed_i32 start[2])
 {
     for (unsigned int y = 0u; y < frame->height; y += 1u)
@@ -50,7 +54,7 @@ static int outline_start(const OutlineFrame *frame, embed_i32 start[2])
                                             .bytes = (size_t)(frame->width - x) * sizeof(Color), .val = 0u);
             // the words of 0 in a row are fewer than its width, which an unsigned int holds
             x += (unsigned int)(clear / sizeof(Color));
-            if ((x < frame->width) && ((row[x] >> 24u) != 0u))
+            if ((x < frame->width) && ((row[x] >> 24u) >= frame->cutoff))
             {
                 // a place in a frame holds in an embed_i32
                 start[0] = (embed_i32)x;
@@ -155,17 +159,15 @@ static double outline_farthest(const embed_i32 (*points)[2], const unsigned char
     return most;
 }
 
-// The outline of the object `object` of `scene` from the frame `frame` of the image `image`. The trace takes one cell
-// from `owner` for the corners and their marks, and gives it back. The answer is REDDO2D_READ, or REDDO2D_NO_CELL
-static unsigned int outline_made(Reddo2dScene *scene, unsigned int object, const Reddo2dSceneFrame *frame,
-                                 const Raster *image, const CellOwner *owner)
+// The points that the outline of `shape` keeps, from the origin of the sprite at `left`, `top` of the frame. Their
+// count goes into `kept_out`, and the points go into `put` where it is not NULL. The trace takes one cell from `owner`
+// for the corners and their marks, and gives it back. The answer is REDDO2D_READ, or REDDO2D_NO_CELL
+static unsigned int outline_kept(const OutlineFrame *shape, embed_i32 left, embed_i32 top, embed_i32 (*put)[2],
+                                 unsigned int *kept_out, const CellOwner *owner)
 {
-    const int drawn = image->pixels != NULL;
-    const OutlineFrame shape = {drawn ? &image->pixels[(frame->source_y * image->width) + frame->source_x] : NULL,
-                                image->width, drawn ? frame->width : 0u, frame->height};
+    *kept_out = 0u;
     embed_i32 start[2] = {0, 0};
-    const unsigned int count =
-        outline_start(&shape, start) ? outline_walked(&shape, start, frame->left, frame->top, NULL) : 0u;
+    const unsigned int count = outline_start(shape, start) ? outline_walked(shape, start, left, top, NULL) : 0u;
     if (count == 0u)
     {
         return REDDO2D_READ;
@@ -178,7 +180,7 @@ static unsigned int outline_made(Reddo2dScene *scene, unsigned int object, const
     }
     embed_i32(*const points)[2] = (embed_i32(*)[2])(void *)cell;
     unsigned char *const kept = &cell[(size_t)count * sizeof(embed_i32[2])];
-    (void)outline_walked(&shape, start, frame->left, frame->top, points);
+    (void)outline_walked(shape, start, left, top, points);
     const int whole = count <= REDDO2D_OUTLINE_POINTS;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .bytes = count, .val = whole ? 1u : 0u);
     kept[0] = 1u;
@@ -189,32 +191,89 @@ static unsigned int outline_made(Reddo2dScene *scene, unsigned int object, const
         kept[farthest] = 1u;
         marked += 1u;
     }
-    unsigned int put = 0u;
+    unsigned int written = 0u;
     for (unsigned int at = 0u; at < count; at = outline_next(kept, at, count))
     {
-        scene->outline[object][put][0] = points[at][0];
-        scene->outline[object][put][1] = points[at][1];
-        put += 1u;
+        if (put != NULL)
+        {
+            put[written][0] = points[at][0];
+            put[written][1] = points[at][1];
+        }
+        written += 1u;
     }
-    scene->outline_count[object] = put;
+    *kept_out = written;
     g_platform_guard->buf_release(cell, owner);
     return REDDO2D_READ;
+}
+
+// The pass over each frame of each sprite of pixels of `scene`, at each cutoff. Where the scene has no outlines yet,
+// the pass counts the points alone. Else it writes each outline and its points. The count of the points goes into
+// `points_out`. A sprite of live limbs has no frame of pixels to trace. The answer is REDDO2D_READ, or REDDO2D_NO_CELL
+static unsigned int outline_passed(Reddo2dScene *scene, const Reddo2dSceneCfg *args, unsigned int *points_out)
+{
+    unsigned int points = 0u;
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int sprite = 0u; (answer == REDDO2D_READ) && (sprite < scene->sprites_count); sprite += 1u)
+    {
+        const unsigned int frames = (scene->live[sprite] == NULL) ? scene->sprites[sprite].frames : 0u;
+        for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < frames); index += 1u)
+        {
+            const unsigned int place = scene->first[sprite] + index;
+            const Reddo2dSceneFrame *const frame = &scene->frames[place];
+            const Raster *const image = &args->images[frame->image];
+            const int drawn = image->pixels != NULL;
+            for (unsigned int cutoff = 0u; (answer == REDDO2D_READ) && (cutoff < scene->cutoffs_count); cutoff += 1u)
+            {
+                const OutlineFrame shape = {
+                    drawn ? &image->pixels[(frame->source_y * image->width) + frame->source_x] : NULL, image->width,
+                    drawn ? frame->width : 0u, frame->height, scene->cutoffs[cutoff]};
+                embed_i32(*const put)[2] = (scene->outlines != NULL) ? &scene->outline_points[points] : NULL;
+                unsigned int kept = 0u;
+                answer = outline_kept(&shape, frame->left, frame->top, put, &kept, args->owner);
+                if (scene->outlines != NULL)
+                {
+                    scene->outlines[(cutoff * scene->frames_count) + place] = (Reddo2dSceneOutline){points, kept};
+                }
+                points += kept;
+            }
+        }
+    }
+    *points_out = points;
+    return answer;
 }
 
 unsigned int reddo2d_scene_outlined(const Reddo2dSceneCfg *args)
 {
     Reddo2dScene *const scene = args->scene;
-    const Reddo2dGame *const game = args->game_read;
-    unsigned int answer = REDDO2D_READ;
-    for (unsigned int object = 0u; (answer == REDDO2D_READ) && (object < game->count.objects); object += 1u)
+    reddo2d_scene_ended(args);
+    unsigned int points = 0u;
+    const unsigned int counted = outline_passed(scene, args, &points);
+    const size_t records = (size_t)scene->cutoffs_count * scene->frames_count;
+    if ((counted != REDDO2D_READ) || (records == 0u))
     {
-        const unsigned int sprite = scene->caster_sprite[object];
-        scene->outline_count[object] = 0u;
-        if (sprite != REDDO2D_NONE)
-        {
-            const Reddo2dSceneFrame *const frame = &scene->frames[scene->first[sprite]];
-            answer = outline_made(scene, object, frame, &args->images[frame->image], args->owner);
-        }
+        return counted;
     }
-    return answer;
+    const size_t record_bytes = records * sizeof(Reddo2dSceneOutline);
+    unsigned char *const cell =
+        g_platform_guard->persistent_buf_alloc(record_bytes + ((size_t)points * sizeof(embed_i32[2])), args->owner);
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .bytes = record_bytes, .val = 0u);
+    scene->outline_cell = cell;
+    scene->outlines = (Reddo2dSceneOutline *)(void *)cell;
+    scene->outline_points = (embed_i32(*)[2])(void *)&cell[record_bytes];
+    scene->outline_points_count = points;
+    return outline_passed(scene, args, &points);
+}
+
+void reddo2d_scene_ended(const Reddo2dSceneCfg *args)
+{
+    Reddo2dScene *const scene = args->scene;
+    g_platform_guard->buf_release(scene->outline_cell, args->owner);
+    scene->outline_cell = NULL;
+    scene->outlines = NULL;
+    scene->outline_points = NULL;
+    scene->outline_points_count = 0u;
 }

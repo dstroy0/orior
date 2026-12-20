@@ -104,10 +104,7 @@ static DrawRole draw_role(const Reddo2dObject *object)
     const embed_u32 casting = (embed_u32)(value[REDDO2D_OBJECT_CASTING_OPTION] >> REDDO2D_FIXED_SHIFT);
     const int self = (casting == REDDO2D_CASTING_SELF) || (casting == REDDO2D_CASTING_CAST_AND_SELF);
     const embed_u32 renderer = self ? COMPOSITOR_SHADOW_SELF : COMPOSITOR_SHADOW_UNSHADOWED;
-    // a cutoff from 0 to 1 in 16.16 times 255, rounded up, is a byte
-    const embed_u32 cutoff =
-        (embed_u32)((((embed_i64)value[REDDO2D_OBJECT_ALPHA_CUTOFF] * 255) + (SCENE_WHOLE - 1)) / SCENE_WHOLE);
-    return (DrawRole){(caster == REDDO2D_CASTER_NONE) ? COMPOSITOR_SHADOW_TAKES : renderer, cutoff,
+    return (DrawRole){(caster == REDDO2D_CASTER_NONE) ? COMPOSITOR_SHADOW_TAKES : renderer, scene_cutoff(object),
                       object->caster_layers};
 }
 

@@ -310,7 +310,7 @@ static int light_meets(const LightGather *gather, float left, float top, float r
            (top <= gather->reach[3]);
 }
 
-// The points of the shape of a caster. They are the outline of its mask in whole pixels, or the points of the shape
+// The points of the shape of a caster. They are the outline of a frame in whole pixels, or the points of the shape
 // editor in 16.16, each from the place of its instance. Else they are the corners of a box in the pixels of the
 // window. `count` is the count of the points
 typedef struct
@@ -602,9 +602,91 @@ static void light_shape(LightGather *gather, unsigned int row, const LightShape 
     light_polygon(gather, shape, place, caster);
 }
 
+// The way of each corner of the shape of a capsule from the center of its end, along the capsule and across it. The
+// first four go about the far end and the last four about the near end. The angle falls from corner to corner, the way
+// round of a box
+static const float s_limb_corners[8][2] = {
+    {0.38268343f, 0.92387953f},  {0.92387953f, 0.38268343f},   {0.92387953f, -0.38268343f},
+    {0.38268343f, -0.92387953f}, {-0.38268343f, -0.92387953f}, {-0.92387953f, -0.38268343f},
+    {-0.92387953f, 0.38268343f}, {-0.38268343f, 0.92387953f},
+};
+
+// the length of the way to a corner over the radius, 1 over the cosine of 22.5 degrees. Thus the sides touch the
+// capsule
+#define LIGHT_LIMB_REACH 1.0823922f
+
+// The gather and the caster of the live limbs of a sprite renderer
+typedef struct
+{
+    LightGather *gather;
+    const LightCaster *caster;
+} LightLimbs;
+
+// The edges of the shape of eight sides about the capsule `capsule` of the live limbs. The sides touch the capsule, and
+// so the shape holds it. A capsule of no length goes across
+static void light_limb(void *context, const SceneCapsule *capsule)
+{
+    const LightLimbs *const limbs = context;
+    LightGather *const gather = limbs->gather;
+    const float ends[2][2] = {{light_window(gather, capsule->x0, 0), light_window(gather, capsule->y0, 0)},
+                              {light_window(gather, capsule->x1, 0), light_window(gather, capsule->y1, 0)}};
+    const float way[2] = {ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]};
+    const float length = arith_root_f32((way[0] * way[0]) + (way[1] * way[1]));
+    const float along[2] = {(length > 0.0f) ? (way[0] / length) : 1.0f, (length > 0.0f) ? (way[1] / length) : 0.0f};
+    const float radius = light_window(gather, capsule->radius, 0) * LIGHT_LIMB_REACH;
+    float corners[8][2];
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        const float *const end = ends[(at < 4u) ? 1u : 0u];
+        const float *const corner = s_limb_corners[at];
+        corners[at][0] = end[0] + (radius * ((corner[0] * along[0]) - (corner[1] * along[1])));
+        corners[at][1] = end[1] + (radius * ((corner[0] * along[1]) + (corner[1] * along[0])));
+    }
+    const LightShape shape = {NULL, NULL, (const float (*)[2])corners, 8u};
+    const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    light_polygon(gather, &shape, still, limbs->caster);
+}
+
+// The edges of the sprite renderer caster at the row `row` of the world, of the object `named`. The sprite is the mask
+// of the instance where the object has a mask, else the sprite of the instance. Its frame is the frame on show, and
+// the edges are its outline at the alpha cutoff of the object. A sprite of live limbs gives the shape of each capsule
+static void light_renderer(LightGather *gather, unsigned int row, unsigned int named, const LightCaster *caster)
+{
+    const SceneView *const view = gather->view;
+    const Reddo2dScene *const scene = view->scene;
+    const Reddo2dWorld *const world = view->world;
+    const unsigned int sprite = (scene->caster_sprite[named] != REDDO2D_NONE) ? world->mask[row] : world->sprite[row];
+    const unsigned int frames = (sprite < scene->sprites_count) ? scene->sprites[sprite].frames : 0u;
+    if (frames == 0u)
+    {
+        return;
+    }
+    if (scene->live[sprite] != NULL)
+    {
+        const SceneLive instance = scene_live_made(
+            view, row, sprite, scene_between(world->xprevious[row], world->x[row], view->alpha) - view->view_x,
+            scene_between(world->yprevious[row], world->y[row], view->alpha) - view->view_y);
+        LightLimbs limbs = {gather, caster};
+        scene_live_walked(view, &instance, light_limb, &limbs);
+        return;
+    }
+    const embed_i32 index = world->image_index[row] >> REDDO2D_FIXED_SHIFT;
+    // a sprite has far fewer frames than an embed_i32 holds, and an index 0 or more holds in an unsigned int
+    const unsigned int shown =
+        (index < 0) ? 0u : (((unsigned int)index < frames) ? (unsigned int)index : (frames - 1u));
+    if (scene->outlines != NULL)
+    {
+        const Reddo2dSceneOutline *const outline =
+            &scene->outlines[(scene->caster_cutoff[named] * scene->frames_count) + scene->first[sprite] + shown];
+        const LightShape shape = {(const embed_i32(*)[2]) & scene->outline_points[outline->first], NULL, NULL,
+                                  outline->count};
+        light_shape(gather, row, &shape, caster);
+    }
+}
+
 // The edges of the caster at the row `row` of the world, by the source of its shape, as Unity's Shadow Caster 2D
 // takes it. A shape editor gives the edges of its points, and the box of its mask where it has none. A sprite renderer
-// gives the outline of the mask of its sprite.
+// gives the outline of the frame on show, or the shapes of its live limbs.
 //
 // A collider gives the box of each body of its ragdoll where its sprite has live limbs and a ragdoll. A sprite skin
 // gives the box of the bones of its live limbs. Each gives the box of its mask where it has neither
@@ -643,8 +725,7 @@ static void light_caster(LightGather *gather, unsigned int row, const Reddo2dObj
     }
     if (source == REDDO2D_CASTER_SPRITE_RENDERER)
     {
-        const LightShape shape = {scene->outline[named], NULL, NULL, scene->outline_count[named]};
-        light_shape(gather, row, &shape, caster);
+        light_renderer(gather, row, named, caster);
     }
     if (boxed || ((source == REDDO2D_CASTER_SHAPE_EDITOR) && !shaped))
     {

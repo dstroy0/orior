@@ -3,10 +3,10 @@
 // scene.c: the make of a scene. Each run of regions of one name in an atlas is a sprite, and the make counts the runs
 // first. The sprites then sort by name once. Each use of an image is a record with its path. The records sort by path
 // once, and each run of one path is one image of the compositor
-#include "scene.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "map.h"
 #include "memoria_operor/memoria_operor.h"
+#include "scene_internal.h"
 #include "statement.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -459,25 +459,44 @@ static unsigned int scene_sprite_found(const Reddo2dScene *scene, const char *na
     return REDDO2D_NONE;
 }
 
-// The sprite of the mask of each sprite renderer shadow caster of `game`, else of its sprite. An object of another
-// caster has REDDO2D_NONE, and each object has no outline yet. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with
-// the line of the object in `line_out`
+// The place of the cutoff `cutoff` among the cutoffs of `scene`, which takes it as a new cutoff where it has none. The
+// cutoffs are at most one for each object. Thus a new cutoff always has room
+static unsigned int scene_cutoff_found(Reddo2dScene *scene, embed_u32 cutoff)
+{
+    unsigned int place = 0u;
+    while ((place < scene->cutoffs_count) && (scene->cutoffs[place] != cutoff))
+    {
+        place += 1u;
+    }
+    scene->cutoffs[place] = cutoff;
+    scene->cutoffs_count += (place == scene->cutoffs_count) ? 1u : 0u;
+    return place;
+}
+
+// The sprite of the mask of each sprite renderer shadow caster of `game`, else REDDO2D_NONE, and the place of its alpha
+// cutoff. Each cutoff takes the least alpha of a pixel of an outline, 1 at least. An object of another caster has
+// REDDO2D_NONE, and the scene has no outlines yet. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN with the line of
+// an object in `line_out`. That object casts the outline of its sprite but has no mask and no sprite
 static unsigned int scene_casters_found(Reddo2dScene *scene, const Reddo2dSceneCfg *args)
 {
     const Reddo2dGame *const game = args->game_read;
+    scene->cutoffs_count = 0u;
+    scene->outlines = NULL;
+    scene->outline_points = NULL;
+    scene->outline_points_count = 0u;
     for (unsigned int object = 0u; object < game->count.objects; object += 1u)
     {
         const Reddo2dObject *const named = &game->objects[object];
         const int sprite = named->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_RENDERER);
         const unsigned int mask = sprite ? scene_sprite_found(scene, named->mask) : REDDO2D_NONE;
-        scene->caster_sprite[object] =
-            ((mask == REDDO2D_NONE) && sprite) ? scene_sprite_found(scene, named->sprite) : mask;
-        scene->outline_count[object] = 0u;
-        if (sprite && (scene->caster_sprite[object] == REDDO2D_NONE))
+        scene->caster_sprite[object] = mask;
+        if (sprite && (mask == REDDO2D_NONE) && (scene_sprite_found(scene, named->sprite) == REDDO2D_NONE))
         {
             *args->line_out = named->line;
             return REDDO2D_NAME_UNKNOWN;
         }
+        const embed_u32 cutoff = scene_cutoff(named);
+        scene->caster_cutoff[object] = sprite ? scene_cutoff_found(scene, (cutoff == 0u) ? 1u : cutoff) : 0u;
     }
     return REDDO2D_READ;
 }

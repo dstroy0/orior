@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_internal.h: what the draw of a scene and its lights share. That is the place between two steps, the lamps
-// and the casters of a draw, and the live limbs of an instance in their place. The sources of the draw alone include
-// this (scene_draw.c, scene_light.c, scene_live.c)
+// and the casters of a draw, and the live limbs of an instance in their place. The sources of the draw and of the
+// casters alone include this (scene.c, scene_draw.c, scene_light.c, scene_live.c)
 #ifndef REDDO2D_SCENE_INTERNAL_H
 #define REDDO2D_SCENE_INTERNAL_H
 #include "scene.h"
@@ -18,6 +18,15 @@ EMBED_INLINE embed_i32 scene_between(embed_i32 before, embed_i32 after, embed_i3
 {
     // two places of a room lie inside 32767 pixels, and a share of their way stays inside 32 bits
     return before + (embed_i32)((((embed_i64)after - (embed_i64)before) * alpha) / SCENE_WHOLE);
+}
+
+// The alpha cutoff of `object` as a byte. A pixel at or above the cutoff marks the stencil, as Unity's test keeps it.
+// Thus the cutoff rounds up, and the outline of a sprite takes each pixel at or above it
+EMBED_INLINE embed_u32 scene_cutoff(const Reddo2dObject *object)
+{
+    // a cutoff from 0 to 1 in 16.16 times 255, rounded up, is a byte
+    return (embed_u32)((((embed_i64)object->value[REDDO2D_OBJECT_ALPHA_CUTOFF] * 255) + (SCENE_WHOLE - 1)) /
+                       SCENE_WHOLE);
 }
 
 // The view of a draw. It holds the scene, the world, the surface of the compositor, and the top left of the view in

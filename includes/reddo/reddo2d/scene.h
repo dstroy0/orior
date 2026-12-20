@@ -91,6 +91,14 @@ typedef struct
     embed_u32 color;
 } Reddo2dSceneBar;
 
+// The outline of one frame at one alpha cutoff: the first of its points among the outline points of the scene, and
+// their count. A count of 0 is a frame with no outline
+typedef struct
+{
+    unsigned int first;
+    unsigned int count;
+} Reddo2dSceneOutline;
+
 // A scene. It holds the sprites in the order of their names, which the world takes, and the first frame of each. It
 // holds the frames. It holds the root of each frame and of the next, from the `root` of its region. The sprites of
 // the world point to them.
@@ -105,9 +113,14 @@ typedef struct
 // mask is the image `n + 2 * bases`. It holds the sprite of each sprite light, and the bit of the flag `shadow` in each
 // map, 0 where no tile has it.
 //
-// For each object whose shadow caster is `sprite_renderer`, it holds the sprite of its mask, else REDDO2D_NONE. Then it
-// holds the points of the outline of the first frame of that sprite, in pixels from the origin of the sprite. Then
-// their count.
+// For each object whose shadow caster is `sprite_renderer`, it holds the sprite of its mask, else REDDO2D_NONE. It also
+// holds the place of its alpha cutoff among the cutoffs. The cutoffs are the least alpha of a pixel of an outline, one
+// for each alpha cutoff of those objects, with their count.
+//
+// The outlines follow, one for each frame at each cutoff. The outline of the frame `f` at the cutoff `c` is the
+// outline `c * frames_count + f`. A frame of a sprite of live limbs has no outline. The points of the outlines come
+// next, in pixels from the origin of the sprite, with their count. The outlines and their points lie in one cell, which
+// the play gives back at its end.
 //
 // The draw takes the drawn frames, at the whole scale `drawn_scale` of the window. They are the frames in the pixels of
 // the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
@@ -147,8 +160,13 @@ typedef struct
     unsigned int light_sprite[REDDO2D_LIGHTS];
     embed_u32 shadow_bit[REDDO2D_MAPS];
     unsigned int caster_sprite[REDDO2D_OBJECTS];
-    embed_i32 outline[REDDO2D_OBJECTS][REDDO2D_OUTLINE_POINTS][2];
-    unsigned int outline_count[REDDO2D_OBJECTS];
+    unsigned int caster_cutoff[REDDO2D_OBJECTS];
+    embed_u32 cutoffs[REDDO2D_OBJECTS];
+    unsigned int cutoffs_count;
+    Reddo2dSceneOutline *outlines;
+    embed_i32 (*outline_points)[2];
+    unsigned int outline_points_count;
+    void *outline_cell;
     Reddo2dSceneFrame drawn_frames[REDDO2D_REGIONS];
     unsigned int drawn_scale;
     embed_u64 order[REDDO2D_INSTANCES];
@@ -195,11 +213,16 @@ typedef struct
 //   Also at the line of the `object` statement, for a sprite renderer shadow caster with no mask and no sprite that
 //   they hold.
 unsigned int reddo2d_scene_made(const Reddo2dSceneCfg *args);
-// The outline of each sprite renderer shadow caster of `game_read` put into `scene`, from the alpha of `images`. These
-// are the pixels of each image of the scene at the scale 1. The trace of a frame takes one cell from `owner`, which the
-// call gives back. A frame with no pixel above an alpha of 0 has no outline. The answer is REDDO2D_READ, or
-// REDDO2D_NO_CELL where the pool has no cell for a trace (scene_outline.c)
+// The outlines of `scene` at each of its cutoffs, from the alpha of `images`. These are the pixels of each image of the
+// scene at the scale 1. Each frame of a sprite of pixels has an outline at each cutoff. Thus a change of the sprite at
+// run time finds an outline. A frame with no pixel at or above a cutoff has no outline at it.
+//
+// The outlines and their points take one cell from `owner`, at their count. The call gives back the cell of the
+// outlines before it, and `ended` gives back this one. The trace of a frame takes one more cell from `owner`, which the
+// call gives back. The answer is REDDO2D_READ, or REDDO2D_NO_CELL where the pool has no cell (scene_outline.c)
 unsigned int reddo2d_scene_outlined(const Reddo2dSceneCfg *args);
+// the cell of the outlines of `scene` given back to `owner`, and the scene with no outlines (scene_outline.c)
+void reddo2d_scene_ended(const Reddo2dSceneCfg *args);
 // The glyphs of the texts of `game_read` baked from the font `program`, each once. They bake at `size` times `scale`,
 // the whole scale of the window, 1 where it is 0, and FONT_PROGRAM_PIXELS_MAX at most. They go into the atlas of
 // `compositor`, and the run of each word goes into `scene`. The figures bake where a text draws a variable. The frame
@@ -268,8 +291,9 @@ typedef struct
     unsigned int (*shown)(const Reddo2dSceneCfg *args);
     void (*framed)(const Reddo2dSceneCfg *args);
     unsigned int (*outlined)(const Reddo2dSceneCfg *args);
+    void (*ended)(const Reddo2dSceneCfg *args);
 } Reddo2dSceneNs;
-EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn, laid, shown, framed, outlined);
+EMBED_TABLE_LAYOUT(Reddo2dSceneNs, made, texts, drawn, laid, shown, framed, outlined, ended);
 EMBED_TABLE_STORAGE Reddo2dSceneNs reddo2d_scene EMBED_UNUSED = {
     .made = reddo2d_scene_made,
     .texts = reddo2d_scene_texts,
@@ -278,6 +302,7 @@ EMBED_TABLE_STORAGE Reddo2dSceneNs reddo2d_scene EMBED_UNUSED = {
     .shown = reddo2d_scene_shown,
     .framed = reddo2d_scene_framed,
     .outlined = reddo2d_scene_outlined,
+    .ended = reddo2d_scene_ended,
 };
 
 #endif

@@ -232,13 +232,19 @@ static void painted_checked(void)
     cli_check((play_of() == REDDO2D_RANGE) && refused_at("tiles.svg"), "an SVG image with no size stops the play");
 }
 
-// whether each corner of the outline of the object `object` is a corner of the square of side 4 at the origin
+// Whether each corner of the outline of the first frame of the first sprite is a corner of the square of side 4 at the
+// origin. The outline is at the alpha cutoff of the object `object`
 static int square_outlined(unsigned int object)
 {
-    int square = s_play.scene.outline_count[object] == 4u;
+    const Reddo2dScene *const scene = &s_play.scene;
+    const Reddo2dSceneOutline *const outline =
+        (scene->outlines != NULL)
+            ? &scene->outlines[(scene->caster_cutoff[object] * scene->frames_count) + scene->first[0]]
+            : NULL;
+    int square = (outline != NULL) && (outline->count == 4u);
     for (unsigned int point = 0u; square && (point < 4u); point += 1u)
     {
-        const embed_i32 *const corner = s_play.scene.outline[object][point];
+        const embed_i32 *const corner = scene->outline_points[outline->first + point];
         square = ((corner[0] == 0) || (corner[0] == 4)) && ((corner[1] == 0) || (corner[1] == 4));
     }
     return square;

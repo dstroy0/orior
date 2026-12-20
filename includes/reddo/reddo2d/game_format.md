@@ -401,14 +401,22 @@ outline of their union, as the casters under a Composite Shadow Caster 2D of Uni
 goes into another of the group casts only its part outside. The tiles with the flag `shadow` of a map are one group in
 the same way.
 
-A `sprite_renderer` caster is the outline of the first frame of the mask sprite of the object, else of its sprite. Unity's
-Shadow Caster 2D takes the shape of the sprite in the same way. The outline goes round the pixels whose alpha is above
-0. It starts at the first such pixel in the order of the rows. It keeps each pixel that touches the shape at a side
-or at a corner. An outline of more than 32 corners keeps 32 at most.
+A `sprite_renderer` caster is the outline of the frame on show of the mask of the instance. Where the object has no
+mask, it is the outline of the frame on show of the sprite of the instance. Unity's Shadow Caster 2D takes the shape of
+the sprite in the same way. The outline goes round the pixels whose alpha is at or above the `alpha_cutoff` of the
+object. It starts at the first such pixel in the order of the rows. It keeps each pixel that touches the shape at a
+side or at a corner.
 
-Each corner that the outline keeps is the corner farthest from the lines between the corners before it. It stops where
-no corner is more than a pixel from those lines. The outline mirrors with the instance. A `sprite_renderer` caster whose object
-has no mask and no sprite stops the game at the line of the object.
+An outline of more than 32 corners keeps 32 at most. Each corner that the outline keeps is the corner farthest from the
+lines between the corners before it. It stops where no corner is more than a pixel from those lines. The outline
+mirrors with the instance.
+
+Each frame of each sprite of pixels has its outline at each alpha cutoff of the `sprite_renderer` casters. Thus a change
+of the sprite or the mask in the play casts the shape of the new frame. The outlines take one cell at their count when
+the game starts. A `sprite_renderer` caster of a sprite with live limbs casts a shape of eight sides about each
+capsule of the limbs. The sides of each shape touch its capsule.
+
+A `sprite_renderer` caster whose object has no mask and no sprite stops the game at the line of the object.
 
 Each image of the game can have a normal map and a mask beside it. A page, a tileset or an image layer `<name>.png`
 or `<name>.svg` has its normal map in `<name>_n.png` and its mask in `<name>_m.png`. Each is a PNG at the size of the
