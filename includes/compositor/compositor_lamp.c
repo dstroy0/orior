@@ -167,9 +167,9 @@ EMBED_INLINE embed_u32 lamp_work_place(const LampTile *tile, embed_i32 column, e
 static LampSpan lamp_span(embed_i32 pixel, float share, embed_u32 texels, embed_i32 first)
 {
     const float place = (((float)pixel + 0.5f) * share) - 0.5f;
-    const float below = arith_floor_whole_f32(place);
     // the place lies within a texel of the side, far inside an int. The side has 1 texel at least
-    const embed_i32 low = (embed_i32)below;
+    const embed_i32 low = (embed_i32)arith_floor_whole_f32(place);
+    const float below = (float)low;
     const embed_i32 last = (embed_i32)texels - 1;
     const embed_i32 kept_low = (low < 0) ? 0 : ((low > last) ? last : low);
     const embed_i32 kept_high = ((low + 1) < 0) ? 0 : (((low + 1) > last) ? last : (low + 1));
