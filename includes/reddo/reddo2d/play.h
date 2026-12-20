@@ -12,9 +12,9 @@
 // preview of TABVLA each make a play through this one call (play.c, play_image.c, play_scale.c, play_sound.c)
 #ifndef REDDO2D_PLAY_H
 #define REDDO2D_PLAY_H
+#include "../audio/audio.h"
 #include "scene.h"
 #include "sheet.h"
-#include "../audio/audio.h"
 
 typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 

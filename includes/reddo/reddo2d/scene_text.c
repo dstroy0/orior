@@ -86,8 +86,7 @@ static unsigned int text_word_baked(const TextBake *bake, const Reddo2dRule *rul
         answer = (scene->text_glyphs_count < REDDO2D_TEXT_GLYPHS) ? text_glyph(bake, code, &entry) : REDDO2D_TABLE_FULL;
         if (answer == REDDO2D_READ)
         {
-            scene->text_glyphs[scene->text_glyphs_count] =
-                (CompositorGlyph){pen, REDDO2D_FIXED(bake->baseline), entry};
+            scene->text_glyphs[scene->text_glyphs_count] = (CompositorGlyph){pen, REDDO2D_FIXED(bake->baseline), entry};
             scene->text_glyphs_count += 1u;
             pen += bake->compositor->entry[entry].advance;
         }

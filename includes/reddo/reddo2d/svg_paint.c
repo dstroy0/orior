@@ -315,16 +315,15 @@ static void paint_raster_put(const SvgPaint *paint, Raster *raster, unsigned int
         const size_t start = ((size_t)y * raster->width) + (unsigned int)paint->left;
         if (premultiplied != 0u)
         {
-            EMBED_CALL(compositor_over, CompositorOverCfg, .target = raster->pixels + start,
-                       .source = pixels + start, .count = width);
+            EMBED_CALL(compositor_over, CompositorOverCfg, .target = raster->pixels + start, .source = pixels + start,
+                       .count = width);
             continue;
         }
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             paint->row[x] = svg_premultiplied(raster->pixels[start + x]);
         }
-        EMBED_CALL(compositor_over, CompositorOverCfg, .target = paint->row, .source = pixels + start,
-                   .count = width);
+        EMBED_CALL(compositor_over, CompositorOverCfg, .target = paint->row, .source = pixels + start, .count = width);
         for (unsigned int x = 0u; x < width; x += 1u)
         {
             const embed_u32 had = paint->row[x];

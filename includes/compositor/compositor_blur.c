@@ -205,12 +205,12 @@ int compositor_shadow(const CompositorShadowCfg *args)
 {
     BlurBoxes boxes;
     const CompositorBlurCfg blur = {.pixels = args->target,
-                                       .width = args->width,
-                                       .height = args->height,
-                                       .stride = args->stride,
-                                       .work = args->work,
-                                       .work_bytes = args->work_bytes,
-                                       .sigma = args->sigma};
+                                    .width = args->width,
+                                    .height = args->height,
+                                    .stride = args->stride,
+                                    .work = args->work,
+                                    .work_bytes = args->work_bytes,
+                                    .sigma = args->sigma};
     if ((args->width == 0u) || (args->height == 0u) || (args->stride < args->width) || (args->work == NULL) ||
         (args->work_bytes < compositor_blur_bytes(&blur)) || !blur_boxes(&boxes, args->sigma))
     {

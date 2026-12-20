@@ -273,8 +273,8 @@ static unsigned int pack_atlas_made(Bake *bake, const Pack *pack)
             return REDDO2D_TEXT_LONG;
         }
     }
-    Raster raster = {.pixels = g_platform_guard->temporary_buf_alloc((size_t)widest * tallest * sizeof(Color),
-                                                                        bake->args->owner)};
+    Raster raster = {
+        .pixels = g_platform_guard->temporary_buf_alloc((size_t)widest * tallest * sizeof(Color), bake->args->owner)};
     if (raster.pixels == NULL)
     {
         return REDDO2D_NO_CELL;

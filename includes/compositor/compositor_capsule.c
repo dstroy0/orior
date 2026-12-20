@@ -195,8 +195,8 @@ void compositor_capsule_draw(const CompositorDrawCfg *args)
     const float to_x = (float)(turned ? left : right) / CAPSULE_PIXEL;
     const float to_y = (float)(command->y + command->height - inset) / CAPSULE_PIXEL;
     const float radius = (float)command->count / CAPSULE_PIXEL;
-    const CapsuleLine line = capsule_line(&(CompositorCapsuleRowCfg){
-        .from_x = from_x, .from_y = from_y, .to_x = to_x, .to_y = to_y, .radius = radius});
+    const CapsuleLine line = capsule_line(
+        &(CompositorCapsuleRowCfg){.from_x = from_x, .from_y = from_y, .to_x = to_x, .to_y = to_y, .radius = radius});
     embed_u32 colors[COMPOSITOR_TILE];
     for (embed_i32 row = args->top; row <= args->bottom; row += 1)
     {

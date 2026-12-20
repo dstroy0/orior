@@ -4,8 +4,8 @@
 // drag on the last bone of a chain turns each bone of the chain until the tip of the last bone reaches the pointer.
 //
 // The turns come from cyclic coordinate descent. Each round turns each bone round its origin, the last bone first.
-// After its turn, the line from its origin to the tip points at the pointer. The turn of a bone carries each bone after it. The
-// rounds end where the tip reaches the pointer, or after EDIT_CHAIN_ROUNDS rounds.
+// After its turn, the line from its origin to the tip points at the pointer. The turn of a bone carries each bone after
+// it. The rounds end where the tip reaches the pointer, or after EDIT_CHAIN_ROUNDS rounds.
 //
 // The value of each bone then comes from its turned matrix under its turned parent, as the pose gives it
 // (pose_internal.h). Thus a parent that scales or reflects gives the right turn of the statement

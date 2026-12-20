@@ -189,7 +189,7 @@ unsigned int reddo2d_png_read(const Reddo2dPngArtCfg *args)
     const size_t bytes_of = (size_t)pixels * sizeof(Color);
     *raster =
         (Raster){.pixels = (args->persistent != 0u) ? g_platform_guard->persistent_buf_alloc(bytes_of, args->owner)
-                                                       : g_platform_guard->temporary_buf_alloc(bytes_of, args->owner)};
+                                                    : g_platform_guard->temporary_buf_alloc(bytes_of, args->owner)};
     if (raster->pixels == NULL)
     {
         return REDDO2D_NO_CELL;

@@ -199,7 +199,7 @@ static CompositorRect reddo_cut(CompositorRect box, CompositorRect clip)
 // The box of the laid glyphs and bars of `scene`, cut to `clip`. The digest of their pens, entries, boxes and colors
 // goes into `digest`
 static CompositorRect reddo_box(const Reddo2dScene *scene, const Compositor *compositor, CompositorRect clip,
-                                 embed_u32 *digest)
+                                embed_u32 *digest)
 {
     CompositorRect box = {0, 0, 0, 0};
     embed_u32 fold = 2166136261u;
@@ -225,8 +225,8 @@ static CompositorRect reddo_box(const Reddo2dScene *scene, const Compositor *com
         const CompositorGlyphEntry *const entry = &compositor->entry[glyph->entry];
         // a glyph's box is far inside an int
         const CompositorRect covered = {COMPOSITOR_PIXEL(glyph->x) + entry->left,
-                                           COMPOSITOR_PIXEL(glyph->y) - entry->top, (embed_i32)entry->width,
-                                           (embed_i32)entry->height};
+                                        COMPOSITOR_PIXEL(glyph->y) - entry->top, (embed_i32)entry->width,
+                                        (embed_i32)entry->height};
         box = reddo_joined(box, covered);
         // the bits of a place go into the fold as they are
         const embed_u32 words[3] = {(embed_u32)glyph->x, (embed_u32)glyph->y, glyph->entry};
@@ -262,8 +262,7 @@ unsigned int reddo2d_scene_laid(const Reddo2dSceneCfg *args)
     }
     embed_u32 digest = 0u;
     const CompositorRect box = reddo_box(scene, args->compositor, args->clip, &digest);
-    *args->box_out =
-        (digest != scene->laid_digest) ? reddo_joined(scene->laid_box, box) : (CompositorRect){0, 0, 0, 0};
+    *args->box_out = (digest != scene->laid_digest) ? reddo_joined(scene->laid_box, box) : (CompositorRect){0, 0, 0, 0};
     scene->laid_box = box;
     scene->laid_digest = digest;
     return lay.refused;

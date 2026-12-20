@@ -261,8 +261,8 @@ void bake_cleared(const Raster *raster, const unsigned int *box)
 // starts clear and ends clear. A box that `boxes` holds already comes from there, and a new box goes there. The pixels
 // of a group that a mesh takes go onto the text of the images of the meshes. The answer is REDDO2D_READ, or the refusal
 // of the paint at the line of `attachment`
-static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachment, unsigned int group,
-                                  Raster *raster, unsigned int *boxes)
+static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachment, unsigned int group, Raster *raster,
+                                  unsigned int *boxes)
 {
     const Reddo2dBakeCfg *const args = bake->args;
     unsigned int *const kept = &boxes[BAKE_GROUP_INTS * group];
@@ -333,7 +333,7 @@ static unsigned int art_groups_placed(Bake *bake)
     }
     // the size of the art is far inside what an unsigned int counts, and a side of 0 takes 1
     Raster raster = {.width = (unsigned int)arith_ceil_f32(art->width),
-                        .height = (unsigned int)arith_ceil_f32(art->height)};
+                     .height = (unsigned int)arith_ceil_f32(art->height)};
     raster.width = (raster.width == 0u) ? 1u : raster.width;
     raster.height = (raster.height == 0u) ? 1u : raster.height;
     const size_t pixels = (size_t)raster.width * raster.height * sizeof(Color);
