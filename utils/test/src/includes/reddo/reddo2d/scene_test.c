@@ -401,6 +401,75 @@ static void composites_checked(unsigned int hero)
     s_world.yprevious[coin] = place[1];
 }
 
+// The live limbs of the hero in the check: one slot of one capsule 4 pixels long, on a bone along x. Its rig has 3
+// points, the origin and the end of the bone and a point 2 pixels below the origin. The body of the slot goes from the
+// first point to the second
+static Reddo2dLiveCapsule s_limb = {0, 0, REDDO2D_FIXED(4), 0, REDDO2D_FIXED(1), 0xFFFFFFFFu};
+static Reddo2dLiveJoint s_limb_joint = {
+    0u, 1u, {REDDO2D_FIXED(1), 0, 0, REDDO2D_FIXED(1), 0, 0}, REDDO2D_FIXED(1), 0xFFFFFFFFu};
+static unsigned char s_limb_order[1] = {0u};
+static Reddo2dLiveRig s_limb_rig = {3u, {REDDO2D_LIVE_NO_POINT, 0u, 0u}, {0u}, {0u}, {{0, 0}},
+                                    0u, {{{0}, 0u, 0u, 0u, 0, 0}}};
+static Reddo2dLiveBody s_limb_body[1] = {{0u, 1u}};
+static embed_i32 s_limb_targets[REDDO2D_LIVE_POINTS * 2u] = {0, 0, REDDO2D_FIXED(4), 0, 0, REDDO2D_FIXED(2)};
+static const Reddo2dLive s_limbs = {&s_limb, 1u,          &s_limb_joint, s_limb_order,   1u,
+                                    1u,      &s_limb_rig, s_limb_body,   s_limb_targets, s_limb_targets};
+
+// The hero takes the live limbs of the check. A sprite skin casts the box of the points of its bones, and a collider
+// with no ragdoll casts the box of its mask. Then the hero takes a ragdoll whose bone goes down from 10, 10 to 10, 14.
+// The collider casts the box of the body along that bone, and its capsule. Last, the hero and its values go back
+static void skins_checked(unsigned int hero)
+{
+    embed_i32 *const value = s_game.objects[s_world.object[hero]].value;
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    const unsigned int sprite = s_world.sprite[hero];
+    const unsigned int first = s_scene.first[sprite];
+    const unsigned int frames[2] = {s_scene.live_frame[first], s_scene.live_frame[first + 1u]};
+    s_scene.live_frame[first] = 0u;
+    s_scene.live_frame[first + 1u] = 0u;
+    s_scene.live[sprite] = &s_limbs;
+    value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_SKIN);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && edge_is(0u, 12.0f, 12.0f, 12.0f, 14.0f) &&
+                  edge_is(2u, 16.0f, 14.0f, 16.0f, 12.0f),
+              "a sprite skin casts the box of the points of the bones of its live limbs");
+    value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && edge_is(0u, 11.0f, 8.0f, 11.0f, 12.0f),
+              "a collider of live limbs with no ragdoll casts the box of its mask");
+    const unsigned int held = s_world.ragdoll[hero];
+    const Reddo2dLive *const kept = s_world.ragdoll_live[0];
+    PhysicsRagdoll *const ragdoll = &s_world.ragdolls[0];
+    ragdoll->count = 2u;
+    ragdoll->x[0] = REDDO2D_FIXED(10);
+    ragdoll->y[0] = REDDO2D_FIXED(10);
+    ragdoll->x[1] = REDDO2D_FIXED(10);
+    ragdoll->y[1] = REDDO2D_FIXED(14);
+    for (unsigned int point = 0u; point < 2u; point += 1u)
+    {
+        ragdoll->x_previous[point] = ragdoll->x[point];
+        ragdoll->y_previous[point] = ragdoll->y[point];
+    }
+    s_world.ragdoll[hero] = 0u;
+    s_world.ragdoll_live[0] = &s_limbs;
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && edge_is(0u, 11.0f, 9.0f, 9.0f, 9.0f) && edge_is(1u, 9.0f, 9.0f, 9.0f, 15.0f) &&
+                  edge_is(2u, 9.0f, 15.0f, 11.0f, 15.0f) && edge_is(3u, 11.0f, 15.0f, 11.0f, 9.0f),
+              "a collider of a ragdoll casts the box of each body along its bone, round each capsule of its slot");
+    value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_SKIN);
+    (void)drawn(REDDO2D_FIXED(1));
+    cli_check((surface->edges == 14u) && edge_is(0u, 10.0f, 10.0f, 10.0f, 14.0f) &&
+                  edge_is(2u, 12.0f, 14.0f, 12.0f, 10.0f),
+              "a sprite skin of a ragdoll casts the box of the points of the ragdoll and of the pose");
+    s_world.ragdoll[hero] = held;
+    s_world.ragdoll_live[0] = kept;
+    *ragdoll = (PhysicsRagdoll){0};
+    s_scene.live[sprite] = NULL;
+    s_scene.live_frame[first] = frames[0];
+    s_scene.live_frame[first + 1u] = frames[1];
+    value[REDDO2D_OBJECT_SHADOW_CASTER] = REDDO2D_FIXED(REDDO2D_CASTER_COLLIDER_2D);
+}
+
 // The command of the sprite of the hero on the layer of the instances, in the last draw. The compositor swaps its two
 // lists of commands at each draw, and so the place of the command changes
 static const CompositorCommand *hero_shown(void)
@@ -529,6 +598,7 @@ static void lights_checked(void)
     s_world.flags[hero] |= REDDO2D_VISIBLE;
     options_checked(hero);
     composites_checked(hero);
+    skins_checked(hero);
     s_world.image_xscale[hero] = REDDO2D_FIXED(-1);
     (void)drawn(REDDO2D_FIXED(1));
     cli_check(near(lamp[2].x, 10.0f) && near(lamp[2].facing_x, -1.0f),

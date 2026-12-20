@@ -221,7 +221,7 @@ value of its parent, and of the default where it has no parent.
 | `slack` | the radians that a joint of the ragdoll bends past the range of the frames of its skeleton, from 0 to pi | 0.26 |
 | `light` | a light that follows the instance (Lights) | none |
 | `light_x`, `light_y` | the place of the light from the place of the instance, in pixels | 0 |
-| `shadow_caster` | the source of the shape that blocks the light: `none`, `shape_editor`, `sprite_renderer` or `collider_2d` (Lights) | `none` |
+| `shadow_caster` | the source of the shape that blocks the light: `none`, `shape_editor`, `sprite_renderer`, `collider_2d` or `sprite_skin` (Lights) | `none` |
 | `casting_option` | the shadows of the caster: `self_shadow`, `cast_shadow`, `cast_and_self_shadow` or `none` | `cast_shadow` |
 | `caster_layers` | the layers that the caster shadows, `far`, `near`, `instances` and `front`, with a comma and no space between two | all four |
 | `alpha_cutoff` | the alpha of the sprite of the caster, from 0 to 1, at and above which the sprite is the renderer of the caster | 0.1 |
@@ -377,6 +377,15 @@ of its parent where it has none of its own.
 
 A shape of 1 or 2 points stops the game at the line of the object. A `shape_editor` caster with no points is the
 mask of the instance. A `caster_point` of an object of another source stops the game at the line of the point.
+
+A `collider_2d` caster whose sprite has live limbs and a ragdoll casts a box for each body of its ragdoll. Unity
+gives each collider of a ragdoll its own shape the same way. The box goes along the bone of the body, and it holds
+each capsule of the slot of the body. A `sprite_skin` caster is the box of the points of the bones of the live limbs.
+Unity takes the bounds of the bones of a Sprite Skin the same way. A point that the ragdoll holds is at its place in the ragdoll,
+and each other point is at its place in the pose.
+
+A `sprite_skin` caster whose sprite has no live limbs is the mask of the instance. A `collider_2d` caster with no live
+limbs or no ragdoll is the mask of the instance too.
 
 The `casting_option` sets the shadows of a caster. A caster with `cast_shadow` or `cast_and_self_shadow` casts a
 shadow from its edges. A caster with `self_shadow` or `cast_and_self_shadow` takes its own shadow on its sprite. Any

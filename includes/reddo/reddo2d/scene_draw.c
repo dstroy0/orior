@@ -5,12 +5,11 @@
 // deepest first, and in the order of their rows inside one depth. The draw sorts them only where that order changes.
 //
 // Each place of the view goes to the pixels of the window times the drawn scale of the scene. Each frame is a drawn
-// frame at that scale. A sprite of live limbs draws a capsule for each stroke instead, at the joints of its pose. The
-// texts of the GUI draw over the window apart from the view (scene_gui.c).
+// frame at that scale. A sprite of live limbs draws a capsule for each stroke instead, at the joints of its pose
+// (scene_live.c). The texts of the GUI draw over the window apart from the view (scene_gui.c).
 //
 // The lamps of the game come first (scene_light.c). A region on a layer that a lamp lights reads the normal map and
 // the mask of its image, where the play read them
-#include "../../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene_internal.h"
 
@@ -256,39 +255,6 @@ static void draw_ordered(SceneDraw *draw)
     }
 }
 
-// A pose of live limbs: the frame of the live limbs before and after an image index. Then comes the share of the way
-// from one to the other in 16.16
-typedef struct
-{
-    unsigned int from;
-    unsigned int to;
-    embed_i32 share;
-} DrawPose;
-
-// The pose of the sprite `sprite` at the image index `index` in 16.16. The frame after the last frame is the first
-static DrawPose draw_pose(const Reddo2dScene *scene, unsigned int sprite, embed_i32 index)
-{
-    // a sprite has far fewer than 32768 frames
-    const embed_i32 frames = (embed_i32)scene->sprites[sprite].frames;
-    const embed_i32 frame = draw_inside(index >> REDDO2D_FIXED_SHIFT, 0, frames - 1);
-    const embed_i32 next = ((frame + 1) == frames) ? 0 : (frame + 1);
-    // a frame inside the frames of a sprite is above 0
-    const unsigned int first = scene->first[sprite];
-    return (DrawPose){scene->live_frame[first + (unsigned int)frame], scene->live_frame[first + (unsigned int)next],
-                      index & (SCENE_WHOLE - 1)};
-}
-
-// The value `at` of the joint `slot` of `live` in the pose `pose`, the share of the way between its two frames. The
-// values 0 to 5 are the matrix, and the value 6 is the scale of the pen
-static embed_i32 draw_joint_value(const Reddo2dLive *live, const DrawPose *pose, unsigned int slot, unsigned int at)
-{
-    const Reddo2dLiveJoint *const from = &live->joints[((size_t)pose->from * live->slots) + slot];
-    const Reddo2dLiveJoint *const to = &live->joints[((size_t)pose->to * live->slots) + slot];
-    const embed_i32 one = (at < 6u) ? from->matrix[at] : from->pen;
-    const embed_i32 other = (at < 6u) ? to->matrix[at] : to->pen;
-    return scene_between(one, other, pose->share);
-}
-
 // the channel at `shift` of two colors multiplied by their alpha, multiplied together and rounded as the compositor
 // rounds it
 static embed_u32 draw_channel(embed_u32 one, embed_u32 other, unsigned int shift)
@@ -304,182 +270,43 @@ static embed_u32 draw_product(embed_u32 one, embed_u32 other)
            draw_channel(one, other, 24u);
 }
 
-// A live instance. It holds its place in the view in 16.16, the sign of each of its image scales, its tint and its role
-// in the shadows. Then come its live limbs, and its pose before the step and after it. Then come the pose that its
-// blend starts from, and the share of the way from it in 16.16, the whole share where no blend runs. Last is its
-// ragdoll, NULL for none
+/// The draw of the capsules of a live instance. It holds the draw, the light of the tint of the instance, and its role
+// in the shadows
 typedef struct
 {
-    embed_i32 x;
-    embed_i32 y;
-    embed_i32 across;
-    embed_i32 down;
+    SceneDraw *draw;
     embed_u32 light;
     DrawRole role;
-    const Reddo2dLive *live;
-    DrawPose before;
-    DrawPose after;
-    DrawPose start;
-    embed_i32 blend;
-    const PhysicsRagdoll *ragdoll;
 } DrawLive;
 
-// The body of a joint in a ragdoll. It holds the place of the origin of its bone in the view in 16.16. It also holds
-// the turn from the bone of the pose to the bone of the ragdoll. `held` is 0 where the joint has no body
-typedef struct
+// The capsule `capsule` of a live instance recorded, in the color of the capsule times the light of its joint and of
+// the instance. The radius takes the scale of the window
+static void draw_capsule(void *context, const SceneCapsule *capsule)
 {
-    embed_i32 x;
-    embed_i32 y;
-    float cosine;
-    float sine;
-    int held;
-} DrawBody;
-
-// The place of the point `point` of `ragdoll` the share of the way between the two steps. The answer is across where
-// `down` is 0, else down
-static embed_i32 draw_point(const SceneDraw *draw, const PhysicsRagdoll *ragdoll, unsigned int point, int down)
-{
-    const embed_i32 *const before = down ? ragdoll->y_previous : ragdoll->x_previous;
-    const embed_i32 *const after = down ? ragdoll->y : ragdoll->x;
-    return scene_between(before[point], after[point], draw->alpha) - (down ? draw->view_y : draw->view_x);
+    const DrawLive *const live = context;
+    SceneDraw *const draw = live->draw;
+    const embed_u32 light = draw_product(capsule->light, live->light);
+    // a radius of a limb times the scale of the window stays inside 32767 pixels
+    const int recorded =
+        EMBED_CALL(compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
+                   .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, capsule->x0, 0),
+                   .y0 = draw_scaled(draw, capsule->y0, 0), .x1 = draw_scaled(draw, capsule->x1, 0),
+                   .y1 = draw_scaled(draw, capsule->y1, 0), .radius = capsule->radius * draw->scale,
+                   .color = draw_product(capsule->color, light), .shadow = live->role.shadow,
+                   .cutoff = live->role.cutoff, .caster_layers = live->role.caster_layers);
+    draw->refused += recorded ? 0u : 1u;
 }
 
-// The place of the point `point` in the pose that the capsules draw, from the root of the frame and mirrored by the
-// instance. It takes the share of the way between the two steps. Then it takes the share of the blend from its start,
-// as the matrices of draw_joint take them. The answer is across where `down` is 0, else down
-static embed_i32 draw_pose_point(const SceneDraw *draw, const DrawLive *instance, unsigned int point, unsigned int down)
-{
-    const Reddo2dLive *const live = instance->live;
-    const DrawPose *const poses[3] = {&instance->start, &instance->before, &instance->after};
-    embed_i32 place[3] = {0, 0, 0};
-    for (unsigned int pose = 0u; pose < 3u; pose += 1u)
-    {
-        const size_t at = ((size_t)point * 2u) + down;
-        const embed_i32 from = live->targets[((size_t)poses[pose]->from * REDDO2D_LIVE_POINTS * 2u) + at];
-        const embed_i32 to = live->targets[((size_t)poses[pose]->to * REDDO2D_LIVE_POINTS * 2u) + at];
-        place[pose] = scene_between(from, to, poses[pose]->share);
-    }
-    const embed_i32 sign = (down != 0u) ? instance->down : instance->across;
-    return sign * scene_between(place[0], scene_between(place[1], place[2], draw->alpha), instance->blend);
-}
-
-// The body of the joint `slot` of a live instance. The turn takes the bone from its origin to its end in the pose
-// that its capsules draw onto the same bone in the ragdoll. A reach moves the targets of the ragdoll and not that
-// pose, and so the turn holds the turn of the reach too. A body with no end does not turn
-static DrawBody draw_body(const SceneDraw *draw, const DrawLive *instance, unsigned int slot)
-{
-    const PhysicsRagdoll *const ragdoll = instance->ragdoll;
-    const Reddo2dLiveBody body = instance->live->bodies[slot];
-    if ((ragdoll == NULL) || (body.origin >= ragdoll->count))
-    {
-        return (DrawBody){0, 0, 1.0f, 0.0f, 0};
-    }
-    const embed_i32 x = draw_point(draw, ragdoll, body.origin, 0);
-    const embed_i32 y = draw_point(draw, ragdoll, body.origin, 1);
-    const int ends = body.tip < ragdoll->count;
-    const unsigned int tip = ends ? body.tip : body.origin;
-    // a bone of a ragdoll lies inside 32767 pixels, which a float holds close enough for its turn
-    const float aimed_x =
-        (float)(draw_pose_point(draw, instance, tip, 0u) - draw_pose_point(draw, instance, body.origin, 0u));
-    const float aimed_y =
-        (float)(draw_pose_point(draw, instance, tip, 1u) - draw_pose_point(draw, instance, body.origin, 1u));
-    const float held_x = (float)(draw_point(draw, ragdoll, tip, 0) - x);
-    const float held_y = (float)(draw_point(draw, ragdoll, tip, 1) - y);
-    const float lengths =
-        arith_root_f32(((aimed_x * aimed_x) + (aimed_y * aimed_y)) * ((held_x * held_x) + (held_y * held_y)));
-    const int turns = ends && (lengths > 0.0f);
-    return (DrawBody){x, y, turns ? (((aimed_x * held_x) + (aimed_y * held_y)) / lengths) : 1.0f,
-                      turns ? (((aimed_x * held_y) - (aimed_y * held_x)) / lengths) : 0.0f, 1};
-}
-
-// The capsules of the joint `slot` of a live instance. Its matrix is the share of the way between the two steps, and
-// then the share of the blend from the start of the blend
-static void draw_joint(SceneDraw *draw, const DrawLive *instance, unsigned int slot, const Reddo2dLiveJoint *joint)
-{
-    embed_i32 value[7];
-    for (unsigned int at = 0u; at < 7u; at += 1u)
-    {
-        const embed_i32 target =
-            scene_between(draw_joint_value(instance->live, &instance->before, slot, at),
-                          draw_joint_value(instance->live, &instance->after, slot, at), draw->alpha);
-        value[at] =
-            scene_between(draw_joint_value(instance->live, &instance->start, slot, at), target, instance->blend);
-    }
-    const embed_u32 light = draw_product(joint->light, instance->light);
-    const DrawBody body = draw_body(draw, instance, slot);
-    for (unsigned int at = joint->first; at < (joint->first + joint->count); at += 1u)
-    {
-        const Reddo2dLiveCapsule *const capsule = &instance->live->capsules[at];
-        embed_i32 end[4];
-        for (unsigned int point = 0u; point < 2u; point += 1u)
-        {
-            const embed_i64 x = (point == 0u) ? capsule->x0 : capsule->x1;
-            const embed_i64 y = (point == 0u) ? capsule->y0 : capsule->y1;
-            // a place of a limb lies inside 32767 units of the skeleton, and its matrix holds small scales
-            const embed_i32 bone_x = instance->across * (embed_i32)(((value[0] * x) + (value[1] * y)) / SCENE_WHOLE);
-            const embed_i32 bone_y = instance->down * (embed_i32)(((value[2] * x) + (value[3] * y)) / SCENE_WHOLE);
-            // a turned place of a limb stays inside 32767 pixels, and its float holds it close enough to draw
-            const embed_i32 turned_x = (embed_i32)((body.cosine * (float)bone_x) - (body.sine * (float)bone_y));
-            const embed_i32 turned_y = (embed_i32)((body.sine * (float)bone_x) + (body.cosine * (float)bone_y));
-            end[2u * point] = body.held ? (body.x + turned_x) : (instance->x + bone_x + (instance->across * value[4]));
-            end[(2u * point) + 1u] =
-                body.held ? (body.y + turned_y) : (instance->y + bone_y + (instance->down * value[5]));
-        }
-        // a radius of a limb times its pen and the scale of the window stays inside 32767 pixels
-        const embed_i32 radius = (embed_i32)(((embed_i64)capsule->radius * value[6]) / SCENE_WHOLE) * draw->scale;
-        const int recorded = EMBED_CALL(
-            compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
-            .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, end[0], 0),
-            .y0 = draw_scaled(draw, end[1], 0), .x1 = draw_scaled(draw, end[2], 0), .y1 = draw_scaled(draw, end[3], 0),
-            .radius = radius, .color = draw_product(capsule->color, light), .shadow = instance->role.shadow,
-            .cutoff = instance->role.cutoff, .caster_layers = instance->role.caster_layers);
-        draw->refused += recorded ? 0u : 1u;
-    }
-}
-
-// The live limbs of the instance at `row` with the sprite `sprite`, in the draw order of its pose. The pose of each
-// step is the share of the way between two frames by its image index. The draw then takes the share `alpha` of the
-// way from the pose before the step to the pose after it. A sprite before the step with other limbs takes the pose
-// after.
-//
-// A blend after a change of the sprite goes from the pose where it starts to that pose, over REDDO2D_BLEND_TICKS steps.
-// Its share grows by the share `alpha` inside a step too. A blend from a sprite with other limbs does not run
+// The live limbs of the instance at `row` with the sprite `sprite`, at `x`, `y` of the view, in the draw order of its
+// pose (scene_live.c)
 static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, embed_i32 x, embed_i32 y, embed_u32 light,
                       DrawRole role)
 {
-    const Reddo2dWorld *const world = draw->world;
-    const Reddo2dScene *const scene = draw->scene;
-    const unsigned int before = world->sprite_previous[row];
-    const unsigned int start = world->blend_sprite[row];
-    const embed_i32 left = world->blend_ticks[row];
-    const int same = (before < scene->sprites_count) && (scene->live[before] == scene->live[sprite]);
-    const int blends = (left > 0) && (start < scene->sprites_count) && (scene->live[start] == scene->live[sprite]);
-    const unsigned int held = world->ragdoll[row];
-    const DrawPose after = draw_pose(scene, sprite, world->image_index[row]);
-    const DrawLive instance = {
-        x,
-        y,
-        (world->image_xscale[row] < 0) ? -1 : 1,
-        (world->image_yscale[row] < 0) ? -1 : 1,
-        light,
-        role,
-        scene->live[sprite],
-        same ? draw_pose(scene, before, world->image_index_previous[row]) : after,
-        after,
-        blends ? draw_pose(scene, start, world->blend_index[row]) : after,
-        blends ? ((((REDDO2D_BLEND_TICKS - left) * SCENE_WHOLE) + draw->alpha) / REDDO2D_BLEND_TICKS) : SCENE_WHOLE,
-        ((held != REDDO2D_NONE) && (world->ragdoll_live[held] == scene->live[sprite])) ? &world->ragdolls[held] : NULL,
-    };
-    const Reddo2dLive *const live = instance.live;
-    const unsigned char *const order = &live->order[(size_t)instance.after.from * live->slots];
-    for (unsigned int place = 0u; place < live->slots; place += 1u)
-    {
-        const Reddo2dLiveJoint *const joint = &live->joints[((size_t)instance.after.from * live->slots) + order[place]];
-        if (joint->count != 0u)
-        {
-            draw_joint(draw, &instance, order[place], joint);
-        }
-    }
+    const SceneView view = {draw->scene,  draw->world,  draw->compositor, draw->surface,
+                            draw->view_x, draw->view_y, draw->alpha,      draw->scale};
+    const SceneLive instance = scene_live_made(&view, row, sprite, x, y);
+    DrawLive live = {draw, light, role};
+    scene_live_walked(&view, &instance, draw_capsule, &live);
 }
 
 // each instance that is in the world, draws, and has a sprite, at its frame, in the order of the draw

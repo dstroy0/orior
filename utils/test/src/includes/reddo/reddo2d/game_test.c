@@ -323,6 +323,7 @@ static const char s_lit[] =
     "alpha_cutoff 0.5 caster_layers instances,front trim_edge 1.5 composite 3\n"
     "object lamp.child\n"
     "object wall shadow_caster sprite_renderer\n"
+    "object skin shadow_caster sprite_skin\n"
     "caster_point stone 0 0\n"
     "object stone shadow_caster shape_editor casting_option self_shadow\n"
     "caster_point stone 8 0\n"
@@ -420,6 +421,8 @@ static void lights_checked(void)
                   (wall->caster_layers == 0xFu) && (wall->caster_points == 0u) &&
                   (wall->value[REDDO2D_OBJECT_TRIM_EDGE] == 0) && (wall->value[REDDO2D_OBJECT_COMPOSITE] == 0),
               "a caster that gives no options casts, cuts at an alpha of 0.1 and shadows each layer, as Unity's do");
+    cli_check(object_of("skin")->value[REDDO2D_OBJECT_SHADOW_CASTER] == REDDO2D_FIXED(REDDO2D_CASTER_SPRITE_SKIN),
+              "an object takes the sprite skin as the source of its caster");
     const Reddo2dObject *const stone = object_of("stone");
     const Reddo2dObject *const small = object_of("stone.small");
     const Reddo2dCasterPoint *const point = &s_game.caster_points[stone->caster_first];

@@ -1,0 +1,217 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// scene_live.c: the live limbs of an instance in their place in the view. The pose of each step is the share of the way
+// between two frames by the image index. A draw takes the share of the way from the pose before the step to the pose
+// after it. A blend after a change of the sprite goes from the pose where it starts to that pose.
+//
+// A slot with a body in the ragdoll of the instance turns its capsules onto the bone of the ragdoll. The draw records
+// each capsule (scene_draw.c), and the casters take their shapes from the same places (scene_light.c)
+#include "../../arith/arith.h"
+#include "scene_internal.h"
+
+// `value` kept from `low` to `high`
+static embed_i32 live_inside(embed_i32 value, embed_i32 low, embed_i32 high)
+{
+    const embed_i32 raised = (value < low) ? low : value;
+    return (raised > high) ? high : raised;
+}
+
+// The pose of the sprite `sprite` at the image index `index` in 16.16. The frame after the last frame is the first
+static ScenePose live_pose(const Reddo2dScene *scene, unsigned int sprite, embed_i32 index)
+{
+    // a sprite has far fewer than 32768 frames
+    const embed_i32 frames = (embed_i32)scene->sprites[sprite].frames;
+    const embed_i32 frame = live_inside(index >> REDDO2D_FIXED_SHIFT, 0, frames - 1);
+    const embed_i32 next = ((frame + 1) == frames) ? 0 : (frame + 1);
+    // a frame inside the frames of a sprite is above 0
+    const unsigned int first = scene->first[sprite];
+    return (ScenePose){scene->live_frame[first + (unsigned int)frame], scene->live_frame[first + (unsigned int)next],
+                       index & (SCENE_WHOLE - 1)};
+}
+
+// The value `at` of the joint `slot` of `live` in the pose `pose`, the share of the way between its two frames. The
+// values 0 to 5 are the matrix, and the value 6 is the scale of the pen
+static embed_i32 live_joint_value(const Reddo2dLive *live, const ScenePose *pose, unsigned int slot, unsigned int at)
+{
+    const Reddo2dLiveJoint *const from = &live->joints[((size_t)pose->from * live->slots) + slot];
+    const Reddo2dLiveJoint *const to = &live->joints[((size_t)pose->to * live->slots) + slot];
+    const embed_i32 one = (at < 6u) ? from->matrix[at] : from->pen;
+    const embed_i32 other = (at < 6u) ? to->matrix[at] : to->pen;
+    return scene_between(one, other, pose->share);
+}
+
+// The place of the point `point` of `ragdoll` the share of the way between the two steps. The answer is across where
+// `down` is 0, else down
+static embed_i32 live_ragdoll_point(const SceneView *view, const PhysicsRagdoll *ragdoll, unsigned int point, int down)
+{
+    const embed_i32 *const before = down ? ragdoll->y_previous : ragdoll->x_previous;
+    const embed_i32 *const after = down ? ragdoll->y : ragdoll->x;
+    return scene_between(before[point], after[point], view->alpha) - (down ? view->view_y : view->view_x);
+}
+
+// The place of the point `point` in the pose that the capsules draw, from the root of the frame and mirrored by the
+// instance. It takes the share of the way between the two steps. Then it takes the share of the blend from its start,
+// as the matrices of the joints take them. The answer is across where `down` is 0, else down
+static embed_i32 live_pose_point(const SceneView *view, const SceneLive *instance, unsigned int point,
+                                 unsigned int down)
+{
+    const Reddo2dLive *const live = instance->live;
+    const ScenePose *const poses[3] = {&instance->start, &instance->before, &instance->after};
+    embed_i32 place[3] = {0, 0, 0};
+    for (unsigned int pose = 0u; pose < 3u; pose += 1u)
+    {
+        const size_t at = ((size_t)point * 2u) + down;
+        const embed_i32 from = live->targets[((size_t)poses[pose]->from * REDDO2D_LIVE_POINTS * 2u) + at];
+        const embed_i32 to = live->targets[((size_t)poses[pose]->to * REDDO2D_LIVE_POINTS * 2u) + at];
+        place[pose] = scene_between(from, to, poses[pose]->share);
+    }
+    const embed_i32 sign = (down != 0u) ? instance->down : instance->across;
+    return sign * scene_between(place[0], scene_between(place[1], place[2], view->alpha), instance->blend);
+}
+
+// The body of a joint in a ragdoll. It holds the place of the origin of its bone and of its end in the view in 16.16.
+// It also holds the turn from the bone of the pose to the bone of the ragdoll. `held` is 0 where the joint has no body
+typedef struct
+{
+    embed_i32 x;
+    embed_i32 y;
+    embed_i32 tip_x;
+    embed_i32 tip_y;
+    float cosine;
+    float sine;
+    int held;
+} LiveBody;
+
+// The body of the joint `slot` of a live instance. The turn takes the bone from its origin to its end in the pose
+// that its capsules draw onto the same bone in the ragdoll. A reach moves the targets of the ragdoll and not that
+// pose, and so the turn holds the turn of the reach too. A body with no end does not turn, and its end is its origin
+static LiveBody live_body(const SceneView *view, const SceneLive *instance, unsigned int slot)
+{
+    const PhysicsRagdoll *const ragdoll = instance->ragdoll;
+    const Reddo2dLiveBody body = instance->live->bodies[slot];
+    if ((ragdoll == NULL) || (body.origin >= ragdoll->count))
+    {
+        return (LiveBody){0, 0, 0, 0, 1.0f, 0.0f, 0};
+    }
+    const embed_i32 x = live_ragdoll_point(view, ragdoll, body.origin, 0);
+    const embed_i32 y = live_ragdoll_point(view, ragdoll, body.origin, 1);
+    const int ends = body.tip < ragdoll->count;
+    const unsigned int tip = ends ? body.tip : body.origin;
+    const embed_i32 tip_x = live_ragdoll_point(view, ragdoll, tip, 0);
+    const embed_i32 tip_y = live_ragdoll_point(view, ragdoll, tip, 1);
+    // a bone of a ragdoll lies inside 32767 pixels, which a float holds close enough for its turn
+    const float aimed_x =
+        (float)(live_pose_point(view, instance, tip, 0u) - live_pose_point(view, instance, body.origin, 0u));
+    const float aimed_y =
+        (float)(live_pose_point(view, instance, tip, 1u) - live_pose_point(view, instance, body.origin, 1u));
+    const float held_x = (float)(tip_x - x);
+    const float held_y = (float)(tip_y - y);
+    const float lengths =
+        arith_root_f32(((aimed_x * aimed_x) + (aimed_y * aimed_y)) * ((held_x * held_x) + (held_y * held_y)));
+    const int turns = ends && (lengths > 0.0f);
+    return (LiveBody){x,
+                      y,
+                      tip_x,
+                      tip_y,
+                      turns ? (((aimed_x * held_x) + (aimed_y * held_y)) / lengths) : 1.0f,
+                      turns ? (((aimed_x * held_y) - (aimed_y * held_x)) / lengths) : 0.0f,
+                      1};
+}
+
+// The capsules of the joint `slot` of a live instance, each to `put`. Its matrix is the share of the way between the
+// two steps, and then the share of the blend from the start of the blend
+static void live_joint(const SceneView *view, const SceneLive *instance, unsigned int slot,
+                       const Reddo2dLiveJoint *joint, SceneCapsulePut put, void *context)
+{
+    embed_i32 value[7];
+    for (unsigned int at = 0u; at < 7u; at += 1u)
+    {
+        const embed_i32 target =
+            scene_between(live_joint_value(instance->live, &instance->before, slot, at),
+                          live_joint_value(instance->live, &instance->after, slot, at), view->alpha);
+        value[at] =
+            scene_between(live_joint_value(instance->live, &instance->start, slot, at), target, instance->blend);
+    }
+    const LiveBody body = live_body(view, instance, slot);
+    for (unsigned int at = joint->first; at < (joint->first + joint->count); at += 1u)
+    {
+        const Reddo2dLiveCapsule *const capsule = &instance->live->capsules[at];
+        embed_i32 end[4];
+        for (unsigned int point = 0u; point < 2u; point += 1u)
+        {
+            const embed_i64 x = (point == 0u) ? capsule->x0 : capsule->x1;
+            const embed_i64 y = (point == 0u) ? capsule->y0 : capsule->y1;
+            // a place of a limb lies inside 32767 units of the skeleton, and its matrix holds small scales
+            const embed_i32 bone_x = instance->across * (embed_i32)(((value[0] * x) + (value[1] * y)) / SCENE_WHOLE);
+            const embed_i32 bone_y = instance->down * (embed_i32)(((value[2] * x) + (value[3] * y)) / SCENE_WHOLE);
+            // a turned place of a limb stays inside 32767 pixels, and its float holds it close enough to draw
+            const embed_i32 turned_x = (embed_i32)((body.cosine * (float)bone_x) - (body.sine * (float)bone_y));
+            const embed_i32 turned_y = (embed_i32)((body.sine * (float)bone_x) + (body.cosine * (float)bone_y));
+            end[2u * point] = body.held ? (body.x + turned_x) : (instance->x + bone_x + (instance->across * value[4]));
+            end[(2u * point) + 1u] =
+                body.held ? (body.y + turned_y) : (instance->y + bone_y + (instance->down * value[5]));
+        }
+        // a radius of a limb times its pen stays inside 32767 pixels
+        const SceneCapsule placed = {end[0],
+                                     end[1],
+                                     end[2],
+                                     end[3],
+                                     (embed_i32)(((embed_i64)capsule->radius * value[6]) / SCENE_WHOLE),
+                                     capsule->color,
+                                     joint->light,
+                                     slot,
+                                     {body.x, body.y, body.tip_x, body.tip_y},
+                                     body.held};
+        put(context, &placed);
+    }
+}
+
+SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int sprite, embed_i32 x, embed_i32 y)
+{
+    const Reddo2dWorld *const world = view->world;
+    const Reddo2dScene *const scene = view->scene;
+    const unsigned int before = world->sprite_previous[row];
+    const unsigned int start = world->blend_sprite[row];
+    const embed_i32 left = world->blend_ticks[row];
+    const int same = (before < scene->sprites_count) && (scene->live[before] == scene->live[sprite]);
+    const int blends = (left > 0) && (start < scene->sprites_count) && (scene->live[start] == scene->live[sprite]);
+    const unsigned int held = world->ragdoll[row];
+    const ScenePose after = live_pose(scene, sprite, world->image_index[row]);
+    return (SceneLive){
+        x,
+        y,
+        (world->image_xscale[row] < 0) ? -1 : 1,
+        (world->image_yscale[row] < 0) ? -1 : 1,
+        scene->live[sprite],
+        same ? live_pose(scene, before, world->image_index_previous[row]) : after,
+        after,
+        blends ? live_pose(scene, start, world->blend_index[row]) : after,
+        blends ? ((((REDDO2D_BLEND_TICKS - left) * SCENE_WHOLE) + view->alpha) / REDDO2D_BLEND_TICKS) : SCENE_WHOLE,
+        ((held != REDDO2D_NONE) && (world->ragdoll_live[held] == scene->live[sprite])) ? &world->ragdolls[held] : NULL,
+    };
+}
+
+void scene_live_walked(const SceneView *view, const SceneLive *instance, SceneCapsulePut put, void *context)
+{
+    const Reddo2dLive *const live = instance->live;
+    const unsigned char *const order = &live->order[(size_t)instance->after.from * live->slots];
+    for (unsigned int place = 0u; place < live->slots; place += 1u)
+    {
+        const Reddo2dLiveJoint *const joint =
+            &live->joints[((size_t)instance->after.from * live->slots) + order[place]];
+        if (joint->count != 0u)
+        {
+            live_joint(view, instance, order[place], joint, put, context);
+        }
+    }
+}
+
+void scene_live_point(const SceneView *view, const SceneLive *instance, unsigned int point, embed_i32 place[2])
+{
+    const PhysicsRagdoll *const ragdoll = instance->ragdoll;
+    const int held = (ragdoll != NULL) && (point < ragdoll->count);
+    place[0] =
+        held ? live_ragdoll_point(view, ragdoll, point, 0) : (instance->x + live_pose_point(view, instance, point, 0u));
+    place[1] =
+        held ? live_ragdoll_point(view, ragdoll, point, 1) : (instance->y + live_pose_point(view, instance, point, 1u));
+}

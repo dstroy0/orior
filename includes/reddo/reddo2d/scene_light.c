@@ -441,9 +441,18 @@ static void light_polygon(LightGather *gather, const LightShape *shape, const fl
     }
 }
 
-// The four edges of the box caster at the row `row` of the world, where it meets the reach of the lamps. Each edge has
-// the outside of the box at the right of its way. They go down the left side, across the bottom, up the right side and
-// back on the top
+// The edges of the box from `left`, `top` to `right`, `bottom` of the window, where it meets the reach of the lamps.
+// Each edge has the outside of the box at the right of its way. They go down the left side, across the bottom, up the
+// right side and back on the top
+static void light_rectangle(LightGather *gather, const float box[4], const LightCaster *caster)
+{
+    const float corners[4][2] = {{box[0], box[1]}, {box[0], box[3]}, {box[2], box[3]}, {box[2], box[1]}};
+    const LightShape shape = {NULL, NULL, corners, 4u};
+    const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+    light_polygon(gather, &shape, still, caster);
+}
+
+// the four edges of the box of the mask of the caster at the row `row` of the world
 static void light_box(LightGather *gather, unsigned int row, const LightCaster *caster)
 {
     const SceneView *const view = gather->view;
@@ -456,14 +465,127 @@ static void light_box(LightGather *gather, unsigned int row, const LightCaster *
     {
         return;
     }
-    const float left = light_window(gather, box.left, view->view_x);
-    const float top = light_window(gather, box.top, view->view_y);
-    const float right = light_window(gather, box.right, view->view_x);
-    const float bottom = light_window(gather, box.bottom, view->view_y);
-    const float corners[4][2] = {{left, top}, {left, bottom}, {right, bottom}, {right, top}};
-    const LightShape shape = {NULL, NULL, corners, 4u};
+    const float window[4] = {light_window(gather, box.left, view->view_x), light_window(gather, box.top, view->view_y),
+                             light_window(gather, box.right, view->view_x),
+                             light_window(gather, box.bottom, view->view_y)};
+    light_rectangle(gather, window, caster);
+}
+
+// The four edges of the box of the points of the bones of the live instance `instance`. Unity takes the bounds of the
+// bones of a Sprite Skin the same way. A rig with no points gives no box
+static void light_skin(LightGather *gather, const SceneLive *instance, const LightCaster *caster)
+{
+    const unsigned int points = instance->live->rig->points;
+    float box[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    for (unsigned int point = 0u; point < points; point += 1u)
+    {
+        embed_i32 place[2];
+        scene_live_point(gather->view, instance, point, place);
+        const float x = light_window(gather, place[0], 0);
+        const float y = light_window(gather, place[1], 0);
+        box[0] = ((point == 0u) || (x < box[0])) ? x : box[0];
+        box[1] = ((point == 0u) || (y < box[1])) ? y : box[1];
+        box[2] = ((point == 0u) || (x > box[2])) ? x : box[2];
+        box[3] = ((point == 0u) || (y > box[3])) ? y : box[3];
+    }
+    if (points != 0u)
+    {
+        light_rectangle(gather, box, caster);
+    }
+}
+
+// The body boxes of a live instance with a ragdoll. It holds the gather and the flags of the caster. Then it holds the
+// slot of the body that the walk is in, and `open` is 1 while that slot has a box. Then come the origin of the bone of
+// the body and the way of the bone at a length of 1. Both are in the pixels of the window. Last come the least and the
+// most place of its capsules along the bone and across it
+typedef struct
+{
+    LightGather *gather;
+    const LightCaster *caster;
+    unsigned int slot;
+    int open;
+    float origin[2];
+    float axis[2];
+    float low[2];
+    float high[2];
+} LightBodies;
+
+// The box of the body that `bodies` holds, where it holds one. The box goes along the bone and across it. It has the
+// same way round as the box of a mask, turned with the bone
+static void light_body_put(LightBodies *bodies)
+{
+    if (!bodies->open)
+    {
+        return;
+    }
+    const float *const low = bodies->low;
+    const float *const high = bodies->high;
+    const float local[4][2] = {{low[0], low[1]}, {low[0], high[1]}, {high[0], high[1]}, {high[0], low[1]}};
+    float corners[4][2];
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        corners[at][0] = bodies->origin[0] + (bodies->axis[0] * local[at][0]) - (bodies->axis[1] * local[at][1]);
+        corners[at][1] = bodies->origin[1] + (bodies->axis[1] * local[at][0]) + (bodies->axis[0] * local[at][1]);
+    }
+    const LightShape shape = {NULL, NULL, (const float (*)[2])corners, 4u};
     const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
-    light_polygon(gather, &shape, still, caster);
+    light_polygon(bodies->gather, &shape, still, bodies->caster);
+    bodies->open = 0;
+}
+
+// A capsule of a live instance taken into the box of its body. A capsule of another slot puts the box before it. A
+// capsule of a slot with no body has no box. A bone of no length goes across
+static void light_body_capsule(void *context, const SceneCapsule *capsule)
+{
+    LightBodies *const bodies = context;
+    const LightGather *const gather = bodies->gather;
+    if (bodies->open && (bodies->slot != capsule->slot))
+    {
+        light_body_put(bodies);
+    }
+    if (!capsule->held)
+    {
+        return;
+    }
+    if (!bodies->open)
+    {
+        const float origin[2] = {light_window(gather, capsule->body[0], 0), light_window(gather, capsule->body[1], 0)};
+        const float way[2] = {light_window(gather, capsule->body[2], 0) - origin[0],
+                              light_window(gather, capsule->body[3], 0) - origin[1]};
+        const float length = arith_root_f32((way[0] * way[0]) + (way[1] * way[1]));
+        bodies->slot = capsule->slot;
+        bodies->open = 1;
+        bodies->origin[0] = origin[0];
+        bodies->origin[1] = origin[1];
+        bodies->axis[0] = (length > 0.0f) ? (way[0] / length) : 1.0f;
+        bodies->axis[1] = (length > 0.0f) ? (way[1] / length) : 0.0f;
+        bodies->low[0] = 0.0f;
+        bodies->low[1] = 0.0f;
+        bodies->high[0] = 0.0f;
+        bodies->high[1] = 0.0f;
+    }
+    const float radius = light_window(gather, capsule->radius, 0);
+    const embed_i32 ends[2][2] = {{capsule->x0, capsule->y0}, {capsule->x1, capsule->y1}};
+    for (unsigned int end = 0u; end < 2u; end += 1u)
+    {
+        const float x = light_window(gather, ends[end][0], 0) - bodies->origin[0];
+        const float y = light_window(gather, ends[end][1], 0) - bodies->origin[1];
+        const float along = (x * bodies->axis[0]) + (y * bodies->axis[1]);
+        const float across = (y * bodies->axis[0]) - (x * bodies->axis[1]);
+        bodies->low[0] = (along - radius < bodies->low[0]) ? (along - radius) : bodies->low[0];
+        bodies->low[1] = (across - radius < bodies->low[1]) ? (across - radius) : bodies->low[1];
+        bodies->high[0] = (along + radius > bodies->high[0]) ? (along + radius) : bodies->high[0];
+        bodies->high[1] = (across + radius > bodies->high[1]) ? (across + radius) : bodies->high[1];
+    }
+}
+
+// The box of each body of the ragdoll of the live instance `instance`, as Unity gives each collider of a ragdoll its
+// own shape. A box goes along the bone of its body, and it holds each capsule of the slot of the body
+static void light_bodies(LightGather *gather, const SceneLive *instance, const LightCaster *caster)
+{
+    LightBodies bodies = {gather, caster, 0u, 0, {0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}};
+    scene_live_walked(gather->view, instance, light_body_capsule, &bodies);
+    light_body_put(&bodies);
 }
 
 // The edges of `shape` of the caster at the row `row` of the world, from the place of its instance. A negative image
@@ -482,12 +604,36 @@ static void light_shape(LightGather *gather, unsigned int row, const LightShape 
 
 // The edges of the caster at the row `row` of the world, by the source of its shape, as Unity's Shadow Caster 2D
 // takes it. A shape editor gives the edges of its points, and the box of its mask where it has none. A sprite renderer
-// gives the outline of the mask of its sprite. A collider gives the box of its mask
+// gives the outline of the mask of its sprite.
+//
+// A collider gives the box of each body of its ragdoll where its sprite has live limbs and a ragdoll. A sprite skin
+// gives the box of the bones of its live limbs. Each gives the box of its mask where it has neither
 static void light_caster(LightGather *gather, unsigned int row, const Reddo2dObject *object, const LightCaster *caster)
 {
-    const Reddo2dScene *const scene = gather->view->scene;
-    const unsigned int named = gather->view->world->object[row];
+    const SceneView *const view = gather->view;
+    const Reddo2dScene *const scene = view->scene;
+    const Reddo2dWorld *const world = view->world;
+    const unsigned int named = world->object[row];
     const embed_u32 source = light_code(object->value[REDDO2D_OBJECT_SHADOW_CASTER]);
+    const unsigned int sprite = world->sprite[row];
+    const int live = (sprite < scene->sprites_count) && (scene->live[sprite] != NULL);
+    const SceneLive instance =
+        live ? scene_live_made(view, row, sprite,
+                               scene_between(world->xprevious[row], world->x[row], view->alpha) - view->view_x,
+                               scene_between(world->yprevious[row], world->y[row], view->alpha) - view->view_y)
+             : (SceneLive){0};
+    const int bodies = (source == REDDO2D_CASTER_COLLIDER_2D) && live && (instance.ragdoll != NULL);
+    const int skinned = (source == REDDO2D_CASTER_SPRITE_SKIN) && live;
+    if (bodies)
+    {
+        light_bodies(gather, &instance, caster);
+    }
+    if (skinned)
+    {
+        light_skin(gather, &instance, caster);
+    }
+    const int boxed =
+        ((source == REDDO2D_CASTER_COLLIDER_2D) && !bodies) || ((source == REDDO2D_CASTER_SPRITE_SKIN) && !skinned);
     const int shaped = (source == REDDO2D_CASTER_SHAPE_EDITOR) && (object->caster_points != 0u);
     if (shaped)
     {
@@ -500,7 +646,7 @@ static void light_caster(LightGather *gather, unsigned int row, const Reddo2dObj
         const LightShape shape = {scene->outline[named], NULL, NULL, scene->outline_count[named]};
         light_shape(gather, row, &shape, caster);
     }
-    if ((source == REDDO2D_CASTER_COLLIDER_2D) || ((source == REDDO2D_CASTER_SHAPE_EDITOR) && !shaped))
+    if (boxed || ((source == REDDO2D_CASTER_SHAPE_EDITOR) && !shaped))
     {
         light_box(gather, row, caster);
     }

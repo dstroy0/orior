@@ -21,7 +21,7 @@ static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept
 
 // The tables of words of the keys of an object. First come the sources of the shape of a caster, in the order of
 // REDDO2D_CASTER_*. Then come the casting options, in the order of REDDO2D_CASTING_*
-static const char *const s_casters[] = {"none", "shape_editor", "sprite_renderer", "collider_2d"};
+static const char *const s_casters[] = {"none", "shape_editor", "sprite_renderer", "collider_2d", "sprite_skin"};
 static const char *const s_castings[] = {"self_shadow", "cast_shadow", "cast_and_self_shadow", "none"};
 static const StatementWords s_object_tables[2] = {
     {s_casters, (unsigned int)(sizeof(s_casters) / sizeof(s_casters[0]))},

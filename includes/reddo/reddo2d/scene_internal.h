@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// scene_internal.h: what the draw of a scene and its lights share. That is the place between two steps, and the lamps
-// and the casters of a draw. The sources of the draw alone include this (scene_draw.c, scene_light.c)
+// scene_internal.h: what the draw of a scene and its lights share. That is the place between two steps, the lamps
+// and the casters of a draw, and the live limbs of an instance in their place. The sources of the draw alone include
+// this (scene_draw.c, scene_light.c, scene_live.c)
 #ifndef REDDO2D_SCENE_INTERNAL_H
 #define REDDO2D_SCENE_INTERNAL_H
 #include "scene.h"
@@ -37,5 +38,61 @@ typedef struct
 // bits of the layers that the lamps light go into `layers_out`. The answer is the count of the lamps, the points and
 // the edges past their bounds, with each that the compositor refused. A game with no lights gives nothing and 0
 unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out);
+
+// A pose of live limbs: the frame of the live limbs before and after an image index. Then comes the share of the way
+// from one to the other in 16.16
+typedef struct
+{
+    unsigned int from;
+    unsigned int to;
+    embed_i32 share;
+} ScenePose;
+
+// A live instance. It holds its place in the view in 16.16, and the sign of each of its image scales. Then come its
+// live limbs, and its pose before the step and after it. Then come the pose that its blend starts from, and the share
+// of the way from it in 16.16, the whole share where no blend runs. Last is its ragdoll, NULL for none
+typedef struct
+{
+    embed_i32 x;
+    embed_i32 y;
+    embed_i32 across;
+    embed_i32 down;
+    const Reddo2dLive *live;
+    ScenePose before;
+    ScenePose after;
+    ScenePose start;
+    embed_i32 blend;
+    const PhysicsRagdoll *ragdoll;
+} SceneLive;
+
+// A capsule of a live instance in its place. It holds its two ends and its radius in the view in 16.16. Then come its
+// color and the light of its joint, each BGRA multiplied by its alpha. Then comes the slot of its joint. Last come the
+// origin and the end of the body of the slot in the view in 16.16, with `held` 0 where the slot has no body
+typedef struct
+{
+    embed_i32 x0;
+    embed_i32 y0;
+    embed_i32 x1;
+    embed_i32 y1;
+    embed_i32 radius;
+    embed_u32 color;
+    embed_u32 light;
+    unsigned int slot;
+    embed_i32 body[4];
+    int held;
+} SceneCapsule;
+
+// a call that takes each capsule of a live instance, with the context of its caller
+typedef void (*SceneCapsulePut)(void *context, const SceneCapsule *capsule);
+
+// The live instance at the row `row` with the sprite `sprite`, whose live limbs are not NULL. Its place in the view is
+// `x`, `y` in 16.16. The capsules of a slot whose bone has a point in its ragdoll turn onto the bone of the ragdoll
+// (scene_live.c)
+SceneLive scene_live_made(const SceneView *view, unsigned int row, unsigned int sprite, embed_i32 x, embed_i32 y);
+// each capsule of `instance` in the draw order of its pose, given to `put` with `context` (scene_live.c)
+void scene_live_walked(const SceneView *view, const SceneLive *instance, SceneCapsulePut put, void *context);
+// The place in the view in 16.16 of the point `point` of the rig of `instance`, across then down into `place`. It is
+// the point of its ragdoll where it has one, else the point of its pose (scene_live.c)
+void scene_live_point(const SceneView *view, const SceneLive *instance, unsigned int point, embed_i32 place[2]);
 
 #endif

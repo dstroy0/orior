@@ -89,11 +89,16 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 
 // The sources of the shape of a caster, in the order of Unity's casting sources. None gives no shape. The shape editor
 // gives the points of the `caster_point` lines of the object, else the box of its mask. The sprite renderer gives the
-// outline of the first frame of the mask, and the 2D collider gives the box of the mask
+// outline of the first frame of the mask.
+//
+// The 2D collider gives the box of the mask. An instance with a ragdoll of live limbs gives the box of each body of
+// its ragdoll instead. The sprite skin gives the box of the points of the bones of the live limbs. Unity takes the
+// bounds of the bones of a Sprite Skin the same way. A sprite with no live limbs gives the box of the mask
 #define REDDO2D_CASTER_NONE 0u
 #define REDDO2D_CASTER_SHAPE_EDITOR 1u
 #define REDDO2D_CASTER_SPRITE_RENDERER 2u
 #define REDDO2D_CASTER_COLLIDER_2D 3u
+#define REDDO2D_CASTER_SPRITE_SKIN 4u
 
 // The casting options of a caster, in the order of Unity's. Self shadow alone casts no shadow, and the sprite takes
 // its own shadow. Cast shadow casts, and the sprite keeps the shadow off. Cast and self shadow casts, and the sprite
