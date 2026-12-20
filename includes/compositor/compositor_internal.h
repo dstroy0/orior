@@ -12,6 +12,38 @@
 // the pixels of a tile
 #define COMPOSITOR_TILE_PIXELS (COMPOSITOR_TILE * COMPOSITOR_TILE)
 
+// The side of the work of a lit tile: the tile and the reach of a texel of the light on each side of it. A light render
+// scale of 1/16 or more puts less than 32 pixels between two texel centers. The pixels of that work follow
+#define COMPOSITOR_LAMP_WORK (COMPOSITOR_TILE * 2u)
+#define COMPOSITOR_LAMP_WORK_PIXELS (COMPOSITOR_LAMP_WORK * COMPOSITOR_LAMP_WORK)
+
+// The side of the texels of the light that a tile reads, and their count. A tile of 64 pixels blends 65 texels at
+// most along a side, at a scale below 1
+#define COMPOSITOR_LAMP_TEXELS (COMPOSITOR_TILE + 2u)
+#define COMPOSITOR_LAMP_TEXELS_ALL (COMPOSITOR_LAMP_TEXELS * COMPOSITOR_LAMP_TEXELS)
+
+// The texels of the light along a side of `side` pixels at the light render scale `scale`. Unity sizes a light texture
+// so: the whole part of the product, and 1 at least
+EMBED_INLINE embed_u32 compositor_lamp_texels(embed_u32 side, float scale)
+{
+    // a side is below the limits and the scale is 1 at most. The product is far inside a word, and not negative
+    const embed_u32 texels = (embed_u32)((float)side * scale);
+    return (texels == 0u) ? 1u : texels;
+}
+
+// The most pixels from a pixel to the center of a texel whose light it blends. The side has `side` pixels, and the
+// light render scale is `scale`. It is 0 where the scale is 1, and the light is whole
+EMBED_INLINE embed_i32 compositor_lamp_reach(embed_u32 side, float scale)
+{
+    if (scale >= 1.0f)
+    {
+        return 0;
+    }
+    const embed_u32 texels = compositor_lamp_texels(side, scale);
+    // the pixels of a texel, rounded up, are below 32 for a scale of 1/16 or more
+    return (embed_i32)((side + texels - 1u) / texels);
+}
+
 // whether the build has the vector blend: the target has vectors and the compiler has the builtins that turn and widen
 // them
 #if EMBED_HAS_VECTOR_SIZE && EMBED_HAS_BUILTIN(__builtin_shufflevector) && EMBED_HAS_BUILTIN(__builtin_convertvector)

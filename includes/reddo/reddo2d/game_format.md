@@ -83,6 +83,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `caster_point <object> <x> <y>` | a point of the shape of a `shape_editor` shadow caster (Lights) | none |
 | `blend_style <index> <mode>` | the blend of the light of a style (Lights) | the four styles of Unity |
 | `hdr_emulation_scale <n>` | the most light that a style keeps, from 1 to 32767 (Lights) | the light is not kept |
+| `light_render_scale <s>` | the scale of the light textures, from 0.0625 to 1 (Lights) | 0.5 |
 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
 room the size of its view.
@@ -506,6 +507,13 @@ A game that gives no style has the four styles of a new 2D renderer of Unity:
 The light of each style at a pixel is then kept from 0 to n, and it steps in 255 levels of n. Thus the scale 1 keeps
 the light of each style at 1, and the light of two lights over a pixel adds to 1 at most. A game without the statement
 keeps the whole light of each style, as a light texture of HDR holds it. The statement comes once at most.
+
+`light_render_scale <s>` is the Light Render Scale of the 2D renderer of Unity. A side of its light texture is the side
+of the view times s, as a whole number, 1 at least. Each texel takes the light at its center. Each pixel then blends
+the four texels about it, as a bilinear sample reads them. Thus a lower scale gives softer light for less work.
+
+A game without the statement takes 0.5, as a new 2D renderer of Unity does. The scale 1 makes the light at each pixel.
+The statement comes once at most.
 
 ## Events
 

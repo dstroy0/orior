@@ -30,7 +30,7 @@
 
 // the cell of the tables of the game, at the alignment of a double
 static double s_cell[1u << 16u];
-static unsigned char s_block[1u << 20u];
+static unsigned char s_block[1u << 21u];
 static Compositor s_compositor;
 static Reddo2dGame s_game;
 static Reddo2dWorld s_world;

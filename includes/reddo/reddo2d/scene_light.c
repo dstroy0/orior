@@ -45,6 +45,9 @@ _Static_assert((REDDO2D_STYLES == COMPOSITOR_STYLES) && (REDDO2D_CHANNEL_ALPHA =
 // the rounds of a gather at most: a room at the old counts, then at the counts of the casters, then at their cuts
 #define LIGHT_ROUNDS 3u
 
+// the light render scale of a game with no line of it, as a new 2D renderer of Unity has it
+#define LIGHT_SCALE_DEFAULT 0.5f
+
 // The gather of a draw. It holds the view and its scale. Then it holds the count of the lamps, of their points and of
 // the edges. A gather counts each of them, and it puts only those inside the room of the scene. Last is the box that
 // the lamps with shadows reach. It is the left, top, right and bottom in the pixels of the window, with 1 where a lamp
@@ -1151,7 +1154,8 @@ unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
     const int lit =
         EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = view->compositor, .surface = view->surface,
                    .lamps = scene->lamps, .count = lamps, .points = scene->lamp_points, .point_count = points,
-                   .styles = styles, .hdr_scale = light_float(game->hdr_scale));
+                   .styles = styles, .hdr_scale = light_float(game->hdr_scale),
+                   .light_scale = (game->light_scale == 0) ? LIGHT_SCALE_DEFAULT : light_float(game->light_scale));
     const int cast = EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = view->compositor,
                                 .surface = view->surface, .edges = scene->edges, .count = edges);
     *layers_out = view->compositor->surface[view->surface].lamp_layers;

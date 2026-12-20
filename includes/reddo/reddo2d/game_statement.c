@@ -10,9 +10,22 @@
 #include "memoria_operor/memoria_operor.h"
 
 // the words of the statements, in the order of their codes
-static const char *const s_statements[GAME_STATEMENTS] = {
-    "game", "view",  "speed", "atlas",       "map",         "object",       "variable",           "instance",
-    "font", "sound", "light", "light_point", "blend_style", "caster_point", "hdr_emulation_scale"};
+static const char *const s_statements[GAME_STATEMENTS] = {"game",
+                                                          "view",
+                                                          "speed",
+                                                          "atlas",
+                                                          "map",
+                                                          "object",
+                                                          "variable",
+                                                          "instance",
+                                                          "font",
+                                                          "sound",
+                                                          "light",
+                                                          "light_point",
+                                                          "blend_style",
+                                                          "caster_point",
+                                                          "hdr_emulation_scale",
+                                                          "light_render_scale"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
@@ -397,6 +410,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_caster_point_read(read, words, count, at);
     case GAME_STATEMENT_HDR_SCALE:
         return game_scale_read(words, count, 1.0, 32767.0, &game->hdr_scale);
+    case GAME_STATEMENT_LIGHT_SCALE:
+        return game_scale_read(words, count, 0.0625, 1.0, &game->light_scale);
     default:
         return game_named_read(read, statement, words, count, at);
     }

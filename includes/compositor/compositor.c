@@ -58,20 +58,23 @@ EMBED_INLINE embed_u64 compositor_surface_bytes(const CompositorCtx *args)
            COMPOSITOR_ALIGNED((embed_u64)args->limits->items_max * COMPOSITOR_LAYERS * 2ULL * sizeof(CompositorGlyph));
 }
 
-// The bytes of the work of a lit tile, which the surfaces share. It holds a tile of pixels and a tile of normals of
-// four floats. It holds the light of each style for each set of rendering layers, three floats a pixel. It holds the
-// three planes of the shadows, three floats a pixel. A compositor that is not lit has no such work
+// The bytes of the work of a lit tile, which the surfaces share. It holds the pixels of the work and the normals of
+// the work, four floats a pixel. It holds the light of each style for each set of rendering layers, three floats a
+// pixel of the tile. It holds the three planes of the shadows over the work, three floats a pixel. Last it holds the
+// texels of the light of each style that the tile reads, three floats a texel. A compositor that is not lit has no
+// such work
 EMBED_INLINE embed_u64 compositor_lamp_work_bytes(const CompositorCtx *args)
 {
     if (args->limits->lit == 0u)
     {
         return 0ULL;
     }
-    return COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * sizeof(embed_u32)) +
-           COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 4ULL * sizeof(float)) +
+    return COMPOSITOR_ALIGNED(COMPOSITOR_LAMP_WORK_PIXELS * sizeof(embed_u32)) +
+           COMPOSITOR_ALIGNED(COMPOSITOR_LAMP_WORK_PIXELS * 4ULL * sizeof(float)) +
            COMPOSITOR_ALIGNED((embed_u64)args->limits->lit * COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL *
                               sizeof(float)) +
-           COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 3ULL * sizeof(float));
+           COMPOSITOR_ALIGNED(COMPOSITOR_LAMP_WORK_PIXELS * 3ULL * sizeof(float)) +
+           COMPOSITOR_ALIGNED(COMPOSITOR_STYLES * COMPOSITOR_LAMP_TEXELS_ALL * 3ULL * sizeof(float));
 }
 
 embed_u64 compositor_bytes(const CompositorLimitsCfg *args)
@@ -145,13 +148,15 @@ int compositor_init(const CompositorInitCfg *args)
     if (limits->lit != 0u)
     {
         compositor->lamp_pixels = (embed_u32 *)(void *)place;
-        place += COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * sizeof(embed_u32));
+        place += COMPOSITOR_ALIGNED(COMPOSITOR_LAMP_WORK_PIXELS * sizeof(embed_u32));
         compositor->lamp_normals = (float *)(void *)place;
-        place += COMPOSITOR_ALIGNED(COMPOSITOR_TILE_PIXELS * 4ULL * sizeof(float));
+        place += COMPOSITOR_ALIGNED(COMPOSITOR_LAMP_WORK_PIXELS * 4ULL * sizeof(float));
         compositor->lamp_field = (float *)(void *)place;
         place += COMPOSITOR_ALIGNED((embed_u64)limits->lit * COMPOSITOR_STYLES * COMPOSITOR_TILE_PIXELS * 3ULL *
                                     sizeof(float));
         compositor->lamp_planes = (float *)(void *)place;
+        place += COMPOSITOR_ALIGNED(COMPOSITOR_LAMP_WORK_PIXELS * 3ULL * sizeof(float));
+        compositor->lamp_texels = (float *)(void *)place;
     }
     return 1;
 }
@@ -297,6 +302,32 @@ EMBED_INLINE int compositor_range(const CompositorCtx *args)
     return 1;
 }
 
+// Every tile of a changed command set in `bits`. On a lit surface whose light has a render scale below 1, a pixel
+// blends the light of the texels about it. Thus the tiles within the reach of a texel of the command change too
+EMBED_INLINE void compositor_changed_mark(const CompositorCtx *args)
+{
+    const CompositorSurface *const surface = args->surface_read;
+    const CompositorCommand *const command = args->command;
+    const int lit = surface->lamp_layers != 0u;
+    const embed_i32 across = lit ? compositor_lamp_reach(surface->width, surface->light_scale) : 0;
+    const embed_i32 down = lit ? compositor_lamp_reach(surface->height, surface->light_scale) : 0;
+    if ((across == 0) && (down == 0))
+    {
+        EMBED_CALL(compositor_command_mark, CompositorCtx, .surface_read = surface, .bits = args->bits,
+                   .command = command);
+        return;
+    }
+    CompositorCommand range = {.type = 0u};
+    if (EMBED_CALL(compositor_range, CompositorCtx, .surface_read = surface, .range = &range,
+                   .left = COMPOSITOR_PIXEL(command->x) - across, .top = COMPOSITOR_PIXEL(command->y) - down,
+                   .right = COMPOSITOR_PIXEL(command->x + command->width - 1) + across,
+                   .bottom = COMPOSITOR_PIXEL(command->y + command->height - 1) + down))
+    {
+        EMBED_CALL(compositor_command_mark, CompositorCtx, .surface_read = surface, .bits = args->bits,
+                   .command = &range);
+    }
+}
+
 // the layer `layer` of `surface`, NULL where either is past its table or the surface is not open
 static CompositorLayer *compositor_layer(Compositor *compositor, embed_u32 surface, embed_u32 layer)
 {
@@ -371,6 +402,7 @@ int compositor_surface_open(const CompositorSurfaceCfg *args)
     surface->edges = 0u;
     surface->lamp_layers = 0u;
     surface->hdr_scale = 0.0f;
+    surface->light_scale = 1.0f;
     compositor_lamp_styles(surface->style, NULL);
     surface->words = ((surface->columns * surface->rows) + 63u) >> 6u;
     const embed_u32 cells = surface->columns * surface->rows;
@@ -508,12 +540,12 @@ embed_u32 compositor_record_end(const CompositorLayerCfg *args)
         }
         if (recorded != NULL)
         {
-            EMBED_CALL(compositor_command_mark, CompositorCtx, .surface_read = surface, .bits = layer->dirty,
+            EMBED_CALL(compositor_changed_mark, CompositorCtx, .surface_read = surface, .bits = layer->dirty,
                        .command = recorded);
         }
         if (shown != NULL)
         {
-            EMBED_CALL(compositor_command_mark, CompositorCtx, .surface_read = surface, .bits = layer->dirty,
+            EMBED_CALL(compositor_changed_mark, CompositorCtx, .surface_read = surface, .bits = layer->dirty,
                        .command = shown);
         }
     }

@@ -701,6 +701,37 @@ static void hdrs_checked(void)
               "the lamps of the check go, and the scale with them");
 }
 
+// the lamps of surface 0 set to `lamp` alone, with the default styles and the light render scale `scale`
+static int texels_set(const CompositorLamp *lamp, float scale)
+{
+    return EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = &s_compositor, .surface = 0u,
+                      .lamps = lamp, .count = 1u, .light_scale = scale);
+}
+
+// The light render scale of Unity makes the light at the centers of the texels of a smaller light texture. Each pixel
+// blends the four texels about it. At 1/16, the 64 pixels of a side have 4 texels of 16 pixels. A spot of radius 8 at
+// 8, 8 lights the first texel whole and no other. The corner of the surface reads that texel alone. The pixel 16, 8
+// lies 0.53125 of a texel across and 0.03125 down from its center: 0x80 times 0.46875 times 0.96875 is 58
+static void texels_checked(void)
+{
+    filled(TEST_GRAY);
+    CompositorLamp lamp = global_lamp(0u, 1.0f);
+    cli_check(texels_set(&lamp, 0.5f) && (composed() == 1u) && (at_raster(0u, 0u) == TEST_GRAY) &&
+                  (at_raster(37u, 50u) == TEST_GRAY) && (at_raster(63u, 63u) == TEST_GRAY),
+              "a global lamp at a light render scale of a half lights each pixel as it does whole");
+    lamp = spot_lamp(8.0f, 8.0f, 8.0f);
+    cli_check(texels_set(&lamp, 1.0f) && (composed() == 1u) && (at_raster(0u, 0u) == 0xff000000u) &&
+                  (at_raster(16u, 8u) == 0xff000000u),
+              "a whole light gives no light past the radius of a spot");
+    cli_check(texels_set(&lamp, 0.0625f) && (composed() == 1u) && (at_raster(0u, 0u) == TEST_GRAY) &&
+                  (red_at(16u, 8u) >= 57u) && (red_at(16u, 8u) <= 59u) && (at_raster(40u, 40u) == 0xff000000u),
+              "at a light render scale of 1/16, each pixel blends the texels about it, and a corner reads its texel");
+    cli_check(!texels_set(&lamp, 0.05f) && !texels_set(&lamp, 1.5f) && (s_compositor.surface[0].light_scale == 0.0625f),
+              "a light render scale below 1/16 or past 1 is a refusal, and the scale before it stays");
+    cli_check(lamps_set(NULL, 0u, NULL, 0u) && (s_compositor.surface[0].light_scale == 1.0f),
+              "the lamps of the check go, and the light is whole again");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -716,6 +747,7 @@ int program_main(int word_count, char **words)
     shadow_material_checked();
     renderings_checked();
     hdrs_checked();
+    texels_checked();
     outlines_checked();
     penumbras_checked();
     roles_checked();

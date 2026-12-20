@@ -310,6 +310,7 @@ static const char s_lit[] =
     "game g\n"
     "atlas hero hero.atlas\n"
     "hdr_emulation_scale 2.5\n"
+    "light_render_scale 0.25\n"
     "light_point glow 0 10\n"
     "light sun global color ffe0c0 intensity 0.5\n"
     "light torch spot outer_radius 80 inner_radius 20 inner_angle 40 outer_angle 60 direction 270 "
@@ -352,10 +353,11 @@ static void lights_checked(void)
     cli_check(read_of("game g\n", &line) == REDDO2D_READ, "a game with no light reads");
     const Reddo2dStyle *const style = s_game.style;
     cli_check((s_game.count.lights == 0u) && (s_game.styles_given == 0u) && (s_game.hdr_scale == 0) &&
-                  (style[0].multiplicative == REDDO2D_FIXED(1)) && (style[0].additive == 0) &&
-                  (style[0].channel == REDDO2D_CHANNEL_NONE) && (style[1].multiplicative == 0) &&
-                  (style[1].additive == REDDO2D_FIXED(1)) && (style[2].channel == REDDO2D_CHANNEL_RED) &&
-                  (style[3].additive == REDDO2D_FIXED(1)) && (style[3].channel == REDDO2D_CHANNEL_RED),
+                  (s_game.light_scale == 0) && (style[0].multiplicative == REDDO2D_FIXED(1)) &&
+                  (style[0].additive == 0) && (style[0].channel == REDDO2D_CHANNEL_NONE) &&
+                  (style[1].multiplicative == 0) && (style[1].additive == REDDO2D_FIXED(1)) &&
+                  (style[2].channel == REDDO2D_CHANNEL_RED) && (style[3].additive == REDDO2D_FIXED(1)) &&
+                  (style[3].channel == REDDO2D_CHANNEL_RED),
               "a game with no blend style has the four styles of Unity, and keeps no light");
     cli_check(read_of(s_lit, &line) == REDDO2D_READ, "a game of each kind of light reads whole");
     const unsigned int place = EMBED_CALL(reddo2d_game.found, Reddo2dGameCfg, .game_read = &s_game, .name = "torch");
@@ -421,9 +423,9 @@ static void lights_checked(void)
     cli_check((style[1].multiplicative == 0) && (style[1].additive == -REDDO2D_FIXED(1)) &&
                   (style[1].channel == REDDO2D_CHANNEL_GREEN) && (style[1].inverted == 1u) &&
                   (style[0].multiplicative == REDDO2D_FIXED(1)) && (s_game.styles_given == 2u) &&
-                  (s_game.hdr_scale == 0x28000),
+                  (s_game.hdr_scale == 0x28000) && (s_game.light_scale == 0x4000),
               "a blend style takes its mode, its mask and its inversion, and the others keep the styles of Unity. The "
-              "HDR emulation scale reads in 16.16");
+              "HDR emulation scale and the light render scale read in 16.16");
     const unsigned int torch_index = REDDO2D_GAME_INDEX(place);
     const Reddo2dObject *const lamp = object_of("lamp");
     const Reddo2dObject *const child = object_of("lamp.child");
@@ -651,6 +653,11 @@ static void light_refusals_checked(void)
               "a second HDR emulation scale is a refusal");
     cli_check(refused("game g\nhdr_emulation_scale\n", REDDO2D_WORD_COUNT, 2u),
               "an HDR emulation scale with no number is a refusal");
+    cli_check(refused("game g\nlight_render_scale 0.05\n", REDDO2D_RANGE, 2u) &&
+                  refused("game g\nlight_render_scale 1.5\n", REDDO2D_RANGE, 2u),
+              "a light render scale below 1/16 or past 1 is a refusal");
+    cli_check(refused("game g\nlight_render_scale 1\nlight_render_scale 0.5\n", REDDO2D_TWICE, 3u),
+              "a second light render scale is a refusal");
 }
 
 int program_main(int word_count, char **words)

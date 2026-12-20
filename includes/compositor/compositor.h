@@ -466,7 +466,7 @@ typedef struct
 //
 // Last it holds its lamps with the box that each reaches, its freeform points and its caster edges, with how many of
 // each. It holds its blend styles, and the bits of the layers that a lamp lights. Then it holds the HDR emulation scale
-// of its light, or 0 where the light is not kept
+// of its light, or 0 where the light is not kept. Last is the render scale of its light, 1 where the light is whole
 typedef struct
 {
     int open;
@@ -494,6 +494,7 @@ typedef struct
     CompositorStyle style[COMPOSITOR_STYLES];
     embed_u32 lamp_layers;
     float hdr_scale;
+    float light_scale;
 } CompositorSurface;
 
 // An image a command puts: its pixels, BGRA multiplied by their alpha, row after row of its width
@@ -539,6 +540,7 @@ typedef struct
     float *lamp_normals;
     float *lamp_field;
     float *lamp_planes;
+    float *lamp_texels;
     embed_u32 *lamp_reaching;
     embed_u32 *edge_reaching;
     void *room;
@@ -614,10 +616,14 @@ void compositor_light_row_scalar(const CompositorLightRowCfg *args);
 // Where `hdr_scale` is not 0, it is the HDR emulation scale of Unity. The light of each style is then kept from 0 to
 // `hdr_scale` and stepped to 255 levels of it, as a light texture of 8 bits holds it.
 //
+// Where `light_scale` is not 0, it is the light render scale of Unity, from 1/16 to 1. A side of the light texture has
+// the whole part of the side times the scale, 1 at least. The lamps then light the center of each texel. Each pixel
+// blends the four texels about it. A command that changes then marks the tiles within a texel of it too.
+//
 // The result is 1, or 0 with no change where the surface is not open or a count passes its limit. It is 0 where a lamp
 // has a kind, a style, an overlap or a normal mode past its table. It is 0 for an HDR emulation scale past 1 to 32767
-// that is not 0. It is 0 where its points pass the points given, or where a sprite lamp names no image or a rectangle
-// past it
+// that is not 0, and for a light render scale past 1/16 to 1 that is not 0. It is 0 where its points pass the points
+// given, or where a sprite lamp names no image or a rectangle past it
 int compositor_lamps(const CompositorLampsCfg *args);
 // The caster edges over `surface` set to the `count` of `edges`. The call marks the tiles that each shadowed lamp
 // reaches. The result is 1, or 0 with no change where the surface is not open or the count passes its limit
@@ -843,6 +849,7 @@ struct CompositorLampsCfg
     embed_u32 point_count;
     const CompositorStyle *styles;
     float hdr_scale;
+    float light_scale;
 };
 
 struct CompositorCastersCfg
