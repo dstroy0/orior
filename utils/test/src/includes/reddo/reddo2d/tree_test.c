@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tree_test.c: the check of the tree of a skeleton. A skeleton has two root bones, a chain of three bones, and two
 // skins. Each row has its kind, its name, its depth and its line, in the order of Spine's tree. A group with no records
-// has line 0. A depth past the deepest is the deepest, and the room holds the count of rows
+// has line 0. A depth past the deepest is the deepest, and the room holds the count of rows.
+//
+// The attachment of the skin `red` shows as a skin placeholder. While `red` is the active skin, its attachment stands
+// under the placeholder
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/tree.h"
 #include "../../../ui/cli/cli_check.h"
@@ -48,13 +51,16 @@ static const TreeRequired s_required[CHECK_ROWS] = {
     {REDDO2D_TREE_BONE, "hero", 0u, 2u},         {REDDO2D_TREE_SLOT, "body", 1u, 7u},
     {REDDO2D_TREE_ATTACHMENT, "mark", 2u, 11u},  {REDDO2D_TREE_BONE, "arm", 1u, 3u},
     {REDDO2D_TREE_SLOT, "sleeve", 2u, 8u},       {REDDO2D_TREE_ATTACHMENT, "cuff", 3u, 10u},
-    {REDDO2D_TREE_ATTACHMENT, "cuff", 3u, 14u},  {REDDO2D_TREE_BONE, "hand", 2u, 5u},
+    {REDDO2D_TREE_PLACEHOLDER, "cuff", 3u, 14u}, {REDDO2D_TREE_BONE, "hand", 2u, 5u},
     {REDDO2D_TREE_BONE, "leg", 1u, 4u},          {REDDO2D_TREE_BONE, "loose", 0u, 6u},
     {REDDO2D_TREE_GROUP, "Skins", 0u, 9u},       {REDDO2D_TREE_SKIN, "default", 1u, 9u},
     {REDDO2D_TREE_SKIN, "red", 1u, 13u},         {REDDO2D_TREE_GROUP, "Constraints", 0u, 0u},
     {REDDO2D_TREE_GROUP, "Events", 0u, 16u},     {REDDO2D_TREE_EVENT, "step", 1u, 16u},
     {REDDO2D_TREE_GROUP, "Animations", 0u, 17u}, {REDDO2D_TREE_ANIMATION, "walk", 1u, 17u},
 };
+
+// the room of the rows: each record and each group, and each attachment again for the attachment under a placeholder
+#define CHECK_ROOM (CHECK_ROWS + 3u)
 
 // the text of the check read into the skeleton of the check: 1 where it reads whole
 static int skeleton_read(void)
@@ -73,31 +79,34 @@ static int skeleton_read(void)
                       .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
 }
 
+// The row `row` against the row `required`, with its depth at most `deepest`
+static int row_match(const Reddo2dTreeRow *row, const TreeRequired *required, unsigned int deepest)
+{
+    const char *const name = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .row = row);
+    const unsigned int depth = (required->depth < deepest) ? required->depth : deepest;
+    return (row->kind == required->kind) && (row->depth == depth) && (row->line == required->line) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = required->name, .cap = REDDO2D_CHAIN_BYTES);
+}
+
 // each row of `rows` against the rows that the tree must give, each depth at most `deepest`
 static int rows_match(const Reddo2dTreeRow *rows, unsigned int deepest)
 {
     int matched = 1;
     for (unsigned int at = 0u; at < CHECK_ROWS; at += 1u)
     {
-        const TreeRequired *const required = &s_required[at];
-        const char *const name =
-            EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .row = &rows[at]);
-        const unsigned int depth = (required->depth < deepest) ? required->depth : deepest;
-        matched &=
-            (rows[at].kind == required->kind) && (rows[at].depth == depth) && (rows[at].line == required->line) &&
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .other = required->name, .cap = REDDO2D_CHAIN_BYTES);
+        matched &= row_match(&rows[at], &s_required[at], deepest);
     }
     return matched;
 }
 
 static void tree_checked(void)
 {
-    Reddo2dTreeRow rows[CHECK_ROWS + 1u];
+    Reddo2dTreeRow rows[CHECK_ROOM];
     cli_check(skeleton_read(), "the skeleton of the check reads whole");
-    cli_check(EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton) == CHECK_ROWS,
-              "the count of the rows is each record and each group");
+    cli_check(EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = &s_skeleton) == CHECK_ROOM,
+              "the room of the rows is each record and each group, and each attachment again");
     cli_check(EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
-                         .room = CHECK_ROWS + 1u, .deepest = 8u) == CHECK_ROWS,
+                         .room = CHECK_ROOM, .deepest = 8u) == CHECK_ROWS,
               "the tree gives each row");
     cli_check(rows_match(rows, 8u), "each row has its kind, name, depth and line in the order of Spine's tree");
     cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg,
@@ -111,6 +120,31 @@ static void tree_checked(void)
     cli_check(EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows, .room = 3u,
                          .deepest = 8u) == 3u,
               "the tree stops at its room");
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg,
+                         .src = EMBED_CALL(reddo2d_tree.kind, Reddo2dTreeCfg,
+                                           .row = &(Reddo2dTreeRow){REDDO2D_TREE_PLACEHOLDER, 0u, 0u, 0u}),
+                         .other = "placeholder", .cap = 16u),
+              "the kind of a skin placeholder is its word");
+}
+
+// The active skin `red` puts its attachment under its placeholder. The skin `default` shows no attachment under a
+// placeholder, and a place past the skins gives no active skin
+static void placeholder_checked(void)
+{
+    Reddo2dTreeRow rows[CHECK_ROOM];
+    cli_check(EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                         .room = CHECK_ROOM, .deepest = 8u, .active = 2u) == CHECK_ROWS + 1u,
+              "the active skin adds one row under its placeholder");
+    cli_check(row_match(&rows[6], &s_required[6], 8u) &&
+                  row_match(&rows[7], &(TreeRequired){REDDO2D_TREE_ATTACHMENT, "cuff", 4u, 14u}, 8u) &&
+                  row_match(&rows[8], &s_required[7], 8u),
+              "the attachment of the active skin stands one deeper under its placeholder");
+    cli_check(EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                         .room = CHECK_ROOM, .deepest = 8u, .active = 1u) == CHECK_ROWS,
+              "the skin default as the active skin shows no attachment under a placeholder");
+    cli_check(EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                         .room = CHECK_ROOM, .deepest = 8u, .active = 9u) == CHECK_ROWS,
+              "a place past the skins gives no active skin");
 }
 
 int program_main(int word_count, char **words)
@@ -119,5 +153,6 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     tree_checked();
+    placeholder_checked();
     return cli_on_check();
 }

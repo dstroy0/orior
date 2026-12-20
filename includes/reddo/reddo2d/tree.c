@@ -2,18 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tree.c: the rows of the tree of a skeleton. A counting sort puts the child bones and the slots of each bone in the
 // order of the file, once. A walk with a stack then puts each bone, its slots and their attachments. The attachments
-// of a `slot` in a skin are one run of the sorted attachments, which a binary search finds
+// of a `slot` in a skin are one run of the sorted attachments, which a binary search finds. A placeholder is the first
+// attachment of its name in the skins after `default`, and a binary search of each skin before it finds that
 #include "tree.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the titles of the groups, as Spine names them, and the words of the kinds
 static const char *const s_groups[REDDO2D_TREE_GROUPS] = {"Skins", "Constraints", "Events", "Animations"};
-static const char *const s_kinds[REDDO2D_TREE_KINDS] = {"bone", "slot",       "attachment", "group",
-                                                        "skin", "constraint", "event",      "animation"};
+static const char *const s_kinds[REDDO2D_TREE_KINDS] = {"bone",       "slot",  "attachment", "group",      "skin",
+                                                        "constraint", "event", "animation",  "placeholder"};
 
-// The rows as the walk puts them: the skeleton, the rows and their room and count, and the deepest depth. Then the
-// child bones and the slots of each bone, each list from its first place, as the counting sort lays them
+// The rows as the walk puts them: the skeleton, the rows and their room and count, and the deepest depth. The skin
+// `default` and the active skin follow, REDDO2D_NONE for none. Then come the child bones and the slots of each bone,
+// each list from its first place, as the counting sort lays them
 typedef struct
 {
     const Reddo2dSkeleton *skeleton;
@@ -21,6 +23,8 @@ typedef struct
     unsigned int room;
     unsigned int count;
     unsigned int deepest;
+    unsigned int plain;
+    unsigned int active;
     unsigned int child_first[REDDO2D_BONES + 1u];
     unsigned int child[REDDO2D_BONES];
     unsigned int slot_first[REDDO2D_BONES + 1u];
@@ -30,8 +34,9 @@ typedef struct
 unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args)
 {
     const Reddo2dSkeletonCounts *const count = &args->skeleton_read->count;
-    return REDDO2D_TREE_GROUPS + count->bones + count->slots + count->attachments + count->skins + count->constraints +
-           count->events + count->animations;
+    // an attachment can show twice, under its placeholder and as the first of the placeholder
+    return REDDO2D_TREE_GROUPS + count->bones + count->slots + (2u * count->attachments) + count->skins +
+           count->constraints + count->events + count->animations;
 }
 
 // a row put where the room holds it, at its depth or the deepest
@@ -61,7 +66,76 @@ static unsigned int tree_attachments_from(const Reddo2dSkeleton *skeleton, unsig
     return low;
 }
 
-// the bone `bone` at `depth`, then each of its slots one deeper, and the attachments of each `slot` under it
+// the attachment of the skin `skin` and the `slot` `slot` named `name`, REDDO2D_NONE where the skin has none
+static unsigned int tree_attachment_found(const Reddo2dSkeleton *skeleton, unsigned int skin, unsigned int slot,
+                                          const char *name)
+{
+    return EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .skin = skin,
+                      .slot = slot, .name = name);
+}
+
+// 1 where a skin before `skin` but `default` gives the `slot` `slot` an attachment named `name`, else 0
+static int tree_named_before(const TreeWalk *walk, unsigned int skin, unsigned int slot, const char *name)
+{
+    int named = 0;
+    for (unsigned int prior = 0u; !named && (prior < skin); prior += 1u)
+    {
+        named = (prior != walk->plain) && (tree_attachment_found(walk->skeleton, prior, slot, name) != REDDO2D_NONE);
+    }
+    return named;
+}
+
+// The end of the run of the attachments of the skin `skin` and the `slot` `slot` that starts at `from`
+static unsigned int tree_run_end(const Reddo2dSkeleton *skeleton, unsigned int skin, unsigned int slot,
+                                 unsigned int from)
+{
+    const Reddo2dAttachment *const attachments = skeleton->attachments;
+    unsigned int end = from;
+    while ((end < skeleton->count.attachments) && (attachments[end].skin == skin) && (attachments[end].slot == slot))
+    {
+        end += 1u;
+    }
+    return end;
+}
+
+// The attachments of the `slot` `slot` at `depth`: those of the skin `default` first, then the placeholders of the
+// other skins. The attachment of the active skin stands one deeper under its placeholder
+static void tree_slot_put(TreeWalk *walk, unsigned int slot, unsigned int depth)
+{
+    const Reddo2dSkeleton *const skeleton = walk->skeleton;
+    const Reddo2dAttachment *const attachments = skeleton->attachments;
+    const unsigned int plain_from =
+        (walk->plain != REDDO2D_NONE) ? tree_attachments_from(skeleton, walk->plain, slot) : 0u;
+    const unsigned int plain_end =
+        (walk->plain != REDDO2D_NONE) ? tree_run_end(skeleton, walk->plain, slot, plain_from) : 0u;
+    for (unsigned int one = plain_from; one < plain_end; one += 1u)
+    {
+        tree_put(walk, REDDO2D_TREE_ATTACHMENT, one, depth, attachments[one].line);
+    }
+    for (unsigned int skin = 0u; skin < skeleton->count.skins; skin += 1u)
+    {
+        const unsigned int from = tree_attachments_from(skeleton, skin, slot);
+        const unsigned int end = (skin != walk->plain) ? tree_run_end(skeleton, skin, slot, from) : from;
+        for (unsigned int one = from; one < end; one += 1u)
+        {
+            if (tree_named_before(walk, skin, slot, attachments[one].name))
+            {
+                continue;
+            }
+            tree_put(walk, REDDO2D_TREE_PLACEHOLDER, one, depth, attachments[one].line);
+            const int shows = (walk->active != REDDO2D_NONE) && (walk->active != walk->plain);
+            const unsigned int shown =
+                shows ? tree_attachment_found(skeleton, walk->active, slot, attachments[one].name) : REDDO2D_NONE;
+            if (shown != REDDO2D_NONE)
+            {
+                tree_put(walk, REDDO2D_TREE_ATTACHMENT, shown, depth + 1u, attachments[shown].line);
+            }
+        }
+    }
+}
+
+// The bone `bone` at `depth`, then each of its slots one deeper, and the attachments and the placeholders of each
+// `slot` under it
 static void tree_bone_put(TreeWalk *walk, unsigned int bone, unsigned int depth)
 {
     const Reddo2dSkeleton *const skeleton = walk->skeleton;
@@ -70,16 +144,7 @@ static void tree_bone_put(TreeWalk *walk, unsigned int bone, unsigned int depth)
     {
         const unsigned int slot = walk->slot[at]; // NOSONAR
         tree_put(walk, REDDO2D_TREE_SLOT, slot, depth + 1u, skeleton->slots[slot].line);
-        for (unsigned int skin = 0u; skin < skeleton->count.skins; skin += 1u)
-        {
-            for (unsigned int one = tree_attachments_from(skeleton, skin, slot);
-                 (one < skeleton->count.attachments) && (skeleton->attachments[one].skin == skin) &&
-                 (skeleton->attachments[one].slot == slot);
-                 one += 1u)
-            {
-                tree_put(walk, REDDO2D_TREE_ATTACHMENT, one, depth + 2u, skeleton->attachments[one].line);
-            }
-        }
+        tree_slot_put(walk, slot, depth + 2u);
     }
 }
 
@@ -207,6 +272,12 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     walk.room = args->room;
     walk.count = 0u;
     walk.deepest = args->deepest;
+    const unsigned int plain =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    const int skin = (plain != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(plain) == REDDO2D_SKELETON_SKIN);
+    walk.plain = skin ? REDDO2D_SKELETON_INDEX(plain) : REDDO2D_NONE;
+    walk.active =
+        ((args->active != 0u) && (args->active <= skeleton->count.skins)) ? (args->active - 1u) : REDDO2D_NONE;
     tree_lists_laid(&walk);
     tree_bones_put(&walk);
     tree_group_put(&walk, REDDO2D_TREE_SKINS, REDDO2D_TREE_SKIN, skeleton->count.skins);
@@ -235,6 +306,7 @@ const char *reddo2d_tree_name(const Reddo2dTreeCfg *args)
     case REDDO2D_TREE_SLOT:
         return tree_link_last(skeleton->slots[row->place].name);
     case REDDO2D_TREE_ATTACHMENT:
+    case REDDO2D_TREE_PLACEHOLDER:
         return skeleton->attachments[row->place].name;
     case REDDO2D_TREE_GROUP:
         return s_groups[(row->place < REDDO2D_TREE_GROUPS) ? row->place : 0u];

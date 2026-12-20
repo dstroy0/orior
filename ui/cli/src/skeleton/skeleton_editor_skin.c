@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_skin.c: the active skin of the skeleton editor, as Spine sets it. Each skin in the tree has a
 // visibility dot, and the skin `default` has none. A press on the dot of a skin makes it the active skin. A press on
-// the dot of the active skin leaves no skin active.
+// the dot of the active skin leaves no skin active. The tree shows the attachments of the active skin under their
+// placeholders.
 //
 // The pose of the editor takes the active skin (pose.h). While a skin is active, the pose bake draws each frame on
 // show in that skin, and its bones and outlines show (skeleton_editor_pose.c)
@@ -47,6 +48,7 @@ int cli_skeleton_editor_skinned(const CliSkeletonEditorCfg *args)
     }
     const unsigned int place = editor->tree_places[args->at];
     editor->skin = (editor->skin == place) ? REDDO2D_NONE : place;
+    skeleton_editor_tree_read();
     skeleton_editor_frame_read();
     return 1;
 }

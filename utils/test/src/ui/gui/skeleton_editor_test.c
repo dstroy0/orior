@@ -2969,12 +2969,20 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     int dot_y = 0;
     cli_check(part_found(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown, &dot_x, &dot_y),
               "the visibility dot stands at the right of the row of the skin");
+    const unsigned int placeholder = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "cap");
+    cli_check((placeholder < shown_read().rows) &&
+                  (tree_row_found(REDDO2D_TREE_ATTACHMENT, "cap") == shown_read().rows),
+              "the attachment of crown shows as a skin placeholder, with no attachment under it");
     cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown) == (int)WORK_TAKEN) &&
-                  (shown_read().tree[crown].dot == CLI_SKELETON_TREE_DOT_ON) && cap_shown(),
+                  (shown_read().tree[crown + 1u].dot == CLI_SKELETON_TREE_DOT_ON) && cap_shown(),
               "a press on the dot makes crown active, and its skin bone shows the outline of its `boundingbox`");
-    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown) == (int)WORK_TAKEN) &&
-                  (shown_read().tree[crown].dot == CLI_SKELETON_TREE_DOT_OFF) && !cap_shown(),
-              "a second press leaves no skin active");
+    cli_check((tree_row_found(REDDO2D_TREE_ATTACHMENT, "cap") == (placeholder + 1u)) &&
+                  (shown_read().tree[placeholder + 1u].depth == (shown_read().tree[placeholder].depth + 1u)),
+              "the attachment of the active skin stands one deeper under its placeholder");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown + 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().tree[crown].dot == CLI_SKELETON_TREE_DOT_OFF) && !cap_shown() &&
+                  (tree_row_found(REDDO2D_TREE_ATTACHMENT, "cap") == shown_read().rows),
+              "a second press leaves no skin active, and the placeholder has no attachment under it");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 

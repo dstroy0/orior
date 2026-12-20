@@ -3,9 +3,13 @@
 // tree.h: the tree of a skeleton as Spine's tree shows it, made from a skeleton that the read gives (skeleton.h).
 //
 // Each root bone comes first, in the order of the file. Under a bone come its slots, then its child bones. Under a
-// `slot` come its attachments, skin by skin. Then come the groups Skins, Constraints, Events and Animations, each with
-// its records under it, in the order of the file. A row of a record keeps the line of its statement. A group keeps the
-// line of its first record, 0 where it has none
+// `slot` come its attachments in the skin `default`. Its skin placeholders follow, as Spine shows them: one for each
+// name that another skin gives an attachment of the `slot`. The attachment of the active skin stands under its
+// placeholder.
+//
+// Then come the groups Skins, Constraints, Events and Animations, each with its records under it, in the order of the
+// file. A row of a record keeps the line of its statement. A group keeps the line of its first record, 0 where it has
+// none. A placeholder keeps the line of its first attachment
 #ifndef REDDO2D_TREE_H
 #define REDDO2D_TREE_H
 #include "skeleton.h"
@@ -19,7 +23,8 @@
 #define REDDO2D_TREE_CONSTRAINT 5u
 #define REDDO2D_TREE_EVENT 6u
 #define REDDO2D_TREE_ANIMATION 7u
-#define REDDO2D_TREE_KINDS 8u
+#define REDDO2D_TREE_PLACEHOLDER 8u
+#define REDDO2D_TREE_KINDS 9u
 
 // the places of the groups, each the kind of its records less REDDO2D_TREE_SKIN
 #define REDDO2D_TREE_SKINS 0u
@@ -31,7 +36,7 @@
 typedef struct Reddo2dTreeCfg Reddo2dTreeCfg;
 
 // A row of the tree: its kind, the place of its record in the table of its kind, its depth from 0, and its line. A
-// group holds its place among the groups
+// group holds its place among the groups, and a placeholder holds the place of its first attachment
 typedef struct
 {
     unsigned int kind;
@@ -40,15 +45,16 @@ typedef struct
     unsigned int line;
 } Reddo2dTreeRow;
 
-// the count of the rows of the tree of `skeleton_read`, the room that `rows_out` takes
+// the most rows of the tree of `skeleton_read`, the room that `rows_out` takes
 unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args);
 // The rows of the tree of `skeleton_read` into `rows_out`, at most `room` of them. The answer is the count of rows. A
-// depth past `deepest` is `deepest`
+// depth past `deepest` is `deepest`. The active skin is the skin at the place `active` less 1, and 0 gives none
 unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args);
 // The name that the row `row` shows. A bone and a `slot` show the last link of their chain. A group shows its title
 // as Spine names it. Each other record shows its name
 const char *reddo2d_tree_name(const Reddo2dTreeCfg *args);
-// the kind of the row `row` as a word: bone, slot, attachment, group, skin, constraint, event or animation
+// The kind of the row `row` as a word: bone, slot, attachment, group, skin, constraint, event, animation or
+// placeholder
 const char *reddo2d_tree_kind(const Reddo2dTreeCfg *args);
 
 struct Reddo2dTreeCfg
@@ -58,6 +64,7 @@ struct Reddo2dTreeCfg
     unsigned int room;
     unsigned int deepest;
     const Reddo2dTreeRow *row;
+    unsigned int active;
 };
 
 typedef struct

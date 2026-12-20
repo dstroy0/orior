@@ -436,8 +436,12 @@ changed the path and no key holds the change. A press on the button keys the cha
 as the frame shows them. The path must be the attachment that its `slot` shows at that frame.
 
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
-Under a bone come its slots, then its child bones, and under a slot come its attachments, skin by skin. The groups
-Skins, Constraints, Events and Animations follow, each with its records under it.
+Under a bone come its slots, then its child bones. The groups Skins, Constraints, Events and Animations follow, each
+with its records under it.
+
+Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. A placeholder
+is a name that another skin gives an attachment of the slot, and the tree shows it once for all the skins. The
+attachment of the active skin stands under its placeholder.
 
 Each skin in the tree has a visibility dot at the right of its row, as in Spine, and the skin `default` has none. A
 press on the dot makes the skin the active skin. A press on the dot of the active skin leaves no skin active. The
