@@ -79,7 +79,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
 | `sound <name> <path>` | a sound, a `.wav` file of PCM | none |
 | `light <name> <kind>` | a light and its keys (Lights) | none |
-| `light_point <light> <x> <y>` | a point of the shape of a freeform light (Lights) | none |
+| `light_point <light> <x> <y>` | a point of the shape of a freeform or a mesh light (Lights) | none |
 | `caster_point <object> <x> <y>` | a point of the shape of a `shape_editor` shadow caster (Lights) | none |
 | `blend_style <index> <mode>` | the blend of the light of a style (Lights) | the four styles of Unity |
 | `hdr_emulation_scale <n>` | the most light that a style keeps, from 1 to 32767 (Lights) | the light is not kept |
@@ -363,16 +363,17 @@ these:
 | `spot` | a light at a place, out to its outer radius, inside its outer angle |
 | `freeform` | a light inside the shape of its points, with a band of falloff outside the shape |
 | `sprite` | the light that the colors of a sprite give, over the sprite at its place |
+| `mesh` | the light of the triangles of its points, whole, with no falloff, as the mesh of a Light2DProvider of Unity is |
 
 An object names a light with its `light` key. Each instance of the object carries a copy of the light, at the place of
-the instance plus `light_x` and `light_y`. A spot, freeform or sprite light lights only through those instances. A
-global light lights once, whether an object names it or not. The light of an instance and its shadow caster are in
-the world while the instance is, whether it is visible or not. Each frame of the window puts them between the places
-before the step and after it, as it puts the instance.
+the instance plus `light_x` and `light_y`. A spot, freeform, mesh or sprite light lights only through those
+instances. A global light lights once, whether an object names it or not. The light of an instance and its shadow
+caster are in the world while the instance is, whether it is visible or not. Each frame of the window puts them
+between the places before the step and after it, as it puts the instance.
 
-A negative `image_xscale` or `image_yscale` mirrors the light of the instance: its place from the instance, its
-direction and the points of a freeform light. The sprite of a sprite light goes to the other side of the place, and
-its colors do not mirror.
+A negative `image_xscale` or `image_yscale` mirrors the light of the instance. It mirrors its place from the
+instance, its direction, and the points of a freeform or a mesh light. The sprite of a sprite light goes to the other
+side of the place, and its colors do not mirror.
 
 A shadow caster takes its shape from its source, as Unity's Shadow Caster 2D does. A `collider_2d` caster is the
 mask of the instance, mirrored as the collisions mirror it. A `shape_editor` caster is the shape of the `caster_point`
@@ -449,7 +450,7 @@ its start.
 | `falloff` | the width of the band outside the shape of a freeform light, in pixels | 50 |
 | `falloff_strength` | the curve of the falloff, from 0 to 1: a greater strength ends the light sooner | 0.5 |
 | `sprite` | the sprite of a sprite light | none |
-| `cookie` | the sprite whose first frame multiplies the color and the alpha of a spot or freeform light, over the box of the light, turned with its direction | none |
+| `cookie` | the sprite whose first frame multiplies the color and the alpha of a spot, freeform or mesh light, over the box of the light, turned with its direction | none |
 | `shadows` | a truth: the shadow casters block the light | `true` |
 | `shadow_strength` | the part of the light that a shadow blocks, from 0 to 1 | 0.75 |
 | `shadow_softness` | the blur of the edge of a shadow, from 0 to 1 | 0.3 |
@@ -470,8 +471,9 @@ The defaults are the values of a new light of Unity, at 100 pixels to a unit of 
 past the outer radius, and an inner angle must not be past the outer angle. A sprite light must name a sprite. Another
 kind must not name one.
 
-Only a spot or a freeform light names a cookie. The box of a spot is its outer radius on each side. The box of a
-freeform light holds its points and its falloff band. Up in the cookie is the direction of the light.
+Only a spot, a freeform or a mesh light names a cookie. The box of a spot is its outer radius on each side. The box of a
+freeform light holds its points and its falloff band. The box of a mesh light holds its points. Up in the cookie is the
+direction of the light.
 
 An `accurate` light takes the direction to the light at each pixel of a normal map. A `fast` light takes it at the
 four corners of its box, as Unity takes it at the vertices of the mesh of the light. Then it blends the four across the
@@ -487,7 +489,12 @@ it.
 
 `light_point <light> <x> <y>` puts a point at the end of the shape of a freeform light, from the place of the light.
 A shape has 3 points at least, and it takes each point that the file gives it. A freeform light with no points is
-a square 100 pixels on a side about its place. A point on a light of another kind is a refusal.
+a square 100 pixels on a side about its place.
+
+The points of a mesh light are its triangles, three points for each in the order of the file. A mesh light has one
+triangle at least. A count of points that is not a whole number of triangles stops the game at the line of the light.
+The light is whole inside each triangle and ends at its edges. A mesh light has no `falloff` band. A point on a
+light of another kind is a refusal.
 
 `blend_style <index> <mode> [mask <channel> [inverted]]` gives the blend of a style. The light of the style multiplies
 the colors of the layers, adds to them, or takes from them, as the mode is `multiply`, `additive` or `subtractive`. A

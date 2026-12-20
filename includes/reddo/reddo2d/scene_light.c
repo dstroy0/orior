@@ -20,7 +20,7 @@
 
 _Static_assert((REDDO2D_LIGHT_GLOBAL == COMPOSITOR_LAMP_GLOBAL) && (REDDO2D_LIGHT_SPOT == COMPOSITOR_LAMP_SPOT) &&
                    (REDDO2D_LIGHT_FREEFORM == COMPOSITOR_LAMP_FREEFORM) &&
-                   (REDDO2D_LIGHT_SPRITE == COMPOSITOR_LAMP_SPRITE),
+                   (REDDO2D_LIGHT_SPRITE == COMPOSITOR_LAMP_SPRITE) && (REDDO2D_LIGHT_MESH == COMPOSITOR_LAMP_MESH),
                "a kind of a light is the kind of its lamp");
 _Static_assert((REDDO2D_OVERLAP_ADDITIVE == COMPOSITOR_OVERLAP_ADDITIVE) &&
                    (REDDO2D_OVERLAP_ALPHA_BLEND == COMPOSITOR_OVERLAP_ALPHA_BLEND),
@@ -96,9 +96,9 @@ static void light_reached(LightGather *gather, float left, float top, float righ
     gather->reached = 1;
 }
 
-// The points of the freeform `light` after the points of the gather, from the place `place` of the window and turned
-// over as it says. They go into the scene where `put` is 1. The box of the points and the band of `falloff` pixels goes
-// into `box`
+// The points of the freeform or mesh `light` after the points of the gather, from the place `place` of the window and
+// turned over as it says. They go into the scene where `put` is 1. The box of the points and the band of `falloff`
+// pixels goes into `box`
 static void light_points_put(LightGather *gather, const Reddo2dLight *light, const float place[4], float falloff,
                              int put, float box[4])
 {
@@ -166,7 +166,8 @@ static void light_put(LightGather *gather, unsigned int index, const float place
     const Reddo2dLight *const light = &gather->view->world->game->lights[index];
     const embed_i32 *const value = light->value;
     const int freeform = light->kind == REDDO2D_LIGHT_FREEFORM;
-    const unsigned int points = freeform ? light->points : 0u;
+    const int pointed = freeform || (light->kind == REDDO2D_LIGHT_MESH);
+    const unsigned int points = pointed ? light->points : 0u;
     const int put = (gather->lamps < scene->lamps_room) && ((gather->points + points) <= scene->points_room);
     const float scale = gather->scale;
     const float turn = light_float(value[REDDO2D_LIGHT_DIRECTION]) * LIGHT_RADIANS;
@@ -217,16 +218,17 @@ static void light_put(LightGather *gather, unsigned int index, const float place
     CompositorLamp *const lamp = &made;
     float box[4] = {place[0] - lamp->outer_radius, place[1] - lamp->outer_radius, place[0] + lamp->outer_radius,
                     place[1] + lamp->outer_radius};
-    if (freeform)
+    // a mesh light has no band
+    if (pointed)
     {
-        light_points_put(gather, light, place, lamp->falloff, put, box);
+        light_points_put(gather, light, place, freeform ? lamp->falloff : 0.0f, put, box);
     }
     if (light->kind == REDDO2D_LIGHT_SPRITE)
     {
         light_cookie_put(gather, index, lamp, place, box);
     }
-    // The cookie of a spot or a freeform light covers the box that the light lights. The read keeps a cookie off the
-    // other kinds. A light that lights no box has no cookie
+    // The cookie of a spot, a freeform or a mesh light covers the box that the light lights. The read keeps a cookie
+    // off the other kinds. A light that lights no box has no cookie
     if ((scene->light_cookie[index] != REDDO2D_NONE) && (box[2] > box[0]) && (box[3] > box[1]))
     {
         (void)light_frame_put(scene, scene->light_cookie[index], lamp);

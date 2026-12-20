@@ -824,6 +824,54 @@ static void outlines_checked(void)
               "a sprite caster with no mask and no sprite does not draw, at the line of its object");
 }
 
+// A game whose hero carries a mesh light of one triangle, with a falloff band and the coin as its cookie
+static const char s_mesh_text[] = "game mesh\n"
+                                  "view 32 24\n"
+                                  "atlas a a.atlas\n"
+                                  "map one maps/one.tmx\n"
+                                  "light tri mesh falloff 10 cookie a.coin\n"
+                                  "light_point tri 0 0\n"
+                                  "light_point tri 4 0\n"
+                                  "light_point tri 0 4\n"
+                                  "object hero sprite_index a.hero light tri\n";
+
+// whether the point `at` of the lamp `lamp` of the surface is `x`, `y`
+static int lamp_point_is(const CompositorLamp *lamp, unsigned int at, float x, float y)
+{
+    const CompositorPoint *const point = &s_compositor.surface[0].point[lamp->first_point + at];
+    return near(point->x, x) && near(point->y, y);
+}
+
+static void meshes_checked(void)
+{
+    unsigned int line = 0u;
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check((game_of(s_mesh_text) == REDDO2D_READ) && (atlas_of(s_atlas_text) == REDDO2D_READ) &&
+                  (map_of(s_lit_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_READ),
+              "the scene of a game with a mesh light is made");
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                         .block = s_block, .bytes = sizeof(s_block)) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
+              "the compositor of the mesh light begins");
+    images_given();
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
+                         .sprites = s_scene.sprites, .sprites_count = s_scene.sprites_count, .maps = s_maps,
+                         .line_out = &line) == REDDO2D_READ,
+              "the world of the mesh light begins");
+    cli_check(drawn(REDDO2D_FIXED(1)) == 0u, "the draw gives the lamp of the mesh light");
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    const CompositorLamp *const lamp = surface->lamp;
+    cli_check((surface->lamps == 1u) && (lamp->kind == COMPOSITOR_LAMP_MESH) && (lamp->point_count == 3u) &&
+                  lamp_point_is(lamp, 0u, 12.0f, 12.0f) && lamp_point_is(lamp, 1u, 16.0f, 12.0f) &&
+                  lamp_point_is(lamp, 2u, 12.0f, 16.0f),
+              "a mesh light gives its triangle at the place of its instance");
+    cli_check((lamp->cookie == 1u) && near(lamp->left, 12.0f) && near(lamp->top, 12.0f) && near(lamp->wide, 4.0f) &&
+                  near(lamp->high, 4.0f),
+              "the cookie of a mesh light covers the box of its points, with no band of falloff");
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -870,6 +918,7 @@ int program_main(int word_count, char **words)
     drawn_checked();
     lights_checked();
     outlines_checked();
+    meshes_checked();
     refusals_checked();
     return cli_on_check();
 }

@@ -587,12 +587,27 @@ static void light_refusals_checked(void)
               "a freeform light takes each of its points, past 16, and the points of two lights stay apart");
     cli_check(refused("game g\nlight a freeform\nlight_point a 0\n", REDDO2D_WORD_COUNT, 3u),
               "a point with no y is a refusal");
+    const Reddo2dLight *const mesh =
+        (read_of("game g\nlight m mesh\nlight_point m 0 0\nlight_point m 4 0\nlight_point m 0 4\n"
+                 "light_point m 8 8\nlight_point m 9 8\nlight_point m 8 9\n",
+                 &line) == REDDO2D_READ)
+            ? light_of("m")
+            : NULL;
+    cli_check((mesh != NULL) && (mesh->kind == REDDO2D_LIGHT_MESH) && (mesh->points == 6u) &&
+                  light_point_is(mesh, 1u, REDDO2D_FIXED(4), 0) &&
+                  light_point_is(mesh, 5u, REDDO2D_FIXED(8), REDDO2D_FIXED(9)),
+              "a mesh light takes its points in the order of the file, three for each triangle");
+    cli_check(refused("game g\nlight m mesh\nlight_point m 0 0\nlight_point m 4 0\nlight_point m 0 4\n"
+                      "light_point m 8 8\n",
+                      REDDO2D_RANGE, 2u),
+              "a mesh light whose points are not whole triangles is a refusal at its line");
+    cli_check(refused("game g\nlight m mesh\n", REDDO2D_RANGE, 2u), "a mesh light with no points is a refusal");
     cli_check(refused("game g\nlight a sprite\n", REDDO2D_NAME_UNKNOWN, 2u),
               "a sprite light with no sprite is a refusal");
     cli_check(refused("game g\natlas b b.atlas\nlight a spot sprite b.c\n", REDDO2D_UNKNOWN, 3u),
               "a sprite on a light of another kind is a refusal");
     cli_check(refused("game g\natlas b b.atlas\nlight a global cookie b.c\n", REDDO2D_UNKNOWN, 3u),
-              "a cookie on a light that is not a spot or a freeform light is a refusal");
+              "a cookie on a light that is not a spot, a freeform or a mesh light is a refusal");
     cli_check(refused("game g\nlight a spot cookie b.c\n", REDDO2D_NAME_UNKNOWN, 2u),
               "a cookie that names a sprite of no atlas is a refusal");
     cli_check(refused("game g\nlight a spot shadow_color 1234567\n", REDDO2D_NUMBER, 2u),

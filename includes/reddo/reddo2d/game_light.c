@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_light.c: the lights of a game and the blend styles of their light, as the 2D lights of Unity have them
-// (game_format.md). The walk reads each light, each blend style, and each point of a freeform light. A point keeps the
-// place of its line. After the sort of the names, that line reads again for the light that it names. Then each light
-// takes its points, and the read checks its shape and its sprite
+// (game_format.md). The walk reads each light, each blend style, and each point of a freeform or a mesh light. A point
+// keeps the place of its line. After the sort of the names, that line reads again for the light that it names. Then
+// each light takes its points, and the read checks its shape and its sprite
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the kinds of a light, in the order of REDDO2D_LIGHT_*
-static const char *const s_kinds[] = {"global", "spot", "freeform", "sprite"};
+static const char *const s_kinds[] = {"global", "spot", "freeform", "sprite", "mesh"};
 static const StatementWords s_kind_words = {s_kinds, (unsigned int)(sizeof(s_kinds) / sizeof(s_kinds[0]))};
 
 // the layers that a light lights or that a caster shadows, in the order of REDDO2D_LAYER_*
@@ -300,7 +300,13 @@ unsigned int game_style_read(GameRead *read, const StatementWord *words, unsigne
     return answer;
 }
 
-// The light of the point `point` found. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a light that is not freeform
+// 1 where the kind `kind` of a light takes points: a freeform light or a mesh light
+static int light_pointed(unsigned int kind)
+{
+    return (kind == REDDO2D_LIGHT_FREEFORM) || (kind == REDDO2D_LIGHT_MESH);
+}
+
+// The light of the point `point` found. The answer is REDDO2D_READ, or REDDO2D_UNKNOWN for a light that takes no points
 static unsigned int light_point_found(Reddo2dGame *game, const char *text, unsigned int length,
                                       Reddo2dLightPoint *point)
 {
@@ -311,7 +317,7 @@ static unsigned int light_point_found(Reddo2dGame *game, const char *text, unsig
         return answer;
     }
     point->light = index;
-    return (game->lights[index].kind == REDDO2D_LIGHT_FREEFORM) ? REDDO2D_READ : REDDO2D_UNKNOWN;
+    return light_pointed(game->lights[index].kind) ? REDDO2D_READ : REDDO2D_UNKNOWN;
 }
 
 // the order of two light points by the place of their light, then by the place of their line in the text
@@ -326,9 +332,10 @@ static int light_point_order(const void *left, const void *right)
 }
 
 // The shape, the sprite and the cookie of the light `index` checked. A freeform light with no points takes the square
-// of Unity, after the points of the lines, and one with 1 or 2 points is a refusal. A sprite light names a sprite of an
-// atlas, and no other light names one. A cookie names a sprite of an atlas, and only a spot or a freeform light has
-// one. The answer is REDDO2D_READ, or a refusal
+// of Unity, after the points of the lines, and one with 1 or 2 points is a refusal. The points of a mesh light are
+// whole triangles, one at least. A sprite light names a sprite of an atlas, and no other light names one. A cookie
+// names a sprite of an atlas, and only a spot, a freeform or a mesh light has one. The answer is REDDO2D_READ, or a
+// refusal
 static unsigned int light_checked(Reddo2dGame *game, unsigned int index)
 {
     Reddo2dLight *const light = &game->lights[index];
@@ -344,7 +351,11 @@ static unsigned int light_checked(Reddo2dGame *game, unsigned int index)
         }
         light->points = REDDO2D_LIGHT_SQUARE;
     }
-    if ((light->kind == REDDO2D_LIGHT_FREEFORM) && (light->points < 3u))
+    if (light_pointed(light->kind) && (light->points < 3u))
+    {
+        return REDDO2D_RANGE;
+    }
+    if ((light->kind == REDDO2D_LIGHT_MESH) && ((light->points % 3u) != 0u))
     {
         return REDDO2D_RANGE;
     }
@@ -358,7 +369,7 @@ static unsigned int light_checked(Reddo2dGame *game, unsigned int index)
     {
         return answer;
     }
-    const int cookied = (light->kind == REDDO2D_LIGHT_SPOT) || (light->kind == REDDO2D_LIGHT_FREEFORM);
+    const int cookied = (light->kind == REDDO2D_LIGHT_SPOT) || light_pointed(light->kind);
     return cookied ? game_sprite_found(game, light->cookie) : REDDO2D_UNKNOWN;
 }
 

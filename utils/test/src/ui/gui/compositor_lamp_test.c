@@ -317,6 +317,40 @@ static void shapes_checked(void)
     cookies_checked();
 }
 
+// A mesh lamp of two triangles: one with its long side on x + y = 64, and one from 40, 40. A band of 8 pixels on the
+// lamp gives no light, as a Light2DProvider mesh of Unity has no falloff. Then the cookie of the image 5 over the box
+// of the first triangle, red on its top half and green on its bottom half
+static void meshes_checked(void)
+{
+    filled(TEST_GRAY);
+    (void)composed();
+    const CompositorPoint mesh[6] = {{16.0f, 16.0f}, {48.0f, 16.0f}, {16.0f, 48.0f},
+                                     {40.0f, 40.0f}, {56.0f, 40.0f}, {40.0f, 56.0f}};
+    CompositorLamp lamp = global_lamp(0u, 1.0f);
+    lamp.kind = COMPOSITOR_LAMP_MESH;
+    lamp.point_count = 6u;
+    lamp.falloff = 8.0f;
+    lamp.falloff_strength = 0.5f;
+    cli_check(lamps_set(&lamp, 1u, mesh, 6u) && (composed() == 1u) && (at_raster(20u, 20u) == TEST_GRAY) &&
+                  (at_raster(44u, 44u) == TEST_GRAY) && (at_raster(36u, 36u) == 0xff000000u) &&
+                  (at_raster(10u, 20u) == 0xff000000u),
+              "a mesh lamp is whole in each of its triangles and gives no light outside them, with no band");
+    lamp.point_count = 4u;
+    cli_check(!lamps_set(&lamp, 1u, mesh, 6u), "a mesh lamp whose points are not whole triangles is refused");
+    lamp.point_count = 3u;
+    lamp.cookie = 1u;
+    lamp.image = 5u;
+    lamp.width = 2u;
+    lamp.height = 2u;
+    lamp.left = 16.0f;
+    lamp.top = 16.0f;
+    lamp.wide = 32.0f;
+    lamp.high = 32.0f;
+    cli_check(lamps_set(&lamp, 1u, mesh, 6u) && (composed() == 1u) && (at_raster(20u, 20u) == 0xff800000u) &&
+                  (at_raster(18u, 40u) == 0xff008000u) && (at_raster(44u, 44u) == 0xff000000u),
+              "a mesh lamp with a cookie takes the pattern of its cookie over its box");
+}
+
 // the caster edges of the surface set to the `count` edges at `edges`: the answer of the call
 static int casters_set(const CompositorEdge *edges, embed_u32 count)
 {
@@ -743,6 +777,7 @@ int program_main(int word_count, char **words)
     moved_checked();
     masks_checked();
     shapes_checked();
+    meshes_checked();
     casters_checked();
     shadow_material_checked();
     renderings_checked();

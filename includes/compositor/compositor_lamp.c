@@ -270,15 +270,21 @@ static int lamp_edge_whole(const CompositorEdge *edge, embed_u32 at, embed_u32 c
 // 1 where the lamp `lamp` is whole: each field in its table, its points in the points given, its cookie in its image
 static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, embed_u32 point_count)
 {
-    const int cookied = (lamp->kind == COMPOSITOR_LAMP_SPOT) || (lamp->kind == COMPOSITOR_LAMP_FREEFORM);
+    const int pointed = (lamp->kind == COMPOSITOR_LAMP_FREEFORM) || (lamp->kind == COMPOSITOR_LAMP_MESH);
+    const int cookied = (lamp->kind == COMPOSITOR_LAMP_SPOT) || pointed;
     if ((lamp->kind >= COMPOSITOR_LAMP_KINDS) || (lamp->style >= COMPOSITOR_STYLES) ||
         (lamp->overlap > COMPOSITOR_OVERLAP_ALPHA_BLEND) || (lamp->normals > COMPOSITOR_NORMALS_ACCURATE) ||
         (lamp->cookie > 1u) || ((lamp->cookie == 1u) && !cookied))
     {
         return 0;
     }
-    if ((lamp->kind == COMPOSITOR_LAMP_FREEFORM) && ((lamp->point_count < 3u) || (lamp->first_point > point_count) ||
-                                                     (lamp->point_count > (point_count - lamp->first_point))))
+    if (pointed && ((lamp->point_count < 3u) || (lamp->first_point > point_count) ||
+                    (lamp->point_count > (point_count - lamp->first_point))))
+    {
+        return 0;
+    }
+    // the points of a mesh lamp are whole triangles
+    if ((lamp->kind == COMPOSITOR_LAMP_MESH) && ((lamp->point_count % 3u) != 0u))
     {
         return 0;
     }
@@ -312,7 +318,7 @@ static LampExtent lamp_extent(const CompositorSurface *surface, const Compositor
         right = lamp->x + lamp->outer_radius;
         bottom = lamp->y + lamp->outer_radius;
     }
-    else if (lamp->kind == COMPOSITOR_LAMP_FREEFORM)
+    else if ((lamp->kind == COMPOSITOR_LAMP_FREEFORM) || (lamp->kind == COMPOSITOR_LAMP_MESH))
     {
         const CompositorPoint *const point = points + lamp->first_point;
         left = point[0].x;
@@ -326,7 +332,9 @@ static LampExtent lamp_extent(const CompositorSurface *surface, const Compositor
             top = (point[at].y < top) ? point[at].y : top;
             bottom = (point[at].y > bottom) ? point[at].y : bottom;
         }
-        const float band = (lamp->falloff > 0.0f) ? lamp->falloff : 0.0f;
+        // a mesh lamp has no band
+        const int banded = (lamp->kind == COMPOSITOR_LAMP_FREEFORM) && (lamp->falloff > 0.0f);
+        const float band = banded ? lamp->falloff : 0.0f;
         left -= band;
         top -= band;
         right += band;
@@ -437,14 +445,15 @@ int compositor_lamps(const CompositorLampsCfg *args)
     changed_all |= (lamp_layers != surface->lamp_layers) || (args->hdr_scale != surface->hdr_scale) ||
                    (light_scale != surface->light_scale);
     // Each lamp that changed marks the box that it lit and the box that it lights now. A lamp compares its fields, and
-    // a freeform lamp its points too. The old box and the old lamp at a place go before the new ones take that place
+    // a freeform or a mesh lamp its points too. The old box and the old lamp at a place go before the new ones take
+    // that place
     const embed_u32 most = (args->count > surface->lamps) ? args->count : surface->lamps;
     for (embed_u32 at = 0u; at < most; at += 1u)
     {
         const CompositorLamp *const lamp = (at < args->count) ? &args->lamps[at] : NULL;
         const CompositorLamp *const old = (at < surface->lamps) ? &surface->lamp[at] : NULL;
         int changed = (lamp == NULL) || (old == NULL) || !lamp_same(lamp, old);
-        if (!changed && (lamp->kind == COMPOSITOR_LAMP_FREEFORM))
+        if (!changed && ((lamp->kind == COMPOSITOR_LAMP_FREEFORM) || (lamp->kind == COMPOSITOR_LAMP_MESH)))
         {
             for (embed_u32 point = 0u; point < lamp->point_count; point += 1u)
             {
@@ -980,6 +989,29 @@ static int lamp_inside(const CompositorPoint *point, embed_u32 count, float x, f
     return inside;
 }
 
+// 1 where the place `x`, `y` lies inside one of the triangles of the mesh lamp, three points for each. A place inside
+// has the same side of each edge of its triangle, by the sign of the cross product. A place on an edge is inside
+static int lamp_inside_mesh(const CompositorPoint *point, embed_u32 count, float x, float y)
+{
+    for (embed_u32 at = 0u; (at + 2u) < count; at += 3u)
+    {
+        const CompositorPoint *const corner = point + at;
+        const float first =
+            ((corner[1].x - corner[0].x) * (y - corner[0].y)) - ((corner[1].y - corner[0].y) * (x - corner[0].x));
+        const float second =
+            ((corner[2].x - corner[1].x) * (y - corner[1].y)) - ((corner[2].y - corner[1].y) * (x - corner[1].x));
+        const float third =
+            ((corner[0].x - corner[2].x) * (y - corner[2].y)) - ((corner[0].y - corner[2].y) * (x - corner[2].x));
+        const int below = (first < 0.0f) || (second < 0.0f) || (third < 0.0f);
+        const int above = (first > 0.0f) || (second > 0.0f) || (third > 0.0f);
+        if (!(below && above))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // the least distance from the place `x`, `y` to a side of the polygon of the freeform lamp
 static float lamp_reach_freeform(const CompositorPoint *point, embed_u32 count, float x, float y)
 {
@@ -1027,8 +1059,9 @@ static LampLight lamp_cookie_texel(const LampTile *tile, const CompositorLamp *l
 
 // The light of the lamp of `terms` at the place `x`, `y`, as the lights of Unity give it (Light2D.shader,
 // LightingUtility.hlsl). A spot takes the multiplier of its inner radius and its cone, then the falloff curve. A
-// freeform lamp is whole inside its polygon and fades over its band, then the falloff curve. A sprite lamp takes the
-// nearest texel of its cookie. A spot or a freeform lamp with a cookie multiplies by the texel of its turned box
+// freeform lamp is whole inside its polygon and fades over its band, then the falloff curve. A mesh lamp is whole
+// inside its triangles. A sprite lamp takes the nearest texel of its cookie. A spot, a freeform lamp or a mesh lamp
+// with a cookie multiplies by the texel of its turned box
 static LampLight lamp_light(const LampTile *tile, const LampTerms *terms, float x, float y)
 {
     const CompositorLamp *const lamp = terms->lamp;
@@ -1075,6 +1108,11 @@ static LampLight lamp_light(const LampTile *tile, const LampTerms *terms, float 
             const float band = 1.0f - (lamp_reach_freeform(point, lamp->point_count, x, y) / lamp->falloff);
             light.share = lamp_curve(band, terms->power);
         }
+    }
+    else if (lamp->kind == COMPOSITOR_LAMP_MESH)
+    {
+        const CompositorPoint *const point = tile->surface->point + lamp->first_point;
+        light.share = lamp_inside_mesh(point, lamp->point_count, x, y) ? 1.0f : 0.0f;
     }
     else
     {

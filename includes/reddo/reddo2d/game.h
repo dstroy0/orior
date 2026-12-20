@@ -126,11 +126,13 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
     ((1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR) | (1u << REDDO2D_LAYER_INSTANCES) |                        \
      (1u << REDDO2D_LAYER_FRONT))
 
-// The kinds of a light, as Unity has them: a global light, a spot, a freeform polygon, and a sprite
+// The kinds of a light, as Unity has them: a global light, a spot, a freeform polygon, a sprite, and the mesh of a
+// Light2DProvider
 #define REDDO2D_LIGHT_GLOBAL 0u
 #define REDDO2D_LIGHT_SPOT 1u
 #define REDDO2D_LIGHT_FREEFORM 2u
 #define REDDO2D_LIGHT_SPRITE 3u
+#define REDDO2D_LIGHT_MESH 4u
 
 // The values of a light, each in 16.16. A code of a table holds its code, and a truth is 0 or REDDO2D_FIXED(1):
 // - the alpha of its color, its intensity, its blend style, its order, and how it joins the lights before it.

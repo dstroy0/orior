@@ -130,12 +130,14 @@ typedef struct
 
 // The kinds of a lamp, as Unity names its 2D lights. A global lamp lights each pixel of its layers the same. A spot has
 // a reach and a cone. A freeform lamp fills a polygon and fades over a band round it. A sprite lamp takes its shape and
-// its colors from a rectangle of an image
+// its colors from a rectangle of an image. A mesh lamp lights its triangles whole, with no falloff, as the mesh of a
+// Light2DProvider of Unity does
 #define COMPOSITOR_LAMP_GLOBAL 0u
 #define COMPOSITOR_LAMP_SPOT 1u
 #define COMPOSITOR_LAMP_FREEFORM 2u
 #define COMPOSITOR_LAMP_SPRITE 3u
-#define COMPOSITOR_LAMP_KINDS 4u
+#define COMPOSITOR_LAMP_MESH 4u
+#define COMPOSITOR_LAMP_KINDS 5u
 
 // How a lamp joins the lamps of its blend style before it: their sum, or a blend by its own attenuation
 #define COMPOSITOR_OVERLAP_ADDITIVE 0u
@@ -183,13 +185,14 @@ typedef struct
 // strength falls off faster.
 //
 // A freeform lamp has its points `first_point` on, `point_count` of them, in the point table of the surface. Its band
-// is `falloff` pixels wide. A sprite lamp reads the rectangle of `image` from `source_x`, `source_y`, `width` by
-// `height` texels. That rectangle covers the box from `left`, `top`, `wide` by `high` pixels.
+// is `falloff` pixels wide. A mesh lamp has its points in the same way, three for each triangle, and no band. A sprite
+// lamp reads the rectangle of `image` from `source_x`, `source_y`, `width` by `height` texels. That rectangle covers
+// the box from `left`, `top`, `wide` by `high` pixels.
 //
-// A spot or a freeform lamp with `cookie` 1 reads that rectangle too, as the Light2D material of Unity samples a
-// texture by UV0. Its box then turns about its middle with the way that the lamp faces, and the lamp faces up in the
-// box as it lies. A place outside the box takes the nearest texel. The cookie multiplies the color and the share of
-// the lamp.
+// A spot, a freeform lamp or a mesh lamp with `cookie` 1 reads that rectangle too, as the Light2D material of Unity
+// samples a texture by UV0. Its box then turns about its middle with the way that the lamp faces, and the lamp faces up
+// in the box as it lies. A place outside the box takes the nearest texel. The cookie multiplies the color and the share
+// of the lamp.
 //
 // `shadow_strength` is the share of the light that the casters block, 0 for no shadow. `shadow_softness` widens the
 // edge of a shadow, from 0 to 1, and `shadow_falloff` shapes that edge. `volume` is the strength of the light in empty
