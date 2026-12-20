@@ -561,6 +561,25 @@ static unsigned int game_object_variables(Reddo2dGame *game, unsigned int at, un
     return REDDO2D_READ;
 }
 
+// The variable of the object `at` for each key of its light that names one. The object has the variable, or the world
+// keeps it. The answer is REDDO2D_READ, or REDDO2D_NAME_UNKNOWN at the line of the object
+static unsigned int game_object_bound(Reddo2dGame *game, unsigned int at, unsigned int *line_out)
+{
+    Reddo2dObject *const object = &game->objects[at];
+    *line_out = object->line;
+    if (object->lamp == REDDO2D_NONE)
+    {
+        return REDDO2D_READ;
+    }
+    const Reddo2dLight *const light = &game->lights[object->lamp];
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int bind = 0u; (answer == REDDO2D_READ) && (bind < light->binds); bind += 1u)
+    {
+        answer = game_variable_found(game, at, light->bound[bind], &object->light_variable[bind]);
+    }
+    return answer;
+}
+
 unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned int length, const CellOwner *owner,
                                    unsigned int *line_out)
 {
@@ -593,6 +612,7 @@ unsigned int game_objects_resolved(Reddo2dGame *game, const char *text, unsigned
         *line_out = game->objects[at].line;
         answer = game_object_parented(game, at);
         answer = (answer == REDDO2D_READ) ? game_object_variables(game, at, line_out) : answer;
+        answer = (answer == REDDO2D_READ) ? game_object_bound(game, at, line_out) : answer;
     }
     return (answer == REDDO2D_READ) ? game_casters_checked(game, line_out) : answer;
 }

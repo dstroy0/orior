@@ -872,6 +872,45 @@ static void meshes_checked(void)
               "the cookie of a mesh light covers the box of its points, with no band of falloff");
 }
 
+// A game whose hero carries a spot light with three keys that name variables of the hero. The alpha of 2 is past its
+// range, and the inner radius of 30 is past the outer radius of 20 that the variable gives
+static const char s_bound_text[] = "game bound\n"
+                                   "view 32 24\n"
+                                   "atlas a a.atlas\n"
+                                   "map one maps/one.tmx\n"
+                                   "light torch spot intensity power alpha glow outer_radius reach inner_radius 30\n"
+                                   "object hero sprite_index a.hero light torch\n"
+                                   "variable hero power 3\n"
+                                   "variable hero glow 2\n"
+                                   "variable hero reach 20\n";
+
+static void bounds_checked(void)
+{
+    unsigned int line = 0u;
+    EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
+    cli_check((game_of(s_bound_text) == REDDO2D_READ) && (atlas_of(s_atlas_text) == REDDO2D_READ) &&
+                  (map_of(s_lit_map_text) == REDDO2D_READ) && (scene_of(&line) == REDDO2D_READ),
+              "the scene of a game with a light whose keys name variables is made");
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, 1u};
+    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                         .block = s_block, .bytes = sizeof(s_block)) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = 0u),
+              "the compositor of the bound light begins");
+    images_given();
+    cli_check(EMBED_CALL(reddo2d_world.begun, Reddo2dWorldCfg, .world = &s_world, .game = &s_game,
+                         .sprites = s_scene.sprites, .sprites_count = s_scene.sprites_count, .maps = s_maps,
+                         .line_out = &line) == REDDO2D_READ,
+              "the world of the bound light begins");
+    cli_check(drawn(REDDO2D_FIXED(1)) == 0u, "the draw gives the lamp of the bound light");
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    const CompositorLamp *const lamp = surface->lamp;
+    cli_check((surface->lamps == 1u) && near(lamp->intensity, 3.0f) && near(lamp->outer_radius, 20.0f),
+              "a key of a light that names a variable takes the value of that variable of the instance");
+    cli_check(((lamp->color >> 24u) == 255u) && near(lamp->inner_radius, 20.0f),
+              "a value of a variable past the range of its key keeps to the range");
+}
+
 static void refusals_checked(void)
 {
     unsigned int line = 0u;
@@ -919,6 +958,7 @@ int program_main(int word_count, char **words)
     lights_checked();
     outlines_checked();
     meshes_checked();
+    bounds_checked();
     refusals_checked();
     return cli_on_check();
 }

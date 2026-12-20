@@ -64,6 +64,7 @@ and the world keeps its fraction to 1/65536.
 | sounds that one step plays | 16 |
 | lights | 64 |
 | points of a freeform light | 16 |
+| keys of a light that name a variable | 4 |
 | blend styles | 4 |
 
 ## The head
@@ -470,6 +471,15 @@ its start.
 The defaults are the values of a new light of Unity, at 100 pixels to a unit of Unity. An inner radius must not be
 past the outer radius, and an inner angle must not be past the outer angle. A sprite light must name a sprite. Another
 kind must not name one.
+
+A key of a number can name a variable in place of a number. Then each instance that carries the light gives that key
+the value of its own variable in each draw. Thus a rule changes the light, as an animation clip of Unity animates the
+values of a Light 2D. The variable is one that the object of the instance has, or one that the world keeps.
+
+The value of the variable keeps to the range of its key, and a blend style or an order takes its whole part. An inner
+radius or an inner angle keeps to its outer value. A light has 4 such keys at most. A global light names no variable,
+since no instance carries it. An object whose light names a variable that the object does not have stops the game at
+the line of the object.
 
 Only a spot, a freeform or a mesh light names a cookie. The box of a spot is its outer radius on each side. The box of a
 freeform light holds its points and its falloff band. The box of a mesh light holds its points. Up in the cookie is the

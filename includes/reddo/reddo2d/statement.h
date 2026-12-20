@@ -25,7 +25,8 @@ typedef struct
 } StatementWords;
 
 // The types of the value of a key: a number, a truth, a color of 8 digits, and a dark color of 6 digits. Then a word
-// of a table of words, a name, the names up to the next key, and a text of the file
+// of a table of words, a name, the names up to the next key, and a text of the file. Last, a number or the name of a
+// variable
 #define STATEMENT_NUMBER 0u
 #define STATEMENT_TRUTH 1u
 #define STATEMENT_COLOR 2u
@@ -34,6 +35,7 @@ typedef struct
 #define STATEMENT_NAME 5u
 #define STATEMENT_LIST 6u
 #define STATEMENT_TEXT 7u
+#define STATEMENT_BOUND 8u
 
 // A key of a record: its word, and the place of its value in the row of the record. Then the type of its value, and
 // the table of words of a STATEMENT_WORD among the tables of its grammar. For a STATEMENT_NAME, a STATEMENT_LIST or a
@@ -48,7 +50,8 @@ typedef struct
 
 // The keys of a record, as the read of the keys gives them to it. `value` and `given` are its row. `name` takes its
 // STATEMENT_NAME. The list takes each word of a STATEMENT_LIST as the place of the word in the text, in the table of
-// links from `links_count`. `text` takes each STATEMENT_TEXT as a place and a length, two for each place
+// links from `links_count`. `text` takes each STATEMENT_TEXT as a place and a length, two for each place. `bound` takes
+// the name of a STATEMENT_BOUND in the same way, and the value of that key then keeps its default
 typedef struct
 {
     const StatementKey *keys;
@@ -62,6 +65,7 @@ typedef struct
     unsigned int *first_link;
     unsigned int *link_count;
     unsigned int *text;
+    unsigned int *bound;
 } StatementRecord;
 
 // A line of a text: its bytes without the blanks at its ends, its place, and the place after its line end

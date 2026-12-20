@@ -244,6 +244,16 @@ static unsigned int statement_value_read(const char *text, const StatementWords 
     case STATEMENT_NUMBER:
         answer = statement_number(word, value);
         break;
+    case STATEMENT_BOUND:
+        answer = statement_number(word, value);
+        if (answer != REDDO2D_READ)
+        {
+            // the word lies inside the text, which is below REDDO2D_FILE_BYTES
+            record->bound[2u * key->place] = (unsigned int)(word.text - text);
+            record->bound[(2u * key->place) + 1u] = word.length;
+            return REDDO2D_READ;
+        }
+        break;
     case STATEMENT_TRUTH:
         answer = statement_truth(word, value);
         break;

@@ -177,6 +177,9 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_LIGHT_VOLUME_COLOR 28u
 #define REDDO2D_LIGHT_VALUES 29u
 
+// the number keys of a light at most that name a variable of the object that carries the light
+#define REDDO2D_LIGHT_BINDS 4u
+
 // how a light joins the lights before it: it adds its light, or it blends over them by its share
 #define REDDO2D_OVERLAP_ADDITIVE 0u
 #define REDDO2D_OVERLAP_ALPHA_BLEND 1u
@@ -305,7 +308,8 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 // parent's. Then come the first of the points of its shape in the table of caster points and their count, its own or
 // its parent's.
 //
-// Then the places of its variables in the table of variables, those of its parents first. Last, its line
+// Then the places of its variables in the table of variables, those of its parents first. Then, for each key of its
+// light that names a variable, that variable of the object as a code of REDDO2D_VARIABLE_*. Last, its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -322,6 +326,7 @@ typedef struct
     unsigned int caster_points;
     unsigned int variables;
     unsigned int variable[REDDO2D_VARIABLES];
+    unsigned int light_variable[REDDO2D_LIGHT_BINDS];
     unsigned int line;
 } Reddo2dObject;
 
@@ -348,8 +353,11 @@ typedef struct
 } Reddo2dPlacement;
 
 // A light: its name and its kind. Then the bits of the layers that it lights and of its rendering layers, and the
-// sprite of a sprite light. The cookie of a spot or a freeform light names a sprite too, or it is empty. Then its
-// values, and the points of a freeform light. They are the `points` light points from `point_first`. Last, its line
+// sprite of a sprite light. The cookie of a spot, a freeform or a mesh light names a sprite too, or it is empty. Then
+// its values, and the points of a freeform or a mesh light. They are the `points` light points from `point_first`.
+//
+// Then come the `binds` keys that name a variable, in the order of the values. Each has its place among the values and
+// the name of its variable. The value of such a key keeps its default. Last, its line
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -361,6 +369,9 @@ typedef struct
     embed_i32 value[REDDO2D_LIGHT_VALUES];
     unsigned int point_first;
     unsigned int points;
+    unsigned int binds;
+    unsigned int bound_key[REDDO2D_LIGHT_BINDS];
+    char bound[REDDO2D_LIGHT_BINDS][REDDO2D_CHAIN_BYTES];
     unsigned int line;
 } Reddo2dLight;
 

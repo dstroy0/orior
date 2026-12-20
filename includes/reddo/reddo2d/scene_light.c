@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_light.c: the lamps and the shadow casters of a draw. Each global light of the game is one lamp. Each instance
 // in the world whose object names a light of another kind carries one lamp, at its place between the steps. A negative
-// image scale turns the lamp over on its way: its place from the instance, its direction, its points and its box.
+// image scale turns the lamp over on its way: its place from the instance, its direction, its points and its box. A key
+// of the light that names a variable takes that variable of the instance.
 //
 // The lamps sort once by their light order, the least first. Then the casters come, inside the box that the lamps with
 // shadows reach. All places go to the pixels of the window.
@@ -41,6 +42,10 @@ _Static_assert((REDDO2D_STYLES == COMPOSITOR_STYLES) && (REDDO2D_CHANNEL_ALPHA =
 #define LIGHT_LEAST_AREA 0.01f
 #define LIGHT_NUDGE (1.0f / 64.0f)
 #define LIGHT_CUT_GAP 1.0e-6f
+
+// the least and the most value in 16.16
+#define LIGHT_LEAST ((embed_i32)(-2147483647 - 1))
+#define LIGHT_MOST ((embed_i32)2147483647)
 
 // the rounds of a gather at most: a room at the old counts, then at the counts of the casters, then at their cuts
 #define LIGHT_ROUNDS 3u
@@ -157,14 +162,63 @@ static void light_cookie_put(const LightGather *gather, unsigned int index, Comp
     box[3] = lamp->top + lamp->high;
 }
 
-// The lamp of the light `index` of the game at the place `place` of the window. The place is x and y, then -1 or 1
-// across and down where the instance turns over. The lamp and its points go into the scene where they fit in its room.
-// The gather counts them in every case
-static void light_put(LightGather *gather, unsigned int index, const float place[4])
+// The least and the most of each value of a light in 16.16, as the read of a light holds them. A value that names a
+// variable keeps to them in the draw. The inner radius and the inner angle also keep to their outer values
+static const embed_i32 s_value_range[REDDO2D_LIGHT_VALUES][2] = {
+    {0, REDDO2D_FIXED(1)},     {0, LIGHT_MOST},           {0, REDDO2D_FIXED(REDDO2D_STYLES - 1u)},
+    {LIGHT_LEAST, LIGHT_MOST}, {LIGHT_LEAST, LIGHT_MOST}, {0, LIGHT_MOST},
+    {0, LIGHT_MOST},           {0, REDDO2D_FIXED(360)},   {0, REDDO2D_FIXED(360)},
+    {LIGHT_LEAST, LIGHT_MOST}, {0, LIGHT_MOST},           {0, REDDO2D_FIXED(1)},
+    {LIGHT_LEAST, LIGHT_MOST}, {0, REDDO2D_FIXED(1)},     {0, REDDO2D_FIXED(1)},
+    {0, REDDO2D_FIXED(1)},     {0, REDDO2D_FIXED(1)},     {0, REDDO2D_FIXED(1)},
+    {LIGHT_LEAST, LIGHT_MOST}, {0, LIGHT_MOST},           {0, LIGHT_MOST},
+    {LIGHT_LEAST, LIGHT_MOST}, {LIGHT_LEAST, LIGHT_MOST}, {0, REDDO2D_FIXED(1)},
+    {0, REDDO2D_FIXED(1)},     {0, REDDO2D_FIXED(1)},     {LIGHT_LEAST, LIGHT_MOST},
+    {LIGHT_LEAST, LIGHT_MOST}, {LIGHT_LEAST, LIGHT_MOST},
+};
+
+// the value `value` kept from `least` to `most`
+static embed_i32 light_kept(embed_i32 value, embed_i32 least, embed_i32 most)
+{
+    return (value < least) ? least : ((value > most) ? most : value);
+}
+
+// The values of the light of the object of the row `row` into `value`. Each key that names a variable takes that
+// variable of the row, kept to the range of the key. A blend style and an order take the whole part. The answer is
+// `value`, or the values of the light where no key names a variable
+static const embed_i32 *light_bound(const Reddo2dWorld *world, unsigned int row, const Reddo2dObject *object,
+                                    embed_i32 value[REDDO2D_LIGHT_VALUES])
+{
+    const Reddo2dLight *const light = &world->game->lights[object->lamp];
+    if (light->binds == 0u)
+    {
+        return light->value;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value, .src = light->value, .bytes = sizeof(light->value));
+    for (unsigned int bind = 0u; bind < light->binds; bind += 1u)
+    {
+        const unsigned int key = light->bound_key[bind];
+        const embed_i32 read = EMBED_CALL(reddo2d_world.value, Reddo2dWorldCfg, .world_read = world, .row = row,
+                                          .variable = object->light_variable[bind]);
+        const int whole = (key == REDDO2D_LIGHT_BLEND_STYLE) || (key == REDDO2D_LIGHT_ORDER);
+        // the mask takes the fraction off, toward the least, as a floor does
+        const embed_i32 taken = whole ? (embed_i32)((embed_u32)read & ~(embed_u32)0xffffu) : read;
+        value[key] = light_kept(taken, s_value_range[key][0], s_value_range[key][1]);
+    }
+    value[REDDO2D_LIGHT_INNER_RADIUS] =
+        light_kept(value[REDDO2D_LIGHT_INNER_RADIUS], 0, value[REDDO2D_LIGHT_OUTER_RADIUS]);
+    value[REDDO2D_LIGHT_INNER_ANGLE] =
+        light_kept(value[REDDO2D_LIGHT_INNER_ANGLE], 0, value[REDDO2D_LIGHT_OUTER_ANGLE]);
+    return value;
+}
+
+// The lamp of the light `index` of the game with the values `value`, at the place `place` of the window. The place is
+// x and y, then -1 or 1 across and down where the instance turns over. The lamp and its points go into the scene where
+// they fit in its room. The gather counts them in every case
+static void light_put(LightGather *gather, unsigned int index, const embed_i32 *value, const float place[4])
 {
     Reddo2dScene *const scene = gather->view->scene;
     const Reddo2dLight *const light = &gather->view->world->game->lights[index];
-    const embed_i32 *const value = light->value;
     const int freeform = light->kind == REDDO2D_LIGHT_FREEFORM;
     const int pointed = freeform || (light->kind == REDDO2D_LIGHT_MESH);
     const unsigned int points = pointed ? light->points : 0u;
@@ -283,7 +337,8 @@ static void light_instances(LightGather *gather)
                                 light_window(gather, y, view->view_y) +
                                     (down * light_float(object->value[REDDO2D_OBJECT_LIGHT_Y]) * gather->scale),
                                 across, down};
-        light_put(gather, object->lamp, place);
+        embed_i32 value[REDDO2D_LIGHT_VALUES];
+        light_put(gather, object->lamp, light_bound(world, row, object, value), place);
     }
 }
 
@@ -1013,7 +1068,7 @@ static LightGather light_gathered(const SceneView *view)
     {
         if (game->lights[light].kind == REDDO2D_LIGHT_GLOBAL)
         {
-            light_put(&gather, light, still);
+            light_put(&gather, light, game->lights[light].value, still);
         }
     }
     light_instances(&gather);

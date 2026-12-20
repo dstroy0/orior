@@ -3,7 +3,8 @@
 // game_light.c: the lights of a game and the blend styles of their light, as the 2D lights of Unity have them
 // (game_format.md). The walk reads each light, each blend style, and each point of a freeform or a mesh light. A point
 // keeps the place of its line. After the sort of the names, that line reads again for the light that it names. Then
-// each light takes its points, and the read checks its shape and its sprite
+// each light takes its points, and the read checks its shape and its sprite. A key of a number can name a variable of
+// the object that carries the light, and the light keeps the name
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -34,40 +35,40 @@ static const StatementWords s_channel_words = {s_channels, (unsigned int)(sizeof
 static const embed_i32 s_mode_factors[3][2] = {{REDDO2D_FIXED(1), 0}, {0, REDDO2D_FIXED(1)}, {0, -REDDO2D_FIXED(1)}};
 
 // The keys of a light. The layers, the sprite, the cookie and the rendering layers are texts, and each other key is a
-// value of REDDO2D_LIGHT_*
+// value of REDDO2D_LIGHT_*. A key of a number takes a number or the name of a variable
 static const StatementKey s_light_keys[] = {
     {"color", REDDO2D_LIGHT_COLOR, STATEMENT_DARK, 0u},
-    {"alpha", REDDO2D_LIGHT_ALPHA, STATEMENT_NUMBER, 0u},
-    {"intensity", REDDO2D_LIGHT_INTENSITY, STATEMENT_NUMBER, 0u},
+    {"alpha", REDDO2D_LIGHT_ALPHA, STATEMENT_BOUND, 0u},
+    {"intensity", REDDO2D_LIGHT_INTENSITY, STATEMENT_BOUND, 0u},
     {"layers", 0u, STATEMENT_TEXT, 0u},
     {"rendering_layers", 3u, STATEMENT_TEXT, 0u},
-    {"blend_style", REDDO2D_LIGHT_BLEND_STYLE, STATEMENT_NUMBER, 0u},
-    {"order", REDDO2D_LIGHT_ORDER, STATEMENT_NUMBER, 0u},
+    {"blend_style", REDDO2D_LIGHT_BLEND_STYLE, STATEMENT_BOUND, 0u},
+    {"order", REDDO2D_LIGHT_ORDER, STATEMENT_BOUND, 0u},
     {"overlap", REDDO2D_LIGHT_OVERLAP, STATEMENT_WORD, 0u},
-    {"inner_radius", REDDO2D_LIGHT_INNER_RADIUS, STATEMENT_NUMBER, 0u},
-    {"outer_radius", REDDO2D_LIGHT_OUTER_RADIUS, STATEMENT_NUMBER, 0u},
-    {"inner_angle", REDDO2D_LIGHT_INNER_ANGLE, STATEMENT_NUMBER, 0u},
-    {"outer_angle", REDDO2D_LIGHT_OUTER_ANGLE, STATEMENT_NUMBER, 0u},
-    {"direction", REDDO2D_LIGHT_DIRECTION, STATEMENT_NUMBER, 0u},
-    {"falloff", REDDO2D_LIGHT_FALLOFF, STATEMENT_NUMBER, 0u},
-    {"falloff_strength", REDDO2D_LIGHT_FALLOFF_STRENGTH, STATEMENT_NUMBER, 0u},
+    {"inner_radius", REDDO2D_LIGHT_INNER_RADIUS, STATEMENT_BOUND, 0u},
+    {"outer_radius", REDDO2D_LIGHT_OUTER_RADIUS, STATEMENT_BOUND, 0u},
+    {"inner_angle", REDDO2D_LIGHT_INNER_ANGLE, STATEMENT_BOUND, 0u},
+    {"outer_angle", REDDO2D_LIGHT_OUTER_ANGLE, STATEMENT_BOUND, 0u},
+    {"direction", REDDO2D_LIGHT_DIRECTION, STATEMENT_BOUND, 0u},
+    {"falloff", REDDO2D_LIGHT_FALLOFF, STATEMENT_BOUND, 0u},
+    {"falloff_strength", REDDO2D_LIGHT_FALLOFF_STRENGTH, STATEMENT_BOUND, 0u},
     {"sprite", 1u, STATEMENT_TEXT, 0u},
     {"cookie", 2u, STATEMENT_TEXT, 0u},
     {"shadows", REDDO2D_LIGHT_SHADOWS, STATEMENT_TRUTH, 0u},
-    {"shadow_strength", REDDO2D_LIGHT_SHADOW_STRENGTH, STATEMENT_NUMBER, 0u},
-    {"shadow_softness", REDDO2D_LIGHT_SHADOW_SOFTNESS, STATEMENT_NUMBER, 0u},
-    {"shadow_falloff", REDDO2D_LIGHT_SHADOW_FALLOFF, STATEMENT_NUMBER, 0u},
+    {"shadow_strength", REDDO2D_LIGHT_SHADOW_STRENGTH, STATEMENT_BOUND, 0u},
+    {"shadow_softness", REDDO2D_LIGHT_SHADOW_SOFTNESS, STATEMENT_BOUND, 0u},
+    {"shadow_falloff", REDDO2D_LIGHT_SHADOW_FALLOFF, STATEMENT_BOUND, 0u},
     {"shadow_color", REDDO2D_LIGHT_SHADOW_COLOR, STATEMENT_DARK, 0u},
-    {"shadow_length", REDDO2D_LIGHT_SHADOW_LENGTH, STATEMENT_NUMBER, 0u},
-    {"shadow_angle", REDDO2D_LIGHT_SHADOW_ANGLE, STATEMENT_NUMBER, 0u},
-    {"shadow_side_softness", REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS, STATEMENT_NUMBER, 0u},
-    {"shadow_back_softness", REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS, STATEMENT_NUMBER, 0u},
-    {"shadow_alpha", REDDO2D_LIGHT_SHADOW_ALPHA, STATEMENT_NUMBER, 0u},
-    {"volume", REDDO2D_LIGHT_VOLUME, STATEMENT_NUMBER, 0u},
-    {"volume_shadow", REDDO2D_LIGHT_VOLUME_SHADOW, STATEMENT_NUMBER, 0u},
+    {"shadow_length", REDDO2D_LIGHT_SHADOW_LENGTH, STATEMENT_BOUND, 0u},
+    {"shadow_angle", REDDO2D_LIGHT_SHADOW_ANGLE, STATEMENT_BOUND, 0u},
+    {"shadow_side_softness", REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS, STATEMENT_BOUND, 0u},
+    {"shadow_back_softness", REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS, STATEMENT_BOUND, 0u},
+    {"shadow_alpha", REDDO2D_LIGHT_SHADOW_ALPHA, STATEMENT_BOUND, 0u},
+    {"volume", REDDO2D_LIGHT_VOLUME, STATEMENT_BOUND, 0u},
+    {"volume_shadow", REDDO2D_LIGHT_VOLUME_SHADOW, STATEMENT_BOUND, 0u},
     {"volume_color", REDDO2D_LIGHT_VOLUME_COLOR, STATEMENT_DARK, 0u},
     {"normals", REDDO2D_LIGHT_NORMALS, STATEMENT_WORD, 1u},
-    {"normal_distance", REDDO2D_LIGHT_NORMAL_DISTANCE, STATEMENT_NUMBER, 0u},
+    {"normal_distance", REDDO2D_LIGHT_NORMAL_DISTANCE, STATEMENT_BOUND, 0u},
 };
 
 // The values of a light that its line leaves out. They are those of a new light of Unity, at 100 pixels to a unit:
@@ -187,6 +188,33 @@ static unsigned int light_values(Reddo2dLight *light, const double *number, unsi
     return ((answer == REDDO2D_READ) && !fits) ? REDDO2D_RANGE : answer;
 }
 
+// The keys of the light that name a variable, from the places and lengths `bound` of the read of its keys. A key of a
+// global light names no variable, since no instance carries the light. A bound shadow angle aims the shadows as a
+// given one does. The answer is REDDO2D_READ, REDDO2D_NUMBER for a global light, REDDO2D_TABLE_FULL past
+// REDDO2D_LIGHT_BINDS, or REDDO2D_TEXT_LONG
+static unsigned int light_bound_read(const char *text, Reddo2dLight *light, const unsigned int *bound)
+{
+    unsigned int answer = REDDO2D_READ;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < REDDO2D_LIGHT_VALUES); at += 1u)
+    {
+        const unsigned int length = bound[(2u * at) + 1u];
+        if (length == 0u)
+        {
+            continue;
+        }
+        if ((light->kind == REDDO2D_LIGHT_GLOBAL) || (light->binds == REDDO2D_LIGHT_BINDS))
+        {
+            return (light->kind == REDDO2D_LIGHT_GLOBAL) ? REDDO2D_NUMBER : REDDO2D_TABLE_FULL;
+        }
+        light->bound_key[light->binds] = at;
+        answer = statement_name_set(light->bound[light->binds], (StatementWord){text + bound[2u * at], length});
+        light->value[REDDO2D_LIGHT_SHADOW_AIMED] =
+            (at == REDDO2D_LIGHT_SHADOW_ANGLE) ? REDDO2D_FIXED(1) : light->value[REDDO2D_LIGHT_SHADOW_AIMED];
+        light->binds += 1u;
+    }
+    return answer;
+}
+
 unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dGame *const game = read->game;
@@ -206,8 +234,10 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = s_light_defaults, .bytes = sizeof(number));
     unsigned int given = 0u;
     unsigned int text[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    unsigned int bound[2u * REDDO2D_LIGHT_VALUES] = {0u};
     StatementRecord record = statement_record(STATEMENT_KEYS(s_light_keys), number, &given);
     record.text = text;
+    record.bound = bound;
     answer = (answer == REDDO2D_READ) ? statement_keys_read(read->text, s_light_tables, words + 3u, count - 3u, &record)
                                       : answer;
     light->layers = REDDO2D_LAYERS_ALL;
@@ -225,6 +255,7 @@ unsigned int game_light_read(GameRead *read, const StatementWord *words, unsigne
                  ? game_rendering_read((StatementWord){read->text + text[6], text[7]}, &light->rendering)
                  : answer;
     answer = (answer == REDDO2D_READ) ? light_values(light, number, given) : answer;
+    answer = (answer == REDDO2D_READ) ? light_bound_read(read->text, light, bound) : answer;
     light->line = read->line;
     game->count.lights += (answer == REDDO2D_READ) ? 1u : 0u;
     return answer;

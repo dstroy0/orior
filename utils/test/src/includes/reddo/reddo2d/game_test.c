@@ -675,6 +675,44 @@ static void light_refusals_checked(void)
               "a second light render scale is a refusal");
 }
 
+// A spot light with three keys that name variables, one of them a variable that the world keeps. An object and its
+// child carry it, and the child has one more variable of its own
+static const char s_bound_text[] = "game g\n"
+                                   "light torch spot intensity power outer_radius reach alpha image_alpha\n"
+                                   "object lamp light torch\n"
+                                   "variable lamp power 2\n"
+                                   "variable lamp reach 40\n"
+                                   "object lamp.child\n"
+                                   "variable lamp.child spare 1\n";
+
+static void bound_lights_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check(read_of(s_bound_text, &line) == REDDO2D_READ, "a light whose keys name variables reads");
+    const Reddo2dLight *const torch = light_of("torch");
+    cli_check((torch->binds == 3u) && (torch->bound_key[0] == REDDO2D_LIGHT_ALPHA) &&
+                  (torch->bound_key[1] == REDDO2D_LIGHT_INTENSITY) &&
+                  (torch->bound_key[2] == REDDO2D_LIGHT_OUTER_RADIUS) &&
+                  (torch->value[REDDO2D_LIGHT_INTENSITY] == REDDO2D_FIXED(1)) &&
+                  (torch->value[REDDO2D_LIGHT_OUTER_RADIUS] == REDDO2D_FIXED(100)),
+              "a light keeps each key that names a variable in the order of its values, and the default of each");
+    const Reddo2dObject *const lamp = object_of("lamp");
+    const Reddo2dObject *const child = object_of("lamp.child");
+    cli_check((lamp->light_variable[0] == REDDO2D_VARIABLE_IMAGE_ALPHA) &&
+                  (lamp->light_variable[1] == REDDO2D_VARIABLE_OWN) &&
+                  (lamp->light_variable[2] == (REDDO2D_VARIABLE_OWN + 1u)) &&
+                  (child->light_variable[1] == REDDO2D_VARIABLE_OWN) &&
+                  (child->light_variable[2] == (REDDO2D_VARIABLE_OWN + 1u)),
+              "each object that carries the light finds each variable among its own and those that the world keeps");
+    cli_check(refused("game g\nlight sun global intensity power\n", REDDO2D_NUMBER, 2u),
+              "a global light, which no instance carries, with a key that names a variable is a refusal");
+    cli_check(refused("game g\nlight torch spot intensity power\nobject lamp light torch\n", REDDO2D_NAME_UNKNOWN, 3u),
+              "an object whose light names a variable that the object does not have is a refusal at its line");
+    cli_check(refused("game g\nlight torch spot alpha a intensity b inner_radius c outer_radius d falloff e\n",
+                      REDDO2D_TABLE_FULL, 2u),
+              "a light with keys that name variables past the bound is a refusal");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -687,5 +725,6 @@ int program_main(int word_count, char **words)
     refusals_checked();
     lights_checked();
     light_refusals_checked();
+    bound_lights_checked();
     return cli_on_check();
 }
