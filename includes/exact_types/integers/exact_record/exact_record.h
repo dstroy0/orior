@@ -44,7 +44,8 @@ extern "C"
         // each step's value where the program knows it, a constant below 2^62 in size, and 1 there in `known`
         long long *values;
         unsigned char *known;
-        // 1 where the allocation of a step, field or table failed. Each later call then writes nothing and returns 0
+        // 1 where the allocation of a step, field or table failed, or where a call took a width that the record cannot
+        // hold. Each later call then writes nothing and returns 0
         int failed;
     } ExactRecordProgram;
 
@@ -54,6 +55,7 @@ extern "C"
 
     // ---- steps ----
 
+    // one step of `operation`. A wrap to fewer than ENGINE_RECORD_WRAP_BITS_LEAST bits fails the program
     unsigned int exact_record_step(ExactRecordProgram *program, EngineRecordOperation operation, unsigned int left,
                                    unsigned int right, unsigned int member);
 
@@ -153,8 +155,8 @@ extern "C"
     // the row the low index_bits of `index` select
     unsigned int exact_record_lookup(ExactRecordProgram *program, unsigned int index, unsigned int table);
 
-    // base^exponent, both registers, with the exponent known in [0, 2^exponent_bits). It is square and multiply over the
-    // bits of the exponent from the top. A quotient by its power of two reads each bit
+    // base^exponent, both registers, with the exponent known in [0, 2^exponent_bits). It is square and multiply over
+    // the bits of the exponent from the top. A quotient by its power of two reads each bit
     unsigned int exact_record_power(ExactRecordProgram *program, unsigned int base, unsigned int exponent,
                                     unsigned int exponent_bits);
 
@@ -166,7 +168,7 @@ extern "C"
 
     // 2^exponent, with the exponent a register known in [0, 2^exponent_bits). It is the product over its bits j of
     // 2^(2^j) where bit j is 1. Its register is 2^exponent_bits and twice exponent_bits bits wide at max, where the
-    // table rows of power_of make it wider
+    // table rows of power_of make it wider. An exponent_bits above 32 fails the program
     unsigned int exact_record_two_to(ExactRecordProgram *program, unsigned int exponent, unsigned int exponent_bits);
 
     // ---- widths ----

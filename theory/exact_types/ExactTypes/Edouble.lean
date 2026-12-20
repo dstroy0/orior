@@ -11,6 +11,7 @@ Where the program has not failed, each register holds the value of its contract 
   steps and the invariant of an earlier one.
 - `Rec`, `HoldsRec`, `constant`, `negate`, `product` and their specs. The product of the mantissas at the sum of
   the exponents.
+- `spreadSize`, `spreadPower` and their specs. The power `2^|a - b|` of a known spread.
 - `Line`, `lineKnown`, `lineUnknown`, `lineUp`, `LineSpec`, `lined` and their specs. The lift `2^|e_a - e_b|`,
   the flag of the larger exponent, and the side that the program knows.
 - `sum`, `sumAt`, `sum_line`, `difference`, `above` and their specs. The mantissas line up at the smaller exponent.
@@ -42,10 +43,10 @@ Where the program has not failed, each register holds the value of its contract 
   balls that it reads. The read holds them where `fits` is 1, and the quotient where `clear` is 1.
 
 Where a C call takes two calls as arguments, or an initializer takes two calls, C does not set their order. The
-model takes them from left to right. A known spread or shift goes through a cast to `unsigned int`, and the model
-takes it modulo `2^32`. Thus the theorems take each spread below `2^32`, and below `2^range` where the lane spread
-counts. `1u << (bit - 1u)` takes a range of 32 bits or fewer. `width - 1u` and `bits - 1u` take a width of 1 bit or
-more.
+model takes them from left to right. `spreadSize` fails the program on a known spread above `2^32 - 1`. The shift
+fails it on a width of 0 or a range above 32 bits, and the close fails it on 0 bits. A failed program holds nothing,
+and the theorems take no bound on a known spread, a width or a range. Where the lane spread counts, it lies below
+`2^range`.
 
 The quotient of two balls takes the radius of the divisor at 0 or above.
 -/
@@ -147,6 +148,35 @@ theorem product_spec (p : Prog) (hg : Good lane ts p) (a b : Rec) (A ea B eb : I
     (holds_ext hb.2 (gives_ext m)) rfl rfl rfl
   exact ⟨ext_trans (gives_ext m) (gives_ext s), gives_after m (gives_ext s), gives_holds lane ts s⟩
 
+/-! ## The power of a known spread -/
+
+/-- `edouble_record_spread_size`: `|a - b|`. A size above `2^32 - 1` fails the program, and the call gives 0. -/
+def spreadSize (p : Prog) (a b : Int) : Prog × Nat :=
+  if (a - b).natAbs < 2 ^ 32 then (p, (a - b).natAbs) else ((Record.refused p).1, 0)
+
+theorem spreadSize_spec (p : Prog) (hg : Good lane ts p) (a b : Int) :
+    Ext lane ts p (spreadSize p a b).1 ∧
+      ((spreadSize p a b).1.failed = false → (spreadSize p a b).2 = (a - b).natAbs) := by
+  unfold spreadSize
+  by_cases c : (a - b).natAbs < 2 ^ 32
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true c)]
+    exact ⟨ext_refl hg, fun _ => rfl⟩
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false c)]
+    exact ⟨gives_ext (Record.refused_gives lane ts p none), fun f => by simp [Record.refused] at f⟩
+
+/-- `exact_record_power_two` over `edouble_record_spread_size`: `2^|a - b|`. -/
+def spreadPower (p : Prog) (a b : Int) : Prog × Nat :=
+  let s := spreadSize p a b
+  Record.powerTwo s.1 s.2
+
+theorem spreadPower_gives (p : Prog) (hg : Good lane ts p) (a b : Int) :
+    Gives lane ts p (spreadPower p a b).1 (spreadPower p a b).2 (some (2 ^ (a - b).natAbs)) := by
+  obtain ⟨se, sv⟩ := spreadSize_spec p hg a b
+  have g := powerTwo_gives lane ts _ se.1 (spreadSize p a b).2
+  refine ext_then se (Record.gives_sub lane ts g fun f w h => ?_)
+  rw [sv (g.2.2 f).1]
+  exact h
+
 /-! ## The line-up of two exponents -/
 
 /-- What `edouble_record_line_up` gives: the lift `2^|e_a - e_b|`, the flag of the larger exponent of `a`, and the
@@ -157,10 +187,9 @@ structure Line where
   aLarger : Nat
   side : Option Bool
 
-/-- The line-up of two known exponents: a known power and a known flag. The cast to `unsigned int` takes the spread
-modulo `2^32`. -/
+/-- The line-up of two known exponents: a known power and a known flag. -/
 def lineKnown (p : Prog) (ka kb : Int) : Line :=
-  let l := Record.powerTwo p ((ka - kb).natAbs % 2 ^ 32)
+  let l := spreadPower p ka kb
   let c := Record.constant l.1 (if 0 ≤ ka - kb then 1 else 0)
   ⟨c.1, l.2, c.2, some (decide (0 ≤ ka - kb))⟩
 
@@ -187,12 +216,11 @@ def LineSpec (lane : Lane) (ts : List Table) (p : Prog) (ea eb : Int) (L : Line)
     Holds lane ts L.prog L.aLarger (if eb ≤ ea then 1 else 0) ∧ (L.side = some true → eb ≤ ea) ∧
     (L.side = some false → ea < eb)
 
-theorem lineKnown_spec (p : Prog) (hg : Good lane ts p) (ea eb : Int) (h32 : (ea - eb).natAbs < 2 ^ 32) :
+theorem lineKnown_spec (p : Prog) (hg : Good lane ts p) (ea eb : Int) :
     LineSpec lane ts p ea eb (lineKnown p ea eb) := by
-  have e : (ea - eb).natAbs % 2 ^ 32 = (ea - eb).natAbs := Nat.mod_eq_of_lt h32
-  have l := powerTwo_gives lane ts p hg ((ea - eb).natAbs % 2 ^ 32)
+  have l := spreadPower_gives p hg ea eb
   have c := constant_gives lane ts _ l.1 (if 0 ≤ ea - eb then 1 else 0) (by split <;> decide)
-  refine ⟨ext_trans (gives_ext l) (gives_ext c), holds_value lane ts (gives_after l (gives_ext c)) (by rw [e]),
+  refine ⟨ext_trans (gives_ext l) (gives_ext c), gives_after l (gives_ext c),
     holds_value lane ts (gives_holds lane ts c) ?_, fun h => ?_, fun h => ?_⟩
   · by_cases s : 0 ≤ ea - eb
     · rw [ite_eq_left_of_eq_true _ _ (eq_true s), ite_eq_left_of_eq_true _ _ (eq_true (by omega))]
@@ -205,7 +233,7 @@ theorem lineKnown_spec (p : Prog) (hg : Good lane ts p) (ea eb : Int) (h32 : (ea
     omega
 
 theorem lineUnknown_spec (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea eb : Int)
-    (ha : Holds lane ts p ae ea) (hb : Holds lane ts p be eb) (hs : (ea - eb).natAbs < 2 ^ bits) (h32 : bits ≤ 32) :
+    (ha : Holds lane ts p ae ea) (hb : Holds lane ts p be eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     LineSpec lane ts p ea eb (lineUnknown p ae be bits) := by
   have d := bin_gives lane ts p hg .difference ae be ea eb (ea - eb) ha hb rfl rfl rfl
   have o := constant_gives lane ts _ d.1 1 (by decide)
@@ -215,7 +243,7 @@ theorem lineUnknown_spec (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea
     rfl rfl rfl
   have ad := absolute_gives lane ts _ al.1 _ (ea - eb)
     (gives_after d (ext_trans (gives_ext o) (ext_trans (gives_ext ab) (gives_ext al))))
-  have t := twoTo_gives lane ts _ ad.1 _ bits (ea - eb).natAbs (gives_holds lane ts ad) hs h32
+  have t := twoTo_gives lane ts _ ad.1 _ bits (ea - eb).natAbs (gives_holds lane ts ad) hs
   refine ⟨ext_trans (gives_ext d) (ext_trans (gives_ext o) (ext_trans (gives_ext ab) (ext_trans (gives_ext al)
     (ext_trans (gives_ext ad) (gives_ext t))))), gives_holds lane ts t,
     holds_value lane ts (gives_after al (ext_trans (gives_ext ad) (gives_ext t))) ?_,
@@ -226,10 +254,9 @@ theorem lineUnknown_spec (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea
   · simp [c, Int.not_lt.mp c]
 
 theorem lineUp_spec (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea eb : Int)
-    (ha : Holds lane ts p ae ea) (hb : Holds lane ts p be eb) (hs : (ea - eb).natAbs < 2 ^ bits) (h32 : bits ≤ 32) :
+    (ha : Holds lane ts p ae ea) (hb : Holds lane ts p be eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     LineSpec lane ts p ea eb (lineUp p ae be bits) := by
-  have un := lineUnknown_spec p hg ae be bits ea eb ha hb hs h32
-  have h32' : (ea - eb).natAbs < 2 ^ 32 := Nat.lt_of_lt_of_le hs (Nat.pow_le_pow_right (by decide) h32)
+  have un := lineUnknown_spec p hg ae be bits ea eb ha hb hs
   cases hka : knownAt p ae with
   | none => simp only [lineUp, hka]; exact un
   | some ka =>
@@ -248,7 +275,7 @@ theorem lineUp_spec (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea eb :
         rw [rb] at this
         exact Option.some.inj this
       subst e1 e2
-      exact lineKnown_spec p hg ka kb h32'
+      exact lineKnown_spec p hg ka kb
 
 /-- `edouble_record_lined`: the sum at the smaller exponent, with the side of the larger exponent times the lift. -/
 def lined (p : Prog) (a b lift aLarger : Nat) : Option Bool → Prog × Nat
@@ -345,11 +372,10 @@ theorem sum_line (p : Prog) (a b : Rec) (bits : Nat) (A ea B eb : Int) (ha : Hol
       omega
 
 theorem sum_spec (p : Prog) (hg : Good lane ts p) (a b : Rec) (bits : Nat) (A ea B eb : Int)
-    (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb) (hs : (ea - eb).natAbs < 2 ^ bits)
-    (h32 : bits ≤ 32) :
+    (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     Ext lane ts p (sum p a b bits).1 ∧ HoldsRec lane ts (sum p a b bits).1 (sum p a b bits).2 (sumAt A ea B eb)
       (min ea eb) :=
-  sum_line p a b bits A ea B eb ha hb (lineUp_spec p hg a.exponent b.exponent bits ea eb ha.2 hb.2 hs h32)
+  sum_line p a b bits A ea B eb ha hb (lineUp_spec p hg a.exponent b.exponent bits ea eb ha.2 hb.2 hs)
 
 /-- `edouble_record_difference`: the sum with `b` negated. -/
 def difference (p : Prog) (a b : Rec) (bits : Nat) : Prog × Rec :=
@@ -357,12 +383,11 @@ def difference (p : Prog) (a b : Rec) (bits : Nat) : Prog × Rec :=
   sum n.1 a n.2 bits
 
 theorem difference_spec (p : Prog) (hg : Good lane ts p) (a b : Rec) (bits : Nat) (A ea B eb : Int)
-    (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb) (hs : (ea - eb).natAbs < 2 ^ bits)
-    (h32 : bits ≤ 32) :
+    (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     Ext lane ts p (difference p a b bits).1 ∧
       HoldsRec lane ts (difference p a b bits).1 (difference p a b bits).2 (sumAt A ea (-B) eb) (min ea eb) := by
   obtain ⟨ne, nh⟩ := negate_spec p hg b B eb hb
-  obtain ⟨se, sh⟩ := sum_spec _ ne.1 a _ bits A ea (-B) eb (holdsRec_ext ha ne) nh hs h32
+  obtain ⟨se, sh⟩ := sum_spec _ ne.1 a _ bits A ea (-B) eb (holdsRec_ext ha ne) nh hs
   exact ⟨ext_trans ne se, sh⟩
 
 /-- `edouble_record_above`: 1 where the mantissa of the difference is above 0. -/
@@ -372,11 +397,10 @@ def above (p : Prog) (a b : Rec) (bits : Nat) : Prog × Nat :=
   Record.above z.1 d.2.mantissa z.2
 
 theorem above_spec (p : Prog) (hg : Good lane ts p) (a b : Rec) (bits : Nat) (A ea B eb : Int)
-    (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb) (hs : (ea - eb).natAbs < 2 ^ bits)
-    (h32 : bits ≤ 32) :
+    (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     Gives lane ts p (above p a b bits).1 (above p a b bits).2
       (some (if B * 2 ^ (eb - min ea eb).toNat < A * 2 ^ (ea - min ea eb).toNat then 1 else 0)) := by
-  obtain ⟨de, dh⟩ := difference_spec p hg a b bits A ea B eb ha hb hs h32
+  obtain ⟨de, dh⟩ := difference_spec p hg a b bits A ea B eb ha hb hs
   have z := constant_gives lane ts _ de.1 0 (by decide)
   have ab := above_gives lane ts _ z.1 _ _ _ 0 (holds_ext dh.1 (gives_ext z)) (gives_holds lane ts z)
   refine ext_gives (ext_trans de (ext_trans (gives_ext z) (gives_ext ab)))
@@ -530,8 +554,10 @@ def shiftLoop (p : Prog) (mag half one : Nat) : Nat → Nat → Nat → Prog × 
     let s := shiftStep p mag half one bit sh pw
     shiftLoop s.1 mag half one bit s.2.1 s.2.2
 
-/-- `edouble_record_shift`: `half` is `2^(width - 1)`, and the shift and its power start at 0 and 1. -/
+/-- `edouble_record_shift`: `half` is `2^(width - 1)`, and the shift and its power start at 0 and 1. A width of 0 or a
+range above 32 bits fails the program. -/
 def shift (p : Prog) (mag width range : Nat) : Prog × Nat × Nat :=
+  if width = 0 ∨ 32 < range then ((Record.refused p).1, 0, 0) else
   let h := Record.powerTwo p (width - 1)
   let o := Record.constant h.1 1
   let z := Record.constant o.1 0
@@ -604,12 +630,21 @@ theorem shiftLoop_spec (mag half one : Nat) (M H : Int) (R : Nat) :
       (holds_ext hh a1) (holds_ext h1 a1) b1 c1 d1
     exact ⟨K', ext_trans a1 a, b, c, d⟩
 
-theorem shift_spec (p : Prog) (hg : Good lane ts p) (mag width range : Nat) (M : Int) (hm : Holds lane ts p mag M)
-    (hr : range ≤ 32) :
+/-- Where the program has not failed, the width is 1 bit or more and the search keeps its bounds. -/
+theorem shift_spec (p : Prog) (hg : Good lane ts p) (mag width range : Nat) (M : Int) (hm : Holds lane ts p mag M) :
     ∃ K : Nat, Ext lane ts p (shift p mag width range).1 ∧
       Holds lane ts (shift p mag width range).1 (shift p mag width range).2.1 K ∧
       Holds lane ts (shift p mag width range).1 (shift p mag width range).2.2 (2 ^ K) ∧
-      Search M (2 ^ (width - 1)) range K 0 := by
+      ((shift p mag width range).1.failed = false → 1 ≤ width ∧ Search M (2 ^ (width - 1)) range K 0) := by
+  unfold shift
+  by_cases refuse : width = 0 ∨ 32 < range
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true refuse)]
+    exact ⟨0, gives_ext (Record.refused_gives lane ts p none), fun g => by simp [Record.refused] at g,
+      fun g => by simp [Record.refused] at g, fun g => by simp [Record.refused] at g⟩
+  rw [ite_eq_right_of_eq_false _ _ (eq_false refuse)]
+  have hr : range ≤ 32 := by omega
+  have hw : 1 ≤ width := by omega
+  dsimp only
   have h := powerTwo_gives lane ts p hg (width - 1)
   have o := constant_gives lane ts _ h.1 1 (by decide)
   have z := constant_gives lane ts _ o.1 0 (by decide)
@@ -617,7 +652,7 @@ theorem shift_spec (p : Prog) (hg : Good lane ts p) (mag width range : Nat) (M :
   obtain ⟨K, a, b, c, d⟩ := shiftLoop_spec mag _ _ M (2 ^ (width - 1)) range range _ _ _ 0 z.1 hr (holds_ext hm e)
     (gives_after h (ext_trans (gives_ext o) (gives_ext z))) (gives_after o (gives_ext z)) (gives_holds lane ts z)
     (holds_value lane ts (gives_after o (gives_ext z)) (by simp)) ⟨by omega, Or.inl (by omega), Or.inl rfl⟩
-  exact ⟨K, ext_trans e a, b, c, d⟩
+  exact ⟨K, ext_trans e a, b, c, fun _ => ⟨hw, d⟩⟩
 
 /-- Below `2^(width + 2^range - 1)`, the magnitude lies below `2^(width + K)`. -/
 theorem search_below (M : Int) (width range K : Nat) (hw : 1 ≤ width) (s : Search M (2 ^ (width - 1)) range K 0)
@@ -709,46 +744,50 @@ theorem wrap_two (a : Int) (width : Nat) (h : -(2 : Int) ^ width ≤ a ∧ a ≤
   omega
 
 set_option maxRecDepth 4000 in
-/-- The contract of the cut. For ends below `2^(width + 2^range - 1)` in size, the cut finds a shift `K`. The ends
-become the floor of the lower end and the ceiling of the upper end over `2^K`, within `2^width` in size, at the
-exponent `e + K`. A shift above 0 rests on an end of `2^(width - 1 + K)` or more in size. -/
+/-- The contract of the cut. Where the program has not failed, and for ends below `2^(width + 2^range - 1)` in size,
+the cut finds a shift `K`. The ends become the floor of the lower end and the ceiling of the upper end over `2^K`,
+within `2^width` in size, at the exponent `e + K`. A shift above 0 rests on an end of `2^(width - 1 + K)` or more in
+size. -/
 theorem intervalCut_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (width range : Nat) (Dn Up e : Int)
-    (h : HoldsI lane ts p v Dn Up e) (hw : 1 ≤ width) (hr : range ≤ 32)
+    (h : HoldsI lane ts p v Dn Up e)
     (hd : Dn.natAbs < 2 ^ (width + 2 ^ range - 1)) (hu : Up.natAbs < 2 ^ (width + 2 ^ range - 1)) :
-    ∃ (K : Nat) (d u : Int), Ext lane ts p (intervalCut p v width range).1 ∧
+    Ext lane ts p (intervalCut p v width range).1 ∧ ((intervalCut p v width range).1.failed = false →
+    ∃ (K : Nat) (d u : Int),
       HoldsI lane ts (intervalCut p v width range).1 (intervalCut p v width range).2 d u (e + K) ∧
       FloorOf Dn (2 ^ K) d ∧ CeilingOf Up (2 ^ K) u ∧ -2 ^ width ≤ d ∧ d ≤ 2 ^ width ∧ -2 ^ width ≤ u ∧
-      u ≤ 2 ^ width ∧ (K = 0 ∨ 2 ^ (width - 1) * 2 ^ K ≤ max (Dn.natAbs : Int) (Up.natAbs : Int)) := by
+      u ≤ 2 ^ width ∧ (K = 0 ∨ 2 ^ (width - 1) * 2 ^ K ≤ max (Dn.natAbs : Int) (Up.natAbs : Int))) := by
   have ad := absolute_gives lane ts p hg v.down Dn h.1
   have au := absolute_gives lane ts _ ad.1 v.up Up (holds_ext h.2.1 (gives_ext ad))
   have mx := Record.maxOf_gives lane ts _ au.1 _ _ _ _ (gives_after ad (gives_ext au)) (gives_holds lane ts au)
-  obtain ⟨K, se, sk, sp, ss⟩ := shift_spec _ mx.1 _ width range _ (gives_holds lane ts mx) hr
+  obtain ⟨K, se, sk, sp, ss⟩ := shift_spec _ mx.1 _ width range _ (gives_holds lane ts mx)
   have e1 := ext_trans (gives_ext ad) (ext_trans (gives_ext au) (ext_trans (gives_ext mx) se))
+  have pK : (0 : Int) < 2 ^ K := Int.pow_pos (by decide)
+  obtain ⟨fe, f, _, fh, _, ff, _⟩ := floorCeiling_gives _ se.1 v.down _ Dn (2 ^ K) (holds_ext h.1 e1) sp
+    (Int.ne_of_gt pK)
+  obtain ⟨ue, _, c, _, uh, _, uc⟩ := floorCeiling_gives _ fe.1 v.up _ Up (2 ^ K) (holds_ext h.2.1 (ext_trans e1 fe))
+    (holds_ext sp fe) (Int.ne_of_gt pK)
+  have wd := Record.wrap_gives lane ts _ ue.1 _ (width + 2) f (holds_ext fh ue)
+  have wu := Record.wrap_gives lane ts _ wd.1 _ (width + 2) c (holds_ext uh (gives_ext wd))
+  have ex := bin_gives lane ts _ wu.1 .sum v.exponent _ e K (e + K)
+    (holds_ext h.2.2 (ext_trans e1 (ext_trans fe (ext_trans ue (ext_trans (gives_ext wd) (gives_ext wu))))))
+    (holds_ext sk (ext_trans fe (ext_trans ue (ext_trans (gives_ext wd) (gives_ext wu))))) rfl rfl rfl
+  have after := ext_trans fe (ext_trans ue (ext_trans (gives_ext wd) (ext_trans (gives_ext wu) (gives_ext ex))))
+  refine ⟨ext_trans e1 after, fun fin => ?_⟩
+  obtain ⟨hw, sr⟩ := ss (after.2.2 fin)
   have hd' : (Dn.natAbs : Int) < 2 ^ (width + 2 ^ range - 1) := by exact_mod_cast hd
   have hu' : (Up.natAbs : Int) < 2 ^ (width + 2 ^ range - 1) := by exact_mod_cast hu
-  have below := search_below _ width range K hw ss (by omega)
-  have pK : (0 : Int) < 2 ^ K := Int.pow_pos (by decide)
+  have below := search_below _ width range K hw sr (by omega)
   have wK : (2 : Int) ^ (width + K) = 2 ^ width * 2 ^ K := Int.pow_add _ _ _
   rw [wK] at below
   have nd := Record.natAbs_cast Dn
   have nu := Record.natAbs_cast Up
   have rd : -(2 ^ width * 2 ^ K) < Dn ∧ Dn < 2 ^ width * 2 ^ K := by split at nd <;> omega
   have ru : -(2 ^ width * 2 ^ K) < Up ∧ Up < 2 ^ width * 2 ^ K := by split at nu <;> omega
-  obtain ⟨fe, f, _, fh, _, ff, _⟩ := floorCeiling_gives _ se.1 v.down _ Dn (2 ^ K) (holds_ext h.1 e1) sp
-    (Int.ne_of_gt pK)
-  obtain ⟨ue, _, c, _, uh, _, uc⟩ := floorCeiling_gives _ fe.1 v.up _ Up (2 ^ K) (holds_ext h.2.1 (ext_trans e1 fe))
-    (holds_ext sp fe) (Int.ne_of_gt pK)
   have fb := floor_bounds Dn (2 ^ K) f (2 ^ width) pK ff rd
   have cb := ceiling_bounds Up (2 ^ K) c (2 ^ width) pK uc ru
-  have wd := Record.wrap_gives lane ts _ ue.1 _ (width + 2) f (holds_ext fh ue) (by omega)
-  have wu := Record.wrap_gives lane ts _ wd.1 _ (width + 2) c (holds_ext uh (gives_ext wd)) (by omega)
-  have ex := bin_gives lane ts _ wu.1 .sum v.exponent _ e K (e + K)
-    (holds_ext h.2.2 (ext_trans e1 (ext_trans fe (ext_trans ue (ext_trans (gives_ext wd) (gives_ext wu))))))
-    (holds_ext sk (ext_trans fe (ext_trans ue (ext_trans (gives_ext wd) (gives_ext wu))))) rfl rfl rfl
-  refine ⟨K, f, c, ext_trans e1 (ext_trans fe (ext_trans ue (ext_trans (gives_ext wd) (ext_trans (gives_ext wu)
-    (gives_ext ex))))), ⟨holds_value lane ts (gives_after wd (ext_trans (gives_ext wu) (gives_ext ex)))
+  exact ⟨K, f, c, ⟨holds_value lane ts (gives_after wd (ext_trans (gives_ext wu) (gives_ext ex)))
     (wrap_two f width ⟨fb.1, by omega⟩), holds_value lane ts (gives_after wu (gives_ext ex))
-    (wrap_two c width ⟨by omega, cb.2⟩), gives_holds lane ts ex⟩, ff, uc, fb.1, by omega, by omega, cb.2, ss.2.2⟩
+    (wrap_two c width ⟨by omega, cb.2⟩), gives_holds lane ts ex⟩, ff, uc, fb.1, by omega, by omega, cb.2, sr.2.2⟩
 
 /-- `edouble_record_cut`: the cut of an exact value. -/
 def cut (p : Prog) (r : Rec) (width range : Nat) : Prog × Interval := intervalCut p (intervalOf r) width range
@@ -836,13 +875,12 @@ def intervalSum (p : Prog) (a b : Interval) (bits : Nat) : Prog × Interval :=
   (e.1, ⟨md.2, mu.2, e.2⟩)
 
 theorem intervalSum_spec (p : Prog) (hg : Good lane ts p) (a b : Interval) (bits : Nat) (Da Ua ea Db Ub eb : Int)
-    (ha : HoldsI lane ts p a Da Ua ea) (hb : HoldsI lane ts p b Db Ub eb) (hs : (ea - eb).natAbs < 2 ^ bits)
-    (h32 : bits ≤ 32) :
+    (ha : HoldsI lane ts p a Da Ua ea) (hb : HoldsI lane ts p b Db Ub eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     Ext lane ts p (intervalSum p a b bits).1 ∧ HoldsI lane ts (intervalSum p a b bits).1 (intervalSum p a b bits).2
       (sumAt Da ea Db eb) (sumAt Ua ea Ub eb) (min ea eb) := by
   unfold intervalSum
   dsimp only
-  obtain ⟨ue, ul, uf, ut, uf'⟩ := lineUp_spec p hg a.exponent b.exponent bits ea eb ha.2.2 hb.2.2 hs h32
+  obtain ⟨ue, ul, uf, ut, uf'⟩ := lineUp_spec p hg a.exponent b.exponent bits ea eb ha.2.2 hb.2.2 hs
   generalize lineUp p a.exponent b.exponent bits = u at ue ul uf ut uf' ⊢
   have h01 : (if eb ≤ ea then (1 : Int) else 0) = 0 ∨ (if eb ≤ ea then (1 : Int) else 0) = 1 := by
     split <;> simp
@@ -868,13 +906,12 @@ def intervalDifference (p : Prog) (a b : Interval) (bits : Nat) : Prog × Interv
   intervalSum n.1 a n.2 bits
 
 theorem intervalDifference_spec (p : Prog) (hg : Good lane ts p) (a b : Interval) (bits : Nat) (Da Ua ea Db Ub eb : Int)
-    (ha : HoldsI lane ts p a Da Ua ea) (hb : HoldsI lane ts p b Db Ub eb) (hs : (ea - eb).natAbs < 2 ^ bits)
-    (h32 : bits ≤ 32) :
+    (ha : HoldsI lane ts p a Da Ua ea) (hb : HoldsI lane ts p b Db Ub eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     Ext lane ts p (intervalDifference p a b bits).1 ∧
       HoldsI lane ts (intervalDifference p a b bits).1 (intervalDifference p a b bits).2 (sumAt Da ea (-Ub) eb)
         (sumAt Ua ea (-Db) eb) (min ea eb) := by
   obtain ⟨ne, nh⟩ := intervalNegate_spec p hg b Db Ub eb hb
-  obtain ⟨se, sh⟩ := intervalSum_spec _ ne.1 a _ bits Da Ua ea (-Ub) (-Db) eb (holdsI_ext ha ne) nh hs h32
+  obtain ⟨se, sh⟩ := intervalSum_spec _ ne.1 a _ bits Da Ua ea (-Ub) (-Db) eb (holdsI_ext ha ne) nh hs
   exact ⟨ext_trans ne se, sh⟩
 
 /-- `edouble_record_interval_product`: the least and the max of the four corner products. -/
@@ -1103,11 +1140,10 @@ def intervalAbove (p : Prog) (a b : Interval) (bits : Nat) : Prog × Nat :=
   above p ⟨a.down, a.exponent⟩ ⟨b.up, b.exponent⟩ bits
 
 theorem intervalAbove_spec (p : Prog) (hg : Good lane ts p) (a b : Interval) (bits : Nat) (Da Ua ea Db Ub eb : Int)
-    (ha : HoldsI lane ts p a Da Ua ea) (hb : HoldsI lane ts p b Db Ub eb) (hs : (ea - eb).natAbs < 2 ^ bits)
-    (h32 : bits ≤ 32) :
+    (ha : HoldsI lane ts p a Da Ua ea) (hb : HoldsI lane ts p b Db Ub eb) (hs : (ea - eb).natAbs < 2 ^ bits) :
     Gives lane ts p (intervalAbove p a b bits).1 (intervalAbove p a b bits).2
       (some (if Ub * 2 ^ (eb - min ea eb).toNat < Da * 2 ^ (ea - min ea eb).toNat then 1 else 0)) :=
-  above_spec p hg _ _ bits Da ea Ub eb ⟨ha.1, ha.2.2⟩ ⟨hb.2.1, hb.2.2⟩ hs h32
+  above_spec p hg _ _ bits Da ea Ub eb ⟨ha.1, ha.2.2⟩ ⟨hb.2.1, hb.2.2⟩ hs
 
 /-- `edouble_record_interval_times_two_to`: the exponent moved by a constant power. -/
 def timesTwoTo (p : Prog) (v : Interval) (power : Int) : Prog × Interval :=
@@ -1134,7 +1170,7 @@ def atClose (p : Prog) (d u target bits : Nat) : Prog × Interval :=
 /-- The read at a target where the program knows the exponent `k`. Where `k` is the larger, a lift by a known
 power. Else the floor and the ceiling over it. -/
 def atKnown (p : Prog) (v : Interval) (target : Nat) (k E : Int) (bits : Nat) : Prog × Interval :=
-  let pw := Record.powerTwo p ((k - E).natAbs % 2 ^ 32)
+  let pw := spreadPower p k E
   if 0 ≤ k - E then
     let d := step pw.1 .product v.down pw.2 0
     let u := step d.1 .product v.up pw.2 0
@@ -1175,23 +1211,22 @@ def AtValue (D U e E d u : Int) : Prop :=
     (e < E → FloorOf D (2 ^ (E - e).toNat) d ∧ CeilingOf U (2 ^ (E - e).toNat) u)
 
 theorem atClose_spec (p : Prog) (hg : Good lane ts p) (d u target bits : Nat) (dv uv E : Int)
-    (hd : Holds lane ts p d dv) (hu : Holds lane ts p u uv) (ht : Holds lane ts p target E) (hb : 1 ≤ bits) :
+    (hd : Holds lane ts p d dv) (hu : Holds lane ts p u uv) (ht : Holds lane ts p target E) :
     Ext lane ts p (atClose p d u target bits).1 ∧
       HoldsI lane ts (atClose p d u target bits).1 (atClose p d u target bits).2 (dv.bmod (2 ^ bits))
         (uv.bmod (2 ^ bits)) E := by
-  have wd := Record.wrap_gives lane ts p hg d bits dv hd hb
-  have wu := Record.wrap_gives lane ts _ wd.1 u bits uv (holds_ext hu (gives_ext wd)) hb
+  have wd := Record.wrap_gives lane ts p hg d bits dv hd
+  have wu := Record.wrap_gives lane ts _ wd.1 u bits uv (holds_ext hu (gives_ext wd))
   have e1 := ext_trans (gives_ext wd) (gives_ext wu)
   exact ⟨e1, gives_after wd (gives_ext wu), gives_holds lane ts wu, holds_ext ht e1⟩
 
 theorem atKnown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target bits : Nat) (D U e E : Int)
-    (h : HoldsI lane ts p v D U e) (ht : Holds lane ts p target E) (hb : 1 ≤ bits) (h32 : (e - E).natAbs < 2 ^ 32) :
+    (h : HoldsI lane ts p v D U e) (ht : Holds lane ts p target E) :
     ∃ d u, Ext lane ts p (atKnown p v target e E bits).1 ∧
       HoldsI lane ts (atKnown p v target e E bits).1 (atKnown p v target e E bits).2 (d.bmod (2 ^ bits))
         (u.bmod (2 ^ bits)) E ∧ AtValue D U e E d u := by
-  have m : (e - E).natAbs % 2 ^ 32 = (e - E).natAbs := Nat.mod_eq_of_lt h32
-  have pw := powerTwo_gives lane ts p hg ((e - E).natAbs % 2 ^ 32)
-  have pwv : Holds lane ts _ _ ((2 : Int) ^ (e - E).natAbs) := holds_value lane ts (gives_holds lane ts pw) (by rw [m])
+  have pw := spreadPower_gives p hg e E
+  have pwv : Holds lane ts _ _ ((2 : Int) ^ (e - E).natAbs) := gives_holds lane ts pw
   unfold atKnown
   by_cases c : 0 ≤ e - E
   · rw [ite_eq_left_of_eq_true _ _ (eq_true c)]
@@ -1201,7 +1236,7 @@ theorem atKnown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target bit
       (holds_ext h.2.1 (ext_trans (gives_ext pw) (gives_ext d))) (holds_ext pwv (gives_ext d)) rfl rfl rfl
     have e1 := ext_trans (gives_ext pw) (ext_trans (gives_ext d) (gives_ext u))
     obtain ⟨ce, ch⟩ := atClose_spec _ u.1 _ _ target bits _ _ E (gives_after d (gives_ext u)) (gives_holds lane ts u)
-      (holds_ext ht e1) hb
+      (holds_ext ht e1)
     have n : (e - E).natAbs = (e - E).toNat := by omega
     refine ⟨_, _, ext_trans e1 ce, ch, fun _ => ⟨by rw [n], by rw [n]⟩, fun h => absurd h (by omega)⟩
   · rw [ite_eq_right_of_eq_false _ _ (eq_false c)]
@@ -1210,7 +1245,7 @@ theorem atKnown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target bit
     obtain ⟨ue, _, cu, _, uh, _, uc⟩ := floorCeiling_gives _ fe.1 v.up _ U _
       (holds_ext h.2.1 (ext_trans (gives_ext pw) fe)) (holds_ext pwv fe) p0
     obtain ⟨ce, ch⟩ := atClose_spec _ ue.1 _ _ target bits f cu E (holds_ext fh ue) uh
-      (holds_ext ht (ext_trans (gives_ext pw) (ext_trans fe ue))) hb
+      (holds_ext ht (ext_trans (gives_ext pw) (ext_trans fe ue)))
     have n : (e - E).natAbs = (E - e).toNat := by omega
     rw [n] at ff uc
     exact ⟨f, cu, ext_trans (gives_ext pw) (ext_trans fe (ext_trans ue ce)), ch, fun h => absurd h (by omega),
@@ -1218,8 +1253,7 @@ theorem atKnown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target bit
 
 set_option maxRecDepth 8000 in
 theorem atUnknown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target bits range : Nat) (D U e E : Int)
-    (h : HoldsI lane ts p v D U e) (ht : Holds lane ts p target E) (hb : 1 ≤ bits) (hs : (e - E).natAbs < 2 ^ range)
-    (hr : range ≤ 32) :
+    (h : HoldsI lane ts p v D U e) (ht : Holds lane ts p target E) (hs : (e - E).natAbs < 2 ^ range) :
     ∃ d u, Ext lane ts p (atUnknown p v target bits range).1 ∧
       HoldsI lane ts (atUnknown p v target bits range).1 (atUnknown p v target bits range).2 (d.bmod (2 ^ bits))
         (u.bmod (2 ^ bits)) E ∧ AtValue D U e E d u := by
@@ -1231,7 +1265,7 @@ theorem atUnknown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target b
     rfl rfl
   have ad := absolute_gives lane ts _ li.1 _ (e - E)
     (gives_after sp (ext_trans (gives_ext o) (ext_trans (gives_ext ab) (gives_ext li))))
-  have pw := twoTo_gives lane ts _ ad.1 _ range (e - E).natAbs (gives_holds lane ts ad) hs hr
+  have pw := twoTo_gives lane ts _ ad.1 _ range (e - E).natAbs (gives_holds lane ts ad) hs
   have e1 := ext_trans e0 (ext_trans (gives_ext ab) (ext_trans (gives_ext li) (ext_trans (gives_ext ad)
     (gives_ext pw))))
   have p0 : (2 : Int) ^ (e - E).natAbs ≠ 0 := Int.ne_of_gt (Int.pow_pos (by decide))
@@ -1253,7 +1287,7 @@ theorem atUnknown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target b
     (gives_holds lane ts pu) (holds_ext uh (ext_trans e3 (gives_ext pu)))
   have e4 := ext_trans (gives_ext pu) (gives_ext su)
   obtain ⟨ce, ch⟩ := atClose_spec _ su.1 _ _ _ bits _ _ E (gives_after sd e4) (gives_holds lane ts su)
-    (holds_ext ht (ext_trans e1 (ext_trans e2 (ext_trans e3 e4)))) hb
+    (holds_ext ht (ext_trans e1 (ext_trans e2 (ext_trans e3 e4))))
   refine ⟨_, _, ext_trans e1 (ext_trans e2 (ext_trans e3 (ext_trans e4 ce))), ch, fun c => ?_, fun c => ?_⟩
   · have n : (e - E).natAbs = (e - E).toNat := by omega
     have q : ¬ e < E := by omega
@@ -1266,19 +1300,17 @@ theorem atUnknown_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (target b
 
 /-- The contract of the read at a constant exponent. -/
 theorem intervalAt_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (E : Int) (bits range : Nat) (D U e : Int)
-    (h : HoldsI lane ts p v D U e) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hb : 1 ≤ bits) (hs : (e - E).natAbs < 2 ^ range)
-    (hr : range ≤ 32) :
+    (h : HoldsI lane ts p v D U e) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hs : (e - E).natAbs < 2 ^ range) :
     ∃ d u, Ext lane ts p (intervalAt p v E bits range).1 ∧
       HoldsI lane ts (intervalAt p v E bits range).1 (intervalAt p v E bits range).2 (d.bmod (2 ^ bits))
         (u.bmod (2 ^ bits)) E ∧ AtValue D U e E d u := by
   have t := signed_gives lane ts p hg E hE
   have h' := holdsI_ext h (gives_ext t)
-  have h32 : (e - E).natAbs < 2 ^ 32 := Nat.lt_of_lt_of_le hs (Nat.pow_le_pow_right (by decide) hr)
   unfold intervalAt
   dsimp only
   cases hk : knownAt (Record.signed p E).1 v.exponent with
   | none =>
-    obtain ⟨d, u, a, b, c⟩ := atUnknown_spec _ t.1 v _ bits range D U e E h' (gives_holds lane ts t) hb hs hr
+    obtain ⟨d, u, a, b, c⟩ := atUnknown_spec _ t.1 v _ bits range D U e E h' (gives_holds lane ts t) hs
     exact ⟨d, u, ext_trans (gives_ext t) a, b, c⟩
   | some k =>
     obtain ⟨f, rk, _⟩ := known_spec lane ts _ t.1 v.exponent k hk
@@ -1287,7 +1319,7 @@ theorem intervalAt_spec (p : Prog) (hg : Good lane ts p) (v : Interval) (E : Int
       rw [rk] at this
       exact Option.some.inj this
     subst ek
-    obtain ⟨d, u, a, b, c⟩ := atKnown_spec _ t.1 v _ bits D U k E h' (gives_holds lane ts t) hb h32
+    obtain ⟨d, u, a, b, c⟩ := atKnown_spec _ t.1 v _ bits D U k E h' (gives_holds lane ts t)
     exact ⟨d, u, ext_trans (gives_ext t) a, b, c⟩
 
 /-! ## Balls -/
@@ -1334,12 +1366,12 @@ def ballSum (p : Prog) (a b : Ball) (bits : Nat) : Prog × Ball :=
 
 theorem ballSum_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (bits : Nat) (Ca eca Ra era Cb ecb Rb erb : Int)
     (ha : HoldsB lane ts p a Ca eca Ra era) (hb : HoldsB lane ts p b Cb ecb Rb erb)
-    (hc : (eca - ecb).natAbs < 2 ^ bits) (hr : (era - erb).natAbs < 2 ^ bits) (h32 : bits ≤ 32) :
+    (hc : (eca - ecb).natAbs < 2 ^ bits) (hr : (era - erb).natAbs < 2 ^ bits) :
     Ext lane ts p (ballSum p a b bits).1 ∧ HoldsB lane ts (ballSum p a b bits).1 (ballSum p a b bits).2
       (sumAt Ca eca Cb ecb) (min eca ecb) (sumAt Ra era Rb erb) (min era erb) := by
-  obtain ⟨e1, h1⟩ := sum_spec p hg a.center b.center bits Ca eca Cb ecb ha.1 hb.1 hc h32
+  obtain ⟨e1, h1⟩ := sum_spec p hg a.center b.center bits Ca eca Cb ecb ha.1 hb.1 hc
   obtain ⟨e2, h2⟩ := sum_spec _ e1.1 a.radius b.radius bits Ra era Rb erb (holdsRec_ext ha.2 e1) (holdsRec_ext hb.2 e1)
-    hr h32
+    hr
   exact ⟨ext_trans e1 e2, holdsRec_ext h1 e2, h2⟩
 
 /-- `edouble_record_ball_difference`: the sum with the center of `b` negated. -/
@@ -1350,11 +1382,11 @@ def ballDifference (p : Prog) (a b : Ball) (bits : Nat) : Prog × Ball :=
 theorem ballDifference_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (bits : Nat)
     (Ca eca Ra era Cb ecb Rb erb : Int)
     (ha : HoldsB lane ts p a Ca eca Ra era) (hb : HoldsB lane ts p b Cb ecb Rb erb)
-    (hc : (eca - ecb).natAbs < 2 ^ bits) (hr : (era - erb).natAbs < 2 ^ bits) (h32 : bits ≤ 32) :
+    (hc : (eca - ecb).natAbs < 2 ^ bits) (hr : (era - erb).natAbs < 2 ^ bits) :
     Ext lane ts p (ballDifference p a b bits).1 ∧ HoldsB lane ts (ballDifference p a b bits).1
       (ballDifference p a b bits).2 (sumAt Ca eca (-Cb) ecb) (min eca ecb) (sumAt Ra era Rb erb) (min era erb) := by
   obtain ⟨ne, nh⟩ := ballNegate_spec p hg b Cb ecb Rb erb hb
-  obtain ⟨se, sh⟩ := ballSum_spec _ ne.1 a _ bits Ca eca Ra era (-Cb) ecb Rb erb (holdsB_ext ha ne) nh hc hr h32
+  obtain ⟨se, sh⟩ := ballSum_spec _ ne.1 a _ bits Ca eca Ra era (-Cb) ecb Rb erb (holdsB_ext ha ne) nh hc hr
   exact ⟨ext_trans ne se, sh⟩
 
 /-- `edouble_record_size`: the magnitude of the mantissa. -/
@@ -1387,7 +1419,7 @@ def productRadius (Ca eca Ra era Cb ecb Rb erb : Int) : Int :=
 theorem ballProduct_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (bits : Nat) (Ca eca Ra era Cb ecb Rb erb : Int)
     (ha : HoldsB lane ts p a Ca eca Ra era) (hb : HoldsB lane ts p b Cb ecb Rb erb)
     (h1 : (eca + erb - (ecb + era)).natAbs < 2 ^ bits)
-    (h2 : (min (eca + erb) (ecb + era) - (era + erb)).natAbs < 2 ^ bits) (h32 : bits ≤ 32) :
+    (h2 : (min (eca + erb) (ecb + era) - (era + erb)).natAbs < 2 ^ bits) :
     Ext lane ts p (ballProduct p a b bits).1 ∧ HoldsB lane ts (ballProduct p a b bits).1 (ballProduct p a b bits).2
       (Ca * Cb) (eca + ecb) (productRadius Ca eca Ra era Cb ecb Rb erb)
       (min (min (eca + erb) (ecb + era)) (era + erb)) := by
@@ -1399,8 +1431,8 @@ theorem ballProduct_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (bits : N
   have e2 := ext_trans s2e ge
   obtain ⟨te, th⟩ := product_spec _ ge.1 a.radius b.radius Ra era Rb erb (holdsRec_ext ha.2 (ext_trans e1 e2))
     (holdsRec_ext hb.2 (ext_trans e1 e2))
-  obtain ⟨r1e, r1h⟩ := sum_spec _ te.1 _ _ bits _ _ _ _ (holdsRec_ext fh (ext_trans e2 te)) (holdsRec_ext gh te) h1 h32
-  obtain ⟨r2e, r2h⟩ := sum_spec _ r1e.1 _ _ bits _ _ _ _ r1h (holdsRec_ext th r1e) h2 h32
+  obtain ⟨r1e, r1h⟩ := sum_spec _ te.1 _ _ bits _ _ _ _ (holdsRec_ext fh (ext_trans e2 te)) (holdsRec_ext gh te) h1
+  obtain ⟨r2e, r2h⟩ := sum_spec _ r1e.1 _ _ bits _ _ _ _ r1h (holdsRec_ext th r1e) h2
   have e3 := ext_trans te (ext_trans r1e r2e)
   obtain ⟨ce, ch⟩ := product_spec _ r2e.1 a.center b.center Ca eca Cb ecb
     (holdsRec_ext ha.1 (ext_trans e1 (ext_trans e2 e3)))
@@ -1441,14 +1473,14 @@ def ballAbove (p : Prog) (a b : Ball) (bits : Nat) : Prog × Nat :=
 theorem ballAbove_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (bits : Nat) (Ca eca Ra era Cb ecb Rb erb : Int)
     (ha : HoldsB lane ts p a Ca eca Ra era) (hb : HoldsB lane ts p b Cb ecb Rb erb)
     (hra : (eca - era).natAbs < 2 ^ bits) (hrb : (ecb - erb).natAbs < 2 ^ bits)
-    (hs : (min eca era - min ecb erb).natAbs < 2 ^ bits) (h32 : bits ≤ 32) :
+    (hs : (min eca era - min ecb erb).natAbs < 2 ^ bits) :
     Gives lane ts p (ballAbove p a b bits).1 (ballAbove p a b bits).2
       (some (if sumAt Cb ecb Rb erb * 2 ^ (min ecb erb - min (min eca era) (min ecb erb)).toNat <
         sumAt Ca eca (-Ra) era * 2 ^ (min eca era - min (min eca era) (min ecb erb)).toNat then 1 else 0)) := by
-  obtain ⟨de, dh⟩ := difference_spec p hg a.center a.radius bits Ca eca Ra era ha.1 ha.2 hra h32
+  obtain ⟨de, dh⟩ := difference_spec p hg a.center a.radius bits Ca eca Ra era ha.1 ha.2 hra
   obtain ⟨ue, uh⟩ := sum_spec _ de.1 b.center b.radius bits Cb ecb Rb erb (holdsRec_ext hb.1 de) (holdsRec_ext hb.2 de)
-    hrb h32
-  have ab := above_spec _ ue.1 _ _ bits _ _ _ _ (holdsRec_ext dh ue) uh hs h32
+    hrb
+  have ab := above_spec _ ue.1 _ _ bits _ _ _ _ (holdsRec_ext dh ue) uh hs
   exact ext_then (ext_trans de ue) ab
 
 /-! ## The read of a ball at an exponent -/
@@ -1456,7 +1488,7 @@ theorem ballAbove_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (bits : Nat
 /-- The read of a mantissa at `E` where the program knows its exponent `k`: the lift by a known power where `k` is
 the larger. Else the quotient toward zero, or the ceiling. The flag of the cut is a constant. -/
 def readKnown (p : Prog) (r : Rec) (k E : Int) (ceiling : Bool) : Prog × Nat × Nat :=
-  let pw := Record.powerTwo p ((k - E).natAbs % 2 ^ 32)
+  let pw := spreadPower p k E
   let ct := Record.constant pw.1 (if k - E < 0 then 1 else 0)
   if 0 ≤ k - E then
     let m := step ct.1 .product r.mantissa pw.2 0
@@ -1516,14 +1548,13 @@ theorem readDivided_spec (p : Prog) (hg : Good lane ts p) (m pw : Nat) (ceiling 
     exact ⟨c, fe, ch, fun h => by simp at h, fun _ => cc⟩
 
 theorem readKnown_spec (p : Prog) (hg : Good lane ts p) (r : Rec) (E : Int) (ceiling : Bool) (M e : Int)
-    (h : HoldsRec lane ts p r M e) (h32 : (e - E).natAbs < 2 ^ 32) :
+    (h : HoldsRec lane ts p r M e) :
     ∃ v cut, Ext lane ts p (readKnown p r e E ceiling).1 ∧
       Holds lane ts (readKnown p r e E ceiling).1 (readKnown p r e E ceiling).2.1 v ∧
       Holds lane ts (readKnown p r e E ceiling).1 (readKnown p r e E ceiling).2.2 cut ∧
       ReadValue M e E ceiling v cut := by
-  have m : (e - E).natAbs % 2 ^ 32 = (e - E).natAbs := Nat.mod_eq_of_lt h32
-  have pw := powerTwo_gives lane ts p hg ((e - E).natAbs % 2 ^ 32)
-  have pwv : Holds lane ts _ _ ((2 : Int) ^ (e - E).natAbs) := holds_value lane ts (gives_holds lane ts pw) (by rw [m])
+  have pw := spreadPower_gives p hg e E
+  have pwv : Holds lane ts _ _ ((2 : Int) ^ (e - E).natAbs) := gives_holds lane ts pw
   have ct := constant_gives lane ts _ pw.1 (if e - E < 0 then 1 else 0) (by split <;> decide)
   have e1 := ext_trans (gives_ext pw) (gives_ext ct)
   have p0 : (2 : Int) ^ (e - E).natAbs ≠ 0 := Int.ne_of_gt (Int.pow_pos (by decide))
@@ -1554,8 +1585,7 @@ theorem readKnown_spec (p : Prog) (hg : Good lane ts p) (r : Rec) (E : Int) (cei
 
 set_option maxRecDepth 8000 in
 theorem readUnknown_spec (p : Prog) (hg : Good lane ts p) (r : Rec) (E : Int) (range : Nat) (ceiling : Bool)
-    (M e : Int) (h : HoldsRec lane ts p r M e) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hs : (e - E).natAbs < 2 ^ range)
-    (hr : range ≤ 32) :
+    (M e : Int) (h : HoldsRec lane ts p r M e) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hs : (e - E).natAbs < 2 ^ range) :
     ∃ v cut, Ext lane ts p (readUnknown p r E range ceiling).1 ∧
       Holds lane ts (readUnknown p r E range ceiling).1 (readUnknown p r E range ceiling).2.1 v ∧
       Holds lane ts (readUnknown p r E range ceiling).1 (readUnknown p r E range ceiling).2.2 cut ∧
@@ -1570,7 +1600,7 @@ theorem readUnknown_spec (p : Prog) (hg : Good lane ts p) (r : Rec) (E : Int) (r
   have df := bin_gives lane ts _ li.1 .difference r.exponent _ e E (e - E) (holds_ext h.2 e1)
     (gives_after t (ext_trans (gives_ext o) (ext_trans (gives_ext ab) (gives_ext li)))) rfl rfl rfl
   have ad := absolute_gives lane ts _ df.1 _ (e - E) (gives_holds lane ts df)
-  have pw := twoTo_gives lane ts _ ad.1 _ range (e - E).natAbs (gives_holds lane ts ad) hs hr
+  have pw := twoTo_gives lane ts _ ad.1 _ range (e - E).natAbs (gives_holds lane ts ad) hs
   have o2 := constant_gives lane ts _ pw.1 1 (by decide)
   have e2 := ext_trans (gives_ext df) (ext_trans (gives_ext ad) (ext_trans (gives_ext pw) (gives_ext o2)))
   have ct := bin_gives lane ts _ o2.1 .difference _ _ 1 _ _ (gives_holds lane ts o2) (gives_after li (ext_trans e2
@@ -1597,16 +1627,14 @@ theorem readUnknown_spec (p : Prog) (hg : Good lane ts p) (r : Rec) (E : Int) (r
     refine ⟨by simp, fun f => by rw [d1 f, n], fun f => by rw [← n]; exact d2 f⟩
 
 theorem readAt_spec (p : Prog) (hg : Good lane ts p) (r : Rec) (E : Int) (range : Nat) (ceiling : Bool) (M e : Int)
-    (h : HoldsRec lane ts p r M e) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hs : (e - E).natAbs < 2 ^ range)
-    (hr : range ≤ 32) :
+    (h : HoldsRec lane ts p r M e) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hs : (e - E).natAbs < 2 ^ range) :
     ∃ v cut, Ext lane ts p (readAt p r E range ceiling).1 ∧
       Holds lane ts (readAt p r E range ceiling).1 (readAt p r E range ceiling).2.1 v ∧
       Holds lane ts (readAt p r E range ceiling).1 (readAt p r E range ceiling).2.2 cut ∧
       ReadValue M e E ceiling v cut := by
-  have h32 : (e - E).natAbs < 2 ^ 32 := Nat.lt_of_lt_of_le hs (Nat.pow_le_pow_right (by decide) hr)
   unfold readAt
   cases hk : knownAt p r.exponent with
-  | none => exact readUnknown_spec p hg r E range ceiling M e h hE hs hr
+  | none => exact readUnknown_spec p hg r E range ceiling M e h hE hs
   | some k =>
     obtain ⟨f, rk, _⟩ := known_spec lane ts p hg r.exponent k hk
     have ek : k = e := by
@@ -1614,34 +1642,34 @@ theorem readAt_spec (p : Prog) (hg : Good lane ts p) (r : Rec) (E : Int) (range 
       rw [rk] at this
       exact Option.some.inj this
     subst ek
-    exact readKnown_spec p hg r E ceiling M k h h32
+    exact readKnown_spec p hg r E ceiling M k h
 
 /-! ## The close of a read -/
 
 /-- The unit of `E` at the exponent `Er`. -/
 def unitAt (E Er : Int) : Int := if Er ≤ E then 2 ^ (E - Er).toNat else 1
 
-/-- The register of the unit: a power of two where `E` is the larger. The cast to `unsigned int` takes the spread
-modulo `2^32`. -/
+/-- The register of the unit: a power of two where `E` is the larger. -/
 def unitReg (p : Prog) (E Er : Int) : Prog × Nat :=
-  if Er ≤ E then Record.powerTwo p ((E - Er).toNat % 2 ^ 32) else Record.constant p 1
+  if Er ≤ E then spreadPower p E Er else Record.constant p 1
 
-theorem unitReg_spec (p : Prog) (hg : Good lane ts p) (E Er : Int) (hu : Er ≤ E → (E - Er).toNat < 2 ^ 32) :
+theorem unitReg_spec (p : Prog) (hg : Good lane ts p) (E Er : Int) :
     Gives lane ts p (unitReg p E Er).1 (unitReg p E Er).2 (some (unitAt E Er)) := by
   unfold unitReg unitAt
   by_cases c : Er ≤ E
   · simp only [c, ↓reduceIte]
-    have g := powerTwo_gives lane ts p hg ((E - Er).toNat % 2 ^ 32)
-    rw [Nat.mod_eq_of_lt (hu c)] at g
-    rw [Nat.mod_eq_of_lt (hu c)]
+    have g := spreadPower_gives p hg E Er
+    rw [show (E - Er).natAbs = (E - Er).toNat by omega] at g
     exact g
   · simp only [c, ↓reduceIte]
     exact constant_gives lane ts p hg 1 (by decide)
 
 /-- `edouble_record_ball_close`: the unit of `E` at `Er` widens the radius where the read cut the center. The flag
 `fits` is 1 where the center lies below `2^(bits - 1)` in size and the radius below `2^radius_bits`. The center wraps
-to `bits` and the radius narrows to `radius_bits`. -/
+to `bits` and the radius narrows to `radius_bits`. A width of 0 bits fails the program, and the call gives register 0
+in each place. -/
 def close (p : Prog) (center radius cut : Nat) (E : Int) (bits : Nat) (Er : Int) (rbits : Nat) : Prog × Ball × Nat :=
+  if bits = 0 then ((Record.refused p).1, ⟨⟨0, 0⟩, ⟨0, 0⟩⟩, 0) else
   let un := unitReg p E Er
   let pc := step un.1 .product cut un.2 0
   let wd := step pc.1 .sum radius pc.2 0
@@ -1667,14 +1695,20 @@ def fitsOf (C W : Int) (bits rbits : Nat) : Int :=
 set_option maxRecDepth 8000 in
 theorem close_spec (p : Prog) (hg : Good lane ts p) (center radius cut : Nat) (E : Int) (bits : Nat) (Er : Int)
     (rbits : Nat) (C R F : Int) (hc : Holds lane ts p center C) (hr : Holds lane ts p radius R)
-    (hf : Holds lane ts p cut F) (hb : 1 ≤ bits) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hEr : -2 ^ 63 ≤ Er ∧ Er < 2 ^ 63)
-    (hu : Er ≤ E → (E - Er).toNat < 2 ^ 32) :
+    (hf : Holds lane ts p cut F) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hEr : -2 ^ 63 ≤ Er ∧ Er < 2 ^ 63) :
     Ext lane ts p (close p center radius cut E bits Er rbits).1 ∧
       HoldsB lane ts (close p center radius cut E bits Er rbits).1 (close p center radius cut E bits Er rbits).2.1
         (C.bmod (2 ^ bits)) E (Record.andInt (R + F * unitAt E Er) (2 ^ rbits - 1)) Er ∧
       Holds lane ts (close p center radius cut E bits Er rbits).1 (close p center radius cut E bits Er rbits).2.2
         (fitsOf C (R + F * unitAt E Er) bits rbits) := by
-  have un := unitReg_spec p hg E Er hu
+  unfold close
+  by_cases z : bits = 0
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true z)]
+    have f : ∀ x a, Holds lane ts (Record.refused p).1 x a := fun _ _ g => by simp [Record.refused] at g
+    exact ⟨gives_ext (Record.refused_gives lane ts p none), ⟨⟨f _ _, f _ _⟩, f _ _, f _ _⟩, f _ _⟩
+  rw [ite_eq_right_of_eq_false _ _ (eq_false z)]
+  dsimp only
+  have un := unitReg_spec p hg E Er
   have pc := bin_gives lane ts _ un.1 .product cut _ F _ (F * unitAt E Er) (holds_ext hf (gives_ext un))
     (gives_holds lane ts un) rfl rfl rfl
   have e1 := ext_trans (gives_ext un) (gives_ext pc)
@@ -1696,7 +1730,7 @@ theorem close_spec (p : Prog) (hg : Good lane ts p) (center radius cut : Nat) (E
   have fi := bin_gives lane ts _ rf.1 .product _ _ _ _ _ (gives_after cf (ext_trans (gives_ext mr) (ext_trans
     (gives_ext ar) (gives_ext rf)))) (gives_holds lane ts rf) rfl rfl rfl
   have e5 := ext_trans e4 (ext_trans (gives_ext rf) (gives_ext fi))
-  have wc := Record.wrap_gives lane ts _ fi.1 center bits C (holds_ext hc (ext_trans e2 (ext_trans e3 e5))) hb
+  have wc := Record.wrap_gives lane ts _ fi.1 center bits C (holds_ext hc (ext_trans e2 (ext_trans e3 e5)))
   have se := signed_gives lane ts _ wc.1 E hE
   have mk2 := Record.mask_gives lane ts _ se.1 rbits
   have an := bin_gives lane ts _ mk2.1 .and _ _ _ _ (Record.andInt (R + F * unitAt E Er) (2 ^ rbits - 1))
@@ -1739,19 +1773,18 @@ def ballAt (p : Prog) (b : Ball) (E : Int) (bits : Nat) (Er : Int) (rbits range 
   close r.1 c.2.1 r.2.1 c.2.2 E bits Er rbits
 
 theorem ballAt_spec (p : Prog) (hg : Good lane ts p) (b : Ball) (E : Int) (bits : Nat) (Er : Int) (rbits range : Nat)
-    (C ec R er : Int) (h : HoldsB lane ts p b C ec R er) (hb : 1 ≤ bits) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63)
-    (hEr : -2 ^ 63 ≤ Er ∧ Er < 2 ^ 63) (hu : Er ≤ E → (E - Er).toNat < 2 ^ 32) (hc : (ec - E).natAbs < 2 ^ range)
-    (hr : (er - Er).natAbs < 2 ^ range) (h32 : range ≤ 32) :
+    (C ec R er : Int) (h : HoldsB lane ts p b C ec R er) (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63)
+    (hEr : -2 ^ 63 ≤ Er ∧ Er < 2 ^ 63) (hc : (ec - E).natAbs < 2 ^ range) (hr : (er - Er).natAbs < 2 ^ range) :
     ∃ cv cut rv rcut, Ext lane ts p (ballAt p b E bits Er rbits range).1 ∧
       HoldsB lane ts (ballAt p b E bits Er rbits range).1 (ballAt p b E bits Er rbits range).2.1 (cv.bmod (2 ^ bits)) E
         (Record.andInt (rv + cut * unitAt E Er) (2 ^ rbits - 1)) Er ∧
       Holds lane ts (ballAt p b E bits Er rbits range).1 (ballAt p b E bits Er rbits range).2.2
         (fitsOf cv (rv + cut * unitAt E Er) bits rbits) ∧
       ReadValue C ec E false cv cut ∧ ReadValue R er Er true rv rcut := by
-  obtain ⟨cv, cut, ce, cvh, cuth, cr⟩ := readAt_spec p hg b.center E range false C ec h.1 hE hc h32
-  obtain ⟨rv, rcut, re, rvh, _, rr⟩ := readAt_spec _ ce.1 b.radius Er range true R er (holdsRec_ext h.2 ce) hEr hr h32
-  obtain ⟨xe, xh, xf⟩ := close_spec _ re.1 _ _ _ E bits Er rbits cv rv cut (holds_ext cvh re) rvh (holds_ext cuth re) hb
-    hE hEr hu
+  obtain ⟨cv, cut, ce, cvh, cuth, cr⟩ := readAt_spec p hg b.center E range false C ec h.1 hE hc
+  obtain ⟨rv, rcut, re, rvh, _, rr⟩ := readAt_spec _ ce.1 b.radius Er range true R er (holdsRec_ext h.2 ce) hEr hr
+  obtain ⟨xe, xh, xf⟩ := close_spec _ re.1 _ _ _ E bits Er rbits cv rv cut (holds_ext cvh re) rvh (holds_ext cuth re)
+    hE hEr
   exact ⟨cv, cut, rv, rcut, ext_trans ce (ext_trans re xe), xh, xf, cr, rr⟩
 
 /-! ## The values that the program knows -/
@@ -1812,8 +1845,14 @@ theorem rest_kept (p : Prog) (op : Op) (l r m : Nat) (ka kb : Option Int) :
   · exact kept_refl p
   exact append_kept _ _ _
 
+theorem refused_kept (p : Prog) : Kept p (Record.refused p).1 := fun f => by simp [Record.refused] at f
+
 theorem step_kept (p : Prog) (op : Op) (l r m : Nat) : Kept p (step p op l r m).1 := by
   unfold step
+  by_cases narrow : op = .wrap ∧ r < 4
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true narrow)]
+    exact refused_kept p
+  rw [ite_eq_right_of_eq_false _ _ (eq_false narrow)]
   dsimp only
   split
   · split
@@ -1866,13 +1905,26 @@ theorem twoFrom_kept (e one : Nat) : ∀ (k j : Nat) (p : Prog) (pw : Nat), Kept
     generalize (if j = 0 then se else step se.1 .product pw se.2 0) = pr at k4 ⊢
     exact kept_trans k1 (kept_trans k2 (kept_trans k3 (kept_trans k4 (twoFrom_kept e one k _ _ _))))
 
-theorem twoTo_kept (p : Prog) (e bits : Nat) : Kept p (Record.twoTo p e bits).1 :=
-  kept_trans (constant_kept _ _) (twoFrom_kept _ _ _ _ _ _)
+theorem twoTo_kept (p : Prog) (e bits : Nat) : Kept p (Record.twoTo p e bits).1 := by
+  unfold Record.twoTo
+  by_cases wide : 32 < bits
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true wide)]
+    exact refused_kept p
+  rw [ite_eq_right_of_eq_false _ _ (eq_false wide)]
+  exact kept_trans (constant_kept _ _) (twoFrom_kept _ _ _ _ _ _)
+
+theorem spreadPower_kept (p : Prog) (a b : Int) : Kept p (spreadPower p a b).1 := by
+  unfold spreadPower spreadSize
+  by_cases c : (a - b).natAbs < 2 ^ 32
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true c)]
+    exact powerTwo_kept _ _
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false c)]
+    exact kept_trans (refused_kept p) (powerTwo_kept _ _)
 
 theorem lineUp_kept (p : Prog) (ae be bits : Nat) : Kept p (lineUp p ae be bits).prog := by
   unfold lineUp
   split
-  · exact kept_trans (powerTwo_kept _ _) (constant_kept _ _)
+  · exact kept_trans (spreadPower_kept _ _ _) (constant_kept _ _)
   · exact kept_trans (step_kept _ _ _ _ _) (kept_trans (constant_kept _ _) (kept_trans (above_kept _ _ _)
       (kept_trans (step_kept _ _ _ _ _) (kept_trans (absolute_kept _ _) (twoTo_kept _ _ _)))))
 
@@ -1956,8 +2008,14 @@ theorem product_known (p : Prog) (hg : Good lane ts p) (a b : Rec) (A ea B eb : 
 /-! ## The line-up of known exponents -/
 
 /-- Two to the size of the spread, modulo `2^bits`, with no bound on the spread. -/
-theorem twoTo_wraps (p : Prog) (hg : Good lane ts p) (e bits E : Nat) (hE : Holds lane ts p e E) (hb : bits ≤ 32) :
+theorem twoTo_wraps (p : Prog) (hg : Good lane ts p) (e bits E : Nat) (hE : Holds lane ts p e E) :
     Gives lane ts p (Record.twoTo p e bits).1 (Record.twoTo p e bits).2 (some (2 ^ (E % 2 ^ bits))) := by
+  unfold Record.twoTo
+  by_cases wide : 32 < bits
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true wide)]
+    exact Record.refused_gives lane ts p _
+  rw [ite_eq_right_of_eq_false _ _ (eq_false wide)]
+  dsimp only
   have o := constant_gives lane ts p hg 1 (by decide)
   have one := gives_holds lane ts o
   have g := Record.twoFrom_gives lane ts e (Record.constant p 1).2 E bits 0 _ _ o.1 (by omega)
@@ -1967,7 +2025,7 @@ theorem twoTo_wraps (p : Prog) (hg : Good lane ts p) (e bits E : Nat) (hE : Hold
 
 /-- The line-up of the exponents of each lane keeps the invariant with no bound on the spread. -/
 theorem lineUnknown_ext (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea eb : Int)
-    (ha : Holds lane ts p ae ea) (hb : Holds lane ts p be eb) (h32 : bits ≤ 32) :
+    (ha : Holds lane ts p ae ea) (hb : Holds lane ts p be eb) :
     Ext lane ts p (lineUnknown p ae be bits).prog := by
   have d := bin_gives lane ts p hg .difference ae be ea eb (ea - eb) ha hb rfl rfl rfl
   have o := constant_gives lane ts _ d.1 1 (by decide)
@@ -1977,7 +2035,7 @@ theorem lineUnknown_ext (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea 
     rfl rfl rfl
   have ad := absolute_gives lane ts _ al.1 _ (ea - eb)
     (gives_after d (ext_trans (gives_ext o) (ext_trans (gives_ext ab) (gives_ext al))))
-  have t := twoTo_wraps _ ad.1 _ bits (ea - eb).natAbs (gives_holds lane ts ad) h32
+  have t := twoTo_wraps _ ad.1 _ bits (ea - eb).natAbs (gives_holds lane ts ad)
   exact ext_trans (gives_ext d) (ext_trans (gives_ext o) (ext_trans (gives_ext ab) (ext_trans (gives_ext al)
     (ext_trans (gives_ext ad) (gives_ext t)))))
 
@@ -1985,37 +2043,35 @@ theorem lineUnknown_ext (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea 
 holds nothing. -/
 theorem lineUp_known_spec (p : Prog) (hg : Good lane ts p) (ae be bits : Nat) (ea eb : Int)
     (ha : Holds lane ts p ae ea) (hb : Holds lane ts p be eb)
-    (hk : p.failed = false → knownAt p ae = some ea ∧ knownAt p be = some eb) (h32 : (ea - eb).natAbs < 2 ^ 32)
-    (hbits : bits ≤ 32) : LineSpec lane ts p ea eb (lineUp p ae be bits) := by
+    (hk : p.failed = false → knownAt p ae = some ea ∧ knownAt p be = some eb) :
+    LineSpec lane ts p ea eb (lineUp p ae be bits) := by
   cases f : p.failed
   · obtain ⟨k1, k2⟩ := hk f
     simp only [lineUp, k1, k2]
-    exact lineKnown_spec p hg ea eb h32
+    exact lineKnown_spec p hg ea eb
   · have n1 : knownAt p ae = none := by simp [knownAt, f]
     simp only [lineUp, n1]
-    have e := lineUnknown_ext p hg ae be bits ea eb ha hb hbits
+    have e := lineUnknown_ext p hg ae be bits ea eb ha hb
     refine ⟨e, fun g => absurd (e.2.2 g) (by simp [f]), fun g => absurd (e.2.2 g) (by simp [f]),
       fun h => by simp [lineUnknown] at h, fun h => by simp [lineUnknown] at h⟩
 
 /-- The sum of two records whose exponents the program knows. Any width of the lane spread serves. -/
 theorem sum_known_spec (p : Prog) (hg : Good lane ts p) (a b : Rec) (bits : Nat) (A ea B eb : Int)
     (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb)
-    (hk : p.failed = false → knownAt p a.exponent = some ea ∧ knownAt p b.exponent = some eb)
-    (h32 : (ea - eb).natAbs < 2 ^ 32) (hbits : bits ≤ 32) :
+    (hk : p.failed = false → knownAt p a.exponent = some ea ∧ knownAt p b.exponent = some eb) :
     Ext lane ts p (sum p a b bits).1 ∧ HoldsRec lane ts (sum p a b bits).1 (sum p a b bits).2 (sumAt A ea B eb)
       (min ea eb) :=
-  sum_line p a b bits A ea B eb ha hb (lineUp_known_spec p hg a.exponent b.exponent bits ea eb ha.2 hb.2 hk h32 hbits)
+  sum_line p a b bits A ea B eb ha hb (lineUp_known_spec p hg a.exponent b.exponent bits ea eb ha.2 hb.2 hk)
 
 theorem difference_known_spec (p : Prog) (hg : Good lane ts p) (a b : Rec) (bits : Nat) (A ea B eb : Int)
     (ha : HoldsRec lane ts p a A ea) (hb : HoldsRec lane ts p b B eb)
-    (hk : p.failed = false → knownAt p a.exponent = some ea ∧ knownAt p b.exponent = some eb)
-    (h32 : (ea - eb).natAbs < 2 ^ 32) (hbits : bits ≤ 32) :
+    (hk : p.failed = false → knownAt p a.exponent = some ea ∧ knownAt p b.exponent = some eb) :
     Ext lane ts p (difference p a b bits).1 ∧
       HoldsRec lane ts (difference p a b bits).1 (difference p a b bits).2 (sumAt A ea (-B) eb) (min ea eb) := by
   obtain ⟨ne, nh⟩ := negate_spec p hg b B eb hb
   have k := negate_kept p b.mantissa
   obtain ⟨se, sh⟩ := sum_known_spec _ ne.1 a _ bits A ea (-B) eb (holdsRec_ext ha ne) nh
-    (fun f => ⟨known_after (fun g => (hk g).1) k f, known_after (fun g => (hk g).2) k f⟩) h32 hbits
+    (fun f => ⟨known_after (fun g => (hk g).1) k f, known_after (fun g => (hk g).2) k f⟩)
   exact ⟨ext_trans ne se, sh⟩
 
 /-! ## The quotient at an exponent -/
@@ -2026,12 +2082,12 @@ def ratioTop (N s : Int) : Int := if 0 ≤ s then N * 2 ^ s.toNat else N
 /-- The divisor of a quotient at the shift `s`: lifted by `2^(-s)` where `s` is below zero. -/
 def ratioBottom (D s : Int) : Int := if 0 ≤ s then D else D * 2 ^ (-s).toNat
 
-/-- The quotient of two known exponents at `E`. The shift is `e_n - e_d - E`, and the side that the shift lifts takes
-its known power. -/
-def ratioKnown (p : Prog) (n d : Rec) (s : Int) (ceiling : Bool) : Prog × Nat :=
-  let pw := Record.powerTwo p (s.natAbs % 2 ^ 32)
+/-- The quotient of two known exponents at `E`, where `apart` is `e_n - e_d`. The shift is `apart - E`, and the side
+that the shift lifts takes its known power. -/
+def ratioKnown (p : Prog) (n d : Rec) (apart E : Int) (ceiling : Bool) : Prog × Nat :=
+  let pw := spreadPower p apart E
   let tb : Prog × Nat × Nat :=
-    if 0 ≤ s then
+    if 0 ≤ apart - E then
       let t := step pw.1 .product n.mantissa pw.2 0
       (t.1, t.2, d.mantissa)
     else
@@ -2042,7 +2098,7 @@ def ratioKnown (p : Prog) (n d : Rec) (s : Int) (ceiling : Bool) : Prog × Nat :
 /-- `edouble_record_ratio_at`: the program fails where it does not know both exponents. -/
 def ratioAt (p : Prog) (n d : Rec) (E : Int) (ceiling : Bool) : Prog × Nat :=
   match knownAt p n.exponent, knownAt p d.exponent with
-  | some en, some ed => ratioKnown p n d (en - ed - E) ceiling
+  | some en, some ed => ratioKnown p n d (en - ed) E ceiling
   | _, _ => ({p with failed := true}, 0)
 
 /-- What a quotient at an exponent gives: the quotient toward zero, or the ceiling. -/
@@ -2061,16 +2117,16 @@ theorem ratio_exists (N D s : Int) (ceiling : Bool) (h0 : D ≠ 0) : ∃ v, Rati
   · exact ⟨_, fun _ => rfl, fun h => by simp at h⟩
   · exact ⟨_, fun h => by simp at h, fun _ => (floor_value _ _ (ratioBottom_ne D s h0)).2⟩
 
-theorem ratioKnown_spec (p : Prog) (hg : Good lane ts p) (n d : Rec) (s : Int) (ceiling : Bool) (N D : Int)
-    (hn : Holds lane ts p n.mantissa N) (hd : Holds lane ts p d.mantissa D) (h0 : D ≠ 0)
-    (h32 : s.natAbs < 2 ^ 32) :
-    ∃ v, Ext lane ts p (ratioKnown p n d s ceiling).1 ∧
-      Holds lane ts (ratioKnown p n d s ceiling).1 (ratioKnown p n d s ceiling).2 v ∧ RatioValue N D s ceiling v := by
-  have m : s.natAbs % 2 ^ 32 = s.natAbs := Nat.mod_eq_of_lt h32
-  have pw := powerTwo_gives lane ts p hg (s.natAbs % 2 ^ 32)
-  have pwv : Holds lane ts _ _ ((2 : Int) ^ s.natAbs) := holds_value lane ts (gives_holds lane ts pw) (by rw [m])
+theorem ratioKnown_spec (p : Prog) (hg : Good lane ts p) (n d : Rec) (apart E : Int) (ceiling : Bool) (N D : Int)
+    (hn : Holds lane ts p n.mantissa N) (hd : Holds lane ts p d.mantissa D) (h0 : D ≠ 0) :
+    ∃ v, Ext lane ts p (ratioKnown p n d apart E ceiling).1 ∧
+      Holds lane ts (ratioKnown p n d apart E ceiling).1 (ratioKnown p n d apart E ceiling).2 v ∧
+      RatioValue N D (apart - E) ceiling v := by
+  have pw := spreadPower_gives p hg apart E
+  have pwv : Holds lane ts _ _ ((2 : Int) ^ (apart - E).natAbs) := gives_holds lane ts pw
   unfold ratioKnown
   dsimp only
+  generalize apart - E = s at pwv ⊢
   by_cases c : 0 ≤ s
   · rw [ite_eq_left_of_eq_true _ _ (eq_true c)]
     have t := bin_gives lane ts _ pw.1 .product n.mantissa _ N _ (N * 2 ^ s.natAbs) (holds_ext hn (gives_ext pw))
@@ -2103,8 +2159,7 @@ theorem ratioKnown_spec (p : Prog) (hg : Good lane ts p) (n d : Rec) (s : Int) (
 
 /-- Where the program knows both exponents, the quotient at `E`. Else the program fails, and holds nothing. -/
 theorem ratioAt_spec (p : Prog) (hg : Good lane ts p) (n d : Rec) (E : Int) (ceiling : Bool) (N en D ed : Int)
-    (hn : HoldsRec lane ts p n N en) (hd : HoldsRec lane ts p d D ed) (h0 : D ≠ 0)
-    (h32 : (en - ed - E).natAbs < 2 ^ 32) :
+    (hn : HoldsRec lane ts p n N en) (hd : HoldsRec lane ts p d D ed) (h0 : D ≠ 0) :
     ∃ v, Ext lane ts p (ratioAt p n d E ceiling).1 ∧
       Holds lane ts (ratioAt p n d E ceiling).1 (ratioAt p n d E ceiling).2 v ∧
       RatioValue N D (en - ed - E) ceiling v := by
@@ -2132,7 +2187,7 @@ theorem ratioAt_spec (p : Prog) (hg : Good lane ts p) (n d : Rec) (E : Int) (cei
         rw [r2] at this
         exact Option.some.inj this
       subst e1 e2
-      exact ratioKnown_spec p hg n d _ ceiling N D hn.1 hd.1 h0 h32
+      exact ratioKnown_spec p hg n d _ _ ceiling N D hn.1 hd.1 h0
 
 /-! ## The quotient of two balls -/
 
@@ -2189,10 +2244,8 @@ theorem ballQuotient_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (E : Int
     (hb : HoldsB lane ts p b Cb ecb Rb erb) (hRb : 0 ≤ Rb)
     (hk : p.failed = false → knownAt p a.center.exponent = some eca ∧ knownAt p a.radius.exponent = some era ∧
       knownAt p b.center.exponent = some ecb ∧ knownAt p b.radius.exponent = some erb)
-    (s1 : (ecb - erb).natAbs < 2 ^ 32) (s2 : Record.small (ecb + era) = true) (s3 : Record.small (eca + erb) = true)
-    (s4 : (ecb + era - (eca + erb)).natAbs < 2 ^ 32) (s5 : (eca - ecb - E).natAbs < 2 ^ 32)
-    (s6 : (min (ecb + era) (eca + erb) - (ecb + min ecb erb) - Er).natAbs < 2 ^ 32) (hbits : 1 ≤ bits)
-    (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hEr : -2 ^ 63 ≤ Er ∧ Er < 2 ^ 63) (hu : Er ≤ E → (E - Er).toNat < 2 ^ 32) :
+    (s2 : Record.small (ecb + era) = true) (s3 : Record.small (eca + erb) = true)
+    (hE : -2 ^ 63 ≤ E ∧ E < 2 ^ 63) (hEr : -2 ^ 63 ≤ Er ∧ Er < 2 ^ 63) :
     ∃ cv rv, Ext lane ts p (ballQuotient p a b E bits Er rbits).1 ∧
       HoldsB lane ts (ballQuotient p a b E bits Er rbits).1 (ballQuotient p a b E bits Er rbits).2.1
         (cv.bmod (2 ^ bits)) E (Record.andInt (rv + unitAt E Er) (2 ^ rbits - 1)) Er ∧
@@ -2207,7 +2260,7 @@ theorem ballQuotient_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (E : Int
   have k2 := kept_trans (size_kept p a.center) (size_kept _ b.center)
   have e2 := ext_trans sae sbe
   obtain ⟨mge, mgh⟩ := difference_known_spec _ sbe.1 _ b.radius 1 _ ecb Rb erb sbh (holdsRec_ext hb.2 e2)
-    (fun f => ⟨known_after (fun g => (hk g).2.2.1) k2 f, known_after (fun g => (hk g).2.2.2) k2 f⟩) s1 (by decide)
+    (fun f => ⟨known_after (fun g => (hk g).2.2.1) k2 f, known_after (fun g => (hk g).2.2.2) k2 f⟩)
   have z := constant_gives lane ts _ mge.1 0 (by decide)
   have cl := above_gives lane ts _ z.1 _ _ _ 0 (holds_ext mgh.1 (gives_ext z)) (gives_holds lane ts z)
   have one := constant_gives lane ts _ cl.1 1 (by decide)
@@ -2241,7 +2294,7 @@ theorem ballQuotient_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (E : Int
       (kept_trans (constant_kept _ _) (kept_trans (above_kept _ _ _) (kept_trans (constant_kept _ _)
       (select_kept _ _ _ _)))))) (product_kept _ _ _))) s3
   obtain ⟨nue, nuh⟩ := sum_known_spec _ p2e.1 _ _ 1 _ (ecb + era) _ (eca + erb) (holdsRec_ext p1h p2e) p2h
-    (fun f => ⟨known_after p1k (product_kept _ _ _) f, p2k f⟩) s4 (by decide)
+    (fun f => ⟨known_after p1k (product_kept _ _ _) f, p2k f⟩)
   have m7 := ext_trans p1e (ext_trans p2e nue)
   obtain ⟨pre, prh⟩ := product_spec _ nue.1 _ _ _ ecb _ (min ecb erb) (holdsRec_ext sbh (ext_trans m5 m7))
     (holdsRec_ext mgh (ext_trans e4 (ext_trans (gives_ext dv) m7)))
@@ -2264,14 +2317,14 @@ theorem ballQuotient_spec (p : Prog) (hg : Good lane ts p) (a b : Ball) (E : Int
     · decide
   obtain ⟨cv, cee, ceh, cev⟩ := ratioAt_spec _ de.1 a.center ⟨_, b.center.exponent⟩ E false Ca eca _ ecb
     (holdsRec_ext ha.1 (ext_trans e3 (ext_trans e4 (ext_trans (gives_ext dv) m9))))
-    ⟨gives_after dv m9, holds_ext hb.1.2 (ext_trans e3 (ext_trans e4 (ext_trans (gives_ext dv) m9)))⟩ dv0 s5
+    ⟨gives_after dv m9, holds_ext hb.1.2 (ext_trans e3 (ext_trans e4 (ext_trans (gives_ext dv) m9)))⟩ dv0
   obtain ⟨rv, rae, rah, rav⟩ := ratioAt_spec _ cee.1 _ ⟨_, _⟩ Er true _ _ _ (ecb + min ecb erb)
     (holdsRec_ext nuh (ext_trans pre (ext_trans (gives_ext de) cee)))
-    ⟨holds_ext (gives_holds lane ts de) cee, holds_ext prh.2 (ext_trans (gives_ext de) cee)⟩ de0 s6
+    ⟨holds_ext (gives_holds lane ts de) cee, holds_ext prh.2 (ext_trans (gives_ext de) cee)⟩ de0
   have m10 := ext_trans cee rae
   obtain ⟨xe, xh, xf⟩ := close_spec _ rae.1 _ _ _ E bits Er rbits cv rv 1 (holds_ext ceh rae) rah
     (holds_ext (gives_holds lane ts one) (ext_trans (gives_ext dv) (ext_trans m8 (ext_trans (gives_ext de) m10))))
-    hbits hE hEr hu
+    hE hEr
   rw [Int.one_mul] at xh xf
   have fi := bin_gives lane ts _ xe.1 .product _ _ _ _ _ xf
     (holds_ext K (ext_trans (gives_ext dv) (ext_trans m8 (ext_trans (gives_ext de) (ext_trans m10 xe))))) rfl rfl

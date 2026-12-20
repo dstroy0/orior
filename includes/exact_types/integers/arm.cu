@@ -19,7 +19,7 @@
  * @note utils/maint/engine/build_gpu_arm.sh builds bench_exact_arms.c with this arm as
  *       bench_exact_gpu.exe, to find a drift. It compares each count of the device against the count of
  *       the portable host arm on the same data.
- * @note Positions arrive already sorted, and each thread runs a binary search with no coordination.
+ * @note The arm sends only ascending positions, and each thread runs a binary search with no coordination.
  *       Threads share nothing. Each writes its own displaced position and one atomic increment at
  *       max.
  * @note After the sort, a repeated position sits in adjacent entries. A thread counts its position only
@@ -229,7 +229,8 @@ __device__ static int device_add(const OriorExactInteger *left, const OriorExact
  *       is 1536 threads on each of 46 SMs, 8.6 GiB, more than the 8 GiB of the card.
  */
 PLATFORM_DEVICE_KERNEL(agreement_kernel, const OriorExactInteger *positions, const unsigned long long *values,
-                       size_t count, const OriorExactInteger *lag, OriorExactInteger *displaced, unsigned int *agreed)
+                       size_t count, const OriorExactInteger *lag, OriorExactInteger *displaced,
+                       unsigned long long *agreed)
 #if defined(__CUDACC__)
 {
     const size_t at = (size_t)blockIdx.x * (size_t)blockDim.x + (size_t)threadIdx.x;
@@ -272,7 +273,7 @@ PLATFORM_DEVICE_KERNEL(agreement_kernel, const OriorExactInteger *positions, con
 
     if ((found < count) && (values[found] == values[at]))
     {
-        atomicAdd(agreed, 1u);
+        atomicAdd(agreed, 1ULL);
     }
 }
 #endif
@@ -319,12 +320,17 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
     {
         return 0u;
     }
+    // A grid holds at most 2^31 - 1 blocks. A longer sweep gives the sentinel, and the arm then counts on the host
+    if (count > ((size_t)0x7FFFFFFFU * (size_t)ORIOR_GPU_BLOCK))
+    {
+        return (size_t)-1;
+    }
 
     OriorExactInteger *device_positions = NULL;
     unsigned long long *device_values = NULL;
     OriorExactInteger *device_lag = NULL;
     OriorExactInteger *device_displaced = NULL;
-    unsigned int *device_agreed = NULL;
+    unsigned long long *device_agreed = NULL;
     size_t answer = (size_t)-1;
 
     const size_t position_bytes = count * sizeof(OriorExactInteger);
@@ -337,7 +343,8 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
         (!platform_device_room_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, 1,
                                      (void **)&device_lag)) ||
         (!platform_device_room_taken(position_bytes, platform_place_g_program_owner, 1, (void **)&device_displaced)) ||
-        (!platform_device_room_taken(sizeof(unsigned int), platform_place_g_program_owner, 1, (void **)&device_agreed)))
+        (!platform_device_room_taken(sizeof(unsigned long long), platform_place_g_program_owner, 1,
+                                     (void **)&device_agreed)))
     {
         goto done;
     }
@@ -345,12 +352,13 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
     if ((!platform_device_crossed_into(device_positions, positions, position_bytes)) ||
         (!platform_device_crossed_into(device_values, values, value_bytes)) ||
         (!platform_device_crossed_into(device_lag, lag, sizeof(OriorExactInteger))) ||
-        (!platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned int))))
+        (!platform_device_filled(device_agreed, (unsigned char)(0), sizeof(unsigned long long))))
     {
         goto done;
     }
 
     {
+        // The grid test above holds the block count below 2^31, and the narrowing keeps it
         const unsigned int blocks = (unsigned int)((count + (size_t)ORIOR_GPU_BLOCK - 1u) / (size_t)ORIOR_GPU_BLOCK);
         PLATFORM_DEVICE_LAUNCH(agreement_kernel, blocks, ORIOR_GPU_BLOCK, 0u, device_positions, device_values, count,
                                device_lag, device_displaced, device_agreed);
@@ -361,11 +369,12 @@ extern "C" size_t orior_exact_agreement_cuda(const OriorExactInteger *positions,
     }
 
     {
-        unsigned int agreed = 0u;
-        if (!platform_device_crossed_out(&agreed, device_agreed, sizeof(unsigned int)))
+        unsigned long long agreed = 0ULL;
+        if (!platform_device_crossed_out(&agreed, device_agreed, sizeof(unsigned long long)))
         {
             goto done;
         }
+        // The count is at most `count`, a size_t, and the narrowing keeps it
         answer = (size_t)agreed;
     }
 
@@ -381,11 +390,13 @@ done:
 /**
  * @brief The agreement count, as the arm table expects it.
  *
- * @param[in] positions Positions, ascending [BORROWS].
+ * @param[in] positions Positions, in any order [BORROWS].
  * @param[in] values    The value located at each position [BORROWS].
  * @param[in] count     How many positions.
  * @param[in] lag       The offset to test [BORROWS].
- * @return              The count, or the portable count where the device errored on the work.
+ * @return              The count of the device for ascending positions, else the portable count.
+ * @note The binary search of the kernel needs ascending positions. The arm compares each adjacent pair
+ *       on the host first. Positions out of order go to the portable count, which takes any order.
  * @note An error falls back to the host, and does not put a sentinel into a table of counts. Else a
  *       driver that compares arms reads the sentinel as a disagreement. It then blames the arithmetic for
  *       an allocation failure.
@@ -393,6 +404,13 @@ done:
 static size_t arm_agreement(const OriorExactInteger *positions, const embed_u64 *values, size_t count,
                             const OriorExactInteger *lag)
 {
+    for (size_t at = 1u; at < count; at++)
+    {
+        if (orior_exact_compare(&positions[at - 1u], &positions[at]) > 0)
+        {
+            return orior_exact_agreement(positions, values, count, lag);
+        }
+    }
     const size_t agreed = orior_exact_agreement_cuda(positions, values, count, lag);
     if (agreed == (size_t)-1)
     {

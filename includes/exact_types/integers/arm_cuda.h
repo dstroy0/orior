@@ -56,8 +56,9 @@ extern "C"
      * @param[in] values    The value located at each position [BORROWS].
      * @param[in] count     How many positions.
      * @param[in] lag       The offset to test [BORROWS].
-     * @return              How many positions agree with the place one lag above them, or SIZE_MAX
-     *                      where the device errored on the work.
+     * @return              How many positions agree with the place one lag above them. The call gives
+     *                      SIZE_MAX where the device errored on the work, or where the count passes 256
+     *                      times 2^31 - 1.
      * @note Returns the same count the portable arm returns. Where it does not, one of the two has a
      *       defect and the difference is never a tradeoff.
      */

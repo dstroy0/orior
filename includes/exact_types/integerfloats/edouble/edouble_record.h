@@ -19,6 +19,9 @@
 //
 // Where the program knows both exponents, as it knows each exponent that it sets, the sum lifts the one side by a known
 // power. The exponents then cost no step.
+//
+// These requests fail the program: a known spread of two exponents above 2^32 - 1, and a cut to a width of 0. A cut
+// with a range_bits above 32, and a ball read or quotient to 0 bits, also fail it.
 
 #ifdef __cplusplus
 extern "C"
@@ -95,9 +98,9 @@ extern "C"
     EdoubleRecordInterval edouble_record_interval_product(ExactRecordProgram *program, EdoubleRecordInterval a,
                                                           EdoubleRecordInterval b);
 
-    // both ends, cut by one shift, the shift of the larger end. The result is the floor of the lower end and the ceiling
-    // of the upper end, below 2^width in size. This holds for both ends known below 2^(width + 2^range_bits - 1). The
-    // register of each end gets width + 2 bits
+    // both ends, cut by one shift, the shift of the larger end. The result is the floor of the lower end and the
+    // ceiling of the upper end, below 2^width in size. This holds for both ends known below
+    // 2^(width + 2^range_bits - 1). The register of each end gets width + 2 bits
     EdoubleRecordInterval edouble_record_interval_cut(ExactRecordProgram *program, EdoubleRecordInterval value,
                                                       unsigned int width, unsigned int range_bits);
 
@@ -125,8 +128,8 @@ extern "C"
     // ---- balls: every value within the radius of the center, the radius never below zero ----
     //
     // The product of a ball costs one product for its center and three for its radius. The product of a bounded pair
-    // takes the four corners and their order. Only a read at an exponent drops bits, and it widens the radius by what it
-    // drops.
+    // takes the four corners and their order. Only a read at an exponent drops bits, and it widens the radius by what
+    // it drops.
     //
     // Each read wraps the center and narrows the radius to the widths that it gets. It gives the flag `fits`, 1 where
     // both sit inside them. A run that has each flag at 1 dropped nothing to a wrap. The quotient takes exponents that
@@ -175,14 +178,17 @@ extern "C"
     //   - the center is the quotient of the centers, cut toward zero.
     //   - the radius is the ceiling of (|c_b| r_a + |c_a| r_b) / (|c_b| (|c_b| - r_b)), and one unit more.
     //   - `fits` is as the read gives it, and 0 where the ball of b holds 0.
-    EdoubleRecordBall edouble_record_ball_quotient(ExactRecordProgram *program, EdoubleRecordBall a, EdoubleRecordBall b,
-                                                   long long exponent, unsigned int bits, long long radius_exponent,
-                                                   unsigned int radius_bits, unsigned int *fits);
+    EdoubleRecordBall edouble_record_ball_quotient(ExactRecordProgram *program, EdoubleRecordBall a,
+                                                   EdoubleRecordBall b, long long exponent, unsigned int bits,
+                                                   long long radius_exponent, unsigned int radius_bits,
+                                                   unsigned int *fits);
 
     // the ball's lower and upper ends, exact
-    EdoubleRecord edouble_record_ball_down(ExactRecordProgram *program, EdoubleRecordBall value, unsigned int spread_bits);
+    EdoubleRecord edouble_record_ball_down(ExactRecordProgram *program, EdoubleRecordBall value,
+                                           unsigned int spread_bits);
 
-    EdoubleRecord edouble_record_ball_up(ExactRecordProgram *program, EdoubleRecordBall value, unsigned int spread_bits);
+    EdoubleRecord edouble_record_ball_up(ExactRecordProgram *program, EdoubleRecordBall value,
+                                         unsigned int spread_bits);
 
     // 1 where every value a contains lies above every value b contains, exact
     unsigned int edouble_record_ball_above(ExactRecordProgram *program, EdoubleRecordBall a, EdoubleRecordBall b,

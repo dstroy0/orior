@@ -24,6 +24,22 @@ EdoubleRecord edouble_record_product(ExactRecordProgram *program, EdoubleRecord 
                              exact_record_sum(program, a.exponent, b.exponent));
 }
 
+// |from - to|, the width of a known power of two. A size above 2^32 - 1 fails the program, and the call then gives 0
+static unsigned int edouble_record_spread_size(ExactRecordProgram *program, long long from, long long to)
+{
+    // Each operand converts modulo 2^64. The true difference lies below 2^64 in size, and the unsigned difference of
+    // the larger less the smaller is that size exactly
+    const unsigned long long size = (from >= to) ? ((unsigned long long)from - (unsigned long long)to)
+                                                 : ((unsigned long long)to - (unsigned long long)from);
+    if (size > 0xFFFFFFFFULL)
+    {
+        program->failed = 1;
+        return 0u;
+    }
+    // The test above holds the size below 2^32, and the narrowing keeps it
+    return (unsigned int)size;
+}
+
 // the lift of the side with the larger exponent, 2^|e_a - e_b|, and 1 where the exponent of a is the larger or the two
 // are equal. Where the program knows both exponents, the lift is a known power, and `side` is 1 or 0 alike in every
 // lane
@@ -35,10 +51,9 @@ static void edouble_record_line_up(ExactRecordProgram *program, unsigned int a_e
     long long b_known = 0LL;
     if (exact_record_known(program, a_exponent, &a_known) && exact_record_known(program, b_exponent, &b_known))
     {
-        const long long spread = a_known - b_known;
-        *lift = exact_record_power_two(program, (unsigned int)((spread < 0LL) ? -spread : spread));
-        *a_larger = exact_record_constant(program, (spread >= 0LL) ? 1ULL : 0ULL);
-        *known_side = (spread >= 0LL) ? 1 : 0;
+        *lift = exact_record_power_two(program, edouble_record_spread_size(program, a_known, b_known));
+        *a_larger = exact_record_constant(program, (a_known >= b_known) ? 1ULL : 0ULL);
+        *known_side = (a_known >= b_known) ? 1 : 0;
         return;
     }
     const unsigned int spread = exact_record_difference(program, a_exponent, b_exponent);
@@ -108,6 +123,15 @@ void edouble_record_floor_ceiling(ExactRecordProgram *program, unsigned int n, u
 static void edouble_record_shift(ExactRecordProgram *program, unsigned int magnitude, unsigned int width,
                                  unsigned int range_bits, unsigned int *shift, unsigned int *power)
 {
+    // C defines `1u << (bit - 1u)` only for a range of 32 bits or fewer, and `width - 1u` needs a width of 1 bit or
+    // more. Each other request fails the program
+    if ((width == 0u) || (range_bits > 32u))
+    {
+        program->failed = 1;
+        *shift = 0u;
+        *power = 0u;
+        return;
+    }
     const unsigned int half = exact_record_power_two(program, width - 1u);
     const unsigned int one = exact_record_constant(program, 1ULL);
     *shift = exact_record_constant(program, 0ULL);
@@ -252,11 +276,11 @@ EdoubleRecordInterval edouble_record_interval_at(ExactRecordProgram *program, Ed
     long long known = 0LL;
     if (exact_record_known(program, value.exponent, &known))
     {
-        const long long spread = known - exponent;
-        const unsigned int power = exact_record_power_two(program, (unsigned int)((spread < 0LL) ? -spread : spread));
-        if (spread >= 0LL)
+        const unsigned int power =
+            exact_record_power_two(program, edouble_record_spread_size(program, known, exponent));
+        if (known >= exponent)
         {
-            down = exact_record_product(program, value.down, power);
+            down =exact_record_product(program, value.down, power);
             up = exact_record_product(program, value.up, power);
         }
         else
@@ -364,10 +388,10 @@ static unsigned int edouble_record_read_at(ExactRecordProgram *program, EdoubleR
     unsigned int up = 0u;
     if (exact_record_known(program, value.exponent, &known))
     {
-        const long long spread = known - exponent;
-        const unsigned int power = exact_record_power_two(program, (unsigned int)((spread < 0LL) ? -spread : spread));
-        *cut = exact_record_constant(program, (spread < 0LL) ? 1ULL : 0ULL);
-        if (spread >= 0LL)
+        const unsigned int power =
+            exact_record_power_two(program, edouble_record_spread_size(program, known, exponent));
+        *cut = exact_record_constant(program, (known < exponent) ? 1ULL : 0ULL);
+        if (known >= exponent)
         {
             return exact_record_product(program, value.mantissa, power);
         }
@@ -403,9 +427,17 @@ static EdoubleRecordBall edouble_record_ball_close(ExactRecordProgram *program, 
                                                    unsigned int bits, long long radius_exponent,
                                                    unsigned int radius_bits, unsigned int *fits)
 {
-    const unsigned int unit = (exponent >= radius_exponent)
-                                  ? exact_record_power_two(program, (unsigned int)(exponent - radius_exponent))
-                                  : exact_record_constant(program, 1ULL);
+    // `bits - 1u` needs a width of 1 bit or more. A width of 0 fails the program
+    if (bits == 0u)
+    {
+        program->failed = 1;
+        *fits = 0u;
+        return edouble_record_ball_of(edouble_record_of(0u, 0u), edouble_record_of(0u, 0u));
+    }
+    const unsigned int unit =
+        (exponent >= radius_exponent)
+            ? exact_record_power_two(program, edouble_record_spread_size(program, exponent, radius_exponent))
+            : exact_record_constant(program, 1ULL);
     const unsigned int widened = exact_record_sum(program, radius, exact_record_product(program, cut, unit));
     const unsigned int one = exact_record_constant(program, 1ULL);
     const unsigned int center_fits = exact_record_difference(
@@ -442,10 +474,11 @@ static unsigned int edouble_record_ratio_at(ExactRecordProgram *program, Edouble
         program->failed = 1;
         return 0u;
     }
-    const long long shift = e_n - e_d - exponent;
-    const unsigned int power = exact_record_power_two(program, (unsigned int)((shift < 0LL) ? -shift : shift));
-    const unsigned int top = (shift >= 0LL) ? exact_record_product(program, n.mantissa, power) : n.mantissa;
-    const unsigned int bottom = (shift >= 0LL) ? d.mantissa : exact_record_product(program, d.mantissa, power);
+    // The program knows e_n and e_d, each below 2^62 in size, and their difference fits a long long
+    const long long apart = e_n - e_d;
+    const unsigned int power = exact_record_power_two(program, edouble_record_spread_size(program, apart, exponent));
+    const unsigned int top = (apart >= exponent) ? exact_record_product(program, n.mantissa, power) : n.mantissa;
+    const unsigned int bottom = (apart >= exponent) ? d.mantissa : exact_record_product(program, d.mantissa, power);
     if (!ceiling)
     {
         return exact_record_quotient(program, top, bottom);

@@ -29,9 +29,11 @@ limbs in blocks of lanes, then walk the limbs of a block that differs. The CUDA 
   host gives `ORIOR_EXACT_OK`.
 - `upperBound`, `Ascending`, `upperBound_spec`, `threadHit`, `threadHit_iff`. Over ascending positions, a thread
   of `agreement_kernel` adds 1 exactly where its entry `Agrees`.
-- `kernelCount`, `cudaAgreement`, `cudaArmAgreement`, `kernelCount_spec`, `cudaArmAgreement_spec`. The count is an
-  `unsigned int`. Over fewer than `2 ^ 32` ascending positions, the CUDA arm gives the count of the host on each
-  path. The adds of the threads commute. Their order has no effect on the count.
+- `ascends`, `ascends_spec`. The check of each adjacent pair on the host. Where it passes, the positions ascend.
+- `gridBound`, `kernelCount`, `cudaAgreement`, `cudaArmAgreement`, `kernelCount_spec`, `cudaArmAgreement_spec`. The
+  count is an `unsigned long long`. The arm sends only ascending positions to the device, and the device takes at most
+  `gridBound` of them. Over `valid` positions in any order, the CUDA arm gives the count of the host on each path. The
+  adds of the threads commute. Their order has no effect on the count.
 -/
 
 namespace ExactTypes.Arm
@@ -914,29 +916,67 @@ theorem threadHit_iff (width : Nat) (positions : List Exact) (values : List (Bit
       simp only [Bool.false_eq_true, false_iff]
       exact fun h => ok (m1.mpr h.2.1)
 
-/-- The count of `agreement_kernel`: each thread adds 1 where it hits, in some order, to an `unsigned int`. -/
-def kernelCount (width : Nat) (positions : List Exact) (values : List (BitVec 64)) (lag : Exact) : Nat :=
-  (List.range positions.length).countP (threadHit width positions values lag) % 2 ^ 32
+/-- The check of `arm_agreement`: each position is at most the next, by the order of `orior_exact_compare`. -/
+def ascends (width : Nat) (positions : List Exact) : Bool :=
+  (List.range (positions.length - 1)).all fun i =>
+    decide (Integer.compare width (Hash.posAt positions i) (Hash.posAt positions (i + 1)) ≤ 0)
 
-/-- `orior_exact_agreement_cuda`: 0 where the count is 0, the count of the kernel where the device meets each take
-and each copy, else none, the sentinel `(size_t)-1`. -/
+/-- Where the check of each adjacent pair passes, `valid` positions ascend. -/
+theorem ascends_spec (width : Nat) (positions : List Exact)
+    (hp : ∀ i, i < positions.length → (Hash.posAt positions i).valid width) (h : ascends width positions = true) :
+    Ascending positions := by
+  have next : ∀ i, i + 1 < positions.length →
+      (Hash.posAt positions i).int ≤ (Hash.posAt positions (i + 1)).int := by
+    intro i hi
+    have c := of_decide_eq_true (List.all_eq_true.mp h i (List.mem_range.mpr (by omega)))
+    rw [Integer.compare_spec width _ _ (hp i (by omega)) (hp (i + 1) hi)] at c
+    split at c
+    · omega
+    · split at c <;> omega
+  unfold Ascending
+  intro i j
+  induction j with
+  | zero =>
+    intro hij _
+    rw [show i = 0 by omega]
+    exact Int.le_refl _
+  | succ k ih =>
+    intro hij hj
+    by_cases e : i = k + 1
+    · rw [e]
+      exact Int.le_refl _
+    · exact Int.le_trans (ih (by omega) (by omega)) (next k hj)
+
+/-- The most positions that `orior_exact_agreement_cuda` sends: 256 threads in each of `2^31 - 1` blocks. -/
+def gridBound : Nat := 0x7FFFFFFF * 256
+
+/-- The count of `agreement_kernel`: each thread adds 1 where it hits, in some order, to an `unsigned long long`. -/
+def kernelCount (width : Nat) (positions : List Exact) (values : List (BitVec 64)) (lag : Exact) : Nat :=
+  (List.range positions.length).countP (threadHit width positions values lag) % 2 ^ 64
+
+/-- `orior_exact_agreement_cuda`: 0 where the count is 0, none above `gridBound` positions, the count of the kernel
+where the device meets each take and each copy, else none. None is the sentinel `(size_t)-1`. -/
 def cudaAgreement (deviceMet : Bool) (width : Nat) (positions : List Exact) (values : List (BitVec 64))
     (lag : Exact) : Option Nat :=
   if positions.length = 0 then some 0
+  else if gridBound < positions.length then none
   else if deviceMet then some (kernelCount width positions values lag) else none
 
-/-- `arm_agreement` of the CUDA arm: the count of the device, or the count of the host where the device fails. -/
+/-- `arm_agreement` of the CUDA arm: the count of the host where the positions do not ascend. Else the count of the
+device, or the count of the host where the device fails. -/
 def cudaArmAgreement (deviceMet : Bool) (width widest : Nat) (orderMet scratchMet : Bool) (positions : List Exact)
     (values : List (BitVec 64)) (lag : Exact) (sorted : List Hash.Place) : Nat :=
-  match cudaAgreement deviceMet width positions values lag with
-  | some count => count
-  | none => Hash.agreement width widest orderMet scratchMet positions values lag sorted
+  if ascends width positions then
+    match cudaAgreement deviceMet width positions values lag with
+    | some count => count
+    | none => Hash.agreement width widest orderMet scratchMet positions values lag sorted
+  else Hash.agreement width widest orderMet scratchMet positions values lag sorted
 
-/-- Over fewer than `2^32` ascending `valid` positions, the count of the kernel is the count of the entries that
+/-- Over fewer than `2^64` ascending `valid` positions, the count of the kernel is the count of the entries that
 `Agrees`. -/
 theorem kernelCount_spec (width : Nat) (positions : List Exact) (values : List (BitVec 64)) (lag : Exact)
     (hp : ∀ i, i < positions.length → (Hash.posAt positions i).valid width) (hl : lag.valid width)
-    (ha : Ascending positions) (hc : positions.length < 2 ^ 32) :
+    (ha : Ascending positions) (hc : positions.length < 2 ^ 64) :
     kernelCount width positions values lag =
       (List.range positions.length).countP (Hash.scanHit width (Integer.equal width) positions values lag) := by
   unfold kernelCount
@@ -951,23 +991,34 @@ theorem kernelCount_spec (width : Nat) (positions : List Exact) (values : List (
   apply Nat.mod_eq_of_lt
   exact Nat.lt_of_le_of_lt (List.countP_le_length) (by simpa using hc)
 
-/-- Over fewer than `2^32` ascending `valid` positions, where the pool meets `moved`, the CUDA arm gives the count of
+/-- Over `valid` positions in any order, where the pool meets `moved`, the CUDA arm gives the count of
 `orior_exact_agreement` on each path. -/
 theorem cudaArmAgreement_spec (deviceMet : Bool) (width widest : Nat) (orderMet : Bool) (positions : List Exact)
     (values : List (BitVec 64)) (lag : Exact) (sorted : List Hash.Place)
     (hp : ∀ i, i < positions.length → (Hash.posAt positions i).valid width) (hl : lag.valid width)
-    (hs : Hash.Sorted (Hash.places positions) sorted) (ha : Ascending positions) (hc : positions.length < 2 ^ 32) :
+    (hs : Hash.Sorted (Hash.places positions) sorted) :
     cudaArmAgreement deviceMet width widest orderMet true positions values lag sorted =
       Hash.agreement width widest orderMet true positions values lag sorted := by
   have host := (Hash.agreement_spec width widest orderMet true positions values lag sorted hp hl hs).2 rfl
-  unfold cudaArmAgreement cudaAgreement
-  by_cases z : positions.length = 0
-  · rw [ite_eq_left_of_eq_true _ _ (eq_true z), host.1, z]
-    rfl
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false z)]
-    cases deviceMet
-    · rfl
-    · simp only [↓reduceIte]
-      rw [host.1, kernelCount_spec width positions values lag hp hl ha hc]
+  unfold cudaArmAgreement
+  by_cases asc : ascends width positions = true
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true asc)]
+    have ha := ascends_spec width positions hp asc
+    unfold cudaAgreement
+    by_cases z : positions.length = 0
+    · rw [ite_eq_left_of_eq_true _ _ (eq_true z), host.1, z]
+      rfl
+    · rw [ite_eq_right_of_eq_false _ _ (eq_false z)]
+      by_cases g : gridBound < positions.length
+      · rw [ite_eq_left_of_eq_true _ _ (eq_true g)]
+      · rw [ite_eq_right_of_eq_false _ _ (eq_false g)]
+        have hc : positions.length < 2 ^ 64 := by
+          unfold gridBound at g
+          omega
+        cases deviceMet
+        · rfl
+        · simp only [↓reduceIte]
+          rw [host.1, kernelCount_spec width positions values lag hp hl ha hc]
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false asc)]
 
 end ExactTypes.Arm

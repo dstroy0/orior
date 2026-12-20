@@ -13,8 +13,8 @@ value that the program knows is below `2^62` in size and is the value of its reg
   steps in order. Each step reads registers below its own, its fields, the lane number or the ladder.
 - `Prog`, `opened`, `small`, `knownAt`, `append`, `fold`, `wrapFold`, `foldValue`, `rest`, `step`.
   `exact_record_step` folds known operands, drops the identities and appends the step.
-- `Good`, `Gives`, `append_gives`, `fold_gives`, `wrapFold_eq`, `fold_sound`, `rest_gives`, `step_gives`. Each
-  step keeps the earlier steps, and its register holds the value of its operation.
+- `Good`, `Gives`, `refused`, `refused_gives`, `append_gives`, `fold_gives`, `wrapFold_eq`, `fold_sound`,
+  `rest_gives`, `step_gives`. Each step keeps the earlier steps, and its register holds the value of its operation.
 - `Holds`, `constant_gives`, `negate_gives`, `signed_gives`, `powerTwo_gives`, `mask_gives`, `narrow_gives`,
   `laneBelow_gives`, `read_gives`, `readUnsigned_gives`, `bitOf_gives`, `above_gives`, `equal_gives`,
   `select_gives`, `minOf_gives`, `maxOf_gives`, `down_gives`, `up_gives`, `wrap_gives`, `wrap_keeps`,
@@ -29,8 +29,9 @@ value that the program knows is below `2^62` in size and is the value of its reg
   the fold does not keep it.
 
 Where a C call takes two calls as arguments, C does not set their order. The model takes them from left to right.
-`exact_record_two_to` shifts `1u` by the bit, and the shift has no value past 31. Thus `twoTo_gives` takes 32 bits
-or fewer. `wrap_gives` takes a wrap of 1 bit or more, as the device contract asks for 4 or more.
+`exact_record_step` fails the program on a wrap narrower than 4 bits, as the engine refuses it. `exact_record_two_to`
+fails the program on more than 32 bits, where the shift of `1u` has no value. `refused_gives` gives each value
+there.
 -/
 
 namespace ExactTypes.Record
@@ -259,8 +260,13 @@ def rest (p : Prog) (op : Op) (l r m : Nat) (ka kb : Option Int) : Prog × Nat :
   else if (op = .product ∨ op = .quotient ∨ op = .exactQuotient) ∧ kb = some 1 then (p, l)
   else append p ⟨op, l, r, m⟩ none
 
-/-- `exact_record_step`. A step over known operands whose value is below `2^62` in size is that constant. -/
+/-- A call that fails the program and gives register 0. -/
+def refused (p : Prog) : Prog × Nat := ({p with failed := true}, 0)
+
+/-- `exact_record_step`. A wrap narrower than 4 bits fails the program. A step over known operands whose value is
+below `2^62` in size is that constant. -/
 def step (p : Prog) (op : Op) (l r m : Nat) : Prog × Nat :=
+  if op = .wrap ∧ r < 4 then refused p else
   let ka := if twoOp op || oneOp op then knownAt p l else none
   let kb := if twoOp op then knownAt p r else none
   match ka.bind fun a => (if oneOp op then some 0 else kb).bind fun b => foldValue op a b r with
@@ -320,6 +326,11 @@ theorem keep_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane ts
     (h : p.failed = false → x < p.steps.length ∧ ∀ w, v = some w → regAt lane ts p.steps x = some w) :
     Gives lane ts p p x v :=
   ⟨hg, List.prefix_refl _, fun f => ⟨f, h f⟩⟩
+
+/-- A call that fails the program gives each value, as no later call reads a register of it. -/
+theorem refused_gives (lane : Lane) (ts : List Table) (p : Prog) (v : Option Int) :
+    Gives lane ts p (refused p).1 (refused p).2 v :=
+  ⟨fun f => by simp [refused] at f, List.prefix_refl _, fun f => by simp [refused] at f⟩
 
 theorem append_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane ts p) (s : Step) (v : Option Int)
     (hv : p.failed = false → ∀ w, v = some w → stepValue lane ts (run lane ts p.steps) s = some w ∧ small w = true) :
@@ -549,10 +560,17 @@ theorem rest_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane ts
 /-- `exact_record_step`: its register holds each value of the step on the device. -/
 theorem step_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane ts p) (op : Op) (l r m : Nat)
     (hop : readsRegister op = true) (hl : p.failed = false → l < p.steps.length)
-    (hr : p.failed = false → usesRight op = true → r < p.steps.length) (hw : op = .wrap → 1 ≤ r) :
+    (hr : p.failed = false → usesRight op = true → r < p.steps.length) :
     Gives lane ts p (step p op l r m).1 (step p op l r m).2
       (stepValue lane ts (run lane ts p.steps) ⟨op, l, r, m⟩) := by
   unfold step
+  by_cases narrow : op = .wrap ∧ r < 4
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true narrow)]
+    exact refused_gives lane ts p _
+  rw [ite_eq_right_of_eq_false _ _ (eq_false narrow)]
+  have hw : op = .wrap → 1 ≤ r := fun e => by
+    have : ¬ r < 4 := fun h => narrow ⟨e, h⟩
+    omega
   dsimp only
   generalize hka : (if (twoOp op || oneOp op) = true then knownAt p l else none) = ka
   generalize hkb : (if twoOp op = true then knownAt p r else none) = kb
@@ -636,7 +654,6 @@ theorem bin_gives (lane : Lane) (ts : List Table) (q : Prog) (hg : Good lane ts 
     (hu : usesRight op = true) (hv : opResult lane ts op y a b = some v) :
     Gives lane ts q (step q op x y 0).1 (step q op x y 0).2 (some v) := by
   have s := step_gives lane ts q hg op x y 0 hop (fun f => (hx f).1) (fun f _ => (hy f).1)
-    (fun e => by subst e; simp [usesRight] at hu)
   refine gives_sub lane ts s fun f w h => ?_
   cases h
   have f' := (s.2.2 f).1
@@ -649,9 +666,9 @@ theorem bin_gives (lane : Lane) (ts : List Table) (q : Prog) (hg : Good lane ts 
 /-- A step of one register, as `exact_record_absolute`, `exact_record_wrap` and `exact_record_lookup` write it. -/
 theorem un_gives (lane : Lane) (ts : List Table) (q : Prog) (hg : Good lane ts q) (op : Op) (x r : Nat)
     (a v : Int) (hx : Holds lane ts q x a) (hop : readsRegister op = true) (hu : usesRight op = false)
-    (hw : op = .wrap → 1 ≤ r) (hv : opResult lane ts op r a 0 = some v) :
+    (hv : opResult lane ts op r a 0 = some v) :
     Gives lane ts q (step q op x r 0).1 (step q op x r 0).2 (some v) := by
-  have s := step_gives lane ts q hg op x r 0 hop (fun f => (hx f).1) (fun _ e => by simp [hu] at e) hw
+  have s := step_gives lane ts q hg op x r 0 hop (fun f => (hx f).1) (fun _ e => by simp [hu] at e)
   refine gives_sub lane ts s fun f w h => ?_
   cases h
   have ra := (hx (s.2.2 f).1).2
@@ -939,7 +956,7 @@ theorem above_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane t
     (hl : Holds lane ts p l a) (hr : Holds lane ts p r b) :
     Gives lane ts p (above p l r).1 (above p l r).2 (some (if b < a then 1 else 0)) := by
   have c := bin_gives lane ts p hg .compare l r a b _ hl hr rfl rfl rfl
-  have ab := un_gives lane ts _ c.1 .absolute _ 0 _ _ (gives_holds lane ts c) rfl rfl (by simp) rfl
+  have ab := un_gives lane ts _ c.1 .absolute _ 0 _ _ (gives_holds lane ts c) rfl rfl rfl
   have s := bin_gives lane ts _ ab.1 .sum _ _ _ _ _ (holds_after lane ts (gives_holds lane ts c) ab)
     (gives_holds lane ts ab) rfl rfl rfl
   have two := constant_gives lane ts _ s.1 2 (by decide)
@@ -1099,9 +1116,9 @@ theorem outward (a b : Int) (hb : b ≠ 0) :
 def wrap (p : Prog) (x bits : Nat) : Prog × Nat := step p .wrap x bits 0
 
 theorem wrap_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane ts p) (x bits : Nat) (a : Int)
-    (hx : Holds lane ts p x a) (hb : 1 ≤ bits) :
+    (hx : Holds lane ts p x a) :
     Gives lane ts p (wrap p x bits).1 (wrap p x bits).2 (some (a.bmod (2 ^ bits))) :=
-  un_gives lane ts p hg .wrap x bits a _ hx rfl rfl (fun _ => hb) rfl
+  un_gives lane ts p hg .wrap x bits a _ hx rfl rfl rfl
 
 /-- A value in `[-2^(bits - 1), 2^(bits - 1))` keeps its value through the wrap. -/
 theorem wrap_keeps (a : Int) (bits : Nat) (hb : 1 ≤ bits)
@@ -1119,7 +1136,7 @@ def absolute (p : Prog) (x : Nat) : Prog × Nat := step p .absolute x 0 0
 theorem absolute_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane ts p) (x : Nat) (a : Int)
     (hx : Holds lane ts p x a) :
     Gives lane ts p (absolute p x).1 (absolute p x).2 (some (a.natAbs : Int)) :=
-  un_gives lane ts p hg .absolute x 0 a _ hx rfl rfl (by simp) rfl
+  un_gives lane ts p hg .absolute x 0 a _ hx rfl rfl rfl
 
 /-- `exact_record_lookup`: the row that the low bits of the index select. -/
 def lookup (p : Prog) (index table : Nat) : Prog × Nat := step p .table index table 0
@@ -1129,7 +1146,6 @@ theorem lookup_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane 
     Gives lane ts p (lookup p index table).1 (lookup p index table).2
       (some ((t.row (a.natAbs % 2 ^ 32 % 2 ^ t.indexBits) : Nat) : Int)) := by
   have s := step_gives lane ts p hg .table index table 0 rfl (fun f => (hx f).1) (fun _ e => by simp [usesRight] at e)
-    (by simp)
   refine gives_sub lane ts s fun f w h => ?_
   cases h
   have f' := (s.2.2 f).1
@@ -1232,8 +1248,9 @@ def twoFrom (p : Prog) (e one power j : Nat) : Nat → Prog × Nat
     let pr := if j = 0 then se else step se.1 .product power se.2 0
     twoFrom pr.1 e one pr.2 (j + 1) k
 
-/-- `exact_record_two_to`: `2^exponent` as the product over its bits. -/
+/-- `exact_record_two_to`: `2^exponent` as the product over its bits. More than 32 bits fails the program. -/
 def twoTo (p : Prog) (e bits : Nat) : Prog × Nat :=
+  if 32 < bits then refused p else
   let o := constant p 1
   twoFrom o.1 e o.2 o.2 0 bits
 
@@ -1283,8 +1300,15 @@ theorem twoFrom_gives (lane : Lane) (ts : List Table) (e one : Nat) (E : Nat) :
     exact gives_trans lane ts st (gives_trans lane ts pt (gives_trans lane ts se (gives_trans lane ts pr rest)))
 
 theorem twoTo_gives (lane : Lane) (ts : List Table) (p : Prog) (hg : Good lane ts p) (e bits : Nat) (E : Nat)
-    (hE : Holds lane ts p e E) (hlt : E < 2 ^ bits) (hb : bits ≤ 32) :
+    (hE : Holds lane ts p e E) (hlt : E < 2 ^ bits) :
     Gives lane ts p (twoTo p e bits).1 (twoTo p e bits).2 (some (2 ^ E)) := by
+  unfold twoTo
+  by_cases wide : 32 < bits
+  · rw [ite_eq_left_of_eq_true _ _ (eq_true wide)]
+    exact refused_gives lane ts p _
+  rw [ite_eq_right_of_eq_false _ _ (eq_false wide)]
+  have hb : bits ≤ 32 := by omega
+  dsimp only
   have o := constant_gives lane ts p hg 1 (by decide)
   have one := gives_holds lane ts o
   have g := twoFrom_gives lane ts e (constant p 1).2 E bits 0 _ _ o.1 (by omega) (holds_after lane ts hE o) one

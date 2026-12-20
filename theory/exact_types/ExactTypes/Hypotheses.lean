@@ -987,20 +987,19 @@ def recordTables : List Record.Table := [Record.hostTable 3]
 /-- An open program with the constant 5 in its first register. -/
 def recordFive : Record.Prog × Nat := Record.constant (Record.opened recordRoom recordRoom recordRoom) 5
 
-/-- `step_gives` takes a `Good` program, an operation that reads registers, registers below the count and a wrap
-of 1 bit or more. `constant_gives` takes a value below `2^64`. `power_gives`, `twoTo_gives` and `powerOf_gives`
-take a register that holds an exponent below `2^bits`. `twoTo_gives` takes 32 bits or fewer. `powerOf_gives`
-takes a base below `2^64` and the table of its powers at the count of the tables. The program with the constant 5,
-the exponent 5 at 3 bits, the base 3 and a wrap of 4 bits meet them. -/
+/-- `step_gives` takes a `Good` program, an operation that reads registers and registers below the count.
+`constant_gives` takes a value below `2^64`. `power_gives`, `twoTo_gives` and `powerOf_gives` take a register that
+holds an exponent below `2^bits`. `powerOf_gives` takes a base below `2^64` and the table of its powers at the count
+of the tables. The program with the constant 5, the exponent 5 at 3 bits and the base 3 meet them. -/
 theorem record_witness :
     Record.Good recordLane recordTables recordFive.1 ∧ Record.readsRegister .sum = true ∧
       recordFive.1.failed = false ∧ recordFive.2 < recordFive.1.steps.length ∧ (5 : Nat) < 2 ^ 64 ∧
-      (5 : Nat) < 2 ^ 3 ∧ 3 ≤ 32 ∧ 1 ≤ 4 ∧ (3 : Nat) < 2 ^ 64 ∧
+      (5 : Nat) < 2 ^ 3 ∧ (3 : Nat) < 2 ^ 64 ∧
       Record.Holds recordLane recordTables recordFive.1 recordFive.2 5 ∧
       recordTables[recordFive.1.tables.length]? = some (Record.hostTable 3) := by
   have g := Record.constant_gives recordLane recordTables _
     (Record.opened_good recordLane recordTables recordRoom recordRoom recordRoom) 5 (by decide)
-  exact ⟨g.1, rfl, rfl, by decide, by decide, by decide, by decide, by decide, by decide,
+  exact ⟨g.1, rfl, rfl, by decide, by decide, by decide, by decide,
     Record.gives_holds recordLane recordTables g, rfl⟩
 
 /-! ## The fields of a double -/
@@ -1040,18 +1039,16 @@ theorem decimal_double_witness :
 
 /-! ## The exact double -/
 
-/-- The calls of `Edouble.lean` take spreads below `2^bits` or `2^range` with 32 bits or fewer, exponents within 64
-bits, a width of 1 bit or more, and a known shift below `2^32`. Exponents 0 at a range of 1 bit meet each one. -/
+/-- The calls of `Edouble.lean` take spreads below `2^bits` or `2^range`, exponents within 64 bits, and known sums
+below `2^62` in size. Exponents 0 at a range of 1 bit meet each one. -/
 theorem edouble_spread_witness :
-    ((0 : Int) - 0).natAbs < 2 ^ 1 ∧ 1 ≤ 32 ∧ (-2 ^ 63 ≤ (0 : Int) ∧ (0 : Int) < 2 ^ 63) ∧ 1 ≤ 1 ∧
-      ((0 : Int) ≤ 0 → ((0 : Int) - 0).toNat < 2 ^ 32) ∧ ((0 : Int) - 0 - 0).natAbs < 2 ^ 32 ∧
-      Record.small (0 + 0) = true := by
+    ((0 : Int) - 0).natAbs < 2 ^ 1 ∧ (-2 ^ 63 ≤ (0 : Int) ∧ (0 : Int) < 2 ^ 63) ∧ Record.small (0 + 0) = true := by
   decide
 
 /-- `intervalCut_spec` takes the ends below `2^(width + 2^range - 1)` in size. The ends 1 and 2 at a width of 1 bit
 and a range of 1 bit meet it. -/
 theorem edouble_cut_witness :
-    1 ≤ 1 ∧ 1 ≤ 32 ∧ (1 : Int).natAbs < 2 ^ (1 + 2 ^ 1 - 1) ∧ (2 : Int).natAbs < 2 ^ (1 + 2 ^ 1 - 1) := by
+    (1 : Int).natAbs < 2 ^ (1 + 2 ^ 1 - 1) ∧ (2 : Int).natAbs < 2 ^ (1 + 2 ^ 1 - 1) := by
   decide
 
 /-- `intervalQuotient_spec` takes a divisor that holds no 0 and a lift below `2^32`. The divisor `[1, 2]` at a width
@@ -1063,8 +1060,7 @@ theorem edouble_interval_quotient_witness : ((0 : Int) < 1 ∨ (2 : Int) < 0) �
 `3 ± 1`, each at the exponent 0, read at 0, meet each hypothesis. The quotient at an exponent gives a center and a
 radius, and the centers lie in their balls. -/
 theorem edouble_quotient_witness : ∃ cv rv, Edouble.clearOf 4 0 1 0 = 1 ∧ (0 : Int) ≤ 1 ∧
-    ((0 : Int) - 0).natAbs < 2 ^ 32 ∧ Record.small (0 + 0) = true ∧ ((0 : Int) + 0 - (0 + 0)).natAbs < 2 ^ 32 ∧
-    ((0 : Int) - 0 - 0).natAbs < 2 ^ 32 ∧ (min ((0 : Int) + 0) (0 + 0) - (0 + min 0 0) - 0).natAbs < 2 ^ 32 ∧
+    Record.small (0 + 0) = true ∧
     Edouble.RatioValue 3 (if Edouble.clearOf 4 0 1 0 = 1 then 4 else 1) (0 - 0 - 0) false cv ∧
     Edouble.RatioValue (Edouble.radiusTop 3 0 1 0 4 0 1 0)
       (if Edouble.clearOf 4 0 1 0 = 1 then ((4 : Int).natAbs : Int) * Edouble.marginOf 4 0 1 0 else 1)
@@ -1078,7 +1074,7 @@ theorem edouble_quotient_witness : ∃ cv rv, Edouble.clearOf 4 0 1 0 = 1 ∧ (0
     (min (0 + 0) (0 + 0) - (0 + min 0 0) - 0) true (by decide)
   have r := Edouble.val_nonneg 1 0 (by decide)
   unfold Edouble.InBall
-  exact ⟨cv, rv, by decide, by decide, by decide, by decide, by decide, by decide, by decide, hc, hr,
+  exact ⟨cv, rv, by decide, by decide, by decide, hc, hr,
     ⟨by grind, by grind⟩, ⟨by grind, by grind⟩⟩
 
 /-! ## The arms -/
@@ -1105,14 +1101,15 @@ theorem arm_ascending : Arm.Ascending armPositions := by
   have cj : j = 0 ∨ j = 1 ∨ j = 2 := by omega
   rcases ci with rfl | rfl | rfl <;> rcases cj with rfl | rfl | rfl <;> first | omega | decide
 
-/-- `upperBound_spec`, `threadHit_iff`, `kernelCount_spec` and `cudaArmAgreement_spec` take ascending `valid`
-positions, fewer than `2 ^ 32` of them, and a `valid` lag. The last takes places that meet the contract of
-`memor.sort`. `armPositions`, `agreeLag` and `armSorted` meet them. The CUDA arm at the lag 2 then gives 1, with the
-device and without it: the entry 1 at 5 finds 7 at the entry 2 with the same value. -/
+/-- `upperBound_spec`, `threadHit_iff` and `kernelCount_spec` take ascending `valid` positions and a `valid` lag.
+`kernelCount_spec` takes fewer than `2 ^ 64` positions. `cudaArmAgreement_spec` takes `valid` positions in any
+order, a `valid` lag, and places that meet the contract of `memor.sort`. `armPositions`, `agreeLag` and `armSorted`
+meet them. The CUDA arm at the lag 2 then gives 1, with the device and without it: the entry 1 at 5 finds 7 at the
+entry 2 with the same value. -/
 theorem cuda_witness :
     (∀ i, i < armPositions.length → (Hash.posAt armPositions i).valid 2) ∧ agreeLag.valid 2 ∧
       Hash.Sorted (Hash.places armPositions) armSorted ∧ Arm.Ascending armPositions ∧
-      armPositions.length < 2 ^ 32 ∧ 0 < armPositions.length ∧
+      armPositions.length < 2 ^ 64 ∧ 0 < armPositions.length ∧
       Arm.cudaArmAgreement true 2 1000 true true armPositions agreeValues agreeLag armSorted = 1 ∧
       Arm.cudaArmAgreement false 2 1000 true true armPositions agreeValues agreeLag armSorted = 1 :=
   ⟨arm_valid, (fromI64_spec 2 2#64 width_witness).1, by unfold Hash.Sorted; decide, arm_ascending, by decide,

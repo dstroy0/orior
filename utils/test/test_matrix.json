@@ -311,6 +311,16 @@
         "includes/exact_types/integers"
       ]
     },
+    "exact_arms": {
+      "desc": "",
+      "script": "utils/test/src/cu/types/integers/exact_arms_test.sh",
+      "src": [
+        "+<../includes/exact_types/*>"
+      ],
+      "tests": [
+        "includes/exact_types/integers"
+      ]
+    },
     "max_tree": {
       "desc": "The max tree.",
       "script": "utils/test/src/cu/engine/nbody/max_tree/run.sh",

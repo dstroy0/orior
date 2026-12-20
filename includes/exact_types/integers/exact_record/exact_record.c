@@ -189,6 +189,13 @@ static int exact_record_value(EngineRecordOperation operation, long long a, long
 unsigned int exact_record_step(ExactRecordProgram *program, EngineRecordOperation operation, unsigned int left,
                                unsigned int right, unsigned int member)
 {
+    // The engine encodes no wrap narrower than ENGINE_RECORD_WRAP_BITS_LEAST. Such a wrap fails the program, and the
+    // fold never gives it a value
+    if ((operation == ENGINE_RECORD_WRAP) && (right < ENGINE_RECORD_WRAP_BITS_LEAST))
+    {
+        program->failed = 1;
+        return 0u;
+    }
     const int two = (operation == ENGINE_RECORD_SUM) || (operation == ENGINE_RECORD_DIFFERENCE) ||
                     (operation == ENGINE_RECORD_PRODUCT) || (operation == ENGINE_RECORD_QUOTIENT) ||
                     (operation == ENGINE_RECORD_REMAINDER) || (operation == ENGINE_RECORD_EXACT_QUOTIENT) ||
@@ -589,6 +596,12 @@ unsigned int exact_record_power_of(ExactRecordProgram *program, unsigned long lo
 
 unsigned int exact_record_two_to(ExactRecordProgram *program, unsigned int exponent, unsigned int exponent_bits)
 {
+    // Each factor is 2^(1u << bit). C defines the shift only below 32 bits. A wider exponent fails the program
+    if (exponent_bits > 32u)
+    {
+        program->failed = 1;
+        return 0u;
+    }
     const unsigned int one = exact_record_constant(program, 1ULL);
     unsigned int power = one;
     for (unsigned int bit = 0u; bit < exponent_bits; bit += 1u)
