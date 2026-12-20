@@ -178,10 +178,13 @@ EMBED_INLINE unsigned int skeletonview_size(const SkeletonviewCtx *args)
                                     .pixels = (int)GUI_SKELETONVIEW_TEXT_SIZE);
 }
 
-// the bytes of the word `text`
+// The most bytes of a word of the view. It holds the longest word of a button, New Skin Placeholder
+#define SKELETONVIEW_WORD_BYTES 32ULL
+
+// the bytes of the word `text`, SKELETONVIEW_WORD_BYTES at most
 EMBED_INLINE unsigned long long skeletonview_word_length(const SkeletonviewCtx *args)
 {
-    return cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = 16ULL});
+    return cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = SKELETONVIEW_WORD_BYTES});
 }
 
 // `rect` filled with `color`, no further than the view
