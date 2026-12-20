@@ -175,6 +175,15 @@ void reddo2d_runner_started(const Reddo2dRunnerCfg *args)
     (void)EMBED_CALL(audio_device.opened, AudioDeviceCfg, .device = &runner->device, .mixer = &runner->mixer);
 }
 
+void reddo2d_runner_held(const Reddo2dRunnerCfg *args)
+{
+    Reddo2dRunner *const runner = args->runner;
+    runner->clock = (PhysicsClock){
+        .step = 1.0F / (float)runner->play.game.speed, .remaining = 0.0F, .cap = REDDO2D_RUNNER_STEPS_CAP};
+    runner->clock_ns = platform_clock_ns();
+    runner->steps = 0u;
+}
+
 unsigned int reddo2d_runner_due(const Reddo2dRunnerCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;

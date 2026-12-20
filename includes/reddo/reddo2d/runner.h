@@ -72,6 +72,9 @@ unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args);
 // The clock of `runner` begun at `speed` steps a second, else at the speed of its game, with no step yet. Then the
 // mixer begins on the sounds of the play and the device of the system opens. A system with no device gives no sound
 void reddo2d_runner_started(const Reddo2dRunnerCfg *args);
+// The clock of `runner` begun at the speed of its game, with no step and no rest. No sound begins. An editor holds the
+// world of the runner as it began, and draws it
+void reddo2d_runner_held(const Reddo2dRunnerCfg *args);
 // the whole steps of the time since the last read of the clock of `runner`, at most REDDO2D_RUNNER_STEPS_CAP
 unsigned int reddo2d_runner_due(const Reddo2dRunnerCfg *args);
 // The input `input` given to the world of `runner`, as a key or a pad. A key that repeats gives nothing. A blur lets go
@@ -119,18 +122,20 @@ typedef struct
     unsigned int (*rescaled)(const Reddo2dRunnerCfg *args);
     unsigned int (*scale)(const Reddo2dRunnerCfg *args);
     void (*started)(const Reddo2dRunnerCfg *args);
+    void (*held)(const Reddo2dRunnerCfg *args);
     unsigned int (*due)(const Reddo2dRunnerCfg *args);
     void (*input)(const Reddo2dRunnerCfg *args);
     unsigned int (*stepped)(const Reddo2dRunnerCfg *args);
     void (*drawn)(const Reddo2dRunnerCfg *args);
     void (*ended)(const Reddo2dRunnerCfg *args);
 } Reddo2dRunnerNs;
-EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, due, input, stepped, drawn, ended);
+EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended);
 EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .begun = reddo2d_runner_begun,
     .rescaled = reddo2d_runner_rescaled,
     .scale = reddo2d_runner_scale,
     .started = reddo2d_runner_started,
+    .held = reddo2d_runner_held,
     .due = reddo2d_runner_due,
     .input = reddo2d_runner_input,
     .stepped = reddo2d_runner_stepped,
