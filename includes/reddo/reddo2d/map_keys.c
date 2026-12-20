@@ -85,24 +85,32 @@ unsigned int reddo2d_map_keys(const Reddo2dMapCfg *args)
     unsigned int line = 0u;
     const unsigned int answer = map_parsed(args->text, args->length, &parse, args->owner, &line);
     const int tmx = parse.source.kind == REDDO2D_MAP_TMX;
-    const unsigned int node = (answer != REDDO2D_READ) ? REDDO2D_NONE
-                                                       : (tmx ? map_tmx_layer_node(&parse.xml, args->layer)
-                                                              : map_tmj_layer_node(&parse.source, args->layer));
-    for (unsigned int key = 0u; (node != REDDO2D_NONE) && (key < REDDO2D_MAP_KEYS); key += 1u)
+    unsigned int layers = 0u;
+    unsigned int node = (answer != REDDO2D_READ)
+                            ? REDDO2D_NONE
+                            : (tmx ? map_tmx_layer_node(&parse.xml, 0u) : map_tmj_layer_node(&parse.source, 0u));
+    while ((node != REDDO2D_NONE) && (layers < REDDO2D_MAP_LAYERS))
     {
-        if (tmx)
+        Reddo2dMapKey *const keys = &args->keys_out[layers * REDDO2D_MAP_KEYS];
+        for (unsigned int key = 0u; key < REDDO2D_MAP_KEYS; key += 1u)
         {
-            keys_tmx_place(&parse.xml, node, s_key_names[key], &args->keys_out[key]);
+            if (tmx)
+            {
+                keys_tmx_place(&parse.xml, node, s_key_names[key], &keys[key]);
+            }
+            else
+            {
+                keys_tmj_place(&parse.source, node, s_key_names[key], &keys[key]);
+            }
         }
-        else
-        {
-            keys_tmj_place(&parse.source, node, s_key_names[key], &args->keys_out[key]);
-        }
+        layers += 1u;
+        node = tmx ? map_tmx_layer_node(&parse.xml, layers) : map_tmj_layer_node(&parse.source, layers);
     }
     map_parse_ended(&parse, args->owner);
+    *args->layers_out = (node == REDDO2D_NONE) ? layers : 0u;
     if (answer != REDDO2D_READ)
     {
         return answer;
     }
-    return (node == REDDO2D_NONE) ? REDDO2D_RANGE : REDDO2D_READ;
+    return (node == REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_TOO_LARGE;
 }

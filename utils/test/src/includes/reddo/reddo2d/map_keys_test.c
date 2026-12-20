@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// map_keys_test.c: the check of the keys of a layer in the text of its file. In TMX and in TMJ, a key that the file
+// map_keys_test.c: the check of the keys of each layer in the text of its file. In TMX and in TMJ, a key that the file
 // gives has its value and the bytes of its removal. A key that the file does not give has the place of its write. The
-// layers count in the order of the read, through a group, and the call refuses a layer past the last
+// layers count in the order of the read, through a group
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
@@ -27,7 +27,8 @@ static const char s_tmj[] = "{\"layers\": [{\"type\": \"tilelayer\", \"name\": \
                             "\"o\"}]},\n"
                             " {\"type\": \"imagelayer\", \"visible\": false, \"name\": \"i\", \"parallaxx\": 0.25}]}\n";
 
-static Reddo2dMapKey s_keys[REDDO2D_MAP_KEYS];
+static Reddo2dMapKey s_keys[REDDO2D_MAP_LAYERS * REDDO2D_MAP_KEYS];
+static unsigned int s_layers;
 
 // the length of a terminated text of the check, a few hundred bytes at most
 static unsigned int length_of(const char *text)
@@ -35,12 +36,18 @@ static unsigned int length_of(const char *text)
     return (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = 4096u);
 }
 
-// the keys of the layer `layer` of `text` into s_keys: the answer
-static unsigned int keys_of(const char *text, unsigned int layer)
+// the keys of each layer of `text` into s_keys, and their count into s_layers: the answer
+static unsigned int keys_of(const char *text)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_keys, .val = 0, .bytes = sizeof(s_keys));
-    return EMBED_CALL(reddo2d_map.keys, Reddo2dMapCfg, .text = text, .length = length_of(text), .layer = layer,
-                      .keys_out = s_keys, .owner = g_view_owner);
+    return EMBED_CALL(reddo2d_map.keys, Reddo2dMapCfg, .text = text, .length = length_of(text), .keys_out = s_keys,
+                      .layers_out = &s_layers, .owner = g_view_owner);
+}
+
+// the key `key` of the layer `layer` in s_keys
+static const Reddo2dMapKey *key_of(unsigned int layer, unsigned int key)
+{
+    return &s_keys[(layer * REDDO2D_MAP_KEYS) + key];
 }
 
 // whether the bytes of `text` from `from` to the byte before `to` are the terminated `expected`
@@ -51,52 +58,52 @@ static int span_is(const char *text, unsigned int from, unsigned int to, const c
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text + from, .other = expected, .bytes = length) == 0);
 }
 
-// whether `text` gives the key `key` of s_keys, with the value `value` and the removal `removal`
-static int given(const char *text, unsigned int key, const char *value, const char *removal)
+// whether `text` gives the key `key` of the layer `layer`, with the value `value` and the removal `removal`
+static int given(const char *text, unsigned int layer, unsigned int key, const char *value, const char *removal)
 {
-    const Reddo2dMapKey *const found = &s_keys[key];
+    const Reddo2dMapKey *const found = key_of(layer, key);
     return (found->given == 1u) && span_is(text, found->at, found->at + found->length, value) &&
            span_is(text, found->from, found->to, removal);
 }
 
-// whether `text` does not give the key `key` of s_keys, and its write goes before the byte `next` of `text`
-static int absent(const char *text, unsigned int key, char next)
+// whether `text` does not give the key `key` of the layer `layer`, and its write goes between the bytes `before` and
+// `next` of `text`
+static int absent(const char *text, unsigned int layer, unsigned int key, char before, char next)
 {
-    const Reddo2dMapKey *const found = &s_keys[key];
-    return (found->given == 0u) && (found->from == found->to) && (text[found->from] == next);
+    const Reddo2dMapKey *const found = key_of(layer, key);
+    return (found->given == 0u) && (found->from == found->to) && (text[found->from - 1u] == before) &&
+           (text[found->from] == next);
 }
 
 static void tmx_checked(void)
 {
     const char *const text = s_tmx;
-    cli_check((keys_of(text, 0u) == REDDO2D_READ) && absent(text, KEY_OFFSET_X, '/') &&
-                  (text[s_keys[KEY_OFFSET_X].from - 1u] == '"') && (s_keys[KEY_OFFSET_X].json == 0u),
+    cli_check((keys_of(text) == REDDO2D_READ) && (s_layers == 4u),
+              "each layer of TMX counts, through a group, and an object layer counts as a layer");
+    cli_check(absent(text, 0u, KEY_OFFSET_X, '"', '/') && (key_of(0u, KEY_OFFSET_X)->json == 0u),
               "a TMX key that the layer does not give goes after its last attribute");
-    cli_check((keys_of(text, 1u) == REDDO2D_READ) && given(text, KEY_OFFSET_X, "8", " offsetx=\"8\"") &&
-                  given(text, KEY_OPACITY, "0.5", " opacity=\"0.5\"") && absent(text, KEY_OFFSET_Y, '>'),
+    cli_check(given(text, 1u, KEY_OFFSET_X, "8", " offsetx=\"8\"") &&
+                  given(text, 1u, KEY_OPACITY, "0.5", " opacity=\"0.5\"") && absent(text, 1u, KEY_OFFSET_Y, '"', '>'),
               "a TMX layer inside a group gives its own keys, and a removal takes the blank before each");
-    cli_check((keys_of(text, 2u) == REDDO2D_READ) && given(text, KEY_VISIBLE, "0", " visible=\"0\""),
-              "an object layer of TMX counts as a layer");
-    cli_check((keys_of(text, 3u) == REDDO2D_READ) && absent(text, KEY_PARALLAX_X, '/') &&
-                  (text[s_keys[KEY_PARALLAX_X].from - 1u] == 'r'),
+    cli_check(given(text, 2u, KEY_VISIBLE, "0", " visible=\"0\""), "an object layer of TMX gives its keys");
+    cli_check(absent(text, 3u, KEY_PARALLAX_X, 'r', '/'),
               "a TMX key of an element with no attributes goes after its name");
-    cli_check(keys_of(text, 4u) == REDDO2D_RANGE, "a TMX layer past the last is refused");
 }
 
 static void tmj_checked(void)
 {
     const char *const text = s_tmj;
-    cli_check((keys_of(text, 0u) == REDDO2D_READ) && given(text, KEY_OPACITY, "0.5", ", \"opacity\": 0.5") &&
-                  absent(text, KEY_OFFSET_X, '"') && (text[s_keys[KEY_OFFSET_X].from - 1u] == '{') &&
-                  (s_keys[KEY_OFFSET_X].json == 1u),
+    cli_check((keys_of(text) == REDDO2D_READ) && (s_layers == 3u), "each layer of TMJ counts, through a group");
+    cli_check(given(text, 0u, KEY_OPACITY, "0.5", ", \"opacity\": 0.5") && absent(text, 0u, KEY_OFFSET_X, '{', '"') &&
+                  (key_of(0u, KEY_OFFSET_X)->json == 1u),
               "a TMJ removal of the last member takes the comma before it, and a write goes after the open brace");
-    cli_check((keys_of(text, 1u) == REDDO2D_READ) && given(text, KEY_OFFSET_X, "8", "\"offsetx\": 8, "),
+    cli_check(given(text, 1u, KEY_OFFSET_X, "8", "\"offsetx\": 8, "),
               "a TMJ layer inside a group gives its own keys, and a removal takes the comma after a member");
-    cli_check((keys_of(text, 2u) == REDDO2D_READ) && given(text, KEY_VISIBLE, "false", "\"visible\": false, ") &&
-                  given(text, KEY_PARALLAX_X, "0.25", ", \"parallaxx\": 0.25"),
+    cli_check(given(text, 2u, KEY_VISIBLE, "false", "\"visible\": false, ") &&
+                  given(text, 2u, KEY_PARALLAX_X, "0.25", ", \"parallaxx\": 0.25"),
               "an image layer of TMJ gives its keys");
-    cli_check(keys_of(text, 3u) == REDDO2D_RANGE, "a TMJ layer past the last is refused");
-    cli_check(keys_of("hello", 0u) == REDDO2D_MARKUP, "a text that is not XML or JSON is refused");
+    cli_check((keys_of("hello") == REDDO2D_MARKUP) && (s_layers == 0u),
+              "a text that is not XML or JSON is refused with no layers");
 }
 
 int program_main(int word_count, char **words)
