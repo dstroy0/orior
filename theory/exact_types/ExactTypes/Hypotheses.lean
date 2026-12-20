@@ -17,15 +17,17 @@ import ExactTypes.Record
 import ExactTypes.DoubleFields
 import ExactTypes.DecimalDouble
 import ExactTypes.Edouble
+import ExactTypes.Arm
+import ExactTypes.Widths
 
 /-!
 # exact_types, the tests of the hypotheses
 
 Each theorem of `Word.lean`, `Limbs.lean`, `Integer.lean`, `Shift.lean`, `Product.lean`, `Karatsuba.lean`,
 `Multiply.lean`, `Fermat.lean`, `Fourier.lean`, `Transform.lean`, `Divide.lean`, `Gcd.lean`, `Decimal.lean`,
-`Hash.lean`, `Line.lean`, `Record.lean`, `DoubleFields.lean`, `DecimalDouble.lean` and `Edouble.lean` holds
-under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold at the same time.
-Thus no theorem holds only because no value meets its hypotheses.
+`Hash.lean`, `Line.lean`, `Record.lean`, `DoubleFields.lean`, `DecimalDouble.lean`, `Edouble.lean`, `Arm.lean` and
+`Widths.lean` holds under its hypotheses. This file gives witnesses: values where all the hypotheses of a theorem hold
+at the same time. Thus no theorem holds only because no value meets its hypotheses.
 
 The witnesses of `addSigned_spec`, `add_spec`, `subtract_spec`, `compare_spec`, `equal_spec` and `shiftLeft_spec` are
 5, -3 and 0 at a width of 2 limbs. `fromI64_spec` and `zero_valid` give that each one is `valid`.
@@ -1078,5 +1080,70 @@ theorem edouble_quotient_witness : ∃ cv rv, Edouble.clearOf 4 0 1 0 = 1 ∧ (0
   unfold Edouble.InBall
   exact ⟨cv, rv, by decide, by decide, by decide, by decide, by decide, by decide, by decide, hc, hr,
     ⟨by grind, by grind⟩, ⟨by grind, by grind⟩⟩
+
+/-! ## The arms -/
+
+/-- The positions 5, 5 and 7 at a width of 2 limbs, in ascending order. -/
+def armPositions : List Exact := [fromI64 2 5#64, fromI64 2 5#64, fromI64 2 7#64]
+
+/-- The places of `armPositions` in the order of their hashes. -/
+def armSorted : List Hash.Place :=
+  [⟨0xADFDAC1853873813#64, 0⟩, ⟨0xADFDAC1853873813#64, 1⟩, ⟨0xBF50A2185D573569#64, 2⟩]
+
+/-- Each position of `armPositions` is `valid` at a width of 2 limbs. -/
+theorem arm_valid : ∀ i, i < armPositions.length → (Hash.posAt armPositions i).valid 2
+  | 0, _ => (fromI64_spec 2 5#64 width_witness).1
+  | 1, _ => (fromI64_spec 2 5#64 width_witness).1
+  | 2, _ => (fromI64_spec 2 7#64 width_witness).1
+  | _ + 3, h => absurd h (by simp [armPositions])
+
+/-- `armPositions` ascend. -/
+theorem arm_ascending : Arm.Ascending armPositions := by
+  intro i j hij hj
+  have hj' : j < 3 := hj
+  have ci : i = 0 ∨ i = 1 ∨ i = 2 := by omega
+  have cj : j = 0 ∨ j = 1 ∨ j = 2 := by omega
+  rcases ci with rfl | rfl | rfl <;> rcases cj with rfl | rfl | rfl <;> first | omega | decide
+
+/-- `upperBound_spec`, `threadHit_iff`, `kernelCount_spec` and `cudaArmAgreement_spec` take ascending `valid`
+positions, fewer than `2 ^ 32` of them, and a `valid` lag. The last takes places that meet the contract of
+`memor.sort`. `armPositions`, `agreeLag` and `armSorted` meet them. The CUDA arm at the lag 2 then gives 1, with the
+device and without it: the entry 1 at 5 finds 7 at the entry 2 with the same value. -/
+theorem cuda_witness :
+    (∀ i, i < armPositions.length → (Hash.posAt armPositions i).valid 2) ∧ agreeLag.valid 2 ∧
+      Hash.Sorted (Hash.places armPositions) armSorted ∧ Arm.Ascending armPositions ∧
+      armPositions.length < 2 ^ 32 ∧ 0 < armPositions.length ∧
+      Arm.cudaArmAgreement true 2 1000 true true armPositions agreeValues agreeLag armSorted = 1 ∧
+      Arm.cudaArmAgreement false 2 1000 true true armPositions agreeValues agreeLag armSorted = 1 :=
+  ⟨arm_valid, (fromI64_spec 2 2#64 width_witness).1, by unfold Hash.Sorted; decide, arm_ascending, by decide,
+    by decide, by decide, by decide⟩
+
+/-- `sveEq_spec`, `sveCmp_spec` and `sve_arm` take a vector of at least 1 lane. `sveEqual_spec` and
+`sveCompare_spec` also take a block test that finds a lane that differs. 4 lanes and `sveAny` meet them. The equality
+of SVE then gives 1 on 5 and 5, and 0 on 5 and 7, over 2 limbs. -/
+theorem sve_witness :
+    0 < 4 ∧ (∀ a, Arm.sveAny (fromI64 2 5#64).limb (fromI64 2 7#64).limb a 2 4 = true ↔
+      ∃ j, j < 4 ∧ a + j < 2 ∧ Arm.limb (fromI64 2 5#64).limb (a + j) ≠ Arm.limb (fromI64 2 7#64).limb (a + j)) ∧
+      Arm.sveEq 4 2 (fromI64 2 5#64).limb (fromI64 2 5#64).limb = true ∧
+      Arm.sveEq 4 2 (fromI64 2 5#64).limb (fromI64 2 7#64).limb = false :=
+  ⟨by decide, Arm.sveAny_spec _ _ 2 4, by rw [Arm.sveEq_spec 4 2 (by decide)]; decide,
+    by rw [Arm.sveEq_spec 4 2 (by decide)]; decide⟩
+
+/-- `avx512Rest_spec` takes fewer than 16 limbs left. The loops of AVX2, AVX-512 and NEON then give the order of
+`magnitude_compare`: -1 on 5 and 7 over 2 limbs. -/
+theorem vector_witness :
+    1 < 16 ∧ Arm.avx512Rest (fromI64 2 5#64).limb (fromI64 2 5#64).limb 1 = true ∧
+      Arm.avx2Compare 2 (fromI64 2 5#64).limb (fromI64 2 7#64).limb = -1 ∧
+      Arm.avx512Compare 2 (fromI64 2 5#64).limb (fromI64 2 7#64).limb = -1 ∧
+      Arm.neonCompare 2 (fromI64 2 5#64).limb (fromI64 2 7#64).limb = -1 := by
+  rw [Arm.avx2Compare_spec, Arm.avx512Compare_spec, Arm.neonCompare_spec]
+  decide
+
+/-! ## The widths -/
+
+/-- `limbs_of_bits` and `digits_fit` take widths that pass the static asserts. The defaults pass them. -/
+theorem widths_witness :
+    Widths.powerTest 4096 = true ∧ Widths.limbsTest 4096 128 = true ∧ Widths.digitsTest 1024 4096 = true :=
+  ⟨Widths.defaults_pass.1, Widths.defaults_pass.2.1, Widths.defaults_pass.2.2.1⟩
 
 end ExactTypes.Hypotheses

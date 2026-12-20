@@ -17,4 +17,6 @@ import ExactTypes.Record
 import ExactTypes.DoubleFields
 import ExactTypes.DecimalDouble
 import ExactTypes.Edouble
+import ExactTypes.Arm
+import ExactTypes.Widths
 import ExactTypes.Hypotheses
