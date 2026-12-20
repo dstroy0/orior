@@ -675,6 +675,32 @@ static void renderings_checked(void)
     cli_check(lamps_set(NULL, 0u, NULL, 0u) && region_recorded(0u, 0u), "the lamps of the check go");
 }
 
+// the lamps of surface 0 set to `lamp` alone, with the default styles and the HDR emulation scale `scale`
+static int scaled_set(const CompositorLamp *lamp, float scale)
+{
+    return EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = &s_compositor, .surface = 0u,
+                      .lamps = lamp, .count = 1u, .hdr_scale = scale);
+}
+
+// The HDR emulation scale of Unity keeps the light of a style at the scale at most, in 255 steps of it. Without a
+// scale, the light is whole. A gray of 0x40 under a light of 2 is 0x80 whole, and 0x40 under a scale of 1
+static void hdrs_checked(void)
+{
+    CompositorLamp lamp = global_lamp(0u, 2.0f);
+    cli_check(region_recorded(0u, 0u) && scaled_set(&lamp, 0.0f) && (composed() == 1u) &&
+                  (at_raster(9u, 9u) == 0xff808080u),
+              "with no HDR emulation scale, a light of 2 doubles the color");
+    cli_check(scaled_set(&lamp, 1.0f) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff404040u),
+              "an HDR emulation scale of 1 keeps the light of the style at 1");
+    lamp.intensity = 0.25f;
+    cli_check(scaled_set(&lamp, 32767.0f) && (composed() == 1u) && (at_raster(9u, 9u) == 0xff000000u),
+              "the light steps in 255 levels of the scale: a light of 0.25 is below half of the first level");
+    cli_check(!scaled_set(&lamp, 0.5f) && (s_compositor.surface[0].hdr_scale == 32767.0f),
+              "an HDR emulation scale below 1 is a refusal, and the scale before it stays");
+    cli_check(lamps_set(NULL, 0u, NULL, 0u) && (s_compositor.surface[0].hdr_scale == 0.0f),
+              "the lamps of the check go, and the scale with them");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -689,6 +715,7 @@ int program_main(int word_count, char **words)
     casters_checked();
     shadow_material_checked();
     renderings_checked();
+    hdrs_checked();
     outlines_checked();
     penumbras_checked();
     roles_checked();

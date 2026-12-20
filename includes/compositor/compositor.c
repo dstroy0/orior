@@ -370,6 +370,7 @@ int compositor_surface_open(const CompositorSurfaceCfg *args)
     surface->points = 0u;
     surface->edges = 0u;
     surface->lamp_layers = 0u;
+    surface->hdr_scale = 0.0f;
     compositor_lamp_styles(surface->style, NULL);
     surface->words = ((surface->columns * surface->rows) + 63u) >> 6u;
     const embed_u32 cells = surface->columns * surface->rows;

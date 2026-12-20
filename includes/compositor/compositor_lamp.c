@@ -346,7 +346,8 @@ int compositor_lamps(const CompositorLampsCfg *args)
     Compositor *const compositor = args->compositor;
     if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
         (args->count > compositor->lamps_room) || (args->point_count > compositor->points_room) ||
-        ((args->count != 0u) && (args->lamps == NULL)) || ((args->point_count != 0u) && (args->points == NULL)))
+        ((args->count != 0u) && (args->lamps == NULL)) || ((args->point_count != 0u) && (args->points == NULL)) ||
+        ((args->hdr_scale != 0.0f) && !((args->hdr_scale >= 1.0f) && (args->hdr_scale <= 32767.0f))))
     {
         return 0;
     }
@@ -371,7 +372,7 @@ int compositor_lamps(const CompositorLampsCfg *args)
     {
         lamp_layers |= args->lamps[at].layers & LAMP_LAYER_BITS;
     }
-    changed_all |= (lamp_layers != surface->lamp_layers);
+    changed_all |= (lamp_layers != surface->lamp_layers) || (args->hdr_scale != surface->hdr_scale);
     // Each lamp that changed marks the box that it lit and the box that it lights now. A lamp compares its fields, and
     // a freeform lamp its points too. The old box and the old lamp at a place go before the new ones take that place
     const embed_u32 most = (args->count > surface->lamps) ? args->count : surface->lamps;
@@ -419,6 +420,7 @@ int compositor_lamps(const CompositorLampsCfg *args)
     surface->lamps = args->count;
     surface->points = args->point_count;
     surface->lamp_layers = lamp_layers;
+    surface->hdr_scale = args->hdr_scale;
     return 1;
 }
 
@@ -1313,6 +1315,27 @@ static int lamp_renders(embed_u32 lamp, embed_u32 command)
     return (lamp == 0u) || (command == 0u) || ((lamp & command) != 0u);
 }
 
+// The light of each style of `used` in `light` kept from 0 to `scale`, and stepped to 255 levels of it. Unity writes
+// the light over `scale` to a light texture of 8 bits. Then the combine reads it back times `scale`
+static void lamp_set_kept(float scale, embed_u32 used, float *light)
+{
+    const float step = scale / 255.0f;
+    for (embed_u32 style = 0u; style < COMPOSITOR_STYLES; style += 1u)
+    {
+        if (((used >> style) & 1u) == 0u)
+        {
+            continue;
+        }
+        float *const field = light + ((embed_u64)style * COMPOSITOR_TILE_PIXELS * 3u);
+        for (embed_u32 at = 0u; at < (COMPOSITOR_TILE_PIXELS * 3u); at += 1u)
+        {
+            const float kept = (field[at] < 0.0f) ? 0.0f : ((field[at] > scale) ? scale : field[at]);
+            // the level lies from 0 to 255, and the add of a half rounds it to the nearest
+            field[at] = (float)(embed_u32)((kept / step) + 0.5f) * step;
+        }
+    }
+}
+
 // The light of each style in `light` for the commands with the rendering layers `rendering`. It is the sum of the
 // light of the `reached` lamps of the tile that light those layers. The styles of `used` start at 0
 static void lamp_set_make(const LampTile *tile, embed_u32 reached, embed_u32 used, embed_u32 rendering, float *light)
@@ -1337,6 +1360,10 @@ static void lamp_set_make(const LampTile *tile, embed_u32 reached, embed_u32 use
         {
             lamp_field_add(tile, &terms, light);
         }
+    }
+    if (surface->hdr_scale > 0.0f)
+    {
+        lamp_set_kept(surface->hdr_scale, used, light);
     }
 }
 

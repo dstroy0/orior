@@ -82,6 +82,7 @@ The first statement is `game` and a name. These statements can follow it at the 
 | `light_point <light> <x> <y>` | a point of the shape of a freeform light (Lights) | none |
 | `caster_point <object> <x> <y>` | a point of the shape of a `shape_editor` shadow caster (Lights) | none |
 | `blend_style <index> <mode>` | the blend of the light of a style (Lights) | the four styles of Unity |
+| `hdr_emulation_scale <n>` | the most light that a style keeps, from 1 to 32767 (Lights) | the light is not kept |
 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
 room the size of its view.
@@ -500,6 +501,11 @@ A game that gives no style has the four styles of a new 2D renderer of Unity:
 | 1 | `additive` | none |
 | 2 | `multiply` | `r` |
 | 3 | `additive` | `r` |
+
+`hdr_emulation_scale <n>` is the HDR Emulation Scale of the 2D renderer of Unity, where its light textures hold 8 bits.
+The light of each style at a pixel is then kept from 0 to n, and it steps in 255 levels of n. Thus the scale 1 keeps
+the light of each style at 1, and the light of two lights over a pixel adds to 1 at most. A game without the statement
+keeps the whole light of each style, as a light texture of HDR holds it. The statement comes once at most.
 
 ## Events
 

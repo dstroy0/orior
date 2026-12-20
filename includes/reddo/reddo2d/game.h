@@ -477,7 +477,8 @@ typedef struct
 
 // A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
 // The head holds the path of the font of its texts, empty where none, with its size in pixels and its line. Then it
-// holds the blend styles of its lights, with a bit for each style that a line gives.
+// holds the blend styles of its lights, with a bit for each style that a line gives. Then it holds the HDR emulation
+// scale in 16.16, 0 where no line gives it.
 //
 // The names are in the order of their bytes. The rules go by their event, their object, their other object, their
 // detail, their state and their key. Inside that, they keep the order of the file
@@ -492,6 +493,7 @@ typedef struct
     unsigned int font_line;
     Reddo2dStyle style[REDDO2D_STYLES];
     unsigned int styles_given;
+    embed_i32 hdr_scale;
     Reddo2dGameCounts room;
     Reddo2dGameCounts count;
     Reddo2dObject *objects;

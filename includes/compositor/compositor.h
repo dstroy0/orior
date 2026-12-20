@@ -142,8 +142,8 @@ typedef struct
 #define COMPOSITOR_OVERLAP_ALPHA_BLEND 1u
 
 // How a lamp reads the normal maps: not at all, or with the light at its normal distance over the plane. Accurate takes
-// the way to the light at each pixel. Fast blends the ways at the corners of the whole box of the lamp. Unity takes them
-// at the vertices of the mesh of the light
+// the way to the light at each pixel. Fast blends the ways at the corners of the whole box of the lamp. Unity takes
+// them at the vertices of the mesh of the light
 #define COMPOSITOR_NORMALS_OFF 0u
 #define COMPOSITOR_NORMALS_FAST 1u
 #define COMPOSITOR_NORMALS_ACCURATE 2u
@@ -465,7 +465,8 @@ typedef struct
 // lights over it, how many, and the color of the light that falls on each pixel from no place.
 //
 // Last it holds its lamps with the box that each reaches, its freeform points and its caster edges, with how many of
-// each. It holds its blend styles, and the bits of the layers that a lamp lights
+// each. It holds its blend styles, and the bits of the layers that a lamp lights. Then it holds the HDR emulation scale
+// of its light, or 0 where the light is not kept
 typedef struct
 {
     int open;
@@ -492,6 +493,7 @@ typedef struct
     embed_u32 edges;
     CompositorStyle style[COMPOSITOR_STYLES];
     embed_u32 lamp_layers;
+    float hdr_scale;
 } CompositorSurface;
 
 // An image a command puts: its pixels, BGRA multiplied by their alpha, row after row of its width
@@ -609,9 +611,13 @@ void compositor_light_row_scalar(const CompositorLightRowCfg *args);
 // with the red mask, and additive with the red mask. The call marks the tiles that each changed lamp reaches, before
 // and after.
 //
+// Where `hdr_scale` is not 0, it is the HDR emulation scale of Unity. The light of each style is then kept from 0 to
+// `hdr_scale` and stepped to 255 levels of it, as a light texture of 8 bits holds it.
+//
 // The result is 1, or 0 with no change where the surface is not open or a count passes its limit. It is 0 where a lamp
-// has a kind, a style, an overlap or a normal mode past its table. It is 0 where its points pass the points given, or
-// where a sprite lamp names no image or a rectangle past it
+// has a kind, a style, an overlap or a normal mode past its table. It is 0 for an HDR emulation scale past 1 to 32767
+// that is not 0. It is 0 where its points pass the points given, or where a sprite lamp names no image or a rectangle
+// past it
 int compositor_lamps(const CompositorLampsCfg *args);
 // The caster edges over `surface` set to the `count` of `edges`. The call marks the tiles that each shadowed lamp
 // reaches. The result is 1, or 0 with no change where the surface is not open or the count passes its limit
@@ -836,6 +842,7 @@ struct CompositorLampsCfg
     const CompositorPoint *points;
     embed_u32 point_count;
     const CompositorStyle *styles;
+    float hdr_scale;
 };
 
 struct CompositorCastersCfg

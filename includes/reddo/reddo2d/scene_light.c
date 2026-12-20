@@ -1148,9 +1148,10 @@ unsigned int scene_lamps_set(const SceneView *view, embed_u32 *layers_out)
     const unsigned int lamps = fits ? gather.lamps : 0u;
     const unsigned int points = fits ? gather.points : 0u;
     const unsigned int edges = fits ? gather.edges : 0u;
-    const int lit = EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = view->compositor,
-                               .surface = view->surface, .lamps = scene->lamps, .count = lamps,
-                               .points = scene->lamp_points, .point_count = points, .styles = styles);
+    const int lit =
+        EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = view->compositor, .surface = view->surface,
+                   .lamps = scene->lamps, .count = lamps, .points = scene->lamp_points, .point_count = points,
+                   .styles = styles, .hdr_scale = light_float(game->hdr_scale));
     const int cast = EMBED_CALL(compositor_lamp.casters, CompositorCastersCfg, .compositor = view->compositor,
                                 .surface = view->surface, .edges = scene->edges, .count = edges);
     *layers_out = view->compositor->surface[view->surface].lamp_layers;

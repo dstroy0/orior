@@ -35,7 +35,8 @@ typedef struct
 #define GAME_STATEMENT_LIGHT_POINT 11u
 #define GAME_STATEMENT_BLEND_STYLE 12u
 #define GAME_STATEMENT_CASTER_POINT 13u
-#define GAME_STATEMENTS 14u
+#define GAME_STATEMENT_HDR_SCALE 14u
+#define GAME_STATEMENTS 15u
 
 // the words of the statements, in the order of their codes (game_statement.c)
 extern const StatementWords g_game_statements;

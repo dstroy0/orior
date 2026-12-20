@@ -11,8 +11,8 @@
 
 // the words of the statements, in the order of their codes
 static const char *const s_statements[GAME_STATEMENTS] = {
-    "game",     "view", "speed", "atlas", "map",         "object",      "variable",
-    "instance", "font", "sound", "light", "light_point", "blend_style", "caster_point"};
+    "game", "view",  "speed", "atlas",       "map",         "object",       "variable",           "instance",
+    "font", "sound", "light", "light_point", "blend_style", "caster_point", "hdr_emulation_scale"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
@@ -331,6 +331,26 @@ static unsigned int game_named_read(const GameRead *read, unsigned int statement
     return answer;
 }
 
+// The number of a head statement of one number, from `low` to `high`, into `value` in 16.16. A value that is not 0
+// comes from a line before it. The answer is REDDO2D_READ, REDDO2D_WORD_COUNT, REDDO2D_NUMBER, REDDO2D_RANGE or
+// REDDO2D_TWICE
+static unsigned int game_scale_read(const StatementWord *words, unsigned int count, double low, double high,
+                                    embed_i32 *value)
+{
+    if (count != 2u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if (*value != 0)
+    {
+        return REDDO2D_TWICE;
+    }
+    double number = 0.0;
+    unsigned int answer = statement_number(words[1], &number);
+    answer = ((answer == REDDO2D_READ) && ((number < low) || (number > high))) ? REDDO2D_RANGE : answer;
+    return (answer == REDDO2D_READ) ? statement_fixed(number, value) : answer;
+}
+
 unsigned int game_statement_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at)
 {
     Reddo2dGame *const game = read->game;
@@ -375,6 +395,8 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
         return game_style_read(read, words, count);
     case GAME_STATEMENT_CASTER_POINT:
         return game_caster_point_read(read, words, count, at);
+    case GAME_STATEMENT_HDR_SCALE:
+        return game_scale_read(words, count, 1.0, 32767.0, &game->hdr_scale);
     default:
         return game_named_read(read, statement, words, count, at);
     }
