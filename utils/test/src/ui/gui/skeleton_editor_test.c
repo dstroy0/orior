@@ -2857,7 +2857,7 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)editor_stepped(key, "skel/rope_bend.skeleton");
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE + 1u);
     // the rows of the tree: root, the slot line, and then the path
-    const unsigned int button = GUI_SKELETONVIEW_DEFORM_KEYS + 2u;
+    const unsigned int button = GUI_SKELETONVIEW_ROW_BUTTONS + 2u;
     cli_check((shown_read().tree[2].key_state == CLI_SKELETON_EDITOR_KEY_NONE) &&
                   (shown_read().tree[1].key_state == CLI_SKELETON_EDITOR_KEY_OFF),
               "in animate mode, the row of the path in the tree has a key button with no key");
@@ -2904,6 +2904,77 @@ static void deform_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     cli_check(!view_holds(key, ".deform("), "one undo takes back the keys of the drag");
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_AUTO);
     (void)pressed(work, frame, glyphs, GUI_SKELETONVIEW_MODE);
+    EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
+}
+
+// A skeleton with a skin bone. Its `slot` finds its `boundingbox` in the skin crown alone
+static const char s_crown[] = "skeleton crown\n"
+                              "x -8\n"
+                              "y -8\n"
+                              "size 16 16\n"
+                              "bone root length 4\n"
+                              "bone root.hat y 4 skin true\n"
+                              "slot root.body attachment square\n"
+                              "slot root.hat.cap attachment cap\n"
+                              "skin default\n"
+                              "attachment root.body.square region\n"
+                              "rect -4 -4 8 8 color ff0000ff\n"
+                              "end\n"
+                              "end\n"
+                              "skin crown bones root.hat\n"
+                              "attachment root.hat.cap.cap boundingbox\n"
+                              "vertices -2 -2 2 -2 2 2 -2 2\n"
+                              "end\n"
+                              "end\n";
+
+// the row of the tree of the kind `kind` whose name is `name`, or the count of the rows where none is
+static unsigned int tree_row_found(unsigned int kind, const char *name)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    unsigned int found = shown.rows;
+    for (unsigned int at = shown.rows; at > 0u; at -= 1u)
+    {
+        const int same = (shown.tree[at - 1u].kind == kind) &&
+                         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.tree[at - 1u].name, .other = name,
+                                    .cap = REDDO2D_CHAIN_BYTES);
+        found = same ? (at - 1u) : found;
+    }
+    return found;
+}
+
+// 1 where the outline of the `slot` cap shows its `boundingbox`
+static int cap_shown(void)
+{
+    const CliSkeletonEditorShown shown = shown_read();
+    return (shown.outline_count == 1u) && (shown.outlines[0].attachment != REDDO2D_NONE);
+}
+
+// The active skin of Spine. The skin default has no visibility dot, and each other skin has one. A press on the dot of
+// crown makes it active: its skin bone shows its `slot`, and the outline of its `boundingbox` shows. A second press
+// leaves no skin active
+static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/crown.skeleton", s_crown);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/crown.skeleton", key_text);
+    (void)EMBED_CALL(cli_skeleton_editor.opened, CliSkeletonEditorCfg, .key = key);
+    baked("skel/crown.skeleton", s_crown, 1ULL);
+    (void)editor_stepped(key, "skel/crown.skeleton");
+    const unsigned int plain = tree_row_found(REDDO2D_TREE_SKIN, "default");
+    const unsigned int crown = tree_row_found(REDDO2D_TREE_SKIN, "crown");
+    cli_check((crown < shown_read().rows) && (shown_read().tree[plain].dot == CLI_SKELETON_TREE_DOT_NONE) &&
+                  (shown_read().tree[crown].dot == CLI_SKELETON_TREE_DOT_OFF) && !cap_shown(),
+              "the skin default has no visibility dot, and the dot of crown is off");
+    int dot_x = 0;
+    int dot_y = 0;
+    cli_check(part_found(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown, &dot_x, &dot_y),
+              "the visibility dot stands at the right of the row of the skin");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown) == (int)WORK_TAKEN) &&
+                  (shown_read().tree[crown].dot == CLI_SKELETON_TREE_DOT_ON) && cap_shown(),
+              "a press on the dot makes crown active, and its skin bone shows the outline of its `boundingbox`");
+    cli_check((pressed(work, frame, glyphs, GUI_SKELETONVIEW_ROW_BUTTONS + crown) == (int)WORK_TAKEN) &&
+                  (shown_read().tree[crown].dot == CLI_SKELETON_TREE_DOT_OFF) && !cap_shown(),
+              "a second press leaves no skin active");
     EMBED_CALL(cli_skeleton_editor.closed, CliSkeletonEditorCfg, .key = key);
 }
 
@@ -3048,6 +3119,7 @@ int program_main(int word_count, char **words)
     vertices_checked(&raster, &work, &frame, &glyphs, palette);
     edit_path_checked(&work, &frame, &glyphs);
     deform_checked(&work, &frame, &glyphs);
+    skin_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

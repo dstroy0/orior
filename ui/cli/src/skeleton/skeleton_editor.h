@@ -281,16 +281,23 @@ typedef struct
     unsigned int separate;
 } CliSkeletonGraphKey;
 
+// The visibility dot of a skin in the tree. A row has no dot, or the dot of a skin that is not active, or the dot of
+// the active skin
+#define CLI_SKELETON_TREE_DOT_NONE 0u
+#define CLI_SKELETON_TREE_DOT_OFF 1u
+#define CLI_SKELETON_TREE_DOT_ON 2u
+
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
 // with no records has the line 0. The state of the key button of the deform of a path follows, one of
 // CLI_SKELETON_EDITOR_KEY_*. It is CLI_SKELETON_EDITOR_KEY_OFF outside animate mode and for a row that is no path.
-// Last comes the name that the row shows
+// The visibility dot of a skin comes next, one of CLI_SKELETON_TREE_DOT_*. Last comes the name that the row shows
 typedef struct
 {
     unsigned int kind;
     unsigned int depth;
     unsigned int line;
     unsigned int key_state;
+    unsigned int dot;
     char name[REDDO2D_CHAIN_BYTES];
 } CliSkeletonTreeRow;
 
@@ -466,6 +473,9 @@ void cli_skeleton_editor_moded(const CliSkeletonEditorCfg *args);
 // The animation of the row `at` of the tree made active at its first frame, in animate mode. 1, or 0 where the row is
 // not an animation of the sheet
 int cli_skeleton_editor_animated(const CliSkeletonEditorCfg *args);
+// The visibility dot of the skin of the row `at` of the tree used, as Spine sets the active skin. The skin becomes the
+// active skin, or no skin is active where it was. 1, or 0 where the row has no dot (skeleton_editor_skin.c)
+int cli_skeleton_editor_skinned(const CliSkeletonEditorCfg *args);
 // The control `control` of the playback used at the time `now_ms`. 1, or 0 where no animation is active in animate
 // mode
 int cli_skeleton_editor_played(const CliSkeletonEditorCfg *args);
@@ -615,9 +625,10 @@ typedef struct
     int (*dragged)(const CliSkeletonEditorCfg *args);
     void (*released)(const CliSkeletonEditorCfg *args);
     int (*row)(const CliPreviewImageCfg *args);
+    int (*skinned)(const CliSkeletonEditorCfg *args);
 } CliSkeletonEditorNs;
 EMBED_TABLE_LAYOUT(CliSkeletonEditorNs, opened, closed, is_open, shown, step, deadline_ms, moded, animated, played,
-                   view, picked, press, grabbed, dragged, released, row);
+                   view, picked, press, grabbed, dragged, released, row, skinned);
 EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .opened = cli_skeleton_editor_opened,
     .closed = cli_skeleton_editor_closed,
@@ -635,6 +646,7 @@ EMBED_TABLE_STORAGE CliSkeletonEditorNs cli_skeleton_editor EMBED_UNUSED = {
     .dragged = cli_skeleton_editor_dragged,
     .released = cli_skeleton_editor_released,
     .row = cli_skeleton_editor_row,
+    .skinned = cli_skeleton_editor_skinned,
 };
 
 // the calls of the Dopesheet of the skeleton editor

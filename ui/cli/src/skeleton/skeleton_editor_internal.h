@@ -91,6 +91,11 @@ typedef struct
     unsigned int rows;
     // the attachment of each row of the tree that is a path, else REDDO2D_NONE
     unsigned int tree_shapes[CLI_SKELETON_EDITOR_TREE_ROWS];
+    // the place of the record of each row of the tree in the table of its kind
+    unsigned int tree_places[CLI_SKELETON_EDITOR_TREE_ROWS];
+    // the active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read
+    unsigned int skin;
+    unsigned long long posed_puts;
     unsigned int mode;
     CliSheetSpan span;
     unsigned int at;
@@ -546,10 +551,17 @@ int skeleton_editor_deform_automatic(unsigned int drag);
 // the deform that the editor holds keyed at the frame on show, as one step of undo. 1 where the text changed
 // (skeleton_editor_pose.c)
 int skeleton_editor_deform_key(void);
-// 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_pose.c)
+// 1 where the sorted marks of the keys hold `mark`, else 0 (skeleton_editor_sheet.c)
 int skeleton_editor_mark_held(unsigned long long mark);
 // the state of the key button of the deform of each row of the tree that is a path (skeleton_editor_deform.c)
 void skeleton_editor_deform_states(void);
+// The skin that a pose of `skeleton` takes: the active skin, or REDDO2D_NONE where none is active or the skeleton has
+// no such skin (skeleton_editor_skin.c)
+unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton);
+// 1 where a skin is active, else 0 (skeleton_editor_skin.c)
+int skeleton_editor_skinned(void);
+// the visibility dot of each row of the tree that is a skin (skeleton_editor_skin.c)
+void skeleton_editor_skin_states(void);
 // The vertices `made` of a drag in animate mode kept as the deform of the selection, with no key
 // (skeleton_editor_deform.c)
 void skeleton_editor_deform_moved(const Reddo2dEditVertices *made);

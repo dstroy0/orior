@@ -97,6 +97,22 @@ int skeleton_editor_word_order(const void *left, const void *right)
     (((unsigned long long)(target_) << 32u) | ((unsigned long long)((timeline_) & 0xFFu) << 24u) |                     \
      (unsigned long long)(((frame_) < 0xFFFFFFu) ? (frame_) : 0xFFFFFFu))
 
+// 1 where the sorted marks of the keys hold `mark`, from a binary search, else 0
+int skeleton_editor_mark_held(unsigned long long mark)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int low = 0u;
+    unsigned int high = editor->mark_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = editor->marks[middle] < mark;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return (low < editor->mark_count) && (editor->marks[low] == mark);
+}
+
 // The mark of each path of `skeleton` that the deform key `key` at the frame `frame` keys, put from `marks` on in the
 // marks of the editor. A key keys each path of its `slot` with its name, in each skin. The answer is the count of
 // marks after the put, at most CLI_SKELETON_EDITOR_SHEET_KEYS

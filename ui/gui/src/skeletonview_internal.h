@@ -27,7 +27,7 @@ _Static_assert((GUI_SKELETONVIEW_ROWS + CLI_SKELETON_EDITOR_TREE_ROWS < GUI_SKEL
                    (GUI_SKELETONVIEW_PLOT_BEFORE < GUI_SKELETONVIEW_PLOT_KEYS) &&
                    (GUI_SKELETONVIEW_PLOT_KEYS + CLI_SKELETON_GRAPH_KEYS <= GUI_SKELETONVIEW_PLOT_HANDLES),
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
-_Static_assert((GUI_SKELETONVIEW_PREVIEW + GUI_SKELETONVIEW_PREVIEW_PARTS <= GUI_SKELETONVIEW_DEFORM_KEYS) &&
+_Static_assert((GUI_SKELETONVIEW_PREVIEW + GUI_SKELETONVIEW_PREVIEW_PARTS <= GUI_SKELETONVIEW_ROW_BUTTONS) &&
                    (CLI_SKELETON_EDITOR_TREE_ROWS < 0x100000u),
                "the key buttons of the tree stand past the Preview");
 _Static_assert((GUI_SKELETONVIEW_TABS == 2u) && (CLI_SKELETON_EDITOR_GRAPH == 1u),
@@ -153,8 +153,8 @@ typedef struct
     const float *to;
 } SkeletonviewCtx;
 
-// The key button of the deform at the right end of the row `rect` of the tree. It is a square inside the row, in by
-// a sixth of its height
+// The button at the right end of the row `rect` of the tree, the key button of a deform or the dot of a skin. It is a
+// square inside the row, in by a sixth of its height
 EMBED_INLINE Rect skeletonview_row_key(const SkeletonviewCtx *args)
 {
     const Rect row = args->rect;

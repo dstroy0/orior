@@ -7,7 +7,8 @@
 //
 // The first change begins a pose bake of the text (sheet.h). The pose bake reads the text and the art once, and each
 // move then draws one frame with the changes. That frame and its bones show in place of those of the bake. The pose
-// bake ends where the changes go, or where a key changes the text.
+// bake ends where the changes go, or where a key changes the text. While a skin is active, the pose bake draws each
+// frame on show in that skin, with no change too.
 //
 // A key button keys its tool on the bone whose statement holds the cursor. K keys each change, and Auto Key keys each
 // change of a drag as the drag makes it. Key shown keys each tool of a bone whose timeline has a key on show. A put of
@@ -24,8 +25,8 @@ void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     // the place of the box of a skeleton is far inside the range of a float
-    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose, .skin = REDDO2D_NONE,
-               .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose,
+               .skin = skeleton_editor_skin_of(skeleton), .x = (float)-skeleton->x, .y = (float)-skeleton->y);
     const unsigned int animation = ((editor->mode == CLI_SKELETON_EDITOR_ANIMATE) && (skeleton->fps > 0.0))
                                        ? skeleton_editor_animation_found(skeleton)
                                        : REDDO2D_NONE;
@@ -171,17 +172,18 @@ static int pose_sheet_drawn(void)
     return answer == REDDO2D_READ;
 }
 
-// The bones on show posed from the changes. Where a bone holds a change, the pose bake begins on its first move, and
-// its frame shows. Else, or where the pose bake does not begin, the bones come from a read of the text of the view
+// The bones on show posed from the changes or in the active skin. The pose bake begins where it is not open, and its
+// frame shows. Else, or where the pose bake does not begin, the bones come from a read of the text of the view
 static void pose_bones_posed(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    if ((editor->change_count != 0u) && (editor->pose_sheet.pose_bake.cell == NULL))
+    if (editor->pose_sheet.pose_bake.cell == NULL)
     {
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_sheet_begun,
                          .context = NULL);
+        editor->posed_puts = editor->head.puts;
     }
-    editor->posed = (editor->change_count != 0u) && (editor->pose_sheet.pose_bake.cell != NULL) && pose_sheet_drawn();
+    editor->posed = (editor->pose_sheet.pose_bake.cell != NULL) && pose_sheet_drawn();
     if (!editor->posed)
     {
         (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_text_read,
@@ -192,17 +194,22 @@ static void pose_bones_posed(void)
 void skeleton_editor_changes_followed(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    if (editor->change_count == 0u)
-    {
-        return;
-    }
-    if ((editor->mode != CLI_SKELETON_EDITOR_ANIMATE) || (editor->span.frames == 0u) ||
-        (editor->at != editor->change_at))
+    const int lost = (editor->change_count != 0u) && ((editor->mode != CLI_SKELETON_EDITOR_ANIMATE) ||
+                                                      (editor->span.frames == 0u) || (editor->at != editor->change_at));
+    if (lost)
     {
         skeleton_editor_changes_cleared();
-        return;
     }
-    pose_bones_posed();
+    // a pose bake of an older put of the file reads the text again
+    const int posing = (editor->change_count != 0u) || skeleton_editor_skinned();
+    if (!posing || (editor->posed_puts != editor->head.puts))
+    {
+        pose_sheet_ended();
+    }
+    if (posing)
+    {
+        pose_bones_posed();
+    }
 }
 
 // The place of the bone whose statement holds the cursor of the view on show, REDDO2D_NONE where none does or the
@@ -221,22 +228,6 @@ static unsigned int pose_lit_bone(void)
         found = ((unsigned long long)editor->head.bone_lines[at] == (cursor.line + 1ULL)) ? at : found;
     }
     return found;
-}
-
-// 1 where the sorted marks of the keys hold `mark`, from a binary search, else 0
-int skeleton_editor_mark_held(unsigned long long mark)
-{
-    const SkeletonEditor *const editor = &g_skeleton_editor;
-    unsigned int low = 0u;
-    unsigned int high = editor->mark_count;
-    while (low < high)
-    {
-        const unsigned int middle = low + ((high - low) >> 1u);
-        const int below = editor->marks[middle] < mark;
-        low = below ? (middle + 1u) : low;
-        high = below ? high : middle;
-    }
-    return (low < editor->mark_count) && (editor->marks[low] == mark);
 }
 
 void skeleton_editor_key_states(unsigned int *states)

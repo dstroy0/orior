@@ -112,6 +112,7 @@ void cli_skeleton_editor_shown(const CliSkeletonEditorCfg *args)
     editor->graph_each = 0;
     editor->shown_count = 0u;
     editor->plot[2] = 0.0f;
+    editor->skin = REDDO2D_NONE;
     skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
@@ -184,6 +185,7 @@ void cli_skeleton_editor_view(const CliSkeletonEditorCfg *args)
 {
     skeleton_editor_sync_viewed();
     skeleton_editor_deform_states();
+    skeleton_editor_skin_states();
     const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int states[REDDO2D_TOOLS];
     skeleton_editor_key_states(states);

@@ -66,6 +66,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         row->depth = rows[at].depth;
         row->line = rows[at].line;
         row->key_state = CLI_SKELETON_EDITOR_KEY_OFF;
+        row->dot = CLI_SKELETON_TREE_DOT_NONE;
+        editor->tree_places[at] = rows[at].place;
         const int path = (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments) &&
                          (skeleton->attachments[rows[at].place].type == REDDO2D_ATTACHMENT_PATH);
         editor->tree_shapes[at] = path ? rows[at].place : REDDO2D_NONE;
