@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d.h: r2d, the skeleton editor of reddo2d, a program with a window of its own. Tab starts it on the file of a tab.
-// The window holds the viewport, the tree, the Dopesheet and the Graph, and no control of the IDE.
+// r2d.h: r2d, the skeleton editor and the game editor of reddo2d, a program with a window of its own. Tab starts it on
+// the file of a tab. For a skeleton, the window holds the viewport, the tree, the Dopesheet and the Graph. For a game,
+// it holds the room and the inspector. It holds no control of the IDE.
 //
 // The window has the chrome of tab: the lattice, the glass and the outline of the work. It also has the bar with its
 // title, the controls and the eye, and the claim. The strip down the left holds the tools of r2d, and the status bar
@@ -43,6 +44,8 @@
 #include "../gui/src/window_ground.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
+#include "game/game_editor.h"
+#include "view/gameview.h"
 #include "view/skeletonview.h"
 
 // the settings that tab gives r2d at its start: the top of the tree, and the width of the window of tab
@@ -96,6 +99,8 @@ typedef struct
     char path[PATH_MAX_LEN];
     char view_key[NAME_MAX_LEN];
     int view_place;
+    // 1 where the file is a .game: the game editor and the game view take it, in place of the skeleton editor
+    int game;
     unsigned int monitor_width;
     unsigned int monitor_height;
     // the width of the window of tab, which r2d opens at, 0 where tab gave none

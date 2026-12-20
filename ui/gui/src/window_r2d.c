@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// window_r2d.c: r2d, the skeleton editor of reddo2d, started on a file. R2d is a program of its own with its own
-// window. It reads and writes the file itself, and keeps its own undo. Tab starts it beside the program of tab and lets
-// it go: no link joins the two
+// window_r2d.c: r2d, the skeleton editor and the game editor of reddo2d, started on a file. R2d is a program of its
+// own with its own window. It reads and writes the file itself, and keeps its own undo. Tab starts it beside the
+// program of tab and lets it go: no link joins the two
 #include "../../../includes/messages/messages.h"
 #include "window_internal.h"
 

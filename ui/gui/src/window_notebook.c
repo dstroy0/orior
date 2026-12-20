@@ -144,7 +144,7 @@ EMBED_INLINE int window_notebook_opened(const GuiWindowCtx *args)
     return 1;
 }
 
-// Open As with `words`, `count` of them: the tab's key, then `text`, `notebook` or `skeleton`. With no second word the
+// Open As with `words`, `count` of them: the tab's key, then `text`, `notebook`, `skeleton` or `game`. Without it the
 // tab opens as a notebook, or as text where it is one. A key that no tab has is a file's path from the tree's top. Its
 // view's key is the key, and the file opens in a tab first. 1 where the tab opened as asked, 2 where the command
 // refused with a notice
@@ -176,14 +176,15 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
     const int notebook =
         (args->count > 1u) ? EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "notebook") : !modeled;
     const int skeleton =
-        (args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "skeleton");
+        (args->count > 1u) && (EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "skeleton") ||
+                               EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "game"));
     if ((args->count > 1u) && !notebook && !skeleton &&
         !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "text"))
     {
         // a word that is none of them: the box of the words opens for a person, else a notice names the words it takes
         return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = args->name) ? 1 : 2;
     }
-    // the tab is a notebook or text, one of the two at a time, and a skeleton also opens in r2d
+    // the tab is a notebook or text, one of the two at a time, and a skeleton or a game also opens in r2d
     int done = 1;
     if (notebook && !modeled)
     {
@@ -198,7 +199,7 @@ EMBED_INLINE int window_notebook_open_as(const GuiWindowCtx *args)
             EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
         }
     }
-    // a skeleton opens in r2d, a program of its own, and the tab stays a view of its text
+    // a skeleton or a game opens in r2d, a program of its own, and the tab stays a view of its text
     done = done && (!skeleton || EMBED_CALL(window_r2d_started, GuiWindowCtx, .window = window, .name = path));
     if ((int)at != editor_view_displayed())
     {

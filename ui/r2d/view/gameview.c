@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// gameview.c: the game editor over the editor from the CLI's model (gameview.h). The draw gives the model the room
+// gameview.c: the game view over the model of the game editor of r2d (gameview.h). The draw gives the model the room
 // inside the pad, and the model lays its frame at the largest whole scale that fits. The frame then goes over the well
 // one pixel of the frame to one pixel of the window. The shape of the draw copies the viewport of the skeleton view
 // (skeletonview_draw.c). The rows of the inspector copy the fields of the print form (printform.c)
@@ -8,6 +8,7 @@
 
 #include "../game/game_editor.h"
 #include "../../../includes/window/image.h"
+#include "cellularum_laboro/cellularum_laboro.h"
 
 // the first row of the inspector that shows, as the wheel moved it
 static unsigned int s_top;
@@ -353,7 +354,7 @@ static unsigned int gameview_wheel(const WorkCfg *args)
 }
 
 // A key goes to the field while one is open, and Enter writes the field into the text. Each key passes on while no
-// field is open. Thus undo and redo go to tab
+// field is open. Thus undo and redo go to the keys of r2d
 static unsigned int gameview_key(const WorkCfg *args)
 {
     R2dGameEditorShown shown;

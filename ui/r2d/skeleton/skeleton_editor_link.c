@@ -13,9 +13,9 @@
 // Remove then takes it out of each of those skins, as Spine does
 #include "skeleton_editor_internal.h"
 
-#include "../../../../includes/editor/document.h"
-#include "../../../../includes/editor/view.h"
-#include "../../../../includes/text/text.h"
+#include "../../../includes/editor/document.h"
+#include "../../../includes/editor/view.h"
+#include "../../../includes/text/text.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the bytes of a new statement at most: the longest statement, a blank, a key and a chain

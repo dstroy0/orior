@@ -241,7 +241,16 @@ link_one() {
             esac
         done < <(find "$program" -name '*.c' | sort)
     fi
-    "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "${objects[@]}" \
+    # The objects go to the compiler in a file of words, one quoted path to a line. The list of a program passes the
+    # length of a command line of Windows. A path in that file is not a word of the shell, and the shell of Windows
+    # does not change it. Thus cygpath writes each path in the form of Windows there
+    local words="$RUN/$name.words"
+    if command -v cygpath > /dev/null 2>&1; then
+        cygpath -m "${objects[@]}" | sed 's/.*/"&"/' > "$words"
+    else
+        printf '"%s"\n' "${objects[@]}" > "$words"
+    fi
+    "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "@$words" \
         ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"} -I "$TOP/ui/cli/src" -I "$TOP/includes" \
         "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
 }

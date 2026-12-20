@@ -4,8 +4,8 @@
 // (game_editor.h). A file with an open view reads from the text of the view, and any other file reads from its disk.
 // The editor keeps the serial of the view of each file that the play read. A change of one of them reads the game
 // again (game_texts.c)
-#ifndef CLI_GAME_TEXTS_H
-#define CLI_GAME_TEXTS_H
+#ifndef R2D_GAME_TEXTS_H
+#define R2D_GAME_TEXTS_H
 #include "../../../includes/reddo/reddo2d/play.h"
 
 typedef struct GameTextsCfg GameTextsCfg;

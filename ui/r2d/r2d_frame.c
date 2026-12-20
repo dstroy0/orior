@@ -42,7 +42,10 @@ static void r2d_sheet_baked(R2d *r2d)
 static void r2d_drawn(R2d *r2d)
 {
     r2d->owed = 0;
-    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+    if (!r2d->game)
+    {
+        EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
+    }
     EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
     if (!r2d->chrome.wordmark.exists)
     {
@@ -70,11 +73,21 @@ void r2d_framed(const R2dCfg *args)
         return;
     }
     (void)reach_take(&(ReachCfg){.run = r2d_door_run});
-    r2d_sheet_baked(r2d);
-    EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = NULL, .path = r2d->path);
-    r2d->owed = EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
-                           .now_ms = clock_milliseconds()) ||
-                r2d->owed;
+    if (r2d->game)
+    {
+        // the game editor reads the game again where its texts changed, and bakes no sheet
+        r2d->owed =
+            EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = r2d->view_key, .path = r2d->path) || r2d->owed;
+    }
+    else
+    {
+        r2d_sheet_baked(r2d);
+        EMBED_CALL(r2d_skeleton_editor.shown, R2dSkeletonEditorCfg, .key = r2d->view_key, .root = NULL,
+                   .path = r2d->path);
+        r2d->owed = EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = r2d->view_key,
+                               .now_ms = clock_milliseconds()) ||
+                    r2d->owed;
+    }
     EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
     if (r2d->owed && (r2d->frame.width != 0u) && (r2d->raster != NULL) && (r2d->raster->pixels != NULL))
     {

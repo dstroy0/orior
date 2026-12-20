@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// main.c: the entry of r2d. Its one word is the path of a .skeleton from the top of the tree. Its settings name the
-// top of the tree and the width of the window of tab. It opens a view of the file and the skeleton editor on that
-// view. The words `bake <skeleton|game> <folder>` bake the sheets and open no window (r2d_bake.c).
+// main.c: the entry of r2d. Its one word is the path of a .skeleton or a .game from the top of the tree. Its settings
+// name the top of the tree and the width of the window of tab. It opens a view of the file, and the skeleton editor or
+// the game editor on that view. The words `bake <skeleton|game> <folder>` bake the sheets and open no window
+// (r2d_bake.c).
 //
 // It reads the catalog of the commands first. It takes the block and the glyphs at the size of the largest monitor, and
-// begins the chrome. Then it opens the window at the width of tab on that monitor, opens its door on the tree, and runs
+// begins the chrome. It opens the window at the width of tab on that monitor, opens its door on the tree, and runs
 // the window until it closes. As the window closes, it closes the door and gives each part back. The shape copies the
 // game compositor (includes/reddo/reddo2d/game_compositor/main.c)
 #include "../gui/src/faces.h"
@@ -56,8 +57,9 @@ static int r2d_setting_read(const char *name, char *value, size_t capacity)
            (value[0] != '\0');
 }
 
-// The word and the settings of r2d read into `r2d`: the path of the file, the top of the tree, and the width of the
-// window of tab. The whole path of the file goes into the state too. 1, or 0 where the path or the top does not read
+// The word and the settings of r2d read into `r2d`. They are the path of the file, the top of the tree, and the width
+// of the window of tab. The whole path of the file goes into the state too. 1, or 0 where the path or the top does not
+// read
 static int r2d_words_read(R2d *r2d, int word_count, char **words)
 {
     r2d->relative = (word_count == 2) ? words[1] : NULL;
@@ -78,6 +80,10 @@ static int r2d_words_read(R2d *r2d, int word_count, char **words)
                                           : 0ULL;
     // a width that fits 32 bits narrows whole into an unsigned int
     r2d->tab_width = ((width_end == width_size) && (pixels <= 0xffffffffULL)) ? (unsigned int)pixels : 0u;
+    // a path that ends in `.game` after a name of its own is a game, as r2d_bake.c names one
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = r2d->relative, .cap = PATH_MAX_LEN);
+    r2d->game = (length > 5u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->relative + length - 5u,
+                                            .other = ".game", .cap = PATH_MAX_LEN);
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = r2d->relative, .joined = r2d->path);
     return 1;
 }
@@ -143,7 +149,9 @@ static int r2d_view_opened(R2d *r2d)
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
                           .text = (reason[0] != '\0') ? reason : command_line_message("r2d.view-not-open")) == 0;
     }
-    if (!EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = r2d->view_key))
+    const int opened = r2d->game ? EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = r2d->view_key)
+                                 : EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = r2d->view_key);
+    if (!opened)
     {
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.editor-not-open")) == 0;
     }
@@ -207,7 +215,8 @@ static int r2d_window_opened(R2d *r2d)
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
                .menubar = NULL, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
     EMBED_CALL(window_work.init, WorkCfg, .work = &r2d->work);
-    EMBED_CALL(window_work.open, WorkCfg, .work = &r2d->work, .table = &r2d_skeletonview_table, .frame = &r2d->frame);
+    EMBED_CALL(window_work.open, WorkCfg, .work = &r2d->work,
+               .table = r2d->game ? &r2d_gameview_table : &r2d_skeletonview_table, .frame = &r2d->frame);
     return 1;
 }
 
@@ -245,7 +254,14 @@ static void r2d_given(R2d *r2d)
     }
     if (r2d->view_place >= 0)
     {
-        EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
+        if (r2d->game)
+        {
+            EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = r2d->view_key);
+        }
+        else
+        {
+            EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
+        }
         // the place of the view is not negative, as tested
         view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
     }

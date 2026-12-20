@@ -4,8 +4,8 @@
 // game_inspector.c alone reaches (game_layer_rows.c). Each layer shows its offset, its parallax, its opacity and
 // whether it is visible, as the file of the map gives them. A write goes into the view of the map as one step of the
 // undo
-#ifndef CLI_GAME_LAYER_ROWS_H
-#define CLI_GAME_LAYER_ROWS_H
+#ifndef R2D_GAME_LAYER_ROWS_H
+#define R2D_GAME_LAYER_ROWS_H
 #include "../../../includes/reddo/reddo2d/play.h"
 #include "game_editor.h"
 

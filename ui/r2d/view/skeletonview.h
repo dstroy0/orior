@@ -47,8 +47,8 @@
 //
 // The keys that edit a text do nothing over the view, and Escape stays over it. Each other key passes on, and thus
 // undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)
-#ifndef GUI_WINDOW_SKELETONVIEW_H
-#define GUI_WINDOW_SKELETONVIEW_H
+#ifndef R2D_SKELETONVIEW_H
+#define R2D_SKELETONVIEW_H
 #include "../../../includes/window/work.h"
 
 // The sizes in unscaled pixels: the toolbar's height, the padding, and the gap between two words. Then the reach of a

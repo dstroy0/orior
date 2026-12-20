@@ -9,6 +9,7 @@
 // holds the path, the line and the reason, as a compiler gives a fault (game_editor.c)
 #ifndef R2D_GAME_EDITOR_H
 #define R2D_GAME_EDITOR_H
+#include "../../../includes/command_line/command_line_base.h"
 #include "../../../includes/reddo/reddo2d/game.h"
 #include "../../../includes/window/image.h"
 

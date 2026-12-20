@@ -4,8 +4,8 @@
 // instance with a mask gives its box. Each ragdoll at the pose of its instance gives the bone of each point with a
 // parent. A joint with a limit then gives its bone at the low end and at the high end of its range. The read keeps them
 // in the space of the room, and the frame takes them by its view and its scale (game_body.c)
-#ifndef CLI_GAME_BODY_H
-#define CLI_GAME_BODY_H
+#ifndef R2D_GAME_BODY_H
+#define R2D_GAME_BODY_H
 #include "../../../includes/reddo/reddo2d/world.h"
 #include "game_editor.h"
 

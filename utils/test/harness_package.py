@@ -155,9 +155,12 @@ def cmd_package(a):
         # the window does not build for every system; a bundle without it installs the command line alone
         if harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, "window", target]) != 0:
             print("the window did not build for %s: the bundle carries the command line alone" % target, flush=True)
-        # r2d links the window's archive; a bundle without it has no skeleton editor, and tab says so when asked
-        elif harness_cli.streamed([harness_cli.bash(), R2D_BUILD, target]) != 0:
-            print("r2d did not build for %s: the bundle carries no skeleton editor" % target, flush=True)
+        else:
+            # r2d links the archive of the window, and where the window builds, r2d builds too or the package stops
+            code = harness_cli.streamed([harness_cli.bash(), R2D_BUILD, target])
+            if code != 0:
+                print("r2d did not build for %s: the build ended with %d" % (target, code), flush=True)
+                return code
     built = os.path.join(ROOT, "build", "cli", target)
     cli_name, gui_name, companions = program_names()
     name = "orior-%s-%s" % (version(), target)

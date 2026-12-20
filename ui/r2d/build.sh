@@ -33,6 +33,12 @@ case "$TARGET" in
     *linux*) LIBRARY_WORDS=(-fno-math-errno) ;;
     *) ;;
 esac
+# r2d on Windows embeds its own manifest of long paths, as each program of ui/cli/build.sh embeds one. Without it,
+# Windows refuses a path of more than MAX_PATH units, and the path of the file can be PATH_MAX_LEN bytes
+case "$TARGET" in
+    *windows*) LIBRARIES+=(-Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$HERE/long_paths.manifest")") ;;
+    *) ;;
+esac
 
 # MMgr's include roots and capabilities, and the window block's own parts, as ui/cli/build.sh gives them
 MMGR="$TOP/includes/mmgr"

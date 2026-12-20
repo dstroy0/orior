@@ -7,8 +7,8 @@
 // A point lies at its own place from the place of its light or its instance, mirrored as the instance faces. Each
 // change goes to the view as a replace, and the view takes it as a step of the undo (game_shape.c,
 // game_shape_write.c)
-#ifndef CLI_GAME_SHAPE_H
-#define CLI_GAME_SHAPE_H
+#ifndef R2D_GAME_SHAPE_H
+#define R2D_GAME_SHAPE_H
 #include "game_editor.h"
 
 typedef struct GameShapeCfg GameShapeCfg;

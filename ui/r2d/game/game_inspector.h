@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // game_inspector.h: the inspector of the game editor, which game_editor.c alone reaches (game_inspector.c). The
 // inspector holds the rows of the keys of the selection, and the field of the edit of one row
-#ifndef CLI_GAME_INSPECTOR_H
-#define CLI_GAME_INSPECTOR_H
+#ifndef R2D_GAME_INSPECTOR_H
+#define R2D_GAME_INSPECTOR_H
 #include "../../../includes/reddo/reddo2d/play.h"
 #include "game_editor.h"
 
