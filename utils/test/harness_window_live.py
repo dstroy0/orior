@@ -234,6 +234,18 @@ def r2d_alone(a):
     program = os.path.join(os.path.dirname(harness_window.program()), harness_window.bin_named("r2d") +
                            (".exe" if os.name == "nt" else ""))
     env = dict(os.environ, ORIOR_ROOT=harness_window.ROOT)
+    if a.debugged:
+        # cdb starts r2d and runs it to its first fault, then prints the fault, the registers and the stack, and quits.
+        # A fault at the start ends r2d before the probe can attach, and this way cdb holds it from its start
+        debugger = toolchain_where.where("cdb")
+        if debugger is None:
+            print("cdb is not on this machine")
+            return 1
+        answer = subprocess.run([debugger, "-g", "-c", ".lastevent; r; kn 40; q", program, a.file],
+                                cwd=harness_window.ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                timeout=max(a.wait, 120.0))
+        print(cdb_answer(answer.stdout.decode("utf-8", errors="replace")))
+        return 0
     with open(R2D_ALONE_LOG, "wb") as out:
         process = subprocess.Popen([program, a.file], cwd=harness_window.ROOT, env=env, stdin=subprocess.DEVNULL,
                                    stdout=out, stderr=subprocess.STDOUT)
@@ -329,4 +341,6 @@ def register(window):
     p.add_argument("--wait", type=float, default=4.0, help="the seconds after the start of tab before the open")
     p.add_argument("--alone", action="store_true", help="r2d started by the harness with no tab, its output to "
                    "build/harness/r2d_alone.txt; --wait is the seconds in which an end of r2d prints its output")
+    p.add_argument("--debugged", action="store_true", help="with --alone, r2d started under cdb, which prints the "
+                   "first fault with the registers and the stack, then quits")
     p.set_defaults(fn=cmd_r2d)

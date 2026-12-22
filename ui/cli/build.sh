@@ -338,9 +338,14 @@ compiled() {
     # folder, says what is current. Every source compiles again where no stamp is, where build.sh is newer than it, or
     # where the words differ from it. A sanitized build also compiles every source where its ignore list is newer than
     # the stamp. The list changes what each compile does, and it does not change the words
+    #
+    # The time of the stamp is the start of its run. A header can change while a run compiles its readers, and the next
+    # run then compiles those readers again. Thus this file takes its time here, and it becomes the stamp at the end
     local stamp="$objects/compiled.stamp"
+    local begun="$objects/compiled.begun.$$"
     local words_now
     words_now="$(printf '%s\n' "${WORDS[@]}")"
+    printf '%s\n' "$words_now" > "$begun"
     local every=""
     if [[ ! -f "$stamp" ]] || [[ "${BASH_SOURCE[0]}" -nt "$stamp" ]] || [[ "$(cat "$stamp")" != "$words_now" ]] ||
         { [[ -n "${IGNORED:-}" ]] && [[ "$IGNORED" -nt "$stamp" ]]; }; then
@@ -369,6 +374,7 @@ compiled() {
         local object="$objects/${relative//\//__}.o"
         OBJECTS+=("$object")
         if [[ -n "$every" ]] || [[ ! -f "$object" ]] || [[ ! -f "$object.d" ]] || [[ "$source" -nt "$object" ]] ||
+            [[ "$source" -nt "$stamp" ]] ||
             [[ "$stale" == *$'\n'"$object"$'\n'* ]]; then
             if [[ "${#running[@]}" -ge "$JOBS" ]]; then
                 wait "${running[0]}"
@@ -385,9 +391,11 @@ compiled() {
             echo "  build failed: ${source#"$TOP/"} did not compile"
             tail -20 "$log"
         done < "$failed"
+        rm -f "$begun"
         exit 1
     fi
-    printf '%s\n' "$words_now" > "$stamp"
+    # the move keeps the time of the file
+    mv -f "$begun" "$stamp"
 }
 
 # The runtime of gcov's counters for a coverage build of Linux, into GCOV_OBJECTS, and none for another build. Clang's
