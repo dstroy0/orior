@@ -695,6 +695,8 @@ void skeleton_editor_mesh_shape_put(const SkeletonVertexRead *read, const Reddo2
                                     const Reddo2dEditVertices *made, unsigned int line, const float *transform);
 // the mesh of Edit Mesh as the viewport shows it, into `shown` (skeleton_editor_mesh_tools.c)
 void skeleton_editor_mesh_shown(R2dSkeletonMeshShown *shown);
+// the settings of Trace, into `shown` (skeleton_editor_mesh_trace.c)
+void skeleton_editor_mesh_trace_shown(R2dSkeletonMeshShown *shown);
 // the pose bake begun from the text of `args` (skeleton_editor_pose.c)
 void skeleton_editor_pose_begun(const EachTextLengthCfg *args);
 // The place after the `count` line ends that follow `from` in the text of the read, NULL past its end

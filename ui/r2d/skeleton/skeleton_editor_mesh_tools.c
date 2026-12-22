@@ -114,6 +114,9 @@ int r2d_skeleton_mesh_picked(const R2dSkeletonEditorCfg *args)
         skeleton_editor_mesh_reviewed();
         return 0;
     }
+    const int traces = args->at == R2D_SKELETON_MESH_TRACE;
+    // each other tool closes the settings of Trace
+    edit->tracing = edit->tracing && traces;
     if (args->at == R2D_SKELETON_MESH_NEW)
     {
         // a press on New while it is on closes the hull, and a hull with too few vertices goes
@@ -132,6 +135,10 @@ int r2d_skeleton_mesh_picked(const R2dSkeletonEditorCfg *args)
     {
         edit->tool = args->at;
         return 0;
+    }
+    if (traces)
+    {
+        return skeleton_editor_mesh_trace_turned();
     }
     const Reddo2dEditCfg none = {.mesh_read = NULL};
     const int changed = skeleton_editor_mesh_changed(
@@ -256,6 +263,31 @@ static unsigned int mesh_vertex_pressed(const R2dSkeletonEditorCfg *args, unsign
     return R2D_SKELETON_PATH_PICKED;
 }
 
+// A press off each vertex. It selects the edge under it, and Shift selects its edge loop, as in Spine. Ctrl adds them
+// to the selection. With no Ctrl, a drag then moves the selected vertices. A press on no edge begins a box
+static unsigned int mesh_edge_pressed(const R2dSkeletonEditorCfg *args, const float *image)
+{
+    SkeletonMeshEdit *const edit = &g_skeleton_mesh;
+    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
+    const int found = (edit->tool == R2D_SKELETON_MESH_MODIFY) &&
+                      EMBED_CALL(reddo2d_edit_mesh.edge_picked, Reddo2dEditCfg, .mesh_read = &edit->mesh, .x = image[0],
+                                 .y = image[1], .grip = edit->grip, .picks_out = picks,
+                                 .options = ((args->keep & REDDO2D_EDIT_ANGLE) != 0u) ? REDDO2D_MESH_LOOP : 0u);
+    if (!args->adds)
+    {
+        mesh_picks_put(REDDO2D_NONE);
+    }
+    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    {
+        edit->picks[word] |= picks[word];
+    }
+    if (found && !args->adds)
+    {
+        mesh_drag_begun(args, image, SKELETON_MESH_DRAG_MOVE, 0);
+    }
+    return found ? R2D_SKELETON_PATH_PICKED : R2D_SKELETON_PATH_PASSED;
+}
+
 unsigned int r2d_skeleton_mesh_pressed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonMeshEdit *const edit = &g_skeleton_mesh;
@@ -303,11 +335,7 @@ unsigned int r2d_skeleton_mesh_pressed(const R2dSkeletonEditorCfg *args)
                    ? R2D_SKELETON_PATH_EDITED
                    : R2D_SKELETON_PATH_REFUSED;
     }
-    if (!args->adds)
-    {
-        mesh_picks_put(REDDO2D_NONE);
-    }
-    return R2D_SKELETON_PATH_PASSED;
+    return mesh_edge_pressed(args, image);
 }
 
 int skeleton_editor_mesh_held(void)
@@ -334,7 +362,8 @@ int skeleton_editor_mesh_dragged(float x, float y, float grip, unsigned int keep
     SkeletonMeshEdit *const edit = &g_skeleton_mesh;
     const Reddo2dEditMesh *const mesh = (edit->drag == SKELETON_MESH_DRAG_MOVE) ? &edit->begun : &edit->mesh;
     float image[2] = {0.0f, 0.0f};
-    if (skeleton_editor_mesh_image_at(mesh, x, y, image) == 0.0f)
+    // the view gives the move of a setting of Trace as a share, and not as a place of the frame
+    if ((edit->drag == SKELETON_MESH_DRAG_TRACE) || (skeleton_editor_mesh_image_at(mesh, x, y, image) == 0.0f))
     {
         return 0;
     }
@@ -471,6 +500,7 @@ void skeleton_editor_mesh_shown(R2dSkeletonMeshShown *shown)
     shown->triangles = edit->drawing ? 0u : edit->mesh.triangles;
     shown->picks = edit->picks;
     shown->border = skeleton_editor_mesh_borders(&shown->borders);
+    skeleton_editor_mesh_trace_shown(shown);
     if ((edit->drag == SKELETON_MESH_DRAG_EDGE) && edit->moved)
     {
         s_line[0] = edit->places[2u * edit->vertex];

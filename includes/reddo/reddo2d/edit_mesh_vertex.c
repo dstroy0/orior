@@ -134,10 +134,8 @@ static float mesh_line_near(const float *start, const float *end, float x, float
     return ((on[0] - x) * (on[0] - x)) + ((on[1] - y) * (on[1] - y));
 }
 
-// The place nearest the place of `args` on the edge of `mesh` from `one` to `other` into `on`. The answer is the square
-// of the way to it
-static float mesh_edge_near(const Reddo2dEditMesh *mesh, unsigned int one, unsigned int other,
-                            const Reddo2dEditCfg *args, float *on)
+float edit_mesh_edge_near(const Reddo2dEditMesh *mesh, unsigned int one, unsigned int other, const Reddo2dEditCfg *args,
+                          float *on)
 {
     float start[2];
     float end[2];
@@ -155,7 +153,7 @@ static unsigned int mesh_manual_found(const Reddo2dEditCfg *args, float *on)
     for (unsigned int at = 0u; at < mesh->edges; at += 1u)
     {
         float place[2];
-        const float far = mesh_edge_near(mesh, mesh->edge[2u * at], mesh->edge[(2u * at) + 1u], args, place);
+        const float far = edit_mesh_edge_near(mesh, mesh->edge[2u * at], mesh->edge[(2u * at) + 1u], args, place);
         const int near = far <= nearest;
         found = near ? at : found;
         on[0] = near ? place[0] : on[0];
@@ -220,7 +218,7 @@ int reddo2d_edit_mesh_vertex_made(const Reddo2dEditCfg *args)
     for (unsigned int at = 0u; at < from->hull; at += 1u)
     {
         float place[2];
-        const float far = mesh_edge_near(from, at, ((at + 1u) < from->hull) ? (at + 1u) : 0u, args, place);
+        const float far = edit_mesh_edge_near(from, at, ((at + 1u) < from->hull) ? (at + 1u) : 0u, args, place);
         const int near = (at == 0u) || (far < nearest);
         side = near ? at : side;
         on[0] = near ? place[0] : on[0];

@@ -25,7 +25,8 @@
 #define MESH_NUMBER 24u
 #define MESH_WORDS 4096u
 
-SkeletonMeshEdit g_skeleton_mesh = {.options = R2D_SKELETON_MESH_TRIANGLES};
+SkeletonMeshEdit g_skeleton_mesh = {.options = R2D_SKELETON_MESH_TRIANGLES,
+                                    .trace = {.detail = 30u, .concavity = 50u, .refinement = 20u, .alpha = 10u}};
 
 // the mesh of the text at a change, and the mesh that the change makes
 static Reddo2dEditMesh s_mesh_text;
@@ -334,6 +335,7 @@ void skeleton_editor_mesh_reviewed(void)
 void skeleton_editor_mesh_dropped(void)
 {
     g_skeleton_mesh.on = 0;
+    g_skeleton_mesh.tracing = 0;
     skeleton_editor_mesh_tools_ended();
 }
 

@@ -18,6 +18,23 @@ _Static_assert(REDDO2D_MESH_VERTICES == REDDO2D_EDIT_VERTICES, "edit_mesh.h: a m
 
 // Deformed of the edit mode of a mesh, for `options`. With it, a vertex that moves on the image also moves on its bones
 #define REDDO2D_MESH_DEFORMED 1u
+// The option of edge_picked for the edge loop selection of Spine, for `options`
+#define REDDO2D_MESH_LOOP 2u
+
+// The settings of Trace of Spine. Detail gives the count of the vertices, from 0 to 100. Concavity gives the priority
+// of a concave area, from 0 to 100. Refinement gives the count of the tries for the least area, from 0 to 100. A pixel
+// with an alpha below `alpha` does not count.
+//
+// `padding` is the space around the image in pixels. Each `seed` gives another hull, as Refresh does
+struct Reddo2dEditTrace
+{
+    unsigned int detail;
+    unsigned int concavity;
+    unsigned int refinement;
+    unsigned int alpha;
+    unsigned int padding;
+    unsigned int seed;
+};
 
 // Where a vertex of a mesh comes from: three vertices of the mesh before the edit, and the share of each. A vertex that
 // the edit keeps has itself with a share of 1
@@ -67,6 +84,10 @@ int reddo2d_edit_mesh_taken(const Reddo2dEditCfg *args);
 unsigned int reddo2d_edit_mesh_vertex_found(const Reddo2dEditCfg *args);
 // The manual edge of `mesh_read` nearest the place `x`, `y` on its image, REDDO2D_NONE where none is inside `grip`
 unsigned int reddo2d_edit_mesh_edge_found(const Reddo2dEditCfg *args);
+// The two vertices of the edge of `mesh_read` nearest the place `x`, `y` on its image, as bits put in `picks_out`. The
+// edge is one of the hull or a manual edge. With REDDO2D_MESH_LOOP in `options`, each next edge in a line with it adds
+// its vertices too. 1, or 0 where no edge is inside `grip` (edit_mesh_loop.c)
+int reddo2d_edit_mesh_edge_picked(const Reddo2dEditCfg *args);
 // Modify of Spine: the vertices of `mesh_read` that the bits of `vertex_picks` name, moved by `x`, `y` on the image
 // into `mesh_out`. A vertex stops at the side of the image. The vertices keep their places on their bones, and with
 // REDDO2D_MESH_DEFORMED in `options` they take the places of the mesh there. 1, or 0 where the vertices give no
@@ -98,6 +119,11 @@ int reddo2d_edit_mesh_drawn(const Reddo2dEditCfg *args);
 // give a denser grid. Each other mesh keeps its vertices, and new ones go into its largest triangles. 1, or 0 where the
 // vertices pass the bound (edit_mesh_generate.c)
 int reddo2d_edit_mesh_generated(const Reddo2dEditCfg *args);
+// Trace of Spine: a hull around the pixels of `image_read` with the settings `trace_read`, in place of the vertices of
+// `mesh_read`, with no weights into `mesh_out`. The hull cuts off no pixel at the threshold or above it. Its cells come
+// from `owner` on the temporary tier. 1, or 0 where the image has no such pixel or the pool has no cell
+// (edit_mesh_trace.c)
+int reddo2d_edit_mesh_traced(const Reddo2dEditCfg *args);
 // The mesh `mesh_read` in place of the mesh `mesh_from_read` of `skeleton_read`, the mesh of the text. The change goes
 // onto `out` as mesh_made gives it. The deform keys take the new vertices, or go where `renewed` is 1. 1, or 0
 // where `out` is full (edit_mesh_write.c)
@@ -125,9 +151,12 @@ typedef struct
     int (*generated)(const Reddo2dEditCfg *args);
     int (*written)(const Reddo2dEditCfg *args);
     int (*transformed)(const Reddo2dEditCfg *args);
+    int (*edge_picked)(const Reddo2dEditCfg *args);
+    int (*traced)(const Reddo2dEditCfg *args);
 } Reddo2dEditMeshNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditMeshNs, made, unmade, taken, vertex_found, edge_found, moved, vertex_made, edge_made,
-                   vertices_deleted, edge_deleted, cornered, reset, drawn, generated, written, transformed);
+                   vertices_deleted, edge_deleted, cornered, reset, drawn, generated, written, transformed, edge_picked,
+                   traced);
 EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .made = reddo2d_edit_mesh_made,
     .unmade = reddo2d_edit_mesh_unmade,
@@ -145,6 +174,8 @@ EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .generated = reddo2d_edit_mesh_generated,
     .written = reddo2d_edit_mesh_written,
     .transformed = reddo2d_edit_mesh_transformed,
+    .edge_picked = reddo2d_edit_mesh_edge_picked,
+    .traced = reddo2d_edit_mesh_traced,
 };
 
 #endif

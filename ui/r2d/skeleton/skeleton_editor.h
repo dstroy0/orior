@@ -315,20 +315,25 @@ typedef struct
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
 #define R2D_SKELETON_MESH_ON 2u
-// The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset and Generate
-// follow, and then the options. Each option is a bit in the order of its word
+// The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset, Generate and
+// Trace follow, and then the options. Each option is a bit in the order of its word
 #define R2D_SKELETON_MESH_MODIFY 0u
 #define R2D_SKELETON_MESH_CREATE 1u
 #define R2D_SKELETON_MESH_DELETE 2u
 #define R2D_SKELETON_MESH_NEW 3u
 #define R2D_SKELETON_MESH_RESET 4u
 #define R2D_SKELETON_MESH_GENERATE 5u
-#define R2D_SKELETON_MESH_TOOLS 6u
-#define R2D_SKELETON_MESH_WORDS 10u
+#define R2D_SKELETON_MESH_TRACE 6u
+#define R2D_SKELETON_MESH_TOOLS 7u
+#define R2D_SKELETON_MESH_WORDS 11u
 #define R2D_SKELETON_MESH_TRIANGLES 1u
 #define R2D_SKELETON_MESH_DIM 2u
 #define R2D_SKELETON_MESH_ISOLATE 4u
 #define R2D_SKELETON_MESH_DEFORMED 8u
+// The settings of Trace of Spine in their order: Detail, Concavity, Refinement, Alpha threshold and Padding. Refresh
+// comes after them
+#define R2D_SKELETON_TRACE_SETTINGS 5u
+#define R2D_SKELETON_TRACE_REFRESH 5u
 
 // The mesh of Edit Mesh as the viewport shows it. First come 1 where the edit mode is on, its tool and the bits of its
 // options. Then comes 1 for the open hull that New makes.
@@ -336,8 +341,11 @@ typedef struct
 // The places of the vertices in the frame follow, x and y of each. Their count and the count of the vertices of the
 // hull come with them. Then come the manual edges and the triangles, as
 // the places of their vertices, each with its count. The bits of the selected vertices follow. Then come the two ends
-// of the edge that a drag makes, NULL for none. Last are the sides of the image near a vertex of a drag, as the two
-// ends of each, and their count
+// of the edge that a drag makes, NULL for none. The sides of the image near a vertex of a drag follow, as the two ends
+// of each, and their count.
+//
+// Last comes Trace: 1 while its settings show, and the setting that a drag holds, from 1, or 0. Then come the settings
+// and the most of each
 typedef struct
 {
     unsigned int editing;
@@ -355,6 +363,10 @@ typedef struct
     const float *line;
     const float *border;
     unsigned int borders;
+    unsigned int tracing;
+    unsigned int trace_held;
+    unsigned int trace[R2D_SKELETON_TRACE_SETTINGS];
+    unsigned int trace_most[R2D_SKELETON_TRACE_SETTINGS];
 } R2dSkeletonMeshShown;
 
 // The edges of a mesh outside of Edit Mesh. First come the place of its attachment, 1 where Wireframe is on, and the
@@ -1243,6 +1255,12 @@ int r2d_skeleton_mesh_reset(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_mesh_frozen(const R2dSkeletonEditorCfg *args);
 // Wireframe of the picked mesh turned. 1 where the text changed (skeleton_editor_mesh_shape.c)
 int r2d_skeleton_mesh_wired(const R2dSkeletonEditorCfg *args);
+// A press on the part `at` of the settings of Trace: a setting, or R2D_SKELETON_TRACE_REFRESH. A press on a setting
+// begins its drag at the share `place`, from 0 to 1. 1 where the text changed (skeleton_editor_mesh_trace.c)
+int r2d_skeleton_mesh_traced(const R2dSkeletonEditorCfg *args);
+// The setting of the drag moved to the share `place`, and the hull made again. 1 where the text changed
+// (skeleton_editor_mesh_trace.c)
+int r2d_skeleton_mesh_valued(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1255,8 +1273,11 @@ typedef struct
     int (*reset)(const R2dSkeletonEditorCfg *args);
     int (*frozen)(const R2dSkeletonEditorCfg *args);
     int (*wired)(const R2dSkeletonEditorCfg *args);
+    int (*traced)(const R2dSkeletonEditorCfg *args);
+    int (*valued)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonMeshNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned, edited, picked, switched, pressed, deleted, reset, frozen, wired);
+EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned, edited, picked, switched, pressed, deleted, reset, frozen, wired, traced,
+                   valued);
 EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .turned = r2d_skeleton_mesh_turned,
     .edited = r2d_skeleton_mesh_edited,
@@ -1267,6 +1288,8 @@ EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .reset = r2d_skeleton_mesh_reset,
     .frozen = r2d_skeleton_mesh_frozen,
     .wired = r2d_skeleton_mesh_wired,
+    .traced = r2d_skeleton_mesh_traced,
+    .valued = r2d_skeleton_mesh_valued,
 };
 
 // The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as

@@ -473,8 +473,8 @@ in a box. The tools then work on the selected vertices alone, and the rotation a
 Escape or a press in empty space deselect the vertices.
 
 Edit Mesh turns the edit mode of Spine on, and Edit Mesh again, Space or Escape turn it off. Modify, Create, Delete, New,
-Reset and Generate then float at the top of the viewport, with the options Triangles, Dim, Isolate and Deformed under
-them. The hull is cyan, and the manual edges are orange. With Triangles on, the automatic edges are gray and dashed.
+Reset, Generate and Trace then float at the top of the viewport. The options Triangles, Dim, Isolate and Deformed stand
+under them. The hull is cyan, and the manual edges are orange. With Triangles on, the automatic edges are gray and dashed.
 
 Modify moves the selected vertices, and they stay inside the image. Create puts a new vertex at a press. A drag from a
 vertex makes a manual edge to the vertex at the release, or to a new vertex there. Shift takes no vertex, and keeps the
@@ -486,7 +486,17 @@ begins a box, and the Delete key deletes the selected vertices. A right press in
 
 New makes a new hull from the vertices that the user presses. A press on the first of three or more closes the hull, and
 so does New again. The mesh of the file stays until then. Reset leaves a vertex in each corner, and Generate adds
-vertices. New, Reset and Generate take away the weights and the deform keys.
+vertices. New, Reset, Generate and Trace take away the weights and the deform keys.
+
+Trace makes a hull around the pixels of the image, and it cuts off no pixel. Its settings float under the options. Detail
+gives the count of the vertices, and Concavity gives the priority of a concave area. Refinement gives the count of the
+tries for the least area.
+
+A pixel with an alpha under Alpha threshold does not count. Padding adds space around the image
+in pixels. Each change of a setting makes the hull again, and Refresh makes another hull with the same settings.
+
+With Modify, a press on an edge of the hull or on a manual edge selects its two vertices. Shift also selects each next
+edge in a line with it, as the edge loop selection of Spine does. Ctrl adds them to the selection.
 
 With Deformed off, the viewport shows the whole image, and a move of a vertex changes its UVs alone. With Deformed on, it
 shows the mesh as it looks outside of the edit mode, and a move changes the place of the vertex too. A side of the image

@@ -18,12 +18,15 @@
 // a key that it leaves out goes at its end (edit.c)
 #ifndef REDDO2D_EDIT_H
 #define REDDO2D_EDIT_H
+#include "../../raster/raster.h"
 #include "pose.h"
 #include "verba_scribo/verba_linea.h"
 
 typedef struct Reddo2dEditCfg Reddo2dEditCfg;
 // a mesh in an edit (edit_mesh.h)
 typedef struct Reddo2dEditMesh Reddo2dEditMesh;
+// the settings of Trace (edit_mesh.h)
+typedef struct Reddo2dEditTrace Reddo2dEditTrace;
 
 // The option of Set Parent of Spine for an attachment: a region takes the transform of the region that goes
 #define REDDO2D_PARENT_TRANSFORM 1u
@@ -309,6 +312,9 @@ struct Reddo2dEditCfg
     const float *transform_read;
     unsigned int vertex_to;
     unsigned int edge;
+    unsigned long long *picks_out;
+    const Raster *image_read;
+    const Reddo2dEditTrace *trace_read;
     const CellOwner *owner;
 };
 

@@ -161,23 +161,12 @@ int skeletonview_preview_hit(const SkeletonviewCtx *args)
     return 0;
 }
 
-// The width of the knob of a slider whose row is `pixels` high
-static int preview_knob(int pixels)
-{
-    return (pixels / 3) + 1;
-}
-
-// The place of the slider `at` under the pointer, from 0 to the most of the slider. The knob stays inside the line.
-// Thus the place starts a half knob in from the left end, and stops a half knob in from the right end
+// the place of the slider `at` under the pointer, from 0 to the most of the slider
 static float preview_slider_place(const SkeletonviewCtx *args)
 {
-    const Rect rect = args->laid->preview_parts[R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at];
-    const int knob = preview_knob(rect.height);
-    const int start = rect.x + (rect.width / 2) + (knob / 2);
-    const int across = rect.width - (rect.width / 2) - knob;
-    // a place in the view is a few thousand pixels, far inside a float
-    const float share = (float)(args->work->x - start) / (float)((across > 0) ? across : 1);
-    return arith_clamp_f32(share, 0.0f, 1.0f) * s_preview_most[args->at];
+    return skeletonview_slider_share(args->laid->preview_parts[R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at],
+                                     args->work->x) *
+           s_preview_most[args->at];
 }
 
 unsigned int skeletonview_preview_press(const SkeletonviewCtx *args)
@@ -309,21 +298,13 @@ static void preview_frame_draw(const SkeletonviewCtx *args)
                .row = r2d_skeleton_editor_row);
 }
 
-// The slider `at` of the active track: its word and its value at the left half, then its line with its knob at the
-// right half. The knob is lit while a drag holds it
+// the slider `at` of the active track, with its word and its value
 static void preview_slider_draw(const SkeletonviewCtx *args)
 {
-    const WorkCfg *const work = args->work;
-    const Palette *const palette = work->palette;
     const R2dSkeletonPreviewShown *const preview = &args->shown->preview;
-    const Rect rect = args->laid->preview_parts[R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at];
-    if (rect.width <= 0)
-    {
-        return;
-    }
     const float value = preview->sliders[preview->track][args->at];
     char text[32];
-    VerbaLinea line = {text, sizeof(text), 0u, NULL, NULL, 0u};
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
     mmgr_line_put(&line, s_preview_sliders[args->at]);
     mmgr_line_put(&line, " ");
     // a value of a slider is from 0 to 2, and its hundredths are far inside an unsigned int
@@ -331,19 +312,12 @@ static void preview_slider_draw(const SkeletonviewCtx *args)
     mmgr_line_decimal(&line, hundredths / 100u, 1u);
     mmgr_line_put(&line, ".");
     mmgr_line_decimal(&line, hundredths % 100u, 2u);
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = rect.x, .text = text,
-               .length = line.at, .color = palette->text);
-    const Rect track = {rect.x + (rect.width / 2), rect.y, rect.width - (rect.width / 2), rect.height};
-    const int middle = track.y + (track.height / 2);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){track.x, middle, track.width, 1},
-               .color = palette->line);
-    const int knob = preview_knob(track.height);
-    // the share of the value is from 0 to 1, and the knob is inside the track
-    const int center = track.x + (knob / 2) + (int)((value / s_preview_most[args->at]) * (float)(track.width - knob));
-    const int held = preview->slider == (args->at + 1u);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){center - (knob / 2), track.y + (track.height / 4), knob, track.height / 2},
-               .color = held ? palette->text : palette->text_2);
+    const SkeletonviewSlider slider = {.rect = args->laid->preview_parts[R2D_SKELETONVIEW_PREVIEW_SLIDERS + args->at],
+                                       .text = text,
+                                       .length = line.at,
+                                       .share = value / s_preview_most[args->at],
+                                       .held = preview->slider == (args->at + 1u)};
+    skeletonview_slider_draw(args->work, &slider);
 }
 
 void skeletonview_preview_draw(const SkeletonviewCtx *args)

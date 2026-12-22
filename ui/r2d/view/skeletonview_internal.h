@@ -131,6 +131,7 @@ typedef struct
     Rect properties[R2D_SKELETONVIEW_PROPERTY_WORDS];
     Rect path_tools[R2D_SKELETONVIEW_PATH_TOOL_WORDS];
     Rect mesh_tools[R2D_SKELETONVIEW_MESH_TOOL_WORDS];
+    Rect mesh_traces[R2D_SKELETONVIEW_TRACE_PARTS];
     Rect duplicate_parts[R2D_SKELETONVIEW_DUPLICATE_PARTS];
 } SkeletonviewLaid;
 
@@ -463,6 +464,29 @@ void skeletonview_mesh_edges_draw(const SkeletonviewCtx *args);
 unsigned int skeletonview_mesh_press(const SkeletonviewCtx *args);
 // A press in the viewport while Edit Mesh is on. A press that finds nothing begins a box (skeletonview_mesh.c)
 unsigned int skeletonview_mesh_viewport_press(const SkeletonviewCtx *args);
+// The settings of Trace laid under the words of Edit Mesh while it is on, and drawn (skeletonview_trace.c)
+void skeletonview_trace_laid(const SkeletonviewCtx *args);
+void skeletonview_trace_draw(const SkeletonviewCtx *args);
+// A press on a setting of Trace or on Refresh, and the move of the setting that a drag holds. WORK_PASSED for a press
+// on another part, and for a move where the drag holds no setting (skeletonview_trace.c)
+unsigned int skeletonview_trace_press(const SkeletonviewCtx *args);
+unsigned int skeletonview_trace_dragged(const SkeletonviewCtx *args);
+
+// A slider: its row, and the `length` bytes of its word and its value at `text`. Then comes the share of its value from
+// 0 to 1, and 1 while a drag holds it
+typedef struct
+{
+    Rect rect;
+    const char *text;
+    size_t length;
+    float share;
+    int held;
+} SkeletonviewSlider;
+// the share of the slider in the row `rect` at the place `x` across, from 0 to 1 (skeletonview_slider.c)
+float skeletonview_slider_share(Rect rect, int x);
+// A slider drawn: its text at the left half of its row, and its line with its knob at the right half. The knob is lit
+// while a drag holds it. A row with no width draws nothing (skeletonview_slider.c)
+void skeletonview_slider_draw(const WorkCfg *work, const SkeletonviewSlider *slider);
 // The properties of the selected path laid at the foot of the tree, which gives up their room. Another selection lays
 // none
 void skeletonview_properties_laid(const SkeletonviewCtx *args);

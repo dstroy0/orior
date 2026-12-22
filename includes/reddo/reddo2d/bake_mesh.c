@@ -166,6 +166,17 @@ unsigned int bake_meshes_made(Bake *bake)
     return REDDO2D_READ;
 }
 
+void reddo2d_bake_image(const Reddo2dBakeCfg *args)
+{
+    const Bake *const bake = (const Bake *)args->pose_bake->cell;
+    *args->image_out = (Raster){0};
+    if ((bake != NULL) && (args->attachment < bake->skeleton->count.attachments) &&
+        mesh_is(&bake->skeleton->attachments[args->attachment]))
+    {
+        *args->image_out = bake->regions[args->attachment].image;
+    }
+}
+
 void bake_meshes_ended(Bake *bake)
 {
     if (bake->mesh_pixels != NULL)

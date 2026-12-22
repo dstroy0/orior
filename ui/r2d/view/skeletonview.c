@@ -164,8 +164,9 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[24] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+    } parts[25] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
                    {laid.mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
+                   {laid.mesh_traces, R2D_SKELETONVIEW_TRACE_PARTS, R2D_SKELETONVIEW_MESH_TRACES},
                    {laid.words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
                    {&laid.posing, 1u, R2D_SKELETONVIEW_POSING},
                    {laid.modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
@@ -316,7 +317,8 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return property;
     }
-    const unsigned int path_tool = EMBED_CALL(skeletonview_paths_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    const unsigned int path_tool =
+        EMBED_CALL(skeletonview_paths_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (path_tool != WORK_PASSED)
     {
         return path_tool;
@@ -406,6 +408,12 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
     {
         return WORK_TAKEN;
+    }
+    const unsigned int traced =
+        EMBED_CALL(skeletonview_trace_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (traced != WORK_PASSED)
+    {
+        return traced;
     }
     if (shown.graph_favoring)
     {

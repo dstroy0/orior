@@ -143,6 +143,9 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args);
 // box of the last pose. Then the box takes the pixels with cover, 0 by 0 where no pixel has cover. The answer is
 // REDDO2D_READ, or the refusal of a paint at the line in `refused_out`
 unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args);
+// The image of the attachment `attachment` of the pose bake `pose_bake` into `image_out`. Its pixels stay until the end
+// of the pose bake. An attachment that is no mesh gives an image with no pixels (bake_mesh.c)
+void reddo2d_bake_image(const Reddo2dBakeCfg *args);
 // the cells of the pose bake `pose_bake` given back to `owner`, and the pose bake closed. A closed pose bake does
 // nothing
 void reddo2d_bake_pose_ended(const Reddo2dBakeCfg *args);
@@ -173,6 +176,8 @@ struct Reddo2dBakeCfg
     unsigned int setup;
     Reddo2dPoseBake *pose_bake;
     const Reddo2dPose *pose_read;
+    unsigned int attachment;
+    Raster *image_out;
 };
 
 typedef struct
@@ -185,8 +190,9 @@ typedef struct
     void (*pose_ended)(const Reddo2dBakeCfg *args);
     unsigned int (*outline_room)(const Reddo2dBakeCfg *args);
     void (*outlined)(const Reddo2dBakeCfg *args);
+    void (*image)(const Reddo2dBakeCfg *args);
 } Reddo2dBakeNs;
-EMBED_TABLE_LAYOUT(Reddo2dBakeNs, frames, bytes, baked, pose_begun, posed, pose_ended, outline_room, outlined);
+EMBED_TABLE_LAYOUT(Reddo2dBakeNs, frames, bytes, baked, pose_begun, posed, pose_ended, outline_room, outlined, image);
 EMBED_TABLE_STORAGE Reddo2dBakeNs reddo2d_bake EMBED_UNUSED = {
     .frames = reddo2d_bake_frames,
     .bytes = reddo2d_bake_bytes,
@@ -196,6 +202,7 @@ EMBED_TABLE_STORAGE Reddo2dBakeNs reddo2d_bake EMBED_UNUSED = {
     .pose_ended = reddo2d_bake_pose_ended,
     .outline_room = reddo2d_bake_outline_room,
     .outlined = reddo2d_bake_outlined,
+    .image = reddo2d_bake_image,
 };
 
 #endif

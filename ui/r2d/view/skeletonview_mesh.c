@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_mesh.c: Edit Mesh of Spine in the skeleton view. While it is on, its words float at the top of the
-// viewport. Modify, Create, Delete, New, Reset and Generate stand in the first row, and the options in the second. The
-// tool is lit, and so is each option that is on.
+// viewport. Modify, Create, Delete, New, Reset, Generate and Trace stand in the first row, and the options in the
+// second. The tool is lit, and so are Trace while its settings show and each option that is on.
 //
 // The mesh draws over the frame in the colors of Spine. The hull is cyan, and the manual edges are orange. With
 // Triangles on, the automatic edges are gray and dashed. A selected vertex draws in the color of a selection. A side of
@@ -24,7 +24,7 @@
 #define MESH_DASHES 256u
 
 static const char *const s_mesh_words[R2D_SKELETONVIEW_MESH_TOOL_WORDS] = {
-    "Modify", "Create", "Delete", "New", "Reset", "Generate", "Triangles", "Dim", "Isolate", "Deformed"};
+    "Modify", "Create", "Delete", "New", "Reset", "Generate", "Trace", "Triangles", "Dim", "Isolate", "Deformed"};
 
 _Static_assert(R2D_SKELETONVIEW_MESH_TOOL_WORDS == R2D_SKELETON_MESH_WORDS,
                "skeletonview_mesh.c: each tool and each option of Edit Mesh has one word");
@@ -57,6 +57,7 @@ void skeletonview_mesh_laid(const SkeletonviewCtx *args)
         laid->mesh_tools[at] = (Rect){x[row], laid->modes[0].y + ((row != 0u) ? high : 0), widths[at], high};
         x[row] += widths[at];
     }
+    skeletonview_trace_laid(args);
 }
 
 void skeletonview_mesh_draw(const SkeletonviewCtx *args)
@@ -70,13 +71,16 @@ void skeletonview_mesh_draw(const SkeletonviewCtx *args)
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_MESH_TOOL_WORDS; at += 1u)
     {
         const int option = at >= R2D_SKELETON_MESH_TOOLS;
-        const int lit = option ? (((mesh->options >> (at - R2D_SKELETON_MESH_TOOLS)) & 1u) != 0u) : (at == mesh->tool);
+        const int traces = (at == R2D_SKELETON_MESH_TRACE) && (mesh->tracing != 0u);
+        const int lit =
+            option ? (((mesh->options >> (at - R2D_SKELETON_MESH_TOOLS)) & 1u) != 0u) : ((at == mesh->tool) || traces);
         EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = args->laid->mesh_tools[at],
                    .color = work->palette->surface);
         // a pick is 1 or 0
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = args->laid->mesh_tools[at],
                    .text = s_mesh_words[at], .lit = (unsigned long long)lit);
     }
+    skeletonview_trace_draw(args);
 }
 
 // the dashed line between the vertices `one` and `other` of the mesh. A dash and its gap keep their size in pixels
@@ -196,7 +200,7 @@ unsigned int skeletonview_mesh_press(const SkeletonviewCtx *args)
     if ((index < R2D_SKELETONVIEW_MESH_TOOLS) ||
         (index >= (R2D_SKELETONVIEW_MESH_TOOLS + R2D_SKELETONVIEW_MESH_TOOL_WORDS)))
     {
-        return WORK_PASSED;
+        return skeletonview_trace_press(args);
     }
     return EMBED_CALL(r2d_skeleton_mesh.picked, R2dSkeletonEditorCfg, .key = args->shown->key,
                       .at = index - R2D_SKELETONVIEW_MESH_TOOLS)

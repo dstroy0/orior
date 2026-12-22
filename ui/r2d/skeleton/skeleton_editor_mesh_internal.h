@@ -9,11 +9,13 @@
 
 #include "../../../includes/reddo/reddo2d/edit_mesh.h"
 
-// what a drag of Edit Mesh does: nothing, the move of the selected vertices, a new edge, or the move of a vertex of New
+// What a drag of Edit Mesh does: nothing, the move of the selected vertices, or a new edge. It also moves a vertex of
+// New, or a setting of Trace
 #define SKELETON_MESH_DRAG_NONE 0u
 #define SKELETON_MESH_DRAG_MOVE 1u
 #define SKELETON_MESH_DRAG_EDGE 2u
 #define SKELETON_MESH_DRAG_NEW 3u
+#define SKELETON_MESH_DRAG_TRACE 4u
 
 // The edit mode of a mesh. First come whether it is on, its tool and its options. Then comes the mesh as the text has
 // it, with the place of each vertex in the frame and the bits of the selected vertices. `corners` is the mesh with a
@@ -24,8 +26,9 @@
 // at the place `end` of the frame, or at the vertex `target` where that is not REDDO2D_NONE. `grip` is the reach of the
 // press on the image.
 //
-// New ends the record: whether it is on, and the places on the image of the hull that it makes. Last comes 1 where the
-// next bake of the file comes from a write of the edit mode
+// New comes next: whether it is on, and the places on the image of the hull that it makes. Then comes 1 where the next
+// bake of the file comes from a write of the edit mode. Trace ends the record: whether its settings show, the settings,
+// and the setting that a drag holds, from 1
 typedef struct
 {
     int on;
@@ -50,6 +53,9 @@ typedef struct
     float drawn_places[2u * REDDO2D_EDIT_VERTICES];
     unsigned int drawn_count;
     int own;
+    int tracing;
+    Reddo2dEditTrace trace;
+    unsigned int trace_held;
 } SkeletonMeshEdit;
 
 extern SkeletonMeshEdit g_skeleton_mesh;
@@ -80,6 +86,9 @@ int skeleton_editor_mesh_changed(int (*change)(const Reddo2dEditCfg *args), cons
                                  unsigned int drag);
 // the viewport shown again after the options or New changed what it shows (skeleton_editor_mesh_edit.c)
 void skeleton_editor_mesh_reviewed(void);
+// the settings of Trace turned on or off. They go on with a new hull. 1 where the text changed
+// (skeleton_editor_mesh_trace.c)
+int skeleton_editor_mesh_trace_turned(void);
 // the drag and New ended with no change of the text (skeleton_editor_mesh_tools.c)
 void skeleton_editor_mesh_tools_ended(void);
 

@@ -55,6 +55,15 @@ int edit_mesh_run_put(const Reddo2dEditCfg *args, const double *value);
 // image keeps its place on the bone. 1, or 0 where the UVs of `mesh_read` lie on one line (edit_mesh.c)
 int edit_mesh_renewed(const Reddo2dEditCfg *args, Reddo2dEditMesh *mesh);
 
+// The place nearest the place of `args` on the edge of `mesh` from `one` to `other` into `on`. The answer is the square
+// of the way to it (edit_mesh_vertex.c)
+float edit_mesh_edge_near(const Reddo2dEditMesh *mesh, unsigned int one, unsigned int other, const Reddo2dEditCfg *args,
+                          float *on);
+// The corners of the outline of the pixels of `image_read` into `places`, x and y of each. The image is at the right of
+// the outline. A place counts in cells of `side_out` pixels, one pixel where the corners fit. The answer is the count,
+// `room` at most, or 0 for an image with no pixel at the threshold (edit_mesh_outline.c)
+unsigned int edit_mesh_outlined(const Reddo2dEditCfg *args, unsigned int *places, unsigned int room,
+                                unsigned int *side_out);
 // The next five are in edit_mesh_build.c
 //
 // the place of the vertex `vertex` of `mesh` on its image, x and y, into `place`
