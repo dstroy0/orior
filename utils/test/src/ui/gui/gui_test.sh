@@ -182,9 +182,25 @@ pool_run() {
 # each optimization that a check takes, each object under a name from its path. Each check links them
 OBJECTS="$RUN/objects"
 SHARED=("${MODULES[@]}" "$CLI_CHECKS/cli_check.c" "$HERE/test_clock.c")
+# the sources of the program in `folder`, in each of its folders, without its main.c
+program_sources() {
+    local folder="$1" source
+    while IFS= read -r source; do
+        case "$source" in
+            "$folder/main.c") ;;
+            *) echo "$source" ;;
+        esac
+    done < <(find "$folder" -name '*.c' | sort)
+}
+# Where the caller names the program, each check links it, and its sources compile once with the modules
+if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ]; then
+    while IFS= read -r source; do
+        SHARED+=("$source")
+    done < <(program_sources "$BUNDLED_PROGRAM")
+fi
 compile_one() {
     local optimized="$1" source="$2" object="$3"
-    "$CC" "${COMPILE_WORDS[@]}" "$optimized" -c -o "$object" "$source" > "$object.log" 2>&1 || : > "$object.failed"
+    "$CC" "${COMPILE_WORDS[@]}" "$optimized" -I "$TOP/ui/cli/src" -I "$TOP/includes" -c -o "$object" "$source" > "$object.log" 2>&1 || : > "$object.failed"
 }
 # The optimizations whose objects the script compiled, each between spaces. The bash 3.2 of macOS has no reference to
 # a list by its name, and thus each folder's objects come again from the shared sources
@@ -222,9 +238,9 @@ fi
 # leaves its log and a mark.
 #
 # A check can be of a program of its own in ui/<program>. That is ORIOR_CHECKS_PROGRAM where the caller sets it, as
-# r2d_test.sh sets it for each check of r2d. Else it is the program that the name of a check `<program>_test.c` gives.
-# That check compiles every source of the program with it, in each of its folders, without its main.c. The check then
-# holds the state that main.c defines
+# r2d_test.sh sets it for each check of r2d, and its objects are among the shared ones. Else it is the program that the
+# name of a check `<program>_test.c` gives. That check compiles every source of the program with it. The check holds
+# the state that main.c defines
 link_one() {
     local test="$1" name="$2" optimized="$3" source relative program
     local objects=()
@@ -232,14 +248,11 @@ link_one() {
         relative="${source#"$TOP"/}"
         objects+=("$OBJECTS/${optimized#-}/${relative//\//_}.o")
     done
-    program="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-${name%_test}}"
-    if [ -f "$program/build.sh" ] && [ -f "$program/main.c" ]; then
+    program="$TOP/ui/${name%_test}"
+    if [ -z "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$program/build.sh" ] && [ -f "$program/main.c" ]; then
         while IFS= read -r source; do
-            case "$source" in
-                "$program/main.c") ;;
-                *) objects+=("$source") ;;
-            esac
-        done < <(find "$program" -name '*.c' | sort)
+            objects+=("$source")
+        done < <(program_sources "$program")
     fi
     # The objects go to the compiler in a file of words, one quoted path to a line. The list of a program passes the
     # length of a command line of Windows. A path in that file is not a word of the shell, and the shell of Windows
