@@ -31,6 +31,10 @@ typedef struct Reddo2dRunnerCfg Reddo2dRunnerCfg;
 #define REDDO2D_RUNNER_TILE 64u
 #define REDDO2D_RUNNER_RETAINED 2u
 
+// the light tiles that keep the light of the lamps, for each tile of the view, and the most of them
+#define REDDO2D_RUNNER_LIGHT_TILES 4u
+#define REDDO2D_RUNNER_LIGHT_TILES_MOST 512u
+
 // the steps of one read of the clock at most, where the game falls behind its clock
 #define REDDO2D_RUNNER_STEPS_CAP 8u
 

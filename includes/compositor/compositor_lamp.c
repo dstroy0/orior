@@ -21,17 +21,30 @@
 #include "../arith/arith.h"
 
 // The step of a byte of a color, and of a byte of a normal. The least length of a way, which keeps a divide off 0.
-// Half a turn, and the angle of the edge of a shadow at a softness of 1. The greatest float below 1, the last share of
+// Half a turn, and the angle of the edge of a shadow at a softness of 1. The angle that the test of a cone adds to
+// each side of it, which keeps the test safe. The greatest float below 1, the last share of
 // a cookie that stays inside its rectangle
 #define LAMP_BYTE (1.0f / 255.0f)
 #define LAMP_UNIT (1.0f / 127.0f)
 #define LAMP_NEAR 1.0e-6f
 #define LAMP_HALF_TURN 3.14159265f
 #define LAMP_SOFT_ANGLE (LAMP_HALF_TURN / 8.0f)
+#define LAMP_CONE_MORE (LAMP_HALF_TURN / 360.0f)
 #define LAMP_UNDER_ONE 0.99999994f
 
 // the least light render scale, as Unity's 2D renderer gives it
 #define LAMP_SCALE_LEAST 0.0625f
+
+// the cone of a spot
+#define LAMP_CONE_NONE 0u
+#define LAMP_CONE_NARROW 1u
+#define LAMP_CONE_WIDE 2u
+
+// the place of a lamp that shares and keeps no light
+#define LAMP_NO_PLACE 0xffffffffu
+
+// the side of a block of a tile, whose pixels share one list of edges
+#define LAMP_BLOCK 8
 
 // the bits of the layers of a surface
 #define LAMP_LAYER_BITS ((1u << COMPOSITOR_LAYERS) - 1u)
@@ -49,7 +62,14 @@
 //
 // For fast normals, they hold the unit way to the lamp at each corner of the whole box of the lamp. The corners are top
 // left, top right, bottom left and bottom right. Then come the top left corner and 1 over the width and the height of
-// the box
+// the box.
+//
+// Last is the cone of a spot, LAMP_CONE_NONE where the spot lights all round. A narrow cone is less than half a turn,
+// and a wide cone is half a turn or more. Then come the ways along its two sides, the side toward -y from +x first.
+//
+// `soft_cosine` is the cosine of the half width of the edge of a shadow. Then come the terms of a block of the tile.
+// The first is the count of the edges that cast at its pixels one by one. Then comes the shadow that covers the whole
+// block, and that of the edges with no self shadows
 typedef struct
 {
     const CompositorLamp *lamp;
@@ -82,6 +102,13 @@ typedef struct
     float corner_y;
     float corner_across;
     float corner_down;
+    embed_u32 cone;
+    float cone_x[2];
+    float cone_y[2];
+    float soft_cosine;
+    embed_u32 near;
+    float whole;
+    float whole_other;
 } LampTerms;
 
 // the sides of the box that a lamp lights, in surface pixels and not cut to the surface
@@ -110,7 +137,9 @@ typedef struct
 // Where the light has a render scale below 1, the light texture has `texels_x` by `texels_y` texels. `step_x` and
 // `step_y` are the pixels of a texel, and `share_x` and `share_y` the texels of a pixel. The tile reads the texels from
 // `texel_left` to `texel_right` and `texel_top` to `texel_bottom`, both ends in. `texels_x` is 0 where the light is
-// whole
+// whole.
+//
+// Last come the digests of the normals and of the planes of the work, which a kept light reads
 typedef struct
 {
     Compositor *compositor;
@@ -131,6 +160,8 @@ typedef struct
     embed_i32 texel_top;
     embed_i32 texel_right;
     embed_i32 texel_bottom;
+    embed_u64 normals_digest;
+    embed_u64 planes_digest;
 } LampTile;
 
 // The two texels of a side whose light a pixel blends, as a bilinear sample of Unity reads them, and the share of the
@@ -252,12 +283,14 @@ static int lamp_same(const CompositorLamp *one, const CompositorLamp *other)
            (one->rendering == other->rendering);
 }
 
-// 1 where two edges are the same, field by field
-static int lamp_edge_same(const CompositorEdge *one, const CompositorEdge *other)
+// 1 where two edges are the same, field by field. The shape of `other` starts `moved` edges after the shape of `one`,
+// and an edge with no shape has no such step. The step wraps as an unsigned count
+static int lamp_edge_same(const CompositorEdge *one, const CompositorEdge *other, embed_u32 moved)
 {
+    const embed_u32 first = one->first + ((one->count != 0u) ? moved : 0u);
     return (one->x0 == other->x0) && (one->y0 == other->y0) && (one->x1 == other->x1) && (one->y1 == other->y1) &&
            (one->layers == other->layers) && (one->cast == other->cast) && (one->self == other->self) &&
-           (one->fills == other->fills) && (one->first == other->first) && (one->count == other->count);
+           (one->fills == other->fills) && (first == other->first) && (one->count == other->count);
 }
 
 // 1 where the edge at `at` of the `count` edges given names a shape among them that holds it, or names no shape
@@ -504,49 +537,6 @@ static int lamp_shadowed(const CompositorLamp *lamp)
            ((lamp->shadow_strength > 0.0f) || ((lamp->volume > 0.0f) && (lamp->volume_shadow > 0.0f)));
 }
 
-int compositor_casters(const CompositorCastersCfg *args)
-{
-    Compositor *const compositor = args->compositor;
-    if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
-        (args->count > compositor->edges_room) || ((args->count != 0u) && (args->edges == NULL)))
-    {
-        return 0;
-    }
-    int whole = 1;
-    for (embed_u32 at = 0u; (at < args->count) && whole; at += 1u)
-    {
-        whole = lamp_edge_whole(&args->edges[at], at, args->count);
-    }
-    if (!whole)
-    {
-        return 0;
-    }
-    CompositorSurface *const surface = &compositor->surface[args->surface];
-    int changed = (args->count != surface->edges);
-    for (embed_u32 at = 0u; (at < args->count) && !changed; at += 1u)
-    {
-        changed = !lamp_edge_same(&args->edges[at], &surface->edge[at]);
-    }
-    if (!changed)
-    {
-        return 1;
-    }
-    for (embed_u32 at = 0u; at < args->count; at += 1u)
-    {
-        surface->edge[at] = args->edges[at];
-    }
-    surface->edges = args->count;
-    // each lamp whose light a caster blocks lights its box again
-    for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
-    {
-        if (lamp_shadowed(&surface->lamp[at]))
-        {
-            lamp_damage(compositor, args->surface, surface->lamp_box[at]);
-        }
-    }
-    return 1;
-}
-
 // the cross of the ways `one` and `other`: positive where `other` turns from `one` toward +y from +x
 EMBED_INLINE float lamp_cross(float one_x, float one_y, float other_x, float other_y)
 {
@@ -567,10 +557,55 @@ static LampWay lamp_way_turned(float way_x, float way_y, float sine, float cosin
     return (LampWay){(way_x * cosine) - (way_y * signed_sine), (way_x * signed_sine) + (way_y * cosine)};
 }
 
+// 1 where the cone of the spot of `terms` holds no part of the ways from the lamp that `way` bounds, `count` of them.
+// The ways bound a convex set, less than half a turn or a whole box. A narrow cone is the ground inside both its sides.
+// It holds none of the set where every way is outside one side. The ground outside a wide cone is outside both sides
+static int lamp_cone_misses(const LampTerms *terms, const LampWay *way, embed_u32 count)
+{
+    if (terms->cone == LAMP_CONE_NONE)
+    {
+        return 0;
+    }
+    int inside[2] = {0, 0};
+    int inside_either = 0;
+    for (embed_u32 at = 0u; at < count; at += 1u)
+    {
+        const int first = lamp_cross(terms->cone_x[0], terms->cone_y[0], way[at].x, way[at].y) >= 0.0f;
+        const int second = lamp_cross(terms->cone_x[1], terms->cone_y[1], way[at].x, way[at].y) <= 0.0f;
+        inside[0] |= first;
+        inside[1] |= second;
+        inside_either |= first || second;
+    }
+    return (terms->cone == LAMP_CONE_NARROW) ? (!inside[0] || !inside[1]) : !inside_either;
+}
+
+// 1 where the spot of `terms` can light some pixel of the box `left` to `right`, `top` to `bottom` of its terms. The
+// box is out of its light past its radius, and where its cone misses the box
+static int lamp_spot_lights(const LampTerms *terms)
+{
+    const CompositorLamp *const lamp = terms->lamp;
+    const float left = (float)terms->left - lamp->x;
+    const float top = (float)terms->top - lamp->y;
+    const float right = ((float)terms->right + 1.0f) - lamp->x;
+    const float bottom = ((float)terms->bottom + 1.0f) - lamp->y;
+    // the way to the nearest place of the box
+    const float near_x = (left > 0.0f) ? left : ((right < 0.0f) ? right : 0.0f);
+    const float near_y = (top > 0.0f) ? top : ((bottom < 0.0f) ? bottom : 0.0f);
+    if (((near_x * near_x) + (near_y * near_y)) > (lamp->outer_radius * lamp->outer_radius))
+    {
+        return 0;
+    }
+    const LampWay corner[4] = {{left, top}, {right, top}, {left, bottom}, {right, bottom}};
+    return !lamp_cone_misses(terms, corner, 4u);
+}
+
 // 1 where the edge `edge` can shadow some pixel of the box `left` to `right`, `top` to `bottom`, from the lamp at
 // `light_x`, `light_y`. Each face of an edge casts, as Unity draws the shadow with no cull. An edge on the line of the
 // light casts nothing. The test is safe: it keeps an edge that shadows no pixel at times, but it never drops one that
-// shadows a pixel
+// shadows a pixel. An edge whose shadow lies out of the cone of a spot shadows nothing that the spot lights.
+//
+// A shadow with a length ends inside the box of the edge, grown by that length over the cosine of the softness. A fin
+// goes that far at its side
 static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge, float light_x, float light_y,
                              float soft_cosine)
 {
@@ -580,12 +615,37 @@ static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge,
                                (float)terms->right + 1.0f};
     const float corner_y[4] = {(float)terms->top, (float)terms->top, (float)terms->bottom + 1.0f,
                                (float)terms->bottom + 1.0f};
+    if (terms->lamp->shadow_length > 0.0f)
+    {
+        const float grown = terms->lamp->shadow_length / soft_cosine;
+        const float least_x = ((edge_x < 0.0f) ? edge->x1 : edge->x0) - grown;
+        const float least_y = ((edge_y < 0.0f) ? edge->y1 : edge->y0) - grown;
+        const float most_x = ((edge_x < 0.0f) ? edge->x0 : edge->x1) + grown;
+        const float most_y = ((edge_y < 0.0f) ? edge->y0 : edge->y1) + grown;
+        if ((corner_x[1] < least_x) || (corner_x[0] > most_x) || (corner_y[2] < least_y) || (corner_y[0] > most_y))
+        {
+            return 0;
+        }
+    }
     if (terms->aimed)
     {
         // An aimed shadow reaches a box that some corner of it lies past the edge's line on the aim. A fin also
-        // reaches a corner past an end of the edge on the aim. An edge along the aim casts nothing
+        // reaches a corner past an end of the edge on the aim. An edge along the aim casts nothing.
+        //
+        // The shadow lies between two lines. Each goes through an end of the edge, along the aim turned out by the
+        // softness. For each line, some corner lies on the side of the shadow
         const float aim_side = lamp_cross(edge_x, edge_y, terms->aim_x, terms->aim_y);
+        const LampWay left = lamp_way_turned(terms->aim_x, terms->aim_y, terms->soft, soft_cosine, -1.0f);
+        const LampWay right = lamp_way_turned(terms->aim_x, terms->aim_y, terms->soft, soft_cosine, 1.0f);
+        const float left_first = lamp_cross(left.x, left.y, edge->x0, edge->y0);
+        const float left_second = lamp_cross(left.x, left.y, edge->x1, edge->y1);
+        const float right_first = lamp_cross(right.x, right.y, edge->x0, edge->y0);
+        const float right_second = lamp_cross(right.x, right.y, edge->x1, edge->y1);
+        const float left_line = (left_first < left_second) ? left_first : left_second;
+        const float right_line = (right_first > right_second) ? right_first : right_second;
         int past = 0;
+        int inside_left = 0;
+        int inside_right = 0;
         for (embed_u32 at = 0u; (at < 4u) && (aim_side != 0.0f); at += 1u)
         {
             past |= (lamp_cross(edge_x, edge_y, corner_x[at] - edge->x0, corner_y[at] - edge->y0) * aim_side) > 0.0f;
@@ -593,8 +653,10 @@ static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge,
                     ((((corner_x[at] - edge->x0) * terms->aim_x) + ((corner_y[at] - edge->y0) * terms->aim_y)) > 0.0f);
             past |= (terms->soft > 0.0f) &&
                     ((((corner_x[at] - edge->x1) * terms->aim_x) + ((corner_y[at] - edge->y1) * terms->aim_y)) > 0.0f);
+            inside_left |= lamp_cross(left.x, left.y, corner_x[at], corner_y[at]) >= left_line;
+            inside_right |= lamp_cross(right.x, right.y, corner_x[at], corner_y[at]) <= right_line;
         }
-        return past;
+        return past && inside_left && inside_right;
     }
     const float light_side = lamp_cross(edge_x, edge_y, light_x - edge->x0, light_y - edge->y0);
     if (light_side == 0.0f)
@@ -629,6 +691,11 @@ static int lamp_edge_reaches(const LampTerms *terms, const CompositorEdge *edge,
     if ((lamp_cross(first.x, first.y, second.x, second.y) * orient) <= 0.0f)
     {
         return 1;
+    }
+    const LampWay sides[2] = {first, second};
+    if (lamp_cone_misses(terms, sides, 2u))
+    {
+        return 0;
     }
     int inside_first = 0;
     int inside_second = 0;
@@ -706,23 +773,30 @@ static int lamp_within(const CompositorSurface *surface, const CompositorEdge *e
     return inside;
 }
 
+// the box of the closed outline of the `count` edges of `side`
+static LampExtent lamp_shape_extent(const CompositorEdge *side, embed_u32 count)
+{
+    LampExtent extent = {side->x0, side->y0, side->x0, side->y0};
+    for (embed_u32 at = 0u; at < count; at += 1u)
+    {
+        extent.left = (side[at].x1 < extent.left) ? side[at].x1 : extent.left;
+        extent.top = (side[at].y1 < extent.top) ? side[at].y1 : extent.top;
+        extent.right = (side[at].x1 > extent.right) ? side[at].x1 : extent.right;
+        extent.bottom = (side[at].y1 > extent.bottom) ? side[at].y1 : extent.bottom;
+    }
+    return extent;
+}
+
 // The inside of the shape of `edge` put into the planes of the work at full cover. A shape with self shadows fills the
 // self plane. Another shape sets the stencil and fills the unshadow plane. The test covers the box of the shape in the
 // work, and a pixel is inside where its center is
 static void lamp_shape_fill(const LampTile *tile, const CompositorEdge *edge)
 {
-    const CompositorEdge *const side = &tile->surface->edge[edge->first];
-    float left = side->x0;
-    float top = side->y0;
-    float right = side->x0;
-    float bottom = side->y0;
-    for (embed_u32 at = 0u; at < edge->count; at += 1u)
-    {
-        left = (side[at].x1 < left) ? side[at].x1 : left;
-        top = (side[at].y1 < top) ? side[at].y1 : top;
-        right = (side[at].x1 > right) ? side[at].x1 : right;
-        bottom = (side[at].y1 > bottom) ? side[at].y1 : bottom;
-    }
+    const LampExtent shape = lamp_shape_extent(&tile->surface->edge[edge->first], edge->count);
+    float left = shape.left;
+    float top = shape.top;
+    float right = shape.right;
+    float bottom = shape.bottom;
     const float work_right = (float)(tile->work.x + tile->work.width);
     const float work_bottom = (float)(tile->work.y + tile->work.height);
     left = (left < (float)tile->work.x) ? (float)tile->work.x : left;
@@ -789,73 +863,78 @@ static float lamp_shadow_aimed(const LampTerms *terms, const CompositorEdge *edg
 // The hard shadow ends with the length of the shadow, past the place where the ray from the lamp crosses the edge. An
 // aimed lamp takes lamp_shadow_aimed for each edge.
 //
+// The greatest shadow of the edges goes into `cast`. The greatest shadow of the edges with no self shadows goes into
+// `cast_other`. Neither reads a plane of a layer. Thus the layers of a tile share them. The edges are those of the
+// block of the place, as lamp_block_make lists them.
+//
 // Off the stencil, the shadow is the greatest of the self plane and the shadow of every edge. On the stencil, the
 // edges of casters with self shadows give nothing. There the shadow of the other edges takes 1 less the unshadow
 // plane, and the self plane joins it by the greatest
-static float lamp_shadow(const LampTile *tile, const LampTerms *terms, float x, float y, embed_u32 place)
+static void lamp_cast(const LampTile *tile, const LampTerms *terms, float x, float y, CompositorReach *reach)
 {
     const CompositorLamp *const lamp = terms->lamp;
     const embed_u32 *const reaching = tile->compositor->edge_reaching;
-    const float *const plane = tile->compositor->lamp_planes + ((embed_u64)place * 3u);
-    const int stencil = plane[1] > 0.0f;
+    const CompositorWedge *const wedges = tile->compositor->edge_wedge;
+    reach->cast = terms->whole;
+    reach->cast_other = terms->whole_other;
     const float way_x = x - lamp->x;
     const float way_y = y - lamp->y;
     const float length = arith_root_f32((way_x * way_x) + (way_y * way_y));
     if (!terms->aimed && (length < LAMP_NEAR))
     {
-        return plane[0];
+        return;
     }
     const float unit_x = terms->aimed ? 0.0f : (way_x / length);
     const float unit_y = terms->aimed ? 0.0f : (way_y / length);
-    float shadow = 0.0f;
-    for (embed_u32 at = 0u; (at < terms->edges) && (shadow < 1.0f); at += 1u)
+    float shadow = terms->whole;
+    float other = terms->whole_other;
+    for (embed_u32 next = 0u; (next < terms->near) && (other < 1.0f); next += 1u)
     {
+        const embed_u32 at = tile->compositor->edge_block[next];
         const CompositorEdge *const edge = &tile->surface->edge[reaching[at]];
-        if (stencil && edge->self)
+        // an edge with self shadows adds nothing once the shadow of all the edges is full
+        if (edge->self && (shadow >= 1.0f))
         {
             continue;
         }
-        const float edge_x = edge->x1 - edge->x0;
-        const float edge_y = edge->y1 - edge->y0;
         if (terms->aimed)
         {
             const float cast = lamp_shadow_aimed(terms, edge, x, y);
             shadow = (cast > shadow) ? cast : shadow;
+            other = (!edge->self && (cast > other)) ? cast : other;
             continue;
         }
-        const float light_side = lamp_cross(edge_x, edge_y, lamp->x - edge->x0, lamp->y - edge->y0);
-        const int behind = (lamp_cross(edge_x, edge_y, x - edge->x0, y - edge->y0) * light_side) < 0.0f;
-        const float first_x = edge->x0 - lamp->x;
-        const float first_y = edge->y0 - lamp->y;
-        const float second_x = edge->x1 - lamp->x;
-        const float second_y = edge->y1 - lamp->y;
-        const float first_length = arith_root_f32((first_x * first_x) + (first_y * first_y));
-        const float second_length = arith_root_f32((second_x * second_x) + (second_y * second_y));
-        if ((first_length < LAMP_NEAR) || (second_length < LAMP_NEAR))
-        {
-            continue;
-        }
-        const float orient = (lamp_cross(first_x, first_y, second_x, second_y) >= 0.0f) ? 1.0f : -1.0f;
-        const float first_unit_x = first_x / first_length;
-        const float first_unit_y = first_y / first_length;
-        const float second_unit_x = second_x / second_length;
-        const float second_unit_y = second_y / second_length;
+        const CompositorWedge *const wedge = &wedges[at];
+        const float edge_x = edge->x1 - edge->x0;
+        const float edge_y = edge->y1 - edge->y0;
+        const int behind = (lamp_cross(edge_x, edge_y, x - edge->x0, y - edge->y0) * wedge->light_side) < 0.0f;
         const int hard = behind &&
-                         lamp_side(lamp_cross(first_unit_x, first_unit_y, unit_x, unit_y) * orient,
-                                   (first_unit_x * unit_x) + (first_unit_y * unit_y), 1) &&
-                         lamp_side(lamp_cross(second_unit_x, second_unit_y, unit_x, unit_y) * -orient,
-                                   (second_unit_x * unit_x) + (second_unit_y * unit_y), 0);
-        const float first_fin = lamp_fin(terms, edge->x0, edge->y0, first_unit_x, first_unit_y, x, y);
-        const float second_fin = lamp_fin(terms, edge->x1, edge->y1, second_unit_x, second_unit_y, x, y);
+                         lamp_side(lamp_cross(wedge->first_x, wedge->first_y, unit_x, unit_y) * wedge->orient,
+                                   (wedge->first_x * unit_x) + (wedge->first_y * unit_y), 1) &&
+                         lamp_side(lamp_cross(wedge->second_x, wedge->second_y, unit_x, unit_y) * -wedge->orient,
+                                   (wedge->second_x * unit_x) + (wedge->second_y * unit_y), 0);
+        const float first_fin = lamp_fin(terms, edge->x0, edge->y0, wedge->first_x, wedge->first_y, x, y);
+        const float second_fin = lamp_fin(terms, edge->x1, edge->y1, wedge->second_x, wedge->second_y, x, y);
         const float fin = (first_fin > second_fin) ? first_fin : second_fin;
         // The ray from the lamp through the place crosses the edge's line `crossing` pixels from the lamp. The place
         // is behind the edge only where that cross is not zero
-        const float crossing = hard ? (-light_side / lamp_cross(edge_x, edge_y, unit_x, unit_y)) : 0.0f;
+        const float crossing = hard ? (-wedge->light_side / lamp_cross(edge_x, edge_y, unit_x, unit_y)) : 0.0f;
         const float body = hard ? lamp_end(terms, length - crossing) : 0.0f;
         const float cast = (body > fin) ? body : fin;
         shadow = (cast > shadow) ? cast : shadow;
+        other = (!edge->self && (cast > other)) ? cast : other;
     }
-    const float curved = lamp_curve(shadow, terms->shadow_power);
+    reach->cast = shadow;
+    reach->cast_other = other;
+}
+
+// The shadow of `reach` on the pixel `place` of the work, from 0 to 1, with the planes of the layer. The falloff curve
+// shapes the cast of the edges first
+static float lamp_shadow(const LampTile *tile, const LampTerms *terms, const CompositorReach *reach, embed_u32 place)
+{
+    const float *const plane = tile->compositor->lamp_planes + ((embed_u64)place * 3u);
+    const int stencil = plane[1] > 0.0f;
+    const float curved = lamp_curve(stencil ? reach->cast_other : reach->cast, terms->shadow_power);
     const float projected = stencil ? (curved * (1.0f - plane[2])) : curved;
     return (plane[0] > projected) ? plane[0] : projected;
 }
@@ -1175,6 +1254,30 @@ static void lamp_corners_make(const CompositorSurface *surface, const Compositor
     }
 }
 
+// The terms of the edge `edge` for the lamp `lamp` at a point, into `wedge`. The answer is 1, or 0 where an end of the
+// edge is at the lamp. Such an edge casts nothing
+static int lamp_wedge_make(const CompositorLamp *lamp, const CompositorEdge *edge, CompositorWedge *wedge)
+{
+    const float first_x = edge->x0 - lamp->x;
+    const float first_y = edge->y0 - lamp->y;
+    const float second_x = edge->x1 - lamp->x;
+    const float second_y = edge->y1 - lamp->y;
+    const float first_length = arith_root_f32((first_x * first_x) + (first_y * first_y));
+    const float second_length = arith_root_f32((second_x * second_x) + (second_y * second_y));
+    if ((first_length < LAMP_NEAR) || (second_length < LAMP_NEAR))
+    {
+        return 0;
+    }
+    *wedge = (CompositorWedge){
+        .first_x = first_x / first_length,
+        .first_y = first_y / first_length,
+        .second_x = second_x / second_length,
+        .second_y = second_y / second_length,
+        .light_side = lamp_cross(edge->x1 - edge->x0, edge->y1 - edge->y0, lamp->x - edge->x0, lamp->y - edge->y0),
+        .orient = (lamp_cross(first_x, first_y, second_x, second_y) >= 0.0f) ? 1.0f : -1.0f};
+    return 1;
+}
+
 // The terms of the lamp `lamp` over the area `area` of the work, and the edges that reach the box that it lights
 // there. The light takes the work, and a volume the tile. The result is 0 where the lamp does not reach the area
 static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, const CompositorRect *box,
@@ -1215,6 +1318,23 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
         terms->facing_y = (facing < LAMP_NEAR) ? 0.0f : (lamp->facing_y / facing);
         terms->outer_turn = lamp_saturate(lamp->outer_angle / 360.0f);
         terms->inner_turn = lamp_saturate(lamp->inner_angle / 360.0f);
+        const float half_cone = (terms->outer_turn * LAMP_HALF_TURN) + LAMP_CONE_MORE;
+        if (!terms->full && (half_cone < LAMP_HALF_TURN))
+        {
+            const float sine = arith_sin_f32(half_cone);
+            const float cosine = arith_cos_f32(half_cone);
+            const LampWay first = lamp_way_turned(terms->facing_x, terms->facing_y, sine, cosine, -1.0f);
+            const LampWay second = lamp_way_turned(terms->facing_x, terms->facing_y, sine, cosine, 1.0f);
+            terms->cone = ((half_cone * 2.0f) < LAMP_HALF_TURN) ? LAMP_CONE_NARROW : LAMP_CONE_WIDE;
+            terms->cone_x[0] = first.x;
+            terms->cone_y[0] = first.y;
+            terms->cone_x[1] = second.x;
+            terms->cone_y[1] = second.y;
+        }
+        if (!lamp_spot_lights(terms))
+        {
+            return 0;
+        }
     }
     for (embed_u32 channel = 0u; channel < 3u; channel += 1u)
     {
@@ -1236,22 +1356,165 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
         lamp_corners_make(tile->surface, lamp, terms);
     }
     terms->edges = 0u;
+    terms->soft_cosine = 1.0f;
+    terms->near = 0u;
+    terms->whole = 0.0f;
+    terms->whole_other = 0.0f;
     if (!shadows || (lamp->kind == COMPOSITOR_LAMP_GLOBAL))
     {
         return 1;
     }
     const float soft_cosine = arith_cos_f32(lamp_saturate(lamp->shadow_softness) * LAMP_SOFT_ANGLE);
+    terms->soft_cosine = soft_cosine;
     embed_u32 *const reaching = tile->compositor->edge_reaching;
     for (embed_u32 at = 0u; at < tile->surface->edges; at += 1u)
     {
         const CompositorEdge *const edge = &tile->surface->edge[at];
         if (edge->cast && (((edge->layers >> tile->layer_index) & 1u) != 0u) &&
-            lamp_edge_reaches(terms, edge, lamp->x, lamp->y, soft_cosine))
+            lamp_edge_reaches(terms, edge, lamp->x, lamp->y, soft_cosine) &&
+            (terms->aimed || lamp_wedge_make(lamp, edge, &tile->compositor->edge_wedge[terms->edges])))
         {
             reaching[terms->edges] = at;
             terms->edges += 1u;
         }
     }
+    return 1;
+}
+
+// The edges `from` to `end` of `edge` that change, and the lamp `lamp` of the surface `surface` whose light they block.
+// `edge` holds each edge of the shapes that they name
+typedef struct
+{
+    Compositor *compositor;
+    embed_u32 surface;
+    embed_u32 lamp;
+    const CompositorEdge *edge;
+    embed_u32 from;
+    embed_u32 end;
+} LampChange;
+
+// 1 where a shadow of an edge of `change` reaches the box of `terms`
+static int lamp_change_reaches(const LampChange *change, const LampTerms *terms, float soft_cosine)
+{
+    const CompositorLamp *const lamp = terms->lamp;
+    int reaches = 0;
+    for (embed_u32 at = change->from; (at < change->end) && !reaches; at += 1u)
+    {
+        const CompositorEdge *const edge = &change->edge[at];
+        reaches = edge->cast && ((edge->layers & lamp->layers) != 0u) &&
+                  lamp_edge_reaches(terms, edge, lamp->x, lamp->y, soft_cosine);
+    }
+    return reaches;
+}
+
+// The tiles in the box of the lamp marked where a shadow of an edge of `change` reaches them. A shape that fills the
+// planes marks its box too, once for each shape that `change` holds an edge of
+static void lamp_change_mark(const LampChange *change)
+{
+    const CompositorSurface *const surface = &change->compositor->surface[change->surface];
+    const CompositorLamp *const lamp = &surface->lamp[change->lamp];
+    const CompositorRect *const box = &surface->lamp_box[change->lamp];
+    if ((change->from >= change->end) || (box->width <= 0) || (box->height <= 0))
+    {
+        return;
+    }
+    const LampTile tile = {.compositor = change->compositor, .surface = surface};
+    const float soft_cosine = arith_cos_f32(lamp_saturate(lamp->shadow_softness) * LAMP_SOFT_ANGLE);
+    // a tile is far inside an int
+    const embed_i32 side = (embed_i32)COMPOSITOR_TILE;
+    for (embed_i32 y = (box->y / side) * side; y < (box->y + box->height); y += side)
+    {
+        for (embed_i32 x = (box->x / side) * side; x < (box->x + box->width); x += side)
+        {
+            const CompositorRect area = {x, y, side, side};
+            LampTerms terms;
+            if (lamp_terms_make(&tile, lamp, box, &area, &terms, 0) && lamp_change_reaches(change, &terms, soft_cosine))
+            {
+                lamp_damage(change->compositor, change->surface,
+                            (CompositorRect){terms.left, terms.top, terms.right - terms.left + 1,
+                                             terms.bottom - terms.top + 1});
+            }
+        }
+    }
+    for (embed_u32 at = change->from; at < change->end; at += 1u)
+    {
+        const CompositorEdge *const edge = &change->edge[at];
+        if ((edge->count == 0u) || !change->edge[edge->first].fills || ((at != change->from) && (at != edge->first)))
+        {
+            continue;
+        }
+        // the box of the shape inside the box of the lamp. Its sides are then far inside an int
+        const LampExtent shape = lamp_shape_extent(&change->edge[edge->first], edge->count);
+        const float left = (shape.left < (float)box->x) ? (float)box->x : shape.left;
+        const float top = (shape.top < (float)box->y) ? (float)box->y : shape.top;
+        const float right = (shape.right > (float)(box->x + box->width)) ? (float)(box->x + box->width) : shape.right;
+        const float bottom =
+            (shape.bottom > (float)(box->y + box->height)) ? (float)(box->y + box->height) : shape.bottom;
+        if ((right > left) && (bottom > top))
+        {
+            const embed_i32 from_x = (embed_i32)arith_floor_whole_f32(left);
+            const embed_i32 from_y = (embed_i32)arith_floor_whole_f32(top);
+            const embed_i32 to_x = (embed_i32)arith_ceil_whole_f32(right);
+            const embed_i32 to_y = (embed_i32)arith_ceil_whole_f32(bottom);
+            lamp_damage(change->compositor, change->surface,
+                        (CompositorRect){from_x, from_y, to_x - from_x, to_y - from_y});
+        }
+    }
+}
+
+int compositor_casters(const CompositorCastersCfg *args)
+{
+    Compositor *const compositor = args->compositor;
+    if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
+        (args->count > compositor->edges_room) || ((args->count != 0u) && (args->edges == NULL)))
+    {
+        return 0;
+    }
+    int whole = 1;
+    for (embed_u32 at = 0u; (at < args->count) && whole; at += 1u)
+    {
+        whole = lamp_edge_whole(&args->edges[at], at, args->count);
+    }
+    if (!whole)
+    {
+        return 0;
+    }
+    // The edges that stay at the head and at the tail of the list. A shape in the tail starts at another edge where the
+    // count changed
+    CompositorSurface *const surface = &compositor->surface[args->surface];
+    const embed_u32 least = (args->count < surface->edges) ? args->count : surface->edges;
+    embed_u32 head = 0u;
+    while ((head < least) && lamp_edge_same(&surface->edge[head], &args->edges[head], 0u))
+    {
+        head += 1u;
+    }
+    embed_u32 tail = 0u;
+    while ((tail < (least - head)) &&
+           lamp_edge_same(&surface->edge[surface->edges - tail - 1u], &args->edges[args->count - tail - 1u],
+                          args->count - surface->edges))
+    {
+        tail += 1u;
+    }
+    if ((head == args->count) && (head == surface->edges))
+    {
+        return 1;
+    }
+    // each lamp whose light a caster blocks lights the tiles again that the old and the new shadows reach
+    for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
+    {
+        if (lamp_shadowed(&surface->lamp[at]))
+        {
+            EMBED_CALL(lamp_change_mark, LampChange, .compositor = compositor, .surface = args->surface, .lamp = at,
+                       .edge = surface->edge, .from = head, .end = surface->edges - tail);
+            EMBED_CALL(lamp_change_mark, LampChange, .compositor = compositor, .surface = args->surface, .lamp = at,
+                       .edge = args->edges, .from = head, .end = args->count - tail);
+        }
+    }
+    for (embed_u32 at = 0u; at < args->count; at += 1u)
+    {
+        surface->edge[at] = args->edges[at];
+    }
+    surface->edges = args->count;
     return 1;
 }
 
@@ -1389,13 +1652,104 @@ static float lamp_facing(const LampTile *tile, const LampTerms *terms, embed_u32
                          (way_length * normal_length));
 }
 
+// 1 where the hard shadow of the edge `at` of the tile covers the whole box of `terms` at full strength.
+//
+// The hard shadow is the common part of three half planes. Thus it holds the box where it holds the four corners. The
+// box of the test is half a pixel wider on each side, which keeps the test safe. A shadow with a length can fade in the
+// box, and it covers none
+static int lamp_edge_covers(const LampTile *tile, const LampTerms *terms, embed_u32 at)
+{
+    const CompositorEdge *const edge = &tile->surface->edge[tile->compositor->edge_reaching[at]];
+    const float edge_x = edge->x1 - edge->x0;
+    const float edge_y = edge->y1 - edge->y0;
+    const float aim_side = lamp_cross(edge_x, edge_y, terms->aim_x, terms->aim_y);
+    if ((terms->lamp->shadow_length > 0.0f) || (terms->aimed && (aim_side == 0.0f)))
+    {
+        return 0;
+    }
+    const CompositorWedge aimed = {.first_x = terms->aim_x,
+                                   .first_y = terms->aim_y,
+                                   .second_x = terms->aim_x,
+                                   .second_y = terms->aim_y,
+                                   .light_side = -aim_side,
+                                   .orient = (aim_side < 0.0f) ? 1.0f : -1.0f};
+    const CompositorWedge wedge = terms->aimed ? aimed : tile->compositor->edge_wedge[at];
+    const float corner_x[2] = {(float)terms->left - 0.5f, (float)terms->right + 1.5f};
+    const float corner_y[2] = {(float)terms->top - 0.5f, (float)terms->bottom + 1.5f};
+    int covers = 1;
+    for (embed_u32 corner = 0u; (corner < 4u) && covers; corner += 1u)
+    {
+        const float x = corner_x[corner & 1u];
+        const float y = corner_y[corner >> 1u];
+        covers = ((lamp_cross(edge_x, edge_y, x - edge->x0, y - edge->y0) * wedge.light_side) < 0.0f) &&
+                 ((lamp_cross(wedge.first_x, wedge.first_y, x - edge->x0, y - edge->y0) * wedge.orient) > 0.0f) &&
+                 ((lamp_cross(wedge.second_x, wedge.second_y, x - edge->x1, y - edge->y1) * wedge.orient) < 0.0f);
+    }
+    return covers;
+}
+
+// The terms of the block `left` to `right`, `top` to `bottom` of the tile, from the terms of the tile. The edges whose
+// shadow can reach the block go into the list of the block. An edge whose shadow covers the block gives it a whole
+// shadow, and it is not in the list. Where the whole shadow is that of an edge with no self shadows, the list is empty.
+//
+// The blocks are those of the first stage of Hierarchical Shadow Volumes, by Aila and Akenine-Moller. Only the blocks
+// on the side of a shadow test an edge at each pixel
+static LampTerms lamp_block_make(const LampTile *tile, const LampTerms *terms, embed_i32 left, embed_i32 right,
+                                 embed_i32 top, embed_i32 bottom)
+{
+    LampTerms block = *terms;
+    block.left = left;
+    block.right = right;
+    block.top = top;
+    block.bottom = bottom;
+    embed_u32 *const list = tile->compositor->edge_block;
+    for (embed_u32 at = 0u; (at < terms->edges) && (block.whole_other < 1.0f); at += 1u)
+    {
+        const CompositorEdge *const edge = &tile->surface->edge[tile->compositor->edge_reaching[at]];
+        if (!lamp_edge_reaches(&block, edge, terms->lamp->x, terms->lamp->y, terms->soft_cosine))
+        {
+            continue;
+        }
+        if (lamp_edge_covers(tile, &block, at))
+        {
+            block.whole = 1.0f;
+            block.whole_other = edge->self ? block.whole_other : 1.0f;
+            continue;
+        }
+        list[block.near] = at;
+        block.near += 1u;
+    }
+    block.near = (block.whole_other < 1.0f) ? block.near : 0u;
+    return block;
+}
+
+// the lesser of `value` and `most`
+static embed_i32 lamp_least(embed_i32 value, embed_i32 most)
+{
+    return (value < most) ? value : most;
+}
+
+// What the lamp of `terms` gives at the place `x`, `y`, with the cast of its edges where its terms hold shadows. A
+// place with no light takes no cast
+static CompositorReach lamp_reached_at(const LampTile *tile, const LampTerms *terms, float x, float y)
+{
+    const LampLight light = lamp_light(tile, terms, x, y);
+    CompositorReach reach = {light.share, light.red, light.green, light.blue, 0.0f, 0.0f};
+    if (light.share > 0.0f)
+    {
+        lamp_cast(tile, terms, x, y, &reach);
+    }
+    return reach;
+}
+
 // The light of the lamp of `terms` at the place `x`, `y` added to the light of its style at `at_field`, three floats.
-// `place` is the pixel of the work under the place, whose normal and planes the light reads
-static void lamp_point_add(const LampTile *tile, const LampTerms *terms, float x, float y, embed_u32 place,
-                           float *at_field)
+// `reach` is what the lamp gives there. `place` is the pixel of the work under the place, whose normal and planes the
+// light reads
+static void lamp_point_add(const LampTile *tile, const LampTerms *terms, const CompositorReach *reach, float x, float y,
+                           embed_u32 place, float *at_field)
 {
     const CompositorLamp *const lamp = terms->lamp;
-    const LampLight light = lamp_light(tile, terms, x, y);
+    const CompositorReach light = *reach;
     if (light.share <= 0.0f)
     {
         return;
@@ -1409,7 +1763,7 @@ static void lamp_point_add(const LampTile *tile, const LampTerms *terms, float x
     float kept[3] = {1.0f, 1.0f, 1.0f};
     if ((lamp->shadow_strength > 0.0f) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL))
     {
-        const float blocked = lamp_saturate(lamp->shadow_strength) * lamp_shadow(tile, terms, x, y, place);
+        const float blocked = lamp_saturate(lamp->shadow_strength) * lamp_shadow(tile, terms, reach, place);
         for (embed_u32 channel = 0u; channel < 3u; channel += 1u)
         {
             kept[channel] = 1.0f - (blocked * (1.0f - terms->shadow_kept[channel]));
@@ -1432,49 +1786,115 @@ static void lamp_point_add(const LampTile *tile, const LampTerms *terms, float x
     at_field[2] = blue + (at_field[2] * keep);
 }
 
-// The light of the lamp of `terms` added to the light of its style in `light`. It goes to each pixel of the box that it
-// lights in the tile. `light` holds the light of each style for one set of rendering layers
-static void lamp_field_add(const LampTile *tile, const LampTerms *terms, float *light)
+// The light of the lamp of `block` added to `field` at each pixel of the box `box`, a block of the tile. `shared` and
+// `filled` are those of lamp_field_add
+static void lamp_block_add(const LampTile *tile, const LampTerms *block, CompositorRect box, CompositorReach *shared,
+                           int filled, float *field)
 {
-    float *const field = light + ((embed_u64)terms->lamp->style * COMPOSITOR_TILE_PIXELS * 3u);
-    for (embed_i32 row = terms->top; row <= terms->bottom; row += 1)
+    for (embed_i32 row = box.y; row < (box.y + box.height); row += 1)
     {
-        for (embed_i32 column = terms->left; column <= terms->right; column += 1)
+        for (embed_i32 column = box.x; column < (box.x + box.width); column += 1)
         {
             // a pixel's place is its center
-            lamp_point_add(tile, terms, (float)column + 0.5f, (float)row + 0.5f, lamp_work_place(tile, column, row),
-                           field + ((embed_u64)lamp_place(tile, column, row) * 3u));
+            const embed_u32 pixel = lamp_place(tile, column, row);
+            const float x = (float)column + 0.5f;
+            const float y = (float)row + 0.5f;
+            const CompositorReach reach = filled ? shared[pixel] : lamp_reached_at(tile, block, x, y);
+            if ((shared != NULL) && !filled)
+            {
+                shared[pixel] = reach;
+            }
+            lamp_point_add(tile, block, &reach, x, y, lamp_work_place(tile, column, row),
+                           field + ((embed_u64)pixel * 3u));
         }
     }
 }
 
-// The light of the lamp of `terms` added to the light of its style in `texels`. It goes to each texel of the tile whose
-// center lies in the box that it lights. Unity makes the light of a light texture there. The normal and the planes are
-// those of the pixel under the center
-static void lamp_texels_add(const LampTile *tile, const LampTerms *terms, float *texels)
+// The light of the lamp of `terms` added to `field`, three floats for each pixel of the tile. It goes to each pixel of
+// the box that it lights in the tile. An additive global lamp gives each pixel its color.
+//
+// `shared` is what the lamp gives at each pixel of the tile, for each layer, or NULL for a lamp that shares nothing.
+// Where `filled` is 0, the call fills it
+static void lamp_field_add(const LampTile *tile, const LampTerms *terms, CompositorReach *shared, int filled,
+                           float *field)
 {
-    float *const field = texels + ((embed_u64)terms->lamp->style * COMPOSITOR_LAMP_TEXELS_ALL * 3u);
-    for (embed_i32 down = tile->texel_top; down <= tile->texel_bottom; down += 1)
+    const int even =
+        (terms->lamp->kind == COMPOSITOR_LAMP_GLOBAL) && (terms->lamp->overlap == COMPOSITOR_OVERLAP_ADDITIVE);
+    for (embed_i32 row = terms->top; row <= terms->bottom; row += 1)
     {
-        const float y = ((float)down + 0.5f) * tile->step_y;
-        // a texel center lies inside the surface. Thus it is not negative, and its pixel is in the work
-        const embed_i32 row = (embed_i32)y;
-        if ((row < terms->top) || (row > terms->bottom))
+        for (embed_i32 column = terms->left; even && (column <= terms->right); column += 1)
         {
-            continue;
+            float *const at_field = field + ((embed_u64)lamp_place(tile, column, row) * 3u);
+            at_field[0] += terms->red;
+            at_field[1] += terms->green;
+            at_field[2] += terms->blue;
         }
-        for (embed_i32 across = tile->texel_left; across <= tile->texel_right; across += 1)
+    }
+    for (embed_i32 top = terms->top; !even && (top <= terms->bottom); top += LAMP_BLOCK)
+    {
+        for (embed_i32 left = terms->left; left <= terms->right; left += LAMP_BLOCK)
         {
-            const float x = ((float)across + 0.5f) * tile->step_x;
-            const embed_i32 column = (embed_i32)x;
-            if ((column < terms->left) || (column > terms->right))
+            const embed_i32 right = lamp_least(left + LAMP_BLOCK - 1, terms->right);
+            const embed_i32 bottom = lamp_least(top + LAMP_BLOCK - 1, terms->bottom);
+            const LampTerms block = filled ? *terms : lamp_block_make(tile, terms, left, right, top, bottom);
+            lamp_block_add(tile, &block, (CompositorRect){left, top, right - left + 1, bottom - top + 1}, shared,
+                           filled, field);
+        }
+    }
+}
+
+// The light of the lamp of `terms` added to `field` at the texel `across`, `down` of the light, where the lamp lights
+// the pixel under its center. `block` is the terms of the block of the texel
+static void lamp_texel_add(const LampTile *tile, const LampTerms *terms, const LampTerms *block, embed_i32 across,
+                           embed_i32 down, CompositorReach *shared, int filled, float *field)
+{
+    const float x = ((float)across + 0.5f) * tile->step_x;
+    const float y = ((float)down + 0.5f) * tile->step_y;
+    // a texel center lies inside the surface. Thus it is not negative, and its pixel is in the work
+    const embed_i32 column = (embed_i32)x;
+    const embed_i32 row = (embed_i32)y;
+    if ((row < terms->top) || (row > terms->bottom) || (column < terms->left) || (column > terms->right))
+    {
+        return;
+    }
+    // the texel is one of the tile. Thus neither step is negative
+    const embed_u32 texel =
+        ((embed_u32)(down - tile->texel_top) * COMPOSITOR_LAMP_TEXELS) + (embed_u32)(across - tile->texel_left);
+    const CompositorReach reach = filled ? shared[texel] : lamp_reached_at(tile, block, x, y);
+    if ((shared != NULL) && !filled)
+    {
+        shared[texel] = reach;
+    }
+    lamp_point_add(tile, terms, &reach, x, y, lamp_work_place(tile, column, row), field + ((embed_u64)texel * 3u));
+}
+
+// The light of the lamp of `terms` added to `field`, three floats for each texel. It goes to each texel of the tile
+// whose center lies in the box that it lights. Unity makes the light of a light texture there. The normal and the
+// planes are those of the pixel under the center
+static void lamp_texels_add(const LampTile *tile, const LampTerms *terms, CompositorReach *shared, int filled,
+                            float *field)
+{
+    for (embed_i32 top = tile->texel_top; top <= tile->texel_bottom; top += LAMP_BLOCK)
+    {
+        for (embed_i32 left = tile->texel_left; left <= tile->texel_right; left += LAMP_BLOCK)
+        {
+            const embed_i32 right = lamp_least(left + LAMP_BLOCK - 1, tile->texel_right);
+            const embed_i32 bottom = lamp_least(top + LAMP_BLOCK - 1, tile->texel_bottom);
+            // The centers of the texels lie inside the surface. Thus their pixels are not negative. The box of the
+            // block is a pixel wider on each side, as a center can lie on the side of a pixel
+            const LampTerms block =
+                filled ? *terms
+                       : lamp_block_make(tile, terms, (embed_i32)(((float)left + 0.5f) * tile->step_x) - 1,
+                                         (embed_i32)(((float)right + 0.5f) * tile->step_x) + 1,
+                                         (embed_i32)(((float)top + 0.5f) * tile->step_y) - 1,
+                                         (embed_i32)(((float)bottom + 0.5f) * tile->step_y) + 1);
+            for (embed_i32 down = top; down <= bottom; down += 1)
             {
-                continue;
+                for (embed_i32 across = left; across <= right; across += 1)
+                {
+                    lamp_texel_add(tile, terms, &block, across, down, shared, filled, field);
+                }
             }
-            // the texel is one of the tile. Thus neither step is negative
-            const embed_u32 texel =
-                ((embed_u32)(down - tile->texel_top) * COMPOSITOR_LAMP_TEXELS) + (embed_u32)(across - tile->texel_left);
-            lamp_point_add(tile, terms, x, y, lamp_work_place(tile, column, row), field + ((embed_u64)texel * 3u));
         }
     }
 }
@@ -1570,11 +1990,109 @@ static void lamp_set_kept(float scale, embed_u32 used, float *light, embed_u64 f
     }
 }
 
+// The digest of all that the lamp of `terms` gives over the tile before the normals and the planes. It is the tile, the
+// size of the surface and the render scale of its light, and the images. It is the lamp with its points, and the edges
+// that reach the tile. Two layers with the same digest share what the lamp gives
+static embed_u64 lamp_digest(const LampTile *tile, const LampTerms *terms)
+{
+    const Compositor *const compositor = tile->compositor;
+    const CompositorSurface *const surface = tile->surface;
+    const CompositorLamp *const lamp = terms->lamp;
+    const embed_u64 reads[4] = {((embed_u64)surface->width << 32u) | surface->height,
+                                // a tile lies inside its surface. Thus neither place is negative
+                                ((embed_u64)(embed_u32)tile->rect.x << 32u) | (embed_u32)tile->rect.y,
+                                ((embed_u64)tile->texels_x << 32u) | tile->texels_y, compositor->image_stamp};
+    embed_u64 digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = reads, .count = sizeof(reads));
+    digest =
+        EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest, .bytes = lamp, .count = sizeof(*lamp));
+    if ((lamp->kind == COMPOSITOR_LAMP_FREEFORM) || (lamp->kind == COMPOSITOR_LAMP_MESH))
+    {
+        digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest,
+                            .bytes = surface->point + lamp->first_point,
+                            .count = (embed_u64)lamp->point_count * sizeof(CompositorPoint));
+    }
+    for (embed_u32 at = 0u; at < terms->edges; at += 1u)
+    {
+        CompositorEdge edge = surface->edge[compositor->edge_reaching[at]];
+        // the place of a shape in the list changes no light
+        edge.first = 0u;
+        digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest, .bytes = &edge,
+                            .count = sizeof(edge));
+    }
+    return digest;
+}
+
+// The digest of the light of the lamp of `terms` over the tile of a layer. It goes on from `given`, the digest of what
+// the lamp gives, with the normals and the planes that the lamp reads
+static embed_u64 lamp_light_digest(const LampTile *tile, const LampTerms *terms, embed_u64 given)
+{
+    const embed_u64 reads[2] = {(terms->lamp->normals != COMPOSITOR_NORMALS_OFF) ? tile->normals_digest : 0ULL,
+                                (terms->lamp->shadow_strength > 0.0f) ? tile->planes_digest : 0ULL};
+    return EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = given, .bytes = reads,
+                      .count = sizeof(reads));
+}
+
+// The light of the lamp of `terms` added to `field`, the light of its style over the tile. `keeping` is the place of
+// the lamp among the lamps of the tile, or LAMP_NO_PLACE for a lamp that shares and keeps nothing.
+//
+// The layers of the tile share what the lamp gives before the normals and the planes. A lamp that adds its light can
+// keep it too, from the light place `place` on. A kept light goes in whole. The light of an empty light tile comes from
+// the lamp first
+static void lamp_light_add(const LampTile *tile, const LampTerms *terms, embed_u32 keeping, embed_u32 place,
+                           float *field)
+{
+    Compositor *const compositor = tile->compositor;
+    const int scaled = tile->texels_x != 0u;
+    const int shares = keeping != LAMP_NO_PLACE;
+    const embed_u64 given = shares ? lamp_digest(tile, terms) : 0ULL;
+    const int keeps =
+        shares && (compositor->limits.light_tiles != 0u) && (terms->lamp->overlap == COMPOSITOR_OVERLAP_ADDITIVE);
+    int empty = 0;
+    float *const kept =
+        keeps ? EMBED_CALL(compositor_kept_light, CompositorKeptCfg, .compositor = compositor, .place = place + keeping,
+                           .digest = lamp_light_digest(tile, terms, given), .empty_out = &empty)
+              : NULL;
+    const int lights = (kept == NULL) || empty;
+    float *const target = (kept == NULL) ? field : kept;
+    CompositorReach *const shared =
+        shares ? (compositor->lamp_reach + ((embed_u64)keeping * COMPOSITOR_LAMP_TEXELS_ALL)) : NULL;
+    const int filled = shares && (compositor->reach_digest[keeping] == given);
+    if (lights && scaled)
+    {
+        lamp_texels_add(tile, terms, shared, filled, target);
+    }
+    if (lights && !scaled)
+    {
+        lamp_field_add(tile, terms, shared, filled, target);
+    }
+    if (lights && shares)
+    {
+        compositor->reach_digest[keeping] = given;
+    }
+    if (compositor->profile != NULL)
+    {
+        compositor->profile->lamps_lit += 1u;
+        compositor->profile->lamps_kept += lights ? 0u : 1u;
+    }
+    if (kept == NULL)
+    {
+        return;
+    }
+    const embed_u64 floats = scaled ? (COMPOSITOR_LAMP_TEXELS_ALL * 3ULL) : (COMPOSITOR_TILE_PIXELS * 3ULL);
+    for (embed_u64 at = 0u; at < floats; at += 1u)
+    {
+        field[at] += kept[at];
+    }
+}
+
 // The light of each style in `light` for the commands with the rendering layers `rendering`. It is the sum of the
 // light of the `reached` lamps of the tile that light those layers. The styles of `used` start at 0.
 //
 // Where the light has a render scale below 1, the lamps light the texels of the tile first. The HDR emulation scale
-// keeps the texels, as the light texture holds them. Then each pixel blends the texels about it
+// keeps the texels, as the light texture holds them. Then each pixel blends the texels about it.
+//
+// The first lamps of the tile share what they give with the other layers, and they can keep their light. A global lamp
+// costs less than that
 static void lamp_set_make(const LampTile *tile, embed_u32 reached, embed_u32 used, embed_u32 rendering, float *light)
 {
     const Compositor *const compositor = tile->compositor;
@@ -1589,24 +2107,27 @@ static void lamp_set_make(const LampTile *tile, embed_u32 reached, embed_u32 use
             __builtin_memset(made + (style * floats), 0, floats * sizeof(float));
         }
     }
+    const int keeps = compositor->limits.light_tiles != 0u;
+    const embed_u32 first_place =
+        keeps ? compositor_kept_place(compositor, surface, &tile->rect, tile->layer_index) : 0u;
+    embed_u32 keeping = 0u;
     for (embed_u32 at = 0u; at < reached; at += 1u)
     {
         const embed_u32 index = compositor->lamp_reaching[at];
         const CompositorLamp *const lamp = &surface->lamp[index];
+        embed_u32 own = LAMP_NO_PLACE;
+        if ((keeping < COMPOSITOR_KEPT_LAMPS) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL))
+        {
+            own = keeping;
+            keeping += 1u;
+        }
         LampTerms terms;
         if (!lamp_renders(lamp->rendering, rendering) ||
             !lamp_terms_make(tile, lamp, &surface->lamp_box[index], &tile->work, &terms, lamp->shadow_strength > 0.0f))
         {
             continue;
         }
-        if (scaled)
-        {
-            lamp_texels_add(tile, &terms, made);
-        }
-        else
-        {
-            lamp_field_add(tile, &terms, made);
-        }
+        lamp_light_add(tile, &terms, own, first_place, made + (lamp->style * floats));
     }
     if (surface->hdr_scale > 0.0f)
     {
@@ -1766,10 +2287,10 @@ static void lamp_colors_draw(const LampTile *tile, embed_u32 used, embed_u32 rea
     }
 }
 
-// The light of the lamp of `terms` in empty space added onto the target, as the volumetric light of Unity adds it. Its
-// color is the volume color of the lamp, and its shadow takes the volume shadow strength. Each channel saturates at
-// 255, and the alpha rises to the greatest channel
-static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
+// The light of the lamp of the block `terms` in empty space added onto the target, as the volumetric light of Unity
+// adds it. Its color is the volume color of the lamp, and its shadow takes the volume shadow strength. Each channel
+// saturates at 255, and the alpha rises to the greatest channel
+static void lamp_volume_block(const LampTile *tile, const LampTerms *terms)
 {
     const CompositorLamp *const lamp = terms->lamp;
     const float volume = lamp_saturate(lamp->volume) * 255.0f;
@@ -1782,7 +2303,7 @@ static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
         {
             const float x = (float)column + 0.5f;
             const float y = (float)row + 0.5f;
-            const LampLight light = lamp_light(tile, terms, x, y);
+            const CompositorReach light = lamp_reached_at(tile, terms, x, y);
             if (light.share <= 0.0f)
             {
                 continue;
@@ -1791,7 +2312,7 @@ static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
             if (shadowed)
             {
                 scale *= 1.0f - (lamp_saturate(lamp->volume_shadow) *
-                                 lamp_shadow(tile, terms, x, y, lamp_work_place(tile, column, row)));
+                                 lamp_shadow(tile, terms, &light, lamp_work_place(tile, column, row)));
             }
             const float add[3] = {terms->volume[0] * light.red * scale, terms->volume[1] * light.green * scale,
                                   terms->volume[2] * light.blue * scale};
@@ -1808,6 +2329,20 @@ static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
                 made |= byte << shift;
             }
             line[column - tile->rect.x] = made | (alpha << 24u);
+        }
+    }
+}
+
+// the light of the lamp of `terms` in empty space added onto the target, block by block
+static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
+{
+    for (embed_i32 top = terms->top; top <= terms->bottom; top += LAMP_BLOCK)
+    {
+        for (embed_i32 left = terms->left; left <= terms->right; left += LAMP_BLOCK)
+        {
+            const LampTerms block = lamp_block_make(tile, terms, left, lamp_least(left + LAMP_BLOCK - 1, terms->right),
+                                                    top, lamp_least(top + LAMP_BLOCK - 1, terms->bottom));
+            lamp_volume_block(tile, &block);
         }
     }
 }
@@ -1950,6 +2485,17 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
     if (shown && normals)
     {
         lamp_normals_make(&tile);
+    }
+    if (shown && (compositor->limits.light_tiles != 0u))
+    {
+        tile.normals_digest =
+            normals ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = compositor->lamp_normals,
+                                 .count = work_pixels * 4ULL * sizeof(float))
+                    : 0ULL;
+        tile.planes_digest =
+            shadows ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = compositor->lamp_planes,
+                                 .count = work_pixels * 3ULL * sizeof(float))
+                    : 0ULL;
     }
     lamp_clocked(compositor, COMPOSITOR_PROFILE_PLANES, planes_from);
     if (shown)

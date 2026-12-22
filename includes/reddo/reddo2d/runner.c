@@ -40,6 +40,9 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
     const unsigned int height = runner->play.game.view_height * scale;
     const unsigned int tiles = ((width + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE) *
                                ((height + REDDO2D_RUNNER_TILE - 1u) / REDDO2D_RUNNER_TILE);
+    const unsigned int light_tiles = ((tiles * REDDO2D_RUNNER_LIGHT_TILES) < REDDO2D_RUNNER_LIGHT_TILES_MOST)
+                                         ? (tiles * REDDO2D_RUNNER_LIGHT_TILES)
+                                         : REDDO2D_RUNNER_LIGHT_TILES_MOST;
     const CompositorLimitsCfg limits = {.width_max = width,
                                         .height_max = height,
                                         .commands_max = REDDO2D_RUNNER_COMMANDS,
@@ -49,7 +52,8 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
                                         .atlas_pages = REDDO2D_RUNNER_ATLAS_PAGES,
                                         .glyphs_max = REDDO2D_RUNNER_GLYPHS,
                                         .items_max = 1u,
-                                        .lit = lit ? run_light_sets(&runner->play.game) : 0u};
+                                        .lit = lit ? run_light_sets(&runner->play.game) : 0u,
+                                        .light_tiles = lit ? light_tiles : 0u};
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     runner->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
     const int begun = (runner->compositor_block != NULL) &&

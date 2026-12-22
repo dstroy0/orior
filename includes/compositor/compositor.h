@@ -297,6 +297,19 @@ typedef struct
     embed_u32 count;
 } CompositorEdge;
 
+// The terms of an edge that reaches a tile, made once for the tile, for a lamp at a point. They are the unit ways from
+// the lamp to the two ends of the edge. `light_side` is the side of the edge's line where the lamp stands. `orient` is
+// 1 where the way to the second end turns toward +y from the way to the first, else -1
+typedef struct
+{
+    float first_x;
+    float first_y;
+    float second_x;
+    float second_y;
+    float light_side;
+    float orient;
+} CompositorWedge;
+
 // A pixel of a normal map, as the tools of sprite art write it. Red is the way across, green is the way up the image,
 // and blue is the way out of the plane. Each byte is 128 plus 127 times its share of the unit length. The flat normal
 // points out of the plane
@@ -439,12 +452,42 @@ typedef struct
 #define COMPOSITOR_PROFILE_VOLUME 3u
 #define COMPOSITOR_PROFILE_STEPS 4u
 
+// What a lamp gives at a pixel before the normals and the planes of a layer. It is the share of its light and the color
+// of its cookie. Then come the greatest shadow of the edges, and the greatest shadow of the edges with no self shadows
+typedef struct
+{
+    float share;
+    float red;
+    float green;
+    float blue;
+    float cast;
+    float cast_other;
+} CompositorReach;
+
+// The place of the light of a lamp over a tile of a layer. It is the digest of what the light comes from, and the light
+// tile that holds it, plus 1, or 0 for none
+typedef struct
+{
+    embed_u64 digest;
+    embed_u32 tile;
+} CompositorLightPlace;
+
+// A light tile: the place that it serves, plus 1, or 0 for none, and the stamp of the last compose that read it
+typedef struct
+{
+    embed_u32 place;
+    embed_u32 stamp;
+} CompositorLightTile;
+
 // A profile of the composes of a compositor: the clock that the caller gives, in nanoseconds, and the time of each
-// step. Each compose adds its time, and the caller sets the times to 0
+// step. Then come the count of the lamps that lit a tile, and the count of those whose light the tile kept. Each
+// compose adds its times and counts, and the caller sets them to 0
 typedef struct
 {
     unsigned long long (*clock_ns)(void);
     unsigned long long ns[COMPOSITOR_PROFILE_STEPS];
+    embed_u32 lamps_lit;
+    embed_u32 lamps_kept;
 } CompositorProfile;
 
 // The sizes of a compositor. They are the widest and tallest surface, and the most commands that a layer records. Then
@@ -452,10 +495,13 @@ typedef struct
 // surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
 // Then come the glyphs that the atlas holds, and the glyphs that the runs of a layer hold together.
 //
-// Last comes `lit`, the count of sets of rendering layers whose light a lit tile keeps at once, from 1 to
+// Then comes `lit`, the count of sets of rendering layers whose light a lit tile keeps at once, from 1 to
 // COMPOSITOR_LIGHT_SETS. It is 0 where no lamp lights the layers, and then the compositor takes no work of a lit tile.
 // More sets than `lit` on one layer give the same pixels, as the tile makes the light of a set again. The lamps, the
-// freeform points and the caster edges go in a room that the caller gives (compositor_lamp.roomed)
+// freeform points and the caster edges go in a room that the caller gives (compositor_lamp.roomed).
+//
+// Last comes `light_tiles`, the light tiles that keep the light of the lamps from one compose to the next, about 51 KB
+// each. It is 0 for a compositor that keeps no light. Fewer light tiles than the lamps need give the same pixels
 struct CompositorLimitsCfg
 {
     embed_u32 width_max;
@@ -468,6 +514,7 @@ struct CompositorLimitsCfg
     embed_u32 glyphs_max;
     embed_u32 items_max;
     embed_u32 lit;
+    embed_u32 light_tiles;
 };
 
 // A layer of a surface. It holds the commands that it recorded last and the commands that it records now, with how many
@@ -547,9 +594,14 @@ typedef struct
 // four floats a pixel. It holds the light of each blend style over the tile, three floats a pixel. It holds the self
 // plane, the stencil and the unshadow plane of the tile, three floats a pixel.
 //
-// Then come the lamps and the edges that reach the tile, in the room of the lamps. The room holds the lamps with their
-// boxes, the points and the edges of each surface, at the counts that it names. The caller owns the block of the room.
-// Last is the profile that each compose adds its times to, NULL for none
+// Then comes the light that the lamps keep (compositor_kept.c). It is a place for each lamp of a tile, a record of each
+// light tile, and the pixels of the light tiles. It is the count of the tiles of the largest surface, and the light
+// tile that the next lamp asks. It is also the stamp that each new image moves on. Then comes what each lamp gives over
+// a tile, which the layers of the tile share, with the digest of each.
+//
+// Then come the lamps and the edges that reach the tile, with the terms of each edge, in the room of the lamps. The
+// room holds the lamps with their boxes, the points and the edges of each surface, at the counts that it names. The
+// caller owns the block of the room. Last is the profile that each compose adds its times to, NULL for none
 typedef struct
 {
     CompositorLimitsCfg limits;
@@ -573,8 +625,18 @@ typedef struct
     float *lamp_field;
     float *lamp_planes;
     float *lamp_texels;
+    CompositorLightPlace *light_place;
+    CompositorLightTile *light_tile;
+    float *light_pool;
+    embed_u32 light_cells;
+    embed_u32 light_next;
+    embed_u32 image_stamp;
+    CompositorReach *lamp_reach;
+    embed_u64 *reach_digest;
     embed_u32 *lamp_reaching;
     embed_u32 *edge_reaching;
+    embed_u32 *edge_block;
+    CompositorWedge *edge_wedge;
     void *room;
     embed_u32 lamps_room;
     embed_u32 points_room;
@@ -658,8 +720,9 @@ void compositor_light_row_scalar(const CompositorLightRowCfg *args);
 // that is not 0, and for a light render scale past 1/16 to 1 that is not 0. It is 0 where its points pass the points
 // given, or where a sprite lamp names no image or a rectangle past it
 int compositor_lamps(const CompositorLampsCfg *args);
-// The caster edges over `surface` set to the `count` of `edges`. The call marks the tiles that each shadowed lamp
-// reaches. The result is 1, or 0 with no change where the surface is not open or the count passes its limit
+// The caster edges over `surface` set to the `count` of `edges`. For each edge that changed, the call marks the tiles
+// that its old shadow and its new shadow reach. The result is 1, or 0 with no change where the surface is not open or
+// the count passes its limit
 int compositor_casters(const CompositorCastersCfg *args);
 // What the lamp `lamp` of `surface` reaches on the layer `layer`, into `reached_out`. The compositor holds the places
 // of its edges among the edges of the surface in `edge_reaching`, until the next compose or the next call. The result

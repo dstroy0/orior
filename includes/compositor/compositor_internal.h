@@ -22,6 +22,38 @@
 #define COMPOSITOR_LAMP_TEXELS (COMPOSITOR_TILE + 2u)
 #define COMPOSITOR_LAMP_TEXELS_ALL (COMPOSITOR_LAMP_TEXELS * COMPOSITOR_LAMP_TEXELS)
 
+// The lamps of a tile of a layer that can keep their light, and the floats of a light tile. A light tile holds three
+// floats for each pixel of a tile, or for each texel that a tile reads, the greater count
+#define COMPOSITOR_KEPT_LAMPS 8u
+#define COMPOSITOR_KEPT_FLOATS (COMPOSITOR_LAMP_TEXELS_ALL * 3ULL)
+
+// the `count` bytes at `bytes` that a digest takes, and the digest that it goes on from
+typedef struct
+{
+    embed_u64 seed;
+    const void *bytes;
+    embed_u64 count;
+} CompositorDigestCfg;
+
+// The light at the place `place` of the table, for the digest `digest`. `empty_out` takes 1 where the light tile is new
+// and all 0. The caller then adds the light of the lamp to it
+typedef struct
+{
+    Compositor *compositor;
+    embed_u32 place;
+    embed_u64 digest;
+    int *empty_out;
+} CompositorKeptCfg;
+
+// a digest of 64 bits of the bytes given (compositor_kept.c)
+embed_u64 compositor_kept_digest(const CompositorDigestCfg *args);
+// the first place of the lamps of the tile `rect` of `surface`, on the layer `layer`
+embed_u32 compositor_kept_place(const Compositor *compositor, const CompositorSurface *surface,
+                                const CompositorRect *rect, embed_u32 layer);
+// The light tile that keeps the light of the digest, or NULL where the lamp lights the tile straight. A digest new to
+// the place gives NULL, and a pool with no light tile left does too
+float *compositor_kept_light(const CompositorKeptCfg *args);
+
 // The texels of the light along a side of `side` pixels at the light render scale `scale`. Unity sizes a light texture
 // so: the whole part of the product, and 1 at least
 EMBED_INLINE embed_u32 compositor_lamp_texels(embed_u32 side, float scale)

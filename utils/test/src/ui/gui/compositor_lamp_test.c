@@ -838,6 +838,266 @@ static void profiles_checked(void)
     cli_check(s_clock == reads, "a compositor with no profile reads no clock");
 }
 
+// The side of the wide surface in pixels, and its tiles
+#define WIDE 256u
+#define WIDE_TILES 16u
+
+static embed_u32 s_wide[2][WIDE * WIDE];
+
+// the dirty tiles of the wide surface made into the raster `at` of the two
+static embed_u32 wide_composed(embed_u32 at)
+{
+    Raster raster = {WIDE, WIDE, s_wide[at], NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
+    return EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &s_compositor, .surface = 0u,
+                      .raster = &raster);
+}
+
+// every tile of the wide surface drawn again into the raster `at`, where no lamp reads a light that it kept
+static void wide_whole(embed_u32 at)
+{
+    const embed_u32 light_tiles = s_compositor.limits.light_tiles;
+    s_compositor.limits.light_tiles = 0u;
+    EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &s_compositor, .surface = 0u,
+               .rect = {0, 0, (embed_i32)WIDE, (embed_i32)WIDE});
+    (void)wide_composed(at);
+    s_compositor.limits.light_tiles = light_tiles;
+}
+
+// a box of 12 by 12 at x, y whose edges cast, put at the place `first` of `edges`. Its shape fills the planes
+static void wide_box(CompositorEdge *edges, embed_u32 first, float x, float y)
+{
+    const float across[5] = {x, x, x + 12.0f, x + 12.0f, x};
+    const float down[5] = {y, y + 12.0f, y + 12.0f, y, y};
+    for (embed_u32 at = 0u; at < 4u; at += 1u)
+    {
+        edges[first + at] = (CompositorEdge){.x0 = across[at],
+                                             .y0 = down[at],
+                                             .x1 = across[at + 1u],
+                                             .y1 = down[at + 1u],
+                                             .layers = TEST_ALL,
+                                             .cast = 1u,
+                                             .fills = 1u,
+                                             .first = first,
+                                             .count = 4u};
+    }
+}
+
+// The count of the pixels of the two rasters that differ by more than `most` on a channel. The second raster is `moved`
+// pixels to the right of the first
+static embed_u32 wide_apart(embed_u32 moved, embed_u32 most)
+{
+    embed_u32 apart = 0u;
+    for (embed_u32 y = 0u; y < WIDE; y += 1u)
+    {
+        for (embed_u32 x = 0u; (x + moved) < WIDE; x += 1u)
+        {
+            const embed_u32 one = s_wide[0][(y * WIDE) + x];
+            const embed_u32 other = s_wide[1][(y * WIDE) + x + moved];
+            int differs = 0;
+            for (embed_u32 shift = 0u; shift < 24u; shift += 8u)
+            {
+                const embed_u32 low = (one >> shift) & 0xffu;
+                const embed_u32 high = (other >> shift) & 0xffu;
+                differs |= ((low > high) ? (low - high) : (high - low)) > most;
+            }
+            apart += differs ? 1u : 0u;
+        }
+    }
+    return apart;
+}
+
+static int wide_lamp_set(const CompositorLamp *lamp, float light_scale)
+{
+    return EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = &s_compositor, .surface = 0u,
+                      .lamps = lamp, .count = 1u, .points = NULL, .point_count = 0u, .styles = NULL,
+                      .light_scale = light_scale);
+}
+
+// The lamps of the check of the changed casters. A hard spot, a soft spot, a soft spot with a shadow length, an aimed
+// lamp, and a soft aimed lamp with a shadow length
+static CompositorLamp wide_lamp(embed_u32 at)
+{
+    CompositorLamp lamp = spot_lamp(20.5f, 40.5f, 400.0f);
+    lamp.shadow_strength = 1.0f;
+    lamp.shadow_softness = ((at == 1u) || (at == 2u) || (at == 4u)) ? 0.3f : 0.0f;
+    lamp.shadow_length = ((at == 2u) || (at == 4u)) ? 50.0f : 0.0f;
+    lamp.shadow_back = (at == 4u) ? 1.0f : 0.0f;
+    lamp.shadow_way_x = (at >= 3u) ? 0.4f : 0.0f;
+    lamp.shadow_way_y = (at >= 3u) ? 0.9f : 0.0f;
+    return lamp;
+}
+
+// A caster that moves draws again the tiles that its shadow leaves and enters, and no other tile. The pixels are those
+// of a whole draw. The same scene 17 pixels to the right falls on other tiles and gives the same pixels
+static void changes_checked(void)
+{
+    const CompositorLimitsCfg limits = {WIDE, WIDE, 64u, 4u, 16u, 64u, 2u, 64u, 64u, 1u, 20u};
+    const CompositorRoomCfg room = {&s_compositor, s_room[1], sizeof(s_room[1]), 8u, 16u, 16u};
+    s_compositor = (Compositor){0};
+    cli_check((compositor_compositor.bytes(&limits) <= sizeof(s_block)) &&
+                  EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor,
+                             .limits = limits, .block = s_block, .bytes = sizeof(s_block)) &&
+                  compositor_lamp.roomed(&room) &&
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = WIDE, .height = WIDE, .clear = TEST_CLEAR),
+              "a surface of sixteen tiles opens");
+    EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+               .layer = COMPOSITOR_CONTENT);
+    (void)EMBED_CALL(compositor_compositor_record.fill, CompositorFillCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT, .x = 0, .y = 0, .width = COMPOSITOR_FIXED(WIDE),
+                     .height = COMPOSITOR_FIXED(WIDE), .color = 0xffffffffu);
+    (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor, .surface = 0u,
+                     .layer = COMPOSITOR_CONTENT);
+    int fewer = 1;
+    int same = 1;
+    int drawn = 1;
+    int shifted = 1;
+    for (embed_u32 at = 0u; at < 10u; at += 1u)
+    {
+        CompositorLamp lamp = wide_lamp(at % 5u);
+        const float light_scale = (at < 5u) ? 1.0f : 0.5f;
+        CompositorEdge edges[12];
+        // the box in the middle moves, and the box before it and the box after it stay
+        wide_box(edges, 0u, 30.0f, 200.0f);
+        wide_box(edges, 4u, 150.0f, 100.0f);
+        wide_box(edges, 8u, 60.0f, 90.0f);
+        drawn &= wide_lamp_set(&lamp, light_scale) && casters_set(edges, 12u);
+        wide_whole(0u);
+        for (embed_u32 step = 0u; step < 6u; step += 1u)
+        {
+            wide_box(edges, 4u, 150.0f + (7.0f * (float)step), 101.0f + (3.0f * (float)step));
+            drawn &= casters_set(edges, 12u);
+            const embed_u32 made = wide_composed(0u);
+            fewer &= (made > 0u) && (made < WIDE_TILES);
+            wide_whole(1u);
+            same &= wide_apart(0u, 0u) == 0u;
+        }
+        // the box in the middle goes, and the shape after it has another first edge
+        wide_box(edges, 4u, 60.0f, 90.0f);
+        drawn &= casters_set(edges, 8u);
+        const embed_u32 left = wide_composed(0u);
+        fewer &= (left > 0u) && (left < WIDE_TILES);
+        wide_whole(1u);
+        same &= wide_apart(0u, 0u) == 0u;
+        if (at < 5u)
+        {
+            wide_box(edges, 0u, 47.0f, 200.0f);
+            wide_box(edges, 4u, 77.0f, 90.0f);
+            lamp.x += 17.0f;
+            drawn &= wide_lamp_set(&lamp, light_scale) && casters_set(edges, 8u);
+            wide_whole(1u);
+            shifted &= wide_apart(17u, 1u) == 0u;
+        }
+    }
+    cli_check(drawn, "each lamp and each set of casters is taken");
+    cli_check(fewer, "a caster that changes draws some tiles again, and not each tile that the lamp lights");
+    cli_check(same, "the tiles that a changed caster draws again give the pixels of a whole draw");
+    cli_check(shifted, "the shadows are the same where the tiles cut them at other places");
+}
+
+// The wide surface after changes_checked, with two lamps and two boxes, drawn whole four times. The first draw lights
+// each tile, the second keeps the light, and the third reads it. A box that moves lights only the tiles of its shadow
+// again. A color of the content that changes lights no tile again
+static void kept_checked(void)
+{
+    CompositorProfile profile = {.clock_ns = clock_read};
+    CompositorLamp lamps[2] = {wide_lamp(1u), wide_lamp(0u)};
+    lamps[1].x = 240.5f;
+    lamps[1].outer_radius = 60.0f;
+    CompositorEdge edges[8];
+    wide_box(edges, 0u, 60.0f, 90.0f);
+    wide_box(edges, 4u, 200.0f, 200.0f);
+    int drawn = lamps_set(lamps, 2u, NULL, 0u) && casters_set(edges, 8u);
+    s_compositor.profile = &profile;
+    embed_u32 kept[3] = {0u, 0u, 0u};
+    for (embed_u32 at = 0u; at < 3u; at += 1u)
+    {
+        profile.lamps_lit = 0u;
+        profile.lamps_kept = 0u;
+        EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &s_compositor, .surface = 0u,
+                   .rect = {0, 0, (embed_i32)WIDE, (embed_i32)WIDE});
+        drawn &= wide_composed(0u) == WIDE_TILES;
+        kept[at] = profile.lamps_kept;
+    }
+    const embed_u32 lit = profile.lamps_lit;
+    s_compositor.profile = NULL;
+    wide_whole(1u);
+    cli_check(drawn && (lit > WIDE_TILES) && (kept[0] == 0u) && (kept[1] == 0u) && (kept[2] == lit) &&
+                  (wide_apart(0u, 0u) == 0u),
+              "a tile keeps the light of a lamp from the second draw, and the third draw gives the same pixels");
+    s_compositor.profile = &profile;
+    profile.lamps_lit = 0u;
+    profile.lamps_kept = 0u;
+    wide_box(edges, 4u, 204.0f, 200.0f);
+    drawn = casters_set(edges, 8u);
+    (void)wide_composed(0u);
+    s_compositor.profile = NULL;
+    wide_whole(1u);
+    cli_check(drawn && (profile.lamps_kept > 0u) && (profile.lamps_kept < profile.lamps_lit) &&
+                  (wide_apart(0u, 0u) == 0u),
+              "a caster that moves lights its own shadows again, and the other lamps of the tile keep their light");
+    lamps[1].intensity = 0.5f;
+    drawn = lamps_set(lamps, 2u, NULL, 0u);
+    (void)wide_composed(0u);
+    wide_whole(1u);
+    cli_check(drawn && (wide_apart(0u, 0u) == 0u), "a lamp that changes gives its new light");
+}
+
+// A spot lights its cone and nothing out of it, for narrow and wide cones that face eight ways. A box that moves out of
+// the cone draws only the tiles of its own shape again. The pixels are those of a whole draw, and those of the same
+// scene on other tiles
+static void cones_checked(void)
+{
+    int dark = 1;
+    int still = 1;
+    int same = 1;
+    int drawn = 1;
+    const float facing_x[8] = {1.0f, 0.7f, 0.0f, -0.7f, -1.0f, -0.7f, 0.0f, 0.7f};
+    const float facing_y[8] = {0.0f, 0.7f, 1.0f, 0.7f, 0.0f, -0.7f, -1.0f, -0.7f};
+    const float angle[3] = {70.0f, 178.0f, 250.0f};
+    for (embed_u32 at = 0u; at < 24u; at += 1u)
+    {
+        CompositorLamp lamp = spot_lamp(127.5f, 129.5f, 120.0f);
+        lamp.shadow_strength = 1.0f;
+        lamp.shadow_softness = 0.3f;
+        lamp.facing_x = facing_x[at % 8u];
+        lamp.facing_y = facing_y[at % 8u];
+        lamp.inner_angle = 0.0f;
+        lamp.outer_angle = angle[at / 8u];
+        // a box behind the lamp, out of the cone, and a box ahead of it
+        const float behind_x = 121.5f - (lamp.facing_x * 50.0f);
+        const float behind_y = 123.5f - (lamp.facing_y * 50.0f);
+        CompositorEdge edges[8];
+        wide_box(edges, 0u, 121.5f + (lamp.facing_x * 50.0f), 123.5f + (lamp.facing_y * 50.0f));
+        wide_box(edges, 4u, behind_x, behind_y);
+        drawn &= lamps_set(&lamp, 1u, NULL, 0u) && casters_set(edges, 8u);
+        wide_whole(0u);
+        // each pixel out of the cone and more than a pixel from its sides is dark, and one ahead of the lamp is lit
+        const embed_u32 back_x = (embed_u32)(127.5f - (lamp.facing_x * 40.0f));
+        const embed_u32 back_y = (embed_u32)(129.5f - (lamp.facing_y * 40.0f));
+        const embed_u32 ahead_x = (embed_u32)(127.5f + (lamp.facing_x * 30.0f));
+        const embed_u32 ahead_y = (embed_u32)(129.5f + (lamp.facing_y * 30.0f));
+        dark &= ((s_wide[0][(back_y * WIDE) + back_x] & 0xffffffu) == 0u) &&
+                ((s_wide[0][(ahead_y * WIDE) + ahead_x] & 0xffffffu) != 0u);
+        // the box behind moves by a pixel. Its planes change its own tiles, and no other tile draws
+        wide_box(edges, 4u, behind_x + 1.0f, behind_y);
+        drawn &= casters_set(edges, 8u);
+        still &= wide_composed(0u) <= 4u;
+        wide_whole(1u);
+        same &= wide_apart(0u, 0u) == 0u;
+        // the scene 17 pixels to the right falls on other tiles
+        lamp.x += 17.0f;
+        wide_box(edges, 0u, 138.5f + (lamp.facing_x * 50.0f), 123.5f + (lamp.facing_y * 50.0f));
+        wide_box(edges, 4u, behind_x + 18.0f, behind_y);
+        drawn &= lamps_set(&lamp, 1u, NULL, 0u) && casters_set(edges, 8u);
+        wide_whole(1u);
+        same &= wide_apart(17u, 1u) == 0u;
+    }
+    cli_check(drawn && dark, "a spot lights ahead of it in its cone, and is dark behind it");
+    cli_check(still, "a caster out of the cone of a spot draws only its own tiles again");
+    cli_check(same, "the light of a cone is the same where the tiles cut it at other places");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -863,5 +1123,8 @@ int program_main(int word_count, char **words)
     normals_checked();
     volumes_checked();
     profiles_checked();
+    changes_checked();
+    kept_checked();
+    cones_checked();
     return cli_on_check();
 }
