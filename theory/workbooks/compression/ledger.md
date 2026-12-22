@@ -4475,7 +4475,8 @@ Status: adopted on the host. No device ran it. The batch's read back and the bat
 
 kcr codes a run of bytes as tokens: a literal, a repeat of one of four distances, or a new distance. The file
 theory/noise_catalog/NoiseCatalog/Bytes.lean models the decoder of kcr_bytes.c. The decoder asks for one decision at a
-time, and the range coder of Range.lean answers.
+time, and the range coder of Range.lean answers. Program.lean holds that join. It also covers many streams that share
+one model, as the strips of a floor do. No proof of the strips uses it yet.
 
 | theorem | what it proves |
 |---|---|

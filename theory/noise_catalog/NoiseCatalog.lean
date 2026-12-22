@@ -17,4 +17,5 @@ import NoiseCatalog.Tower
 import NoiseCatalog.Range
 import NoiseCatalog.RankForm
 import NoiseCatalog.Head
+import NoiseCatalog.Program
 import NoiseCatalog.Bytes

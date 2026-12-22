@@ -1,4 +1,4 @@
-import NoiseCatalog.Range
+import NoiseCatalog.Program
 
 /-!
 # The byte form of kcr: literals, matches and repeat distances
@@ -8,9 +8,8 @@ a time. Each question names the context that prices it. The range coder of Range
 
 The model has three layers.
 
-1. `Prog` is a decoder of any kind, and `follow` runs it over a list of decisions and their contexts.
-   `prog_restores` joins it to the range coder: a decoder that follows a trace reads it back from the coded bytes.
-   The chances may adapt in any way, as long as they learn from the decisions alone.
+1. Program.lean holds a decoder of any kind and its join to the range coder. The chances may adapt in any way, as long
+   as they learn from the decisions alone.
 2. The parts of a token: `number_follow`, `tree_follow`, `index_follow` and `copy_take`.
 3. The whole run: `bytes_restore`. A parse is any chain of tokens that fits the input (`Chain`). Each such parse
    comes back as the input. The search and the prices thus choose a size, and no choice of theirs can lose a byte.
@@ -24,9 +23,9 @@ The damaged input has theorems of its own, over every string of bytes.
 
 namespace NoiseCatalog.Bytes
 
-open NoiseCatalog.Range
+open NoiseCatalog.Range NoiseCatalog.Program
 
-/-! ## A decoder as a program of questions -/
+/-! ## The questions -/
 
 /-- The contexts of a decision, one for each table of `KcrBytesModel`, and the even odds. -/
 inductive Ctx where
@@ -57,273 +56,27 @@ def Ctx.Inside : Ctx → Prop
   | .distanceLow n node => n < 18 ∧ node < 4
   | .even => True
 
-inductive Prog (α : Type) where
-  | done (a : α)
-  | ask (c : Ctx) (k : Bool → Prog α)
-
-def Prog.bind {α β : Type} : Prog α → (α → Prog β) → Prog β
-  | .done a, f => f a
-  | .ask c k, f => .ask c (fun b => (k b).bind f)
-
-/-- The program over a trace: each question must meet its own context, and the trace must end with the program. -/
-def follow {α : Type} : Prog α → List (Ctx × Bool) → Option α
-  | .done a, [] => some a
-  | .done _, _ :: _ => none
-  | .ask _ _, [] => none
-  | .ask c k, (c', b) :: t => if c = c' then follow (k b) t else none
-
-theorem follow_bind {α β : Type} (p : Prog α) (f : α → Prog β) (t u : List (Ctx × Bool)) (a : α) (r : Option β)
-    (h : follow p t = some a) (hu : follow (f a) u = r) : follow (p.bind f) (t ++ u) = r := by
-  induction p generalizing t with
-  | done x =>
-    cases t with
-    | nil =>
-      simp only [follow, Option.some.injEq] at h
-      subst h
-      simpa [Prog.bind] using hu
-    | cons _ _ => simp [follow] at h
-  | ask c k ih =>
-    cases t with
-    | nil => simp [follow] at h
-    | cons q t =>
-      obtain ⟨c', b⟩ := q
-      simp only [follow] at h
-      split at h
-      · rename_i hc
-        simp only [Prog.bind, List.cons_append, follow, hc, ↓reduceIte]
-        exact ih b t h
-      · simp at h
-
-/-- Each end of the program meets `P`, and each question meets `Q`, whatever the answers. -/
-def Every {α : Type} (P : α → Prop) (Q : Ctx → Prop) : Prog α → Prop
-  | .done a => P a
-  | .ask c k => Q c ∧ ∀ b, Every P Q (k b)
-
-theorem every_bind {α β : Type} (P : α → Prop) (R : β → Prop) (Q : Ctx → Prop) (p : Prog α) (f : α → Prog β)
-    (h : Every P Q p) (hf : ∀ a, P a → Every R Q (f a)) : Every R Q (p.bind f) := by
-  induction p with
-  | done a => exact hf a h
-  | ask c k ih => exact ⟨h.1, fun b => ih b (h.2 b)⟩
-
-/-! ## The program over the range coder -/
-
-/-- A model of the chances: any state that learns from the decisions, with each chance in the coder's span. -/
-structure Learner (M : Type) where
-  chance : M → Ctx → Nat
-  learn : M → Ctx → Bool → M
-  span : ∀ m c, 32 ≤ chance m c ∧ chance m c ≤ 65504
-
-/-- The encoder over a trace. -/
-def codeTrace {M : Type} (L : Learner M) : M → List (Ctx × Bool) → Enc → Enc
-  | _, [], e => e
-  | m, (c, b) :: t, e => codeTrace L (L.learn m c b) t (bitE e (L.chance m c) b)
-
-/-- The decoder: the range coder answers each question of the program. -/
-def drive {M α : Type} (L : Learner M) (s : List Nat) : M → Prog α → Dec → α
-  | _, .done a, _ => a
-  | m, .ask c k, d =>
-    drive L s (L.learn m c (bitD s d (L.chance m c)).2) (k (bitD s d (L.chance m c)).2) (bitD s d (L.chance m c)).1
-
-/-- The chance of the question that the program asks after some answers. -/
-def chanceAt {M α : Type} (L : Learner M) : M → Prog α → List Bool → Nat
-  | _, .done _, _ => 32768
-  | m, .ask c _, [] => L.chance m c
-  | m, .ask c k, b :: bs => chanceAt L (L.learn m c b) (k b) bs
-
-theorem chanceAt_span {M α : Type} (L : Learner M) (p : Prog α) :
-    ∀ (m : M) (bs : List Bool), 32 ≤ chanceAt L m p bs ∧ chanceAt L m p bs ≤ 65504 := by
-  induction p with
-  | done a =>
-    intro m bs
-    simp [chanceAt]
-  | ask c k ih =>
-    intro m bs
-    cases bs with
-    | nil => exact L.span m c
-    | cons b bs => exact ih b _ bs
-
-theorem trace_encodes {M α : Type} (L : Learner M) (zs : List Bool → Nat) (t : List (Ctx × Bool)) :
-    ∀ (p : Prog α) (a : α) (m : M) (past : List Bool) (e : Enc), follow p t = some a →
-      (∀ q, zs (past ++ q) = chanceAt L m p q) → encodeRun zs past (t.map Prod.snd) e = codeTrace L m t e := by
-  induction t with
-  | nil => intros; rfl
-  | cons q t ih =>
-    obtain ⟨c', b⟩ := q
-    intro p a m past e h hz
-    cases p with
-    | done x => simp [follow] at h
-    | ask c k =>
-      simp only [follow] at h
-      split at h
-      · rename_i hc
-        subst hc
-        have h0 : zs past = L.chance m c := by simpa [chanceAt] using hz []
-        simp only [List.map_cons, encodeRun, codeTrace, h0]
-        refine ih (k b) a _ _ _ h ?_
-        intro r
-        have := hz (b :: r)
-        simpa [chanceAt] using this
-      · simp at h
-
-theorem trace_drives {M α : Type} (L : Learner M) (zs : List Bool → Nat) (s : List Nat) (t : List (Ctx × Bool)) :
-    ∀ (p : Prog α) (a : α) (m : M) (past : List Bool) (d : Dec), follow p t = some a →
-      (∀ q, zs (past ++ q) = chanceAt L m p q) → decodeRun zs s past t.length d = t.map Prod.snd →
-      drive L s m p d = a := by
-  induction t with
-  | nil =>
-    intro p a m past d h _ _
-    cases p with
-    | done x => simpa [follow, drive] using h
-    | ask c k => simp [follow] at h
-  | cons q t ih =>
-    obtain ⟨c', b⟩ := q
-    intro p a m past d h hz hd
-    cases p with
-    | done x => simp [follow] at h
-    | ask c k =>
-      simp only [follow] at h
-      split at h
-      · rename_i hc
-        subst hc
-        have h0 : zs past = L.chance m c := by simpa [chanceAt] using hz []
-        simp only [List.length_cons, decodeRun, List.map_cons, List.cons.injEq, h0] at hd
-        obtain ⟨hb, hrest⟩ := hd
-        rw [hb] at hrest
-        simp only [drive, hb]
-        refine ih (k b) a _ (past ++ [b]) _ h ?_ hrest
-        intro r
-        have := hz (b :: r)
-        simpa [chanceAt] using this
-      · simp at h
-
-/-- The bytes of a trace, with the zero bytes at the end dropped. -/
-def coded {M : Type} (L : Learner M) (m : M) (t : List (Ctx × Bool)) : List Nat :=
-  dropZeros (finish (codeTrace L m t start)).out.tail
-
-/-- A decoder that follows a trace gives its answer from the coded bytes of the trace. -/
-theorem prog_restores {M α : Type} (L : Learner M) (m : M) (p : Prog α) (t : List (Ctx × Bool)) (a : α)
-    (h : follow p t = some a) : drive L (coded L m t) m p (decOpen (coded L m t)) = a := by
-  have he : encodeRun (chanceAt L m p) [] (t.map Prod.snd) start = codeTrace L m t start :=
-    trace_encodes L _ t p a m [] start h (fun q => by simp)
-  have hc : encode (chanceAt L m p) (t.map Prod.snd) = coded L m t := by
-    unfold encode coded
-    rw [he]
-  have hd := Range.decode_encode (chanceAt L m p) (chanceAt_span L p m) (t.map Prod.snd)
-  rw [hc, List.length_map] at hd
-  exact trace_drives L _ _ t p a m [] _ h (fun q => by simp) hd
-
-/-- Whatever the bytes, the decoder ends at one of the program's ends. -/
-theorem drive_every {M α : Type} (L : Learner M) (s : List Nat) (P : α → Prop) (Q : Ctx → Prop) (p : Prog α) :
-    ∀ (m : M) (d : Dec), Every P Q p → P (drive L s m p d) := by
-  induction p with
-  | done a => intro m d h; exact h
-  | ask c k ih => intro m d h; exact ih _ _ _ (h.2 _)
-
 /-! ## A number -/
 
-/-- The unary part of `kcr_bytes_number`: 16 questions at most, from the length 1. -/
-def unary (u : Nat → Ctx) : Nat → Nat → Prog Nat
-  | 0, l => .done l
-  | f + 1, l => .ask (u l) (fun b => if b then unary u f (l + 1) else .done l)
-
-def unaryT (u : Nat → Ctx) (size : Nat) : Nat → Nat → List (Ctx × Bool)
-  | 0, _ => []
-  | f + 1, l => (u l, decide (l < size)) :: (if l < size then unaryT u size f (l + 1) else [])
-
-theorem unary_follow (u : Nat → Ctx) (size f l : Nat) (h : l ≤ size) (hf : size ≤ l + f) :
-    follow (unary u f l) (unaryT u size f l) = some size := by
-  induction f generalizing l with
-  | zero =>
-    have : l = size := by omega
-    simp [unary, unaryT, follow, this]
-  | succ f ih =>
-    by_cases hl : l < size
-    · simp only [unary, unaryT, follow, hl, decide_true, ↓reduceIte]
-      exact ih (l + 1) (by omega) (by omega)
-    · have : l = size := by omega
-      simp [unary, unaryT, follow, this]
-
-/-- The bits below the top one: two in contexts, and the rest at even odds. `n` counts the bits left. -/
-def low (w : Nat → Nat → Ctx) (size : Nat) : Nat → Nat → Nat → Prog Nat
-  | 0, _, d => .done d
-  | n + 1, node, d =>
-    if size - 2 - n < 2 then .ask (w size node) (fun b => low w size n (2 * node + b.toNat) (2 * d + b.toNat))
-    else .ask .even (fun b => low w size n node (2 * d + b.toNat))
-
-def bitOf (v n : Nat) : Bool := v / 2 ^ n % 2 == 1
-
-theorem bitOf_toNat (v n : Nat) : (bitOf v n).toNat = v / 2 ^ n % 2 := by
-  unfold bitOf
-  rcases Nat.mod_two_eq_zero_or_one (v / 2 ^ n) with h | h <;> simp [h]
-
-def lowT (w : Nat → Nat → Ctx) (size v : Nat) : Nat → Nat → List (Ctx × Bool)
-  | 0, _ => []
-  | n + 1, node =>
-    if size - 2 - n < 2 then (w size node, bitOf v n) :: lowT w size v n (2 * node + (bitOf v n).toNat)
-    else (.even, bitOf v n) :: lowT w size v n node
-
-theorem bits_join (d v n : Nat) : (2 * d + v / 2 ^ n % 2) * 2 ^ n + v % 2 ^ n = d * 2 ^ (n + 1) + v % 2 ^ (n + 1) := by
-  rw [Nat.pow_succ, Nat.mod_mul, Nat.add_mul, Nat.mul_comm (v / 2 ^ n % 2) (2 ^ n),
-    show 2 * d * 2 ^ n = d * (2 ^ n * 2) by rw [Nat.mul_comm 2 d, Nat.mul_assoc, Nat.mul_comm 2]]
-  omega
-
-theorem low_follow (w : Nat → Nat → Ctx) (size v n node d : Nat) :
-    follow (low w size n node d) (lowT w size v n node) = some (d * 2 ^ n + v % 2 ^ n) := by
-  induction n generalizing node d with
-  | zero => simp [low, lowT, follow, Nat.mod_one]
-  | succ n ih =>
-    unfold low lowT
-    split <;> simp only [follow, ↓reduceIte, ih, bitOf_toNat, bits_join]
-
-/-- `kcr_bytes_bit_length`. -/
-def bitLength : Nat → Nat → Nat
-  | 0, _ => 0
-  | n + 1, v => if v = 0 then 0 else 1 + bitLength n (v / 2)
-
-theorem bitLength_spec (n v : Nat) (h : v < 2 ^ n) (hv : v ≠ 0) :
-    1 ≤ bitLength n v ∧ 2 ^ (bitLength n v - 1) ≤ v ∧ v < 2 * 2 ^ (bitLength n v - 1) := by
-  induction n generalizing v with
-  | zero => simp at h; omega
-  | succ n ih =>
-    simp only [bitLength, hv, ↓reduceIte, Nat.add_sub_cancel_left]
-    refine ⟨by omega, ?_⟩
-    by_cases h2 : v / 2 = 0
-    · have : bitLength n (v / 2) = 0 := by rw [h2]; cases n <;> simp [bitLength]
-      rw [this, Nat.pow_zero]
-      omega
-    · obtain ⟨h3, h4, h5⟩ := ih (v / 2) (by rw [Nat.pow_succ] at h; omega) h2
-      have hp : 2 ^ bitLength n (v / 2) = 2 ^ (bitLength n (v / 2) - 1) * 2 := by
-        rw [← Nat.pow_succ]
-        congr 1
-        omega
-      rw [hp]
-      omega
-
 /-- `kcr_bytes_number`. -/
-def number (u : Nat → Ctx) (w : Nat → Nat → Ctx) : Prog Nat := (unary u 16 1).bind (fun l => low w l (l - 1) 1 1)
+def number (u : Nat → Ctx) (w : Nat → Nat → Ctx) : Prog Ctx Nat :=
+  (unary u 16 1).bind (fun l => low w .even l (l - 1) 1 1)
 
 def numberT (u : Nat → Ctx) (w : Nat → Nat → Ctx) (v : Nat) : List (Ctx × Bool) :=
-  unaryT u (bitLength 64 v) 16 1 ++ lowT w (bitLength 64 v) v (bitLength 64 v - 1) 1
+  unaryT u (bitLength 64 v) 16 1 ++ lowT w .even (bitLength 64 v) v (bitLength 64 v - 1) 1
 
 /-- Each number from 1 up to 2^17 comes back. -/
 theorem number_follow (u : Nat → Ctx) (w : Nat → Nat → Ctx) (v : Nat) (h0 : v ≠ 0) (h : v < 2 ^ 17) :
     follow (number u w) (numberT u w v) = some v := by
-  obtain ⟨h1, h2, h3⟩ := bitLength_spec 64 v (Nat.lt_trans h (by decide)) h0
-  have h17 : bitLength 64 v ≤ 17 := by
-    rcases Nat.lt_or_ge 17 (bitLength 64 v) with hb | hb
-    · have := Nat.pow_le_pow_right (n := 2) (by omega) (show 17 ≤ bitLength 64 v - 1 by omega)
-      omega
-    · exact hb
-  refine follow_bind _ _ _ _ _ _ (unary_follow u _ 16 1 h1 (by omega)) ?_
-  rw [low_follow, Nat.one_mul]
-  congr 1
-  rw [Nat.mod_eq_sub_mod h2, Nat.mod_eq_of_lt (by omega)]
-  omega
+  have h64 : v < 2 ^ 64 := Nat.lt_trans h (by decide)
+  obtain ⟨h1, h2, h3⟩ := bitLength_spec 64 v h64 h0
+  have h17 := bitLength_le 64 v 17 h64 h
+  exact follow_bind _ _ _ _ _ _ (unary_follow u _ 16 1 h1 (by omega)) (low_value w .even _ v h2 h3)
 
 /-! ## A literal and the index of a repeat -/
 
 /-- `kcr_bytes_literal`: the tree of the byte before it. -/
-def tree (before : Nat) : Nat → Nat → Prog Nat
+def tree (before : Nat) : Nat → Nat → Prog Ctx Nat
   | 0, node => .done (node % 256)
   | n + 1, node => .ask (.literal before node) (fun b => tree before n (2 * node + b.toNat))
 
@@ -343,7 +96,7 @@ theorem tree_follow (before v : Nat) (h : v < 256) : follow (tree before 8 1) (t
   omega
 
 /-- `kcr_bytes_repeat_index`. -/
-def index (k : Nat) : Prog Nat :=
+def index (k : Nat) : Prog Ctx Nat :=
   .ask (.first k) (fun a => if a then
     .ask (.second k) (fun b => if b then .ask (.third k) (fun c => .done (2 + c.toNat)) else .done 1) else .done 0)
 
@@ -493,19 +246,19 @@ theorem moved_kinds (s : State) (kind distance : Nat) : (s.moved kind distance).
 /-- `kcr_bytes_distance_context`. -/
 def distanceContext (length : Nat) : Nat := if length < 6 then length - 3 else 3
 
-def lengthNumber : Prog Nat := number .lengthMore .lengthLow
+def lengthNumber : Prog Ctx Nat := number .lengthMore .lengthLow
 
-def distanceNumber (length : Nat) : Prog Nat := number (.distanceMore (distanceContext length)) .distanceLow
+def distanceNumber (length : Nat) : Prog Ctx Nat := number (.distanceMore (distanceContext length)) .distanceLow
 
 /-- The checks of a match, then its copy. None where a check refuses it. -/
 def settled (count : Nat) (s : State) (out : List Nat) (kind distance reach : Nat) :
-    Prog (Option (State × List Nat)) :=
+    Prog Ctx (Option (State × List Nat)) :=
   if distance ≠ 0 ∧ distance ≤ out.length ∧ distance ≤ 65536 ∧ reach ≤ count - out.length then
     .done (some (s.moved kind distance, copy distance reach out))
   else .done none
 
 /-- One turn of the loop of `kcr_bytes_decode_in`. -/
-def step (count : Nat) (s : State) (out : List Nat) : Prog (Option (State × List Nat)) :=
+def step (count : Nat) (s : State) (out : List Nat) : Prog Ctx (Option (State × List Nat)) :=
   .ask (.kind s.kinds) (fun m => if m then
     .ask (.again s.kinds) (fun r => if r then
       (index s.kinds).bind (fun i => lengthNumber.bind (fun n => settled count s out i (s.rep i) (n + 1)))
@@ -594,8 +347,11 @@ inductive Result where
   | starved
   deriving DecidableEq, Repr
 
+/-- The byte form takes one stream. -/
+def one (_ : Ctx) : Nat := 0
+
 /-- The loop of `kcr_bytes_decode_in`, a turn for each token. -/
-def decodeAll (count : Nat) : Nat → State → List Nat → Prog Result
+def decodeAll (count : Nat) : Nat → State → List Nat → Prog Ctx Result
   | 0, _, out => if out.length < count then .done .starved else .done (.bytes out)
   | f + 1, s, out =>
     if out.length < count then
@@ -607,7 +363,7 @@ def decodeAll (count : Nat) : Nat → State → List Nat → Prog Result
 def opening : State := ⟨0, 0, 0, 0, 0⟩
 
 /-- `kcr_bytes_decode_in`. -/
-def decoder (count : Nat) : Prog Result := decodeAll count count opening []
+def decoder (count : Nat) : Prog Ctx Result := decodeAll count count opening []
 
 /-- A chain of tokens that fits the input from a place to its end. -/
 def Chain (input : List Nat) : State → Nat → List Token → Prop
@@ -648,11 +404,11 @@ theorem chain_follow (input : List Nat) (hb : ∀ x ∈ input, x < 256) (ts : Li
       exact ih f _ _ hrest (by omega)
 
 /-- Each parse of the input into tokens that fit comes back from its coded bytes as the input. -/
-theorem bytes_restore {M : Type} (L : Learner M) (m : M) (input : List Nat) (hb : ∀ x ∈ input, x < 256)
+theorem bytes_restore {M : Type} (L : Learner Ctx M) (m : M) (input : List Nat) (hb : ∀ x ∈ input, x < 256)
     (ts : List Token) (h : Chain input opening 0 ts) :
-    drive L (coded L m (chainT input opening 0 ts)) m (decoder input.length)
-      (decOpen (coded L m (chainT input opening 0 ts))) = .bytes input := by
-  refine prog_restores L m _ _ _ ?_
+    drive L one (coded L one m (chainT input opening 0 ts)) m (decoder input.length)
+      (opened (coded L one m (chainT input opening 0 ts))) = .bytes input := by
+  refine streams_restore L one m _ _ _ ?_
   have := chain_follow input hb ts input.length opening 0 h (by omega)
   simpa [decoder] using this
 
@@ -667,40 +423,13 @@ theorem literals_chain (input : List Nat) (n : Nat) :
 
 /-! ## Any bytes at all -/
 
-theorem unary_every (u : Nat → Ctx) (hu : ∀ n, n < 18 → (u n).Inside) (f l : Nat) (h0 : 1 ≤ l) (h : l + f ≤ 17) :
-    Every (fun r => 1 ≤ r ∧ r ≤ 17) Ctx.Inside (unary u f l) := by
-  induction f generalizing l with
-  | zero => exact ⟨h0, by omega⟩
-  | succ f ih =>
-    refine ⟨hu l (by omega), fun b => ?_⟩
-    cases b
-    · exact ⟨h0, by omega⟩
-    · exact ih (l + 1) (by omega) (by omega)
-
-theorem toNat_le (b : Bool) : b.toNat ≤ 1 := by cases b <;> decide
-
-theorem low_every (w : Nat → Nat → Ctx) (hw : ∀ n node, n < 18 → node < 4 → (w n node).Inside) (size n node d : Nat)
-    (hs : size ≤ 17) (hn : n + 1 ≤ size) (h0 : size - 1 - n = 0 → node < 2) (h1 : size - 1 - n = 1 → node < 4) :
-    Every (fun _ => True) Ctx.Inside (low w size n node d) := by
-  induction n generalizing node d with
-  | zero => trivial
-  | succ n ih =>
-    unfold low
-    split
-    · refine ⟨hw size node (by omega) (by omega), fun b => ih _ _ (by omega) ?_ ?_⟩
-      · intro h; omega
-      · intro h
-        have := toNat_le b
-        have := h0 (by omega)
-        omega
-    · exact ⟨trivial, fun b => ih _ _ (by omega) (by intro h; omega) (by intro h; omega)⟩
-
 theorem number_every (u : Nat → Ctx) (w : Nat → Nat → Ctx) (hu : ∀ n, n < 18 → (u n).Inside)
     (hw : ∀ n node, n < 18 → node < 4 → (w n node).Inside) :
     Every (fun _ => True) Ctx.Inside (number u w) := by
-  refine every_bind _ _ _ _ _ (unary_every u hu 16 1 (by omega) (by omega)) ?_
+  refine every_bind _ _ _ _ _ (unary_every Ctx.Inside u 1 17 (fun n h => hu n (by omega)) 16 1 (by omega) (by omega)) ?_
   intro l hl
-  exact low_every w hw l (l - 1) 1 1 hl.2 (by omega) (by omega) (by omega)
+  exact low_every Ctx.Inside w .even trivial 18 (fun n node h _ h' => hw n node h h') l (l - 1) 1 1 (by omega)
+    (by omega) (by omega) (by omega) (by omega)
 
 theorem tree_every (before n node : Nat) (hb : before < 256) (h : (node + 1) * 2 ^ n ≤ 512) :
     Every (fun r => r < 256) Ctx.Inside (tree before n node) := by
@@ -816,37 +545,20 @@ theorem decoder_every (count : Nat) : Every (Sound count) Ctx.Inside (decoder co
   decodeAll_every count count opening [] (by decide) (by simp) (by simp) (by simp)
 
 /-- Over any bytes at all, the decode stops within `count` turns. It gives `count` bytes, or it refuses. -/
-theorem damaged_stops {M : Type} (L : Learner M) (m : M) (s : List Nat) (count : Nat) :
-    Sound count (drive L s m (decoder count) (decOpen s)) :=
-  drive_every L s _ _ _ m _ (decoder_every count)
-
-/-- The contexts that a decode asks for over some bytes. -/
-def asked {M α : Type} (L : Learner M) (s : List Nat) : M → Prog α → Dec → List Ctx
-  | _, .done _, _ => []
-  | m, .ask c k, d => c ::
-    asked L s (L.learn m c (bitD s d (L.chance m c)).2) (k (bitD s d (L.chance m c)).2) (bitD s d (L.chance m c)).1
-
-theorem asked_inside {M α : Type} (L : Learner M) (s : List Nat) (P : α → Prop) (Q : Ctx → Prop) (p : Prog α) :
-    ∀ (m : M) (d : Dec), Every P Q p → ∀ c ∈ asked L s m p d, Q c := by
-  induction p with
-  | done a => intro m d _ c hc; simp [asked] at hc
-  | ask c k ih =>
-    intro m d h x hx
-    simp only [asked, List.mem_cons] at hx
-    rcases hx with hx | hx
-    · rw [hx]; exact h.1
-    · exact ih _ _ _ (h.2 _) x hx
+theorem damaged_stops {M : Type} (L : Learner Ctx M) (m : M) (s : Nat → List Nat) (count : Nat) :
+    Sound count (drive L one s m (decoder count) (opened s)) :=
+  drive_every L one s _ _ _ m _ (decoder_every count)
 
 /-- Over any bytes at all, each context lies inside its table of the model. -/
-theorem damaged_inside {M : Type} (L : Learner M) (m : M) (s : List Nat) (count : Nat) :
-    ∀ c ∈ asked L s m (decoder count) (decOpen s), c.Inside :=
-  asked_inside L s _ _ _ m _ (decoder_every count)
+theorem damaged_inside {M : Type} (L : Learner Ctx M) (m : M) (s : Nat → List Nat) (count : Nat) :
+    ∀ c ∈ asked L one s m (decoder count) (opened s), c.Inside :=
+  asked_inside L one s _ _ _ m _ (decoder_every count)
 
 /-! ## kcr's own chances -/
 
 /-- kcr's model: two estimates and a count for each context, any update, and the clamp of `kcr_prob_zero`. The even
 odds take 32,768. -/
-def kcrLearner (update : Nat × Nat × Nat → Bool → Nat × Nat × Nat) : Learner (Ctx → Nat × Nat × Nat) where
+def kcrLearner (update : Nat × Nat × Nat → Bool → Nat × Nat × Nat) : Learner Ctx (Ctx → Nat × Nat × Nat) where
   chance m c := if c = .even then 32768 else probZero (m c).1 (m c).2.1
   learn m c b := fun x => if x = c then update (m c) b else m x
   span m c := by

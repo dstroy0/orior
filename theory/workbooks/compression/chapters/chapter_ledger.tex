@@ -6353,7 +6353,7 @@ Status: adopted on the host. No device ran it. The batch's read back and the bat
 
 \section{\texorpdfstring{The byte form of kcr in Lean (host)}{The byte form of kcr in Lean (host)}}
 
-kcr codes a run of bytes as tokens: a literal, a repeat of one of four distances, or a new distance. The file theory/noise\_\allowbreak{}catalog/NoiseCatalog/Bytes.lean models the decoder of kcr\_\allowbreak{}bytes.c. The decoder asks for one decision at a time, and the range coder of Range.lean answers.
+kcr codes a run of bytes as tokens: a literal, a repeat of one of four distances, or a new distance. The file theory/noise\_\allowbreak{}catalog/NoiseCatalog/Bytes.lean models the decoder of kcr\_\allowbreak{}bytes.c. The decoder asks for one decision at a time, and the range coder of Range.lean answers. Program.lean holds that join. It also covers many streams that share one model, as the strips of a floor do. No proof of the strips uses it yet.
 
 {\small
 \setlength{\tabcolsep}{6pt}
