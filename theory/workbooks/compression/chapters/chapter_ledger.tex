@@ -6350,3 +6350,62 @@ a FITS of gzip tiles, a crystal file & 1 & same & whole \\
 The npy and the stack of the entry before verify with -t.
 
 Status: adopted on the host. No device ran it. The batch's read back and the batched loads need a run there.
+
+\section{\texorpdfstring{The byte form of kcr in Lean (host)}{The byte form of kcr in Lean (host)}}
+
+kcr codes a run of bytes as tokens: a literal, a repeat of one of four distances, or a new distance. The file theory/noise\_\allowbreak{}catalog/NoiseCatalog/Bytes.lean models the decoder of kcr\_\allowbreak{}bytes.c. The decoder asks for one decision at a time, and the range coder of Range.lean answers.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4141\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5859\linewidth-2\tabcolsep\relax}}
+\toprule
+theorem & what it proves \\
+\midrule
+\endhead
+\texttt{bytes\_\allowbreak{}restore} & each chain of tokens that fits an input comes back from its coded bytes as that input \\
+\texttt{literals\_\allowbreak{}chain} & each input has such a chain: a literal for each byte \\
+\texttt{number\_\allowbreak{}follow} & each number from 1 to 131,071 comes back \\
+\texttt{copy\_\allowbreak{}take} & a match extends the output by the input's bytes, also where it overlaps itself \\
+\texttt{damaged\_\allowbreak{}stops} & over any bytes, the decode ends with \texttt{count} bytes or a refusal \\
+\texttt{damaged\_\allowbreak{}inside} & over any bytes, each context lies inside its table \\
+\texttt{copy\allowbreak{}Or\_\allowbreak{}inside} & a copy that the checks take reads only bytes that the decode wrote \\
+\bottomrule
+\end{longtable}
+}
+
+\texttt{bytes\_\allowbreak{}restore} names no search and no price. A change to either can move the size, and it can lose no byte while the tokens fit. The chances may adapt by any rule that learns from the decisions alone.
+
+The proof leaves four things out.
+
+\begin{itemize}
+\item The search and the prices: the check below tests that their tokens fit.
+\item The update rule of a chance: the model takes any.
+\item The match of the model to the C: the check and a read of the code give it, and no proof does.
+\item The length of a code against its ideal length.
+\end{itemize}
+
+The check kcr\_\allowbreak{}tokens\_\allowbreak{}check takes kcr\_\allowbreak{}bytes.c whole. It ran 11 checks, and 0 failed.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6920\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3080\linewidth-2\tabcolsep\relax}}
+\toprule
+what the check ran & count \\
+\midrule
+\endhead
+numbers, each back & 131,071 \\
+priced parses of 200,000 bytes, each token tested for its fit & 6 \\
+priced parses of 1 to 600 bytes, tested alike & 600 \\
+parses drawn at random, each back & 606 \\
+matches in those parses & 101,317 \\
+damaged codes, each stopped inside its count & 6,000 \\
+damaged codes that the decode refused & 3,801 \\
+\bottomrule
+\end{longtable}
+}
+
+The check also ran under two sanitizers of clang. The undefined sanitizer gave no report. The address sanitizer gave one, and no function of the coder is in its stack. It names the string length of MMgr, which reads a whole aligned lane of a label that the check prints. The coder's work is one region to that sanitizer. It thus sees no step from one part of the work into the next.
+
+A decode that takes a damaged code gives the right count of bytes, and those bytes can be wrong. The seal finds that, where a file has one. The byte form alone does not.
+
+Status: proved in Lean and checked on the host. The coder did not change.

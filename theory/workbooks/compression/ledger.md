@@ -4470,3 +4470,51 @@ The arto of before and the new arto each wrote these sources, and the new one re
 The npy and the stack of the entry before verify with -t.
 
 Status: adopted on the host. No device ran it. The batch's read back and the batched loads need a run there.
+
+## The byte form of kcr in Lean (host)
+
+kcr codes a run of bytes as tokens: a literal, a repeat of one of four distances, or a new distance. The file
+theory/noise_catalog/NoiseCatalog/Bytes.lean models the decoder of kcr_bytes.c. The decoder asks for one decision at a
+time, and the range coder of Range.lean answers.
+
+| theorem | what it proves |
+|---|---|
+| `bytes_restore` | each chain of tokens that fits an input comes back from its coded bytes as that input |
+| `literals_chain` | each input has such a chain: a literal for each byte |
+| `number_follow` | each number from 1 to 131,071 comes back |
+| `copy_take` | a match extends the output by the input's bytes, also where it overlaps itself |
+| `damaged_stops` | over any bytes, the decode ends with `count` bytes or a refusal |
+| `damaged_inside` | over any bytes, each context lies inside its table |
+| `copyOr_inside` | a copy that the checks take reads only bytes that the decode wrote |
+
+`bytes_restore` names no search and no price. A change to either can move the size, and it can lose no byte while the
+tokens fit. The chances may adapt by any rule that learns from the decisions alone.
+
+The proof leaves four things out.
+
+- The search and the prices: the check below tests that their tokens fit.
+- The update rule of a chance: the model takes any.
+- The match of the model to the C: the check and a read of the code give it, and no proof does.
+- The length of a code against its ideal length.
+
+The check kcr_tokens_check takes kcr_bytes.c whole. It ran 11 checks, and 0 failed.
+
+| what the check ran | count |
+|---|---:|
+| numbers, each back | 131,071 |
+| priced parses of 200,000 bytes, each token tested for its fit | 6 |
+| priced parses of 1 to 600 bytes, tested alike | 600 |
+| parses drawn at random, each back | 606 |
+| matches in those parses | 101,317 |
+| damaged codes, each stopped inside its count | 6,000 |
+| damaged codes that the decode refused | 3,801 |
+
+The check also ran under two sanitizers of clang. The undefined sanitizer gave no report. The address sanitizer gave
+one, and no function of the coder is in its stack. It names the string length of MMgr, which reads a whole aligned lane
+of a label that the check prints. The coder's work is one region to that sanitizer. It thus sees no step from one part
+of the work into the next.
+
+A decode that takes a damaged code gives the right count of bytes, and those bytes can be wrong. The seal finds that,
+where a file has one. The byte form alone does not.
+
+Status: proved in Lean and checked on the host. The coder did not change.
