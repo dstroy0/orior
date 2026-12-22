@@ -20,6 +20,12 @@ static int r2d_bake_stopped(unsigned long long run)
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &g_r2d.baked) != run;
 }
 
+// the window woken to show the setup pose, which the bake puts before the whole sheet
+static void r2d_bake_put(void)
+{
+    EMBED_CALL(system_table.wake, SystemCfg, .system = g_r2d.system);
+}
+
 // The whole text of the view baked into its sheet, inside the call that reads the text. The bake reads the whole
 // path, and the editor reads the sheet at that path
 static void r2d_text_baked(const EachTextLengthCfg *args)
@@ -28,7 +34,7 @@ static void r2d_text_baked(const EachTextLengthCfg *args)
     const embed_atomic_word_value *const run = (const embed_atomic_word_value *)args->context;
     const R2d *const r2d = &g_r2d;
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
-               .size = args->length, .run = *run, .stopped = r2d_bake_stopped);
+               .size = args->length, .run = *run, .stopped = r2d_bake_stopped, .put = r2d_bake_put);
 }
 
 void r2d_baker(void *context)

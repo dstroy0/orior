@@ -216,6 +216,42 @@ void test_a_bake_that_its_caller_stops_puts_nothing(void)
     TEST_ASSERT_EQUAL_STRING("other", head.name);
 }
 
+// the head of the sheet that first_put read, and the count of its calls
+static R2dSheetHead s_first_head;
+static unsigned int s_first_puts;
+
+// the stop of a bake that never stops
+static int bake_never_stopped(unsigned long long run)
+{
+    (void)run;
+    return 0;
+}
+
+// the call after the put of the setup pose, which reads the head of that sheet
+static void first_put(void)
+{
+    s_first_puts += 1u;
+    (void)head_of("/t/first.skeleton", &s_first_head);
+}
+
+void test_a_file_with_no_sheet_gets_its_setup_pose_before_its_animations(void)
+{
+    s_first_puts = 0u;
+    for (unsigned long long run = 1ULL; run <= 2ULL; run += 1ULL)
+    {
+        EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = "/t", .path = "/t/first.skeleton", .text = s_square,
+                   .size = CLI_UNITY_LENGTH(s_square), .run = run, .stopped = bake_never_stopped, .put = first_put);
+    }
+    // the second bake finds the whole sheet of the same text, and puts nothing
+    TEST_ASSERT_EQUAL_UINT(1u, s_first_puts);
+    TEST_ASSERT_EQUAL_UINT(1u, s_first_head.frames);
+    TEST_ASSERT_EQUAL_UINT(0u, s_first_head.setup);
+    TEST_ASSERT_EQUAL_UINT(1u, s_first_head.spans);
+    R2dSheetHead head;
+    TEST_ASSERT_TRUE(head_of("/t/first.skeleton", &head));
+    TEST_ASSERT_EQUAL_UINT(3u, head.frames);
+}
+
 void test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame(void)
 {
     baked("/t/bones.skeleton", s_square, 1ULL);

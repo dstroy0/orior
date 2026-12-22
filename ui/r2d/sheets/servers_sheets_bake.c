@@ -192,8 +192,9 @@ static int bake_stopped(void *context)
 }
 
 // The sheet of the text made into the work `bake`, from the folder of the skeleton, with its mark and its head. The
-// cells of reddo2d go back before the call returns, and the cells of the store stay in the work
-static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const char *folder)
+// cells of reddo2d go back before the call returns, and the cells of the store stay in the work. `setup` is that of
+// the bake (bake.h)
+static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const char *folder, unsigned int setup)
 {
     R2dSheetMade *const made = &bake->made;
     unsigned int line = 0u;
@@ -204,7 +205,7 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
         (answer == REDDO2D_READ)
             ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = (unsigned int)args->size,
                          .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .budget = R2D_SHEETS_BUDGET, .bones = 1u,
-                         .setup = 1u, .page_put = bake_page_put, .stopped = bake_stopped, .context = bake, .sheet = &bake->sheet,
+                         .setup = setup, .page_put = bake_page_put, .stopped = bake_stopped, .context = bake, .sheet = &bake->sheet,
                          .owner = g_servers_owner, .line_out = &line, .step_out = &step)
             : answer;
     if (answer == REDDO2D_READ)
@@ -262,7 +263,8 @@ void r2d_sheets_baked(const CliServersSheetsCfg *args)
     unsigned char digest[BLAKE3_BYTES];
     blake3(args->text, args->size, digest);
     R2dSheetMark had;
-    if (r2d_sheets_marked(key, &had) && bake_same(&had, digest, folder))
+    const int kept = r2d_sheets_marked(key, &had);
+    if (kept && bake_same(&had, digest, folder))
     {
         return;
     }
@@ -271,11 +273,23 @@ void r2d_sheets_baked(const CliServersSheetsCfg *args)
     {
         return;
     }
+    // A file with no sheet gets the setup pose first, as one frame draws far sooner than all of them. Its mark holds no
+    // digest, and so the whole bake follows. A refusal of that frame puts nothing, as the whole bake gives it again
+    if (!kept && (args->stopped != NULL))
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake, .val = 0u, .bytes = sizeof(SheetsBake));
+        bake_made(args, bake, folder, REDDO2D_BAKE_SETUP_ALONE);
+        if ((bake->made.mark.answer == REDDO2D_READ) && r2d_sheets_put(key, args->run, &bake->made) &&
+            (args->put != NULL))
+        {
+            args->put();
+        }
+    }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bake, .val = 0u, .bytes = sizeof(SheetsBake));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = bake->made.mark.digest, .src = digest, .bytes = BLAKE3_BYTES);
     bake->stopped = args->stopped;
     bake->run = args->run;
-    bake_made(args, bake, folder);
+    bake_made(args, bake, folder, 1u);
     // a bake that stopped gave back its cells with its refusal, and the store keeps the sheet that it has
     if (bake->made.mark.answer != REDDO2D_STOPPED)
     {

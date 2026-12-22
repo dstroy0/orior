@@ -54,6 +54,12 @@ static unsigned int bake_clip_points(const Reddo2dSkeleton *skeleton)
     return points + 1u;
 }
 
+// the animations that the bake draws: each of the skeleton, or none where the setup pose is alone
+static unsigned int bake_animations(const Reddo2dBakeCfg *args)
+{
+    return (args->setup == REDDO2D_BAKE_SETUP_ALONE) ? 0u : args->skeleton_read->count.animations;
+}
+
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -62,7 +68,7 @@ unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args)
         return 1u;
     }
     unsigned int frames = (args->setup != 0u) ? 1u : 0u;
-    for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
+    for (unsigned int at = 0u; at < bake_animations(args); at += 1u)
     {
         frames += bake_animation_frames(skeleton, at);
     }
@@ -228,7 +234,7 @@ static unsigned int bake_animations_drawn(Bake *bake)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
     unsigned int answer = (bake->args->setup != 0u) ? bake_frame_drawn(bake, REDDO2D_NONE, 0u, 0.0) : REDDO2D_READ;
-    for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < skeleton->count.animations);
+    for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < bake_animations(bake->args));
          animation += 1u)
     {
         const unsigned int frames = bake_animation_frames(skeleton, animation);
@@ -273,7 +279,7 @@ unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster)
         bake_pose_stepped(bake, REDDO2D_NONE, 0.0);
         answer = bake_frame_placed(bake, &bake->frames[0u], page_raster);
     }
-    for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < skeleton->count.animations);
+    for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < bake_animations(bake->args));
          animation += 1u)
     {
         const unsigned int frames = bake_animation_frames(skeleton, animation);

@@ -24,6 +24,8 @@ typedef struct Reddo2dBakeCfg Reddo2dBakeCfg;
 // between two frames of a page, as that packer pads them
 #define REDDO2D_BAKE_SIDE 2048u
 #define REDDO2D_BAKE_PADDING 2u
+// The value of `setup` for a bake of the setup pose alone, with no frame of an animation
+#define REDDO2D_BAKE_SETUP_ALONE 2u
 
 // The call that takes the page `page` of a bake. Each pixel holds its colors multiplied by its alpha. The raster lasts
 // until the call returns
@@ -93,7 +95,8 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // frame takes the count and the room of reddo2d_bake_outline_room, in the order of the bake.
 //
 // Where `setup` is 1, the first frame of the bake is the setup pose, as the setup mode of Spine shows it. Its region
-// has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing
+// has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing. Where
+// `setup` is REDDO2D_BAKE_SETUP_ALONE, that frame is the only one
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args);
 // The outlines of a frame of `skeleton_read`: one for each `slot` with a path, a `boundingbox` or a clip in a skin, in
 // the order of the `slot` records. The count of the outlines goes into `count_out`. The answer is the room of the
