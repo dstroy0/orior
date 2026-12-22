@@ -688,10 +688,20 @@ PLATFORM_DEVICE_KERNEL(platform_device_stamp_kernel, unsigned long long *stamp, 
 
 // The staging region: its head, and the body past the head that holds the probe of the device, in whole lines of 64
 // bytes. The head holds the done word and the answer of a take. A page aligns its start, as the system maps it for the
-// device by whole pages. The bytes of a crossing do not go through it: the copy engines carry them
+// device by whole pages. The record of the note and the round come past the body
 #define PLATFORM_DEVICE_STAGE_HEAD 64u
 #define PLATFORM_DEVICE_STAGE_BYTES ((((unsigned long long)sizeof(PlatformDeviceProbe) + 63ULL) / 64ULL) * 64ULL)
 #define PLATFORM_DEVICE_PAGE_BYTES 4096ULL
+
+// The round of the staging region: its place, on a line of 64 bytes past the record of the note, and its bytes. Each
+// crossing goes through it in pieces. The copy engines thus read and write only pages that the platform registered
+#define PLATFORM_DEVICE_ROUND_PLACE                                                                                    \
+    (((PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote) +     \
+       63ULL) /                                                                                                        \
+      64ULL) *                                                                                                         \
+     64ULL)
+#define PLATFORM_DEVICE_ROUND_BYTES (1ULL << 20u)
+#define PLATFORM_DEVICE_STAGE_WHOLE (PLATFORM_DEVICE_ROUND_PLACE + PLATFORM_DEVICE_ROUND_BYTES)
 
 // The place in the head of the two stamps of a bounded launch, past the done word and the answer of a take
 #define PLATFORM_DEVICE_STAMP_PLACE 32u
@@ -912,9 +922,8 @@ static int platform_device_probed(void)
     // that did not arrive keeps the region, because the probe can still write it. The next call then uses it again
     if (s_stage_device == NULL)
     {
-        // the record of the note of the device comes past the probe
-        const unsigned long long stage_bytes =
-            PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote);
+        // the record of the note of the device comes past the probe, and the round of the crossings past the record
+        const unsigned long long stage_bytes = PLATFORM_DEVICE_STAGE_WHOLE;
         // The device keeps its staging region until the platform closes, and no call holds that life. The region
         // thus goes on the persistent tier
         s_stage_cell = platform_cell_taken(stage_bytes + PLATFORM_DEVICE_PAGE_BYTES, platform_place_g_program_owner,
@@ -930,8 +939,7 @@ static int platform_device_probed(void)
             // the device has no map of the cell. Thus the cell goes back to the pool
             platform_cell_released(s_stage_cell, platform_place_g_program_owner);
             s_stage_cell = NULL;
-            platform_device_noted("the host cannot map a staging region of ",
-                                  PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES,
+            platform_device_noted("the host cannot map a staging region of ", stage_bytes,
                                   " bytes for the device from its pool; a program that needs it defines more "
                                   "g_program_pool_bytes\n");
             return 0;
@@ -1568,8 +1576,7 @@ extern "C" int platform_device_counted(int *count)
 // the bytes of the cell that platform_device_storage_taken takes for the staging region
 extern "C" unsigned long long platform_device_stage_held(void)
 {
-    return PLATFORM_DEVICE_STAGE_HEAD + PLATFORM_DEVICE_STAGE_BYTES + (unsigned long long)sizeof(PlatformDeviceNote) +
-           PLATFORM_DEVICE_PAGE_BYTES;
+    return PLATFORM_DEVICE_STAGE_WHOLE + PLATFORM_DEVICE_PAGE_BYTES;
 }
 
 extern "C" int platform_device_facts_read(PlatformDeviceFacts *facts)
@@ -1767,6 +1774,10 @@ static int platform_device_driver_opened(void)
 static int s_program_tried;
 static void *s_program_module;
 
+// The count of the openings of the device so far. The close adds 1, because it destroys the module and every kernel in
+// it. A handle that an earlier opening found is then not used
+static unsigned long long s_program_opening;
+
 // The cubin beside the module that holds the platform, loaded once: <stem>.sm_<major><minor>.cubin. The stem is the
 // path of the module, past its extension where it has one. The architecture is that of the device, which the driver
 // gives. A cell of the temporary tier holds its bytes until the driver takes them. 1, or 0 where the file or
@@ -1828,13 +1839,14 @@ extern "C" int platform_device_kernel_launched(PlatformDeviceKernelHandle *handl
         s_launch_refused = 1;
         return 0;
     }
-    if ((handle->kernel == NULL) &&
+    if (((handle->kernel == NULL) || (handle->opening != s_program_opening)) &&
         !platform_device_status_recorded(s_driver.function_get(&handle->kernel, s_program_module, handle->name)))
     {
         handle->kernel = NULL;
         s_launch_refused = 1;
         return 0;
     }
+    handle->opening = s_program_opening;
     const int launched = platform_device_status_recorded(s_driver.launch(
         handle->kernel, blocks.x, blocks.y, blocks.z, threads.x, threads.y, threads.z, shared_bytes, NULL, args, NULL));
     s_launch_refused = s_launch_refused || !launched;
@@ -1946,22 +1958,12 @@ extern "C" int platform_device_host_unpinned(void *host)
     return s_driver.host_unregistered(host) == 0;
 }
 
-// 1 where no stream of the context holds work that still runs. The streams are the stream of the launches, and the
-// stream of the copy engines where the process made it
-static int platform_device_streams_idle(void)
-{
-    const int launches_idle = s_driver.stream_query(NULL) != PLATFORM_DEVICE_STATUS_NOT_READY;
-    const int carries_idle =
-        (s_carry_stream == NULL) || (s_driver.stream_query(s_carry_stream) != PLATFORM_DEVICE_STATUS_NOT_READY);
-    return launches_idle && carries_idle;
-}
-
 // The hook of the close. platform_close runs it before the pool of the host gives its pages back. The staging region
 // lies in that pool, and the device maps it. The stamps and the done words of each launch go into it.
 //
-// The call unregisters the region only where no stream holds work that still runs. A launch past its bound can still
-// run, and the fence after it then writes the region. Where work runs, the region stays registered. The driver then
-// keeps its pages locked, and the system does not give them to another owner.
+// A launch that no call waits for can still run at the close, as the give of a cell does. A launch past its bound can
+// also still run, and the fence after it then writes the region. Thus the call waits for every stream of the context
+// first. It then unregisters the region at every close, because the pool frees those pages next.
 //
 // The call then releases the primary context. The driver destroys the context with its last reference. It stops the
 // work, then removes every registration and mapping of the host. That holds also where a launch left an error in the
@@ -1973,7 +1975,9 @@ static void platform_device_closed(void)
     if (s_driver_open != 0)
     {
         (void)s_driver.context_set(s_driver_context);
-        if ((s_stage != NULL) && platform_device_streams_idle())
+        // a context with an error holds no work that runs. Thus the region goes also where the wait gives the error
+        (void)s_driver.context_synchronize();
+        if (s_stage != NULL)
         {
             (void)s_driver.host_unregistered(s_stage);
         }
@@ -1993,6 +1997,8 @@ static void platform_device_closed(void)
     s_epoch = 0ULL;
     s_program_tried = 0;
     s_program_module = NULL;
+    s_program_opening += 1ULL;
+    s_launch_refused = 0;
     s_carry_stream = NULL;
     s_carry_stream_state = 0;
     s_crossing_after.event = NULL;
@@ -2103,8 +2109,11 @@ static int platform_device_carry_waited(const PlatformDeviceMark *done)
 // A crossing on the copy engines. The carry starts after every launch before the call, and the host waits for its end.
 // The caller can then reuse the bytes of the host, and each launch after the call reads the bytes that it carried in.
 //
-// A carry that failed can still run on the copy engines, and it then writes or reads the bytes of the host. The caller
-// gives those bytes back after a refusal. Thus the call waits for every stream of the context before it refuses
+// The bytes go through the round of the staging region, a piece at a time. The copy engines never have the address of
+// the caller's bytes. The region stays registered until the close of the device.
+//
+// A carry that failed can still run on the copy engines, and it then uses the round. The next crossing uses the round
+// again. Thus the call waits for every stream of the context before it refuses.
 static int platform_device_crossing_carried(int into, void *host, void *device, unsigned long long count)
 {
     if (!platform_device_carry_stream_made())
@@ -2115,11 +2124,31 @@ static int platform_device_crossing_carried(int into, void *host, void *device, 
     {
         return 1;
     }
-    const int carried =
-        platform_device_marked(&s_crossing_after) &&
-        ((into != 0) ? platform_device_carried_into(device, host, count, &s_crossing_after, &s_crossing_done)
-                     : platform_device_carried_out(host, device, count, &s_crossing_after, &s_crossing_done));
-    const int crossed = carried && platform_device_carry_waited(&s_crossing_done);
+    unsigned char *const round = s_stage + PLATFORM_DEVICE_ROUND_PLACE;
+    // Explicit casts take the bytes of the host and of the device as bytes, for the place of each piece
+    unsigned char *const host_bytes = (unsigned char *)host;
+    unsigned char *const device_bytes = (unsigned char *)device;
+    int crossed = platform_device_marked(&s_crossing_after);
+    for (unsigned long long at = 0ULL; (crossed != 0) && (at < count); at += PLATFORM_DEVICE_ROUND_BYTES)
+    {
+        const unsigned long long left = count - at;
+        const unsigned long long piece = (left < PLATFORM_DEVICE_ROUND_BYTES) ? left : PLATFORM_DEVICE_ROUND_BYTES;
+        if (into != 0)
+        {
+            // Explicit cast takes the bytes of the piece, which the round bounds, as a size_t
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = round, .src = host_bytes + at, .bytes = (size_t)piece);
+        }
+        const int carried =
+            (into != 0)
+                ? platform_device_carried_into(device_bytes + at, round, piece, &s_crossing_after, &s_crossing_done)
+                : platform_device_carried_out(round, device_bytes + at, piece, &s_crossing_after, &s_crossing_done);
+        crossed = carried && platform_device_carry_waited(&s_crossing_done);
+        if ((into == 0) && (crossed != 0))
+        {
+            // Explicit cast takes the bytes of the piece, which the round bounds, as a size_t
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = host_bytes + at, .src = round, .bytes = (size_t)piece);
+        }
+    }
     if (!crossed)
     {
         // a context with an error holds no work that runs. Thus the refusal is safe also where the wait gives the error

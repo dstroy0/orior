@@ -4,7 +4,8 @@
 # The pool of the device (platform_device.h) on the GPU. A grid writes a temporary cell, and one thread reads it back. A
 # movable cell goes through its handle. The pool refuses a take past its bytes.
 #
-# Then a program of its own declares a short bound for its waits. It sends a crossing past that bound.
+# Then a program of its own declares a short bound for its waits. It sends a crossing past that bound. A last program
+# ends while its kernel still runs, and the close must wait for that kernel. With BUILD_ONLY=1 the script runs none.
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -17,6 +18,7 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         BINARY="$OUT/platform_device_test.exe"
         BOUND_BINARY="$OUT/platform_device_bound_test.exe"
+        CLOSE_BINARY="$OUT/platform_device_close_test.exe"
         MSVC_BIN="$(toolchain_folder msvc cl)"
         if [ -z "$MSVC_BIN" ]; then
             echo "  no host compiler nvcc accepts on this platform was found."
@@ -27,6 +29,7 @@ case "$(uname -s)" in
     *)
         BINARY="$OUT/platform_device_test"
         BOUND_BINARY="$OUT/platform_device_bound_test"
+        CLOSE_BINARY="$OUT/platform_device_close_test"
         ;;
 esac
 
@@ -40,7 +43,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-rm -f "$BINARY" "$BOUND_BINARY"
+rm -f "$BINARY" "$BOUND_BINARY" "$CLOSE_BINARY"
 # the test is a program of the platform. Its kernels take their cells from the pool of the device, which the device
 # line of the platform holds (exact_types_device_platform_link)
 source "$TOP/includes/exact_types/exact_types.sh"
@@ -50,6 +53,9 @@ exact_types_split_link "$BINARY" "$TEST/platform_device_test.cu" "${PLATFORM_LIN
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 exact_types_split_link "$BOUND_BINARY" "$TEST/platform_device_bound_test.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BOUND_BINARY" ] || { echo "  build failed: nvcc could not build the test of the bound"; exit 1; }
+exact_types_split_link "$CLOSE_BINARY" "$TEST/platform_device_close_test.cu" "${PLATFORM_LINK[@]}"
+[ -f "$CLOSE_BINARY" ] || { echo "  build failed: nvcc could not build the test of the close"; exit 1; }
+[ "${BUILD_ONLY:-0}" = 1 ] && { echo "  built in $OUT"; exit 0; }
 
 "$BINARY"
 STATUS=$?
@@ -57,4 +63,7 @@ echo "  platform device test exit $STATUS"
 "$BOUND_BINARY"
 BOUND_STATUS=$?
 echo "  platform device bound test exit $BOUND_STATUS"
-[ "$STATUS" -eq 0 ] && [ "$BOUND_STATUS" -eq 0 ]
+"$CLOSE_BINARY"
+CLOSE_STATUS=$?
+echo "  platform device close test exit $CLOSE_STATUS"
+[ "$STATUS" -eq 0 ] && [ "$BOUND_STATUS" -eq 0 ] && [ "$CLOSE_STATUS" -eq 0 ]

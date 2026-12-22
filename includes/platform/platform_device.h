@@ -519,11 +519,13 @@ extern "C"
         unsigned int z;
     } PlatformDeviceDims;
 
-    // A kernel of the cubin of the program by its name, and its handle of the driver, NULL until its first launch
+    // A kernel of the cubin of the program by its name, and its handle of the driver, NULL until its first launch.
+    // `opening` is the opening of the device that found the handle. The close of the device destroys every handle
     typedef struct PlatformDeviceKernelHandle
     {
         const char *name;
         void *kernel;
+        unsigned long long opening;
     } PlatformDeviceKernelHandle;
 
     // The kernel of `handle` launched over `blocks` blocks of `threads` threads, with `shared_bytes` shared bytes a
@@ -746,7 +748,7 @@ template <typename... Parameters> struct PlatformDeviceKernelLaunch<void (*)(Par
 #else
 #define PLATFORM_DEVICE_LAUNCH(kernel_, blocks_, threads_, shared_bytes_, ...)                                         \
     ([&]() -> int {                                                                                                    \
-        static PlatformDeviceKernelHandle s_kernel_handle = {#kernel_, NULL};                                          \
+        static PlatformDeviceKernelHandle s_kernel_handle = {#kernel_, NULL, 0ULL};                                    \
         return PlatformDeviceKernelLaunch<decltype(&kernel_)>::launched(&s_kernel_handle, (blocks_), (threads_),       \
                                                                         (shared_bytes_)__VA_OPT__(, ) __VA_ARGS__);    \
     }())

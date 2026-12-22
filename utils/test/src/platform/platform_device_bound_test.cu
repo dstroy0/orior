@@ -4,11 +4,12 @@
 // program declares a short bound. One thread of the device holds the launches for longer than the bound, and then
 // writes a pattern into a cell. The host crosses the cell out behind that launch.
 //
-// The first crossing goes into pinned bytes. The driver gives control back before that copy ends, and so the wait
-// passes its bound. The call must refuse the crossing. The caller gives the bytes back after a refusal, and thus the
-// copy must end before the call returns. The host reads the whole pattern straight after the refusal.
+// The wait passes its bound, and the call must refuse the crossing. The caller gives its bytes back after a refusal.
+// Thus the copy must not write them, at the refusal or later. The copy goes through the staging region alone.
 //
-// The second crossing goes into bytes that no call pinned. The host must read the whole pattern after that call too
+// The first crossing goes into bytes that the program pinned, and the second into bytes that no call pinned. The host
+// reads its own fill after each refusal, and again once the device is idle. A third crossing has no launch before
+// it. It must bring back the whole pattern
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/platform/platform_device.h"
 #include "../../../../includes/platform/platform_places.h"
@@ -25,6 +26,9 @@
 
 // the value of each byte of the pattern, which no fill of the host writes
 #define BOUND_TEST_VALUE 0x5Au
+
+// the value of each byte that the host fills its own bytes with before a crossing
+#define BOUND_TEST_KEPT 0xA5u
 
 // the bound of each wait of the program, 200 ms
 extern "C" const unsigned long long g_device_wait_ns = 200000000ULL;
@@ -44,14 +48,18 @@ PLATFORM_DEVICE_KERNEL(bound_test_held, unsigned char *cell)
 }
 #endif
 
-// The bytes at `back` set to 0, the thread that waits launched, and the cell crossed out behind it. `crossed` takes the answer of
-// the crossing. 1 where the bytes at `back` are those at `expected` straight after the call
-static int bound_test_crossed(unsigned char *back, const unsigned char *expected, unsigned char *cell, int *crossed)
+// The bytes at `back` set to the bytes at `kept`, the thread that waits launched, and the cell crossed out behind it.
+// `crossed` takes the answer of the crossing. 1 where `back` still has the bytes of `kept`, after the call and once
+// the device is idle
+static int bound_test_kept(unsigned char *back, const unsigned char *kept, unsigned char *cell, int *crossed)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = back, .bytes = BOUND_TEST_BYTES, .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = back, .src = kept, .bytes = BOUND_TEST_BYTES);
     PLATFORM_DEVICE_LAUNCH(bound_test_held, 1, 1, 0u, cell);
     *crossed = platform_device_crossed_out(back, cell, BOUND_TEST_BYTES);
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = expected, .bytes = BOUND_TEST_BYTES) == 0;
+    const int at_refusal =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = kept, .bytes = BOUND_TEST_BYTES) == 0;
+    return platform_device_waited() && at_refusal &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = kept, .bytes = BOUND_TEST_BYTES) == 0);
 }
 
 // a check that fails writes its name. 1 where it failed
@@ -72,34 +80,39 @@ int program_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    unsigned char *const back = (unsigned char *)platform_cell_taken(BOUND_TEST_BYTES, platform_place_g_program_owner,
-                                                                     PLATFORM_TIER_TEMPORARY);
-    unsigned char *const expected = (unsigned char *)platform_cell_taken(
-        BOUND_TEST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const back =
+        (unsigned char *)platform_cell_taken(BOUND_TEST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned char *const expected =
+        (unsigned char *)platform_cell_taken(BOUND_TEST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     void *device = NULL;
     const int taken = (back != NULL) && (expected != NULL) &&
                       platform_device_room_taken(BOUND_TEST_BYTES, BOUND_TEST_PLACE, 1, &device);
     unsigned int failed = bound_test_check(taken, "the host and the device give the cells of the crossing");
     if (taken)
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = expected, .bytes = BOUND_TEST_BYTES, .val = BOUND_TEST_VALUE);
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = expected, .bytes = BOUND_TEST_BYTES, .val = BOUND_TEST_KEPT);
         // Explicit cast takes the address of the cell as its bytes
         unsigned char *const cell = (unsigned char *)device;
         int crossed = 0;
         failed += bound_test_check(platform_device_host_pinned(back, BOUND_TEST_BYTES), "the driver pins the bytes");
-        const int pinned_whole = bound_test_crossed(back, expected, cell, &crossed);
+        const int pinned_kept = bound_test_kept(back, expected, cell, &crossed);
         failed += bound_test_check(crossed == 0, "a crossing into pinned bytes that passes its bound is refused");
-        failed += bound_test_check(pinned_whole, "the copy engines are done with the pinned bytes at the refusal");
+        failed += bound_test_check(pinned_kept, "a refused crossing does not write the pinned bytes");
         failed += bound_test_check(platform_device_host_unpinned(back), "the driver unpins the bytes");
-        const int unpinned_whole = bound_test_crossed(back, expected, cell, &crossed);
-        failed += bound_test_check(unpinned_whole, "the copy is done with the unpinned bytes as the call returns");
-        failed += bound_test_check(platform_device_waited(), "the device takes work after the crossings");
+        const int unpinned_kept = bound_test_kept(back, expected, cell, &crossed);
+        failed += bound_test_check(crossed == 0, "a crossing into unpinned bytes that passes its bound is refused");
+        failed += bound_test_check(unpinned_kept, "a refused crossing does not write the unpinned bytes");
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = expected, .bytes = BOUND_TEST_BYTES, .val = BOUND_TEST_VALUE);
+        failed += bound_test_check(
+            platform_device_crossed_out(back, cell, BOUND_TEST_BYTES) &&
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back, .other = expected, .bytes = BOUND_TEST_BYTES) == 0),
+            "a crossing after the refusals brings back the whole pattern");
         platform_device_given(device, BOUND_TEST_PLACE);
     }
     platform_cell_released(expected, platform_place_g_program_owner);
     platform_cell_released(back, platform_place_g_program_owner);
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  platform device bound test: 7 checks, ");
+    mmgr_line_put(output_line, "  platform device bound test: 8 checks, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();
