@@ -171,8 +171,8 @@ def cmd_build_mmgr(a):
         print(tail(configure_log, 20), end="")
         return 1
     with open(build_log, "wb") as out:
-        # two compiles at once: this host faults under more clang processes than that
-        built = subprocess.run(["cmake", "--build", tree, "--parallel", "2"], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
+        # one compile for each processor
+        built = subprocess.run(["cmake", "--build", tree, "--parallel", str(os.cpu_count() or 4)], cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
     if built.returncode != 0:
         print("\n".join(grep(build_log, "error", 20)))
         return 1

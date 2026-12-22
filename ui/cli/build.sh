@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # build.sh: builds impero from the tree's C for the target given, or the machine's own where the call names none, into
 # build/cli/<target>/imp. First it builds the bundler for this machine, which writes plugins_bundled.c from the plugins,
-# toolchains.json and commands.json. Then it compiles every source for the target, JOBS at once, 2 where JOBS has no
-# value. It compiles a source only where the source, or a header that it includes, is newer than its object. Where
-# build.sh is newer than the objects' folder, it compiles every source.
+# toolchains.json and commands.json. Then it compiles every source for the target, JOBS at once. Where JOBS has no
+# value, that is one for each processor. It compiles a source only where the source, or a header that it includes, is
+# newer than its object. Where build.sh is newer than the objects' folder, it compiles every source.
 #
 # The compiler is CC where CC has a value, else clang. The link of a musl target is whole, with no library left to load.
 #
@@ -39,8 +39,8 @@ AR="${AR:-$(command -v llvm-ar > /dev/null 2>&1 && echo llvm-ar || echo ar)}"
 # the copier of objects that splits off the debug information of a program. It is LLVM's where the machine has it.
 # Else it is the objcopy of the system, which takes the same words
 OBJCOPY="${OBJCOPY:-$(command -v llvm-objcopy > /dev/null 2>&1 && echo llvm-objcopy || echo objcopy)}"
-# two compiles at once: this host faults under more clang processes than that
-JOBS="${JOBS:-2}"
+# the compiles that run at once, one for each processor
+JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
 # every object bitcode and every program optimized whole at its link; the archive left is bitcode, for an LTO link
 source "$HERE/lto_words.sh"
 # the folder a build's objects and programs go in, beside the target's name
