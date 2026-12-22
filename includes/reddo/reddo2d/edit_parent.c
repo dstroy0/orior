@@ -1,0 +1,467 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// edit_parent.c: Set Parent of Spine for an attachment and a skin placeholder. The attachment moves to the end of the
+// block of the skin, under the name of the placeholder. An image keeps its own name in `path`. The attachment that the
+// skin had for the placeholder goes, with its deform keys.
+//
+// What names the attachment moves with it: its deform keys, and each linked mesh of it. In the same `slot`, the
+// attachment of the setup pose and the attachment keys take the name of the placeholder too. They keep the old name
+// where another skin or a `placeholder` statement still has it.
+//
+// The change is one run of the text, as that of Duplicate is (edit_duplicate.c)
+#include "edit_internal.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+
+// The kinds of a change. An attachment goes from its place. The `slot` statement, a linked mesh, a deform key and an
+// attachment key take the new name. A deform key of the attachment that goes is the last kind
+#define PARENT_CUT 0u
+#define PARENT_SLOT 1u
+#define PARENT_LINKED 2u
+#define PARENT_DEFORM 3u
+#define PARENT_SHOWN 4u
+#define PARENT_GONE 5u
+
+// a change: its line in the text, its kind, and the place of its key
+typedef struct
+{
+    unsigned int line;
+    unsigned int kind;
+    unsigned int place;
+} ParentChange;
+
+// The move as the walk of the text makes it. First come its arguments, and the place of the attachment that goes,
+// REDDO2D_NONE for none. Then come whether the names in the `slot` change, and the changes by their lines.
+//
+// The bytes of the attachment in the text and the line of the `end` of the skin come from a first walk. Then come the
+// byte past the text that `out` has, whether a first change came, and the lines that went before the line on show
+typedef struct
+{
+    const Reddo2dEditCfg *args;
+    unsigned int old;
+    int renames;
+    const ParentChange *changes;
+    unsigned int count;
+    unsigned int source_at;
+    unsigned int source_end;
+    unsigned int skin_end;
+    unsigned int put;
+    int begun;
+    unsigned int gone;
+} ParentWalk;
+
+static int parent_change_order(const void *left, const void *right)
+{
+    const unsigned int one = ((const ParentChange *)left)->line;
+    const unsigned int other = ((const ParentChange *)right)->line;
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
+// 1 where the names `one` and `other` are the same, each of REDDO2D_CHAIN_BYTES
+static int parent_same(const char *one, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one, .other = other, .cap = REDDO2D_CHAIN_BYTES) !=
+           EMBED_FALSE;
+}
+
+// 1 where `key` is a deform key of the attachment `attachment`
+static int parent_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment)
+{
+    return (key->timeline == REDDO2D_TIMELINE_DEFORM) && (key->skin == attachment->skin) &&
+           (REDDO2D_SKELETON_INDEX(key->target) == attachment->slot) && parent_same(key->name, attachment->name);
+}
+
+// The change `change` put at the place `count` of `changes`, where `changes` is not NULL and `held` is 1. The answer is
+// the count after it
+static unsigned int parent_change_put(ParentChange *changes, unsigned int count, int held, ParentChange change)
+{
+    if (held && (changes != NULL))
+    {
+        changes[count] = change;
+    }
+    return count + (unsigned int)(held != 0);
+}
+
+// The changes of the walk put at `changes` where it is not NULL. The answer is their count
+static unsigned int parent_changes_put(const ParentWalk *walk, ParentChange *changes)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dAttachment *const source = &skeleton->attachments[args->attachment];
+    const Reddo2dAttachment *const old = (walk->old != REDDO2D_NONE) ? &skeleton->attachments[walk->old] : NULL;
+    const Reddo2dSlot *const slot = &skeleton->slots[source->slot];
+    unsigned int count = parent_change_put(changes, 0u, 1, (ParentChange){source->line, PARENT_CUT, 0u});
+    count =
+        parent_change_put(changes, count, old != NULL, (ParentChange){(old != NULL) ? old->line : 0u, PARENT_CUT, 0u});
+    count = parent_change_put(changes, count, walk->renames && parent_same(slot->attachment, source->name),
+                              (ParentChange){slot->line, PARENT_SLOT, 0u});
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        count = parent_change_put(changes, count,
+                                  (one->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (one->parent == args->attachment),
+                                  (ParentChange){one->line, PARENT_LINKED, 0u});
+    }
+    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
+    {
+        const Reddo2dKey *const key = &skeleton->keys[at];
+        const int shown = walk->renames && (key->timeline == REDDO2D_TIMELINE_ATTACHMENT) &&
+                          (REDDO2D_SKELETON_INDEX(key->target) == source->slot) && parent_same(key->name, source->name);
+        const int moves = parent_deforms(key, source);
+        const int goes = (old != NULL) && parent_deforms(key, old);
+        const unsigned int kind = moves ? PARENT_DEFORM : (goes ? PARENT_GONE : PARENT_SHOWN);
+        count = parent_change_put(changes, count, shown || moves || goes, (ParentChange){key->line, kind, at});
+    }
+    return count;
+}
+
+// the change at the line `line`, from a binary search, or NULL where the line has none
+static const ParentChange *parent_change_found(const ParentWalk *walk, unsigned int line)
+{
+    unsigned int low = 0u;
+    unsigned int high = walk->count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = walk->changes[middle].line < line;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return ((low < walk->count) && (walk->changes[low].line == line)) ? &walk->changes[low] : NULL;
+}
+
+// The byte past the attachment whose statement starts at the byte `at`. A body goes to its `end`, and an attachment
+// with no body ends with its statement. The lines of the attachment go into `lines`
+static unsigned int parent_attachment_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines)
+{
+    const StatementLine first = statement_line(args->text, args->length, at);
+    unsigned int end = edit_text_next(args, &first);
+    unsigned int next = end;
+    unsigned int passed = 1u;
+    int body = 0;
+    int open = 1;
+    *lines = 1u;
+    while (open && (next < args->length))
+    {
+        const StatementLine line = statement_line(args->text, args->length, next);
+        const int said = (line.length != 0u) && (line.text[0] != ';');
+        const int ends = said && statement_begins(line, "end");
+        next = edit_text_next(args, &line);
+        passed += 1u;
+        // an `end` or an attachment before each other statement is past an attachment with no body
+        open = !ends && (body || !(said && statement_begins(line, "attachment")));
+        end = (ends && body) ? next : end;
+        *lines = (ends && body) ? passed : *lines;
+        body = body || said;
+    }
+    return end;
+}
+
+// The first walk of the text. It finds the bytes of the attachment, and the line of the `end` of the skin. 1, or 0
+// where the text has not both
+static int parent_places_found(ParentWalk *walk)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const unsigned int source = args->skeleton_read->attachments[args->attachment].line;
+    const unsigned int skin = args->skeleton_read->skins[args->skin].line;
+    unsigned int at = 0u;
+    unsigned int number = 1u;
+    while ((at < args->length) && ((walk->skin_end == 0u) || (walk->source_end == 0u)))
+    {
+        const StatementLine line = statement_line(args->text, args->length, at);
+        unsigned int lines = 1u;
+        unsigned int next = edit_text_next(args, &line);
+        if (number == source)
+        {
+            next = parent_attachment_end(args, at, &lines);
+            walk->source_at = at;
+            walk->source_end = next;
+        }
+        else if ((number > skin) && (walk->skin_end == 0u))
+        {
+            // the walk jumps over each attachment of the skin, and so the first `end` past them ends the skin
+            next = statement_begins(line, "attachment") ? parent_attachment_end(args, at, &lines) : next;
+            walk->skin_end = statement_begins(line, "end") ? number : 0u;
+        }
+        at = next;
+        number += lines;
+    }
+    return (walk->skin_end != 0u) && (walk->source_end != 0u);
+}
+
+// The change of the text from the byte `at` to the byte `to`. The lines there are `line` and `next`. The first change
+// begins the run, and each other change takes the text since the change before it
+static void parent_opened(ParentWalk *walk, unsigned int at, unsigned int line, unsigned int to, unsigned int next)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    if (walk->begun)
+    {
+        edit_text_put(args, walk->put, at);
+    }
+    else
+    {
+        args->places_out[0] = line;
+    }
+    args->places_out[1] = (to < args->length) ? next : 0u;
+    walk->begun = 1;
+    walk->put = to;
+}
+
+// The attachment at its new place: its statement with the chain of the placeholder, and its body. An image that gives
+// no `path` takes its old name there. 1, or 0 where the new chain is too long
+static int parent_block_put(const ParentWalk *walk)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dAttachment *const source = &skeleton->attachments[args->attachment];
+    char chain[REDDO2D_CHAIN_BYTES];
+    VerbaLinea named = mmgr_line_over(chain, sizeof(chain));
+    mmgr_line_put(&named, skeleton->slots[args->slot].name);
+    mmgr_line_put(&named, ".");
+    mmgr_line_put(&named, args->value_word);
+    const StatementLine line = statement_line(args->text, args->length, walk->source_at);
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    if ((mmgr_line_ok(&named) == EMBED_FALSE) ||
+        (statement_words_split(line.text, line.length, words, &count) != REDDO2D_READ) || (count < 3u))
+    {
+        return 0;
+    }
+    int pathed = 0;
+    for (unsigned int at = 3u; (at + 1u) < count; at += 2u)
+    {
+        pathed = pathed || statement_word_is(words[at], "path");
+    }
+    // a region of shapes has no image
+    const int imaged = ((source->type == REDDO2D_ATTACHMENT_REGION) && (source->shapes == 0u)) ||
+                       (source->type == REDDO2D_ATTACHMENT_MESH) || (source->type == REDDO2D_ATTACHMENT_LINKEDMESH);
+    const char *const front = args->text + line.at;
+    (void)mmgr_line_put_n(args->out, front, (size_t)(line.text - front));
+    mmgr_line_put(args->out, "attachment ");
+    statement_name_put(args->out, chain);
+    mmgr_line_ch(args->out, ' ');
+    (void)mmgr_line_put_n(args->out, words[2].text, (size_t)((line.text + line.length) - words[2].text));
+    if (imaged && !pathed && !parent_same(source->path, args->value_word))
+    {
+        mmgr_line_put(args->out, " path ");
+        statement_name_put(args->out, source->path);
+    }
+    mmgr_line_ch(args->out, '\n');
+    edit_text_put(args, edit_text_next(args, &line), walk->source_end);
+    return 1;
+}
+
+// The statement `line` with the value of its key `key` changed to `name`. A statement without the key takes both at its
+// end. The keys start at the word `first`. A `second` key that is not NULL takes `other` in the same way
+static void parent_keys_put(const ParentWalk *walk, const StatementLine *line, unsigned int first, const char *key,
+                            const char *name, const char *second, const char *other)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    VerbaLinea *const out = args->out;
+    const char *const end = line->text + line->length;
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    // the read took each statement of the text, and so its words split
+    (void)statement_words_split(line->text, line->length, words, &count);
+    const char *from = args->text + line->at;
+    int put = 0;
+    int put_second = second == NULL;
+    for (unsigned int at = first; (at + 1u) < count; at += 2u)
+    {
+        const int one = statement_word_is(words[at], key);
+        const int two = (second != NULL) && statement_word_is(words[at], second);
+        if (one || two)
+        {
+            (void)mmgr_line_put_n(out, from, (size_t)(statement_word_from(line->text, words[at + 1u]) - from));
+            statement_name_put(out, one ? name : other);
+            from = statement_word_end(end, words[at + 1u]);
+        }
+        put = put || one;
+        put_second = put_second || two;
+    }
+    (void)mmgr_line_put_n(out, from, (size_t)(end - from));
+    const int left[2] = {!put, !put_second};
+    const char *const keys[2] = {key, second};
+    const char *const names[2] = {name, other};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        if (left[at])
+        {
+            mmgr_line_ch(out, ' ');
+            mmgr_line_put(out, keys[at]);
+            mmgr_line_ch(out, ' ');
+            statement_name_put(out, names[at]);
+        }
+    }
+    mmgr_line_ch(out, '\n');
+}
+
+// The statement `line` of the key `key` with the name of the placeholder in its brackets. A deform key names its new
+// `slot` and its new skin too. 1, or 0 where the statement has no brackets
+static int parent_key_put(const ParentWalk *walk, const StatementLine *line, const Reddo2dKey *key)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    VerbaLinea *const out = args->out;
+    const char *const close =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = line->text, .cap = line->length, .byte = ')');
+    const char *const open =
+        EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = line->text, .cap = line->length, .byte = '(');
+    if ((open == NULL) || (close == NULL))
+    {
+        return 0;
+    }
+    const int deforms = key->timeline == REDDO2D_TIMELINE_DEFORM;
+    const int stays = REDDO2D_SKELETON_INDEX(key->target) == args->slot;
+    const char *const front = args->text + line->at;
+    (void)mmgr_line_put_n(out, front, (size_t)((stays ? open : line->text) - front));
+    if (!stays)
+    {
+        mmgr_line_put(out, skeleton->slots[args->slot].name);
+        mmgr_line_put(out, ".deform");
+    }
+    mmgr_line_ch(out, '(');
+    statement_name_put(out, args->value_word);
+    if (deforms)
+    {
+        mmgr_line_put(out, " skin ");
+        statement_name_put(out, skeleton->skins[args->skin].name);
+    }
+    if (deforms && (key->value[REDDO2D_DEFORM_OFFSET] != 0.0))
+    {
+        mmgr_line_put(out, " offset ");
+        // the read takes a whole offset under REDDO2D_FILE_BYTES alone
+        mmgr_line_decimal(out, (unsigned int)key->value[REDDO2D_DEFORM_OFFSET], 1u);
+    }
+    (void)mmgr_line_put_n(out, close, (size_t)((line->text + line->length) - close));
+    mmgr_line_ch(out, '\n');
+    return 1;
+}
+
+// The byte past the deform key at the byte `at` and its lines of `vertices`, with the count of the lines into `lines`
+static unsigned int parent_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines)
+{
+    const StatementLine first = statement_line(args->text, args->length, at);
+    unsigned int end = edit_text_next(args, &first);
+    unsigned int next = end;
+    unsigned int passed = 1u;
+    int open = 1;
+    *lines = 1u;
+    while (open && (next < args->length))
+    {
+        const StatementLine line = statement_line(args->text, args->length, next);
+        const int blank = (line.length == 0u) || (line.text[0] == ';');
+        const int vertices = !blank && statement_begins(line, "vertices");
+        next = edit_text_next(args, &line);
+        passed += 1u;
+        open = blank || vertices;
+        end = vertices ? next : end;
+        *lines = vertices ? passed : *lines;
+    }
+    return end;
+}
+
+// The second walk of the text, which puts each change onto `out`. 1, or 0 where a statement does not go
+static int parent_walked(ParentWalk *walk)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    unsigned int at = 0u;
+    unsigned int number = 1u;
+    int fits = 1;
+    while (fits && (at < args->length))
+    {
+        if (number == walk->skin_end)
+        {
+            parent_opened(walk, at, number, at, number);
+            *args->lines_out = number - walk->gone;
+            fits = parent_block_put(walk);
+        }
+        const ParentChange *const change = parent_change_found(walk, number);
+        const StatementLine line = statement_line(args->text, args->length, at);
+        unsigned int lines = 1u;
+        unsigned int next = edit_text_next(args, &line);
+        if (change != NULL)
+        {
+            const int cut = change->kind == PARENT_CUT;
+            const int goes = change->kind == PARENT_GONE;
+            next = cut ? parent_attachment_end(args, at, &lines) : (goes ? parent_key_end(args, at, &lines) : next);
+            walk->gone += (cut || goes) ? lines : 0u;
+            parent_opened(walk, at, number, next, number + lines);
+        }
+        if ((change != NULL) && (change->kind == PARENT_SLOT))
+        {
+            parent_keys_put(walk, &line, 2u, "attachment", args->value_word, NULL, NULL);
+        }
+        if ((change != NULL) && (change->kind == PARENT_LINKED))
+        {
+            parent_keys_put(walk, &line, 3u, "parent", args->value_word, "skin", skeleton->skins[args->skin].name);
+        }
+        if ((change != NULL) && ((change->kind == PARENT_DEFORM) || (change->kind == PARENT_SHOWN)))
+        {
+            fits = parent_key_put(walk, &line, &skeleton->keys[change->place]);
+        }
+        at = next;
+        number += lines;
+    }
+    return fits;
+}
+
+// 1 where the move can go. The attachment is not at its new place. No linked mesh has the attachment that goes as its
+// parent. A linked mesh finds its parent in its own `slot`, and so neither of the two goes to another `slot`
+static int parent_allowed(const ParentWalk *walk)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const Reddo2dAttachment *const source = &skeleton->attachments[args->attachment];
+    const int stays = source->slot == args->slot;
+    int allowed = (walk->old != args->attachment) && (source->skin != REDDO2D_NONE) &&
+                  (stays || (source->type != REDDO2D_ATTACHMENT_LINKEDMESH));
+    for (unsigned int at = 0u; allowed && (at < skeleton->count.attachments); at += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        const int linked = one->type == REDDO2D_ATTACHMENT_LINKEDMESH;
+        const int orphan = linked && (walk->old != REDDO2D_NONE) && (one->parent == walk->old);
+        allowed = !orphan && (stays || !linked || (one->parent != args->attachment));
+    }
+    return allowed;
+}
+
+int reddo2d_edit_attachment_parented(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    if ((args->attachment >= skeleton->count.attachments) || (args->skin >= skeleton->count.skins) ||
+        (args->slot >= skeleton->count.slots) || (args->value_word[0] == '\0'))
+    {
+        return 0;
+    }
+    const Reddo2dAttachment *const source = &skeleton->attachments[args->attachment];
+    ParentWalk walk = {.args = args};
+    walk.old = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                          .name = args->value_word, .skin = args->skin, .slot = args->slot);
+    walk.renames = (source->slot == args->slot) && !parent_same(source->name, args->value_word);
+    for (unsigned int at = 0u; walk.renames && (at < skeleton->count.attachments); at += 1u)
+    {
+        const Reddo2dAttachment *const one = &skeleton->attachments[at];
+        walk.renames = (at == args->attachment) || (one->slot != source->slot) || !parent_same(one->name, source->name);
+    }
+    if (!parent_allowed(&walk) || !parent_places_found(&walk))
+    {
+        return 0;
+    }
+    walk.count = parent_changes_put(&walk, NULL);
+    // the attachment itself is one change, and so the count is 1 at least
+    ParentChange *const changes = (ParentChange *)g_platform_guard->temporary_buf_alloc(
+        (unsigned long long)walk.count * sizeof(ParentChange), args->owner);
+    if (changes == NULL)
+    {
+        return 0;
+    }
+    (void)parent_changes_put(&walk, changes);
+    walk.changes = changes;
+    const int sorted =
+        statement_sorted(changes, walk.count, sizeof(ParentChange), parent_change_order, args->owner) != REDDO2D_NONE;
+    const int made = sorted && parent_walked(&walk) && (mmgr_line_ok(args->out) != EMBED_FALSE);
+    g_platform_guard->buf_release(changes, args->owner);
+    return made;
+}

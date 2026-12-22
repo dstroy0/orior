@@ -15,7 +15,6 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "statement.h"
 
 // the digits at the end of the name of a source
 #define DUPLICATE_DIGITS "0123456789"
@@ -140,22 +139,6 @@ static int duplicate_named(DuplicateWalk *walk)
     return edit_name_free(skeleton, stem, 2u, walk->name);
 }
 
-// the byte after the line `line`, the end of the text for an open last line
-static unsigned int duplicate_next(const Reddo2dEditCfg *args, const StatementLine *line)
-{
-    return (line->next < args->length) ? line->next : args->length;
-}
-
-// The bytes of the text from `from` to `to` onto `out`, with a line break where the text ends with none
-static void duplicate_text_put(const Reddo2dEditCfg *args, unsigned int from, unsigned int to)
-{
-    (void)mmgr_line_put_n(args->out, args->text + from, (size_t)to - from);
-    if ((to == args->length) && (to > from) && (args->text[to - 1u] != '\n'))
-    {
-        mmgr_line_ch(args->out, '\n');
-    }
-}
-
 // The change at the byte `at`, the start of the line `line`. The first change begins the run, and each other change
 // takes the text since the change before it
 static void duplicate_opened(DuplicateWalk *walk, unsigned int at, unsigned int line)
@@ -164,7 +147,7 @@ static void duplicate_opened(DuplicateWalk *walk, unsigned int at, unsigned int 
     const unsigned int place = (at < args->length) ? line : 0u;
     if (walk->begun)
     {
-        duplicate_text_put(args, walk->put, at);
+        edit_text_put(args, walk->put, at);
     }
     else
     {
@@ -288,10 +271,10 @@ static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned in
         }
         if (whole)
         {
-            duplicate_text_put(args, at, duplicate_next(args, &line));
+            edit_text_put(args, at, edit_text_next(args, &line));
             walk->added += 1u;
         }
-        at = duplicate_next(args, &line);
+        at = edit_text_next(args, &line);
     }
     return fits;
 }
@@ -306,7 +289,7 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
     VerbaLinea *const out = args->out;
     const StatementLine statement = statement_line(args->text, args->length, *at_out);
     // the first walk finds the last line of `vertices`, and the next puts those lines
-    const unsigned int first = duplicate_next(args, &statement);
+    const unsigned int first = edit_text_next(args, &statement);
     unsigned int end = first;
     unsigned int number = *number_out + 1u;
     unsigned int line_at = number;
@@ -316,7 +299,7 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
         const StatementLine line = statement_line(args->text, args->length, at);
         const int blank = (line.length == 0u) || (line.text[0] == ';');
         vertices = blank || statement_begins(line, "vertices");
-        at = duplicate_next(args, &line);
+        at = edit_text_next(args, &line);
         line_at += 1u;
         end = (vertices && !blank) ? at : end;
         number = (vertices && !blank) ? line_at : number;
@@ -348,10 +331,10 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
         const StatementLine line = statement_line(args->text, args->length, at);
         if (statement_begins(line, "vertices"))
         {
-            duplicate_text_put(args, at, duplicate_next(args, &line));
+            edit_text_put(args, at, edit_text_next(args, &line));
             walk->added += 1u;
         }
-        at = duplicate_next(args, &line);
+        at = edit_text_next(args, &line);
     }
     *at_out = end;
     *number_out = number;
@@ -388,7 +371,7 @@ static int duplicate_walked(DuplicateWalk *walk)
             continue;
         }
         const StatementLine line = statement_line(args->text, args->length, at);
-        at = duplicate_next(args, &line);
+        at = edit_text_next(args, &line);
         number += 1u;
     }
     return fits;

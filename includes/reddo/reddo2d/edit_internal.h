@@ -8,6 +8,23 @@
 #define REDDO2D_EDIT_INTERNAL_H
 #include "edit.h"
 #include "pose_internal.h"
+#include "statement.h"
+
+// the byte after the line `line` of the text of `args`, the end of the text for an open last line
+EMBED_INLINE unsigned int edit_text_next(const Reddo2dEditCfg *args, const StatementLine *line)
+{
+    return (line->next < args->length) ? line->next : args->length;
+}
+
+// The bytes of the text of `args` from `from` to `to` onto `out`, with a line break where the text ends with none
+EMBED_INLINE void edit_text_put(const Reddo2dEditCfg *args, unsigned int from, unsigned int to)
+{
+    (void)mmgr_line_put_n(args->out, args->text + from, (size_t)to - from);
+    if ((to == args->length) && (to > from) && (args->text[to - 1u] != '\n'))
+    {
+        mmgr_line_ch(args->out, '\n');
+    }
+}
 
 // The line before which the block of a new skin goes, from 1, and 0 for the end of the text (edit_skin.c)
 unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
