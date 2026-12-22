@@ -9,6 +9,7 @@
 // begins the chrome. It opens the window at the width of tab on that monitor, opens its door on the tree, and runs
 // the window until it closes. As the window closes, it closes the door and gives each part back. The shape copies the
 // game compositor (includes/reddo/reddo2d/game_compositor/main.c)
+#include "../../includes/reddo/reddo2d/reddo_icon.h"
 #include "../gui/src/faces.h"
 #include "../gui/src/pages.h"
 #include "r2d.h"
@@ -224,6 +225,15 @@ static int r2d_window_opened(R2d *r2d)
     {
         (void)mmgr_line_finish(&why);
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
+    }
+    // the system copies both icons, and the window opens without them where the pool has no cell
+    Raster title;
+    Raster taskbar;
+    if (EMBED_CALL(reddo_icon.window, ReddoIconCfg, .title = &title, .taskbar = &taskbar, .owner = g_r2d_owner))
+    {
+        EMBED_CALL(system_title_icon.icon, SystemTitleIconCfg, .system = r2d->system, .title_icon = &title,
+                   .taskbar_icon = &taskbar);
+        g_platform_guard->buf_release(title.pixels, g_r2d_owner);
     }
     // the system's wish for less motion, as the window opens
     r2d->chrome.motion_system =

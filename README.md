@@ -140,8 +140,8 @@ build/cli/<target>/reddo2d examples/reddo2d/demo.game          # the demo game
 
 ## Build
 
-The engine needs CMake, Ninja and a C11 compiler. impero and tabvla need Clang, and `llvm-rc` on
-Windows. On Linux the window talks to the X server directly, with no X11 library.
+The engine needs CMake, Ninja and a C11 compiler. impero, tabvla, r2d and reddo2d need Clang, and
+`llvm-rc` on Windows. On Linux the window talks to the X server directly, with no X11 library.
 [Setup](docs/setup.md) has the details for the engine, and [the app page](ui/README.md#running-it)
 lists the parts of impero and tabvla.
 

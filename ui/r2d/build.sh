@@ -65,6 +65,14 @@ CLI="$TOP/ui/cli"
 "$TOP/build/cli/$HOST/bundle/$BUNDLE_NAME$HOST_SUFFIX" "$TOP/ui/plugins" "$CLI/toolchains.json" "$HERE/commands.json" \
     "$CLI/src/scripts/host.js" "$CLI/release_notes.md" "$CLI/messages" "$HERE/messages" "$OUT/r2d_bundled.c" ||
     { echo "  build failed: the bundler did not write r2d_bundled.c"; exit 1; }
+# on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
+case "$TARGET" in
+    *windows*)
+        ( cd "$TOP/includes/reddo/reddo2d" && llvm-rc -no-preprocess -fo "$OUT/$NAME.res" reddo.rc ) ||
+            { echo "  build failed: the resources of $NAME did not compile"; exit 1; }
+        LIBRARIES+=("$OUT/$NAME.res") ;;
+    *) ;;
+esac
 # every source of r2d, in each of its folders, with the system's body and what comes with it
 SOURCES=("$BODY" "$OUT/r2d_bundled.c")
 [ -n "$BODY_CLIENT" ] && SOURCES+=("$BODY_CLIENT" "$BODY_REQUESTS")

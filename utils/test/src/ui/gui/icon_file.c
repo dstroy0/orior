@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// icon_file.c: the program's icon file, orior.ico, which goes through the run's writer into the folder it runs in.
-// It holds the eye that the window draws as its icon, at every size the system shows an icon. Each image is a 32-bit
-// bitmap with its alpha and an empty mask
+// icon_file.c: the write of the icon files of the programs. The run's writer puts them into the folder it runs in.
+// The first, orior.ico, holds the eye that the window of tab draws as its icon. The second, reddo.ico, holds the prism
+// of the windows of r2d and reddo2d. Each file has every size at which the system shows an icon. Each image is a
+// 32-bit bitmap with its alpha and an empty mask
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/command_line/command_line_base.h"
+#include "../../../../../includes/reddo/reddo2d/reddo_icon.h"
+#include "../../../../../includes/window/block.h"
+#include "../../../../../ui/gui/src/pages.h"
 #include "../../../../../ui/gui/src/window.h"
 
 // the sizes the file holds, the system's own from the list's smallest to the largest it shows
@@ -16,9 +19,25 @@ static const unsigned int s_sizes[] = {16u, 24u, 32u, 48u, 64u, 128u, 256u};
 #define ICON_ENTRY 16u
 #define ICON_BITMAP_HEADER 40u
 
-static void woken(void *context)
+// a file of icons: its name, and the draw of its icon at `size` into the pixels of the program, 1 or 0
+typedef struct
 {
-    (void)context;
+    const char *name;
+    int (*drawn)(unsigned int size);
+} IconFile;
+
+// the window that the draw of the eye reads its icons and its colors from
+static WindowWindow s_window;
+// the pixels of one icon, at the largest side
+static Color s_pixels[REDDO_ICON_SIDE * REDDO_ICON_SIDE];
+
+static void put_line(const char *name, const char *text)
+{
+    VerbaLinea *const output_line = platform_line_out();
+    mmgr_line_put(output_line, name);
+    mmgr_line_put(output_line, text);
+    mmgr_line_ch(output_line, '\n');
+    platform_line_out_ended();
 }
 
 // `value`'s low `bytes` put on the line little-endian
@@ -38,28 +57,62 @@ static unsigned int image_bytes(unsigned int size)
     return ICON_BITMAP_HEADER + size * size * 4u + mask_row * size;
 }
 
-int program_main(int word_count, char **words)
+// The eye of tab at `size`, as its window draws it. The pixels of its raster lie in the block of the window, and thus
+// no release goes to the pool
+static int eye_drawn(unsigned int size)
 {
-    (void)word_count;
-    (void)words;
-    (void)pool_made(POOL_BYTES);
-    char why_text[1024];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
-    static WindowWindow window;
-    if (!EMBED_CALL(gui_window_woken.begin, GuiWindowWokenCfg, .window = &window, .err_msg = &why))
+    Raster icon;
+    memor.set(&(MemoriaCfg){.dst = &icon, .val = 0, .bytes = sizeof(icon)});
+    if (!EMBED_CALL(cli_window_icon.icon, GuiWindowIconCfg, .window = &s_window, .icon = &icon, .size = size))
     {
-        mmgr_line_finish(&why);
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "the window did not begin: ");
-            mmgr_line_put(output_line, why_text);
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return 1;
+        return 0;
     }
-    // The file goes in one cell of the temporary tier, at the count of its bytes, as krep_file_begun takes a k-file.
-    // The cell has one more byte for the terminator of the line. The run's writer then takes the file whole
+    memor.cpy(&(MemoriaCfg){.dst = s_pixels, .src = icon.pixels, .bytes = (size_t)size * size * sizeof(Color)});
+    return 1;
+}
+
+// the prism of reddo at `size`, as its windows draw it
+static int prism_drawn(unsigned int size)
+{
+    const Raster icon = {.width = size, .height = size, .pixels = s_pixels};
+    return EMBED_CALL(reddo_icon.drawn, ReddoIconCfg, .raster = &icon, .owner = g_raster_owner);
+}
+
+// the pixels of the program put on the line as one image of the file at `size`
+static void image_put(VerbaLinea *file, unsigned int size)
+{
+    put(file, ICON_BITMAP_HEADER, 4u);
+    put(file, size, 4u);
+    // the header's height counts the pixels and the mask both
+    put(file, size * 2u, 4u);
+    put(file, 1u, 2u);
+    put(file, 32u, 2u);
+    put(file, 0u, 4u);
+    put(file, size * size * 4u, 4u);
+    put(file, 0u, 4u);
+    put(file, 0u, 4u);
+    put(file, 0u, 4u);
+    put(file, 0u, 4u);
+    // the rows bottom up, a pixel's blue, green, red and alpha bytes in that order, which a color's word holds
+    for (unsigned int row = size; row > 0u; row -= 1u)
+    {
+        for (unsigned int column = 0u; column < size; column += 1u)
+        {
+            put(file, s_pixels[(row - 1u) * size + column], 4u);
+        }
+    }
+    const unsigned int mask_row = ((size + 31u) / 32u) * 4u;
+    for (unsigned int byte = 0u; byte < mask_row * size; byte += 1u)
+    {
+        put(file, 0u, 1u);
+    }
+}
+
+// The file `icons` written: 1, or 0 with the reason put. The file goes in one cell of the temporary tier, at the count
+// of its bytes, as krep_file_begun takes a k-file. The cell has one more byte for the terminator of the line. The run's
+// writer then takes the file whole
+static int file_written(const IconFile *icons)
+{
     unsigned long long count = ICON_HEAD + (ICON_ENTRY * (unsigned long long)ICON_SIZES);
     for (unsigned int at = 0u; at < ICON_SIZES; at += 1u)
     {
@@ -69,13 +122,8 @@ int program_main(int word_count, char **words)
         (char *)platform_cell_taken(count + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     if (cell == NULL)
     {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "orior.ico could not be written");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return 1;
+        put_line(icons->name, " could not be written");
+        return 0;
     }
     // a cell that the process holds has a size that a size_t counts
     VerbaLinea line = mmgr_line_over(cell, (size_t)(count + 1ULL));
@@ -97,76 +145,42 @@ int program_main(int word_count, char **words)
         put(file, offset, 4u);
         offset += image_bytes(size);
     }
-    for (unsigned int at = 0u; at < ICON_SIZES; at += 1u)
+    int drawn = 1;
+    for (unsigned int at = 0u; (at < ICON_SIZES) && drawn; at += 1u)
     {
-        const unsigned int size = s_sizes[at];
-        Raster icon;
-        memor.set(&(MemoriaCfg){.dst = &icon, .val = 0, .bytes = sizeof(icon)});
-        if (!EMBED_CALL(cli_window_icon.icon, GuiWindowIconCfg, .window = &window, .icon = &icon, .size = size))
+        drawn = icons->drawn(s_sizes[at]);
+        if (drawn)
         {
-            {
-                VerbaLinea *const output_line = platform_line_out();
-                mmgr_line_put(output_line, "the icon at ");
-                mmgr_line_decimal(output_line, size, 1u);
-                mmgr_line_put(output_line, " was not drawn");
-                mmgr_line_ch(output_line, '\n');
-                platform_line_out_ended();
-            }
-            platform_cell_released(cell, platform_place_g_program_owner);
-            return 1;
+            image_put(file, s_sizes[at]);
         }
-        put(file, ICON_BITMAP_HEADER, 4u);
-        put(file, size, 4u);
-        // the header's height counts the pixels and the mask both
-        put(file, size * 2u, 4u);
-        put(file, 1u, 2u);
-        put(file, 32u, 2u);
-        put(file, 0u, 4u);
-        put(file, size * size * 4u, 4u);
-        put(file, 0u, 4u);
-        put(file, 0u, 4u);
-        put(file, 0u, 4u);
-        put(file, 0u, 4u);
-        // the rows bottom up, a pixel's blue, green, red and alpha bytes in that order, which a color's word holds
-        for (unsigned int row = size; row > 0u; row -= 1u)
-        {
-            for (unsigned int column = 0u; column < size; column += 1u)
-            {
-                put(file, icon.pixels[(row - 1u) * size + column], 4u);
-            }
-        }
-        const unsigned int mask_row = ((size + 31u) / 32u) * 4u;
-        for (unsigned int byte = 0u; byte < mask_row * size; byte += 1u)
-        {
-            put(file, 0u, 1u);
-        }
-        g_platform_guard->buf_release(icon.pixels, g_raster_owner);
-        icon.pixels = NULL;
-        icon.width = 0u;
-        icon.height = 0u;
     }
-    const int written =
-        (mmgr_line_ok(file) != 0) && (line.at == count) && (qry_member_written("orior.ico", cell, line.at) != 0ULL);
+    const int written = drawn && (mmgr_line_ok(file) != 0) && (line.at == count) &&
+                        (qry_member_written(icons->name, cell, line.at) != 0ULL);
     platform_cell_released(cell, platform_place_g_program_owner);
-    EMBED_CALL(gui_window_table.end, GuiWindowCfg, .window = &window);
-    if (!written)
+    put_line(icons->name, written ? " written, 16 to 256" : (drawn ? " could not be written" : " was not drawn"));
+    return written;
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    // the eye takes three parts of the window of tab: the block, the icons and the dark colors
+    if (!EMBED_CALL(window_block_size.init, BlockSizeCfg, .pages = &g_gui_pages, .width = 1440u, .height = 920u))
     {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "orior.ico could not be written");
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
+        put_line("icon_file: ", "the block of the window is not there");
         return 1;
     }
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &s_window.icons);
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &s_window.palette_own, .scheme = SCHEME_DARK);
+    s_window.palette = &s_window.palette_own.colors;
+    static const IconFile s_files[] = {{"orior.ico", eye_drawn}, {"reddo.ico", prism_drawn}};
+    int written = 1;
+    for (unsigned int at = 0u; at < (sizeof(s_files) / sizeof(s_files[0])); at += 1u)
     {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "orior.ico written with ");
-        mmgr_line_decimal(output_line, (unsigned int)ICON_SIZES, 1u);
-        mmgr_line_put(output_line, " sizes, ");
-        mmgr_line_decimal(output_line, s_sizes[0], 1u);
-        mmgr_line_put(output_line, " to ");
-        mmgr_line_decimal(output_line, s_sizes[ICON_SIZES - 1u], 1u);
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
+        written = file_written(&s_files[at]) && written;
     }
-    return 0;
+    EMBED_CALL(window_block_size.free, BlockSizeCfg);
+    return written ? 0 : 1;
 }

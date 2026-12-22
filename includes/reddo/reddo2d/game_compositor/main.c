@@ -13,6 +13,7 @@
 #include "../answer.h"
 #include "../game_internal.h"
 #include "../play_internal.h"
+#include "../reddo_icon.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_compositor.h"
 
@@ -163,7 +164,7 @@ static int game_window_opened(GameCompositor *game)
     const unsigned int scale = game_scale(game);
     // a window at three quarters of a monitor at most has sides far below the range of an int
     const WindowPosition place = {(int)((monitor_width - (width * scale)) / 2u),
-                                     (int)((monitor_height - (height * scale)) / 2u), width * scale, height * scale, 0};
+                                  (int)((monitor_height - (height * scale)) / 2u), width * scale, height * scale, 0};
     char reason[256];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
     game->system =
@@ -176,9 +177,17 @@ static int game_window_opened(GameCompositor *game)
         game_said(reason);
         return 0;
     }
+    // the system copies both icons, and the window opens without them where the pool has no cell
+    Raster title;
+    Raster taskbar;
+    if (EMBED_CALL(reddo_icon.window, ReddoIconCfg, .title = &title, .taskbar = &taskbar, .owner = g_game_owner))
+    {
+        EMBED_CALL(system_title_icon.icon, SystemTitleIconCfg, .system = game->system, .title_icon = &title,
+                   .taskbar_icon = &taskbar);
+        g_platform_guard->buf_release(title.pixels, g_game_owner);
+    }
     EMBED_CALL(system_table.act, SystemCfg, .system = game->system, .act = ACT_DECORATED);
-    (void)EMBED_CALL(system_gamepads.pads, SystemPadsCfg, .system = game->system, .on = 1,
-                     .owner = g_game_owner);
+    (void)EMBED_CALL(system_gamepads.pads, SystemPadsCfg, .system = game->system, .on = 1, .owner = g_game_owner);
     return 1;
 }
 

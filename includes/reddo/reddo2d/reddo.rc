@@ -1,0 +1,5 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// reddo.rc: the resources of r2d and reddo2d on Windows: the icon of reddo, as the shell and the task manager show
+// the programs. `harness.py window icon` writes reddo.ico
+1 ICON "reddo.ico"

@@ -54,6 +54,14 @@ bash "$TOP/ui/cli/build.sh" library "$TARGET" || exit 1
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
 NAME="$(awk -F'\t' '$1 == "game_compositor" { print $2 }' "$TOP/bin_names.tsv")"
 OUT="$TOP/build/cli/$TARGET"
+# on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
+case "$TARGET" in
+    *windows*)
+        ( cd "$TOP/includes/reddo/reddo2d" && llvm-rc -no-preprocess -fo "$OUT/$NAME.res" reddo.rc ) ||
+            { echo "  build failed: the resources of $NAME did not compile"; exit 1; }
+        LIBRARIES+=("$OUT/$NAME.res") ;;
+    *) ;;
+esac
 SOURCES=("$HERE"/*.c "$BODY" "$BODY_PADS")
 [ -n "$BODY_CLIENT" ] && SOURCES+=("$BODY_CLIENT" "$BODY_REQUESTS")
 [ -n "$BODY_AUDIO" ] && SOURCES+=("$BODY_AUDIO")
