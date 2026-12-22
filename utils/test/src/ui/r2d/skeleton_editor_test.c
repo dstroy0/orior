@@ -3520,6 +3520,14 @@ static void parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     view_input(key, &undo);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, s_dress), "one undo takes back Set Parent");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "hat"));
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.trim attachment placeholder\n") &&
+                  view_holds(key, "skin girl\nattachment root.trim.placeholder mesh path hat\n"),
+              "New Skin Placeholder moves the picked attachment into the active skin for a new placeholder");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    view_input(key, &undo);
+    cli_check(view_holds(key, s_dress), "one undo takes back New Skin Placeholder");
     const unsigned int hidden_rows = tree_rows_counted(REDDO2D_TREE_VACANT, "");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     const unsigned int vacant = tree_row_found(REDDO2D_TREE_VACANT, "");

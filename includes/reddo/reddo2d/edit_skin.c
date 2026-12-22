@@ -7,7 +7,8 @@
 // before its first constraint, event or animation. Where no such statement follows, the block goes at the end.
 //
 // A new skin placeholder is a `placeholder` statement after the statement of its `slot`. It takes the name
-// `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has
+// `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has. With an attachment,
+// the attachment moves onto the new placeholder in place of the statement (edit_parent.c)
 #include "edit_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -117,28 +118,50 @@ static int placeholder_vacant(const Reddo2dSkeleton *skeleton, unsigned int slot
     return vacant;
 }
 
-int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
+// The name of a new placeholder of the `slot` `slot` into `name`. 1, or 0 where none is free
+static int placeholder_named(const Reddo2dSkeleton *skeleton, unsigned int slot, char *name)
 {
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    if (args->slot >= skeleton->count.slots)
-    {
-        return 0;
-    }
     // Each attachment takes at most one of the names that the walk tries. Thus one past their count is free
     const unsigned int names = skeleton->count.attachments + 1u;
-    char name[REDDO2D_CHAIN_BYTES];
     int vacant = 0;
     for (unsigned int number = 1u; !vacant && (number <= names); number += 1u)
     {
         // the stem and a number of the table of attachments are far inside REDDO2D_CHAIN_BYTES
         (void)edit_name_numbered(name, PLACEHOLDER_STEM, number);
-        vacant = placeholder_vacant(skeleton, args->slot, name);
+        vacant = placeholder_vacant(skeleton, slot, name);
+    }
+    return vacant;
+}
+
+int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    char name[REDDO2D_CHAIN_BYTES];
+    if ((args->attachment >= skeleton->count.attachments) ||
+        !placeholder_named(skeleton, skeleton->attachments[args->attachment].slot, name))
+    {
+        return 0;
+    }
+    Reddo2dEditCfg move = *args;
+    move.slot = skeleton->attachments[args->attachment].slot;
+    move.value_word = name;
+    return reddo2d_edit_attachment_parented(&move);
+}
+
+int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    char name[REDDO2D_CHAIN_BYTES];
+    const int vacant = (args->slot < skeleton->count.slots) && placeholder_named(skeleton, args->slot, name);
+    if (!vacant)
+    {
+        return 0;
     }
     const Reddo2dSlot *const slot = &skeleton->slots[args->slot];
     const size_t chain = cellul.len(&(CatenaFinitaCfg){.src = slot->name, .cap = REDDO2D_CHAIN_BYTES});
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = sizeof(name)});
     // the chain of the statement is the chain of the `slot`, a dot and the name, inside REDDO2D_CHAIN_BYTES
-    if (!vacant || ((chain + 1u + length) >= REDDO2D_CHAIN_BYTES))
+    if ((chain + 1u + length) >= REDDO2D_CHAIN_BYTES)
     {
         return 0;
     }

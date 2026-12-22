@@ -237,6 +237,9 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args);
 // an attachment at its new place, a place past a table, a chain that is too long, or a full `out`. A linked mesh keeps
 // the `slot` of its parent, and a parent of a linked mesh does not go (edit_parent.c)
 int reddo2d_edit_attachment_parented(const Reddo2dEditCfg *args);
+// New Skin Placeholder of Spine for the attachment `attachment` of `skeleton_read`. It moves into the skin `skin` under
+// the name of a new placeholder of its `slot`. The rest is as for attachment_parented (edit_skin.c)
+int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args);
 
 struct Reddo2dEditCfg
 {
@@ -303,11 +306,12 @@ typedef struct
     int (*skin_unlinked)(const Reddo2dEditCfg *args);
     int (*skin_duplicated)(const Reddo2dEditCfg *args);
     int (*attachment_parented)(const Reddo2dEditCfg *args);
+    int (*placeholder_parented)(const Reddo2dEditCfg *args);
 } Reddo2dEditNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved, vertices_taken, vertex_found,
                    vertices_begun, vertices_moved, knot_inserted, vertex_deleted, knot_appended, knot_pulled,
                    vertices_written, attachment_keyed, skin_made, placeholder_made, keyed, skin_linked, skin_unlinked,
-                   skin_duplicated, attachment_parented);
+                   skin_duplicated, attachment_parented, placeholder_parented);
 EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .begun = reddo2d_edit_begun,
     .moved = reddo2d_edit_moved,
@@ -331,6 +335,7 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .skin_unlinked = reddo2d_edit_skin_unlinked,
     .skin_duplicated = reddo2d_edit_skin_duplicated,
     .attachment_parented = reddo2d_edit_attachment_parented,
+    .placeholder_parented = reddo2d_edit_placeholder_parented,
 };
 
 #endif

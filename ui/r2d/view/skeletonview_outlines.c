@@ -101,9 +101,9 @@ static const char *const s_property_words[OUTLINES_PROPERTY_SETS][R2D_SKELETONVI
     {"Add to Skin", "", ""},
     {"Remove", "", ""},
     {"Duplicate", "", ""},
-    {"Set Parent", "", ""}};
+    {"Set Parent", "New Skin Placeholder", ""}};
 static const unsigned int s_property_counts[OUTLINES_PROPERTY_SETS] = {
-    0u, R2D_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u, 1u, 1u, 1u, 1u};
+    0u, R2D_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u, 1u, 1u, 1u, 2u};
 _Static_assert((R2D_SKELETONVIEW_PROPERTY_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) &&
                    (R2D_SKELETON_PROPERTIES_ATTACHMENT < OUTLINES_PROPERTY_SETS),
                "skeletonview_outlines.c: Edit Path comes before a word for each key of a path, and each set has words");
@@ -340,6 +340,15 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                 ? EMBED_CALL(r2d_skeleton_editor.skin_added, R2dSkeletonEditorCfg, .key = args->shown->key)
                 : EMBED_CALL(r2d_skeleton_editor.skin_removed, R2dSkeletonEditorCfg, .key = args->shown->key);
         return edited ? WORK_EDITED : WORK_TAKEN;
+    }
+    if ((set == R2D_SKELETON_PROPERTIES_ATTACHMENT) && (index != R2D_SKELETONVIEW_PROPERTIES))
+    {
+        const unsigned int moved = EMBED_CALL(r2d_skeleton_parent.made, R2dSkeletonEditorCfg, .key = args->shown->key);
+        if (moved != 0u)
+        {
+            EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = args->shown->key, .line = moved);
+        }
+        return (moved != 0u) ? WORK_EDITED : WORK_TAKEN;
     }
     if (set == R2D_SKELETON_PROPERTIES_ATTACHMENT)
     {

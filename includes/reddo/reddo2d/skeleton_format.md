@@ -516,6 +516,9 @@ The moved attachment takes the name of the placeholder, and an image keeps its o
 linked meshes and the `attachment` of its `slot` follow it, and one undo takes all of it back. A linked mesh stays in the
 `slot` of its parent, and a mesh with linked meshes does not go for another. Space or Escape ends Set Parent.
 
+New Skin Placeholder stands beside Set Parent. It moves the attachment into the active skin for a new placeholder of its
+`slot`, as one step of undo.
+
 A press on a `slot` picks it, and New Skin Placeholder of Spine stands under the tree. It puts a `placeholder`
 statement after the statement of the `slot`, and the cursor goes to it. The new placeholder takes the name
 `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has.

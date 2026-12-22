@@ -1121,16 +1121,22 @@ void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args);
 // tree. The change goes into the text as one step of undo, and Set Parent ends. The line of the attachment from 1, or 0
 // where the text does not change
 unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args);
+// New Skin Placeholder of Spine for the picked attachment of the view `key`. The attachment moves into the active skin
+// for a new placeholder of its `slot`, as one step of undo. The line of the attachment from 1, or 0 where the text does
+// not change
+unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
     void (*turned)(const R2dSkeletonEditorCfg *args);
     unsigned int (*put)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonParentNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonParentNs, turned, put);
+EMBED_TABLE_LAYOUT(R2dSkeletonParentNs, turned, put, made);
 EMBED_TABLE_STORAGE R2dSkeletonParentNs r2d_skeleton_parent EMBED_UNUSED = {
     .turned = r2d_skeleton_parent_turned,
     .put = r2d_skeleton_parent_put,
+    .made = r2d_skeleton_parent_made,
 };
 
 // The floating Preferences opened or closed (skeleton_editor_preferences.c)

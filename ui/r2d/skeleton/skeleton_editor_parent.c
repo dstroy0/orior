@@ -6,7 +6,9 @@
 // A press on a skin placeholder moves the attachment into the active skin for that placeholder (edit_parent.c). A press
 // on the attachment under a placeholder does the same, and the old attachment goes. A region then takes the transform
 // of the old region. The change is one step of undo, and it ends the mode. A press on another row changes nothing, and
-// the mode stays
+// the mode stays.
+//
+// New Skin Placeholder stands beside Set Parent. It moves the attachment into the active skin for a new placeholder
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/editor/document.h"
@@ -15,7 +17,8 @@
 // the bytes that a statement adds at most, past its own bytes: three names, a number and the words between them
 #define PARENT_ADDS ((3u * REDDO2D_CHAIN_BYTES) + 64u)
 
-// The read of a move: the run of the text that it changes, the line of the picked attachment, and the row of the press
+// The read of a move: the run of the text that it changes, the line of the picked attachment, and the row of the press.
+// The row is REDDO2D_NONE for a new placeholder
 typedef struct
 {
     SkeletonEditorRun run;
@@ -55,22 +58,23 @@ static void parent_made(const Reddo2dSkeleton *skeleton, void *context)
     ParentRead *const read = (ParentRead *)context;
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int skin = skeleton_editor_skin_of(skeleton);
-    const unsigned int place = editor->tree_places[read->row];
+    const int renewed = read->row == REDDO2D_NONE;
     unsigned int source = REDDO2D_NONE;
     for (unsigned int at = 0u; (source == REDDO2D_NONE) && (at < skeleton->count.attachments); at += 1u)
     {
         source = (skeleton->attachments[at].line == read->line) ? at : source;
     }
+    const unsigned int place = renewed ? source : editor->tree_places[read->row];
     // the row is of the last read of the tree, and an edit of the text can move its record
     if ((skin == REDDO2D_NONE) || (source == REDDO2D_NONE) || (place >= skeleton->count.attachments) ||
-        (skeleton->attachments[place].line != editor->tree[read->row].line))
+        (!renewed && (skeleton->attachments[place].line != editor->tree[read->row].line)))
     {
         return;
     }
     const Reddo2dAttachment *const target = &skeleton->attachments[place];
     // a press on the old attachment copies its transform, and a press on the placeholder does not
     const unsigned int options =
-        (editor->tree[read->row].kind == REDDO2D_TREE_ATTACHMENT) ? REDDO2D_PARENT_TRANSFORM : 0u;
+        (!renewed && (editor->tree[read->row].kind == REDDO2D_TREE_ATTACHMENT)) ? REDDO2D_PARENT_TRANSFORM : 0u;
     const size_t statements = (size_t)skeleton->count.attachments + skeleton->count.keys + 2u;
     // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
     const size_t room = (2u * (size_t)read->run.length) + (statements * PARENT_ADDS);
@@ -82,7 +86,9 @@ static void parent_made(const Reddo2dSkeleton *skeleton, void *context)
     VerbaLinea out = mmgr_line_over(read->run.cell, room);
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
-    const int made = EMBED_CALL(reddo2d_edit.attachment_parented, Reddo2dEditCfg, .skeleton_read = skeleton,
+    int (*const move)(const Reddo2dEditCfg *) =
+        renewed ? reddo2d_edit.placeholder_parented : reddo2d_edit.attachment_parented;
+    const int made = EMBED_CALL(move, Reddo2dEditCfg, .skeleton_read = skeleton,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .text = read->run.text, .length = (unsigned int)read->run.length, .attachment = source,
                                 .skin = skin, .slot = target->slot, .value_word = target->name, .options = options,
@@ -99,9 +105,30 @@ static void parent_text_read(const EachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = parent_made, .context = read});
 }
 
-unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
+// The picked attachment of the view `key` moved to the placeholder of the row `row`, REDDO2D_NONE for a new one. Set
+// Parent then ends. The line of the attachment from 1, or 0 where the text does not change
+static unsigned int parent_moved(const char *key, unsigned int row)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
+    ParentRead read = {.line = editor->tree[editor->attachment_row].line, .row = row};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = parent_text_read, .context = &read);
+    const unsigned int line = skeleton_editor_run_put(key, &read.run);
+    if (line != 0u)
+    {
+        editor->parenting = 0;
+        editor->attachment_row = REDDO2D_NONE;
+    }
+    return line;
+}
+
+unsigned int r2d_skeleton_parent_made(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_editor_parent_shown() ? parent_moved(args->key, REDDO2D_NONE) : 0u;
+}
+
+unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
     if (!skeleton_editor_parenting() || (args->at >= editor->rows))
     {
         return 0u;
@@ -119,14 +146,5 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
     {
         return 0u;
     }
-    ParentRead read = {.line = editor->tree[editor->attachment_row].line, .row = args->at};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = parent_text_read,
-                     .context = &read);
-    const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
-    if (line != 0u)
-    {
-        editor->parenting = 0;
-        editor->attachment_row = REDDO2D_NONE;
-    }
-    return line;
+    return parent_moved(args->key, args->at);
 }
