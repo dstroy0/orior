@@ -127,6 +127,8 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->skin_adding = 0;
     editor->link_every = 0;
     editor->link_skin = REDDO2D_NONE;
+    editor->attachment_row = REDDO2D_NONE;
+    editor->parenting = 0;
     editor->skins_opened = 0ULL;
     editor->bones_skinned = 0;
     editor->skin_plain = REDDO2D_NONE;
@@ -312,7 +314,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .duplicate_open = editor->duplicate_open,
         .duplicate_offers = skeleton_editor_duplicate_offers(),
         .duplicate_options = editor->duplicate_options,
-        .duplicate_skin = editor->skin_picked};
+        .duplicate_skin = editor->skin_picked,
+        .parenting = skeleton_editor_parenting() ? 1u : 0u};
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_deform_shown(args->shown_out);
     skeleton_editor_paths_new_shown(args->shown_out);

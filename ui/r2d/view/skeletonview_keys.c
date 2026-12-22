@@ -10,11 +10,16 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
     (void)args;
     R2dSkeletonEditorShown shown;
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
-    // Space and Escape end the mode of Add to Skin, and in Edit Path they turn Edit Path off. Each keeps the selection,
-    // as in Spine
+    // Space and Escape end the modes of Add to Skin and Set Parent, and in Edit Path they turn Edit Path off. Each
+    // keeps the selection, as in Spine
     if (shown.skin_adding != 0u)
     {
         (void)EMBED_CALL(r2d_skeleton_editor.skin_added, R2dSkeletonEditorCfg, .key = shown.key);
+        return WORK_TAKEN;
+    }
+    if (shown.parenting != 0u)
+    {
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
     if (shown.path_editing != 0u)
@@ -119,6 +124,12 @@ unsigned int skeletonview_text_typed(const WorkCfg *args)
         // the place of the key in the table is the tool, at most 4
         EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = (unsigned int)(tool - s_tool_keys),
                    .axes = shown.axes);
+        return WORK_TAKEN;
+    }
+    // P turns Set Parent on or off, and a path as the selection has it too
+    if ((args->length == 1ULL) && ((args->text[0] == 'p') || (args->text[0] == 'P')))
+    {
+        EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
     const int keys = (args->length == 1ULL) && ((args->text[0] == 'k') || (args->text[0] == 'K'));

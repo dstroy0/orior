@@ -16,16 +16,10 @@
 // the bytes that a copied statement adds at most, past its own bytes: three names, a number and the words between them
 #define DUPLICATE_ADDS ((3u * REDDO2D_CHAIN_BYTES) + 64u)
 
-// The read of a duplicate. It holds the text of the view and its length, and the cell of the change with the bytes in
-// it. Then come the two ends of the lines that the change takes the place of, and the line and the name of the new skin
+// the read of a duplicate: the run of the text that it changes, and the name of the new skin
 typedef struct
 {
-    const char *text;
-    unsigned long long length;
-    char *cell;
-    size_t bytes;
-    Position ends[2];
-    unsigned int line;
+    SkeletonEditorRun run;
     char name[REDDO2D_CHAIN_BYTES];
 } DuplicateRead;
 
@@ -105,15 +99,46 @@ void r2d_skeleton_duplicate_turned(const R2dSkeletonEditorCfg *args)
     g_skeleton_editor.duplicate_options ^= option & skeleton_editor_duplicate_offers();
 }
 
-// the place in the text of the line `line` from 1, the end of the text for 0
-static Position duplicate_place(const DuplicateRead *read, unsigned int line)
+// the place in the text of the run of the line `line` from 1, the end of the text for 0
+static Position duplicate_place(const SkeletonEditorRun *run, unsigned int line)
 {
     Position place = {(unsigned long long)line - 1ULL, 0ULL};
     if (line == 0u)
     {
-        skeleton_editor_text_end(read->text, read->length, &place.line, &place.col);
+        skeleton_editor_text_end(run->text, run->length, &place.line, &place.col);
     }
     return place;
+}
+
+void skeleton_editor_run_made(SkeletonEditorRun *run, const unsigned int *places, size_t bytes, unsigned int line)
+{
+    run->ends[0] = duplicate_place(run, places[0]);
+    run->ends[1] = duplicate_place(run, places[1]);
+    run->bytes = bytes;
+    run->line = line;
+}
+
+unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run)
+{
+    int taken = 0;
+    if (run->line != 0u)
+    {
+        const ViewInput put = {.type = VIEW_REPLACE,
+                               .text = run->cell,
+                               .length = run->bytes,
+                               .from = run->ends[0],
+                               .to = run->ends[1],
+                               .drag = VIEW_DRAG_NONE};
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+        taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg) != 0;
+    }
+    if (run->cell != NULL)
+    {
+        g_platform_guard->buf_release(run->cell, g_skeleton_owner);
+        run->cell = NULL;
+    }
+    return taken ? run->line : 0u;
 }
 
 // The change of the duplicate of `skeleton` into a cell of the temporary tier. A copied statement is a statement of the
@@ -130,31 +155,28 @@ static void duplicate_made(const Reddo2dSkeleton *skeleton, void *context)
     const size_t keys = ((options & REDDO2D_DUPLICATE_KEYS) != 0u) ? skeleton->count.keys : 0u;
     // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
     const size_t room =
-        (2u * (size_t)read->length) + (((size_t)skeleton->count.attachments + keys + 2u) * DUPLICATE_ADDS);
-    read->cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
-    if (read->cell == NULL)
+        (2u * (size_t)read->run.length) + (((size_t)skeleton->count.attachments + keys + 2u) * DUPLICATE_ADDS);
+    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
+    if (read->run.cell == NULL)
     {
         return;
     }
-    VerbaLinea out = mmgr_line_over(read->cell, room);
+    VerbaLinea out = mmgr_line_over(read->run.cell, room);
     unsigned int places[2] = {0u, 0u};
     unsigned int line = 0u;
     const int made = EMBED_CALL(reddo2d_edit.skin_duplicated, Reddo2dEditCfg, .skeleton_read = skeleton,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                                .text = read->text, .length = (unsigned int)read->length, .skin = skin,
+                                .text = read->run.text, .length = (unsigned int)read->run.length, .skin = skin,
                                 .options = options, .out = &out, .places_out = places, .lines_out = &line,
                                 .name_out = read->name, .owner = g_skeleton_owner);
-    read->ends[0] = duplicate_place(read, places[0]);
-    read->ends[1] = duplicate_place(read, places[1]);
-    read->bytes = out.at;
-    read->line = made ? line : 0u;
+    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
 }
 
 static void duplicate_text_read(const EachTextLengthCfg *args)
 {
     DuplicateRead *const read = (DuplicateRead *)args->context;
-    read->text = args->text;
-    read->length = args->length;
+    read->run.text = args->text;
+    read->run.length = args->length;
     (void)skeleton_editor_read(
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = duplicate_made, .context = read});
 }
@@ -167,32 +189,15 @@ unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args)
         return 0u;
     }
     editor->duplicate_open = 0;
-    DuplicateRead read = {.line = 0u};
+    DuplicateRead read = {.run = {.line = 0u}};
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = duplicate_text_read,
                      .context = &read);
-    int taken = 0;
-    if (read.line != 0u)
-    {
-        const ViewInput put = {.type = VIEW_REPLACE,
-                               .text = read.cell,
-                               .length = read.bytes,
-                               .from = read.ends[0],
-                               .to = read.ends[1],
-                               .drag = VIEW_DRAG_NONE};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-        taken =
-            EMBED_CALL(view_input_table.input, ViewInputCfg, .key = args->key, .input = &put, .err_msg = &err_msg) != 0;
-    }
-    if (read.cell != NULL)
-    {
-        g_platform_guard->buf_release(read.cell, g_skeleton_owner);
-    }
-    if (taken)
+    const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
+    if (line != 0u)
     {
         // the new skin becomes the pick, and the next read of the tree finds its row
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = editor->skin_picked, .src = read.name, .bytes = sizeof(read.name));
         editor->skin_row = REDDO2D_NONE;
     }
-    return taken ? read.line : 0u;
+    return line;
 }

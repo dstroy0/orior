@@ -451,6 +451,9 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args);
 // A press on the button `at` at the right of a row of the tree. It turns the key of a deform or the visibility dot of a
 // skin. The skin icon of Spine picks the row of its record under the active skin
 unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args);
+// The press on the row `at` of the tree. Set Parent and Add to Skin take it while one of them is on. Else it picks the
+// row and puts the cursor on its statement
+unsigned int skeletonview_row_press(const SkeletonviewCtx *args);
 // the button `at` of R2D_SKELETON_TREE_DOT_* drawn in `rect` at the right of a row of the tree
 void skeletonview_dot_draw(const SkeletonviewCtx *args);
 // What stands before the name of the row `at` of the tree, drawn at `x` in the second text color. A placeholder has the

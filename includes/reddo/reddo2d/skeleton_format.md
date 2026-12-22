@@ -505,6 +505,15 @@ the end of the name of the source gives way to the new one.
 | Duplicate keys | a skin with `deform` keys | each `deform` key of the skin has a copy for the new skin in each animation |
 | Rename attachments | a skin with an image | the `path` of each image has the name of the new skin and a slash before it, for art in a folder of the skin |
 
+A press on an attachment picks it. While a skin is active, Set Parent of Spine then stands under the tree, and `P` turns
+it on too (`edit_parent.c`). Set Parent takes the next press in the tree. A press on a skin placeholder moves the
+attachment into the active skin for that placeholder. A press on the attachment under the placeholder does the same, and
+the attachment that the skin had there goes with its `deform` keys.
+
+The moved attachment takes the name of the placeholder, and an image keeps its own name in `path`. Its `deform` keys, its
+linked meshes and the `attachment` of its `slot` follow it, and one undo takes all of it back. A linked mesh stays in the
+`slot` of its parent, and a mesh with linked meshes does not go for another. Space or Escape ends Set Parent.
+
 A press on a `slot` picks it, and New Skin Placeholder of Spine stands under the tree. It puts a `placeholder`
 statement after the statement of the `slot`, and the cursor goes to it. The new placeholder takes the name
 `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has.

@@ -71,6 +71,10 @@ unsigned int skeleton_editor_properties(void)
     {
         return R2D_SKELETON_PROPERTIES_SKIN;
     }
+    if (!editor->skin_adding && skeleton_editor_parent_shown())
+    {
+        return R2D_SKELETON_PROPERTIES_ATTACHMENT;
+    }
     if (skinned && (editor->skin_adding || (held && !editor->link_under)))
     {
         return R2D_SKELETON_PROPERTIES_LINK;
@@ -154,6 +158,9 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
                .cap = REDDO2D_CHAIN_BYTES);
     editor->skin_row = skin ? args->at : REDDO2D_NONE;
     editor->duplicate_open = 0;
+    const int attached = inside && (editor->tree[args->at].kind == REDDO2D_TREE_ATTACHMENT);
+    editor->attachment_row = attached ? args->at : REDDO2D_NONE;
+    editor->parenting = 0;
     skeleton_editor_link_picked(args->at);
 }
 

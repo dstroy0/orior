@@ -295,7 +295,8 @@ typedef struct
 #define R2D_SKELETON_TREE_DOT_SKIN 3u
 
 // The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
-// those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin
+// those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Last comes
+// Set Parent of an attachment
 #define R2D_SKELETON_PROPERTIES_NONE 0u
 #define R2D_SKELETON_PROPERTIES_PATH 1u
 #define R2D_SKELETON_PROPERTIES_SKINS 2u
@@ -303,6 +304,7 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_LINK 4u
 #define R2D_SKELETON_PROPERTIES_UNLINK 5u
 #define R2D_SKELETON_PROPERTIES_SKIN 6u
+#define R2D_SKELETON_PROPERTIES_ATTACHMENT 7u
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
@@ -497,6 +499,8 @@ typedef struct
     unsigned int duplicate_offers;
     unsigned int duplicate_options;
     const char *duplicate_skin;
+    // 1 while Set Parent takes the next press in the tree, else 0
+    unsigned int parenting;
 } R2dSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where R2D_SKELETON_EDITOR_TABS tabs are open as one
@@ -1107,6 +1111,25 @@ EMBED_TABLE_STORAGE R2dSkeletonDuplicateNs r2d_skeleton_duplicate EMBED_UNUSED =
     .turned = r2d_skeleton_duplicate_turned,
     .put = r2d_skeleton_duplicate_put,
     .closed = r2d_skeleton_duplicate_closed,
+};
+
+// Set Parent of Spine turned on or off for the picked attachment. It turns on only while a skin is active
+// (skeleton_editor_parent.c)
+void r2d_skeleton_parent_turned(const R2dSkeletonEditorCfg *args);
+// The picked attachment of the view `key` moved into the active skin, for the skin placeholder of the row `at` of the
+// tree. The change goes into the text as one step of undo, and Set Parent ends. The line of the attachment from 1, or 0
+// where the text does not change
+unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*put)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonParentNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonParentNs, turned, put);
+EMBED_TABLE_STORAGE R2dSkeletonParentNs r2d_skeleton_parent EMBED_UNUSED = {
+    .turned = r2d_skeleton_parent_turned,
+    .put = r2d_skeleton_parent_put,
 };
 
 // The floating Preferences opened or closed (skeleton_editor_preferences.c)

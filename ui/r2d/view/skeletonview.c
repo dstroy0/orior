@@ -390,22 +390,8 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     }
     if ((args->index >= R2D_SKELETONVIEW_ROWS) && (args->index < R2D_SKELETONVIEW_SHEET))
     {
-        const unsigned int row = args->index - R2D_SKELETONVIEW_ROWS;
-        EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = row);
-        // the mode of Add to Skin takes each press on a row
-        if (shown.skin_adding != 0u)
-        {
-            return EMBED_CALL(r2d_skeleton_editor.skin_linked, R2dSkeletonEditorCfg, .key = shown.key) ? WORK_EDITED
-                                                                                                       : WORK_TAKEN;
-        }
-        if ((row >= shown.rows) || (shown.tree[row].line == 0u))
-        {
-            return WORK_TAKEN;
-        }
-        (void)EMBED_CALL(r2d_skeleton_editor.animated, R2dSkeletonEditorCfg, .at = row);
-        EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown.key, .line = shown.tree[row].line);
-        EMBED_CALL(skeletonview_cursor_put, SkeletonviewCtx, .key = shown.key, .line = shown.tree[row].line);
-        return WORK_CURSOR;
+        return EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .shown = &shown,
+                          .at = args->index - R2D_SKELETONVIEW_ROWS);
     }
     // Edit Path takes each press in the viewport, a double press too
     if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && (shown.path_editing != 0u))

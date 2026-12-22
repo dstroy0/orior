@@ -12,6 +12,8 @@
 #define R2D_SKELETON_EDITOR_INTERNAL_H
 #include "skeleton_editor.h"
 
+#include "../../../includes/editor/document.h"
+
 // The name of a key of the active animation. The line of its statement from 1 comes first. Then come its record,
 // its timeline and its frame in one number. The name finds the key again after an edit moves its line
 typedef struct
@@ -132,6 +134,10 @@ typedef struct
     int skin_adding;
     int link_every;
     unsigned int link_skin;
+    // the row of the attachment that the last press in the tree picked, REDDO2D_NONE for none, and whether Set Parent
+    // is on
+    unsigned int attachment_row;
+    int parenting;
     unsigned int mode;
     R2dSheetSpan span;
     unsigned int at;
@@ -282,6 +288,19 @@ typedef struct
     void (*use)(const Reddo2dSkeleton *skeleton, void *context);
     void *context;
 } SkeletonEditorRead;
+
+// A run of the text of a view that takes the place of some lines. First come the text of the view and its length. Then
+// come the temporary cell of the run with the bytes in it, and the two ends of the lines. Last comes the line from 1
+// that the cursor takes, 0 where the text does not change
+typedef struct
+{
+    const char *text;
+    unsigned long long length;
+    char *cell;
+    size_t bytes;
+    Position ends[2];
+    unsigned int line;
+} SkeletonEditorRun;
 
 // The skeleton of the text read into tables of a temporary cell, given to the use, and given back. 1 where the text
 // reads, else 0 (skeleton_editor_tree.c)
@@ -616,6 +635,16 @@ unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton);
 // (skeleton_editor_skin.c)
 void skeleton_editor_text_end(const char *text, unsigned long long length, unsigned long long *line,
                               unsigned long long *units);
+// The run `run` of `bytes` bytes made, between the two lines `places` from 1, each 0 for the end of the text. The
+// cursor takes the line `line` (skeleton_editor_duplicate.c)
+void skeleton_editor_run_made(SkeletonEditorRun *run, const unsigned int *places, size_t bytes, unsigned int line);
+// The run `run` put into the text of the view `key` as one step of undo, and its cell given back. The answer is the
+// line that the cursor takes, or 0 where the text does not change (skeleton_editor_duplicate.c)
+unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run);
+// 1 where Set Parent shows: a skin is active, and the pick of the tree is an attachment (skeleton_editor_parent.c)
+int skeleton_editor_parent_shown(void);
+// 1 while Set Parent takes the next press in the tree (skeleton_editor_parent.c)
+int skeleton_editor_parenting(void);
 // The options that the pane of Duplicate shows, the bits of REDDO2D_DUPLICATE_* (skeleton_editor_duplicate.c)
 unsigned int skeleton_editor_duplicate_offers(void);
 // 1 where a skin is active, else 0 (skeleton_editor_skin.c)

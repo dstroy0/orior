@@ -3461,6 +3461,78 @@ static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Set Parent of Spine. With girl active, a press on the mesh hat of the skin `default` shows Set Parent. Escape ends
+// its mode. A press on the empty placeholder head moves the mesh into girl as one step of undo, and the `slot` shows
+// the placeholder. A press on another row changes nothing. P turns Set Parent on for a path too
+static void parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_dress[] = "skeleton dress\n"
+                                  "size 16 16\n"
+                                  "bone root length 4\n"
+                                  "slot root.trim attachment hat\n"
+                                  "placeholder root.trim.head\n"
+                                  "skin default\n"
+                                  "attachment root.trim.hat mesh\n"
+                                  "uvs 0 0 1 0 0 1\n"
+                                  "triangles 0 1 2\n"
+                                  "vertices 0 0 4 0 0 4\n"
+                                  "end\n"
+                                  "attachment root.trim.rim path\n"
+                                  "vertices -8 3 -6 3 -4 3\n"
+                                  "vertices 4 3 6 3 8 3\n"
+                                  "end\n"
+                                  "end\n"
+                                  "skin girl\n"
+                                  "end\n";
+    file_written("skel/dress.skeleton", s_dress);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/dress.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/dress.skeleton", s_dress, 1ULL);
+    (void)editor_stepped(key, "skel/dress.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "hat"));
+    const unsigned int bare = shown_read().properties;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "girl"));
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "hat"));
+    cli_check((bare == R2D_SKELETON_PROPERTIES_NONE) &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_ATTACHMENT) && (shown_read().parenting == 0u),
+              "a press on an attachment shows Set Parent while a skin is active");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN) &&
+                  (shown_read().parenting == 1u) && (key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) &&
+                  (shown_read().parenting == 0u),
+              "a press on Set Parent turns it on, and Escape ends it");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "trim")) ==
+               (int)WORK_TAKEN) &&
+                  (shown_read().parenting == 1u) && view_holds(key, "attachment root.trim.hat mesh\n"),
+              "a press on a row that is no placeholder changes nothing");
+    const int moved =
+        pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_PLACEHOLDER, "head"));
+    Position cursor = {0ULL, 0ULL};
+    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    cli_check((moved == (int)WORK_EDITED) && (shown_read().parenting == 0u) && (cursor.line == 12ULL) &&
+                  view_holds(key, "slot root.trim attachment head\n") &&
+                  view_holds(key, "skin default\nattachment root.trim.rim path\n") &&
+                  view_holds(key, "skin girl\nattachment root.trim.head mesh path hat\nuvs 0 0 1 0 0 1\n"),
+              "a press on the placeholder moves the mesh into the active skin, with the cursor on its statement");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    cli_check(view_holds(key, s_dress), "one undo takes back Set Parent");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "rim"));
+    (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "p",
+                     .length = 1ULL);
+    cli_check(shown_read().parenting == 1u, "P turns Set Parent on for a path");
+    const int path_moved =
+        pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_PLACEHOLDER, "head"));
+    cli_check(path_moved == (int)WORK_EDITED, "a press on the placeholder moves the path");
+    cli_check(view_holds(key, "skin girl\nattachment root.trim.head path\nvertices -8 3 -6 3 -4 3\n"),
+              "a path moves with its vertices and with no `path` key");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // Duplicate of Spine for a skin. A press on the skin red shows Duplicate under the tree, and it opens a pane. The pane
 // shows the options that the skin has a use for. Inherit deform shows while Linked meshes is on. Cancel and Escape
 // close the pane with no change. OK puts the new skin and its keys into the text as one step of undo.
@@ -3704,6 +3776,7 @@ int program_main(int word_count, char **words)
     skins_keys_checked(&work, &frame, &glyphs);
     skin_names_checked(&raster, &work, &frame, &glyphs, palette);
     folds_checked(&raster, &work, &frame, &glyphs, palette);
+    parent_checked(&work, &frame, &glyphs);
     duplicate_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
