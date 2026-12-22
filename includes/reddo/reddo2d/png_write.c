@@ -158,7 +158,9 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     }
     const unsigned long long stride = 1ULL + (PNG_WRITE_PIXEL * args->width);
     const unsigned long long rows_bytes = (unsigned long long)args->height * stride;
-    unsigned char *const rows = g_platform_guard->temporary_buf_alloc(rows_bytes, args->owner);
+    // The rows of a page can pass the largest region of the temporary tier with the cells of its caller. Thus they go
+    // on the persistent tier, and go back before the call returns
+    unsigned char *const rows = g_platform_guard->persistent_buf_alloc(rows_bytes, args->owner);
     if (rows == NULL)
     {
         return REDDO2D_NO_CELL;

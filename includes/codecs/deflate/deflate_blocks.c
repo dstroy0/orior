@@ -5,6 +5,9 @@
 #include "deflate_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
+// the bytes past which a cell of the encoder leaves the temporary tier
+#define DEFLATE_TEMPORARY_BYTES (1ULL << 22u)
+
 static const unsigned char deflate_length_extra[DEFLATE_LENGTH_CODES] = {
     0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 1u, 1u, 1u, 1u, 2u, 2u, 2u, 2u, 3u, 3u, 3u, 3u, 4u, 4u, 4u, 4u, 5u, 5u, 5u, 5u, 0u};
 
@@ -301,6 +304,13 @@ unsigned long long deflate_raw_bound(unsigned long long in_bytes)
     return in_bytes + (DEFLATE_STORED_FRAME * blocks);
 }
 
+// The tier of a cell of `bytes` that ends with its call. The largest region of the temporary tier has no room for a
+// large cell, and so that cell goes on the persistent tier
+static unsigned int deflate_tier(unsigned long long bytes)
+{
+    return (bytes > DEFLATE_TEMPORARY_BYTES) ? PLATFORM_TIER_PERSISTENT : PLATFORM_TIER_TEMPORARY;
+}
+
 long long deflate_raw_encode(const EngineBytesRequest *request)
 {
     if ((request == NULL) || ((request->in == NULL) && (request->in_bytes != 0ULL)) || (request->out == NULL))
@@ -318,18 +328,20 @@ long long deflate_raw_encode(const EngineBytesRequest *request)
     DeflateMatcher matcher;
     matcher.in = request->in;
     matcher.in_bytes = in_bytes;
-    // the matcher's tables, the tokens and the trees end with this call: cells of the temporary tier
+    // the matcher's tables, the tokens and the trees end with this call
+    const unsigned long long tree_bytes = 2ULL * DEFLATE_TREE_SLOTS(in_bytes) * sizeof(unsigned long long);
+    const unsigned long long token_bytes = (in_bytes + 1ULL) * sizeof(DeflateToken);
     matcher.heads = (unsigned long long *)platform_cell_cleared(
-        (size_t)slots, sizeof(unsigned long long), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (size_t)slots, sizeof(unsigned long long), platform_place_g_program_owner, deflate_tier(slots * sizeof(unsigned long long)));
     matcher.tree = (unsigned long long *)platform_cell_cleared((size_t)(2ULL * DEFLATE_TREE_SLOTS(in_bytes)),
                                                                sizeof(unsigned long long),
-                                                               platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+                                                               platform_place_g_program_owner, deflate_tier(tree_bytes));
     matcher.mask = slots - 1ULL;
     matcher.key_bits = (key_bits == 0u) ? 1u : key_bits;
     matcher.ahead = 0ULL;
     DeflateToken *const tokens =
-        (DeflateToken *)platform_cell_taken((unsigned long long)(((size_t)in_bytes + 1u) * sizeof(DeflateToken)),
-                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+        (DeflateToken *)platform_cell_taken(token_bytes, (unsigned int)platform_place_g_program_owner,
+                                            deflate_tier(token_bytes));
     DeflateTrees *const trees =
         (DeflateTrees *)platform_cell_cleared((unsigned long long)(1u), (unsigned long long)(sizeof(DeflateTrees)),
                                               (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
