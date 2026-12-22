@@ -4756,7 +4756,10 @@ Two controls each change the reader.
 
 AddressSanitizer found one fault, which is older than this entry. `krep_head_read` compares the 4 bytes of a file's
 type through `memor.cmp`. That call reads whole words of 8 bytes, and its contract asks for them. The read thus
-passes the end of the 4 bytes. The call masks the bytes past the count, and its answer is right. The fault is open.
+passes the end of the 4 bytes. The call masks the bytes past the count, and its answer is right.
+
+The type now compares as one limb of 4 bytes, and AddressSanitizer reports nothing there. Five TIFF and FITS parents
+keep the same crystals and sets, byte for byte, and each source comes back.
 
 The proof leaves these out.
 

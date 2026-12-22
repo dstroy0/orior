@@ -124,12 +124,15 @@ int krep_head_write(VerbaLinea *line, const char *type)
 int krep_head_read(KrepFileRead *read, const char *type)
 {
     unsigned char magic[8];
-    char named[4];
+    unsigned char named[4];
     unsigned int version = 0u;
+    // memor.cmp reads whole words, past the end of a type of 4 bytes. The type thus compares as one limb.
+    // Explicit cast reads the characters of the type as bytes
     return krep_bytes_read(read, magic, 8u) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = KREP_MAGIC, .bytes = 8u) == 0) &&
            krep_bytes_read(read, named, 4u) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = named, .other = type, .bytes = 4u) == 0) &&
+           (EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = named, .width = MMGR_ENDIAN_32) ==
+            EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = (const unsigned char *)type, .width = MMGR_ENDIAN_32)) &&
            (krep_limbs_read(read, &version, 1u) != 0) && (version == KREP_VERSION);
 }
 
