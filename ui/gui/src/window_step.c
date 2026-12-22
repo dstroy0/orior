@@ -468,11 +468,20 @@ void gui_window_start(const GuiWindowCfg *args)
     window_frames_given();
 }
 
+// a command of the command line run, with each notice that it posts shown at once as its answer
+static int window_command_asked(const char *command, const char *const *words, unsigned int count)
+{
+    notices_command();
+    const int ran = window_command_named(command, words, count);
+    notices_commanded();
+    return ran;
+}
+
 static void window_step_called(const GuiWindowCfg *args)
 {
     WindowWindow *const window = args->window;
     // each command owes the frame that window_command_named gives it
-    (void)reach_take(&(ReachCfg){.run = window_command_named});
+    (void)reach_take(&(ReachCfg){.run = window_command_asked});
     EMBED_CALL(window_glide_step, GuiWindowCtx, .window = window);
     // The door's read of the relative motion, kept as it came. It answers the counts added up since the last read, and
     // the counts start again. A count of a mouse moved for years is far inside 20 digits
@@ -1124,7 +1133,8 @@ static void window_draw_called(const GuiWindowCfg *args)
                .marked = ((notices_waiting() != 0u) || notice_displayed(&(NoticesCfg){.text_out = NULL}))
                              ? TOP_MENU_TOOL_NOTIFICATIONS
                              : TOP_MENU_TOOL_NONE,
-               .focused = !(args->window->preferences.displayed && args->window->preferences.focused),
+               .focused = !(args->window->preferences_view.preferences.displayed &&
+                            args->window->preferences_view.preferences.focused),
                .status = &status, .time_ms = now_ms);
     EMBED_CALL(gui_reader_bar.draw, GuiReaderBarCfg, .frame = frame, .raster = raster, .glyphs = &args->window->glyphs,
                .icons = &args->window->icons, .palette = palette, .pointed = args->window->reader_bar_pointed);

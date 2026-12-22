@@ -10,9 +10,9 @@
 // program exits with the job's code (command_line*.c)
 #ifndef COMMAND_LINE_H
 #define COMMAND_LINE_H
-#include "command_line_calls.h"
 #include "../machine/state.h"
 #include "command_line_base.h"
+#include "command_line_calls.h"
 #include "embed_dispatch_layout.h"
 
 // the window's command line and its tree (command_line_window.c)
@@ -49,9 +49,9 @@ const Outcome *command_line_launched(void);
 #define NOTICES_PRESS_FOCUS 3u
 
 // the notices (notices.c), as the page's status bar shows them. A notice that answers a press, or a key that gives a
-// command, within NOTICES_ANSWERS_MS shows at once. Any other waits for a break in the work, NOTICES_REST_MS of
-// no input or a save. Do Not Disturb stops every one until it ends, and a notice whose type the reader put away never
-// shows.
+// command, shows at once while the command runs and NOTICES_ANSWERS_MS after its end. So does the notice of a command
+// of the command line. Any other waits for a break in the work, NOTICES_REST_MS of no input or a save. Do Not Disturb
+// stops every one until it ends, and a notice whose type the reader put away never shows.
 //
 // A notice shows NOTICES_DISPLAYED_MS on the status bar, and a failure's NOTICES_FAILED_MS. A press on it takes
 // it away. A press on Silence beside it puts its type away for good, saved in orior's folder
@@ -85,6 +85,11 @@ void notices_pointer(void);
 // the key `name` noted, while the editor takes the keys where `editing` is 1, for the notices to know when the reader
 // commanded (notices.c)
 void notices_key(const NoticesCfg *args);
+// a command of the command line noted as it starts (notices.c)
+void notices_command(void);
+// the end of the press, the key or the command noted before. Where that gave a command, the time of its answer
+// starts here (notices.c)
+void notices_commanded(void);
 // a break taken (notices.c)
 void command_line_notices_break(void);
 // a press on the status bar's part `part` (notices.c)

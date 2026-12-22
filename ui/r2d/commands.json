@@ -12,7 +12,7 @@
         { "label": "menu.r2d.r2d-graph", "command": "r2d-graph" },
         { "label": "menu.r2d.r2d-play", "command": "r2d-play" },
         { "label": "menu.r2d.r2d-preview", "command": "r2d-preview" },
-        { "label": "menu.r2d.r2d-preferences", "command": "r2d-preferences" },
+        { "label": "menu.r2d.r2d-preferences", "command": "r2d-preferences", "keys": "Ctrl+," },
         { "label": "menu.r2d.r2d-batching", "command": "r2d-batching" },
         { "label": "menu.r2d.r2d-profiler", "command": "r2d-profiler" },
         "-",
@@ -20,6 +20,31 @@
         { "label": "menu.edit.redo", "command": "redo", "keys": "Ctrl+Y", "also": "Ctrl+Shift+Z" },
         { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
         { "label": "menu.r2d.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "<json|skel>" }
+      ]
+    },
+    {
+      "title": "menu.preferences",
+      "popup": true,
+      "items": [
+        { "label": "menu.preferences.zoom", "command": "zoom", "args": "<percent>", "setting": true },
+        { "label": "menu.preferences.language", "command": "language", "args": "<tag|system>", "setting": true },
+        { "label": "menu.preferences.opacity", "command": "opacity", "items": [
+            { "label": "menu.preferences.opacity.bar", "command": "bar", "args": "<percent>", "setting": true },
+            { "label": "menu.preferences.opacity.editor", "command": "editor", "args": "<percent>", "setting": true }
+          ]
+        },
+        { "label": "menu.preferences.freeze-lattice", "command": "freeze-lattice", "args": "[on|off]", "setting": true },
+        { "label": "menu.preferences.spine", "command": "spine", "items": [
+            { "label": "menu.preferences.spine.toolbar", "command": "toolbar", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.rows", "command": "rows", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.sync", "command": "sync", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.show-all-skin-attachments", "command": "show-all-skin-attachments", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.hide-skin-names", "command": "hide-skin-names", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.hide-skin-bones", "command": "hide-skin-bones", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.hide-viewport-skin-bones", "command": "hide-viewport-skin-bones", "args": "[on|off]", "setting": true }
+          ]
+        },
+        { "label": "menu.preferences.keys", "command": "keys", "args": "<command> [keys]", "setting": true, "each": true }
       ]
     }
   ]

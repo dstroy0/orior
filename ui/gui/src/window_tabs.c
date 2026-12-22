@@ -1028,7 +1028,7 @@ int window_item_disabled(const CommandLineItem *item)
 int window_item_checked(const CommandLineItem *item)
 {
     const char *const checks = item->checks;
-    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_REDUCE_KEY))
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_PREFERENCES_REDUCE_KEY))
     {
         return (g_window != NULL) && (g_window->chrome.motion_saved || g_window->chrome.motion_system);
     }

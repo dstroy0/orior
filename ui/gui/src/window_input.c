@@ -1646,16 +1646,9 @@ static void window_focus(const InputHandlerCfg *args)
     EMBED_CALL(window_reader_menus_read, GuiWindowCtx, .window = args->window);
     args->window->blurred = 0;
     args->window->caret_blink_start_ms = clock_milliseconds() + GUI_CARET_INPUT_REST_MS;
-    args->window->preferences.focused = 0;
+    args->window->preferences_view.preferences.focused = 0;
     args->window->pending = 1;
-    args->window->preferences_pending = 1;
-}
-
-static void window_preferences_focus(const InputHandlerCfg *args)
-{
-    args->window->preferences.focused = 1;
-    args->window->pending = 1;
-    args->window->preferences_pending = 1;
+    args->window->preferences_view.pending = 1;
 }
 
 // The menu of the tab at `at` built as the menus' own rows, as tabs.js gives it. The rows are Close, Close others,
@@ -1926,21 +1919,13 @@ static const InputHandlers s_window_handlers = {{[INPUT_RELATIVE] = window_relat
                                                  [INPUT_MENU] = window_menu,
                                                  [INPUT_BLUR] = window_blur,
                                                  [INPUT_FOCUS] = window_focus}};
-static const InputHandlers s_preferences_handlers = {{[INPUT_MOVED] = window_preferences_move,
-                                                      [INPUT_DOWN] = window_preferences_press,
-                                                      [INPUT_UP] = window_preferences_release,
-                                                      [INPUT_LEFT] = window_preferences_leave,
-                                                      [INPUT_WHEEL] = window_preferences_wheel,
-                                                      [INPUT_KEY] = window_preferences_key,
-                                                      [INPUT_TEXT] = window_preferences_text,
-                                                      [INPUT_FOCUS] = window_preferences_focus}};
-
 static void window_input_called(const GuiWindowInputTypeCfg *args)
 {
     WindowWindow *window = args->window;
     const Input *input = args->input;
     window->input_ms = clock_milliseconds();
     EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_window_handlers, .window = window, .input = input);
+    notices_commanded();
     // The pointer the input names follows each input with a place, in the shape the window is in after the input. A
     // leave takes it off the window, but the window's own pointer stays while a test drives it
     const int placed = (input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) || (input->type == INPUT_UP) ||
@@ -1972,14 +1957,10 @@ void gui_window_input(const GuiWindowInputTypeCfg *args)
 
 static void window_preferences_input_called(const GuiWindowInputTypeCfg *args)
 {
-    WindowWindow *window = args->window;
-    const Input *input = args->input;
-    EMBED_CALL(input_event.handle, InputEventCfg, .handlers = &s_preferences_handlers, .window = window,
-               .input = input);
-    // the pointer is on a surface of its own: its move draws nothing on Preferences' frame
-    (void)EMBED_CALL(
-        gui_window_pointer_table.surface, GuiWindowPointerCfg, .pointer = &window->preferences_pointer, .input = input,
-        .hit = EMBED_CALL(cli_window_input.preferences_hit, GuiWindowInputCfg, .window_read = window, .input = input));
+    // the main window draws its border again as the focus goes to Preferences
+    args->window->pending = (args->input->type == INPUT_FOCUS) || args->window->pending;
+    EMBED_CALL(gui_preferences_view.input, GuiPreferencesViewCfg, .view = &args->window->preferences_view,
+               .input = args->input);
 }
 
 void gui_window_preferences_input(const GuiWindowInputTypeCfg *args)

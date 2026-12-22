@@ -103,9 +103,10 @@ int r2d_chrome_begun(const R2dCfg *args)
     // no shape is POINTER_SHAPES. Thus the first send carries the picture
     r2d->pointer_shape_sent = POINTER_SHAPES;
     r2d->pointer_shown_sent = 0;
+    r2d->pointer_sent = NULL;
     g_window_woken = r2d_ground_painted;
     menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled});
-    return 1;
+    return r2d_preferences_begun(args);
 }
 
 void r2d_chrome_ended(const R2dCfg *args)
@@ -113,6 +114,7 @@ void r2d_chrome_ended(const R2dCfg *args)
     R2d *const r2d = args->r2d;
     // no paint wakes the window as the chrome lets its rasters go
     g_window_woken = NULL;
+    r2d_preferences_ended(args);
     EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &r2d->chrome, .time_ms = clock_milliseconds());
     EMBED_CALL(framebuffer_rings.free, FramebufferRingsCfg, .framebuffer = &r2d->framebuffer);
     r2d->raster = NULL;
@@ -121,7 +123,10 @@ void r2d_chrome_ended(const R2dCfg *args)
 int r2d_chrome_sized(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    const int scale = (args->scale > 0) ? args->scale : SCALE_ONE;
+    const int system_scale = (args->scale > 0) ? args->scale : SCALE_ONE;
+    // the frame takes the scale of the system times the zoom of Preferences
+    const int scale = EMBED_CALL(gui_preferences_view.scale, GuiPreferencesViewCfg, .view_read = &r2d->preferences_view,
+                                 .system_scale = system_scale);
     // Every take of the size comes first, and nothing of the window changes before them. A size past the capacity of
     // the rasters, or a take that the block refuses, keeps the size that the window has
     if ((r2d->framebuffer.pages == NULL) &&
@@ -140,6 +145,7 @@ int r2d_chrome_sized(const R2dCfg *args)
     {
         return 0;
     }
+    r2d->system_scale = system_scale;
     (void)EMBED_CALL(block_framebuffer.fit, BlockFramebufferCfg, .framebuffer = &r2d->framebuffer, .width = args->width,
                      .height = args->height);
     (void)EMBED_CALL(gui_chrome.resized, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
@@ -413,8 +419,9 @@ void r2d_chrome_parts(const R2dCfg *args)
     const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(gui_chrome.parts, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
                .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
-               .title = r2d->title, .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE, .focused = 1, .status = &status,
-               .time_ms = now_ms);
+               .title = r2d->title, .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE,
+               .focused = !(r2d->preferences_view.preferences.displayed && r2d->preferences_view.preferences.focused),
+               .status = &status, .time_ms = now_ms);
     EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
                .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
                .time_ms = now_ms);
@@ -439,6 +446,10 @@ embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
                .deadlines_out = deadlines, .time_ms = now_ms);
     // the end of the rest of a tip is a deadline beside those of the chrome
     unsigned long long next_ms = EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &r2d->tip);
+    // the next frame of Preferences, while its window is open
+    const unsigned long long preferences_ms = r2d_preferences_deadline_ms(args);
+    next_ms =
+        ((preferences_ms != 0ULL) && ((next_ms == 0ULL) || (preferences_ms < next_ms))) ? preferences_ms : next_ms;
     for (unsigned int at = 0u; at < GUI_CHROME_WAKES; at += 1u)
     {
         if ((deadlines[at] != 0ULL) && ((next_ms == 0ULL) || (deadlines[at] < next_ms)))

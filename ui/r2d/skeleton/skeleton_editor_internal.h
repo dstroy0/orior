@@ -213,11 +213,6 @@ typedef struct
     unsigned int field_length;
     int field_selected;
     unsigned int loop_ends[2];
-    int preferences_open;
-    int preferences_placed;
-    float preferences_place[2];
-    int preferences_held;
-    float preferences_grip[2];
     char shown_records[R2D_SKELETON_GRAPH_SHOWN][REDDO2D_CHAIN_BYTES];
     unsigned int shown_curves[R2D_SKELETON_GRAPH_SHOWN];
     unsigned int shown_count;

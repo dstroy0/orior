@@ -189,12 +189,6 @@
 #define R2D_SKELETONVIEW_CLIP_WORDS 4u
 #define R2D_SKELETONVIEW_LOOP_WORDS 2u
 #define R2D_SKELETONVIEW_FIELDS 3u
-// The parts of the floating Preferences from R2D_SKELETONVIEW_PREFERENCES: the ground, the title and the close mark.
-// Then comes each setting of the Dopesheet and of the tree, in the order of R2D_SKELETON_SETTING_*
-#define R2D_SKELETONVIEW_PREFERENCES 66u
-#define R2D_SKELETONVIEW_PREFERENCE_ROWS 7u
-#define R2D_SKELETONVIEW_PREFERENCE_SECTIONS 2u
-#define R2D_SKELETONVIEW_PREFERENCE_PARTS (3u + R2D_SKELETONVIEW_PREFERENCE_ROWS)
 // From R2D_SKELETONVIEW_PROPERTIES on, the properties under the tree. A selected path has Edit Path, Closed and
 // Constant Speed. The group Skins has New Skin, a `slot` has New Skin Placeholder, and a skin has Duplicate. From
 // R2D_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New, Create and Delete
@@ -202,10 +196,9 @@
 #define R2D_SKELETONVIEW_PROPERTY_WORDS 3u
 #define R2D_SKELETONVIEW_PATH_TOOLS 79u
 #define R2D_SKELETONVIEW_PATH_TOOL_WORDS 3u
-_Static_assert((R2D_SKELETONVIEW_PREFERENCES + R2D_SKELETONVIEW_PREFERENCE_PARTS <= R2D_SKELETONVIEW_PROPERTIES) &&
-                   (R2D_SKELETONVIEW_PROPERTIES + R2D_SKELETONVIEW_PROPERTY_WORDS <= R2D_SKELETONVIEW_PATH_TOOLS) &&
+_Static_assert((R2D_SKELETONVIEW_PROPERTIES + R2D_SKELETONVIEW_PROPERTY_WORDS <= R2D_SKELETONVIEW_PATH_TOOLS) &&
                    (R2D_SKELETONVIEW_PATH_TOOLS + R2D_SKELETONVIEW_PATH_TOOL_WORDS <= R2D_SKELETONVIEW_ROWS),
-               "skeletonview.h: the properties and the tools of a path stand between the Preferences and the tree");
+               "skeletonview.h: the properties and the tools of a path stand before the tree");
 _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVIEW_MODE) &&
                    (R2D_SKELETONVIEW_MODE + R2D_SKELETONVIEW_MODES <= R2D_SKELETONVIEW_KEYING) &&
                    (R2D_SKELETONVIEW_KEYING + R2D_SKELETONVIEW_TOOLS <= R2D_SKELETONVIEW_AUTO) &&
@@ -224,8 +217,7 @@ _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVI
                    (R2D_SKELETONVIEW_CLIPPING + R2D_SKELETONVIEW_CLIP_WORDS <= R2D_SKELETONVIEW_CURRENT) &&
                    (R2D_SKELETONVIEW_CURRENT < R2D_SKELETONVIEW_FIELD) &&
                    (R2D_SKELETONVIEW_FIELD + R2D_SKELETONVIEW_FIELDS <= R2D_SKELETONVIEW_LOOPING) &&
-                   (R2D_SKELETONVIEW_LOOPING + R2D_SKELETONVIEW_LOOP_WORDS <= R2D_SKELETONVIEW_PREFERENCES) &&
-                   (R2D_SKELETONVIEW_PREFERENCES + R2D_SKELETONVIEW_PREFERENCE_PARTS <= R2D_SKELETONVIEW_ROWS),
+                   (R2D_SKELETONVIEW_LOOPING + R2D_SKELETONVIEW_LOOP_WORDS <= R2D_SKELETONVIEW_PROPERTIES),
                "the numbers of each part of the view stand apart");
 
 // the skeleton editor's table of the work host

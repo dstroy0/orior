@@ -94,7 +94,6 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_strip_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_filter_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
-    EMBED_CALL(skeletonview_preferences_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_preview_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -145,10 +144,8 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &read, .shown_out = &shown,
                    .laid_out = &laid);
     }
-    // the pane of Duplicate stands over each other part. Then come the Preferences, the Preview, and the open menu of
-    // the filters
+    // the pane of Duplicate stands over each other part. Then come the Preview and the open menu of the filters
     if (EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
-        EMBED_CALL(skeletonview_preferences_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
     {
@@ -258,12 +255,6 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if (duplicated != WORK_PASSED)
     {
         return duplicated;
-    }
-    const unsigned int preferred =
-        EMBED_CALL(skeletonview_preferences_press, SkeletonviewCtx, .work = args, .laid = &laid);
-    if (preferred != WORK_PASSED)
-    {
-        return preferred;
     }
     const unsigned int previewed =
         EMBED_CALL(skeletonview_preview_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
@@ -422,8 +413,7 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    if (EMBED_CALL(skeletonview_preferences_dragged, SkeletonviewCtx, .work = args, .shown = &shown) ||
-        EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+    if (EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))

@@ -468,11 +468,6 @@ typedef struct
     unsigned int field_length;
     int field_selected;
     unsigned int loop_ends[2];
-    int preferences_open;
-    int preferences_placed;
-    float preferences_place[2];
-    int preferences_held;
-    float preferences_grip[2];
     const float *sheet_boxes;
     unsigned int sheet_box_count;
     R2dSkeletonPreviewShown preview;
@@ -625,6 +620,8 @@ void r2d_skeleton_sheet_current_turned(const R2dSkeletonEditorCfg *args);
 // constraints on, the tree shows no row for it. With Hide viewport skin bones on, the viewport, the Dopesheet and the
 // Graph show no bone that is not active. With it off, each bone is active, and so shows with its attachments
 void r2d_skeleton_sheet_setting_turned(const R2dSkeletonEditorCfg *args);
+// the view setting `at` on where `on` is 1, and off where it is 0. Where it is so already, nothing changes
+void r2d_skeleton_sheet_setting_set(const R2dSkeletonEditorCfg *args);
 // A drag of the edge `at` of the kept boxes begun, 2 for each box and 1 for the right edge, with the press at the
 // frame `place`. 1, or 0 for a box of one frame or no selection (skeleton_editor_box.c)
 int r2d_skeleton_sheet_edged(const R2dSkeletonEditorCfg *args);
@@ -696,6 +693,7 @@ struct R2dSkeletonEditorCfg
     unsigned long long length;
     unsigned int keep;
     int every;
+    int on;
 };
 
 typedef struct
@@ -775,11 +773,12 @@ typedef struct
     int (*panned)(const R2dSkeletonEditorCfg *args);
     void (*current_turned)(const R2dSkeletonEditorCfg *args);
     void (*setting_turned)(const R2dSkeletonEditorCfg *args);
+    void (*setting_set)(const R2dSkeletonEditorCfg *args);
     int (*edged)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonSheetNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
                    shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, current_turned, setting_turned,
-                   edged);
+                   setting_set, edged);
 EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .framed = r2d_skeleton_sheet_framed,
     .expanded = r2d_skeleton_sheet_expanded,
@@ -798,6 +797,7 @@ EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .panned = r2d_skeleton_sheet_panned,
     .current_turned = r2d_skeleton_sheet_current_turned,
     .setting_turned = r2d_skeleton_sheet_setting_turned,
+    .setting_set = r2d_skeleton_sheet_setting_set,
     .edged = r2d_skeleton_sheet_edged,
 };
 
@@ -1142,26 +1142,6 @@ EMBED_TABLE_STORAGE R2dSkeletonParentNs r2d_skeleton_parent EMBED_UNUSED = {
     .turned = r2d_skeleton_parent_turned,
     .put = r2d_skeleton_parent_put,
     .made = r2d_skeleton_parent_made,
-};
-
-// The floating Preferences opened or closed (skeleton_editor_preferences.c)
-void r2d_skeleton_preferences_turned(const R2dSkeletonEditorCfg *args);
-// A drag of the title of the Preferences begun, with the press at `x`, `y` in the pane. A closed pane begins no drag
-void r2d_skeleton_preferences_held(const R2dSkeletonEditorCfg *args);
-// The Preferences placed at `x`, `y` from the top left of the view, while a drag holds them. 1, or 0 with no drag
-int r2d_skeleton_preferences_placed(const R2dSkeletonEditorCfg *args);
-
-typedef struct
-{
-    void (*turned)(const R2dSkeletonEditorCfg *args);
-    void (*held)(const R2dSkeletonEditorCfg *args);
-    int (*placed)(const R2dSkeletonEditorCfg *args);
-} R2dSkeletonPreferencesNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonPreferencesNs, turned, held, placed);
-EMBED_TABLE_STORAGE R2dSkeletonPreferencesNs r2d_skeleton_preferences EMBED_UNUSED = {
-    .turned = r2d_skeleton_preferences_turned,
-    .held = r2d_skeleton_preferences_held,
-    .placed = r2d_skeleton_preferences_placed,
 };
 
 // The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as

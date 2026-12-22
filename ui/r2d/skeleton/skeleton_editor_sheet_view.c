@@ -134,6 +134,14 @@ void r2d_skeleton_sheet_setting_turned(const R2dSkeletonEditorCfg *args)
     }
 }
 
+void r2d_skeleton_sheet_setting_set(const R2dSkeletonEditorCfg *args)
+{
+    if ((args->at < R2D_SKELETON_SETTINGS) && (skeleton_editor_setting_on(args->at) != (args->on != 0)))
+    {
+        r2d_skeleton_sheet_setting_turned(args);
+    }
+}
+
 void skeleton_editor_sync_viewed(void)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;

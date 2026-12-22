@@ -317,14 +317,14 @@ static void r2d_strip_checked(R2d *r2d)
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open != 0), "Preview opens the Preview");
     r2d_drawn_here(r2d);
     cli_check(r2d->chrome.side_menu.window_lit == preview, "the strip lights Preview while the Preview is open");
-    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && (r2d->shown.preferences_open != 0),
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && r2d->preferences_view.preferences.displayed,
               "Preferences opens the Preferences");
     r2d_drawn_here(r2d);
     cli_check(r2d->chrome.side_menu.window_lit == (preview | preferences),
               "the strip lights Preview and Preferences while both are open");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREVIEW) && (r2d->shown.preview.open == 0),
               "Preview again closes the Preview");
-    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && (r2d->shown.preferences_open == 0),
+    cli_check(r2d_tool_pressed(r2d, R2D_TOOL_PREFERENCES) && !r2d->preferences_view.preferences.displayed,
               "Preferences again closes the Preferences");
     r2d_drawn_here(r2d);
     cli_check(r2d->chrome.side_menu.window_lit == 0u, "the strip lights no window where none is open");
@@ -355,6 +355,75 @@ static void r2d_status_checked(R2d *r2d)
     cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "off the status bar, the claim takes the foot back");
 }
 
+// the row of Preferences whose key is `key`, and the count of the rows where none is
+static unsigned int r2d_row_of(const R2d *r2d, const char *key)
+{
+    const GuiPreferenceValues *const values = &r2d->preferences_view.values;
+    unsigned int at = 0u;
+    while ((at < values->rows) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = values->row[at].key, .other = key,
+                                              .cap = GUI_PREFERENCES_TEXT))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+// 1 where the row `key` of Preferences is there with the value `value`
+static int r2d_row_at(const R2d *r2d, const char *key, const char *value)
+{
+    const unsigned int at = r2d_row_of(r2d, key);
+    return (at < r2d->preferences_view.values.rows) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = r2d->preferences_view.values.row[at].value, .other = value,
+                      .cap = GUI_PREFERENCES_TEXT);
+}
+
+// The settings read from a folder of the check. Each view setting shows the state that the editor starts with, and a
+// step of its row changes the editor and the folder. A zoom changes the scale of the frame. A second read of the
+// folder gives the same settings, for a game too
+static void r2d_preferences_checked(R2d *r2d)
+{
+    char home_before[PATH_MAX_LEN] = {0};
+    (void)EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_HOME",
+                     .value_out = home_before, .capacity = sizeof(home_before));
+    char home[PATH_MAX_LEN];
+    cli_check_folder("r2d_home", home);
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
+    GuiPreferencesView *const view = &r2d->preferences_view;
+    EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
+    r2d_viewed(r2d);
+    cli_check(r2d_row_at(r2d, "spine.toolbar", "on") && r2d_row_at(r2d, "spine.sync", "off") &&
+                  r2d_row_at(r2d, "spine.hide-viewport-skin-bones", "on") &&
+                  r2d->shown.view_settings[R2D_SKELETON_SETTING_TOOLBAR] &&
+                  !r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
+              "with no setting saved, the rows of Preferences show the state that the editor starts with");
+    const GuiPreferenceChange sync = {
+        .type = GUI_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.sync"), .by = 1, .round = 1};
+    EMBED_CALL(gui_preferences_view_change, GuiPreferencesViewCfg, .view = view, .change = &sync);
+    r2d_viewed(r2d);
+    cli_check(r2d_row_at(r2d, "spine.sync", "on") && r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
+              "a step of the row Sync turns Sync on in the editor");
+    const int scale = r2d->frame.scale;
+    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .name = "zoom-in");
+    const int zoomed = r2d->frame.scale;
+    cli_check(zoomed > scale, "a step of the zoom makes the scale of the frame greater");
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SYNC, .on = 0);
+    EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
+    r2d_viewed(r2d);
+    cli_check((r2d->frame.scale == zoomed) && r2d_row_at(r2d, "spine.sync", "on") &&
+                  r2d->shown.view_settings[R2D_SKELETON_SETTING_SYNC],
+              "a second read of the folder gives the zoom and Sync back");
+    r2d->game = 1;
+    r2d_preferences_toggled(&(R2dCfg){.r2d = r2d});
+    r2d_tools_lit(&(R2dCfg){.r2d = r2d});
+    cli_check(view->preferences.displayed && r2d_row_at(r2d, "spine.sync", "on") &&
+                  (r2d->chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_PREFERENCES)),
+              "for a game, Preferences opens with the same rows, and the strip lights its gear");
+    r2d_preferences_toggled(&(R2dCfg){.r2d = r2d});
+    r2d->game = 0;
+    EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = view, .name = "zoom-reset");
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home_before);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -380,7 +449,8 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
-    r2d->palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
+    r2d->palette = &r2d->palette_own.colors;
     cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("menu.r2d.r2d-setup"),
                          .other = "Setup", .cap = LABEL_MAX_LEN) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("window.close"), .other = "Close",
@@ -404,11 +474,17 @@ int program_main(int word_count, char **words)
     r2d_viewed(r2d);
     r2d_waited(r2d, AUTOHIDE_ANIMATION_MS + 1ULL);
     cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "with the claim at rest, no part shows");
+    // the check has no system window, as r2d has none while the system makes it
+    r2d->owed = 0;
+    const Input focus = {.type = INPUT_FOCUS};
+    g_r2d_events.input(&(EachInputCfg){.context = r2d, .input = &focus});
+    cli_check((r2d->system == NULL) && !r2d->owed, "a focus that comes before the window is there changes nothing");
     r2d_hits_checked(r2d);
     r2d_pointer_checked(r2d);
     r2d_tips_checked(r2d);
     r2d_strip_checked(r2d);
     r2d_status_checked(r2d);
+    r2d_preferences_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
     // the place of the view is not negative, as the open checked

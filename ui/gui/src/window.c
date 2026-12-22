@@ -94,8 +94,6 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     plugins_watch_start();
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &args->window->palette_own, .scheme = SCHEME_DARK);
     args->window->palette = &args->window->palette_own.colors;
-    EMBED_CALL(gui_preferences_size.init, GuiPreferencesSizeCfg, .preferences = &args->window->preferences);
-    args->window->preference_values.zoom_step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
     args->window->raster = &args->window->framebuffer.raster[0];
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &args->window->editor);
     args->window->editor.hints = servers_panels_hints();
@@ -117,7 +115,6 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->definitions_pane);
     EMBED_CALL(busy_still_table.init, BusyStillCfg, .busy = &args->window->busy);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->pointer);
-    EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->preferences_pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->dialog_pointer);
     EMBED_CALL(window_pointer.init, PointerCfg, .pointer = &args->window->floated_pointer);
     args->window->floated_tool = SIDE_MENU_NONE;
@@ -146,17 +143,14 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->rename);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->remote);
     EMBED_CALL(gui_rename.init, GuiRenameCfg, .rename = &args->window->words);
-    if (!EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &args->window->preferences_ground,
-                    .now_ms = clock_milliseconds()) ||
+    if (!EMBED_CALL(window_preferences_begin, GuiWindowCtx, .window = args->window) ||
         !EMBED_CALL(window_background.init, BackgroundCfg, .background_fill = &args->window->dialog_ground,
                     .now_ms = clock_milliseconds()))
     {
         mmgr_line_put(err_msg, command_line_message("window.lattice-no-slot-left"));
         return 0;
     }
-    // Preferences' lattice and the dialog's are still until their windows show
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &args->window->preferences_ground,
-               .paused = 1, .now_ms = clock_milliseconds());
+    // the dialog's lattice is still until its window shows
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &args->window->dialog_ground, .paused = 1,
                .now_ms = clock_milliseconds());
     EMBED_CALL(window_dialog.init, DialogCfg, .dialog = &args->window->dialog);
@@ -226,7 +220,6 @@ void gui_window_end(const GuiWindowCfg *args)
     g_window = NULL;
     // no paint draws into a ground as the window lets its rasters go
     EMBED_CALL(gui_chrome.end, GuiChromeCfg, .chrome = &window->chrome, .time_ms = clock_milliseconds());
-    EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &window->preferences_ground);
     EMBED_CALL(gui_ground.settled, GuiGroundCfg, .ground = &window->dialog_ground);
     EMBED_CALL(window_glyphs.free, GlyphsCfg, .glyphs = &args->window->glyphs);
     for (unsigned int at = 0u; at < ICON_CACHE_ENTRIES; at += 1u)
@@ -245,15 +238,7 @@ void gui_window_end(const GuiWindowCfg *args)
     EMBED_CALL(window_buttons.init, ButtonsCfg, .buttons = &args->window->tab_buttons);
     args->window->theme_image = (Raster){0};
     args->window->theme_image_path[0] = '\0';
-    args->window->preferences_raster.pixels = NULL;
-    args->window->preferences_raster.width = 0u;
-    args->window->preferences_raster.height = 0u;
-    EMBED_CALL(window_background.free, BackgroundCfg, .background_fill = &args->window->preferences_ground,
-               .now_ms = clock_milliseconds());
-    args->window->preferences_ground_raster.pixels = NULL;
-    args->window->preferences_ground_raster.width = 0u;
-    args->window->preferences_ground_raster.height = 0u;
-    args->window->preferences_ground_next = (Raster){0};
+    EMBED_CALL(gui_preferences_view.end, GuiPreferencesViewCfg, .view = &args->window->preferences_view);
     args->window->dialog_raster.pixels = NULL;
     args->window->dialog_raster.width = 0u;
     args->window->dialog_raster.height = 0u;
@@ -721,20 +706,6 @@ EMBED_INLINE void window_scroll_adopt(const GuiWindowCtx *args)
 // Any other take owes a frame whole
 EMBED_INLINE void window_map_span(const GuiWindowCtx *args);
 
-// One color of the displayed language's palette taken as a token of the window's palette. Its value reads as the
-// color settings read, and the editor's text gives the alpha the value leaves out
-void window_token_each(const PluginColorCfg *args)
-{
-    PaletteOwn *const own = (PaletteOwn *)args->context;
-    Color color = 0u;
-    if (EMBED_CALL(palette_text.value_read, PaletteTextCfg, .text_read = args->value,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = GUI_PREFERENCES_TEXT}),
-                   .current = own->colors.editor_text, .color_pointer = &color))
-    {
-        EMBED_CALL(palette_own_name.token_add, PaletteOwnNameCfg, .own = own, .name = args->name, .color = color);
-    }
-}
-
 // The palette of the language plugin the view under `key` opens in, loaded as the window's tokens. The window reads it
 // again only as the view displayed changes. A view of no language, or none, leaves the window with no tokens
 void window_tokens_load(const GuiWindowCtx *args)
@@ -762,7 +733,7 @@ void window_tokens_load(const GuiWindowCtx *args)
     if (known)
     {
         (void)EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = window->tokens_id,
-                         .each = window_token_each, .context = &window->palette_own);
+                         .each = gui_preferences_view_token_each, .context = &window->palette_own);
         // the language's tokens, one concern, put in the colors of the scheme once each token is in
         EMBED_CALL(window_palette_own.tokens_place, PaletteOwnCfg, .own = &window->palette_own);
     }
@@ -1427,7 +1398,7 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
     // a percent of a percent is far inside what an int represents
     const int scale =
         (system_scale * (int)EMBED_CALL(gui_preferences_step.preference_zoom_percent, GuiPreferencesStepCfg,
-                                        .step = args->window->preference_values.zoom_step)) /
+                                        .step = args->window->preferences_view.values.zoom_step)) /
         SCALE_ONE;
     // Every take the size needs comes first, with nothing of the window changed. The rasters come at the first size
     // with capacity for the largest monitor. The base's tile tables come where it has none yet. No take comes from the
@@ -1499,8 +1470,8 @@ void window_motion_layout(const GuiWindowCtx *args)
                .palette = window->palette, .menubar = &window->menubar, .glyphs = &window->glyphs,
                .time_ms = clock_milliseconds());
     EMBED_CALL(busy_still_table.still, BusyStillCfg, .busy = &window->busy, .still = window->chrome.motion_still);
-    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &window->preferences_ground,
-               .paused = !window->preferences.displayed || window->chrome.lattice_frozen,
+    EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &window->preferences_view.ground,
+               .paused = !window->preferences_view.preferences.displayed || window->chrome.lattice_frozen,
                .now_ms = clock_milliseconds());
     window->pending = 1;
 }
@@ -1613,17 +1584,9 @@ static void window_tick_called(const GuiWindowCfg *args)
     }
     args->window->pending = ((chrome & GUI_CHROME_OWED) != 0u) || args->window->pending;
     // Preferences' own ground while its window shows
-    if (args->window->preferences.displayed)
+    if (args->window->preferences_view.preferences.displayed)
     {
-        // the tabs' beads draw every frame while a press or a release runs, and once more as they come to rest
-        const int tab_beads_moving =
-            EMBED_CALL(window_buttons.end_ms, ButtonsCfg, .buttons_read = &args->window->preferences.buttons,
-                       .time_ms = now_ms) != 0ULL;
-        args->window->preferences_pending = EMBED_CALL(gui_ground.tick, GuiGroundCfg, .palette = args->window->palette,
-                                                       .ground = &args->window->preferences_ground) ||
-                                            tab_beads_moving || args->window->preferences.buttons_moving ||
-                                            args->window->preferences_pending;
-        args->window->preferences.buttons_moving = tab_beads_moving;
+        EMBED_CALL(gui_preferences_view.tick, GuiPreferencesViewCfg, .view = &args->window->preferences_view);
     }
     if (args->window->dialog.displayed)
     {
@@ -1794,9 +1757,9 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
         (window->scroll_moving || window->autoscroll) ? now_ms + 1ULL : 0ULL,
         chrome[GUI_CHROME_WAKE_SLIDE],
         chrome[GUI_CHROME_WAKE_GROUND],
-        window->preferences.displayed
+        window->preferences_view.preferences.displayed
             ? EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
-                         .background_fill = &window->preferences_ground, .now_ms = clock_milliseconds())
+                         .background_fill = &window->preferences_view.ground, .now_ms = clock_milliseconds())
             : 0ULL,
         window->dialog.displayed ? EMBED_CALL(background_clock.next_deadline_ms, BackgroundClockCfg,
                                               .background_fill = &window->dialog_ground, .now_ms = clock_milliseconds())

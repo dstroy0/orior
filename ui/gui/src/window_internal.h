@@ -91,16 +91,7 @@
 // session's wordmark and the side_menu's group. Then the seconds two starts of one session's boot times can read
 // apart. Last, the max bytes of a log in
 #define GUI_WINDOW_REPOSITORY "https://github.com/dstroy0/orior"
-#define GUI_WINDOW_REDUCE_KEY "reduce-motion"
-#define GUI_WINDOW_LATTICE_KEY "freeze-lattice"
 #define GUI_WINDOW_AUTHORS_KEY "git-authors"
-#define GUI_WINDOW_ZOOM_KEY "zoom"
-// the locale of the messages, a BCP 47 tag such as de or pt-BR, or system
-#define GUI_WINDOW_LANGUAGE_KEY "language"
-#define GUI_WINDOW_BAR_KEY "opacity.bar"
-#define GUI_WINDOW_EDITOR_KEY "opacity.editor"
-#define GUI_WINDOW_COLOR_KEY "color."
-#define GUI_WINDOW_KEYS_KEY "keys."
 #define GUI_WINDOW_WORDMARK_KEY "wordmark.session"
 #define GUI_WINDOW_GROUP_KEY "panes.group"
 // the View menu's switches as settings: the sticky rows, the eased scroll, the whitespace marks, the formatter's line
@@ -163,11 +154,6 @@
 #define GUI_WINDOW_SESSION_SECONDS 60ULL
 #define GUI_WINDOW_LOGON_MAX_LEN 128u
 #define GUI_WINDOW_MESSAGE_MAX 8192u
-// the scheme's opacities of the bar and the editor, in percent, where the settings keep none
-#define GUI_WINDOW_BAR_PERCENT 30u
-#define GUI_WINDOW_EDITOR_PERCENT 80u
-// the max items one node of the Preferences menu lists
-#define GUI_WINDOW_PREFERENCE_ITEMS 128u
 
 // The text `name` copied into `value_out`, sized for PATH_MAX_LEN, and split there into words at each `byte`. The
 // words go into `words_out`, GUI_WINDOW_WORDS of them at max, each ended in place. A run of the byte parts no empty
@@ -290,7 +276,6 @@ void window_frames_given(void);
 void window_terminal_take(const GuiWindowCtx *args);
 void window_pane_read_event(const GuiWindowCtx *args);
 void window_scroll_units(const GuiWindowCtx *args);
-void window_token_each(const PluginColorCfg *args);
 void window_tokens_load(const GuiWindowCtx *args);
 void window_view_take(const GuiWindowCtx *args);
 void window_damage_add(const GuiWindowCtx *args);
@@ -313,20 +298,10 @@ int window_words_ask(const GuiWindowCtx *args);
 void window_setting_save(const GuiWindowCtx *args);
 void window_settings_layout(const GuiWindowCtx *args);
 void window_preferences_toggle(const GuiWindowCtx *args);
-void window_preference_rows_read(const GuiWindowCtx *args);
-void window_preference_rights_read(const GuiWindowCtx *args);
-void window_zoom_stepped(const GuiWindowCtx *args);
-void window_palette_choose(const GuiWindowCtx *args);
-void window_color_apply(const GuiWindowCtx *args);
+// Preferences begun over the window's glyphs, palette and chrome. 1, or 0 where its lattice has no place
+int window_preferences_begin(const GuiWindowCtx *args);
 void window_setting_apply(const GuiWindowCtx *args);
 void window_settings_read(const GuiWindowCtx *args);
-void window_preferences_press(const InputHandlerCfg *args);
-void window_preferences_move(const InputHandlerCfg *args);
-void window_preferences_release(const InputHandlerCfg *args);
-void window_preferences_leave(const InputHandlerCfg *args);
-void window_preferences_wheel(const InputHandlerCfg *args);
-void window_preferences_key(const InputHandlerCfg *args);
-void window_preferences_text(const InputHandlerCfg *args);
 void window_preference_row_value(const GuiWindowCtx *args);
 void window_palette_rebuild(const GuiWindowCtx *args);
 void window_themes_read(const GuiWindowCtx *args);

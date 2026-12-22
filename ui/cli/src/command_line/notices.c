@@ -54,6 +54,7 @@ typedef struct
     int focus;
     unsigned int focus_waiting;
     unsigned long long commanded_ms;
+    int commanding;
     unsigned long long input_ms;
     const CarcerMovableEntry *away;
     unsigned long long away_size;
@@ -368,7 +369,8 @@ static void cli_notice_post_run(const NoticesCfg *args)
         return;
     }
     const unsigned long long now = clock_milliseconds();
-    if (!s_notices.focus && ((now - s_notices.commanded_ms) <= NOTICES_ANSWERS_MS))
+    const int answers = s_notices.commanding || ((now - s_notices.commanded_ms) <= NOTICES_ANSWERS_MS);
+    if (!s_notices.focus && answers)
     {
         EMBED_CALL(notices_displayed, CliNoticesCtx, .notice_read = &notice);
         return;
@@ -414,6 +416,7 @@ void notice_post(const NoticesCfg *args)
 static void cli_notices_input_run(void)
 {
     s_notices.input_ms = clock_milliseconds();
+    s_notices.commanding = 0;
 }
 
 // notices_input as a job, with no context
@@ -433,6 +436,7 @@ static void cli_notices_pointer_run(void)
     const unsigned long long now = clock_milliseconds();
     s_notices.input_ms = now;
     s_notices.commanded_ms = now;
+    s_notices.commanding = 1;
 }
 
 // notices_pointer as a job, with no context
@@ -461,7 +465,8 @@ static void cli_notices_key_run(const NoticesCfg *args)
     const int function = (length >= 2ULL) && (key[0] == 'F') &&
                          (EMBED_CALL(text_at_size_classes.end_class, TextAtSizeClassesCfg, .text = key, .at = 1ULL,
                                      .size = length, .classes = TEXT_DIGITS, .set = "") == length);
-    if (modified || function || !args->editing)
+    s_notices.commanding = modified || function || !args->editing;
+    if (s_notices.commanding)
     {
         s_notices.commanded_ms = now;
     }
@@ -483,6 +488,45 @@ void notices_key(const NoticesCfg *args)
 {
     CliNoticesKeyJob job = {args};
     job_ring_run(&s_notices_jobs, cli_notices_key_job, &job);
+}
+
+static void cli_notices_command_run(void)
+{
+    s_notices.commanded_ms = clock_milliseconds();
+    s_notices.commanding = 1;
+}
+
+// notices_command as a job, with no context
+static void cli_notices_command_job(void *context)
+{
+    (void)context;
+    cli_notices_command_run();
+}
+
+void notices_command(void)
+{
+    job_ring_run(&s_notices_jobs, cli_notices_command_job, NULL);
+}
+
+static void cli_notices_commanded_run(void)
+{
+    if (s_notices.commanding)
+    {
+        s_notices.commanded_ms = clock_milliseconds();
+        s_notices.commanding = 0;
+    }
+}
+
+// notices_commanded as a job, with no context
+static void cli_notices_commanded_job(void *context)
+{
+    (void)context;
+    cli_notices_commanded_run();
+}
+
+void notices_commanded(void)
+{
+    job_ring_run(&s_notices_jobs, cli_notices_commanded_job, NULL);
 }
 
 static void cli_notices_break_run(void)

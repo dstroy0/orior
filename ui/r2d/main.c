@@ -172,7 +172,8 @@ static int r2d_view_opened(R2d *r2d)
 }
 
 // The parts of the window taken at the size of the largest monitor: the block, the glyphs, the icons and the colors.
-// Then the chrome begun. The rasters come at the first size. 1, or 0 with the reason said
+// Then the chrome begun, and the settings of orior's folder read. The rasters come at the first size. 1, or 0 with the
+// reason said
 static int r2d_parts_taken(R2d *r2d)
 {
     EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &r2d->monitor_width, .height = &r2d->monitor_height);
@@ -189,11 +190,13 @@ static int r2d_parts_taken(R2d *r2d)
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
     }
     EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
-    r2d->palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
+    r2d->palette = &r2d->palette_own.colors;
     if (!EMBED_CALL(r2d_chrome_begun, R2dCfg, .r2d = r2d))
     {
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.lattice-no-place")) == 0;
     }
+    EMBED_CALL(r2d_preferences_read, R2dCfg, .r2d = r2d);
     return 1;
 }
 

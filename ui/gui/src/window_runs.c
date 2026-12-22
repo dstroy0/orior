@@ -2143,7 +2143,9 @@ int window_trust_ask(const GuiWindowCtx *args)
                                  : command_line_message(trusted ? "window-runs.trust-on" : "window-runs.trust-off");
     if (!EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
                     .owner =
-                        (window->preferences.displayed && window->preferences.focused) ? VIEW_PREFERENCES : VIEW_MAIN,
+                        (window->preferences_view.preferences.displayed && window->preferences_view.preferences.focused)
+                            ? VIEW_PREFERENCES
+                            : VIEW_MAIN,
                     .title = command_line_message("window-runs.trust-project"), .body = body, .labels = s_labels,
                     .count = 2u, .preferred = (answered && !trusted) ? 1u : 0u, .held = 0, .error = 0))
     {
@@ -2207,7 +2209,9 @@ void window_rights_ask(const GuiWindowCtx *args)
                                      command_line_message("window-runs.do-not-allow")};
     window->rights_asked = EMBED_CALL(
         gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
-        .owner = (window->preferences.displayed && window->preferences.focused) ? VIEW_PREFERENCES : VIEW_MAIN,
+        .owner = (window->preferences_view.preferences.displayed && window->preferences_view.preferences.focused)
+                     ? VIEW_PREFERENCES
+                     : VIEW_MAIN,
         .title = title, .body = body, .labels = s_labels, .count = 2u, .preferred = 1u, .held = 0, .error = 0);
     if (!window->rights_asked)
     {
@@ -2231,7 +2235,7 @@ void window_rights_answered(const GuiWindowCtx *args)
                                : (answer.button == 0u)          ? CLI_SCRIPTS_ALLOWED
                                                                 : CLI_SCRIPTS_REFUSED;
     EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = given);
-    EMBED_CALL(window_preference_rights_read, GuiWindowCtx, .window = window);
+    EMBED_CALL(gui_preferences_view.rights_read, GuiPreferencesViewCfg, .view = &window->preferences_view);
     window->pending = 1;
 }
 

@@ -24,6 +24,7 @@
 #include "minimap.h"
 #include "pane.h"
 #include "preferences.h"
+#include "preferences_view.h"
 #include "problems.h"
 #include "rename.h"
 #include "signature.h"
@@ -207,18 +208,11 @@ typedef struct WindowWindow
     // door keeps while a macro's steps go out
     int sessions_held;
     int macro_held;
-    Pointer preferences_pointer;
     Pointer dialog_pointer;
-    GuiPreferences preferences;
-    GuiPreferenceValues preference_values;
-    Raster preferences_raster;
-    Background preferences_ground;
-    Raster preferences_ground_raster;
-    Raster preferences_ground_next;
+    // Preferences, with its window's rasters and pointer
+    GuiPreferencesView preferences_view;
     unsigned int display_width;
     unsigned int display_height;
-    int preferences_pending;
-    int preferences_system_scale;
     // The editor's scrollbar down and across, and the tabs row's scrollbar. Then the scrollbar the pointer drags: 0 for
     // none, 1 down, 2 across and 3 the tabs row's. Then the pixels from the thumb's start to the press, and the tab
     // displayed when the tabs row last moved to show it
@@ -299,7 +293,6 @@ typedef struct WindowWindow
     PaletteOwn palette_own;
     // The palette Preferences shows while the reader chose a language plugin's: the window's colors with that plugin's
     // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none
-    PaletteOwn palette_choice_own;
     char tokens_id[NAME_MAX_LEN];
     // The badges of the script plugins, which the status bar shows. Then the accent of the last plugin that set one,
     // drawn over the palette, empty for none (scripts.h)

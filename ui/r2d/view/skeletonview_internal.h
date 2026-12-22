@@ -121,8 +121,6 @@ typedef struct
     Rect current;
     Rect fields[R2D_SKELETON_FIELDS];
     Rect looping[R2D_SKELETONVIEW_LOOP_WORDS];
-    Rect pane_parts[R2D_SKELETONVIEW_PREFERENCE_PARTS];
-    Rect pane_sections[R2D_SKELETONVIEW_PREFERENCE_SECTIONS];
     Rect menu;
     Rect filters[R2D_SKELETONVIEW_FILTER_WORDS];
     Rect preview_parts[R2D_SKELETONVIEW_PREVIEW_PARTS];
@@ -523,18 +521,6 @@ int skeletonview_filter_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_filter_press(const SkeletonviewCtx *args);
 // the filter button drawn, and the menu of the filters over the rest where it is open (skeletonview_filter.c)
 void skeletonview_filter_draw(const SkeletonviewCtx *args);
-// The floating Preferences laid out where they are open, inside the edges of the view. They start at the top right of
-// the viewport (skeletonview_preferences.c)
-void skeletonview_preferences_laid(const SkeletonviewCtx *args);
-// 1 where `work` is on the open Preferences, with their part put (skeletonview_preferences.c)
-int skeletonview_preferences_hit(const SkeletonviewCtx *args);
-// The press of `work` on a part of the Preferences: a drag of the title begun, the pane closed, or a setting turned.
-// WORK_PASSED for another part (skeletonview_preferences.c)
-unsigned int skeletonview_preferences_press(const SkeletonviewCtx *args);
-// 1 where a drag of the title of the Preferences moved them to the pointer of `work` (skeletonview_preferences.c)
-int skeletonview_preferences_dragged(const SkeletonviewCtx *args);
-// the Preferences drawn over each other part of the view, where they are open (skeletonview_preferences.c)
-void skeletonview_preferences_draw(const SkeletonviewCtx *args);
 // the pane of Duplicate laid out where it is open, in the middle of the viewport (skeletonview_duplicate.c)
 void skeletonview_duplicate_laid(const SkeletonviewCtx *args);
 // 1 where `work` is on the open pane of Duplicate, with its part put (skeletonview_duplicate.c)

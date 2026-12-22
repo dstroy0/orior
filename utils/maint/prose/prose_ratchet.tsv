@@ -975,7 +975,6 @@ utils/test/ui/cli/src/command_line/test_command_line/test_command_line.c	4
 utils/test/ui/cli/src/command_line/test_command_line_help/test_command_line_help.c	4
 utils/test/ui/cli/src/command_line/test_completions/test_completions.c	4
 utils/test/ui/cli/src/command_line/test_file_writing/test_file_writing.c	3
-utils/test/ui/cli/src/command_line/test_notices/test_notices.c	8
 utils/test/ui/cli/src/command_line/test_prompt/test_prompt.c	4
 utils/test/ui/cli/src/comms/test_cli_comms/test_cli_comms.c	15
 utils/test/ui/cli/src/comms/test_comms_grants/test_comms_grants.c	5

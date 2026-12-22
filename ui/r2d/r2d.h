@@ -15,8 +15,8 @@
 // line and from the sessions. The door of tab takes the commands of tab in the same way (reach.h).
 //
 // Four threads run. The window thread takes the inputs and the commands of the door, steps the editor, and draws. The
-// grounds' thread paints the lattice. The baker bakes the sheet of a skeleton, and wakes the window. The pacer wakes the window at the next deadline of the chrome and the editor
-// (main.c, r2d_frame.c, r2d_chrome.c)
+// grounds' thread paints the lattice. The baker bakes the sheet of a skeleton, and wakes the window. The pacer wakes
+// the window at the next deadline of the chrome and the editor (main.c, r2d_frame.c, r2d_chrome.c)
 #ifndef R2D_H
 #define R2D_H
 #include "../../includes/command_line/command_line_base.h"
@@ -41,6 +41,7 @@
 #include "../../includes/window/tip.h"
 #include "../../includes/window/work.h"
 #include "../gui/src/chrome.h"
+#include "../gui/src/preferences_view.h"
 #include "../gui/src/window_ground.h"
 #include "game/game_editor.h"
 #include "sheets/sheets.h"
@@ -54,6 +55,8 @@
 
 // The word of the menu of the catalog of r2d. The strip, the keys and the door of r2d run the commands of that menu
 #define R2D_MENU "r2d"
+// the command of that menu that opens and closes Preferences
+#define R2D_COMMAND_PREFERENCES "r2d-preferences"
 
 // The word of the pacer: 0 while nothing is due, and else the milliseconds until the next deadline plus 1. The
 // greatest value ends the pacer as r2d ends
@@ -64,7 +67,7 @@
 #define R2D_BAKER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
 
 // The tools of the strip at their places. First come the two modes and the two views at the foot of animate mode.
-// Then come the play, the floating Preview and the floating Preferences
+// Then come the play, the floating Preview and the window of Preferences
 #define R2D_TOOL_SETUP 0u
 #define R2D_TOOL_ANIMATE 1u
 #define R2D_TOOL_DOPESHEET 2u
@@ -74,10 +77,12 @@
 #define R2D_TOOL_PREFERENCES 6u
 #define R2D_TOOLS 7u
 
-// the tools of the strip where the file is a .game, at their places: the light batches, then the 2D profiler
+// The tools of the strip where the file is a .game, at their places. They are the light batches, the 2D profiler and
+// the window of Preferences
 #define R2D_GAME_TOOL_BATCHING 0u
 #define R2D_GAME_TOOL_PROFILER 1u
-#define R2D_GAME_TOOLS 2u
+#define R2D_GAME_TOOL_PREFERENCES 2u
+#define R2D_GAME_TOOLS 3u
 
 // the rectangles of the hit test that the caption gives way to: the eye in the bar
 #define R2D_HIT_CLIENTS 1u
@@ -90,12 +95,16 @@
 // The state of r2d. First the file: the top of the tree, the path from that top, and the whole path. Then the view of
 // the file, its key and its place among the views.
 //
-// Then the window: the largest monitor, the system window and its title, its rasters and the raster that it draws
-// into, and its frame. Then the glyphs, the icons and the colors. Then the chrome, the tip of the tool that the pointer
-// rests on, and whether the window owes a frame.
+// Then the window: the largest monitor, the system window and its title. Then its rasters, the raster that it draws
+// into, its frame, and the scale of the system there. Then the glyphs, the icons, the colors of r2d and the palette
+// over them. Then the chrome, the tip of the tool that the pointer rests on, and whether the window owes a frame. Then
+// Preferences and its system window, or NULL where Preferences does not show. Then whether the system opens or closes
+// that window now.
 //
-// Then the pointer that r2d draws, and the shape, the count of bakes and the place last sent to its surface
-// (pointer.h). Then the host of the skeleton view and what holds it, and what the editor showed at the last frame. Then
+// Then the pointer that r2d draws over its main window. Then the pointer last sent to the surface, with its shape, its
+// count of bakes and its scale (pointer.h).
+//
+// Then the host of the skeleton view and what holds it, and what the editor showed at the last frame. Then
 // the count of presses in a row, with the time and place of the last press. Then the serial of the text last baked, and
 // the count of the bakes.
 //
@@ -118,13 +127,19 @@ typedef struct
     Framebuffer framebuffer;
     Raster *raster;
     WindowFrame frame;
+    int system_scale;
     Glyphs glyphs;
     Icons icons;
+    PaletteOwn palette_own;
     const Palette *palette;
     GuiChrome chrome;
     Tip tip;
     int owed;
+    GuiPreferencesView preferences_view;
+    System *preferences_system;
+    int preferences_turning;
     Pointer pointer;
+    const Pointer *pointer_sent;
     unsigned int pointer_shape_sent;
     unsigned int pointer_bakes_sent;
     int pointer_scale_sent;
@@ -226,9 +241,9 @@ int r2d_import_run(const R2dCfg *args);
 // The baker: it bakes the sheet of the skeleton for each count that the window asks for, and wakes the window. A new
 // count or the end of r2d stops a bake before its next frame (r2d_frame.c)
 void r2d_baker(void *context);
-// The frame of the window: the baker asked for the sheet where the text changed, the editor stepped, and the chrome ticked.
-// Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the next
-// deadline (r2d_frame.c)
+// The frame of the window: the baker asked for the sheet where the text changed, the editor stepped, and the chrome
+// ticked. Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the
+// next deadline (r2d_frame.c)
 void r2d_framed(const R2dCfg *args);
 // the pacer, which wakes the window at each deadline that the window gives it, until r2d ends (r2d_chrome.c)
 void r2d_paced(void *context);
@@ -242,7 +257,8 @@ void r2d_pace_told(const R2dCfg *args);
 int r2d_chrome_begun(const R2dCfg *args);
 // the chrome let go and the rasters given back (r2d_chrome.c)
 void r2d_chrome_ended(const R2dCfg *args);
-// The rasters, the chrome and the frame at the client's `width` by `height` and `scale`. The first size makes the
+// The rasters, the chrome and the frame at the client's `width` by `height`. The frame has the scale `scale` of the
+// system times the zoom of Preferences. The first size makes the
 // claim. 1, or 0 where the rasters have no room for the size, which then stays as it was (r2d_chrome.c)
 int r2d_chrome_sized(const R2dCfg *args);
 // The press `input` where the chrome takes it: the top band, a control, the caption, a border and the strip's tools.
@@ -270,8 +286,25 @@ unsigned int r2d_chrome_hit(const R2dCfg *args);
 // chrome on a side or a control, the hand on a tool of the strip, and else the arrow. 1 where the pointer changed
 // (r2d_chrome.c)
 int r2d_chrome_pointed(const R2dCfg *args);
-// The pointer sent to its own surface, as tab sends it (ui/gui/src/thread.c). A new shape or bake sends the picture,
+// The pointer over the main window, or the one over Preferences while it shows there, sent to the surface. Tab sends
+// its own in the same way (ui/gui/src/thread.c). A new shape or bake sends the picture,
 // and a move sends the place alone. On the window thread alone (r2d_frame.c)
 void r2d_pointer_sent(const R2dCfg *args);
+
+// Preferences begun over the glyphs, the colors and the chrome of r2d. 1, or 0 where its lattice has no place
+// (r2d_preferences.c)
+int r2d_preferences_begun(const R2dCfg *args);
+// the settings of orior's folder read, and r2d drawn with them (r2d_preferences.c)
+void r2d_preferences_read(const R2dCfg *args);
+// Preferences opens where it is not open, and closes where it is open. The next frame opens or closes its window
+// (r2d_preferences.c)
+void r2d_preferences_toggled(const R2dCfg *args);
+// The window of Preferences opened or closed as the last command left it. Where it owes a frame, the frame drawn and
+// shown. The frame of the main window calls it (r2d_preferences.c)
+void r2d_preferences_framed(const R2dCfg *args);
+// the time of the next frame of Preferences, 0 where none is due (r2d_preferences.c)
+unsigned long long r2d_preferences_deadline_ms(const R2dCfg *args);
+// the window of Preferences closed, and its lattice and rasters let go (r2d_preferences.c)
+void r2d_preferences_ended(const R2dCfg *args);
 
 #endif

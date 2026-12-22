@@ -580,7 +580,7 @@ static void view_event(const ViewThreadCtx *args)
         {
             EMBED_CALL(gui_window_floated.close, GuiWindowCfg, .window = window);
         }
-        else if (window->preferences.displayed)
+        else if (window->preferences_view.preferences.displayed)
         {
             EMBED_CALL(gui_window_table.preferences_close, GuiWindowCfg, .window = window);
         }
@@ -610,7 +610,7 @@ static void view_event(const ViewThreadCtx *args)
             s_view.floated_opened = 0;
             break;
         }
-        window->preferences.displayed = 0;
+        window->preferences_view.preferences.displayed = 0;
         s_view.preferences_opened = 0;
         break;
     case CLI_VIEW_EVENT_CLOSED:
@@ -760,22 +760,17 @@ static void view_events_take(void)
 static void view_preferences_follow(void)
 {
     WindowWindow *const window = &s_view.window;
-    if (window->preferences.displayed && !s_view.preferences_opened)
+    if (window->preferences_view.preferences.displayed && !s_view.preferences_opened)
     {
         CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_OPEN, .surface = VIEW_PREFERENCES};
-        const int zoomed =
-            (window->system_scale * (int)EMBED_CALL(gui_preferences_step.preference_zoom_percent, GuiPreferencesStepCfg,
-                                                    .step = window->preference_values.zoom_step)) /
-            SCALE_ONE;
-        EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .glyphs = &window->glyphs,
-                   .palette = window->palette, .scale = zoomed, .width_pointer = &order.width,
-                   .height_pointer = &order.height);
+        EMBED_CALL(gui_preferences_view.want, GuiPreferencesViewCfg, .view = &window->preferences_view,
+                   .system_scale = window->system_scale, .width_out = &order.width, .height_out = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.preferences_opened = 1;
         }
     }
-    else if (!window->preferences.displayed && s_view.preferences_opened)
+    else if (!window->preferences_view.preferences.displayed && s_view.preferences_opened)
     {
         const CliViewOrder order = {.type = CLI_VIEW_ORDER_PREFERENCES_CLOSE, .surface = VIEW_PREFERENCES};
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -784,10 +779,10 @@ static void view_preferences_follow(void)
             s_view.presenting_preferences = 0;
         }
     }
-    if (s_view.preferences_opened && window->preferences_pending && !s_view.presenting_preferences)
+    if (s_view.preferences_opened && window->preferences_view.pending && !s_view.presenting_preferences)
     {
         EMBED_CALL(gui_window_table.preferences_draw, GuiWindowCfg, .window = window);
-        if (window->preferences_raster.pixels != NULL)
+        if (window->preferences_view.raster.pixels != NULL)
         {
             ViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = VIEW_PREFERENCES);
             if (map != NULL)
@@ -797,7 +792,7 @@ static void view_preferences_follow(void)
             }
             const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
                                         .surface = VIEW_PREFERENCES,
-                                        .raster = window->preferences_raster,
+                                        .raster = window->preferences_view.raster,
                                         .border_active = window->palette->signal,
                                         .border_inactive = window->palette->line};
             if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
@@ -806,7 +801,7 @@ static void view_preferences_follow(void)
             }
             else
             {
-                window->preferences_pending = 1;
+                window->preferences_view.pending = 1;
             }
         }
     }
@@ -1033,11 +1028,11 @@ static void view_pointer_follow(void)
         surface = VIEW_DIALOG;
         scale = window->dialog.scale;
     }
-    else if (window->preferences_pointer.shown && window->preferences.displayed)
+    else if (window->preferences_view.pointer.shown && window->preferences_view.preferences.displayed)
     {
-        record = &window->preferences_pointer;
+        record = &window->preferences_view.pointer;
         surface = VIEW_PREFERENCES;
-        scale = window->preferences.scale;
+        scale = window->preferences_view.preferences.scale;
     }
     else if (window->floated_pointer.shown && EMBED_CALL(gui_window_floated.open, GuiWindowCfg, .window = window))
     {

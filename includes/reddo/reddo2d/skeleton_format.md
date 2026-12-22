@@ -764,9 +764,9 @@ rows of the curves on show in the Graph alone, and it shows no lock and no filte
 view moves the frames of each, and thus a frame stands at one place across the two. Rows then hides the names of each
 half. A press or a turn of the wheel in a half puts its view on show for the keys. Sync off gives back the tabs.
 
-The gear at the foot of the strip of r2d opens and closes the floating Preferences, and the gear is lit while they are
-open. They float over the editor, at the top right of the viewport at first. They hold the view settings of the Dopesheet, then
-those of the tree. A press on a view setting turns it on or off, and a setting is lit while it is on. A drag of the title moves the pane, and the close mark closes it.
+The gear at the foot of the strip of r2d opens and closes Preferences, and the gear is lit while the window is open. The
+window is that of tabvla. Settings holds the view settings of the Dopesheet, and then those of the tree. A press on a view
+setting turns it on or off, and orior's folder keeps it for the next start of r2d.
 
 Preview in the strip of r2d opens and closes the floating Preview. It plays the text on the tracks of the animation
 state, while the viewport stays the view of the edits. The list of animations is at the bottom left of the pane, and

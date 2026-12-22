@@ -1685,42 +1685,16 @@ static int part_found(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsi
     return found;
 }
 
-// The floating Preferences. They open over the view, and a press on Toolbar turns it off and on. A drag of the title
-// moves the pane with the pointer, and the close mark closes it
-static void preferences_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+// A view setting set, as Preferences sets it. A set to the state that the setting has changes nothing
+static void settings_set_checked(void)
 {
-    int title_x = 0;
-    int title_y = 0;
-    int toolbar_x = 0;
-    int toolbar_y = 0;
-    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
-    const int opened = shown_read().preferences_open &&
-                       part_found(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 1u, &title_x, &title_y) &&
-                       part_found(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u, &toolbar_x, &toolbar_y);
-    cli_check(
-        opened &&
-            (EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
-                        .index = R2D_SKELETONVIEW_PREFERENCES + 3u, .x = toolbar_x, .y = toolbar_y) == WORK_TAKEN) &&
-            !shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR],
-        "the Preferences open over the view, and a press on Toolbar turns it off");
-    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
-    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u);
-    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
-    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
-                     .index = R2D_SKELETONVIEW_PREFERENCES + 1u, .x = title_x, .y = title_y);
-    (void)moved_to(work, frame, glyphs, title_x - 200, title_y + 40, 0u);
-    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
-    const unsigned int moved = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
-                                          .x = title_x - 200, .y = title_y + 40);
-    cli_check(shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR] && shown_read().preferences_placed &&
-                  !shown_read().preferences_held && (moved == R2D_SKELETONVIEW_PREFERENCES + 1u),
-              "a second press turns Toolbar on, and a drag of the title moves the pane with the pointer");
-    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 2u) == (int)WORK_TAKEN) &&
-                  !shown_read().preferences_open &&
-                  (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
-                              .x = title_x - 200, .y = title_y + 40) != R2D_SKELETONVIEW_PREFERENCES + 1u),
-              "the close mark closes the Preferences");
-    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLBAR, .on = 0);
+    const int off = !shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR];
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLBAR, .on = 0);
+    cli_check(off && !shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR],
+              "Toolbar set off is off, and a second set leaves it off");
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLBAR, .on = 1);
+    cli_check(shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR], "Toolbar set on is on");
 }
 
 // The press of the right button at the part `index` of the view, found where it stands. The answer of the view
@@ -2164,7 +2138,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     sheet_view_checked(work, frame, glyphs, key);
     sheet_fields_checked(work, frame, glyphs, key);
     sheet_settings_checked(work, frame, glyphs);
-    preferences_checked(work, frame, glyphs);
+    settings_set_checked();
     sync_checked(work, frame, glyphs);
     box_deselect_checked(work, frame, glyphs, key);
     preview_checked(work, frame, glyphs, key);
@@ -3229,7 +3203,7 @@ static unsigned int tree_rows_counted(unsigned int kind, const char *name)
 
 // The tree settings of Spine on a skeleton whose bone root.hat is a skin bone, with no active skin. At first, the
 // viewport hides the bone that is not active, and the tree shows its row. The two skins stay open, each with a row of
-// the bone. A press on Hide skin bones and constraints in the Preferences hides the row under root alone. With Hide
+// the bone. Hide skin bones and constraints hides the row under root alone. With Hide
 // viewport skin bones off, each bone is active, and so the bone and its row show
 static void skins_hidden_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
@@ -3238,22 +3212,18 @@ static void skins_hidden_checked(Work *work, const WindowFrame *frame, Glyphs *g
                   shown_read().view_settings[R2D_SKELETON_SETTING_VIEWPORT_SKIN] && ((bits[0] & 3ULL) == 1ULL) &&
                   (tree_rows_counted(REDDO2D_TREE_BONE, "hat") == 3u),
               "at first the viewport hides a skin bone that is not active, and the tree shows its row");
-    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
-    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_TREE_SKIN) ==
-               (int)WORK_TAKEN) &&
-                  shown_read().view_settings[R2D_SKELETON_SETTING_TREE_SKIN] &&
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TREE_SKIN);
+    cli_check(shown_read().view_settings[R2D_SKELETON_SETTING_TREE_SKIN] &&
                   (tree_rows_counted(REDDO2D_TREE_BONE, "hat") == 2u),
-              "a press on Hide skin bones and constraints hides the row of the bone that is not active");
+              "Hide skin bones and constraints hides the row of the bone that is not active");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
-    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_VIEWPORT_SKIN);
-    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN);
     bits = shown_read().bones_shown;
     cli_check(!shown_read().view_settings[R2D_SKELETON_SETTING_VIEWPORT_SKIN] && ((bits[0] & 3ULL) == 3ULL) &&
                   (tree_rows_counted(REDDO2D_TREE_BONE, "hat") == 3u),
               "with Hide viewport skin bones off each bone is active, and the bone and its row show");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TREE_SKIN);
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN);
-    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
 }
 
 // A skin bone that two skins name. A press on its skin icon opens both skins and picks the bone under each of them, as
@@ -3348,13 +3318,10 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame, Glyphs *gly
               "a press on the dot of helm hides the keys of crown at once");
     const unsigned int dotted = tree_row_found(REDDO2D_TREE_SKIN, "helm");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + dotted);
-    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
-    cli_check(
-        !shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_ATTACHMENTS] &&
-            (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) ==
-             (int)WORK_TAKEN) &&
-            (shown_read().sheet_rows == 3u),
-        "Show all skin attachments starts off, and a press on it shows the deform with no active skin");
+    cli_check(!shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_ATTACHMENTS],
+              "Show all skin attachments starts off");
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
+    cli_check(shown_read().sheet_rows == 3u, "with Show all skin attachments on, the deform shows with no active skin");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     const unsigned int rim = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "rim");
     const R2dSkeletonEditorShown every = shown_read();
@@ -3372,7 +3339,6 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     cli_check(shown_read().sheet_rows == 3u,
               "with Hide viewport skin bones off, the keys of the skin bone show with no active skin");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN);
-    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_GRAPH);
     const unsigned int graph = shown_read().graph_rows;
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "crown"));
@@ -3446,11 +3412,8 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     cli_check((own == (head + 1u)) && (shown_read().tree[own].hidden == 0u) &&
                   !shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_NAMES],
               "the mesh of the active skin shows its own name under the placeholder, and Hide skin names starts off");
-    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
-    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_SKIN_NAMES) ==
-               (int)WORK_TAKEN) &&
-                  shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_NAMES] &&
-                  (shown_read().tree[own].hidden == 5u) &&
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_NAMES);
+    cli_check(shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_NAMES] && (shown_read().tree[own].hidden == 5u) &&
                   (shown_read().tree[tree_row_found(REDDO2D_TREE_SKIN, "girl")].hidden == 0u),
               "Hide skin names leaves out the name of the active skin and its slash, and the skin keeps its name");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
@@ -3461,7 +3424,6 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
               "with no active skin, Hide skin names leaves each name whole");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_NAMES);
-    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

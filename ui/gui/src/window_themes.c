@@ -176,7 +176,7 @@ EMBED_INLINE unsigned int window_palette_place(const GuiWindowCtx *args)
 // the row of Preferences whose key is `key` given the value `value`, where one is
 void window_preference_row_value(const GuiWindowCtx *args)
 {
-    GuiPreferenceValues *const values = &args->window->preference_values;
+    GuiPreferenceValues *const values = &args->window->preferences_view.values;
     for (unsigned int at = 0u; at < values->rows; at += 1u)
     {
         GuiPreferenceRow *const row = &values->row[at];
@@ -187,7 +187,7 @@ void window_preference_row_value(const GuiWindowCtx *args)
             (void)mmgr_line_finish(&value);
         }
     }
-    args->window->preferences_pending = 1;
+    args->window->preferences_view.pending = 1;
 }
 
 // The palette made anew: the scheme's colors and the displayed file's tokens. The color settings go over them, and the
@@ -215,11 +215,12 @@ void window_palette_rebuild(const GuiWindowCtx *args)
         char value[GUI_PREFERENCES_TEXT];
         if ((state_entry_key(&(StateEntryCfg){.entries = &entries, .at = each, .out = key, .capacity = sizeof(key)}) !=
              NULL) &&
-            cellul.starts(&(CatenaFinitaCfg){.src = key, .other = GUI_WINDOW_COLOR_KEY, .cap = 64ULL}) &&
+            cellul.starts(&(CatenaFinitaCfg){.src = key, .other = GUI_PREFERENCES_COLOR_KEY, .cap = 64ULL}) &&
             (state_entry_text(
                  &(StateEntryCfg){.entries = &entries, .at = each, .out = value, .capacity = sizeof(value)}) != NULL))
         {
-            EMBED_CALL(window_color_apply, GuiWindowCtx, .window = window, .key = key, .value = value);
+            (void)EMBED_CALL(gui_preferences_view.setting_apply, GuiPreferencesViewCfg,
+                             .view = &window->preferences_view, .key = key, .value = value);
         }
     }
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
@@ -234,10 +235,11 @@ void window_palette_rebuild(const GuiWindowCtx *args)
                        .color = theme->color[at].color);
         }
     }
-    if (window->preferences.palette_chosen != 0u)
+    if (window->preferences_view.preferences.palette_chosen != 0u)
     {
-        const GuiPreferenceChange chosen = {.at = window->preferences.palette_chosen};
-        EMBED_CALL(window_palette_choose, GuiWindowCtx, .window = window, .change = &chosen);
+        const GuiPreferenceChange chosen = {.at = window->preferences_view.preferences.palette_chosen};
+        EMBED_CALL(gui_preferences_view.palette_choose, GuiPreferencesViewCfg, .view = &window->preferences_view,
+                   .change = &chosen);
     }
     // the accent of the last script plugin that set one, over the scheme, the settings and the theme
     Color accent = window->palette->signal;
@@ -695,7 +697,7 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
     {
         char key[GUI_PREFERENCES_TEXT + 16u];
         VerbaLinea line = {key, sizeof(key), 0ULL};
-        mmgr_line_put(&line, GUI_WINDOW_COLOR_KEY);
+        mmgr_line_put(&line, GUI_PREFERENCES_COLOR_KEY);
         mmgr_line_put(&line, name);
         (void)mmgr_line_finish(&line);
         char text[GUI_PREFERENCES_TEXT];

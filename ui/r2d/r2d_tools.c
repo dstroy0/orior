@@ -6,10 +6,10 @@
 // For a skeleton, Setup and Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph
 // set the view at the foot, and the tool of that view is lit. Play starts and stops the play, and its tool is lit while
 // the animation plays. Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the
-// strip, opens and closes the floating Preferences. The tool of each floating window is lit while the window is open.
+// strip, opens and closes the window of Preferences. The tool of each is lit while it is open.
 //
-// For a game, one tool opens and closes the light batches of the frame, and one the 2D profiler. Each is lit while its
-// own is open
+// For a game, one tool opens and closes the light batches of the frame, and one the 2D profiler. Preferences is at the
+// foot of the strip there too. Each is lit while its own is open
 #include "r2d.h"
 
 // The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
@@ -21,11 +21,12 @@ static const Tool s_skeleton_tools[R2D_TOOLS] = {
     {"r2d.graph", "profile", "menu.r2d.r2d-graph", "r2d-graph", TOOL_TOP, 0, 0},
     {"r2d.play", "play", "menu.r2d.r2d-play", "r2d-play", TOOL_TOP, 0, 0},
     {"r2d.preview", "view", "menu.r2d.r2d-preview", "r2d-preview", TOOL_TOP, 0, 0},
-    {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", "r2d-preferences", TOOL_FOOTER, 0, 0},
+    {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", R2D_COMMAND_PREFERENCES, TOOL_FOOTER, 0, 0},
 };
 static const Tool s_game_tools[R2D_GAME_TOOLS] = {
     {"r2d.batching", "stage", "menu.r2d.r2d-batching", "r2d-batching", TOOL_TOP, 0, 0},
     {"r2d.profiler", "profile", "menu.r2d.r2d-profiler", "r2d-profiler", TOOL_TOP, 0, 0},
+    {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", R2D_COMMAND_PREFERENCES, TOOL_FOOTER, 0, 0},
 };
 static const R2dToolSet s_skeleton_set = {s_skeleton_tools, R2D_TOOLS};
 static const R2dToolSet s_game_set = {s_game_tools, R2D_GAME_TOOLS};
@@ -69,15 +70,15 @@ static void tools_skeleton_used(unsigned int at)
     {
         EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
     }
-    else if (at == R2D_TOOL_PREFERENCES)
-    {
-        EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
-    }
 }
 
 void r2d_tool_used(const R2dCfg *args)
 {
-    if (!args->r2d->game)
+    if (args->at == (args->r2d->game ? R2D_GAME_TOOL_PREFERENCES : R2D_TOOL_PREFERENCES))
+    {
+        r2d_preferences_toggled(args);
+    }
+    else if (!args->r2d->game)
     {
         tools_skeleton_used(args->at);
     }
@@ -95,6 +96,7 @@ void r2d_tools_lit(const R2dCfg *args)
 {
     const R2dSkeletonEditorShown *const shown = &args->r2d->shown;
     SideMenu *const strip = &args->r2d->chrome.side_menu;
+    const int preferring = args->r2d->preferences_view.preferences.displayed;
     strip->collapsed = 0;
     if (args->r2d->game)
     {
@@ -103,8 +105,9 @@ void r2d_tools_lit(const R2dCfg *args)
         strip->displayed = SIDE_MENU_NONE;
         strip->foot = SIDE_MENU_NONE;
         strip->right = SIDE_MENU_NONE;
-        strip->window_lit =
-            (batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u) | (profiling ? (1u << R2D_GAME_TOOL_PROFILER) : 0u);
+        strip->window_lit = (batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u) |
+                            (profiling ? (1u << R2D_GAME_TOOL_PROFILER) : 0u) |
+                            (preferring ? (1u << R2D_GAME_TOOL_PREFERENCES) : 0u);
         return;
     }
     strip->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
@@ -112,6 +115,6 @@ void r2d_tools_lit(const R2dCfg *args)
                   : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
                                                                : (int)R2D_TOOL_DOPESHEET;
     strip->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
-    strip->window_lit = ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
-                        ((shown->preferences_open != 0) ? (1u << R2D_TOOL_PREFERENCES) : 0u);
+    strip->window_lit =
+        ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) | (preferring ? (1u << R2D_TOOL_PREFERENCES) : 0u);
 }

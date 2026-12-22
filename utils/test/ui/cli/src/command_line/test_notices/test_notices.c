@@ -6,9 +6,9 @@
 //
 // Its cases come from the first suite test_notices.
 //
-// test_notices.c: the notices: one answering a command displayed at once for five seconds, a failure fifteen in its
-// first line, one answering nothing waiting for the keys to rest or a break, Do Not Disturb stopping every one until it
-// ends, and Silence putting a type away until it is displayed again
+// The notice of a command shows at once for five seconds, and a failure shows for fifteen with its first line. Each
+// other notice waits until the keys rest or until a break. Do Not Disturb stops all notices until it ends. Silence puts
+// a type away until a call shows it again
 #include "includes/command_line/command_line.h"
 #include "includes/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -31,7 +31,7 @@ static void clock_passes(unsigned long long milliseconds)
     }
 }
 
-// the key `name` pressed in the editor, a key with a modifier commanding
+// the key `name` pressed in the editor, where a key with a modifier gives a command
 static void key_pressed(const char *name)
 {
     notices_key(&(NoticesCfg){.name = name, .editing = 1});
@@ -53,8 +53,8 @@ static int showing(const char *text)
 {
     char notice[PATH_MAX_LEN] = "";
     const int noticed = notice_displayed(&(NoticesCfg){.text_out = notice});
-    return noticed && cellul.eq(&(CatenaFinitaCfg){
-                          .src = notice, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES});
+    return noticed &&
+           cellul.eq(&(CatenaFinitaCfg){.src = notice, .cap = POOL_BYTES, .other = text, .other_cap = POOL_BYTES});
 }
 
 void test_a_notice_answering_a_command_shows_at_once_and_is_five_seconds(void)
@@ -70,8 +70,7 @@ void test_a_notice_answering_a_command_shows_at_once_and_is_five_seconds(void)
                                  (deadline <= now + NOTICES_DISPLAYED_MS),
                              "the word is five seconds");
     notices_press(&(NoticesCfg){.part = NOTICES_PRESS_NOTICE});
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}),
-                              "a press on the word takes it away");
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}), "a press on the word takes it away");
 }
 
 void test_a_failure_is_fifteen_seconds_and_shows_its_first_line(void)
@@ -82,6 +81,40 @@ void test_a_failure_is_fifteen_seconds_and_shows_its_first_line(void)
     TEST_ASSERT_TRUE(showing("saved.txt: it could not be written"));
     TEST_ASSERT_TRUE(command_line_notice_failed());
     TEST_ASSERT_TRUE(notices_due_ms() > clock_milliseconds() + NOTICES_DISPLAYED_MS);
+    notices_rested();
+}
+
+void test_a_notice_of_a_long_command_shows_at_once(void)
+{
+    notices_rested();
+    key_pressed("Ctrl+S");
+    clock_passes(NOTICES_ANSWERS_MS + 100ULL);
+    notice_post(&(NoticesCfg){.text = "The save ended.", .failed = 1});
+    TEST_ASSERT_TRUE_MESSAGE(showing("The save ended."), "the command still runs, and its notice answers it");
+    notices_commanded();
+    notices_rested();
+}
+
+void test_a_notice_after_a_long_command_shows_at_once(void)
+{
+    notices_rested();
+    key_pressed("Ctrl+S");
+    clock_passes(NOTICES_ANSWERS_MS + 100ULL);
+    notices_commanded();
+    notice_post(&(NoticesCfg){.text = "The job ended.", .failed = 0});
+    TEST_ASSERT_TRUE_MESSAGE(showing("The job ended."), "the time of an answer starts as the command ends");
+    notices_rested();
+}
+
+void test_a_notice_of_a_command_of_the_command_line_shows_at_once(void)
+{
+    notices_rested();
+    notices_commanded();
+    clock_passes(NOTICES_ANSWERS_MS + 100ULL);
+    notices_command();
+    notice_post(&(NoticesCfg){.text = "No comment has it.", .failed = 1});
+    TEST_ASSERT_TRUE(showing("No comment has it."));
+    notices_commanded();
     notices_rested();
 }
 
@@ -123,8 +156,7 @@ void test_focus_stops_every_notice_until_it_ends(void)
     TEST_ASSERT_TRUE(notices_focused());
     TEST_ASSERT_EQUAL_UINT(1u, notices_waiting());
     command_line_notices_break();
-    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}),
-                              "a break does not end Do Not Disturb");
+    TEST_ASSERT_FALSE_MESSAGE(notice_displayed(&(NoticesCfg){.text_out = NULL}), "a break does not end Do Not Disturb");
     notices_press(&(NoticesCfg){.part = NOTICES_PRESS_FOCUS});
     TEST_ASSERT_FALSE_MESSAGE(notices_focused(), "a press on Do Not Disturb ends it");
     TEST_ASSERT_TRUE(showing("Stopped by Do Not Disturb."));
@@ -189,8 +221,7 @@ void test_the_types_put_away_are_restored_from_the_folders_entries(void)
     cli_unity_folder("notices_state", folder);
     TEST_ASSERT_TRUE(EMBED_CALL(state_folder.save, StateFolderCfg, .folder = folder, .changes = s_changes,
                                 .length = sizeof(s_changes) - 1u, .err_msg = &err_msg));
-    StateEntries entries =
-        state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_text_owner});
+    StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_text_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);
     notices_restore(&(NoticesCfg){.entries = &entries});
     state_entries_release(&(StateEntriesCfg){.entries = &entries, .owner = g_text_owner});

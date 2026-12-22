@@ -7,7 +7,8 @@
 // Each frame runs the commands of the door, and asks the baker for the sheet where the text changed. The baker bakes on
 // a thread of its own, and the editor shows the last sheet until the new one is there. Then the frame steps the editor
 // and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's parts over
-// them, in the order of tab (ui/gui/src/window_step.c). Last it tells the pacer the next wake
+// them, in the order of tab (ui/gui/src/window_step.c). Then the window of Preferences follows (r2d_preferences.c).
+// Last it tells the pacer the next wake
 #include "r2d.h"
 
 // the time and the distance of a double press, those of the main window of tab
@@ -135,6 +136,7 @@ void r2d_framed(const R2dCfg *args)
     {
         r2d_drawn(r2d);
     }
+    r2d_preferences_framed(args);
     EMBED_CALL(r2d_pace_told, R2dCfg, .r2d = r2d);
 }
 
@@ -218,15 +220,18 @@ static void r2d_key_passed(R2d *r2d, const char *name)
 void r2d_pointer_sent(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    Pointer *const pointer = &r2d->pointer;
-    const int scale = r2d->frame.scale;
+    // the pointer is over one window at a time: Preferences while its own shows, and else the main window
+    const int preferring = (r2d->preferences_system != NULL) && r2d->preferences_view.pointer.shown;
+    Pointer *const pointer = preferring ? &r2d->preferences_view.pointer : &r2d->pointer;
+    System *const system = preferring ? r2d->preferences_system : r2d->system;
+    const int scale = preferring ? r2d->preferences_view.preferences.scale : r2d->frame.scale;
     const Rect part = EMBED_CALL(window_pointer_read.rect, PointerReadCfg, .pointer_read = pointer, .scale = scale);
     const int shown = pointer->shown && (part.width > 0) && (part.height > 0);
     if (!shown)
     {
         if (r2d->pointer_shown_sent)
         {
-            EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = 0u, .system_read = r2d->system, .shown = 0);
+            EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = 0u, .system_read = system, .shown = 0);
             r2d->pointer_shown_sent = 0;
         }
         return;
@@ -235,12 +240,13 @@ void r2d_pointer_sent(const R2dCfg *args)
     // picture from the one on the surface
     const Color *const picture = EMBED_CALL(pointer_raster.picture, PointerRasterCfg, .pointer = pointer,
                                             .palette = r2d->palette, .scale = scale);
-    const int pictured = (r2d->pointer_shape_sent == pointer->shape) &&
+    const int pictured = (r2d->pointer_sent == pointer) && (r2d->pointer_shape_sent == pointer->shape) &&
                          (r2d->pointer_bakes_sent == pointer->sheet.bakes) && (r2d->pointer_scale_sent == scale);
     // a picture's sides are a few dozen pixels, not negative
-    EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = 0u, .system_read = r2d->system,
+    EMBED_CALL(window_system_pointer.put, SystemPointerCfg, .at = 0u, .system_read = system,
                .picture = pictured ? NULL : picture, .width = (unsigned int)part.width,
                .height = (unsigned int)part.height, .x = part.x, .y = part.y, .shown = 1);
+    r2d->pointer_sent = pointer;
     r2d->pointer_shape_sent = pointer->shape;
     r2d->pointer_bakes_sent = pointer->sheet.bakes;
     r2d->pointer_scale_sent = scale;
@@ -254,6 +260,11 @@ static void r2d_input(const EachInputCfg *args)
     // Explicit cast reads the context as the state that the open gave
     R2d *const r2d = (R2d *)args->context;
     const Input *const input = args->input;
+    // the system can give the focus while it makes the window, before r2d has the window and its view
+    if (r2d->system == NULL)
+    {
+        return;
+    }
     r2d->owed = 1;
     // the pointer follows each move, press, release and wheel, and goes off the window as the pointer leaves
     if ((input->type == INPUT_MOVED) || (input->type == INPUT_DOWN) || (input->type == INPUT_UP) ||
@@ -310,6 +321,12 @@ static void r2d_input(const EachInputCfg *args)
     {
         (void)EMBED_CALL(window_work.text, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
                          .text = input->text, .length = input->size);
+    }
+    else if (input->type == INPUT_FOCUS)
+    {
+        // the focus is on the main window, and not on Preferences
+        r2d->preferences_view.preferences.focused = 0;
+        r2d->preferences_view.pending = 1;
     }
     else
     {

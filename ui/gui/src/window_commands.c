@@ -756,10 +756,12 @@ int window_command_run(const GuiWindowCtx *args)
         EMBED_CALL(window_preferences_toggle, GuiWindowCtx, .window = window);
         // Preferences opened lists its rows anew from the settings as they are, which the CLI writes to as it goes
         char folder[PATH_MAX_LEN];
-        if (window->preferences.displayed && EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
+        if (window->preferences_view.preferences.displayed &&
+            EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
         {
             StateEntries fresh = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
-            EMBED_CALL(window_preference_rows_read, GuiWindowCtx, .window = window, .entries = &fresh);
+            EMBED_CALL(gui_preferences_view.rows_read, GuiPreferencesViewCfg, .view = &window->preferences_view,
+                       .entries = &fresh);
             state_entries_release(&(StateEntriesCfg){.entries = &fresh});
         }
     }
@@ -1072,7 +1074,8 @@ int window_command_run(const GuiWindowCtx *args)
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "zoom-out") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "zoom-reset"))
     {
-        EMBED_CALL(window_zoom_stepped, GuiWindowCtx, .window = window, .name = name);
+        EMBED_CALL(gui_preferences_view.zoom_stepped, GuiPreferencesViewCfg, .view = &window->preferences_view,
+                   .name = name);
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "show-release-notes"))
     {
@@ -1143,14 +1146,14 @@ int window_command_run(const GuiWindowCtx *args)
             notices_show_again(&(NoticesCfg){.type = args->words[0]});
         }
     }
-    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_REDUCE_KEY))
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_PREFERENCES_REDUCE_KEY))
     {
         // on or off by its word, else turned from what shows, the saved setting or the system's wish
         const char *const first_word = (args->count != 0u) ? args->words[0] : "";
         const int on = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "on");
         const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = first_word, .key = "off");
         window->chrome.motion_saved = on || (!off && !(window->chrome.motion_saved || window->chrome.motion_system));
-        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_REDUCE_KEY,
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_PREFERENCES_REDUCE_KEY,
                    .value = window->chrome.motion_saved ? "true" : "false");
         EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 0);
     }
@@ -1651,7 +1654,9 @@ int window_command_named(const char *command, const char *const *words, unsigned
         // the flag word, where it is, comes before the title
         const unsigned int first = error ? 1u : 0u;
         const unsigned int owner =
-            (window->preferences.displayed && window->preferences.focused) ? VIEW_PREFERENCES : VIEW_MAIN;
+            (window->preferences_view.preferences.displayed && window->preferences_view.preferences.focused)
+                ? VIEW_PREFERENCES
+                : VIEW_MAIN;
         const int asked =
             (count >= first + 3u) &&
             EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window, .owner = owner,
