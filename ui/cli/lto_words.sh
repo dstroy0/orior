@@ -51,3 +51,41 @@ if [ -z "$lto_booted" ] || [ -z "$lto_looked" ] || [ "$lto_looked" -lt "$lto_boo
     find "$LTO_CACHE" -type f -size 0 -delete
     touch "$lto_scanned"
 fi
+# One build runs at a time on the machine. The host faults under more than two compiles at once. JOBS bounds the
+# compiles of one build, and this lock keeps two builds from a sum past that bound.
+#
+# The lock is in the folder of the state of orior, as home.c finds it. Thus each clone of the tree uses the same lock.
+# A script that a build runs has the lock of that build through ORIOR_BUILD_LOCK. A build waits while another process
+# holds the lock.
+#
+# The file `owner` in the lock holds the process of the build. The build removes a lock that has no live owner, or that
+# is older than the start of the machine. A new lock has no `owner` for a moment, and then the build waits
+if [ -z "${ORIOR_BUILD_LOCK:-}" ]; then
+    if [ -n "${ORIOR_HOME:-}" ]; then
+        lto_home="$ORIOR_HOME"
+    elif [ -n "${APPDATA:-}" ]; then
+        lto_home="$APPDATA/orior"
+    else
+        lto_home="${XDG_CONFIG_HOME:-$HOME/.config}/orior"
+    fi
+    mkdir -p "$lto_home"
+    lto_lock="$lto_home/building"
+    lto_waits=""
+    until mkdir "$lto_lock" 2>/dev/null; do
+        lto_owner="$(cat "$lto_lock/owner" 2>/dev/null || true)"
+        lto_locked="$(stat -c %Y "$lto_lock" 2>/dev/null || stat -f %m "$lto_lock" 2>/dev/null || true)"
+        if { [ -n "$lto_owner" ] && ! kill -0 "$lto_owner" 2>/dev/null; } ||
+            { [ -n "$lto_booted" ] && [ -n "$lto_locked" ] && [ "$lto_locked" -lt "$lto_booted" ]; }; then
+            rm -rf "$lto_lock"
+            continue
+        fi
+        [ -n "$lto_waits" ] || echo "  another build runs, process ${lto_owner:-unknown}: this build waits" >&2
+        lto_waits=1
+        sleep 1
+    done
+    echo "$$" > "$lto_lock/owner"
+    export ORIOR_BUILD_LOCK="$$"
+    trap 'rm -rf "$lto_lock"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+fi
