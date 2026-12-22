@@ -372,14 +372,17 @@ void skeletonview_graph_draw(const SkeletonviewCtx *args)
                    EMBED_CALL(skeletonview_before_rect, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid),
                .text = "first", .lit = 0ULL);
     const int bottom = laid->names.y + laid->names.height;
+    // a row that the foot of the names cuts stays above it
+    WorkCfg listed = *work;
+    listed.rect = laid->names;
     Rect rect = {laid->names.x, laid->names.y, laid->names.width, laid->row};
     for (unsigned int at = shown->graph_first; (at < shown->graph_rows) && (rect.y < bottom); at += 1u)
     {
         if ((unsigned long long)shown->graph[at].line == args->lit)
         {
-            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->hover);
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed, .rect = rect, .color = palette->hover);
         }
-        EMBED_CALL(graph_name_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
+        EMBED_CALL(graph_name_draw, SkeletonviewCtx, .work = &listed, .shown = shown, .laid = laid, .at = at,
                    .rect = rect);
         rect.y += laid->row;
     }

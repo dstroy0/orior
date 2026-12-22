@@ -425,19 +425,22 @@ void skeletonview_sheet_rows_draw(const SkeletonviewCtx *args)
                .color = palette->line);
     EMBED_CALL(skeletonview_sheet_ruler_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid);
     const int bottom = laid->names.y + laid->names.height;
+    // a row that the foot of the names cuts stays above it
+    WorkCfg listed = *work;
+    listed.rect = (Rect){laid->names.x, laid->names.y, laid->names.width + laid->keys.width, laid->names.height};
     Rect rect = {laid->names.x, laid->names.y, laid->names.width + laid->keys.width, laid->row};
     for (unsigned int at = shown->sheet_first; (at < shown->sheet_rows) && (rect.y < bottom); at += 1u)
     {
         const Rect name = {rect.x, rect.y, laid->names.width, rect.height};
         if ((unsigned long long)shown->sheet[at].line == args->lit)
         {
-            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = name, .color = palette->hover);
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed, .rect = name, .color = palette->hover);
         }
-        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = &listed,
                    .rect = (Rect){laid->keys.x, rect.y + rect.height - 1, laid->keys.width, 1}, .color = palette->line);
-        EMBED_CALL(sheet_name_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
+        EMBED_CALL(sheet_name_draw, SkeletonviewCtx, .work = &listed, .shown = shown, .laid = laid, .at = at,
                    .rect = name);
-        EMBED_CALL(sheet_keys_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid, .at = at,
+        EMBED_CALL(sheet_keys_draw, SkeletonviewCtx, .work = &listed, .shown = shown, .laid = laid, .at = at,
                    .rect = (Rect){laid->keys.x, rect.y, laid->keys.width, rect.height});
         rect.y += laid->row;
     }

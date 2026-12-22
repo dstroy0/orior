@@ -2054,6 +2054,25 @@ static void sheet_fields_checked(Work *work, const WindowFrame *frame, Glyphs *g
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
 }
 
+// The foot of the names cuts the row 1 of the tab on show, 6 pixels under its top. The cursor of the text lights that
+// row, and its ground stays above the strip under the names
+static void names_cut_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                              const Palette *palette)
+{
+    const int wanted = R2D_SKELETONVIEW_ROW + 6;
+    EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_ANIMATION,
+               .size = R2D_PANEL_TAB + (2 * R2D_SKELETONVIEW_BAR) + R2D_SKELETONVIEW_ROW + wanted);
+    const Rect plot = plot_placed(frame);
+    const int foot = plot.y + plot.height;
+    const int x = plot.x - 2;
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check((plot.height == wanted) && (pixel_at(raster, x, foot - 1) == palette->hover),
+              "the foot of the names cuts the row of the cursor, and the part that shows is lit");
+    cli_check(pixel_at(raster, x, foot + 2) != palette->hover, "the part of the row past the foot does not show");
+    EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_ANIMATION,
+               .size = R2D_PANEL_ANIMATION_HEIGHT);
+}
+
 // The Graph of the bone root, whose statement holds the cursor: the overview, the bone, and the curve of rotate, with
 // its dot set. The curve is a line in the link color from 0 at frame 0 to 180 at frame 2. The key that the Dopesheet
 // selected stands selected in the Graph too. A dot hides and shows its curves, Frame fits the selected key, Auto fits
@@ -2168,9 +2187,11 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
                   (cursor.line == 5ULL),
               "a press on the name of the bone puts the cursor on its statement");
+    names_cut_checked(raster, work, frame, glyphs, palette);
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_DOPESHEET) == (int)WORK_TAKEN) &&
                   (shown_read().tab == R2D_SKELETON_EDITOR_DOPESHEET),
               "a press on the tab Dopesheet shows the Dopesheet again");
+    names_cut_checked(raster, work, frame, glyphs, palette);
     sheet_rows_checked(work, frame, glyphs, key);
     clip_buttons_checked(work, frame, glyphs, key);
     sheet_view_checked(work, frame, glyphs, key);
