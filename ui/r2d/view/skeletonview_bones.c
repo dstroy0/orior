@@ -93,6 +93,49 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
     return WORK_CURSOR;
 }
 
+void skeletonview_row_revealed(const SkeletonviewCtx *args)
+{
+    Position cursor = {0ULL, 0ULL};
+    if (!EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor))
+    {
+        return;
+    }
+    // the lines of a skeleton count from 1, and the line of the cursor from 0
+    const unsigned int place = EMBED_CALL(r2d_skeleton_fold.revealed, R2dSkeletonEditorCfg, .line = cursor.line + 1ULL);
+    const int row = (args->laid->row > 0) ? args->laid->row : 1;
+    // the height of the tree is not negative
+    const unsigned int held = (unsigned int)(args->laid->tree.height / row);
+    const int outside = (place < args->laid->first) || (place >= (args->laid->first + held));
+    if ((place != REDDO2D_NONE) && outside)
+    {
+        args->work->work->scroll = place;
+    }
+}
+
+unsigned int skeletonview_bone_dragged(const SkeletonviewCtx *args)
+{
+    const SkeletonviewPlace place =
+        EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args->work, .laid = args->laid);
+    // Alt of Spine moves a handle alone, and Shift keeps its angle
+    const unsigned int keep = (((args->work->mods & MOD_ALT) != 0u) ? REDDO2D_EDIT_ALONE : 0u) |
+                              (((args->work->mods & MOD_SHIFT) != 0u) ? REDDO2D_EDIT_ANGLE : 0u);
+    return EMBED_CALL(r2d_skeleton_editor.dragged, R2dSkeletonEditorCfg, .key = args->shown->key, .x = place.x,
+                      .y = place.y, .grip = place.grip, .keep = keep)
+               ? WORK_EDITED
+               : WORK_TAKEN;
+}
+
+void skeletonview_tree_scrolled(const SkeletonviewCtx *args)
+{
+    // the rows on show are the tree's height over the height of a row, not negative
+    const unsigned int seen = (unsigned int)(args->laid->tree.height / ((args->laid->row > 0) ? args->laid->row : 1));
+    const unsigned int most = (args->shown->seen > seen) ? (args->shown->seen - seen) : 0u;
+    // the scroll and the rows are far fewer than an int counts
+    const long long asked = (long long)args->laid->first + (long long)args->work->rows;
+    // the scroll lies between 0 and `most`, inside an unsigned int
+    args->work->work->scroll = (asked < 0LL) ? 0u : ((asked > (long long)most) ? most : (unsigned int)asked);
+}
+
 int skeletonview_bones_swept(const SkeletonviewCtx *args)
 {
     if (!args->shown->bone_boxing)

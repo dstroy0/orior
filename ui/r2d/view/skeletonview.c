@@ -238,28 +238,6 @@ static int skeletonview_hit(const WorkCfg *args)
     return 0;
 }
 
-// The tree shows the row of the bone at the cursor of the text `key`. A press in the viewport does this, as the
-// Hierarchy of Unity shows a pick of the Scene. The closed rows over it open, and the tree scrolls to it where it is
-// out of view
-static void skeletonview_row_revealed(const SkeletonviewCtx *args)
-{
-    Position cursor = {0ULL, 0ULL};
-    if (!EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor))
-    {
-        return;
-    }
-    // the lines of a skeleton count from 1, and the line of the cursor from 0
-    const unsigned int place = EMBED_CALL(r2d_skeleton_fold.revealed, R2dSkeletonEditorCfg, .line = cursor.line + 1ULL);
-    const int row = (args->laid->row > 0) ? args->laid->row : 1;
-    // the height of the tree is not negative
-    const unsigned int held = (unsigned int)(args->laid->tree.height / row);
-    const int outside = (place < args->laid->first) || (place >= (args->laid->first + held));
-    if ((place != REDDO2D_NONE) && outside)
-    {
-        args->work->work->scroll = place;
-    }
-}
-
 // A press on a word of the toolbar picks it, and a press on a word of the mode switch sets the mode. A press on a
 // control of the playback uses it. A press on a row of the tree puts the cursor of the text on its statement. The row
 // of an animation also makes it the active animation. A press on a bone puts the cursor on its statement too, and in
@@ -433,13 +411,7 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
     {
         return WORK_TAKEN;
     }
-    // the rows on show are the tree's height over the height of a row, not negative
-    const unsigned int seen = (unsigned int)(laid.tree.height / ((laid.row > 0) ? laid.row : 1));
-    const unsigned int most = (shown.seen > seen) ? (shown.seen - seen) : 0u;
-    // the scroll and the rows are far fewer than an int counts
-    const long long asked = (long long)laid.first + (long long)args->rows;
-    // the scroll lies between 0 and `most`, inside an unsigned int
-    args->work->scroll = (asked < 0LL) ? 0u : ((asked > (long long)most) ? most : (unsigned int)asked);
+    EMBED_CALL(skeletonview_tree_scrolled, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     return WORK_TAKEN;
 }
 
@@ -473,14 +445,7 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     {
         return sheet;
     }
-    const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = args, .laid = &laid);
-    // Alt of Spine moves a handle alone, and Shift keeps its angle
-    const unsigned int keep = (((args->mods & MOD_ALT) != 0u) ? REDDO2D_EDIT_ALONE : 0u) |
-                              (((args->mods & MOD_SHIFT) != 0u) ? REDDO2D_EDIT_ANGLE : 0u);
-    return EMBED_CALL(r2d_skeleton_editor.dragged, R2dSkeletonEditorCfg, .key = shown.key, .x = place.x, .y = place.y,
-                      .grip = place.grip, .keep = keep)
-               ? WORK_EDITED
-               : WORK_TAKEN;
+    return EMBED_CALL(skeletonview_bone_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
 }
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the

@@ -454,6 +454,15 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args);
 // The press on the row `at` of the tree. Set Parent and Add to Skin take it while one of them is on. Else it picks the
 // row and puts the cursor on its statement
 unsigned int skeletonview_row_press(const SkeletonviewCtx *args);
+// The tree shows the row of the bone at the cursor of the text `key`. A press in the viewport does this, as the
+// Hierarchy of Unity shows a pick of the Scene. The closed rows over it open, and the tree scrolls to it where it is
+// out of view (skeletonview_bones.c)
+void skeletonview_row_revealed(const SkeletonviewCtx *args);
+// The tree scrolled by the rows of the wheel, no further than its last row at its foot (skeletonview_bones.c)
+void skeletonview_tree_scrolled(const SkeletonviewCtx *args);
+// The bone or the vertex of the press dragged to the pointer. WORK_EDITED where its statement takes new values, else
+// WORK_TAKEN (skeletonview_bones.c)
+unsigned int skeletonview_bone_dragged(const SkeletonviewCtx *args);
 // the button `at` of R2D_SKELETON_TREE_DOT_* drawn in `rect` at the right of a row of the tree
 void skeletonview_dot_draw(const SkeletonviewCtx *args);
 // What stands before the name of the row `at` of the tree, drawn at `x` in the second text color. A placeholder has the
