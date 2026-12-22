@@ -19,3 +19,4 @@ import NoiseCatalog.RankForm
 import NoiseCatalog.Head
 import NoiseCatalog.Program
 import NoiseCatalog.Bytes
+import NoiseCatalog.Values

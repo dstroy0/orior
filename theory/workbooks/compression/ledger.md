@@ -4476,7 +4476,7 @@ Status: adopted on the host. No device ran it. The batch's read back and the bat
 kcr codes a run of bytes as tokens: a literal, a repeat of one of four distances, or a new distance. The file
 theory/noise_catalog/NoiseCatalog/Bytes.lean models the decoder of kcr_bytes.c. The decoder asks for one decision at a
 time, and the range coder of Range.lean answers. Program.lean holds that join. It also covers many streams that share
-one model, as the strips of a floor do. No proof of the strips uses it yet.
+one model, as the strips of a floor do. The entry after this one uses it.
 
 | theorem | what it proves |
 |---|---|
@@ -4517,5 +4517,52 @@ of the work into the next.
 
 A decode that takes a damaged code gives the right count of bytes, and those bytes can be wrong. The seal finds that,
 where a file has one. The byte form alone does not.
+
+Status: proved in Lean and checked on the host. The coder did not change.
+
+## The values of a floor and the order of its strips in Lean (host)
+
+A large floor codes in strips of 64 columns. Each strip has a range of its own, and one model learns from all of them.
+A strip can thus read a chance that another strip moved. The file theory/noise_catalog/NoiseCatalog/Values.lean proves
+that the floor still comes back.
+
+| theorem | what it proves |
+|---|---|
+| `value_follow` | each value of a magnitude below 2^32 comes back from its decisions |
+| `near_reads` | the contexts of a value follow from eight places and the lattice before |
+| `floor_rise` | the order of the host runs each value of a floor one time |
+| `floor_ordered` | each place that a context reads comes before its reader |
+| `floor_restores` | the floor comes back from its strips, for any model that learns in that order |
+| `floor_damaged_inside` | over any bytes, each question lies inside the tables of the model |
+
+`floor_restores` names no rate and no mixer. A change to one can move the size, and it can lose no value
+while each chance stays in the coder's span.
+
+The proof leaves five things out.
+
+- The parent of a value: the theorem asks that the floors above hold it. The layout of the bands must give that.
+- The head of a plane: `walk_restores` covers it in any order that is sound. No proof gives its order yet.
+- The workers: the model runs the strips of a round one after another.
+- The model's own steps: the proof takes any, and so it does not say that the host and the device step alike.
+- The device: it codes the columns of a round in step, which is another order.
+
+The check kcr_values_check takes compression_context.c whole and runs its workers. It marks each value as the coder
+codes it. Each context then tests the marks of the places that it reads. It ran 18 checks, and 0 failed.
+
+| lattice, t z y x | planes | values | damaged streams |
+|---|---:|---|---:|
+| 1 1 601 715 | 1 | small | 12 |
+| 1 1 601 715, with a lattice before | 1 | small | 0 |
+| 1 1 3500 129 | 1 | most are 0 | 12 |
+| 5 1 291 333 | 1 | small | 12 |
+| 5 1 291 333 | 1 | to 2^29 | 0 |
+| 2 5 211 257 | 2 | small | 12 |
+
+The first form of the check failed 2 of the 18. The wide values pass the first room of the encode, and the encode then
+codes the lattice again. The check counted those values as a fault. It now takes whole passes alone.
+
+A control started every strip of a band in one round. All 16 checks of the order then failed, and the 2 checks of one
+value passed. The check can thus see a wrong order. Under the address and the undefined sanitizer of clang, no report
+names the coder.
 
 Status: proved in Lean and checked on the host. The coder did not change.
