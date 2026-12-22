@@ -530,6 +530,17 @@ static int krep_construction_fit(const KrepFileRead *read, const unsigned long l
            (head[KREP_CONSTRUCTION_SIDE_BYTES] == (left - words - names));
 }
 
+// 1 where no start passes the one after it. With the last start at the count of bytes, each member lies inside them
+static int krep_starts_rise(const unsigned long long *starts, unsigned long long leaves)
+{
+    int rises = 1;
+    for (unsigned long long leaf = 0ULL; rises && (leaf < leaves); leaf += 1ULL)
+    {
+        rises = starts[leaf] <= starts[leaf + 1ULL];
+    }
+    return rises;
+}
+
 static int krep_members_read(KrepFileRead *read, const unsigned long long head[KREP_CONSTRUCTION_HEAD_WORDS],
                              EngineSideBytes *side, EngineError *error)
 {
@@ -568,8 +579,10 @@ static int krep_members_read(KrepFileRead *read, const unsigned long long head[K
            KREP_IO(krep_words_read(read, side->pixel_stored, leaves) != 0, side->pixel_stored, error) &&
            KREP_IO(krep_words_read(read, side->byte_start, leaves + 1u) != 0, side->byte_start, error) &&
            KREP_IO(krep_words_read(read, side->name_start, leaves + 1u) != 0, side->name_start, error) &&
-           KREP_CHECK((side->byte_start[leaves] == bytes) && (side->name_start[leaves] == names), side, error,
-                      ENGINE_ERROR_LOGIC) &&
+           KREP_CHECK((side->byte_start[leaves] == bytes) && (side->name_start[leaves] == names) &&
+                          krep_starts_rise(side->byte_start, side->leaves) &&
+                          krep_starts_rise(side->name_start, side->leaves),
+                      side, error, ENGINE_ERROR_LOGIC) &&
            KREP_IO(krep_words_read(read, side->member_crc, leaves) != 0, side->member_crc, error) &&
            KREP_IO(krep_words_read(read, side->member_bytes, leaves) != 0, side->member_bytes, error) &&
            KREP_IO(krep_bytes_read(read, side->names, (size_t)names) != 0, side->names, error) &&

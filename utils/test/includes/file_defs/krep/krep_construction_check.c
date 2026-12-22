@@ -325,15 +325,24 @@ int program_main(int argc, char **argv)
     unsigned int fell = 0u;
     const int changed = check_changed(8192u, &taken, &fell);
     check_line("changed", "of 8,192 sets with one byte changed, each that reads has the writer's head and run",
-               changed && (taken != 0u) && (taken != 8192u));
+               changed && (taken != 0u) && (taken != 8192u) && (fell == 0u));
 
+    // crooked_refused, then the same of the names, and two starts that are equal
     const EngineSideBytes crooked = check_fair(1000ULL);
     const unsigned long long crooked_size = check_put(&crooked);
+    const int bytes_refused = (crooked_size != 0ULL) && check_refused(crooked_size, 2ULL);
+    const EngineSideBytes named = check_fair(2ULL);
+    named.name_start[1] = 1000ULL;
+    const unsigned long long named_size = check_put(&named);
+    const int names_refused = (named_size != 0ULL) && check_refused(named_size, 2ULL);
+    const EngineSideBytes empty = check_fair(3ULL);
+    const unsigned long long empty_size = check_put(&empty);
+    check_line("starts", "the reader refuses a start past the bytes or the names, and takes a member of no bytes",
+               bytes_refused && names_refused && (empty_size != 0ULL) && !check_refused(empty_size, 2ULL));
+
     check_count("shorter and longer forms tested:", tested);
     check_count("changed sets that read:", taken);
     check_count("of these, sets whose starts do not rise:", fell);
-    check_count("starts_open, 1 where the reader takes a start past the bytes:",
-                ((crooked_size != 0ULL) && !check_refused(crooked_size, 2ULL)) ? 1ULL : 0ULL);
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  krep_construction_check: ");
     mmgr_line_decimal(out, s_passed + s_failed, 1u);

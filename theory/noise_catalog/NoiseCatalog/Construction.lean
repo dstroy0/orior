@@ -19,8 +19,9 @@ the writer and the reader.
 - `fit_holds`: the check of the room holds in each case, once the code gives its count of bytes.
 - `raw_fits`: no sum of the counts passes 64 bits.
 - `members_back`: where the starts are the sums of the lengths, each member's bytes come back.
-- `inside`: where the starts rise, each member lies inside the bytes.
-- `starts_open`: the reader takes starts that do not rise. A member of such a set lies outside the bytes.
+- `starts_rise`: the starts that the writers make rise, and so the reader takes them.
+- `inside` and `named_inside`: in each set that reads, each member and each name lies inside its bytes.
+- `crooked_refused`: a witness of a set whose starts fall. The reader once took it, and arto then read outside the bytes.
 -/
 
 namespace NoiseCatalog.Construction
@@ -142,6 +143,40 @@ theorem readTable_only (n : Nat) (bs ws rest : List Nat) (hb : ∀ b ∈ bs, b <
           | inr hw => exact h3 w hw
     · simp at h
 
+/-! ## Starts that rise -/
+
+/-- `krep_starts_rise`: no start passes the one after it. -/
+def rises : List Nat → Bool
+  | a :: b :: starts => decide (a ≤ b) && rises (b :: starts)
+  | _ => true
+
+theorem rises_next (starts : List Nat) (h : rises starts = true) (i : Nat) (hi : i + 1 < starts.length) :
+    starts.getD i 0 ≤ starts.getD (i + 1) 0 := by
+  induction starts generalizing i with
+  | nil => simp at hi
+  | cons a starts ih =>
+    cases starts with
+    | nil => simp at hi
+    | cons b starts =>
+      simp only [rises, Bool.and_eq_true, decide_eq_true_eq] at h
+      cases i with
+      | zero => exact h.1
+      | succ i =>
+        have hn := ih h.2 i (by simpa using hi)
+        simpa only [List.getD_cons_succ] using hn
+
+theorem rises_last (starts : List Nat) (n : Nat) (hl : starts.length = n + 1) (h : rises starts = true) (i : Nat)
+    (hi : i ≤ n) : starts.getD i 0 ≤ starts.getD n 0 := by
+  have step : ∀ k, i + k ≤ n → starts.getD i 0 ≤ starts.getD (i + k) 0 := by
+    intro k
+    induction k with
+    | zero => intro _; exact Nat.le_refl _
+    | succ k ih =>
+      intro hk
+      exact Nat.le_trans (ih (by omega)) (rises_next starts h (i + k) (by omega))
+  have := step (n - i) (by omega)
+  rwa [show i + (n - i) = n by omega] at this
+
 /-! ## The set -/
 
 /-- `EngineSideBytes`: a word of each table for a member, one start more in each table of starts, the names and the
@@ -160,8 +195,8 @@ deriving DecidableEq, Repr
 /-- The members of a set. -/
 def Side.leaves (s : Side) : Nat := s.pixelAt.length
 
-/-- What the reader makes sure of, and what the writer needs: the counts, the last start of each table, and words of
-64 bits. -/
+/-- What the reader makes sure of, and what the writer needs. These are the counts, the last start of each table, starts
+that rise, and words of 64 bits. -/
 structure Shape (s : Side) : Prop where
   some : 0 < s.leaves
   few : s.leaves < 2 ^ 40
@@ -174,6 +209,8 @@ structure Shape (s : Side) : Prop where
   sized : s.sizes.length = s.leaves
   bytesEnd : s.byteStart.getD s.leaves 0 = s.bytes.length
   namesEnd : s.nameStart.getD s.leaves 0 = s.names.length
+  bytesRise : rises s.byteStart = true
+  namesRise : rises s.nameStart = true
   words : ∀ w ∈ s.pixelAt ++ s.pixelStored ++ s.byteStart ++ s.nameStart ++ s.crcs ++ s.sizes, w < word
 
 /-- `krep_members_put`: the run of bytes that the coder takes. -/
@@ -214,7 +251,8 @@ def readMembers (leaves names bytes : Nat) (run : List Nat) : Option Side :=
         match readTable (leaves + 1) r3 with
         | none => none
         | some (nameStart, r4) =>
-          if byteStart.getD leaves 0 = bytes ∧ nameStart.getD leaves 0 = names then
+          if byteStart.getD leaves 0 = bytes ∧ nameStart.getD leaves 0 = names ∧ rises byteStart = true ∧
+              rises nameStart = true then
             match readTable leaves r4 with
             | none => none
             | some (crcs, r5) =>
@@ -248,7 +286,7 @@ theorem readMembers_put (s : Side) (h : Shape s) :
   rw [h.sized] at t6
   unfold readMembers laid
   simp only [t1, t2, t3, t4, t5, t6]
-  rw [ite_eq_left ⟨h.bytesEnd, h.namesEnd⟩, ite_eq_left (List.length_append), List.take_left, List.drop_left]
+  rw [ite_eq_left ⟨h.bytesEnd, h.namesEnd, h.bytesRise, h.namesRise⟩, ite_eq_left (List.length_append), List.take_left, List.drop_left]
 
 theorem readMembers_only (leaves names bytes : Nat) (run : List Nat) (s : Side) (hb : ∀ b ∈ run, b < 256)
     (h1 : 0 < leaves) (h2 : leaves < 2 ^ 40) (h3 : names < 2 ^ 48) (h4 : bytes < 2 ^ 48)
@@ -294,7 +332,8 @@ theorem readMembers_only (leaves names bytes : Nat) (run : List Nat) (s : Side) 
       obtain ⟨a6, l6, w6⟩ := readTable_only _ _ _ _ b5 e6
       have n1 : (r6.take names).length = names := by rw [List.length_take]; omega
       have n2 : (r6.drop names).length = bytes := by rw [List.length_drop]; omega
-      refine ⟨?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, l1, n1, n2⟩
+      refine ⟨?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hends.2.2.1, hends.2.2.2,
+        ?_⟩, l1, n1, n2⟩
       · simp only [laid]
         rw [List.take_append_drop, ← a6, ← a5, ← a4, ← a3, ← a2, ← a1]
       · simp only [Side.leaves]; omega
@@ -307,7 +346,7 @@ theorem readMembers_only (leaves names bytes : Nat) (run : List Nat) (s : Side) 
       · simp only [Side.leaves]; omega
       · simp only [Side.leaves]; omega
       · simp only [Side.leaves, l1, n2]; exact hends.1
-      · simp only [Side.leaves, l1, n1]; exact hends.2
+      · simp only [Side.leaves, l1, n1]; exact hends.2.1
       · intro w hw
         simp only [List.mem_append] at hw
         rcases hw with ((((hw | hw) | hw) | hw) | hw) | hw
@@ -553,34 +592,32 @@ theorem members_back (ms : List (List Nat)) (i : Nat) (hi : i < ms.length) :
     member (startsOf 0 ms) ms.flatten i = ms[i] := by
   simpa using members_from ms [] i hi
 
-/-- Starts that rise. -/
-def Rises (starts : List Nat) : Prop := ∀ i, i + 1 < starts.length → starts.getD i 0 ≤ starts.getD (i + 1) 0
+/-- The starts that the writers make rise. -/
+theorem starts_rise (at_ : Nat) (ms : List (List Nat)) : rises (startsOf at_ ms) = true := by
+  induction ms generalizing at_ with
+  | nil => rfl
+  | cons m ms ih =>
+    have h := ih (at_ + m.length)
+    cases ms with
+    | nil => simp [startsOf, rises]
+    | cons m' ms =>
+      simp only [startsOf] at h ⊢
+      rw [rises, h, Bool.and_true, decide_eq_true_eq]
+      omega
 
-theorem rises_last (starts : List Nat) (n : Nat) (hl : starts.length = n + 1) (h : Rises starts) (i : Nat)
-    (hi : i ≤ n) : starts.getD i 0 ≤ starts.getD n 0 := by
-  have step : ∀ k, i + k ≤ n → starts.getD i 0 ≤ starts.getD (i + k) 0 := by
-    intro k
-    induction k with
-    | zero => intro _; exact Nat.le_refl _
-    | succ k ih =>
-      intro hk
-      exact Nat.le_trans (ih (by omega)) (h (i + k) (by omega))
-  have := step (n - i) (by omega)
-  rwa [show i + (n - i) = n by omega] at this
-
-/-- In a set whose starts rise, each member lies inside the side bytes, and its count does not wrap. -/
-theorem inside (s : Side) (h : Shape s) (hr : Rises s.byteStart) (i : Nat) (hi : i < s.leaves) :
+/-- In a set that reads, each member lies inside the side bytes, and its count does not wrap. -/
+theorem inside (s : Side) (h : Shape s) (i : Nat) (hi : i < s.leaves) :
     s.byteStart.getD i 0 ≤ s.byteStart.getD (i + 1) 0 ∧ s.byteStart.getD (i + 1) 0 ≤ s.bytes.length := by
-  refine ⟨hr i (by rw [h.starts]; omega), ?_⟩
+  refine ⟨rises_next _ h.bytesRise i (by rw [h.starts]; omega), ?_⟩
   rw [← h.bytesEnd]
-  exact rises_last _ _ h.starts hr _ (by omega)
+  exact rises_last _ _ h.starts h.bytesRise _ (by omega)
 
 /-- The same of the names. -/
-theorem named_inside (s : Side) (h : Shape s) (hr : Rises s.nameStart) (i : Nat) (hi : i < s.leaves) :
+theorem named_inside (s : Side) (h : Shape s) (i : Nat) (hi : i < s.leaves) :
     s.nameStart.getD i 0 ≤ s.nameStart.getD (i + 1) 0 ∧ s.nameStart.getD (i + 1) 0 ≤ s.names.length := by
-  refine ⟨hr i (by rw [h.named]; omega), ?_⟩
+  refine ⟨rises_next _ h.namesRise i (by rw [h.named]; omega), ?_⟩
   rw [← h.namesEnd]
-  exact rises_last _ _ h.named hr _ (by omega)
+  exact rises_last _ _ h.named h.namesRise _ (by omega)
 
 /-! ## Rows for the check on the C -/
 
@@ -593,12 +630,9 @@ def crooked : Side := { fair with byteStart := [0, 1000, 3] }
 theorem fair_row : readMembers 2 3 3 (laid fair) = some fair ∧ (laid fair).length = 118 ∧
     member fair.byteStart fair.bytes 0 = [10, 11] ∧ member fair.byteStart fair.bytes 1 = [12] := by decide
 
-/-- The reader takes a start past the side bytes. It tests the last start alone, and so no theorem can put the
-members of a set that it takes inside the bytes. -/
-theorem starts_open : readMembers 2 3 3 (laid crooked) = some crooked ∧ ¬ Rises crooked.byteStart ∧
-    crooked.bytes.length < crooked.byteStart.getD 1 0 := by
-  refine ⟨by decide, ?_, by decide⟩
-  intro h
-  exact absurd (h 1 (by decide)) (by decide)
+/-- The reader refuses a start past the side bytes or past the names. It takes two equal starts, a member of no bytes. -/
+theorem crooked_refused : readMembers 2 3 3 (laid crooked) = none ∧
+    readMembers 2 3 3 (laid { fair with nameStart := [0, 1000, 3] }) = none ∧
+    (readMembers 2 3 3 (laid { fair with byteStart := [0, 3, 3] })).isSome := by decide
 
 end NoiseCatalog.Construction

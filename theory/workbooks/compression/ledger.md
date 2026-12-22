@@ -4769,7 +4769,7 @@ The proof leaves these out.
 
 Status: proved in Lean and checked on the host. The format and the reader did not change.
 
-## The construction set in Lean, and an open fault of its reader (host)
+## The construction set in Lean, and a fault of its reader (host)
 
 A construction set holds what writes a parent's file around its samples: six tables, the members' names and their side
 bytes. The file theory/noise_catalog/NoiseCatalog/Construction.lean models its writer and its reader in krep_io.c. It
@@ -4784,12 +4784,12 @@ joins them to the proof of the byte coder in Bytes.lean.
 | `longer_refused` | a set with bytes after its code does not read |
 | `raw_fits` | no sum of the counts passes 64 bits |
 | `members_back` | each member's bytes come back from the starts that the writers make |
-| `inside` | where the starts rise, each member lies inside the side bytes |
-| `starts_open` | the reader takes starts that do not rise |
+| `inside`, `named_inside` | in each set that reads, each member and each name lies inside its bytes |
+| `starts_rise` | the starts that the writers make rise |
 
 A set has many byte forms, as a shard does not. Two parses of one run give two codes, and both decode to that run.
 
-The check krep_construction_check puts sets through krep_io.c and the byte coder. It ran 6 checks, and 0 failed.
+The check krep_construction_check puts sets through krep_io.c and the byte coder. It ran 7 checks, and 0 failed.
 
 | what the check did | count |
 |---|---:|
@@ -4798,15 +4798,16 @@ The check krep_construction_check puts sets through krep_io.c and the byte coder
 | sets with one byte drawn again | 8,192 |
 | of these, sets that still read, each with the writer's head and run | 2,351 |
 
-Two controls each change the reader.
+Three controls each change the reader.
 
 | control | checks that fail |
 |---|---:|
-| the reader leaves out both tests of the file's end | 2 of 6 |
-| the reader leaves out the test of the last starts | 1 of 6 |
+| the reader leaves out both tests of the file's end | 2 of 7 |
+| the reader leaves out the test of the last starts | 1 of 7 |
+| the reader leaves out the test of starts that rise | 1 of 7 |
 
-The proof found a fault. The reader tests the last start of each table alone, and the bridges index with each start. No
-theorem can thus put the members inside the bytes. A set with one moved start showed what arto does with it.
+The proof found a fault. The reader tested the last start of each table alone, and the bridges index with each start. No
+theorem could thus put the members inside the bytes. A set with one moved start showed what arto then did with it.
 
 | file with a start at 1,000,000,000,000 | `-t` | `-d` |
 |---|---|---|
@@ -4814,10 +4815,14 @@ theorem can thus put the members inside the bytes. A set with one moved start sh
 | a shard, in the starts of the side bytes | refuses it | refuses it |
 | a shard, in the starts of the names | refuses it | ends on a bus error |
 
-The roots stop the first two. The decode of a shard names its file before it tests a root. A reader that also asks for
-starts that rise closes the fault. On a copy of krep_io.c that test refuses the moved start, and the 6 checks pass.
-The fault is open, and the test waits for a decision.
+The roots stop the first two. The decode of a shard names its file before it tests a root.
+
+`krep_construction_parse` now refuses a set in which a start passes the one after it. The format is the same. arto
+refuses both shards of the table in `-t` and in `-d`, with an error and no fault.
+
+Files with good starts still read. Five TIFF and FITS parents and a FITS shard of three images give the same files as
+before. Each source comes back byte for byte. The organoid zarr, a shard of 10 crystals, does too.
 
 The proof leaves out the reads of the disk, the room of the pool, and what each bridge does with the side bytes.
 
-Status: proved in Lean and checked on the host. One fault is open.
+Status: proved in Lean and checked on the host. The reader refuses starts that fall.
