@@ -221,10 +221,10 @@ static void bake_roots_made(Bake *bake, unsigned int first, unsigned int count)
     }
 }
 
-// The frames of one lane. The frame of the setup pose comes first, where the caller asks for it. Then come the frames of
-// each animation from its start, one step of the fps apart. The lane steps the pose of each frame, and draws only its own. The physics
-// comes to rest at the start of an animation, and a loop goes from the end back to 0. The answer is REDDO2D_READ, or
-// the refusal of a frame
+// The frames of one lane. The frame of the setup pose comes first, where the caller asks for it. Then come the frames
+// of each animation from its start, one step of the fps apart. The lane steps the pose of each frame, and draws only
+// its own. The physics comes to rest at the start of an animation, and a loop goes from the end back to 0. The answer
+// is REDDO2D_READ, or the refusal of a frame
 static unsigned int bake_lane_drawn(Bake *bake, const BakeLane *lane)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
@@ -383,6 +383,10 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     answer = (answer == REDDO2D_READ) ? bake_mesh_kinds_found(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_art_made(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_meshes_made(bake) : answer;
+    if ((answer == REDDO2D_READ) && (args->images_out != NULL))
+    {
+        bake_images_put(bake);
+    }
     if ((answer == REDDO2D_READ) && (live != NULL))
     {
         bake_live_made(bake);

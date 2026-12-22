@@ -71,10 +71,12 @@ void r2d_sheets_released(R2dSheetMade *made)
     sheets_cell_released(made->spans);
     sheets_cell_released(made->bones);
     sheets_cell_released(made->outlines);
+    sheets_cell_released(made->images);
     made->frames = NULL;
     made->spans = NULL;
     made->bones = NULL;
     made->outlines = NULL;
+    made->images = NULL;
 }
 
 // the place of the file of `key`, else NULL. The table holds R2D_SHEETS places, and each read walks it whole
@@ -295,6 +297,27 @@ static void sheets_outlines_job(void *context)
             .cell = place->made.outlines, .offset = offset + records, .dst = args->places_out, .bytes = places});
 }
 
+// The job of an image: the first record of its name with a size, read from the cell of the images. The name finds the
+// image in the last sheet of the file, whatever its puts are
+static void sheets_image_job(void *context)
+{
+    SheetsJob *const job = (SheetsJob *)context;
+    const SheetsPlace *const place = sheets_found(job->key);
+    const unsigned int count = ((place != NULL) && (place->made.images != NULL)) ? place->made.head.images : 0u;
+    Reddo2dBakeImage *const image = job->args->image_out;
+    for (unsigned int at = 0u; (job->answer == 0) && (at < count); at += 1u)
+    {
+        job->answer =
+            g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = place->made.images,
+                                                                   .offset = (size_t)at * sizeof(Reddo2dBakeImage),
+                                                                   .dst = image,
+                                                                   .bytes = sizeof(Reddo2dBakeImage)}) &&
+            (image->width != 0u) && (image->height != 0u) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = image->name, .other = job->args->name,
+                       .cap = REDDO2D_CHAIN_BYTES);
+    }
+}
+
 // The job `run` of the store for the file of the path of `args`. Its answer
 static int sheets_ran(const CliServersSheetsCfg *args, void (*run)(void *context))
 {
@@ -333,6 +356,11 @@ int r2d_sheets_bones(const CliServersSheetsCfg *args)
 int r2d_sheets_outlines(const CliServersSheetsCfg *args)
 {
     return sheets_ran(args, sheets_outlines_job);
+}
+
+int r2d_sheets_image(const CliServersSheetsCfg *args)
+{
+    return sheets_ran(args, sheets_image_job);
 }
 
 // the job of the end: each place given back

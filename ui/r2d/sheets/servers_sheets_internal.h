@@ -23,8 +23,9 @@ typedef struct
 
 // A sheet as the bake makes it. It holds its mark and its head. Then it holds the movable cell of each page, of the
 // frames and of the animations. Then comes the cell of the bones of each frame, the frames in the order of their table.
-// Last is the cell of the outlines of each frame in the same order: the records of a frame, then their vertices. A
-// cell is NULL where its table is empty
+//
+// The cell of the outlines of each frame follows in the same order: the records of a frame, then their vertices. Last
+// is the cell of the images, one for each attachment. A cell is NULL where its table is empty
 typedef struct
 {
     R2dSheetMark mark;
@@ -34,6 +35,7 @@ typedef struct
     const CarcerMovableEntry *spans;
     const CarcerMovableEntry *bones;
     const CarcerMovableEntry *outlines;
+    const CarcerMovableEntry *images;
 } R2dSheetMade;
 
 // The mark of the sheet of the file of `key` into `mark_out`. 1, or 0 where the store keeps no sheet of the file

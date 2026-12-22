@@ -368,6 +368,7 @@ static unsigned int art_groups_placed(Bake *bake)
         if ((answer == REDDO2D_READ) && (region->kind == BAKE_GROUP))
         {
             art_group_placed(bake, at, &kept[1]);
+            region->image = (Raster){.width = kept[3], .height = kept[4]};
         }
         if ((answer == REDDO2D_READ) && (region->kind == BAKE_MESH_GROUP))
         {
@@ -408,10 +409,25 @@ static void art_shapes_placed(Bake *bake)
         {
             const Raster *const image = args->rasters[args->parts_read[region->source].file];
             bake->images[record->first_shape] = image;
+            region->image = (Raster){.width = image->width, .height = image->height};
             art_image_size(&skeleton->attachments[at], image, region->reach);
             region->reach[0] *= 0.5f;
             region->reach[1] *= 0.5f;
         }
+    }
+}
+
+void bake_images_put(const Bake *bake)
+{
+    const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    for (unsigned int at = 0u; at < skeleton->count.attachments; at += 1u)
+    {
+        Reddo2dBakeImage *const image = &bake->args->images_out[at];
+        const BakeRegion *const region = &bake->regions[at];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->name, .src = skeleton->attachments[at].path,
+                   .bytes = REDDO2D_CHAIN_BYTES);
+        image->width = region->image.width;
+        image->height = region->image.height;
     }
 }
 

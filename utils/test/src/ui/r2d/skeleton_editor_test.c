@@ -3653,9 +3653,9 @@ static void parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     const unsigned int bare = shown_read().properties;
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "girl"));
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "hat"));
-    cli_check((bare == R2D_SKELETON_PROPERTIES_NONE) &&
+    cli_check((bare == R2D_SKELETON_PROPERTIES_MESH) &&
                   (shown_read().properties == R2D_SKELETON_PROPERTIES_ATTACHMENT) && (shown_read().parenting == 0u),
-              "a press on an attachment shows Set Parent while a skin is active");
+              "a press on a mesh shows Mesh alone, and Set Parent too while a skin is active");
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN) &&
                   (shown_read().parenting == 1u) && (key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) &&
                   (shown_read().parenting == 0u),

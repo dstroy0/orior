@@ -26,8 +26,7 @@ typedef struct
     unsigned int row;
 } ParentRead;
 
-// 1 where the last press picked an attachment, and the cursor is still on its statement
-static int parent_held(void)
+int skeleton_editor_attachment_held(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const unsigned int row = editor->attachment_row;
@@ -37,7 +36,7 @@ static int parent_held(void)
 
 int skeleton_editor_parent_shown(void)
 {
-    return skeleton_editor_skinned() && parent_held();
+    return skeleton_editor_skinned() && skeleton_editor_attachment_held();
 }
 
 int skeleton_editor_parenting(void)

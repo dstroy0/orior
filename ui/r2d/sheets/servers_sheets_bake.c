@@ -148,6 +148,20 @@ static int bake_kept(SheetsBake *bake)
             &(CarcerMovableCfg){.cell = made->outlines, .offset = 0u, .src = outlines, .bytes = outlines_bytes});
     }
     g_platform_guard->buf_release(laid, g_servers_owner);
+    // the sheet holds the images in a cell of its own, which goes whole into the movable cell
+    const size_t images =
+        (sheet->images != NULL) ? (size_t)sheet->skeleton.count.attachments * sizeof(Reddo2dBakeImage) : 0u;
+    made->images = (images != 0u) ? g_platform_guard->movable_buf_alloc(images, g_servers_owner) : NULL;
+    if ((images != 0u) && (made->images == NULL))
+    {
+        return 0;
+    }
+    if (images != 0u)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = made->images, .offset = 0u, .src = sheet->images, .bytes = images});
+    }
+    made->head.images = (images != 0u) ? sheet->skeleton.count.attachments : 0u;
     made->head.frames = atlas->regions_count;
     unsigned int setup_count = 0u;
     made->head.setup = EMBED_CALL(reddo2d_atlas.frames, Reddo2dAtlasCfg, .atlas_read = atlas,
@@ -205,8 +219,8 @@ static void bake_made(const CliServersSheetsCfg *args, SheetsBake *bake, const c
         (answer == REDDO2D_READ)
             ? EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = args->text, .length = (unsigned int)args->size,
                          .folder = folder, .page_side = REDDO2D_BAKE_SIDE, .budget = R2D_SHEETS_BUDGET, .bones = 1u,
-                         .setup = setup, .page_put = bake_page_put, .stopped = bake_stopped, .context = bake, .sheet = &bake->sheet,
-                         .owner = g_servers_owner, .line_out = &line, .step_out = &step)
+                         .setup = setup, .page_put = bake_page_put, .stopped = bake_stopped, .context = bake,
+                         .sheet = &bake->sheet, .owner = g_servers_owner, .line_out = &line, .step_out = &step)
             : answer;
     if (answer == REDDO2D_READ)
     {

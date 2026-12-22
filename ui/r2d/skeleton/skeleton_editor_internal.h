@@ -638,6 +638,10 @@ void skeleton_editor_run_made(SkeletonEditorRun *run, const unsigned int *places
 unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run);
 // 1 where Set Parent shows: a skin is active, and the pick of the tree is an attachment (skeleton_editor_parent.c)
 int skeleton_editor_parent_shown(void);
+// 1 where the last press picked an attachment, and the cursor is still on its statement (skeleton_editor_parent.c)
+int skeleton_editor_attachment_held(void);
+// Mesh of the picked attachment, one of R2D_SKELETON_MESH_* (skeleton_editor_mesh.c)
+unsigned int skeleton_editor_mesh_offered(void);
 // 1 while Set Parent takes the next press in the tree (skeleton_editor_parent.c)
 int skeleton_editor_parenting(void);
 // The options that the pane of Duplicate shows, the bits of REDDO2D_DUPLICATE_* (skeleton_editor_duplicate.c)

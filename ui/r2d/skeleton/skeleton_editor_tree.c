@@ -78,6 +78,15 @@ static const char *tree_name_shown(const Reddo2dSkeleton *skeleton, const Reddo2
                : EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = row);
 }
 
+// Mesh of the attachment, one of R2D_SKELETON_MESH_*. A region of shapes has no image, and a linked mesh takes the
+// vertices of its parent. Neither has it
+static unsigned int tree_meshed(const Reddo2dAttachment *attachment)
+{
+    const int region = (attachment->type == REDDO2D_ATTACHMENT_REGION) && (attachment->shapes == 0u);
+    return (attachment->type == REDDO2D_ATTACHMENT_MESH) ? R2D_SKELETON_MESH_ON
+                                                         : (region ? R2D_SKELETON_MESH_OFF : R2D_SKELETON_MESH_NONE);
+}
+
 // Room in the table of the editor for `count` rows. 1, or 0 where the pool gives no larger cell and the table keeps its
 // old rows
 static int tree_room_taken(unsigned int count)
@@ -190,6 +199,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         editor->skin_row = skinned ? at : editor->skin_row;
         const int attached =
             (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments);
+        row->mesh = attached ? tree_meshed(&skeleton->attachments[rows[at].place]) : R2D_SKELETON_MESH_NONE;
         // the active skin has a row with no attachment under a placeholder that it does not fill
         const unsigned int vacant = (rows[at].kind == REDDO2D_TREE_VACANT) ? skin : REDDO2D_NONE;
         const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : vacant;

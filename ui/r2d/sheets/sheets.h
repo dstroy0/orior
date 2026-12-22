@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// sheets.h: the sheets that r2d bakes, one for each file of a skeleton. R2d bakes the text of a skeleton once after each
-// change and puts its sheet here (servers_sheets_bake.c). The editor reads the sheet of its file, and owns no cell of it
-// (servers_sheets.c).
+// sheets.h: the sheets that r2d bakes, one for each file of a skeleton. R2d bakes the text of a skeleton once after
+// each change and puts its sheet here (servers_sheets_bake.c). The editor reads the sheet of its file, and owns no cell
+// of it (servers_sheets.c).
 //
 // Only a job of the ring of the sheets reads and writes them. Each read names the count of puts of the head that the
 // reader holds, and refuses where a put came after it. The reader then reads the head again
@@ -50,7 +50,7 @@ typedef struct
 // come the frame of the setup pose, REDDO2D_NONE where the sheet has none. Then come the count of the bones and the
 // line of each bone, from 1.
 //
-// Then come the count of the outlines of a frame and the room of their vertices (bake.h).
+// Then come the count of the outlines of a frame, the room of their vertices, and the count of the images (bake.h).
 // Last come the text of a refusal and its bytes, 0 where the bake reads whole
 typedef struct
 {
@@ -69,6 +69,7 @@ typedef struct
     unsigned int bone_lines[REDDO2D_BONES];
     unsigned int outlines;
     unsigned int outline_room;
+    unsigned int images;
     char refusal[R2D_SHEETS_REFUSAL];
     unsigned int refusal_length;
 } R2dSheetHead;
@@ -103,6 +104,9 @@ int r2d_sheets_bones(const CliServersSheetsCfg *args);
 // vertices go into `places_out` as x and y, which has room for `room` vertices. Each is in the pixels of the frame
 // before its trim (bake.h). 1, or 0 as for a span, or where the outlines of a frame pass the room
 int r2d_sheets_outlines(const CliServersSheetsCfg *args);
+// The image `name` of the sheet of `path` into `image_out`, with its size in pixels (bake.h). 1, or 0 where the servers
+// keep no sheet of the file or the sheet has no such image
+int r2d_sheets_image(const CliServersSheetsCfg *args);
 // every sheet given back, with none kept
 void r2d_sheets_ended(void);
 
@@ -128,6 +132,8 @@ struct CliServersSheetsCfg
     Reddo2dBakeBone *bones_out;
     Reddo2dBakeOutline *outlines_out;
     float *places_out;
+    const char *name;
+    Reddo2dBakeImage *image_out;
     unsigned int count;
     unsigned int room;
 };
@@ -141,8 +147,9 @@ typedef struct
     int (*row)(const CliServersSheetsCfg *args);
     int (*bones)(const CliServersSheetsCfg *args);
     int (*outlines)(const CliServersSheetsCfg *args);
+    int (*image)(const CliServersSheetsCfg *args);
 } CliServersSheetsNs;
-EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row, bones, outlines);
+EMBED_TABLE_LAYOUT(CliServersSheetsNs, baked, head, span, frame, row, bones, outlines, image);
 EMBED_TABLE_STORAGE CliServersSheetsNs r2d_sheets EMBED_UNUSED = {
     .baked = r2d_sheets_baked,
     .head = r2d_sheets_head,
@@ -151,6 +158,7 @@ EMBED_TABLE_STORAGE CliServersSheetsNs r2d_sheets EMBED_UNUSED = {
     .row = r2d_sheets_row,
     .bones = r2d_sheets_bones,
     .outlines = r2d_sheets_outlines,
+    .image = r2d_sheets_image,
 };
 
 #endif

@@ -24,7 +24,8 @@ typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
 // A sheet as the make gives it: the skeleton and its cell, the art, and the atlas with the cell of its regions. Then
 // come the live limbs with their cell, NULL where the skeleton does not play live (live.h). Then come the bones of each
 // frame in a cell of their own, NULL where the caller asks for none (bake.h). The outlines of each frame and their
-// vertices come last, in one cell. The count of the outlines of a frame and the room of its vertices follow them.
+// vertices come next, in one cell. The count of the outlines of a frame and the room of its vertices follow them. Then
+// comes the image of each attachment in a cell of its own, NULL where the sheet has no bones.
 //
 // A pose bake of the sheet holds its own copy of the text in a cell, as the skeleton holds bytes of it. Then comes the
 // pose bake of the bake
@@ -43,6 +44,7 @@ typedef struct
     float *places;
     unsigned int outline_count;
     unsigned int outline_room;
+    Reddo2dBakeImage *images;
     char *text_cell;
     Reddo2dPoseBake pose_bake;
 } Reddo2dSheet;
@@ -53,7 +55,7 @@ typedef struct
 // `stopped` is not NULL, the bake asks it before each frame whether to stop.
 //
 // Where `live` is 1 and the skeleton is of strokes alone, the bake fills the live limbs of the sheet in place of
-// pixels. Where `bones` is 1, the bake fills the bones and the outlines of each frame of the sheet. Where `setup` is 1,
+// pixels. Where `bones` is 1, the bake fills the bones, the outlines and the images of the sheet. Where `setup` is 1,
 // the first frame of the bake is the setup pose (bake.h). The cells come from `owner` on the temporary tier. They last
 // until reddo2d_sheet_ended, which the caller calls before it returns.
 //

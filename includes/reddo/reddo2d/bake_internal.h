@@ -227,6 +227,8 @@ unsigned int bake_kinds_found(Bake *bake);
 // The document of the inline shapes and of the PNG parts, and the region of each attachment (bake_art.c). The answer
 // is REDDO2D_READ, or a refusal of the read of the document or of the paint of a group
 unsigned int bake_art_made(Bake *bake);
+// the image of each attachment into `images_out` of the call of the bake, after bake_art_made (bake_art.c)
+void bake_images_put(const Bake *bake);
 // the cells of the art given back
 void bake_art_ended(Bake *bake);
 // The vertices of the largest mesh of `skeleton`, and the triangles of all its meshes into `triangles_out`

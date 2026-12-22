@@ -297,7 +297,8 @@ typedef struct
 
 // The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
 // those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Set
-// Parent of an attachment follows, those of a `boundingbox` and of a clip, and last those of a bone
+// Parent of an attachment follows, those of a `boundingbox` and of a clip, and those of a bone. Last is Mesh of a
+// region or of a mesh while no skin is active
 #define R2D_SKELETON_PROPERTIES_NONE 0u
 #define R2D_SKELETON_PROPERTIES_PATH 1u
 #define R2D_SKELETON_PROPERTIES_SKINS 2u
@@ -309,6 +310,11 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_BOUNDINGBOX 8u
 #define R2D_SKELETON_PROPERTIES_CLIPPING 9u
 #define R2D_SKELETON_PROPERTIES_BONE 10u
+#define R2D_SKELETON_PROPERTIES_MESH 11u
+// Mesh of an attachment: an attachment with no Mesh, a region of an image, and a mesh
+#define R2D_SKELETON_MESH_NONE 0u
+#define R2D_SKELETON_MESH_OFF 1u
+#define R2D_SKELETON_MESH_ON 2u
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
@@ -324,6 +330,8 @@ typedef struct
 // The count of the bytes at the start of the name that the row leaves out stands before the name. With Hide skin names
 // on, that is the name of the active skin and its slash, and an ellipsis draws there. It is 0 for each other row.
 //
+// The Mesh of an attachment comes after the line, one of R2D_SKELETON_MESH_*.
+//
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
 // where its arrow hides them (skeleton_editor_fold.c)
 typedef struct
@@ -334,6 +342,7 @@ typedef struct
     unsigned int kind;
     unsigned int depth;
     unsigned int line;
+    unsigned int mesh;
     unsigned int key_state;
     unsigned int dot;
     unsigned int picked;
@@ -502,6 +511,8 @@ typedef struct
     unsigned int parenting;
     unsigned int parent_offered;
     unsigned int box_offered;
+    // Mesh of the picked attachment, one of R2D_SKELETON_MESH_*
+    unsigned int mesh_offered;
 } R2dSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where R2D_SKELETON_EDITOR_TABS tabs are open as one
@@ -1142,6 +1153,20 @@ EMBED_TABLE_STORAGE R2dSkeletonParentNs r2d_skeleton_parent EMBED_UNUSED = {
     .turned = r2d_skeleton_parent_turned,
     .put = r2d_skeleton_parent_put,
     .made = r2d_skeleton_parent_made,
+};
+
+// Mesh of Spine for the picked attachment of the view `key`, in setup mode. A region of an image becomes a mesh, and a
+// mesh becomes a region, as one step of undo. The line of the attachment from 1, or 0 where the text does not change
+// (skeleton_editor_mesh.c)
+unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    unsigned int (*turned)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonMeshNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned);
+EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
+    .turned = r2d_skeleton_mesh_turned,
 };
 
 // The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as

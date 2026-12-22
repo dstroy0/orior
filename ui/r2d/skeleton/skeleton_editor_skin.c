@@ -82,6 +82,10 @@ unsigned int skeleton_editor_properties(void)
     {
         return R2D_SKELETON_PROPERTIES_ATTACHMENT;
     }
+    if (!editor->skin_adding && (skeleton_editor_mesh_offered() != R2D_SKELETON_MESH_NONE))
+    {
+        return R2D_SKELETON_PROPERTIES_MESH;
+    }
     if (skinned && (editor->skin_adding || (held && !editor->link_under)))
     {
         return R2D_SKELETON_PROPERTIES_LINK;

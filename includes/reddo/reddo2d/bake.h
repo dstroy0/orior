@@ -58,6 +58,15 @@ typedef struct
     unsigned int count;
 } Reddo2dBakeOutline;
 
+// The image of an attachment: its name and its size in pixels. The name is the `path` of the attachment. A group of the
+// art has the size of its covered pixels. The size is 0 by 0 for an attachment with no image
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int width;
+    unsigned int height;
+} Reddo2dBakeImage;
+
 // The frames of all the animations of `skeleton_read`: one for each step of its fps, and one at least for each. Where
 // `setup` is 1, one more frame holds the setup pose
 unsigned int reddo2d_bake_frames(const Reddo2dBakeCfg *args);
@@ -94,6 +103,8 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 //
 // Where `outlines_out` is not NULL, it takes the outlines of each frame, and `places_out` takes their vertices. Each
 // frame takes the count and the room of reddo2d_bake_outline_room, in the order of the bake.
+//
+// Where `images_out` is not NULL, it takes the image of each attachment, in the order of the skeleton.
 //
 // Where `setup` is 1, the first frame of the bake is the setup pose, as the setup mode of Spine shows it. Its region
 // has the name of the skeleton alone and the index 0. The constraints apply, and the physics moves nothing. Where
@@ -157,6 +168,7 @@ struct Reddo2dBakeCfg
     Reddo2dBakeBone *bones_out;
     Reddo2dBakeOutline *outlines_out;
     float *places_out;
+    Reddo2dBakeImage *images_out;
     unsigned int *count_out;
     unsigned int setup;
     Reddo2dPoseBake *pose_bake;

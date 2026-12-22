@@ -447,6 +447,12 @@ While a bone or a `slot` is the pick of the tree in setup mode, `New Bounding Bo
 `slot` shows the new `boundingbox`, and a bone takes a new `slot` for it. The change is one step of undo, and New is then
 the tool.
 
+While a region of an image or a mesh is the pick of the tree in setup mode, Mesh of Spine stands in the Inspector. It is
+lit for a mesh. A press turns the region into a mesh with a vertex in each corner, or the mesh back into its region. A
+region with no `width` and no `height` takes the size of its image from the last bake. The change is one step of undo.
+
+A region of shapes has no image, and thus no Mesh. A mesh that a linked mesh uses stays a mesh.
+
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.
 

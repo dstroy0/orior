@@ -301,6 +301,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .properties = skeleton_editor_properties(),
         .box_offered = skeleton_editor_box_offered() ? 1u : 0u,
         .parent_offered = skeleton_editor_parent_shown() ? 1u : 0u,
+        .mesh_offered = skeleton_editor_mesh_offered(),
         .picked_row = skeleton_editor_picked_row(),
         .skin_adding = editor->skin_adding ? 1u : 0u,
         .duplicate_open = editor->duplicate_open,
