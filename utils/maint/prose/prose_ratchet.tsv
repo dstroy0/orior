@@ -890,7 +890,6 @@ utils/test/src/cu/types/integers/test_arm_agreement.c	16
 utils/test/src/cu/unit/engine/analysis/compression/compression_job_wrap.cu	1
 utils/test/src/cu/unit/engine/analysis/compression/compression_wrap.cu	1
 utils/test/src/cu/unit/engine/nbody/division/test_division/test_division.cu	1
-utils/test/src/platform/platform_device_test.sh	1
 utils/test/src/ui/cli/bench/bench.h	3
 utils/test/src/ui/cli/bench/cli_bench.c	6
 utils/test/src/ui/cli/bench/cli_bench_files.c	3

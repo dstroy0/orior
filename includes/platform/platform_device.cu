@@ -1981,6 +1981,8 @@ static void platform_device_closed(void)
     }
     s_driver_open = 0;
     s_driver_context = NULL;
+    // the next open maps a new staging region, which the probe does
+    s_device_probed = 0;
     s_device_storage_taken = 0;
     s_device_pool_memory = NULL;
     s_device_pool_bytes = 0ULL;
@@ -2099,7 +2101,10 @@ static int platform_device_carry_waited(const PlatformDeviceMark *done)
 }
 
 // A crossing on the copy engines. The carry starts after every launch before the call, and the host waits for its end.
-// The caller can then reuse the bytes of the host, and each launch after the call reads the bytes that it carried in
+// The caller can then reuse the bytes of the host, and each launch after the call reads the bytes that it carried in.
+//
+// A carry that failed can still run on the copy engines, and it then writes or reads the bytes of the host. The caller
+// gives those bytes back after a refusal. Thus the call waits for every stream of the context before it refuses
 static int platform_device_crossing_carried(int into, void *host, void *device, unsigned long long count)
 {
     if (!platform_device_carry_stream_made())
@@ -2114,7 +2119,13 @@ static int platform_device_crossing_carried(int into, void *host, void *device, 
         platform_device_marked(&s_crossing_after) &&
         ((into != 0) ? platform_device_carried_into(device, host, count, &s_crossing_after, &s_crossing_done)
                      : platform_device_carried_out(host, device, count, &s_crossing_after, &s_crossing_done));
-    return carried && platform_device_carry_waited(&s_crossing_done);
+    const int crossed = carried && platform_device_carry_waited(&s_crossing_done);
+    if (!crossed)
+    {
+        // a context with an error holds no work that runs. Thus the refusal is safe also where the wait gives the error
+        (void)s_driver.context_synchronize();
+    }
+    return crossed;
 }
 
 // The versions of the toolkit of the build, which name the libraries of its compiler and its linker
