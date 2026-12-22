@@ -6197,3 +6197,50 @@ The check utils/test/includes/entry/rank\_\allowbreak{}form\_\allowbreak{}check 
 The model leaves three things to the C check or to other proofs. It states the turn of a float as sums, and the C uses bits. It states a pass as the keys of each digit in turn, and the C counts them. The code of the ranks and the table by kcr lies outside it, as does the limb where the table starts.
 
 Status: proved and checked. The whole catalog builds under a cap of 1,500 MB, with no sorry. Each theorem rests on propext, Quot.sound and Classical.choice at most.
+
+\section{\texorpdfstring{The head of a crystal in Lean (host)}{The head of a crystal in Lean (host)}}
+
+A crystal opens with 15 words. A mask names the words that differ from a base, and each number takes 7 bits a byte. The file theory/noise\_\allowbreak{}catalog/NoiseCatalog/Head.lean now models that head as krep\_\allowbreak{}io.c writes, reads and checks it.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3675\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2795\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3530\linewidth-2\tabcolsep\relax}}
+\toprule
+part of the C & theorem & what it proves \\
+\midrule
+\endhead
+krep\_\allowbreak{}length\_\allowbreak{}put, krep\_\allowbreak{}number\_\allowbreak{}read & \texttt{read\_\allowbreak{}put} & each word of 64 bits reads back, whatever follows it \\
+krep\_\allowbreak{}length\_\allowbreak{}bytes & \texttt{put\_\allowbreak{}length} & the count is the count of the bytes that the writer writes \\
+krep\_\allowbreak{}head\_\allowbreak{}put, krep\_\allowbreak{}head\_\allowbreak{}parsed & \texttt{parsed\_\allowbreak{}put} & the head reads back against any base, whatever follows it \\
+KREP\_\allowbreak{}CRYSTAL\_\allowbreak{}HEAD\_\allowbreak{}BYTES\_\allowbreak{}MAX & \texttt{head\_\allowbreak{}most} & a head takes 160 bytes at most \\
+krep\_\allowbreak{}lanes & \texttt{lanes\_\allowbreak{}spec} & the product of the extent where it lies from 1 to 2\textasciicircum{}40, and 0 elsewhere \\
+krep\_\allowbreak{}crystal\_\allowbreak{}head\_\allowbreak{}from & \texttt{ceil\_\allowbreak{}no\_\allowbreak{}wrap} & the counts of chunks and limbs wrap in no head that the checks take \\
+krep\_\allowbreak{}crystal\_\allowbreak{}head\_\allowbreak{}from & \texttt{table\_\allowbreak{}starts} & the table of the ranks starts past their last bit and inside the stream \\
+krep\_\allowbreak{}crystal\_\allowbreak{}head\_\allowbreak{}from & \texttt{basis\_\allowbreak{}word} & the checks leave the basis word no bit without a name \\
+\bottomrule
+\end{longtable}
+}
+
+The model also found where the reader takes more than the writer writes. Each case has a witness in Lean and a row in the C check.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3069\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3719\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3211\linewidth-2\tabcolsep\relax}}
+\toprule
+case & theorem & witness \\
+\midrule
+\endhead
+a byte of 0 after a number & \texttt{padded\_\allowbreak{}reads} & 133, 0 reads as 5 \\
+a tenth byte past bit 63 & \texttt{high\_\allowbreak{}bits\_\allowbreak{}drop} & the reader drops the bits above bit 63 \\
+a mask that names a word equal to its base's & \texttt{idle\_\allowbreak{}word\_\allowbreak{}reads} & 17, 1, 172, 2 reads as 16, 172, 2 does \\
+\bottomrule
+\end{longtable}
+}
+
+One head thus has many byte forms. Each form gives the same words, and no lane reads wrong. The table of the ranks differs here, as its read refuses every form but the writer's. A reader that refuses these forms stays a proposal, because it changes the head.
+
+The check utils/test/includes/file\_\allowbreak{}defs/krep/krep\_\allowbreak{}head\_\allowbreak{}check holds the model to the C. It takes krep\_\allowbreak{}io.c whole and calls its static functions. 17 checks ran, and 0 failed. They cover 65,536 numbers of 0 to 64 bits, and 65,536 heads against bases that share words.
+
+The model leaves out the checks of the parent's words, the seal, and the 16 bytes that open a k-file.
+
+Status: proved and checked. No theorem uses sorry.

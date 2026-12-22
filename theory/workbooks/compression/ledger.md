@@ -4351,3 +4351,40 @@ kcr lies outside it, as does the limb where the table starts.
 
 Status: proved and checked. The whole catalog builds under a cap of 1,500 MB, with no sorry. Each theorem rests on
 propext, Quot.sound and Classical.choice at most.
+
+## The head of a crystal in Lean (host)
+
+A crystal opens with 15 words. A mask names the words that differ from a base, and each number takes 7 bits a byte.
+The file theory/noise_catalog/NoiseCatalog/Head.lean now models that head as krep_io.c writes, reads and checks it.
+
+| part of the C | theorem | what it proves |
+|---|---|---|
+| krep_length_put, krep_number_read | `read_put` | each word of 64 bits reads back, whatever follows it |
+| krep_length_bytes | `put_length` | the count is the count of the bytes that the writer writes |
+| krep_head_put, krep_head_parsed | `parsed_put` | the head reads back against any base, whatever follows it |
+| KREP_CRYSTAL_HEAD_BYTES_MAX | `head_most` | a head takes 160 bytes at most |
+| krep_lanes | `lanes_spec` | the product of the extent where it lies from 1 to 2^40, and 0 elsewhere |
+| krep_crystal_head_from | `ceil_no_wrap` | the counts of chunks and limbs wrap in no head that the checks take |
+| krep_crystal_head_from | `table_starts` | the table of the ranks starts past their last bit and inside the stream |
+| krep_crystal_head_from | `basis_word` | the checks leave the basis word no bit without a name |
+
+The model also found where the reader takes more than the writer writes. Each case has a witness in Lean and a row in
+the C check.
+
+| case | theorem | witness |
+|---|---|---|
+| a byte of 0 after a number | `padded_reads` | 133, 0 reads as 5 |
+| a tenth byte past bit 63 | `high_bits_drop` | the reader drops the bits above bit 63 |
+| a mask that names a word equal to its base's | `idle_word_reads` | 17, 1, 172, 2 reads as 16, 172, 2 does |
+
+One head thus has many byte forms. Each form gives the same words, and no lane reads wrong. The table of the ranks
+differs here, as its read refuses every form but the writer's. A reader that refuses these forms stays a proposal,
+because it changes the head.
+
+The check utils/test/includes/file_defs/krep/krep_head_check holds the model to the C. It takes krep_io.c whole and
+calls its static functions. 17 checks ran, and 0 failed. They cover 65,536 numbers of 0 to 64 bits, and 65,536 heads
+against bases that share words.
+
+The model leaves out the checks of the parent's words, the seal, and the 16 bytes that open a k-file.
+
+Status: proved and checked. No theorem uses sorry.
