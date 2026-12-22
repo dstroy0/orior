@@ -44,10 +44,9 @@ static void sheet_page_written(void *context, unsigned int page, const Raster *r
     }
     const unsigned long long bound =
         EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = raster->width, .height = raster->height);
-    // The bound of a page is inside the bytes of a size, as the side of a page is. The cells of the bake fill the
-    // largest region of the temporary tier. Thus the file goes on the persistent tier until its write
+    // the bound of a page is inside the bytes of a size, as the side of a page is
     unsigned char *const file =
-        (bound != 0ULL) ? g_platform_guard->persistent_buf_alloc((size_t)bound, args->owner) : NULL;
+        (bound != 0ULL) ? g_platform_guard->temporary_buf_alloc((size_t)bound, args->owner) : NULL;
     if (file == NULL)
     {
         write->answer = REDDO2D_NO_CELL;

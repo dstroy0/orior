@@ -71,6 +71,10 @@ extern "C"
     // the Adler-32 of `bytes`, the sum that ends a zlib stream (RFC 1950)
     unsigned long long zip_adler32(const unsigned char *bytes, unsigned long long length);
 
+    // the Adler-32 of two runs of bytes one after the other, from that of each and the bytes of the second
+    unsigned long long zip_adler32_combined(unsigned long long adler_before, unsigned long long adler_after,
+                                            unsigned long long length_after);
+
     // a run of member bytes in memory, from the local header of the first member to the end of the data of the last.
     // `first` is the offset in the archive where it starts
     typedef struct

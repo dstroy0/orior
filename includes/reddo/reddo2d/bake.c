@@ -391,13 +391,8 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     {
         bake_live_made(bake);
     }
-    if (answer == REDDO2D_READ)
-    {
-        bake_lanes_begun(bake);
-    }
     answer = (answer == REDDO2D_READ) ? bake_animations_drawn(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_packed(bake) : answer;
-    bake_lanes_ended(bake);
     bake_meshes_ended(bake);
     bake_art_ended(bake);
     g_platform_guard->buf_release(cell, args->owner);

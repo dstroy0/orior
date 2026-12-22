@@ -295,7 +295,8 @@ static unsigned int deflate_count_leaves(const DeflateNode *nodes, unsigned int 
            deflate_count_leaves(nodes, nodes[node].right, lengths);
 }
 
-int deflate_lengths(const unsigned long long *frequency, unsigned int count, unsigned int limit, unsigned char *lengths)
+void deflate_lengths(const unsigned long long *frequency, unsigned int count, unsigned int limit,
+                     unsigned char *lengths, DeflateLengthsRoom *room)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = lengths, .bytes = count, .val = 0);
     unsigned int used = 0u;
@@ -309,30 +310,12 @@ int deflate_lengths(const unsigned long long *frequency, unsigned int count, uns
     {
         lengths[only] = 1u;
         lengths[(only == 0u) ? 1u : 0u] = 1u;
-        return 1;
+        return;
     }
-    const unsigned int capacity = limit * 2u * used;
-    // the nodes, the leaves, the list and the links end with this call: cells of the temporary tier
-    DeflateNode *const nodes =
-        (DeflateNode *)platform_cell_taken((unsigned long long)(sizeof(DeflateNode) * capacity),
-                                           (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const leaves =
-        (unsigned int *)platform_cell_taken((unsigned long long)(sizeof(unsigned int) * used),
-                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const list =
-        (unsigned int *)platform_cell_taken((unsigned long long)(sizeof(unsigned int) * 2u * used),
-                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    unsigned int *const next =
-        (unsigned int *)platform_cell_taken((unsigned long long)(sizeof(unsigned int) * 2u * used),
-                                            (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    if ((nodes == NULL) || (leaves == NULL) || (list == NULL) || (next == NULL))
-    {
-        platform_cell_released(nodes, (unsigned int)platform_place_g_program_owner);
-        platform_cell_released(leaves, (unsigned int)platform_place_g_program_owner);
-        platform_cell_released(list, (unsigned int)platform_place_g_program_owner);
-        platform_cell_released(next, (unsigned int)platform_place_g_program_owner);
-        return 0;
-    }
+    DeflateNode *const nodes = room->nodes;
+    unsigned int *const leaves = room->leaves;
+    unsigned int *const list = room->list;
+    unsigned int *const next = room->next;
     unsigned int made = 0u;
     for (unsigned int symbol = 0u; symbol < count; symbol += 1u)
     {
@@ -346,7 +329,8 @@ int deflate_lengths(const unsigned long long *frequency, unsigned int count, uns
             leaves[place] = leaves[place - 1u];
             place -= 1u;
         }
-        nodes[made].weight = frequency[symbol];
+        // a block has far fewer symbols than 32 bits count
+        nodes[made].weight = (unsigned int)frequency[symbol];
         nodes[made].leaf = symbol;
         nodes[made].left = 0u;
         nodes[made].right = 0u;
@@ -386,11 +370,6 @@ int deflate_lengths(const unsigned long long *frequency, unsigned int count, uns
     {
         deflate_count_leaves(nodes, list[item], lengths);
     }
-    platform_cell_released(nodes, (unsigned int)platform_place_g_program_owner);
-    platform_cell_released(leaves, (unsigned int)platform_place_g_program_owner);
-    platform_cell_released(list, (unsigned int)platform_place_g_program_owner);
-    platform_cell_released(next, (unsigned int)platform_place_g_program_owner);
-    return 1;
 }
 
 void deflate_codes(const unsigned char *lengths, unsigned int count, unsigned int *codes)

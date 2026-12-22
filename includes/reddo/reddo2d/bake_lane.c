@@ -11,8 +11,8 @@
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// The parts of the cell of a lane. First come its bake, its frame, its layer and its cover. Then come the four parts of
-// its clip and its vertices, which are parts of the bake too. Last comes the room of its paint
+// The parts of a lane in the cell of its pass. First come its bake, its frame, its layer and its cover. Then come the
+// four parts of its clip and its vertices, which are parts of the bake too. Last comes the room of its paint
 #define LANE_PARTS 10u
 #define LANE_PARTS_OWN 9u
 
@@ -134,15 +134,16 @@ static void lane_ran(void *context)
 // The pass of `count` lanes run, the first on the thread of the call. A lane whose thread the system refuses runs on
 // the thread of the call after the first. The answer is REDDO2D_READ, or the refusal of the lane whose frame came
 // first. A lane that only stopped gives its answer where no lane has a refusal
-static unsigned int lanes_ran(Bake *bake, LanePass *pass)
+static unsigned int lanes_ran(Bake *const *lanes, LanePass *pass)
 {
+    const Bake *const bake = lanes[0];
     LaneRun runs[BAKE_LANES];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = runs, .val = 0u, .bytes = sizeof(runs));
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &pass->ends, .value = 0u);
     for (unsigned int at = 0u; at < pass->count; at += 1u)
     {
         runs[at].pass = pass;
-        runs[at].bake = (at == 0u) ? bake : bake->lanes[at];
+        runs[at].bake = lanes[at];
         runs[at].lane = (BakeLane){at, pass->count, pass->page, pass->page_raster, &pass->ends};
     }
     for (unsigned int at = 1u; at < pass->count; at += 1u)
@@ -172,69 +173,70 @@ static unsigned int lanes_ran(Bake *bake, LanePass *pass)
     return answer;
 }
 
+// The lanes that a bake can use: one for each processor and one for each frame, BAKE_LANES at most. A live skeleton
+// paints no frame, and one lane fills its tables
+static unsigned int lanes_most(const Bake *bake)
+{
+    const unsigned int processors = platform_processors();
+    const unsigned int lanes = (processors < BAKE_LANES) ? processors : BAKE_LANES;
+    const unsigned int framed = (bake->measure->frames < lanes) ? bake->measure->frames : lanes;
+    return ((bake->args->live != NULL) || (framed == 0u)) ? 1u : framed;
+}
+
+// The pass run on its lanes, in one cell of the temporary tier that lasts as long as the pass. The first lane is the
+// bake, and the room of its paint comes first in the cell. Then comes each other lane whole. Where the tier has no such
+// cell, the pass has a lane less, down to one. The answer is that of the lanes, or REDDO2D_NO_CELL
+static unsigned int lanes_lent(Bake *bake, LanePass *pass)
+{
+    unsigned long long parts[LANE_PARTS];
+    const unsigned long long bytes = lane_measured(bake, parts);
+    const unsigned long long room = parts[LANE_PARTS_OWN];
+    unsigned char *cell = g_platform_guard->temporary_buf_alloc(
+        (size_t)(room + (bytes * (unsigned long long)(pass->count - 1u))), bake->args->owner);
+    while ((cell == NULL) && (pass->count > 1u))
+    {
+        pass->count -= 1u;
+        cell = g_platform_guard->temporary_buf_alloc(
+            (size_t)(room + (bytes * (unsigned long long)(pass->count - 1u))), bake->args->owner);
+    }
+    if (cell == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    Bake *lanes[BAKE_LANES] = {bake};
+    for (unsigned int at = 1u; at < pass->count; at += 1u)
+    {
+        lanes[at] = lane_laid(bake, cell + (size_t)(room + (bytes * (at - 1u))), parts);
+    }
+    bake->room = cell;
+    const unsigned int answer = lanes_ran(lanes, pass);
+    bake->room = NULL;
+    g_platform_guard->buf_release(cell, bake->args->owner);
+    return answer;
+}
+
 unsigned int bake_lanes_ran(Bake *bake, unsigned int (*run)(Bake *bake, const BakeLane *lane), unsigned int page,
                             Raster *page_raster)
 {
+    // the count of a pass that found its cell serves the passes after it
+    bake->lanes_count = (bake->lanes_count == 0u) ? lanes_most(bake) : bake->lanes_count;
     LanePass pass = {.run = run, .page = page, .page_raster = page_raster, .count = bake->lanes_count};
-    unsigned int answer = lanes_ran(bake, &pass);
-    if ((answer == REDDO2D_NO_CELL) && (bake->lanes_count > 1u))
+    // a live skeleton paints no frame, and its one lane needs no room
+    unsigned int answer = (bake->args->live != NULL) ? lanes_ran(&bake, &pass) : lanes_lent(bake, &pass);
+    while ((answer == REDDO2D_NO_CELL) && (pass.count > 1u))
     {
-        // The paints of all the lanes take cells at the same time. One lane takes the fewest. Thus the pass runs again
-        // on the bake alone, from a clear frame
+        // The paints of all the lanes take cells at the same time, and fewer lanes take fewer. Thus the pass runs again
+        // on half of them, from a clear frame
         const size_t pixels = (size_t)bake->width * bake->height;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->frame.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->layer.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
         EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u, .bytes = pixels * sizeof(float));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->reach, .val = 0u, .bytes = sizeof(bake->reach));
         *bake->args->refused_out = 0u;
-        bake->lanes_count = 1u;
-        pass.count = 1u;
-        answer = lanes_ran(bake, &pass);
+        pass.count /= 2u;
+        answer = lanes_lent(bake, &pass);
     }
+    bake->lanes_count = pass.count;
     bake->frames_count = bake->measure->frames;
     return answer;
-}
-
-void bake_lanes_begun(Bake *bake)
-{
-    const unsigned int processors = platform_processors();
-    unsigned int lanes = (processors < BAKE_LANES) ? processors : BAKE_LANES;
-    lanes = (bake->measure->frames < lanes) ? bake->measure->frames : lanes;
-    bake->lanes_count = 1u;
-    bake->lanes_cell = NULL;
-    // a live skeleton paints no frame, and one lane fills its tables
-    if ((bake->args->live != NULL) || (lanes < 2u))
-    {
-        return;
-    }
-    unsigned long long parts[LANE_PARTS];
-    const unsigned long long bytes = lane_measured(bake, parts);
-    // The cell goes on the persistent tier: the lanes together can pass the largest region of the temporary tier. The
-    // bake gives it back before it returns. Where the pool has no such cell, the bake runs on one lane. The first lane
-    // is the bake, and the room of its paint comes first
-    const unsigned long long room = parts[LANE_PARTS_OWN];
-    bake->lanes_cell = g_platform_guard->persistent_buf_alloc(
-        (size_t)(room + (bytes * (unsigned long long)(lanes - 1u))), bake->args->owner);
-    if (bake->lanes_cell == NULL)
-    {
-        return;
-    }
-    for (unsigned int at = 1u; at < lanes; at += 1u)
-    {
-        // Explicit cast takes the cell of the lanes as its bytes
-        unsigned char *const cell = (unsigned char *)bake->lanes_cell + (size_t)(room + (bytes * (at - 1u)));
-        bake->lanes[at] = lane_laid(bake, cell, parts);
-    }
-    bake->room = bake->lanes_cell;
-    bake->lanes_count = lanes;
-}
-
-void bake_lanes_ended(Bake *bake)
-{
-    if (bake->lanes_cell != NULL)
-    {
-        g_platform_guard->buf_release(bake->lanes_cell, bake->args->owner);
-        bake->lanes_cell = NULL;
-        bake->room = NULL;
-    }
-    bake->lanes_count = 1u;
 }

@@ -469,8 +469,8 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // in the same form.
 //
 // Where `room` is not NULL, it holds the bytes that reddo2d_svg_room gives for the raster. The paint then takes no cell
-// for its outlines, its cover or its first layer. The clip of the raster bounds the paint, and a small clip makes it
-// fast.
+// for its outlines or its cover. Its first layer is the raster itself. The raster has clear pixels alone inside its
+// clip, and `premultiplied` is 1. The clip of the raster bounds the paint, and a small clip makes it fast.
 //
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:

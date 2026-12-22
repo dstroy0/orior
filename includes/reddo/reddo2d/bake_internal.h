@@ -195,9 +195,7 @@ struct Bake
     float *positions;
     embed_u32 *triangles;
     const Bake *whole;
-    Bake *lanes[BAKE_LANES];
     unsigned int lanes_count;
-    void *lanes_cell;
     void *room;
     unsigned int reach[4];
 };
@@ -264,19 +262,15 @@ unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
 // The frames of the page `page` drawn again onto `page_raster` (bake.c). Each animation with a frame on the page runs
 // again from its start to its last frame on the page. The answer is REDDO2D_READ, or a refusal of a paint
 unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster);
-// The lanes of the bake begun: a lane for each processor, BAKE_LANES at most. A live bake, a bake of one frame, and a
-// bake whose lanes find no cell have one lane (bake_lane.c)
-void bake_lanes_begun(Bake *bake);
 // `run` run on each lane at the same time, for the page `page` onto `page_raster` where the pass fills a page. The
 // count of the frames of a lane is the place of its next frame. The answer is REDDO2D_READ, or the refusal of the first
-// frame that refused. Where the lanes find no cell for their paints, one lane runs the pass again
+// frame that refused. A lane has a processor, BAKE_LANES at most. A live bake and a bake of one frame have one lane.
+// Where the paints of the lanes find no cell, half as many run the pass again (bake_lane.c)
 unsigned int bake_lanes_ran(Bake *bake, unsigned int (*run)(Bake *bake, const BakeLane *lane), unsigned int page,
                             Raster *page_raster);
 // REDDO2D_STOPPED where the lane must not draw its next frame: the caller stops the bake, or a frame before it refused.
 // Else REDDO2D_READ
 unsigned int bake_lane_asked(const Bake *bake, const BakeLane *lane);
-// the cell of the lanes given back
-void bake_lanes_ended(Bake *bake);
 // The pose of the bake drawn into its frame, with no trim (bake_frame.c). The box of its pixels with cover goes into
 // `box`, 0 by 0 where no pixel has cover. The answer is REDDO2D_READ, or the refusal of a paint
 unsigned int bake_frame_posed(Bake *bake, unsigned int *box);

@@ -122,3 +122,16 @@ unsigned long long zip_adler32(const unsigned char *bytes, unsigned long long le
     }
     return (high << 16u) | low;
 }
+
+unsigned long long zip_adler32_combined(unsigned long long adler_before, unsigned long long adler_after,
+                                        unsigned long long length_after)
+{
+    // The low sum of the second run starts at the low sum of the first, where its own started at 1. The high sum takes
+    // that difference once for each byte. A modulus on the one that goes off keeps each sum above 0
+    const unsigned long long over = (adler_before & 0xffffULL) + ZIP_ADLER_MODULUS - 1ULL;
+    const unsigned long long low = (over + (adler_after & 0xffffULL)) % ZIP_ADLER_MODULUS;
+    const unsigned long long high = ((adler_before >> 16u) + (adler_after >> 16u) +
+                                     ((length_after % ZIP_ADLER_MODULUS) * (over % ZIP_ADLER_MODULUS))) %
+                                    ZIP_ADLER_MODULUS;
+    return (high << 16u) | low;
+}

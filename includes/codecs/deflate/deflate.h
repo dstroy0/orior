@@ -12,12 +12,28 @@ extern "C"
 
     unsigned long long deflate_raw_bound(unsigned long long in_bytes);
 
-    // The raw deflate stream of the input. The output has room for deflate_raw_bound bytes, and the stream takes that
-    // many at most. The answer is its count of bytes. It is ENGINE_BYTES_ERROR where the output has less room, where
-    // the pool has no cell, or where the input passes 2^32 - 2 bytes.
+    // An input that the caller makes a span at a time. `filled` puts the `bytes` bytes of the input from `from` on into
+    // `to`. It runs on the threads of the encoder, many at once. `room` is `room_bytes` bytes that it alone uses for the
+    // length of the call [BORROWS]. A span can start a window before its part, and `filled` gives those bytes again
+    typedef struct
+    {
+        void (*filled)(void *context, void *room, unsigned long long from, unsigned long long bytes, unsigned char *to);
+        void *context;
+        unsigned long long room_bytes;
+        unsigned long long in_bytes;
+        unsigned char *out;
+        unsigned long long out_capacity;
+        unsigned int *adler_out;
+    } DeflateRequest;
+
+    // The raw deflate stream of the input, and the Adler-32 of the input into `adler_out`. The output has room for
+    // deflate_raw_bound bytes, and the stream takes that many at most. The answer is its count of bytes. It is
+    // ENGINE_BYTES_ERROR where the output has less room, where the pool has no cell, or where the input passes 2^32 - 2
+    // bytes.
     //
-    // The input goes in parts of one size, each on a thread. Thus the stream is the same at each count of threads
-    long long deflate_raw_encode(const EngineBytesRequest *request);
+    // The input goes in parts of one size, each on a thread. Thus the stream is the same at each count of threads. No
+    // cell holds the whole input
+    long long deflate_raw_encode(const DeflateRequest *request);
 
     // The strategies of zlib's deflateInit2, by zlib's own numbers
 #define DEFLATE_ZLIB_DEFAULT 0u

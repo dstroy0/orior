@@ -397,21 +397,8 @@ static void paint_raster_put(const SvgPaint *paint, Raster *raster, unsigned int
 
 unsigned long long reddo2d_svg_room(unsigned int width, unsigned int height)
 {
-    // the work comes first, then the cover and the first layer, a word for each pixel of both
-    return sizeof(SvgPaintWork) + (2ULL * width * height * sizeof(embed_u32));
-}
-
-// The first layer of the paint after its cover in the room of the caller, its rows inside the clip clear. The paint
-// reads and writes no other row of it
-static embed_u32 *paint_room_layer(const SvgPaint *paint)
-{
-    // Explicit cast takes the place after the cover as words, whose size is that of a float
-    embed_u32 *const pixels = (embed_u32 *)(void *)(paint->cover + ((size_t)paint->width * paint->height));
-    // the clip lies inside the raster: its places are not negative
-    const size_t first = (size_t)(unsigned int)paint->top * paint->width;
-    const size_t count = (size_t)(unsigned int)(paint->bottom - paint->top) * paint->width;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels + first, .val = 0, .bytes = count * sizeof(embed_u32));
-    return pixels;
+    // the work comes first, then the cover, a word for each pixel
+    return sizeof(SvgPaintWork) + ((unsigned long long)width * height * sizeof(float));
 }
 
 unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
@@ -459,14 +446,15 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
                     ? g_platform_guard->temporary_buf_alloc((size_t)raster->width * (sizeof(embed_u32) + 1u), owner)
                     : NULL;
     paint.counts = (paint.row != NULL) ? (unsigned char *)(paint.row + raster->width) : NULL;
-    // the first layer is the ground of the paint, and the stack starts at it
+    // The first layer is the ground of the paint, and the stack starts at it. A clear raster is its own ground, as a
+    // paint over clear pixels is the paint itself
     embed_u32 *const layer_cell = ((paint.row != NULL) && !roomed) ? svg_layer_cell(&paint) : NULL;
-    paint.stack[0] = ((paint.row != NULL) && roomed) ? paint_room_layer(&paint) : layer_cell;
+    paint.stack[0] = ((paint.row != NULL) && roomed) ? raster->pixels : layer_cell;
     unsigned int answer = (paint.stack[0] != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
     answer = (answer == REDDO2D_READ) ? svg_text_placed(&paint.text, paint.document, &paint.refused_shape) : answer;
     answer = (answer == REDDO2D_READ) ? svg_paint_run(&paint) : answer;
     *args->shape_out = (answer == REDDO2D_READ) ? args->first_shape : paint.refused_shape;
-    if (answer == REDDO2D_READ)
+    if ((answer == REDDO2D_READ) && !roomed)
     {
         paint_raster_put(&paint, raster, args->premultiplied);
     }

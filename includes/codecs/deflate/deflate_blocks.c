@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // deflate_blocks.c: runs, trees and writing the blocks
 #include "../../platform/platform.h"
+#include "../zip/zip.h"
 #include "deflate_internal.h"
+#include "embed_atomic.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -192,16 +194,13 @@ static DeflateTokens deflate_rejoined(const DeflateMatcher *matcher, unsigned lo
     return longer;
 }
 
-static int deflate_trees(const DeflateCounts *counts, DeflateTrees *trees)
+static void deflate_trees(const DeflateCounts *counts, DeflateTrees *trees, DeflateLengthsRoom *room)
 {
     unsigned long long code_length_frequency[DEFLATE_CODE_LENGTH_CODES];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = code_length_frequency, .bytes = sizeof(code_length_frequency), .val = 0);
-    if (!deflate_lengths(counts->literal, DEFLATE_LITERAL_CODES, DEFLATE_CODE_BITS, trees->lengths) ||
-        !deflate_lengths(counts->distance, DEFLATE_DISTANCE_CODES, DEFLATE_CODE_BITS,
-                         trees->lengths + DEFLATE_LITERAL_CODES))
-    {
-        return 0;
-    }
+    deflate_lengths(counts->literal, DEFLATE_LITERAL_CODES, DEFLATE_CODE_BITS, trees->lengths, room);
+    deflate_lengths(counts->distance, DEFLATE_DISTANCE_CODES, DEFLATE_CODE_BITS, trees->lengths + DEFLATE_LITERAL_CODES,
+                    room);
     trees->literal_count = DEFLATE_LITERAL_CODES;
     while ((trees->literal_count > (DEFLATE_END_OF_BLOCK + 1u)) && (trees->lengths[trees->literal_count - 1u] == 0u))
     {
@@ -219,11 +218,8 @@ static int deflate_trees(const DeflateCounts *counts, DeflateTrees *trees)
     {
         code_length_frequency[trees->run_symbols[run]] += 1ULL;
     }
-    if (!deflate_lengths(code_length_frequency, DEFLATE_CODE_LENGTH_CODES, DEFLATE_CODE_LENGTH_BITS,
-                         trees->code_length_lengths))
-    {
-        return 0;
-    }
+    deflate_lengths(code_length_frequency, DEFLATE_CODE_LENGTH_CODES, DEFLATE_CODE_LENGTH_BITS,
+                    trees->code_length_lengths, room);
     deflate_codes(trees->code_length_lengths, DEFLATE_CODE_LENGTH_CODES, trees->code_length_codes);
     trees->code_length_count = DEFLATE_CODE_LENGTH_CODES;
     while ((trees->code_length_count > 4u) &&
@@ -231,7 +227,6 @@ static int deflate_trees(const DeflateCounts *counts, DeflateTrees *trees)
     {
         trees->code_length_count -= 1u;
     }
-    return 1;
 }
 
 // the bits of the codes of a block and of the extra bits after them: the count of each code times its bits
@@ -428,39 +423,31 @@ unsigned long long deflate_raw_bound(unsigned long long in_bytes)
 }
 
 // The bits of a parse of a block with own codes. The first codes give the price of each short match, and the codes of
-// what stays go into `trees`. The answer is 0 where the codes have no cell
+// what stays go into `trees`
 static unsigned long long deflate_priced(const DeflateTokens *parse, const unsigned char *in, const DeflateCodes *codes,
-                                         DeflateCounts *counts, DeflateTrees *trees)
+                                         DeflateCounts *counts, DeflateTrees *trees, DeflateLengthsRoom *room)
 {
     deflate_counted(parse->tokens, parse->count, in, codes, counts);
-    if (!deflate_trees(counts, trees))
-    {
-        return 0ULL;
-    }
+    deflate_trees(counts, trees, room);
     if (deflate_dearer_dropped(parse, in, codes, trees))
     {
         deflate_counted(parse->tokens, parse->count, in, codes, counts);
-        if (!deflate_trees(counts, trees))
-        {
-            return 0ULL;
-        }
+        deflate_trees(counts, trees, room);
     }
     return deflate_dynamic_bits(counts, trees);
 }
 
 // The block of the bytes of `part`, from the one of its two parses that takes fewer bits. It takes the form of the
-// fewest bits: codes of its own, the fixed codes, or stored. `trees` holds the codes of each parse, then the fixed ones.
-// `last` is 1 for the last block. The answer is 0 where the codes have no cell
-static int deflate_block_written(DeflateWriter *writer, const DeflateTokens *parses, const EngineBytesRequest *part,
-                                 const DeflateCodes *codes, DeflateTrees *trees, unsigned int last)
+// fewest bits: codes of its own, the fixed codes, or stored. `last` is 1 for the last block
+static void deflate_block_written(DeflateWriter *writer, const DeflateTokens *parses, const EngineBytesRequest *part,
+                                  const DeflateCodes *codes, DeflateRoom *room, unsigned int last)
 {
-    DeflateCounts counts[2];
-    const unsigned long long all = deflate_priced(&parses[0], part->in, codes, &counts[0], &trees[0]);
-    const unsigned long long longer = deflate_priced(&parses[1], part->in, codes, &counts[1], &trees[1]);
-    if ((all == 0ULL) || (longer == 0ULL))
-    {
-        return 0;
-    }
+    DeflateTrees *const trees = room->trees;
+    DeflateCounts *const counts = room->counts;
+    const unsigned long long all =
+        deflate_priced(&parses[0], part->in, codes, &counts[0], &trees[0], &room->lengths);
+    const unsigned long long longer =
+        deflate_priced(&parses[1], part->in, codes, &counts[1], &trees[1], &room->lengths);
     const unsigned int taken = (longer < all) ? 1u : 0u;
     const DeflateToken *const tokens = parses[taken].tokens;
     const unsigned long long count = parses[taken].count;
@@ -480,57 +467,56 @@ static int deflate_block_written(DeflateWriter *writer, const DeflateTokens *par
     {
         deflate_write_dynamic(writer, tokens, count, part->in, codes, &trees[taken], last);
     }
-    return 1;
 }
 
-// The parts of an input as its threads share them. First come the request, and the codes of the lengths and the
-// distances. Last come the bytes that each part took
+// The parts of an input as its workers share them. First come the request, the codes of the lengths and the distances,
+// and the count of the parts. Then come the next part to take, and the count of the parts that went into the output.
+// Last come the bytes and the Adler-32 of each part
 typedef struct
 {
-    const EngineBytesRequest *request;
+    const DeflateRequest *request;
     const DeflateCodes *codes;
+    unsigned long long count;
+    embed_atomic_u64 next;
+    embed_atomic_u64 done;
     embed_u32 sizes[DEFLATE_PARTS_CEILING];
+    embed_u32 adlers[DEFLATE_PARTS_CEILING];
 } DeflateParts;
 
-// The blocks of the part from `from` to the end of the matcher's input, into the writer. A part that is not the last
-// ends with an empty stored block, which ends on a whole byte. The answer is 0 where the codes have no cell
-static int deflate_part_blocks(DeflateWriter *writer, DeflateMatcher *matcher, unsigned long long from,
-                               DeflateToken *tokens, DeflateTrees *trees, const DeflateCodes *codes, unsigned int last)
+// The blocks of the input of the matcher from `from` to its end, into the writer. A part that is not the last ends with
+// an empty stored block, which ends on a whole byte
+static void deflate_part_blocks(DeflateWriter *writer, DeflateMatcher *matcher, unsigned long long from,
+                                const DeflateCodes *codes, DeflateRoom *room, unsigned int last)
 {
     unsigned long long at = from;
     int whole = 0;
-    deflate_fixed_trees(&trees[2]);
     deflate_primed(matcher, from);
     while (!whole && (writer->overflow == 0))
     {
         const unsigned long long start = at;
-        const unsigned long long count = deflate_parse_part(matcher, &at, tokens, DEFLATE_BLOCK_TOKENS);
+        const unsigned long long count = deflate_parse_part(matcher, &at, room->tokens, DEFLATE_BLOCK_TOKENS);
         const EngineBytesRequest block = {.in = matcher->in + start, .in_bytes = at - start};
         whole = at == matcher->in_bytes;
-        const DeflateTokens parses[2] = {{tokens, count}, deflate_rejoined(matcher, start, tokens, count)};
-        if (!deflate_block_written(writer, parses, &block, codes, trees, whole ? last : 0u))
-        {
-            return 0;
-        }
+        const DeflateTokens parses[2] = {{room->tokens, count}, deflate_rejoined(matcher, start, room->tokens, count)};
+        deflate_block_written(writer, parses, &block, codes, room, whole ? last : 0u);
     }
     if (last == 0u)
     {
         deflate_write_stored(writer, matcher->in, 0ULL, 0u);
     }
     deflate_align(writer);
-    return 1;
 }
 
-// The part `item` of the input, at the bound of the parts before it in the output. A part whose blocks pass its own
-// bound goes in stored
-static int deflate_part_written(void *context, unsigned long long item)
+// The part `item` of the input, at the bound of the parts before it in the output. The window before the part comes
+// first in the room, and then the part. A part whose blocks pass its own bound goes in stored
+static void deflate_part_written(DeflateParts *parts, unsigned long long item, DeflateRoom *room)
 {
-    // Explicit cast reads the context as the parts that the call shares
-    DeflateParts *const parts = (DeflateParts *)context;
-    const EngineBytesRequest *const request = parts->request;
+    const DeflateRequest *const request = parts->request;
     const unsigned long long from = item * DEFLATE_PART_BYTES;
     const unsigned long long rest = request->in_bytes - from;
     const unsigned long long bytes = (rest < DEFLATE_PART_BYTES) ? rest : DEFLATE_PART_BYTES;
+    // a part is longer than a window, and each part but the first thus has a whole window before it
+    const unsigned long long held = (item == 0ULL) ? 0ULL : DEFLATE_WINDOW;
     const unsigned int last = (bytes == rest) ? 1u : 0u;
     unsigned char *const out = request->out + ((item == 0ULL) ? 0ULL : deflate_raw_bound(from));
     const unsigned long long bound = deflate_raw_bound(bytes);
@@ -539,70 +525,94 @@ static int deflate_part_written(void *context, unsigned long long item)
     {
         key_bits += 1u;
     }
+    // the room of the caller of the encoder comes after the room of the encoder
+    request->filled(request->context, room + 1, from - held, held + bytes, room->in);
+    // the parse reads no link of a chain before it writes it
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = room->heads, .bytes = sizeof(embed_u32) << key_bits, .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = room->shorts, .bytes = sizeof(room->shorts), .val = 0);
     // each member with no value here starts at 0
-    DeflateMatcher matcher = {.in = request->in, .in_bytes = from + bytes, .key_bits = key_bits};
-    // the matcher's tables, the tokens and the trees end with this call: cells of the temporary tier
-    matcher.heads = (embed_u32 *)platform_cell_cleared((size_t)1u << key_bits, sizeof(embed_u32),
-                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    // the parse reads no link before it writes it
-    matcher.chain = (embed_u32 *)platform_cell_taken(DEFLATE_WINDOW * sizeof(embed_u32), platform_place_g_program_owner,
-                                                     PLATFORM_TIER_TEMPORARY);
-    matcher.shorts = (embed_u32 *)platform_cell_cleared((size_t)1u << DEFLATE_SHORT_BITS, sizeof(embed_u32),
-                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    // The tokens of the parse of a block, then those of its long matches. A short match is at most
-    // DEFLATE_LEAST_LONG - 1 bytes, each a token there
-    DeflateToken *const tokens = (DeflateToken *)platform_cell_taken(
-        DEFLATE_BLOCK_TOKENS * DEFLATE_LEAST_LONG * sizeof(DeflateToken), platform_place_g_program_owner,
-        PLATFORM_TIER_TEMPORARY);
-    // the codes of each parse of a block, then the fixed codes
-    DeflateTrees *const trees = (DeflateTrees *)platform_cell_cleared(
-        3u, sizeof(DeflateTrees), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (matcher.heads != NULL) && (matcher.chain != NULL) && (matcher.shorts != NULL) && (tokens != NULL) && (trees != NULL);
+    DeflateMatcher matcher = {.in = room->in,
+                              .in_bytes = held + bytes,
+                              .heads = room->heads,
+                              .chain = room->chain,
+                              .shorts = room->shorts,
+                              .key_bits = key_bits};
     DeflateWriter writer = {out, bound, 0ULL, 0ULL, 0u, 0};
-    ok = ok && deflate_part_blocks(&writer, &matcher, from, tokens, trees, parts->codes, last);
-    if (ok && (writer.overflow != 0))
+    deflate_part_blocks(&writer, &matcher, held, parts->codes, room, last);
+    if (writer.overflow != 0)
     {
         writer = (DeflateWriter){out, bound, 0ULL, 0ULL, 0u, 0};
-        deflate_write_stored(&writer, request->in + from, bytes, last);
+        deflate_write_stored(&writer, room->in + held, bytes, last);
     }
-    platform_cell_released(trees, platform_place_g_program_owner);
-    platform_cell_released(tokens, platform_place_g_program_owner);
-    platform_cell_released(matcher.shorts, platform_place_g_program_owner);
-    platform_cell_released(matcher.chain, platform_place_g_program_owner);
-    platform_cell_released(matcher.heads, platform_place_g_program_owner);
-    // the bound of a part is far inside 32 bits
+    // the bound of a part and an Adler-32 each fit 32 bits
     parts->sizes[item] = (embed_u32)writer.written;
-    return ok;
+    parts->adlers[item] = (embed_u32)zip_adler32(room->in + held, bytes);
 }
 
-long long deflate_raw_encode(const EngineBytesRequest *request)
+// 1 added to a count that the workers share, and the count before it as the answer
+static unsigned long long deflate_one_added(embed_atomic_u64 *count)
 {
-    if ((request == NULL) || ((request->in == NULL) && (request->in_bytes != 0ULL)) || (request->out == NULL) ||
-        (request->in_bytes > DEFLATE_INPUT_CEILING) || (request->out_capacity < deflate_raw_bound(request->in_bytes)))
+    return EMBED_CALL(embed_atomic_u64_table.fetch_add, EmbedAtomicU64FetchAddCfg, .word = count, .value = 1ULL);
+}
+
+// A worker of the encoder: one room for all of its parts, taken before the first and given back after the last. The
+// room fits the region of the temporary tier that the worker's thread has. A worker with no room leaves its parts to
+// the others
+static int deflate_worker_ran(void *context, unsigned long long worker)
+{
+    (void)worker;
+    // Explicit cast reads the context as the parts that the call shares
+    DeflateParts *const parts = (DeflateParts *)context;
+    DeflateRoom *const room = (DeflateRoom *)platform_cell_taken(
+        sizeof(DeflateRoom) + parts->request->room_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (room == NULL)
+    {
+        return 1;
+    }
+    deflate_fixed_trees(&room->trees[2]);
+    for (unsigned long long item = deflate_one_added(&parts->next); item < parts->count;
+         item = deflate_one_added(&parts->next))
+    {
+        deflate_part_written(parts, item, room);
+        (void)deflate_one_added(&parts->done);
+    }
+    platform_cell_released(room, platform_place_g_program_owner);
+    return 1;
+}
+
+long long deflate_raw_encode(const DeflateRequest *request)
+{
+    if ((request->in_bytes > DEFLATE_INPUT_CEILING) || (request->out_capacity < deflate_raw_bound(request->in_bytes)))
     {
         return ENGINE_BYTES_ERROR;
     }
     DeflateCodes codes;
     deflate_codes_filled(&codes);
-    DeflateParts parts;
-    parts.request = request;
-    parts.codes = &codes;
     const unsigned long long whole = (request->in_bytes + DEFLATE_PART_BYTES - 1ULL) / DEFLATE_PART_BYTES;
-    const unsigned long long count = (whole == 0ULL) ? 1ULL : whole;
+    DeflateParts parts = {.request = request, .codes = &codes, .count = (whole == 0ULL) ? 1ULL : whole};
     const unsigned int processors = platform_processors();
-    const unsigned int workers = (processors < DEFLATE_WORKERS) ? processors : DEFLATE_WORKERS;
-    if (!platform_each(count, workers, deflate_part_written, &parts))
+    const unsigned long long most = (processors < DEFLATE_WORKERS) ? processors : DEFLATE_WORKERS;
+    const unsigned long long workers = (parts.count < most) ? parts.count : most;
+    (void)platform_each(workers, workers, deflate_worker_ran, &parts);
+    // a part stays where no worker had a room
+    if (EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &parts.done) != parts.count)
     {
         return ENGINE_BYTES_ERROR;
     }
     // each part goes down to the end of the one before it
     unsigned long long written = parts.sizes[0];
-    for (unsigned long long item = 1ULL; item < count; item += 1ULL)
+    unsigned long long adler = parts.adlers[0];
+    for (unsigned long long item = 1ULL; item < parts.count; item += 1ULL)
     {
+        const unsigned long long from = item * DEFLATE_PART_BYTES;
+        const unsigned long long rest = request->in_bytes - from;
         EMBED_CALL(memor.move_down, MemoriaCfg, .dst = request->out + written,
-                   .src = request->out + deflate_raw_bound(item * DEFLATE_PART_BYTES), .bytes = parts.sizes[item]);
+                   .src = request->out + deflate_raw_bound(from), .bytes = parts.sizes[item]);
         written += parts.sizes[item];
+        adler = zip_adler32_combined(adler, parts.adlers[item], (rest < DEFLATE_PART_BYTES) ? rest : DEFLATE_PART_BYTES);
     }
+    // an Adler-32 is 32 bits
+    *request->adler_out = (unsigned int)adler;
     // the written count is at max the caller's capacity, a size in memory, and fits a long long
     return (long long)written;
 }

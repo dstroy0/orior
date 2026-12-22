@@ -1,10 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// png_write.c: the write of a PNG file. The rows go into one cell of the temporary tier as RGBA, each after its
-// filter's byte. The filters go on in place from the last row to the first, and each row from its last byte. Thus the
-// bytes that a filter reads are still as the raster gave them. Deflate then writes the rows into the file.
-//
-// The cell is the cell of the read (png.c): one cell of this call, which it gives back before it returns
+// png_write.c: the write of a PNG file. Deflate asks for the rows a part at a time, on its threads. The answer is the
+// rows of that part as RGBA, each filtered after its filter's byte. The write works in the room that deflate lends it
+// and in the file, and takes no cell
 #include "png_write.h"
 #include "../../codecs/deflate/deflate.h"
 #include "../../codecs/zip/zip.h"
@@ -26,15 +24,11 @@ static const unsigned char s_signature[8] = {0x89u, 'P', 'N', 'G', '\r', '\n', 0
 #define PNG_WRITE_PIXEL 4u
 #define PNG_WRITE_FILTERS 5u
 
-// the rows of a band, which one thread filters, and the threads at most
-#define PNG_WRITE_BAND 64u
-#define PNG_WRITE_WORKERS 8u
-
-// A row to filter: its bytes and the bytes of the row above, both as the raster gave them, and their count. `out` is
-// room for the filtered row
+// A row to filter: its bytes and the bytes of the row above, both as the raster gave them, and their count. `out` takes
+// the filtered row
 typedef struct
 {
-    unsigned char *row;
+    const unsigned char *row;
     const unsigned char *prior;
     unsigned char *out;
     unsigned int bytes;
@@ -136,8 +130,8 @@ static unsigned int png_write_filter_cost(const PngWriteCtx *args, unsigned int 
     }
 }
 
-// the row of `args` filtered in place by the filter of the least cost, its byte before the row
-static void png_write_row_filtered(const PngWriteCtx *args)
+// the row of `args` filtered by the filter of the least cost, and the answer is that filter
+static unsigned char png_write_row_filtered(const PngWriteCtx *args)
 {
     unsigned int best = 0u;
     unsigned int best_cost = png_write_filter_cost(args, 0u);
@@ -163,14 +157,11 @@ static void png_write_row_filtered(const PngWriteCtx *args)
         png_write_row_put(args, 4u);
         break;
     default:
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out, .src = args->row, .bytes = args->bytes);
         break;
     }
-    if (best != 0u)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->row, .src = args->out, .bytes = args->bytes);
-    }
-    // the filter's byte lies just before the row, in the same cell
-    *(args->row - 1) = (unsigned char)best;
+    // a filter is 0 to 4
+    return (unsigned char)best;
 }
 
 unsigned long long reddo2d_png_bound(const Reddo2dPngCfg *args)
@@ -199,51 +190,60 @@ static void png_write_row_read(const Reddo2dPngCfg *args, unsigned int y, unsign
     }
 }
 
-// the bands of a page as its threads share them: the call, and the rows of the page, each after a byte for its filter
+// what the filler of the rows reads
 typedef struct
 {
     const Reddo2dPngCfg *args;
-    unsigned char *rows;
-} PngWriteBands;
+} PngWriteRows;
 
-// The rows of the band `item`, filtered from its last row up, as a filter reads the row above as the raster gives it.
-// The answer is 0 where the pool has no cell for two rows: the row above the band, and the room of a filtered row
-static int png_write_band(void *context, unsigned long long item)
+// The rows that the filler has room for: the row above, the row itself, and a filtered row that a part holds in part
+#define PNG_WRITE_ROOM_ROWS 3ULL
+
+// The filtered rows of the page from the byte `from` on, `bytes` of them, into `to`. A row whose bytes all lie in the
+// span goes there with no copy
+static void png_write_filled(void *context, void *room, unsigned long long from, unsigned long long bytes,
+                             unsigned char *to)
 {
-    // Explicit cast reads the context as the bands that the call shares
-    const PngWriteBands *const bands = (const PngWriteBands *)context;
-    const Reddo2dPngCfg *const args = bands->args;
+    // Explicit cast reads the context as what the write gave
+    const Reddo2dPngCfg *const args = ((const PngWriteRows *)context)->args;
     const size_t row_bytes = (size_t)PNG_WRITE_PIXEL * args->width;
-    // a band is one of the page, whose height an unsigned int holds
-    const unsigned int first = (unsigned int)item * PNG_WRITE_BAND;
-    const unsigned int rest = args->height - first;
-    const unsigned int count = (rest < PNG_WRITE_BAND) ? rest : PNG_WRITE_BAND;
-    unsigned char *const above = g_platform_guard->temporary_buf_alloc(2u * row_bytes, args->owner);
-    if (above == NULL)
+    const unsigned long long stride = row_bytes + 1ULL;
+    // Explicit cast takes the room as bytes
+    unsigned char *above = (unsigned char *)room;
+    unsigned char *row = above + row_bytes;
+    unsigned char *const part = row + row_bytes;
+    // a row is one of the page, whose height an unsigned int holds
+    unsigned int y = (unsigned int)(from / stride);
+    if (y == 0u)
     {
-        return 0;
+        // the row above the first row of a page is clear
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = above, .val = 0, .bytes = row_bytes);
     }
-    // the row above the first row of a page is clear
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = above, .val = 0, .bytes = row_bytes);
-    if (first != 0u)
+    else
     {
-        png_write_row_read(args, first - 1u, above);
+        png_write_row_read(args, y - 1u, above);
     }
-    unsigned char *const top = bands->rows + ((size_t)first * (row_bytes + 1u)) + 1u;
-    for (unsigned int y = 0u; y < count; y += 1u)
+    unsigned long long at = 0ULL;
+    while (at < bytes)
     {
-        png_write_row_read(args, first + y, top + ((size_t)y * (row_bytes + 1u)));
-    }
-    for (unsigned int y = count; y > 0u; y -= 1u)
-    {
-        unsigned char *const row = top + ((size_t)(y - 1u) * (row_bytes + 1u));
+        const unsigned long long skip = (from + at) - (y * stride);
+        const unsigned long long rest = bytes - at;
+        const unsigned long long count = ((stride - skip) < rest) ? (stride - skip) : rest;
+        unsigned char *const out = (count == stride) ? (to + at) : part;
+        png_write_row_read(args, y, row);
         // a side is at most REDDO2D_PNG_SIDE, and a row's bytes fit 32 bits
-        EMBED_CALL(png_write_row_filtered, PngWriteCtx, .row = row,
-                   .prior = (y > 1u) ? (row - (row_bytes + 1u)) : above, .out = above + row_bytes,
-                   .bytes = (unsigned int)row_bytes);
+        out[0] = EMBED_CALL(png_write_row_filtered, PngWriteCtx, .row = row, .prior = above, .out = out + 1u,
+                            .bytes = (unsigned int)row_bytes);
+        if (count != stride)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to + at, .src = part + skip, .bytes = count);
+        }
+        unsigned char *const read = row;
+        row = above;
+        above = read;
+        at += count;
+        y += 1u;
     }
-    g_platform_guard->buf_release(above, args->owner);
-    return 1;
 }
 
 // the signature and the IHDR chunk of the file at `out`
@@ -274,18 +274,6 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     }
     const unsigned long long stride = 1ULL + (PNG_WRITE_PIXEL * args->width);
     const unsigned long long rows_bytes = (unsigned long long)args->height * stride;
-    // The rows of a page can pass the largest region of the temporary tier with the cells of its caller. Thus they go
-    // on the persistent tier, and go back before the call returns
-    unsigned char *const rows = g_platform_guard->persistent_buf_alloc(rows_bytes, args->owner);
-    PngWriteBands bands = {.args = args, .rows = rows};
-    const unsigned int processors = platform_processors();
-    const unsigned int workers = (processors < PNG_WRITE_WORKERS) ? processors : PNG_WRITE_WORKERS;
-    const unsigned int count = (args->height + PNG_WRITE_BAND - 1u) / PNG_WRITE_BAND;
-    if ((rows == NULL) || !platform_each(count, workers, png_write_band, &bands))
-    {
-        g_platform_guard->buf_release(rows, args->owner);
-        return REDDO2D_NO_CELL;
-    }
     unsigned char *const out = args->out;
     png_write_head(args, out);
     unsigned char *const data = out + sizeof(s_signature) + PNG_WRITE_IHDR;
@@ -293,14 +281,20 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     data[8] = 0x78u;
     data[9] = 0x01u;
     const unsigned long long deflate_room = bound - PNG_WRITE_AROUND;
-    const long long packed = deflate_raw_encode(
-        &(EngineBytesRequest){.in = rows, .in_bytes = rows_bytes, .out = data + 10u, .out_capacity = deflate_room});
-    // Adler-32 is 32 bits, the low word of the call
-    const unsigned int adler = (unsigned int)zip_adler32(rows, rows_bytes);
-    g_platform_guard->buf_release(rows, args->owner);
+    unsigned int adler = 0u;
+    // the filler reads the call through its context
+    PngWriteRows rows = {.args = args};
+    const long long packed = deflate_raw_encode(&(DeflateRequest){.filled = png_write_filled,
+                                                                 .context = &rows,
+                                                                 .room_bytes = PNG_WRITE_ROOM_ROWS * stride,
+                                                                 .in_bytes = rows_bytes,
+                                                                 .out = data + 10u,
+                                                                 .out_capacity = deflate_room,
+                                                                 .adler_out = &adler});
+    // the room of the file and the bytes of the rows are inside the bounds of deflate, and a cell alone can fail
     if (packed == ENGINE_BYTES_ERROR)
     {
-        return REDDO2D_TOO_LARGE;
+        return REDDO2D_NO_CELL;
     }
     // the deflated rows fit the bound, below 2^31 bytes for a side of REDDO2D_PNG_SIDE
     const unsigned int length = (unsigned int)packed + 6u;

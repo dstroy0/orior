@@ -62,7 +62,7 @@ typedef struct
 
 typedef struct
 {
-    unsigned long long weight;
+    unsigned int weight;
     unsigned int leaf;
     unsigned int left;
     unsigned int right;
@@ -134,6 +134,35 @@ static const unsigned short deflate_distance_base[DEFLATE_DISTANCE_CODES] = {
     1u,   2u,   3u,   4u,   5u,   7u,    9u,    13u,   17u,   25u,   33u,   49u,   65u,    97u,    129u,
     193u, 257u, 385u, 513u, 769u, 1025u, 1537u, 2049u, 3073u, 4097u, 6145u, 8193u, 12289u, 16385u, 24577u};
 
+// The room of deflate_lengths. The nodes are the leaves and the packages of each level. The weights of a block are its
+// tokens, and the sums of all its levels fit 32 bits
+#define DEFLATE_LENGTHS_LIST (2u * DEFLATE_LITERAL_CODES)
+typedef struct
+{
+    DeflateNode nodes[DEFLATE_CODE_BITS * DEFLATE_LENGTHS_LIST];
+    unsigned int leaves[DEFLATE_LITERAL_CODES];
+    unsigned int list[DEFLATE_LENGTHS_LIST];
+    unsigned int next[DEFLATE_LENGTHS_LIST];
+} DeflateLengthsRoom;
+
+// What one worker of the encoder uses, whole in one cell of the temporary tier. The worker takes the cell before its
+// first part and gives it back after its last, and each call below borrows its part of it.
+//
+// First come the tables of the matcher. Then come the tokens of the parse of a block, and those of its long matches. A
+// short match is at most DEFLATE_LEAST_LONG - 1 bytes, each a token there. The codes are those of each parse, then the
+// fixed ones. Last comes the window before a part with the part
+typedef struct
+{
+    embed_u32 heads[DEFLATE_KEYS];
+    embed_u32 chain[DEFLATE_WINDOW];
+    embed_u32 shorts[1u << DEFLATE_SHORT_BITS];
+    DeflateToken tokens[DEFLATE_BLOCK_TOKENS * DEFLATE_LEAST_LONG];
+    DeflateTrees trees[3];
+    DeflateCounts counts[2];
+    DeflateLengthsRoom lengths;
+    unsigned char in[DEFLATE_WINDOW + DEFLATE_PART_BYTES];
+} DeflateRoom;
+
 void deflate_codes_filled(DeflateCodes *codes);
 
 // The code of a distance. It reads both tables, and no branch picks between them
@@ -153,8 +182,10 @@ void deflate_primed(DeflateMatcher *matcher, unsigned long long at);
 unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long long *at, DeflateToken *tokens,
                                       unsigned long long room);
 
-int deflate_lengths(const unsigned long long *frequency, unsigned int count, unsigned int limit,
-                    unsigned char *lengths);
+// The lengths of the codes of `count` symbols from their frequencies, `limit` bits at most, by the package merge. It
+// works in the room of the caller [BORROWS]
+void deflate_lengths(const unsigned long long *frequency, unsigned int count, unsigned int limit,
+                     unsigned char *lengths, DeflateLengthsRoom *room);
 
 void deflate_codes(const unsigned char *lengths, unsigned int count, unsigned int *codes);
 
