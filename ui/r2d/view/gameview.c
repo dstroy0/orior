@@ -7,6 +7,7 @@
 #include "gameview.h"
 #include "gameview_batch.h"
 #include "gameview_profile.h"
+#include "viewpanels.h"
 
 #include "../../../includes/window/image.h"
 #include "../game/game_editor.h"
@@ -57,22 +58,30 @@ static void gameview_refusal_draw(const WorkCfg *args, const char *text, unsigne
     gameview_text_draw(args, line, text, length, args->palette->signal, rect);
 }
 
-// the inspector at the right of the view, inside the pad
-static Rect gameview_inspector(const WorkCfg *args)
+// the panels of the view: the Scene and the Inspector
+static R2dViewPanels gameview_panels(const WorkCfg *args)
 {
-    const Rect rect = args->rect;
-    const int pad = gameview_scaled(args, R2D_GAMEVIEW_PAD);
-    const int width = gameview_scaled(args, R2D_GAMEVIEW_INSPECTOR);
-    return (Rect){rect.x + rect.width - pad - width, rect.y + pad, width, rect.height - (2 * pad)};
+    R2dViewPanels panels;
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = args, .laid_out = &panels,
+               .shows = R2D_PANEL_BIT(R2D_PANEL_INSPECTOR));
+    return panels;
 }
 
-// The frame laid for the room of the view left of the inspector, inside the pad, with the editor into `shown`. The
+// the rows of the inspector in its panel, inside the pad
+static Rect gameview_inspector(const WorkCfg *args)
+{
+    const Rect rect = gameview_panels(args).body[R2D_PANEL_INSPECTOR];
+    const int pad = gameview_scaled(args, R2D_GAMEVIEW_PAD);
+    return (Rect){rect.x + pad, rect.y + pad, rect.width - (2 * pad), rect.height - (2 * pad)};
+}
+
+// The frame laid for the room of the Scene, inside the pad, with the editor into `shown`. The
 // answer is the place of the frame in the middle of that room, and an empty place where no frame shows
 static Rect gameview_laid(const WorkCfg *args, R2dGameEditorShown *shown)
 {
-    const Rect rect = args->rect;
+    const Rect rect = gameview_panels(args).body[R2D_PANEL_SCENE];
     const int pad = gameview_scaled(args, R2D_GAMEVIEW_PAD);
-    const int across = rect.width - (3 * pad) - gameview_scaled(args, R2D_GAMEVIEW_INSPECTOR);
+    const int across = rect.width - (2 * pad);
     const int down = rect.height - (2 * pad);
     // a room of none or less asks the model for the least view
     EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg, .width = (across > 0) ? (unsigned int)across : 0u,
@@ -255,14 +264,11 @@ static void gameview_row_draw(const WorkCfg *args, Rect line, unsigned int index
                .color = palette->caret);
 }
 
-// The inspector: its ground, then each row that its height holds from the first that shows. The reason that the field
+// The inspector: each row that its height holds from the first that shows. The reason that the field
 // refused its last text stands at its foot
 static void gameview_inspector_draw(const WorkCfg *args, const R2dGameEditorShown *shown)
 {
     const Rect inspector = gameview_inspector(args);
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
-               .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = inspector, .other = args->rect),
-               .color = args->palette->surface);
     const int height = gameview_row_height(args);
     const unsigned int held = gameview_rows_held(args);
     for (unsigned int shown_row = 0u; (shown_row < held) && ((s_top + shown_row) < shown->rows); shown_row += 1u)
@@ -280,47 +286,56 @@ static void gameview_inspector_draw(const WorkCfg *args, const R2dGameEditorShow
     }
 }
 
-// The view drawn: the well, then the frame in the middle of the room with its handles, or the refusal in its place.
+// The view drawn: the panels, then the frame in the middle of the Scene with its handles, or the refusal in its place.
 // While the light batches are open, the tiles and the edges of the selected lamp stand in place of the handles. While
-// the 2D profiler is open, its chart stands there. The inspector stands at the right
+// the 2D profiler is open, its chart stands there. No part of them goes past the Scene
 static void gameview_drawn(const WorkCfg *args)
 {
-    EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->rect,
-               .color = args->palette->well);
+    const R2dViewPanels panels = gameview_panels(args);
+    EMBED_CALL(r2d_view_panels.draw, R2dViewPanelsCfg, .work = args, .laid = &panels);
+    WorkCfg scene = *args;
+    scene.rect = panels.body[R2D_PANEL_SCENE];
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
     s_top = (s_top < shown.rows) ? s_top : 0u;
     gameview_inspector_draw(args, &shown);
     if (shown.refusal_length != 0u)
     {
-        gameview_refusal_draw(args, shown.refusal, shown.refusal_length);
+        gameview_refusal_draw(&scene, shown.refusal, shown.refusal_length);
         return;
     }
     if ((place.width == 0) || (place.height == 0))
     {
         return;
     }
-    EMBED_CALL(window_image.draw, WindowImageCfg, .raster = args->raster, .place = place, .clip = args->rect,
+    EMBED_CALL(window_image.draw, WindowImageCfg, .raster = args->raster, .place = place, .clip = scene.rect,
                .source = (WindowImage){0u, 0u, 0u, shown.width, shown.height}, .row = r2d_game_editor_row);
     if (shown.profiling != 0u)
     {
-        gameview_profile_draw(args, place, &shown);
+        gameview_profile_draw(&scene, place, &shown);
         return;
     }
     if (shown.batching != 0u)
     {
-        gameview_batch_draw(args, place, &shown);
+        gameview_batch_draw(&scene, place, &shown);
         return;
     }
-    gameview_bodies_draw(args, place, &shown);
-    gameview_handles_draw(args, place, &shown);
-    gameview_points_draw(args, place, &shown);
+    gameview_bodies_draw(&scene, place, &shown);
+    gameview_handles_draw(&scene, place, &shown);
+    gameview_points_draw(&scene, place, &shown);
 }
 
-// Each point of the frame is on the frame, which is 0. Each row of the inspector that shows is 1 past its place among
-// the rows. Each other point is on nothing
+// Each point of a space between two panels is on that space. Each point of the frame is on the frame, which is 0. Each
+// row of the inspector that shows is 1 past its place among the rows. Each other point is on nothing
 static int gameview_hit(const WorkCfg *args)
 {
+    const R2dViewPanels panels = gameview_panels(args);
+    unsigned int space = 0u;
+    if (EMBED_CALL(r2d_view_panels.hit, R2dViewPanelsCfg, .work = args, .laid = &panels, .at_out = &space))
+    {
+        *args->index_out = R2D_PANEL_SPACES + space;
+        return 1;
+    }
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
     const int framed = (args->x >= place.x) && (args->x < place.x + place.width) && (args->y >= place.y) &&
@@ -347,6 +362,13 @@ static int gameview_hit(const WorkCfg *args)
 // a press on the frame selects the nearest handle and holds it, and a press on a row opens its field
 static unsigned int gameview_press(const WorkCfg *args)
 {
+    if (args->index >= R2D_PANEL_SPACES)
+    {
+        const R2dViewPanels panels = gameview_panels(args);
+        EMBED_CALL(r2d_view_panels.held, R2dViewPanelsCfg, .work = args, .laid = &panels,
+                   .at = args->index - R2D_PANEL_SPACES);
+        return WORK_TAKEN;
+    }
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
     if (args->index != 0u)
@@ -361,6 +383,11 @@ static unsigned int gameview_press(const WorkCfg *args)
 // a move while a press holds a handle drags its instance, and the text of the view takes the new place
 static unsigned int gameview_moved(const WorkCfg *args)
 {
+    const R2dViewPanels panels = gameview_panels(args);
+    if (EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &panels))
+    {
+        return WORK_TAKEN;
+    }
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
     const int written = EMBED_CALL(r2d_game_editor.moved, R2dGameEditorCfg, .key = shown.key, .x = args->x - place.x,
@@ -371,7 +398,10 @@ static unsigned int gameview_moved(const WorkCfg *args)
 // the press let go
 static void gameview_released(const WorkCfg *args)
 {
-    (void)args;
+    if (EMBED_CALL(r2d_view_panels.released, R2dViewPanelsCfg, .work = args))
+    {
+        return;
+    }
     EMBED_CALL(r2d_game_editor.released, R2dGameEditorCfg, .key = NULL);
 }
 

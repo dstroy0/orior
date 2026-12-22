@@ -24,7 +24,6 @@
 // the pad round the frame, the text size, and the width of the inspector, in unscaled pixels
 #define R2D_GAMEVIEW_PAD 8
 #define R2D_GAMEVIEW_TEXT_SIZE 12u
-#define R2D_GAMEVIEW_INSPECTOR 280
 
 // the table of the game view
 extern const WorkTable r2d_gameview_table;

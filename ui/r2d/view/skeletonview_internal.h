@@ -7,6 +7,7 @@
 #ifndef GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #define GUI_WINDOW_SKELETONVIEW_INTERNAL_H
 #include "skeletonview.h"
+#include "viewpanels.h"
 
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
@@ -124,6 +125,8 @@ typedef struct
     Rect menu;
     Rect filters[R2D_SKELETONVIEW_FILTER_WORDS];
     Rect preview_parts[R2D_SKELETONVIEW_PREVIEW_PARTS];
+    R2dViewPanels panels;
+    Rect inspector;
     Rect properties_bar;
     Rect properties[R2D_SKELETONVIEW_PROPERTY_WORDS];
     Rect path_tools[R2D_SKELETONVIEW_PATH_TOOL_WORDS];

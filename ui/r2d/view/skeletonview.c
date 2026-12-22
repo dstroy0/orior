@@ -54,42 +54,40 @@ EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
     laid->box = (Rect){room.x + ((room.width - width) / 2), room.y + ((room.height - height) / 2), width, height};
 }
 
-// The view laid out from the rectangle of the work, the zoom and what the model shows. The tree takes the right, the
-// Dopesheet takes the foot in animate mode, and the toolbar stands over it
+// The view laid out in the panels, from the zoom and what the model shows. The tree fills the Hierarchy. In animate
+// mode the Dopesheet fills the Animation panel. The toolbar stands at the foot of the Scene
 EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
-    const Rect rect = work->rect;
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
-    const int tree = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_TREE);
-    // the tree takes half of a narrow view at most
-    const int side = (rect.width > (2 * tree)) ? tree : (rect.width / 2);
-    const int left = rect.width - side;
-    laid->tree = (Rect){rect.x + left, rect.y, side, rect.height};
+    const unsigned int animation =
+        (args->shown->mode == R2D_SKELETON_EDITOR_ANIMATE) ? R2D_PANEL_BIT(R2D_PANEL_ANIMATION) : 0u;
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = work, .laid_out = &laid->panels,
+               .shows = R2D_PANEL_BIT(R2D_PANEL_HIERARCHY) | R2D_PANEL_BIT(R2D_PANEL_INSPECTOR) | animation);
+    const Rect scene = laid->panels.body[R2D_PANEL_SCENE];
+    const Rect foot = laid->panels.body[R2D_PANEL_ANIMATION];
+    laid->tree = laid->panels.body[R2D_PANEL_HIERARCHY];
+    laid->inspector = laid->panels.body[R2D_PANEL_INSPECTOR];
     laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_ROW);
     // the last row of the tree stands at its foot at the most, also after an arrow closes rows. The height is not
     // negative
-    const unsigned int held = (unsigned int)(rect.height / ((laid->row > 0) ? laid->row : 1));
+    const unsigned int held = (unsigned int)(laid->tree.height / ((laid->row > 0) ? laid->row : 1));
     const unsigned int most = (args->shown->seen > held) ? (args->shown->seen - held) : 0u;
     const unsigned int scroll = (work->work != NULL) ? work->work->scroll : work->work_read->scroll;
     laid->first = (scroll < most) ? scroll : most;
-    const int tall =
-        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_SHEET_HEIGHT);
-    // the Dopesheet takes half of a short view at most
-    const int sheet = (args->shown->mode == R2D_SKELETON_EDITOR_ANIMATE)
-                          ? ((rect.height > (2 * tall)) ? tall : (rect.height / 2))
-                          : 0;
-    const int top = rect.y + rect.height - sheet;
     // while Sync is on, the Graph takes the top half of the foot and the Dopesheet the half under it
-    const int synced = (sheet != 0) && args->shown->view_settings[R2D_SKELETON_SETTING_SYNC];
-    const int upper = synced ? (sheet / 2) : sheet;
-    const Rect halves[2] = {{rect.x, top + upper, left, sheet - upper}, {rect.x, top, left, upper}};
+    const int synced = (foot.height != 0) && args->shown->view_settings[R2D_SKELETON_SETTING_SYNC];
+    const int upper = synced ? (foot.height / 2) : foot.height;
+    const Rect halves[2] = {{foot.x, foot.y + upper, foot.width, foot.height - upper},
+                            {foot.x, foot.y, foot.width, upper}};
     const int graph = args->shown->tab == R2D_SKELETON_EDITOR_GRAPH;
-    laid->sheet = synced ? halves[graph] : (Rect){rect.x, top, left, sheet};
+    laid->sheet = synced ? halves[graph] : foot;
     laid->other = synced ? halves[!graph] : (Rect){0, 0, 0, 0};
-    laid->bar = (Rect){rect.x, top - bar, left, bar};
-    laid->viewport = (Rect){rect.x, rect.y, left, rect.height - sheet - bar};
+    // a Scene lower than the toolbar shows no viewport
+    const int high = (scene.height > bar) ? (scene.height - bar) : 0;
+    laid->bar = (Rect){scene.x, scene.y + high, scene.width, scene.height - high};
+    laid->viewport = (Rect){scene.x, scene.y, scene.width, high};
     EMBED_CALL(skeletonview_sheet_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_rows_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_strip_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
@@ -149,6 +147,12 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
     {
+        return 1;
+    }
+    unsigned int space = 0u;
+    if (EMBED_CALL(r2d_view_panels.hit, R2dViewPanelsCfg, .work = args, .laid = &laid.panels, .at_out = &space))
+    {
+        *args->index_out = R2D_PANEL_SPACES + space;
         return 1;
     }
     // a press on the tree is on the row under it, or past the last row where none is
@@ -249,6 +253,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if ((args->index < R2D_SKELETONVIEW_FIELD) || (args->index >= R2D_SKELETONVIEW_FIELD + R2D_SKELETON_FIELDS))
     {
         EMBED_CALL(r2d_skeleton_field.closed, R2dSkeletonEditorCfg, .key = NULL);
+    }
+    if (args->index >= R2D_PANEL_SPACES)
+    {
+        EMBED_CALL(r2d_view_panels.held, R2dViewPanelsCfg, .work = args, .laid = &laid.panels,
+                   .at = args->index - R2D_PANEL_SPACES);
+        return WORK_TAKEN;
     }
     const unsigned int duplicated =
         EMBED_CALL(skeletonview_duplicate_press, SkeletonviewCtx, .work = args, .shown = &shown);
@@ -413,7 +423,8 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     R2dSkeletonEditorShown shown;
     SkeletonviewLaid laid;
     EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args, .shown_out = &shown, .laid_out = &laid);
-    if (EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
+    if (EMBED_CALL(r2d_view_panels.moved, R2dViewPanelsCfg, .work = args, .laid = &laid.panels) ||
+        EMBED_CALL(skeletonview_bones_swept, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_dragged, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid) ||
         EMBED_CALL(skeletonview_graph_dragged, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_sheet_dragged, SkeletonviewCtx, .work = args, .laid = &laid))
@@ -471,7 +482,10 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
 
 static void skeletonview_released(const WorkCfg *args)
 {
-    (void)args;
+    if (EMBED_CALL(r2d_view_panels.released, R2dViewPanelsCfg, .work = args))
+    {
+        return;
+    }
     EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .now_ms = clock_milliseconds());
 }
 

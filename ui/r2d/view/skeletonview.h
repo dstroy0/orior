@@ -3,10 +3,11 @@
 // skeletonview.h: a .skeleton as its editor over the text, the work host's view of the CLI's skeleton editor
 // (skeleton/skeleton_editor.h). Its layout and its words are those of Spine.
 //
-// The viewport fills the view on the well's ground. The frame on show stands in its middle, at the largest
-// whole zoom that fits, R2D_SKELETONVIEW_ZOOM at most. Each bone lies over the frame as a line from its origin to its
-// tip, in the link color. The bone whose statement holds the cursor of the text is in the signal color. A text that
-// the read refuses shows its refusal in place of the frame.
+// The view has the panels of the Unity editor (viewpanels.h): the Hierarchy, the Scene, the Inspector, and in animate
+// mode the Animation panel. The viewport fills the Scene on the well's ground. The frame on show stands in its middle,
+// at the largest whole zoom that fits, R2D_SKELETONVIEW_ZOOM at most. Each bone lies over the frame as a line from its
+// origin to its tip, in the link color. The bone whose statement holds the cursor of the text is in the signal color. A
+// text that the read refuses shows its refusal in place of the frame.
 //
 // The main toolbar stands at the foot of the viewport: Rotate, Translate, Scale and Shear, then Local, Parent and
 // World. The tool and the axes that it picks stand on the hover's ground.
@@ -15,14 +16,14 @@
 // bone has no key of its tool at the frame on show. It shows red where the bone has a key there. It is yellow where
 // the bone has a change of the tool that no key holds. Auto Key stands on the hover's ground where it is on.
 //
-// The tree stands at the right, as tall as the view. Each row of it steps in by its depth. A group stands in the
+// The tree stands in the Hierarchy, at the left. Each row of it steps in by its depth. A group stands in the
 // second text color, and the row whose statement holds the cursor of the text stands on the hover's ground. The wheel
-// scrolls the rows of the tree.
+// scrolls the rows of the tree. The Inspector shows the name of the selected row, then the words of its record.
 //
 // The mode switch, Setup and Animate, stands at the top left of the viewport, and its mode stands on the hover's
-// ground. In animate mode the viewport shows the active animation at the frame on show. The Dopesheet stands at the
-// foot, under the toolbar: the controls of the playback, then the frame on show and the name of the animation. A
-// control that plays, and the loop where it is on, stand on the hover's ground.
+// ground. In animate mode the viewport shows the active animation at the frame on show. The Dopesheet stands in the
+// Animation panel, at the foot. It holds the controls of the playback, then the frame on show and the name of the
+// animation. A control that plays, and the loop where it is on, stand on the hover's ground.
 //
 // Under the controls, the ruler of the frames stands over the keys, and the names of the rows stand at its left. A
 // line of the signal color marks the frame on show. The selected key stands in the signal color. A mark expands a row
@@ -53,9 +54,9 @@
 
 // The sizes in unscaled pixels: the toolbar's height, the padding, and the gap between two words. Then the reach of a
 // press round a bone, and the largest zoom of the frame. Then the text size of the toolbar and the tree. Then the
-// width of the tree, the height of its row, and the step of one depth. Then the side of an icon of the playback.
+// height of a row of the tree, and the step of one depth. Then the side of an icon of the playback.
 //
-// The sizes of the Dopesheet follow: its height, the width of its names, and the side of a key. Last, the least room
+// The sizes of the Dopesheet follow: the width of its names, and the side of a key. Last, the least room
 // between two numbers of its ruler
 #define R2D_SKELETONVIEW_BAR 32
 #define R2D_SKELETONVIEW_PAD 8
@@ -63,12 +64,10 @@
 #define R2D_SKELETONVIEW_GRIP 6
 #define R2D_SKELETONVIEW_ZOOM 8
 #define R2D_SKELETONVIEW_TEXT_SIZE 12u
-#define R2D_SKELETONVIEW_TREE 240
 #define R2D_SKELETONVIEW_ROW 22
 #define R2D_SKELETONVIEW_INDENT 14
 #define R2D_SKELETONVIEW_TWISTY 16
 #define R2D_SKELETONVIEW_ICON 16u
-#define R2D_SKELETONVIEW_SHEET_HEIGHT 200
 #define R2D_SKELETONVIEW_NAMES_WIDTH 160
 #define R2D_SKELETONVIEW_KEY 8
 #define R2D_SKELETONVIEW_TICKS 40

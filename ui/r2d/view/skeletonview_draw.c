@@ -394,7 +394,7 @@ EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
                .color = work->palette->text_2, .clip = work->rect);
 }
 
-// The tree drawn: its ground and the line at its left, then each row on show, stepped in by its depth. A group stands
+// The tree drawn: its ground, then each row on show, stepped in by its depth. A group stands
 // in the second text color. The picked group stands on the hover's ground. With no group picked, each record whose
 // statement holds the cursor of the text stands there
 EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
@@ -404,8 +404,6 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
     const SkeletonviewLaid *const laid = args->laid;
     const R2dSkeletonEditorShown *const shown = args->shown;
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->tree, .color = palette->surface);
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
-               .rect = (Rect){laid->tree.x, laid->tree.y, 1, laid->tree.height}, .color = palette->line);
     const int bottom = laid->tree.y + laid->tree.height;
     Rect rect = EMBED_CALL(skeletonview_row_rect, SkeletonviewCtx, .laid = laid, .at = laid->first);
     for (unsigned int place = laid->first; (place < shown->seen) && (rect.y < bottom); place += 1u)
@@ -455,6 +453,7 @@ void skeletonview_drawn(const WorkCfg *args)
     const unsigned long long lit =
         EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = shown.key, .cursor = &cursor) ? (cursor.line + 1ULL)
                                                                                                  : 0ULL;
+    EMBED_CALL(r2d_view_panels.draw, R2dViewPanelsCfg, .work = args, .laid = &laid.panels);
     EMBED_CALL(skeletonview_viewport_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_bones_box_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_modes_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
@@ -492,8 +491,11 @@ void skeletonview_drawn(const WorkCfg *args)
                        .laid = &other_laid, .lit = lit);
         }
     }
-    EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
-    EMBED_CALL(skeletonview_properties_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    // a row that the foot of the Hierarchy cuts stays inside it
+    WorkCfg hierarchy = *args;
+    hierarchy.rect = laid.tree;
+    EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = &hierarchy, .shown = &shown, .laid = &laid, .lit = lit);
+    EMBED_CALL(skeletonview_properties_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid.sheet))
     {
         EMBED_CALL(skeletonview_filter_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

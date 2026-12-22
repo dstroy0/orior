@@ -9,8 +9,9 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
-#include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/view/gameview.h"
+#include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
 // The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
@@ -123,16 +124,26 @@ static Color pixel_at(const Raster *raster, int x, int y)
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
 }
 
-// the room of the frame across: the view inside the pad, less the inspector and the pad left of it
-static int room_across(const WindowFrame *frame)
+// the body of the panel `panel` of the game view
+static Rect panel_body(const WindowFrame *frame, unsigned int panel)
 {
-    return frame->editor.width - (3 * R2D_GAMEVIEW_PAD) - R2D_GAMEVIEW_INSPECTOR;
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    R2dViewPanels laid;
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid,
+               .shows = R2D_PANEL_BIT(R2D_PANEL_INSPECTOR));
+    return laid.body[panel];
 }
 
-// the room of the frame down: the view inside the pad
+// the room of the frame across: the Scene inside the pad
+static int room_across(const WindowFrame *frame)
+{
+    return panel_body(frame, R2D_PANEL_SCENE).width - (2 * R2D_GAMEVIEW_PAD);
+}
+
+// the room of the frame down: the Scene inside the pad
 static int room_down(const WindowFrame *frame)
 {
-    return frame->editor.height - (2 * R2D_GAMEVIEW_PAD);
+    return panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD);
 }
 
 // what the editor shows for the room of the frame of the view of `frame`
@@ -147,14 +158,14 @@ static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
 static int frame_left(const WindowFrame *frame, const R2dGameEditorShown *shown)
 {
     // the sides of a frame are far inside an int
-    return frame->editor.x + R2D_GAMEVIEW_PAD + ((room_across(frame) - (int)shown->width) / 2);
+    return panel_body(frame, R2D_PANEL_SCENE).x + R2D_GAMEVIEW_PAD + ((room_across(frame) - (int)shown->width) / 2);
 }
 
 // the top of the frame that `shown` lays, in the middle of its room
 static int frame_top(const WindowFrame *frame, const R2dGameEditorShown *shown)
 {
     // the sides of a frame are far inside an int
-    return frame->editor.y + R2D_GAMEVIEW_PAD + ((room_down(frame) - (int)shown->height) / 2);
+    return panel_body(frame, R2D_PANEL_SCENE).y + R2D_GAMEVIEW_PAD + ((room_down(frame) - (int)shown->height) / 2);
 }
 
 // The frame of the room at the largest whole scale that fits its room, in the middle of that room. The hero's red
@@ -165,7 +176,7 @@ static void frame_checked(Raster *raster, const Work *work, const WindowFrame *f
     drawn(raster, work, frame, glyphs, palette);
     R2dGameEditorShown shown;
     shown_read(frame, &shown);
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
     // the room of the check is far inside an unsigned int
     const unsigned int across = (unsigned int)room_across(frame) / 32u;
     const unsigned int down = (unsigned int)room_down(frame) / 24u;
@@ -285,10 +296,10 @@ static int text_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const
 // a press on the row `row` of the inspector, which the view shows from its first row
 static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_INSPECTOR);
     const int height = 2 * (int)R2D_GAMEVIEW_TEXT_SIZE;
     // a row of the check is far inside an int
-    const int x = rect.x + rect.width - R2D_GAMEVIEW_PAD - (R2D_GAMEVIEW_INSPECTOR / 2);
+    const int x = rect.x + (rect.width / 2);
     const int y = rect.y + R2D_GAMEVIEW_PAD + ((int)row * height) + (height / 2);
     const unsigned int index =
         EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);

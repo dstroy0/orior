@@ -35,6 +35,7 @@
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../../../../../ui/r2d/view/skeletonview.h"
+#include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
 // The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
@@ -168,12 +169,51 @@ static Color pixel_at(const Raster *raster, int x, int y)
     return raster->pixels[((unsigned int)y * raster->width) + (unsigned int)x];
 }
 
+// the body of the panel `panel` of the view, with the Animation panel in animate mode alone
+static Rect panel_body(const WindowFrame *frame, unsigned int panel)
+{
+    R2dSkeletonEditorShown shown;
+    EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
+    const unsigned int animation =
+        (shown.mode == R2D_SKELETON_EDITOR_ANIMATE) ? R2D_PANEL_BIT(R2D_PANEL_ANIMATION) : 0u;
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    R2dViewPanels laid;
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid,
+               .shows = R2D_PANEL_BIT(R2D_PANEL_HIERARCHY) | R2D_PANEL_BIT(R2D_PANEL_INSPECTOR) | animation);
+    return laid.body[panel];
+}
+
+// A drag of the space that sizes the Hierarchy makes it 40 pixels wider, and the drag back makes it as it was. The
+// Scene keeps its least side however far the drag goes. A move after the release sizes nothing
+static void panels_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const int x = tree.x + tree.width + 1;
+    const int y = tree.y + 100;
+    const unsigned int index =
+        EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    cli_check((tree.width == R2D_PANEL_HIERARCHY_WIDTH) && (index == R2D_PANEL_SPACES + R2D_PANEL_HIERARCHY),
+              "the space at the right of the Hierarchy sizes it");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .index = index, .x = x,
+                     .y = y);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x + 40, .y = y);
+    const int wider = panel_body(frame, R2D_PANEL_HIERARCHY).width;
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x + 4000, .y = y);
+    const int scene = panel_body(frame, R2D_PANEL_SCENE).width;
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)EMBED_CALL(window_work.moved, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .x = x + 40, .y = y);
+    cli_check((wider == tree.width + 40) && (scene == R2D_PANEL_SCENE_LEAST) &&
+                  (panel_body(frame, R2D_PANEL_HIERARCHY).width == tree.width),
+              "a drag sizes the Hierarchy, the Scene keeps its least side, and the release ends the drag");
+}
+
 // The box of the frame at the zoom of 8, in the middle of the viewport over the toolbar and left of the tree. The
 // frame is sixteen units a side
 static Rect box_placed(const WindowFrame *frame)
 {
-    const Rect rect = frame->editor;
-    const int width = rect.width - R2D_SKELETONVIEW_TREE;
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
+    const int width = rect.width;
     const int height = rect.height - R2D_SKELETONVIEW_BAR;
     return (Rect){rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
 }
@@ -195,21 +235,20 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, G
                   (shown.tree[3].kind == REDDO2D_TREE_GROUP) && (shown.tree[4].kind == REDDO2D_TREE_SKIN) &&
                   (shown.tree[5].kind == REDDO2D_TREE_GROUP) && (shown.tree[5].line == 0u),
               "the tree holds the bone, its slot and attachment, then the groups with the skin under Skins");
-    const Rect rect = frame->editor;
-    const int tree_x = rect.x + rect.width - R2D_SKELETONVIEW_TREE;
+    const Rect rect = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const int tree_x = rect.x;
     const int row_y = rect.y + (R2D_SKELETONVIEW_ROW / 2);
     cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
                           .x = tree_x + 40, .y = row_y) == R2D_SKELETONVIEW_ROWS) &&
                   (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
                               .x = tree_x + 40, .y = row_y + R2D_SKELETONVIEW_ROW) == R2D_SKELETONVIEW_ROWS + 1u),
-              "the tree stands at the right of the view, a row of it under each pixel");
+              "the tree stands in the Hierarchy at the left, a row of it under each pixel");
     const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     view_input(key, &on_bone);
     drawn(raster, work, frame, glyphs, palette);
-    cli_check(
-        (pixel_at(raster, tree_x + R2D_SKELETONVIEW_TREE - 2, row_y) == palette->hover) &&
-            (pixel_at(raster, tree_x + R2D_SKELETONVIEW_TREE - 2, row_y + R2D_SKELETONVIEW_ROW) == palette->surface),
-        "the row whose statement holds the cursor stands on the hover's ground");
+    cli_check((pixel_at(raster, tree_x + rect.width - 2, row_y) == palette->hover) &&
+                  (pixel_at(raster, tree_x + rect.width - 2, row_y + R2D_SKELETONVIEW_ROW) == palette->surface),
+              "the row whose statement holds the cursor stands on the hover's ground");
     Position cursor = {0ULL, 0ULL};
     cli_check((EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                           .index = R2D_SKELETONVIEW_ROWS + 1u) == (int)WORK_CURSOR) &&
@@ -254,7 +293,7 @@ static void drag_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, c
 static void toolbar_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
                             const Palette *palette)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
     const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_BAR;
     const int pose_x = rect.x + R2D_SKELETONVIEW_PAD + 1;
     const int word_y = bar_y + R2D_SKELETONVIEW_GAP + 1;
@@ -310,10 +349,10 @@ static int stepped_at(const char *key, unsigned long long now_ms)
 static void play_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette,
                          const char *key)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
     const int side = R2D_SKELETONVIEW_BAR - (2 * R2D_SKELETONVIEW_GAP);
     const int play_x = rect.x + R2D_SKELETONVIEW_PAD + (3 * (side + R2D_SKELETONVIEW_GAP)) + 1;
-    const int play_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT + R2D_SKELETONVIEW_GAP + 1;
+    const int play_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = play_x,
                          .y = play_y) == R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_PLAY,
               "the controls of the playback stand at the top of the Dopesheet");
@@ -343,9 +382,9 @@ static void play_checked(Raster *raster, Work *work, const WindowFrame *frame, G
 // the place of the middle of the frame `at` of the ruler of the Dopesheet, whose frames are 2
 static int sheet_frame_x(const WindowFrame *frame, unsigned int at)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
     const int x = rect.x + R2D_SKELETONVIEW_NAMES_WIDTH;
-    const int width = rect.width - R2D_SKELETONVIEW_TREE - R2D_SKELETONVIEW_NAMES_WIDTH;
+    const int width = rect.width - R2D_SKELETONVIEW_NAMES_WIDTH;
     // a place of the ruler is a few thousand pixels, far inside a float and an int
     return x + (int)(((float)at + 0.5f) * ((float)width / 3.0f));
 }
@@ -367,8 +406,8 @@ static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   (shown.keys[shown.sheet[1].first + 1u].frame == 2u) &&
                   (shown.keys[shown.sheet[1].first + 1u].line == 17u),
               "the Dopesheet holds the overview, then the row of the bone, each with its keys at their frames");
-    const Rect rect = frame->editor;
-    const int sheet_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int sheet_y = rect.y;
     const int ruler_y = sheet_y + R2D_SKELETONVIEW_BAR + 2;
     // the rows stand under the ruler, and the row of the bone is the second of them
     const int row_y = sheet_y + R2D_SKELETONVIEW_BAR + (2 * R2D_SKELETONVIEW_ROW) + (R2D_SKELETONVIEW_ROW / 2);
@@ -437,11 +476,10 @@ static int near(float one, float other)
 // The plot of the Graph: at the right of the names, under the ruler, over the strip of the curve buttons
 static Rect plot_placed(const WindowFrame *frame)
 {
-    const Rect rect = frame->editor;
-    const int top = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT + R2D_SKELETONVIEW_BAR + R2D_SKELETONVIEW_ROW;
-    return (Rect){rect.x + R2D_SKELETONVIEW_NAMES_WIDTH, top,
-                  rect.width - R2D_SKELETONVIEW_TREE - R2D_SKELETONVIEW_NAMES_WIDTH,
-                  R2D_SKELETONVIEW_SHEET_HEIGHT - (2 * R2D_SKELETONVIEW_BAR) - R2D_SKELETONVIEW_ROW};
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int top = rect.y + R2D_SKELETONVIEW_BAR + R2D_SKELETONVIEW_ROW;
+    return (Rect){rect.x + R2D_SKELETONVIEW_NAMES_WIDTH, top, rect.width - R2D_SKELETONVIEW_NAMES_WIDTH,
+                  rect.height - (2 * R2D_SKELETONVIEW_BAR) - R2D_SKELETONVIEW_ROW};
 }
 
 // the place in `plot` of the frame `place[0]` and the value `place[1]`, through the box of the plot that the editor
@@ -1011,8 +1049,8 @@ static void store_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, 
 // toward the setup pose at the right end. The heart puts the slider at its middle
 static void favor_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    const Rect rect = frame->editor;
-    const int strip_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT + R2D_SKELETONVIEW_GAP + 1;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int strip_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     int ends[2] = {frame->editor.x + frame->editor.width, frame->editor.x};
     unsigned int found = 0u;
     for (int x = frame->editor.x; x < frame->editor.x + frame->editor.width; x += 1)
@@ -1090,8 +1128,8 @@ static int pressed_with(Work *work, const WindowFrame *frame, Glyphs *glyphs, un
 // press turns the filters off and on. Reset puts each filter back, and a press outside the menu closes it
 static void filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    const Rect rect = frame->editor;
-    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT + R2D_SKELETONVIEW_GAP + 1;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     int button_x = -1;
     for (int x = rect.x + rect.width - 1; x >= rect.x; x -= 1)
     {
@@ -1111,7 +1149,7 @@ static void filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
               "a press on the filter button opens its menu");
     // the first column of the menu stands over the button
     unsigned int found = 0u;
-    for (int y = bar_y; y >= rect.y; y -= 1)
+    for (int y = bar_y; y >= frame->editor.y; y -= 1)
     {
         const unsigned int part = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame,
                                              .glyphs = glyphs, .x = button_x + R2D_SKELETONVIEW_PAD + 2, .y = y) -
@@ -1162,8 +1200,8 @@ static void filter_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs,
 // cursor on the first record on show. A second press on the lock follows the cursor again
 static void lock_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    const Rect rect = frame->editor;
-    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT + R2D_SKELETONVIEW_GAP + 1;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
@@ -1373,8 +1411,8 @@ static int sheet_records_shown(unsigned int count, const char *first)
 // The filters of the Dopesheet stay apart from those of the Graph. One undo takes back the key of the slot
 static void sheet_rows_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    const Rect rect = frame->editor;
-    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT + R2D_SKELETONVIEW_GAP + 1;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
@@ -1444,7 +1482,7 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, Glyphs *gly
 // and Delete deletes it. One undo takes back each edit, and one more the bone
 static void clip_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
     const int foot_y = rect.y + rect.height - R2D_SKELETONVIEW_BAR + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
@@ -1495,10 +1533,10 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, Glyphs *g
 // and a right drag pans them and the rows. While Current is on, the columns follow the frame on show in a playback
 static void sheet_view_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
     const int ruler_x = rect.x + R2D_SKELETONVIEW_NAMES_WIDTH;
-    const int width = rect.width - R2D_SKELETONVIEW_TREE - R2D_SKELETONVIEW_NAMES_WIDTH;
-    const int sheet_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT;
+    const int width = rect.width - R2D_SKELETONVIEW_NAMES_WIDTH;
+    const int sheet_y = rect.y;
     const int ruler_y = sheet_y + R2D_SKELETONVIEW_BAR + 2;
     const int row_y = sheet_y + R2D_SKELETONVIEW_BAR + (2 * R2D_SKELETONVIEW_ROW) + (R2D_SKELETONVIEW_ROW / 2);
     cli_check((shown_read().sheet_from == 0.0f) && (shown_read().sheet_across == 3.0f),
@@ -1567,10 +1605,10 @@ static void sheet_view_checked(Work *work, const WindowFrame *frame, Glyphs *gly
 // The middle of the frame `at` of the ruler, in the columns that the editor shows
 static int sheet_column_x(const WindowFrame *frame, unsigned int at)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
     const R2dSkeletonEditorShown shown = shown_read();
     const int x = rect.x + R2D_SKELETONVIEW_NAMES_WIDTH;
-    const int width = rect.width - R2D_SKELETONVIEW_TREE - R2D_SKELETONVIEW_NAMES_WIDTH;
+    const int width = rect.width - R2D_SKELETONVIEW_NAMES_WIDTH;
     const float across = (shown.sheet_across > 0.0f) ? shown.sheet_across : 1.0f;
     // a place of the ruler is a few thousand pixels, far inside a float and an int
     return x + (int)((((float)at + 0.5f) - shown.sheet_from) * ((float)width / across));
@@ -1581,8 +1619,8 @@ static int sheet_column_x(const WindowFrame *frame, unsigned int at)
 // range and stays. One undo takes back the drag
 static void offset_range_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
 {
-    const Rect rect = frame->editor;
-    const int sheet_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int sheet_y = rect.y;
     const int row_y = sheet_y + R2D_SKELETONVIEW_BAR + (2 * R2D_SKELETONVIEW_ROW) + (R2D_SKELETONVIEW_ROW / 2);
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_LOOPING);
@@ -1614,8 +1652,8 @@ static void offset_range_checked(Work *work, const WindowFrame *frame, Glyphs *g
 // Each turns back on
 static void sheet_settings_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
-    const Rect rect = frame->editor;
-    const int sheet_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int sheet_y = rect.y;
     const int bar_y = sheet_y + R2D_SKELETONVIEW_GAP + 1;
     const int foot_y = rect.y + rect.height - R2D_SKELETONVIEW_BAR + R2D_SKELETONVIEW_GAP + 1;
     const int names_x = rect.x + 4;
@@ -1779,8 +1817,8 @@ static void preview_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
 // show. With the dot of each curve off, the Dopesheet shows no key. Sync off gives back the tabs
 static void sync_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
 {
-    const Rect rect = frame->editor;
-    const int middle = rect.y + rect.height - (R2D_SKELETONVIEW_SHEET_HEIGHT / 2);
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int middle = rect.y + (rect.height / 2);
     (void)EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_DOPESHEET);
     const unsigned int keys = shown_read().key_count;
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SYNC);
@@ -1947,8 +1985,8 @@ static void sheet_fields_checked(Work *work, const WindowFrame *frame, Glyphs *g
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
     baked("skel/dot.skeleton", text, 2ULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
-    const Rect rect = frame->editor;
-    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT + R2D_SKELETONVIEW_GAP + 1;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int bar_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     unsigned int found = 0u;
     for (int x = rect.x; x < rect.x + rect.width; x += 1)
     {
@@ -2197,8 +2235,8 @@ static void edits_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                           const char *key)
 {
     const unsigned int first = R2D_SKELETONVIEW_KEYS + shown_read().sheet[1].first;
-    const Rect rect = frame->editor;
-    const int sheet_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT;
+    const Rect rect = panel_body(frame, R2D_PANEL_ANIMATION);
+    const int sheet_y = rect.y;
     const int row_y = sheet_y + R2D_SKELETONVIEW_BAR + (2 * R2D_SKELETONVIEW_ROW) + (R2D_SKELETONVIEW_ROW / 2);
     const int start_x = sheet_frame_x(frame, 0u);
     const int middle_x = sheet_frame_x(frame, 1u);
@@ -2302,8 +2340,8 @@ static unsigned int key_state(unsigned int tool)
 // where no place finds it
 static int bar_part_x(const Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int index)
 {
-    const Rect rect = frame->editor;
-    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT - (R2D_SKELETONVIEW_BAR / 2);
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
+    const int bar_y = rect.y + rect.height - (R2D_SKELETONVIEW_BAR / 2);
     int found = -1;
     for (int x = rect.x; (x < (rect.x + rect.width)) && (found < 0); x += 1)
     {
@@ -2392,8 +2430,8 @@ static void keys_checked(Raster *raster, Work *work, const WindowFrame *frame, G
                   (key_state(REDDO2D_TOOL_SHEAR) == R2D_SKELETON_EDITOR_KEY_NONE),
               "the key button of a tool with a key at the frame is red, and of one with none green");
     drawn(raster, work, frame, glyphs, palette);
-    const Rect rect = frame->editor;
-    const int bar_y = rect.y + rect.height - R2D_SKELETONVIEW_SHEET_HEIGHT - (R2D_SKELETONVIEW_BAR / 2);
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
+    const int bar_y = rect.y + rect.height - (R2D_SKELETONVIEW_BAR / 2);
     const int rotate_x = bar_part_x(work, frame, glyphs, R2D_SKELETONVIEW_KEYING + REDDO2D_TOOL_ROTATE);
     const int translate_x = bar_part_x(work, frame, glyphs, R2D_SKELETONVIEW_KEYING + REDDO2D_TOOL_TRANSLATE);
     const int side = R2D_SKELETONVIEW_BAR - (2 * R2D_SKELETONVIEW_GAP);
@@ -2529,10 +2567,9 @@ static int arm_row(Rect box, float units)
 // in the middle of the rest
 static Rect arm_box(const WindowFrame *frame)
 {
-    const Rect rect = frame->editor;
-    const int sheet = (shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) ? R2D_SKELETONVIEW_SHEET_HEIGHT : 0;
-    const int width = rect.width - R2D_SKELETONVIEW_TREE;
-    const int height = rect.height - R2D_SKELETONVIEW_BAR - sheet;
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
+    const int width = rect.width;
+    const int height = rect.height - R2D_SKELETONVIEW_BAR;
     return (Rect){rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
 }
 
@@ -3419,14 +3456,15 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     const unsigned int hat = tree_row_found(REDDO2D_TREE_BONE, "hat");
     const R2dSkeletonEditorShown first = shown_read();
     // a row of the tree is a few rows down, and its depth is small
-    const int left = frame->editor.x + frame->editor.width - R2D_SKELETONVIEW_TREE;
+    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const int left = tree.x;
     const int inset = R2D_SKELETONVIEW_ROW / 6;
     const int side = R2D_SKELETONVIEW_ROW - (2 * inset);
     const int head_x =
         left + GUI_PANE_PAD_LEFT + ((int)first.tree[head].depth * GUI_PANE_GUIDE) + R2D_SKELETONVIEW_TWISTY;
-    const int hat_x = left + R2D_SKELETONVIEW_TREE - side - (2 * inset);
-    const int head_y = frame->editor.y + ((int)head * R2D_SKELETONVIEW_ROW) + inset;
-    const int hat_y = frame->editor.y + ((int)hat * R2D_SKELETONVIEW_ROW) + inset;
+    const int hat_x = left + tree.width - side - (2 * inset);
+    const int head_y = tree.y + ((int)head * R2D_SKELETONVIEW_ROW) + inset;
+    const int hat_y = tree.y + ((int)hat * R2D_SKELETONVIEW_ROW) + inset;
     unsigned int same = 0u;
     unsigned int drawn_pixels = 0u;
     for (int at = 0; at < (side * side); at += 1)
@@ -3506,22 +3544,22 @@ static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, 
         .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
     drawn(raster, work, frame, glyphs, palette);
     // the line of the arrow of the root goes down through the rows under it, and not through the row of the tail
-    const int line_x = frame->editor.x + frame->editor.width - R2D_SKELETONVIEW_TREE + GUI_PANE_PAD_LEFT +
-                       ((R2D_SKELETONVIEW_TWISTY - 1) / 2);
+    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const int line_x = tree.x + GUI_PANE_PAD_LEFT + ((R2D_SKELETONVIEW_TWISTY - 1) / 2);
     // a row of the tree is a few rows down
-    const int top = frame->editor.y;
-    // the line at the left of the tree has the same color over the same ground
-    const Color line = pixel_at(raster, frame->editor.x + frame->editor.width - R2D_SKELETONVIEW_TREE, top);
-    cli_check((pixel_at(raster, line_x, top + ((int)arm * R2D_SKELETONVIEW_ROW) + 1) == line) &&
+    const int top = tree.y;
+    // each row of the line has the color of its first row, which is not the ground of the tree
+    const Color line = pixel_at(raster, line_x, top + ((int)arm * R2D_SKELETONVIEW_ROW) + 1);
+    cli_check((line != palette->surface) &&
                   (pixel_at(raster, line_x, top + ((int)hand * R2D_SKELETONVIEW_ROW) + 1) == line) &&
-                  (pixel_at(raster, line_x, top + ((int)tail * R2D_SKELETONVIEW_ROW) + 1) != line),
+                  (pixel_at(raster, line_x, top + ((int)tail * R2D_SKELETONVIEW_ROW) + 1) == palette->surface),
               "a line goes down from the arrow of a bone through each row under it");
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_ARROWS + arm) == (int)WORK_TAKEN) &&
                   (shown_read().seen == (first.rows - 1u)) && !row_seen(hand) && row_seen(tail) &&
                   (shown_read().tree[arm].closed == 1u),
               "a press on the arrow of a bone hides the rows under it");
     // the hand's row goes, and the tail's row takes its place
-    const int tree_x = frame->editor.x + frame->editor.width - 40;
+    const int tree_x = tree.x + tree.width - 40;
     cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = tree_x,
                          .y = top + ((int)hand * R2D_SKELETONVIEW_ROW) + 1) == (R2D_SKELETONVIEW_ROWS + tail),
               "the row after the hidden rows takes their place, and a press finds it there");
@@ -3753,13 +3791,38 @@ static void duplicate_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The foot of the Hierarchy cuts the row of the animation, 6 pixels under its top. A press lights that row, and its
+// ground stays inside the Hierarchy
+static void tree_cut_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                             const Palette *palette, const char *key)
+{
+    const int cut = 8;
+    const int wanted = (cut * R2D_SKELETONVIEW_ROW) + 6;
+    EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_ANIMATION,
+               .size = frame->editor.height - R2D_PANEL_SPACE - R2D_PANEL_TAB - wanted);
+    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const int foot = tree.y + tree.height;
+    cli_check((tree.height == wanted) && (work->scroll == 0u),
+              "the foot of the Hierarchy cuts the row of the animation");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + (unsigned int)cut);
+    drawn(raster, work, frame, glyphs, palette);
+    const int x = tree.x + tree.width - 2;
+    cli_check(pixel_at(raster, x, foot - 1) == palette->hover, "a press lights the part of the row that shows");
+    cli_check(pixel_at(raster, x, foot + R2D_PANEL_SPACE + 2) != palette->hover,
+              "the part of the row past the foot of the Hierarchy does not show");
+    EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_ANIMATION,
+               .size = R2D_PANEL_ANIMATION_HEIGHT);
+    const ViewInput off_bone = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
+    view_input(key, &off_bone);
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
 // next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
 // on the row of the animation makes it active again
 static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
                             const Palette *palette, const char *key)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
     const int setup_x = rect.x + R2D_SKELETONVIEW_PAD + 1;
     const int setup_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
     const ViewInput off_bone = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
@@ -3775,9 +3838,7 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
                   cellul.eq(&(CatenaFinitaCfg){.src = shown.span->name, .other = "turn", .cap = 8ULL}),
               "Animate makes the first animation active at its first frame");
     // the Dopesheet takes its height at the foot under the toolbar, and the box stands in the middle of the rest
-    const int width = rect.width - R2D_SKELETONVIEW_TREE;
-    const int height = rect.height - R2D_SKELETONVIEW_BAR - R2D_SKELETONVIEW_SHEET_HEIGHT;
-    const Rect box = {rect.x + ((width - 128) / 2), rect.y + ((height - 128) / 2), 128, 128};
+    const Rect box = box_placed(frame);
     drawn(raster, work, frame, glyphs, palette);
     cli_check(pixel_at(raster, box.x + 80, box.y + 64) == palette->link,
               "the first frame shows the bone as the setup pose does");
@@ -3791,6 +3852,7 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     cli_check(shown_read().at == 1u, "with no loop the next frame of the last frame is the last frame");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_CONTROL + R2D_SKELETON_EDITOR_FIRST);
     cli_check(shown_read().at == 0u, "a press on the first control shows the first frame");
+    tree_cut_checked(raster, work, frame, glyphs, palette, key);
     play_checked(raster, work, frame, glyphs, palette, key);
     sheet_checked(raster, work, frame, glyphs, palette, key);
     graph_checked(raster, work, frame, glyphs, palette, key);
@@ -3846,6 +3908,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.open, WorkCfg, .work = &work, .table = &r2d_skeletonview_table, .frame = &frame);
     cli_check(!editor_stepped(key, "skel/dot.skeleton"), "before the bake the step reads no sheet");
     drawn(&raster, &work, &frame, &glyphs, palette);
+    panels_checked(&work, &frame, &glyphs);
     const Rect box = box_placed(&frame);
     cli_check(pixel_at(&raster, box.x + 48, box.y + 48) == palette->well,
               "before the bake the viewport shows no frame");

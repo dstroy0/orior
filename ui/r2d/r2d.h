@@ -302,6 +302,8 @@ void r2d_preferences_toggled(const R2dCfg *args);
 // The window of Preferences opened or closed as the last command left it. Where it owes a frame, the frame drawn and
 // shown. The frame of the main window calls it (r2d_preferences.c)
 void r2d_preferences_framed(const R2dCfg *args);
+// the size of each panel that a drag changed, saved in orior's folder (r2d_preferences.c)
+void r2d_preferences_panels_saved(void);
 // the time of the next frame of Preferences, 0 where none is due (r2d_preferences.c)
 unsigned long long r2d_preferences_deadline_ms(const R2dCfg *args);
 // the window of Preferences closed, and its lattice and rasters let go (r2d_preferences.c)

@@ -11,6 +11,7 @@
 // The system moves the focus while it opens or closes a window, and so it can call the main window inside that call.
 // The frame of such a call leaves Preferences alone (preferences_turning)
 #include "r2d.h"
+#include "view/viewpanels.h"
 
 // the place of a window whose side is `size`, in the middle of the side `over` that starts at `from`
 EMBED_INLINE int r2d_middle_of(int from, unsigned int over, unsigned int size)
@@ -38,6 +39,58 @@ static unsigned int r2d_spine_setting(const char *key)
         at += 1u;
     }
     return at;
+}
+
+// The keys of the sizes of the panels in orior's folder, in the order of R2D_PANEL_*, and the size of each that the
+// folder has
+static const char *const s_panel_keys[R2D_PANEL_SIZED] = {"r2d.hierarchy-width", "r2d.inspector-width",
+                                                          "r2d.animation-height"};
+static int s_panel_sizes[R2D_PANEL_SIZED] = {R2D_PANEL_HIERARCHY_WIDTH, R2D_PANEL_INSPECTOR_WIDTH,
+                                             R2D_PANEL_ANIMATION_HEIGHT};
+
+// the size of a panel taken from the setting `key`. 1 where the key names a panel, or 0
+static int r2d_panel_applied(const char *key, const char *value)
+{
+    unsigned int at = 0u;
+    while ((at < R2D_PANEL_SIZED) &&
+           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = s_panel_keys[at], .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    if (at == R2D_PANEL_SIZED)
+    {
+        return 0;
+    }
+    const unsigned long long size = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = value, .cap = 8ULL);
+    unsigned long long end = 0ULL;
+    const unsigned long long number =
+        EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = value, .at = 0ULL, .size = size, .end = &end);
+    if ((size != 0ULL) && (size <= 5ULL) && (end == size))
+    {
+        // no more than five digits, far inside what an int represents
+        EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = at, .size = (int)number);
+        s_panel_sizes[at] = EMBED_CALL(r2d_view_panels.size, R2dViewPanelsCfg, .at = at);
+    }
+    return 1;
+}
+
+void r2d_preferences_panels_saved(void)
+{
+    for (unsigned int at = 0u; at < R2D_PANEL_SIZED; at += 1u)
+    {
+        const int size = EMBED_CALL(r2d_view_panels.size, R2dViewPanelsCfg, .at = at);
+        if (size == s_panel_sizes[at])
+        {
+            continue;
+        }
+        char text[16];
+        VerbaLinea value = {text, sizeof(text), 0ULL};
+        // a size is at least the least side of a panel, and so not negative
+        mmgr_line_decimal(&value, (unsigned long long)size, 1u);
+        (void)mmgr_line_finish(&value);
+        s_panel_sizes[at] = size;
+        EMBED_CALL(gui_preferences_view.setting_save, GuiPreferencesViewCfg, .key = s_panel_keys[at], .value = text);
+    }
 }
 
 // the r2d of a call of Preferences
@@ -78,6 +131,11 @@ static void r2d_preferences_applied(const GuiPreferencesViewCfg *args)
                    .value = args->value))
     {
         EMBED_CALL(r2d_preferences_layout, GuiPreferencesViewCfg, .view = args->view, .on = 0);
+        return;
+    }
+    if (r2d_panel_applied(args->key, args->value))
+    {
+        r2d->owed = 1;
         return;
     }
     const unsigned int at = r2d_spine_setting(args->key);

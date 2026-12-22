@@ -12,6 +12,7 @@
 #include "../../includes/window/controls.h"
 #include "../../includes/window/lights.h"
 #include "r2d.h"
+#include "view/viewpanels.h"
 
 // The word of the pacer for a wake at each refresh: the chrome moves or an animation plays. A word past it is a wait
 // of its value less R2D_PACER_DELAYED milliseconds. The longest wait is R2D_PACER_LONGEST_MS, and the window then
@@ -171,6 +172,20 @@ unsigned int r2d_chrome_hit(const R2dCfg *args)
     return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
 }
 
+// The shape of the pointer over the view: a resize shape on a space between two panels and through its drag. A pane of
+// the view that covers the space keeps the arrow
+static unsigned int r2d_panel_shape(R2d *r2d, const Input *input)
+{
+    const unsigned int shape = EMBED_CALL(r2d_view_panels.pointed, R2dViewPanelsCfg, .x = input->x, .y = input->y);
+    if ((shape == POINTER_ARROW) || (r2d->held != R2D_HELD_NONE))
+    {
+        return shape;
+    }
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
+                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
+    return ((index >= R2D_PANEL_SPACES) && (index < R2D_PANEL_SPACES + R2D_PANEL_SIZED)) ? shape : POINTER_ARROW;
+}
+
 int r2d_chrome_pointed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -187,7 +202,7 @@ int r2d_chrome_pointed(const R2dCfg *args)
         shape = EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
                            .frame = &r2d->frame, .x = input->x, .y = input->y, .at_pointer = &at)
                     ? POINTER_HAND
-                    : POINTER_ARROW;
+                    : r2d_panel_shape(r2d, input);
     }
     return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = input->x,
                       .y = input->y, .shape = shape, .shown = 1);

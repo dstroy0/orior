@@ -9,8 +9,9 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
-#include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/view/gameview.h"
+#include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
 // The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
@@ -57,13 +58,24 @@ static int editor_stepped(const char *key)
     return EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
 }
 
+// the body of the panel `panel` of the game view
+static Rect panel_body(const WindowFrame *frame, unsigned int panel)
+{
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    R2dViewPanels laid;
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid,
+               .shows = R2D_PANEL_BIT(R2D_PANEL_INSPECTOR));
+    return laid.body[panel];
+}
+
 // what the editor shows for the room of the frame of the view of `frame`
 static void shown_read(const WindowFrame *frame, R2dGameEditorShown *shown)
 {
     // the room of the check is far wider and taller than the pads and the inspector
     EMBED_CALL(r2d_game_editor.view, R2dGameEditorCfg,
-               .width = (unsigned int)(frame->editor.width - (3 * R2D_GAMEVIEW_PAD) - R2D_GAMEVIEW_INSPECTOR),
-               .height = (unsigned int)(frame->editor.height - (2 * R2D_GAMEVIEW_PAD)), .shown_out = shown);
+               .width = (unsigned int)(panel_body(frame, R2D_PANEL_SCENE).width - (2 * R2D_GAMEVIEW_PAD)),
+               .height = (unsigned int)(panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD)),
+               .shown_out = shown);
 }
 
 // the text of a view copied into the text of the context, cut at its room
@@ -124,10 +136,10 @@ static int text_sent(Work *work, const WindowFrame *frame, Glyphs *glyphs, const
 // a press on the row `row` of the inspector, which the view shows from its first row
 static void row_pressed(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int row)
 {
-    const Rect rect = frame->editor;
+    const Rect rect = panel_body(frame, R2D_PANEL_INSPECTOR);
     const int height = 2 * (int)R2D_GAMEVIEW_TEXT_SIZE;
     // a row of the check is far inside an int
-    const int x = rect.x + rect.width - R2D_GAMEVIEW_PAD - (R2D_GAMEVIEW_INSPECTOR / 2);
+    const int x = rect.x + (rect.width / 2);
     const int y = rect.y + R2D_GAMEVIEW_PAD + ((int)row * height) + (height / 2);
     const unsigned int index =
         EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = x, .y = y);

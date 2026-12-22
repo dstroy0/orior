@@ -10,8 +10,9 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
-#include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/view/gameview.h"
+#include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
 
 // The state that main.c of r2d defines. The script gui_test.sh links the sources of r2d without main.c, and this check
@@ -82,16 +83,26 @@ static void file_written(const char *relative, const char *text)
               relative);
 }
 
-// the room of the frame across: the view inside the pad, less the inspector and the pad left of it
-static int room_across(const WindowFrame *frame)
+// the body of the panel `panel` of the game view
+static Rect panel_body(const WindowFrame *frame, unsigned int panel)
 {
-    return frame->editor.width - (3 * R2D_GAMEVIEW_PAD) - R2D_GAMEVIEW_INSPECTOR;
+    const WorkCfg work = {.frame = frame, .rect = frame->editor};
+    R2dViewPanels laid;
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid,
+               .shows = R2D_PANEL_BIT(R2D_PANEL_INSPECTOR));
+    return laid.body[panel];
 }
 
-// the room of the frame down: the view inside the pad
+// the room of the frame across: the Scene inside the pad
+static int room_across(const WindowFrame *frame)
+{
+    return panel_body(frame, R2D_PANEL_SCENE).width - (2 * R2D_GAMEVIEW_PAD);
+}
+
+// the room of the frame down: the Scene inside the pad
 static int room_down(const WindowFrame *frame)
 {
-    return frame->editor.height - (2 * R2D_GAMEVIEW_PAD);
+    return panel_body(frame, R2D_PANEL_SCENE).height - (2 * R2D_GAMEVIEW_PAD);
 }
 
 // what the editor shows for the room of the frame of the view of `frame`
@@ -185,8 +196,10 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &work, .frame = &frame, .raster = &raster, .glyphs = &glyphs,
                .palette = palette);
     // the frame stands in the middle of its room, and its sides are far inside an int
-    const int left = frame.editor.x + R2D_GAMEVIEW_PAD + ((room_across(&frame) - (int)shown.width) / 2);
-    const int top = frame.editor.y + R2D_GAMEVIEW_PAD + ((room_down(&frame) - (int)shown.height) / 2);
+    const int left =
+        panel_body(&frame, R2D_PANEL_SCENE).x + R2D_GAMEVIEW_PAD + ((room_across(&frame) - (int)shown.width) / 2);
+    const int top =
+        panel_body(&frame, R2D_PANEL_SCENE).y + R2D_GAMEVIEW_PAD + ((room_down(&frame) - (int)shown.height) / 2);
     // the middle of the bone of the arm lies inside the raster
     const Color middle =
         raster.pixels[((unsigned int)(top + (12 * scale)) * raster.width) + (unsigned int)(left + (20 * scale))];

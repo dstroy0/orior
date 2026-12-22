@@ -218,7 +218,7 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
     const unsigned int count = outlines_property_count(args->shown);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
-    // a word past the right edge of the tree begins a row under the words before it
+    // a word past the right edge of the Inspector begins a row under the words before it
     int places[R2D_SKELETONVIEW_PROPERTY_WORDS] = {0};
     int widths[R2D_SKELETONVIEW_PROPERTY_WORDS] = {0};
     int rows[R2D_SKELETONVIEW_PROPERTY_WORDS] = {0};
@@ -228,7 +228,7 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
     {
         widths[at] =
             EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_property_words[set][at]);
-        const int breaks = (at != 0u) && ((place + widths[at]) > laid->tree.width);
+        const int breaks = (at != 0u) && ((place + widths[at]) > laid->inspector.width);
         row += breaks;
         place = breaks ? pad : place;
         places[at] = place;
@@ -236,26 +236,54 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
         place += widths[at] + gap;
     }
     const int high = (row + 1) * bar;
-    const int room = ((count != 0u) && (laid->tree.height > (high + bar))) ? high : 0;
-    laid->tree.height -= room;
-    laid->properties_bar = (Rect){laid->tree.x, laid->tree.y + laid->tree.height, laid->tree.width, room};
+    const int room = ((count != 0u) && (laid->inspector.height >= (high + bar))) ? high : 0;
+    // the name of the selected row stands over the words
+    laid->properties_bar = (Rect){laid->inspector.x, laid->inspector.y + bar, laid->inspector.width, room};
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
     {
-        laid->properties[at] = (Rect){laid->tree.x + places[at], laid->properties_bar.y + gap + (rows[at] * bar),
+        laid->properties[at] = (Rect){laid->inspector.x + places[at], laid->properties_bar.y + gap + (rows[at] * bar),
                                       (room != 0) ? widths[at] : 0, (room != 0) ? (bar - (2 * gap)) : 0};
     }
+}
+
+// The name of the row of the selection, over the words of the Inspector. It is the picked row, or the first record
+// whose statement holds the cursor of the text. No name shows where there is no selection
+static void outlines_name_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Rect room = args->laid->inspector;
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    unsigned int at = (shown->picked_row != REDDO2D_NONE) ? shown->picked_row : 0u;
+    while ((shown->picked_row == REDDO2D_NONE) && (at < shown->rows) &&
+           ((shown->tree[at].kind == REDDO2D_TREE_GROUP) || (shown->tree[at].line == 0u) ||
+            ((unsigned long long)shown->tree[at].line != args->lit)))
+    {
+        at += 1u;
+    }
+    const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
+    if ((at >= shown->rows) || (room.height < bar))
+    {
+        return;
+    }
+    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = (Rect){room.x, room.y, room.width, bar},
+               .x = room.x +
+                    EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = 2 * R2D_SKELETONVIEW_PAD),
+               .text = shown->tree[at].name,
+               .length =
+                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = shown->tree[at].name, .cap = REDDO2D_CHAIN_BYTES),
+               .color = work->palette->text);
 }
 
 void skeletonview_properties_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     const SkeletonviewLaid *const laid = args->laid;
+    outlines_name_draw(args);
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = laid->properties_bar))
     {
         return;
     }
     const Rect bar = laid->properties_bar;
-    EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = bar, .color = work->palette->surface);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = (Rect){bar.x, bar.y, bar.width, 1},
                .color = work->palette->line);
     const unsigned int set = outlines_property_set(args->shown);
