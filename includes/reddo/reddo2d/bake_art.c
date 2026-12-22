@@ -406,7 +406,11 @@ static void art_shapes_placed(Bake *bake)
                                     (float)value[REDDO2D_ATTACHMENT_SCALE_Y]);
         if (region->kind == BAKE_PART)
         {
-            bake->images[record->first_shape] = args->rasters[args->parts_read[region->source].file];
+            const Raster *const image = args->rasters[args->parts_read[region->source].file];
+            bake->images[record->first_shape] = image;
+            art_image_size(&skeleton->attachments[at], image, region->reach);
+            region->reach[0] *= 0.5f;
+            region->reach[1] *= 0.5f;
         }
     }
 }

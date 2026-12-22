@@ -1,0 +1,240 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// bake_lane.c: the lanes of a bake, which draw its frames at the same time, each on a thread of its own. A lane is a
+// copy of the bake with its own pose, physics, track, frame, layer, clip and vertices. The art, the regions and the
+// records of the frames are those of the bake.
+//
+// Each lane steps the pose of every frame, as the physics of a frame needs the frames before it. A lane draws only the
+// frames whose place modulo the count of the lanes is its own place. Thus no two lanes write one record or one place
+// of a page, and the frames are the same at each count of lanes
+#include "../../platform/platform_pool.h"
+#include "bake_internal.h"
+#include "memoria_operor/memoria_operor.h"
+
+// The parts of the cell of a lane. First come its bake, its frame, its layer and its cover. Then come the four parts of
+// its clip and its vertices, which are parts of the bake too. Last comes the room of its paint
+#define LANE_PARTS 10u
+#define LANE_PARTS_OWN 9u
+
+// The lanes of one pass. It holds what a lane runs, the page that the pass fills, and the count of the lanes. Then
+// comes the word of the end of the pass: 0, or 1 more than the place of the first frame that no lane needs to draw
+typedef struct
+{
+    unsigned int (*run)(Bake *bake, const BakeLane *lane);
+    unsigned int page;
+    Raster *page_raster;
+    unsigned int count;
+    embed_atomic_u32 ends;
+} LanePass;
+
+// A lane on its thread. It holds its pass, its bake, and its place. Then come its answer, and the place of the frame
+// that refused
+typedef struct
+{
+    LanePass *pass;
+    Bake *bake;
+    BakeLane lane;
+    unsigned int answer;
+    unsigned int refused_at;
+    PlatformWorker worker;
+} LaneRun;
+
+// the bytes of each part of the cell of a lane of `bake` into `parts`, and their sum as the answer
+static unsigned long long lane_measured(const Bake *bake, unsigned long long *parts)
+{
+    const unsigned long long *const whole = bake->measure->parts;
+    // the parts of the cell of the bake that a lane has of its own (bake.c)
+    static const unsigned int s_own[LANE_PARTS_OWN] = {0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u, 10u};
+    unsigned long long bytes = 0ULL;
+    for (unsigned int at = 0u; at < LANE_PARTS_OWN; at += 1u)
+    {
+        parts[at] = whole[s_own[at]];
+        bytes += parts[at];
+    }
+    // the room keeps the alignment of the parts of the bake
+    parts[LANE_PARTS_OWN] = (reddo2d_svg_room(bake->width, bake->height) + 7ULL) & ~7ULL;
+    return bytes + parts[LANE_PARTS_OWN];
+}
+
+// the lane bake at `cell`: a copy of `bake`, with the parts of a lane in the cell, clear
+static Bake *lane_laid(const Bake *bake, unsigned char *cell, const unsigned long long *parts)
+{
+    unsigned char *place[LANE_PARTS];
+    unsigned char *next = cell;
+    for (unsigned int at = 0u; at < LANE_PARTS; at += 1u)
+    {
+        place[at] = next;
+        next += parts[at];
+    }
+    // the parts of a lane are parts of the cell of the bake, which a size holds
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = cell, .val = 0u, .bytes = (size_t)(next - cell));
+    Bake *const own = (Bake *)(void *)place[0];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = own, .src = bake, .bytes = sizeof(Bake));
+    own->held_args = *bake->args;
+    own->held_args.refused_out = &own->refused;
+    own->args = &own->held_args;
+    own->refused = 0u;
+    own->frame.pixels = (Color *)(void *)place[1];
+    own->layer.pixels = (Color *)(void *)place[2];
+    own->cover = (float *)(void *)place[3];
+    own->clip.points = (VectorPoint *)(void *)place[4];
+    own->clip.crossings = (VectorCrossing *)(void *)place[5];
+    own->clip.scratch = (VectorCrossing *)(void *)place[6];
+    own->clip.counts = place[7];
+    own->positions = (float *)(void *)place[8];
+    own->room = (void *)place[LANE_PARTS_OWN];
+    return own;
+}
+
+// The end of the pass moved to the place `place`, where it is not before that place. The lowest place stays. Thus the
+// refusal of the first frame comes back at each order of the threads
+static void lane_ends_at(embed_atomic_u32 *ends, unsigned int place)
+{
+    embed_u32 had = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = ends);
+    while (((had == 0u) || (had > (place + 1u))) &&
+           !EMBED_CALL(embed_atomic_u32_table.swap_if, EmbedAtomicU32SwapIfCfg, .word = ends, .expected = &had,
+                       .value = place + 1u))
+    {
+    }
+}
+
+unsigned int bake_lane_asked(const Bake *bake, const BakeLane *lane)
+{
+    // Explicit cast reads the word of the pass, which the pass of the lane holds
+    embed_atomic_u32 *const ends = (embed_atomic_u32 *)lane->ends;
+    const embed_u32 end = EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = ends);
+    if ((end != 0u) && ((bake->frames_count + 1u) >= end))
+    {
+        return REDDO2D_STOPPED;
+    }
+    const Reddo2dBakeCfg *const args = bake->args;
+    // the first lane runs on the thread of the call, and the caller answers on that thread alone
+    if ((lane->at != 0u) || (args->stopped == NULL) || (args->stopped(args->context) == 0))
+    {
+        return REDDO2D_READ;
+    }
+    lane_ends_at(ends, 0u);
+    return REDDO2D_STOPPED;
+}
+
+// a lane run from its first frame to its last. A refusal ends the other lanes at that frame
+static void lane_ran(void *context)
+{
+    // Explicit cast reads the context as the lane that the start gave
+    LaneRun *const run = (LaneRun *)context;
+    run->bake->frames_count = 0u;
+    run->answer = run->pass->run(run->bake, &run->lane);
+    run->refused_at = run->bake->frames_count;
+    if ((run->answer != REDDO2D_READ) && (run->answer != REDDO2D_STOPPED))
+    {
+        lane_ends_at(&run->pass->ends, run->refused_at);
+    }
+}
+
+// The pass of `count` lanes run, the first on the thread of the call. A lane whose thread the system refuses runs on
+// the thread of the call after the first. The answer is REDDO2D_READ, or the refusal of the lane whose frame came
+// first. A lane that only stopped gives its answer where no lane has a refusal
+static unsigned int lanes_ran(Bake *bake, LanePass *pass)
+{
+    LaneRun runs[BAKE_LANES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = runs, .val = 0u, .bytes = sizeof(runs));
+    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &pass->ends, .value = 0u);
+    for (unsigned int at = 0u; at < pass->count; at += 1u)
+    {
+        runs[at].pass = pass;
+        runs[at].bake = (at == 0u) ? bake : bake->lanes[at];
+        runs[at].lane = (BakeLane){at, pass->count, pass->page, pass->page_raster, &pass->ends};
+    }
+    for (unsigned int at = 1u; at < pass->count; at += 1u)
+    {
+        (void)platform_worker_started(&runs[at].worker, lane_ran, &runs[at]);
+    }
+    lane_ran(&runs[0]);
+    unsigned int answer = runs[0].answer;
+    unsigned int first = runs[0].refused_at;
+    for (unsigned int at = 1u; at < pass->count; at += 1u)
+    {
+        if (runs[at].worker.running == 0)
+        {
+            lane_ran(&runs[at]);
+        }
+        platform_worker_joined(&runs[at].worker);
+        const LaneRun *const run = &runs[at];
+        const int refused = (run->answer != REDDO2D_READ) && (run->answer != REDDO2D_STOPPED);
+        const int whole = (answer == REDDO2D_READ) || (answer == REDDO2D_STOPPED);
+        if (refused && (whole || (run->refused_at < first)))
+        {
+            answer = run->answer;
+            first = run->refused_at;
+            *bake->args->refused_out = run->bake->refused;
+        }
+    }
+    return answer;
+}
+
+unsigned int bake_lanes_ran(Bake *bake, unsigned int (*run)(Bake *bake, const BakeLane *lane), unsigned int page,
+                            Raster *page_raster)
+{
+    LanePass pass = {.run = run, .page = page, .page_raster = page_raster, .count = bake->lanes_count};
+    unsigned int answer = lanes_ran(bake, &pass);
+    if ((answer == REDDO2D_NO_CELL) && (bake->lanes_count > 1u))
+    {
+        // The paints of all the lanes take cells at the same time. One lane takes the fewest. Thus the pass runs again
+        // on the bake alone, from a clear frame
+        const size_t pixels = (size_t)bake->width * bake->height;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->frame.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->layer.pixels, .val = 0u, .bytes = pixels * sizeof(Color));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = bake->cover, .val = 0u, .bytes = pixels * sizeof(float));
+        *bake->args->refused_out = 0u;
+        bake->lanes_count = 1u;
+        pass.count = 1u;
+        answer = lanes_ran(bake, &pass);
+    }
+    bake->frames_count = bake->measure->frames;
+    return answer;
+}
+
+void bake_lanes_begun(Bake *bake)
+{
+    const unsigned int processors = platform_processors();
+    unsigned int lanes = (processors < BAKE_LANES) ? processors : BAKE_LANES;
+    lanes = (bake->measure->frames < lanes) ? bake->measure->frames : lanes;
+    bake->lanes_count = 1u;
+    bake->lanes_cell = NULL;
+    // a live skeleton paints no frame, and one lane fills its tables
+    if ((bake->args->live != NULL) || (lanes < 2u))
+    {
+        return;
+    }
+    unsigned long long parts[LANE_PARTS];
+    const unsigned long long bytes = lane_measured(bake, parts);
+    // The cell goes on the persistent tier: the lanes together can pass the largest region of the temporary tier. The
+    // bake gives it back before it returns. Where the pool has no such cell, the bake runs on one lane. The first lane
+    // is the bake, and the room of its paint comes first
+    const unsigned long long room = parts[LANE_PARTS_OWN];
+    bake->lanes_cell = g_platform_guard->persistent_buf_alloc(
+        (size_t)(room + (bytes * (unsigned long long)(lanes - 1u))), bake->args->owner);
+    if (bake->lanes_cell == NULL)
+    {
+        return;
+    }
+    for (unsigned int at = 1u; at < lanes; at += 1u)
+    {
+        // Explicit cast takes the cell of the lanes as its bytes
+        unsigned char *const cell = (unsigned char *)bake->lanes_cell + (size_t)(room + (bytes * (at - 1u)));
+        bake->lanes[at] = lane_laid(bake, cell, parts);
+    }
+    bake->room = bake->lanes_cell;
+    bake->lanes_count = lanes;
+}
+
+void bake_lanes_ended(Bake *bake)
+{
+    if (bake->lanes_cell != NULL)
+    {
+        g_platform_guard->buf_release(bake->lanes_cell, bake->args->owner);
+        bake->lanes_cell = NULL;
+        bake->room = NULL;
+    }
+    bake->lanes_count = 1u;
+}

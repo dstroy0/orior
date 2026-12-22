@@ -156,6 +156,7 @@ static Bake *bake_laid(const Reddo2dBakeCfg *args, const BakeMeasure *measure, u
     bake->args = args;
     bake->measure = measure;
     bake->skeleton = args->skeleton_read;
+    bake->whole = bake;
     bake->width = measure->width;
     bake->height = measure->height;
     // a whole scale is small, and a float holds it whole
@@ -220,38 +221,60 @@ static void bake_roots_made(Bake *bake, unsigned int first, unsigned int count)
     }
 }
 
-// REDDO2D_STOPPED where the caller stops the bake before its next frame, and else REDDO2D_READ
-static unsigned int bake_stop_asked(const Bake *bake)
-{
-    const Reddo2dBakeCfg *const args = bake->args;
-    return ((args->stopped != NULL) && (args->stopped(args->context) != 0)) ? REDDO2D_STOPPED : REDDO2D_READ;
-}
-
-// The frame of the setup pose where the caller asks for it. Then the frames of each animation drawn in turn, one step
-// of the fps apart, from the start of the animation. The physics comes to rest at the start, and a loop goes from the
-// end back to 0. The answer is REDDO2D_READ, or the refusal of a frame
-static unsigned int bake_animations_drawn(Bake *bake)
+// The frames of one lane. The frame of the setup pose comes first, where the caller asks for it. Then come the frames of
+// each animation from its start, one step of the fps apart. The lane steps the pose of each frame, and draws only its own. The physics
+// comes to rest at the start of an animation, and a loop goes from the end back to 0. The answer is REDDO2D_READ, or
+// the refusal of a frame
+static unsigned int bake_lane_drawn(Bake *bake, const BakeLane *lane)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
-    unsigned int answer = (bake->args->setup != 0u) ? bake_frame_drawn(bake, REDDO2D_NONE, 0u, 0.0) : REDDO2D_READ;
+    unsigned int answer = REDDO2D_READ;
+    if (bake->args->setup != 0u)
+    {
+        answer = (lane->at == 0u) ? bake_frame_drawn(bake, REDDO2D_NONE, 0u, 0.0) : REDDO2D_READ;
+        bake->frames_count = (answer == REDDO2D_READ) ? 1u : 0u;
+    }
     for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < bake_animations(bake->args));
          animation += 1u)
     {
         const unsigned int frames = bake_animation_frames(skeleton, animation);
         EMBED_CALL(reddo2d_track.begun, Reddo2dPoseCfg, .skeleton_read = skeleton, .track = &bake->track,
                    .animation = animation, .loop = 1u, .physics = &bake->physics);
-        const unsigned int first = bake->frames_count;
         for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < frames); index += 1u)
         {
-            answer = bake_stop_asked(bake);
-            answer = (answer == REDDO2D_READ)
-                         ? bake_frame_drawn(bake, animation, index, (double)index / skeleton->fps)
-                         : answer;
+            answer = bake_lane_asked(bake, lane);
+            if (answer != REDDO2D_READ)
+            {
+                break;
+            }
+            // the index of a frame widens to a double, which holds it whole
+            const double time = (double)index / skeleton->fps;
+            if ((bake->frames_count % lane->count) == lane->at)
+            {
+                answer = bake_frame_drawn(bake, animation, index, time);
+            }
+            else
+            {
+                bake_pose_stepped(bake, animation, time);
+                bake->frames_count += 1u;
+            }
         }
-        if (answer == REDDO2D_READ)
-        {
-            bake_roots_made(bake, first, frames);
-        }
+    }
+    return answer;
+}
+
+// The frames of the bake drawn on its lanes, then the root of each frame of each animation. The answer is REDDO2D_READ,
+// or the refusal of a frame
+static unsigned int bake_animations_drawn(Bake *bake)
+{
+    const unsigned int answer = bake_lanes_ran(bake, bake_lane_drawn, 0u, NULL);
+    unsigned int first = (bake->args->setup != 0u) ? 1u : 0u;
+    for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < bake_animations(bake->args));
+         animation += 1u)
+    {
+        const unsigned int frames = bake_animation_frames(bake->skeleton, animation);
+        bake_roots_made(bake, first, frames);
+        first += frames;
     }
     return answer;
 }
@@ -269,15 +292,18 @@ static unsigned int bake_page_reach(const Bake *bake, unsigned int first, unsign
     return reach;
 }
 
-unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster)
+// The frames of one lane on the page of the pass. Two frames of a page share no pixel, and so each lane writes the page
+// with no wait. The answer is REDDO2D_READ, or the refusal of a paint
+static unsigned int bake_lane_placed(Bake *bake, const BakeLane *lane)
 {
     const Reddo2dSkeleton *const skeleton = bake->skeleton;
+    const unsigned int page = lane->page;
     unsigned int first = (bake->args->setup != 0u) ? 1u : 0u;
     unsigned int answer = REDDO2D_READ;
-    if (bake_page_reach(bake, 0u, first, page) != 0u)
+    if ((lane->at == 0u) && (bake_page_reach(bake, 0u, first, page) != 0u))
     {
         bake_pose_stepped(bake, REDDO2D_NONE, 0.0);
-        answer = bake_frame_placed(bake, &bake->frames[0u], page_raster);
+        answer = bake_frame_placed(bake, &bake->frames[0u], lane->page_raster);
     }
     for (unsigned int animation = 0u; (answer == REDDO2D_READ) && (animation < bake_animations(bake->args));
          animation += 1u)
@@ -293,19 +319,26 @@ unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster)
         for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < reach); index += 1u)
         {
             const BakeFrame *const frame = &bake->frames[first + index];
-            answer = bake_stop_asked(bake);
+            bake->frames_count = first + index;
+            answer = bake_lane_asked(bake, lane);
             if (answer != REDDO2D_READ)
             {
                 break;
             }
             // the index of a frame widens to a double, which holds it whole
             bake_pose_stepped(bake, animation, (double)index / skeleton->fps);
-            const int drawn = (frame->page == page) && (frame->alias == 0u);
-            answer = drawn ? bake_frame_placed(bake, frame, page_raster) : REDDO2D_READ;
+            const int own = (bake->frames_count % lane->count) == lane->at;
+            const int drawn = own && (frame->page == page) && (frame->alias == 0u);
+            answer = drawn ? bake_frame_placed(bake, frame, lane->page_raster) : REDDO2D_READ;
         }
         first += frames;
     }
     return answer;
+}
+
+unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster)
+{
+    return bake_lanes_ran(bake, bake_lane_placed, page, page_raster);
 }
 
 unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
@@ -354,8 +387,13 @@ unsigned int reddo2d_bake_baked(const Reddo2dBakeCfg *args)
     {
         bake_live_made(bake);
     }
+    if (answer == REDDO2D_READ)
+    {
+        bake_lanes_begun(bake);
+    }
     answer = (answer == REDDO2D_READ) ? bake_animations_drawn(bake) : answer;
     answer = (answer == REDDO2D_READ) ? bake_packed(bake) : answer;
+    bake_lanes_ended(bake);
     bake_meshes_ended(bake);
     bake_art_ended(bake);
     g_platform_guard->buf_release(cell, args->owner);

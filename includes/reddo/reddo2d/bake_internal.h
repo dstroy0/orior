@@ -37,6 +37,9 @@
 #define BAKE_GROUP_MESH 5u
 #define BAKE_GROUP_KEPT 6u
 
+// the lanes of a bake at most, half of the regions of the temporary tier
+#define BAKE_LANES 8u
+
 // the point attachments of a frame that its record keeps, as two feet and two more. The frame leaves out the rest
 #define BAKE_POINTS 4u
 
@@ -63,7 +66,8 @@ typedef struct
 
 // The region of an attachment. It holds its kind, and the place of its group in the art or of its part among the parts.
 // It holds the document that draws it and the run of its shapes, NULL for an attachment that does not draw. Then comes
-// the transform from the units of the run to the units of the bone, as the keys of the attachment place it.
+// the transform from the units of the run to the units of the bone, as the keys of the attachment place it. The reach
+// of a PNG part is half its width and half its height in the units of the run, and 0 for each other kind.
 //
 // A mesh holds its image instead, and the place of the pixels of a group in the text of the images. Then comes the
 // place of its first triangle in the triangles of the bake. A linked mesh takes the triangles of its parent. Last come
@@ -76,6 +80,7 @@ typedef struct
     unsigned int first_shape;
     unsigned int shapes;
     VectorTransform local;
+    float reach[2];
     Raster image;
     unsigned int image_place;
     unsigned int first_triangle;
@@ -150,9 +155,14 @@ typedef struct
 // tier. After the paint, one cell of the temporary tier takes them whole. The places of the vertices of a mesh and the
 // triangles of all the meshes are parts of the cell of the bake.
 //
+// Then come the lanes of the bake, which draw its frames at the same time (bake_lane.c). `whole` is the bake that a
+// lane is a copy of, and the bake itself for the first lane. `room` is the room of the paint of a lane (svg.h), NULL
+// where the paint takes its own cells.
+//
 // A pose bake outlasts the call that began it. Thus its bake holds a copy of that call and of its measure, and its call
 // and its measure point to them. The refusal of a paint of a pose bake goes into its own line
-typedef struct
+typedef struct Bake Bake;
+struct Bake
 {
     const Reddo2dBakeCfg *args;
     const BakeMeasure *measure;
@@ -183,7 +193,23 @@ typedef struct
     Color *mesh_pixels;
     float *positions;
     embed_u32 *triangles;
-} Bake;
+    const Bake *whole;
+    Bake *lanes[BAKE_LANES];
+    unsigned int lanes_count;
+    void *lanes_cell;
+    void *room;
+};
+
+// The place of a lane among the `count` lanes of a pass. Then come the page that the pass fills and its raster, and the
+// word of the end of the pass (bake_lane.c)
+typedef struct
+{
+    unsigned int at;
+    unsigned int count;
+    unsigned int page;
+    Raster *page_raster;
+    void *ends;
+} BakeLane;
 
 // A place of a turn in degrees and a scale at x, y, as a transform. A point goes through the scale, the turn, then
 // the move
@@ -233,6 +259,19 @@ unsigned int bake_frame_placed(Bake *bake, const BakeFrame *frame, Raster *page)
 // The frames of the page `page` drawn again onto `page_raster` (bake.c). Each animation with a frame on the page runs
 // again from its start to its last frame on the page. The answer is REDDO2D_READ, or a refusal of a paint
 unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster);
+// The lanes of the bake begun: a lane for each processor, BAKE_LANES at most. A live bake, a bake of one frame, and a
+// bake whose lanes find no cell have one lane (bake_lane.c)
+void bake_lanes_begun(Bake *bake);
+// `run` run on each lane at the same time, for the page `page` onto `page_raster` where the pass fills a page. The
+// count of the frames of a lane is the place of its next frame. The answer is REDDO2D_READ, or the refusal of the first
+// frame that refused. Where the lanes find no cell for their paints, one lane runs the pass again
+unsigned int bake_lanes_ran(Bake *bake, unsigned int (*run)(Bake *bake, const BakeLane *lane), unsigned int page,
+                            Raster *page_raster);
+// REDDO2D_STOPPED where the lane must not draw its next frame: the caller stops the bake, or a frame before it refused.
+// Else REDDO2D_READ
+unsigned int bake_lane_asked(const Bake *bake, const BakeLane *lane);
+// the cell of the lanes given back
+void bake_lanes_ended(Bake *bake);
 // The pose of the bake drawn into its frame, with no trim (bake_frame.c). The box of its pixels with cover goes into
 // `box`, 0 by 0 where no pixel has cover. The answer is REDDO2D_READ, or the refusal of a paint
 unsigned int bake_frame_posed(Bake *bake, unsigned int *box);

@@ -163,16 +163,29 @@ static void frame_point_added(BakeFrame *frame, unsigned int slot, const Reddo2d
     frame->points += 1u;
 }
 
-// The layer of the attachment `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. The
-// clip and the blend work in the covered box of the layer alone, and the box goes clear after
-static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped)
+// The rows from `low` to `high` of the frame, a pixel wider at each end, into `rows`: the first row and the count
+static void frame_rows(const Bake *bake, float low, float high, unsigned int *rows)
 {
+    rows[0] = frame_kept(arith_floor_f32(low) - 1.0f, bake->height);
+    rows[1] = frame_kept(arith_ceil_f32(high) + 1.0f, bake->height) - rows[0];
+}
+
+// The layer of the attachment `at` of the `slot` `slot`, clipped where `clipped` is 1, and blended into the frame. Only
+// the rows `rows` of the layer can have cover. The clip and the blend work in the covered box of the layer alone, and
+// the box goes clear after
+static void frame_layer_blended(Bake *bake, unsigned int slot, unsigned int at, unsigned int clipped,
+                                const unsigned int *rows)
+{
+    const Raster part = {.width = bake->width,
+                         .height = rows[1],
+                         .pixels = bake->layer.pixels + ((size_t)rows[0] * bake->width)};
     const Reddo2dPoseSlot *const posed = &bake->pose.slots[slot];
     unsigned int box[4];
-    if (bake_covered(&bake->layer, box) == 0u)
+    if ((rows[1] == 0u) || (bake_covered(&part, box) == 0u))
     {
         return;
     }
+    box[1] += rows[0];
     // the blend code of a `slot` is a whole number from 0 to 3
     const embed_u32 mode = (embed_u32)bake->skeleton->slots[slot].value[REDDO2D_SLOT_BLEND];
     const embed_u32 light = bake_light(posed, &bake->skeleton->attachments[at]);
@@ -209,9 +222,15 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
         EMBED_CALL(reddo2d_pose.vertices, Reddo2dPoseCfg, .pose_read = &bake->pose, .slot = slot,
                    .positions_out = bake->positions, .room = 2u * bake->measure->vertices);
     // each place is a step of the scale: the units of the pose into the pixels of the frame
+    float low = (float)bake->height;
+    float high = 0.0f;
     for (unsigned int place = 0u; place < (2u * vertices); place += 1u)
     {
         bake->positions[place] *= bake->scale;
+        // the places go x then y, and the rows of the mesh come from its y
+        const int down = (place % 2u) == 1u;
+        low = down ? arith_min_f32(low, bake->positions[place]) : low;
+        high = down ? arith_max_f32(high, bake->positions[place]) : high;
     }
     const int drawn =
         EMBED_CALL(compositor_mesh.triangles, CompositorTrianglesCfg, .target = &bake->layer, .source = &region->image,
@@ -223,8 +242,24 @@ static unsigned int frame_mesh_drawn(Bake *bake, unsigned int slot, unsigned int
         *bake->args->refused_out = attachment->line;
         return REDDO2D_RANGE;
     }
-    frame_layer_blended(bake, slot, at, clipped);
+    unsigned int rows[2];
+    frame_rows(bake, low, high, rows);
+    frame_layer_blended(bake, slot, at, clipped, rows);
     return REDDO2D_READ;
+}
+
+// The rectangle of the frame that a PNG part of the reach `reach` covers through `transform`, 2 pixels wider at each
+// side for its soft edge. An empty rectangle is a part outside the frame
+static Rect frame_part_box(const Bake *bake, const float *reach, const VectorTransform *transform)
+{
+    const float wide = arith_abs_f32(transform->scale_x * reach[0]) + arith_abs_f32(transform->skew_x * reach[1]);
+    const float tall = arith_abs_f32(transform->skew_y * reach[0]) + arith_abs_f32(transform->scale_y * reach[1]);
+    const unsigned int left = frame_kept(arith_floor_f32(transform->move_x - wide) - 2.0f, bake->width);
+    const unsigned int top = frame_kept(arith_floor_f32(transform->move_y - tall) - 2.0f, bake->height);
+    const unsigned int right = frame_kept(arith_ceil_f32(transform->move_x + wide) + 2.0f, bake->width);
+    const unsigned int bottom = frame_kept(arith_ceil_f32(transform->move_y + tall) + 2.0f, bake->height);
+    // the sides of a frame are far inside what an int holds
+    return (Rect){(int)left, (int)top, (int)(right - left), (int)(bottom - top)};
 }
 
 // The region of the attachment `at` of the `slot` `slot` painted into the layer, clipped where `clipped` is 1, and
@@ -237,18 +272,33 @@ static unsigned int frame_region_drawn(Bake *bake, unsigned int slot, unsigned i
     EMBED_CALL(reddo2d_svg_value.multiplied, Reddo2dSvgValueCfg,
                .first = frame_bone(bake, &bake->pose.bones[bake->skeleton->slots[slot].bone]), .then = region->local,
                .transform_out = &transform);
+    unsigned int rows[2] = {0u, bake->height};
+    if (region->kind == BAKE_PART)
+    {
+        const Rect box = frame_part_box(bake, region->reach, &transform);
+        if ((box.width <= 0) || (box.height <= 0))
+        {
+            return REDDO2D_READ;
+        }
+        bake->layer.clip = box;
+        // the rectangle lies inside the frame: its places are not negative
+        rows[0] = (unsigned int)box.y;
+        rows[1] = (unsigned int)box.height;
+    }
     unsigned int shape = 0u;
     const unsigned int answer =
         EMBED_CALL(reddo2d_svg_painted, Reddo2dSvgPaintCfg, .document_read = region->document, .raster = &bake->layer,
                    .transform = transform, .first_shape = region->first_shape, .shapes = region->shapes,
-                   .images = (region->document == &bake->shapes.document) ? bake->images : NULL, .owner = args->owner,
-                   .shape_out = &shape, .premultiplied = 1u);
+                   .images = (region->document == &bake->whole->shapes.document) ? bake->images : NULL, .owner = args->owner,
+                   .shape_out = &shape, .premultiplied = 1u, .room = bake->room);
+    // a mesh draws into the same layer, with no clip
+    bake->layer.clip = (Rect){0, 0, 0, 0};
     if (answer != REDDO2D_READ)
     {
         *args->refused_out = bake->skeleton->attachments[at].line;
         return answer;
     }
-    frame_layer_blended(bake, slot, at, clipped);
+    frame_layer_blended(bake, slot, at, clipped, rows);
     return REDDO2D_READ;
 }
 

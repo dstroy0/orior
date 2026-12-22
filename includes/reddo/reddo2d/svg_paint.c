@@ -344,6 +344,25 @@ static void paint_raster_put(const SvgPaint *paint, Raster *raster, unsigned int
     }
 }
 
+unsigned long long reddo2d_svg_room(unsigned int width, unsigned int height)
+{
+    // the work comes first, then the cover and the first layer, a word for each pixel of both
+    return sizeof(SvgPaintWork) + (2ULL * width * height * sizeof(embed_u32));
+}
+
+// The first layer of the paint after its cover in the room of the caller, its rows inside the clip clear. The paint
+// reads and writes no other row of it
+static embed_u32 *paint_room_layer(const SvgPaint *paint)
+{
+    // Explicit cast takes the place after the cover as words, whose size is that of a float
+    embed_u32 *const pixels = (embed_u32 *)(void *)(paint->cover + ((size_t)paint->width * paint->height));
+    // the clip lies inside the raster: its places are not negative
+    const size_t first = (size_t)(unsigned int)paint->top * paint->width;
+    const size_t count = (size_t)(unsigned int)(paint->bottom - paint->top) * paint->width;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = pixels + first, .val = 0, .bytes = count * sizeof(embed_u32));
+    return pixels;
+}
+
 unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
 {
     Raster *const raster = args->raster;
@@ -375,17 +394,23 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
         return REDDO2D_READ;
     }
     const CellOwner *const owner = args->owner;
-    paint.work = g_platform_guard->temporary_buf_alloc(sizeof(SvgPaintWork), owner);
-    paint.cover =
-        (paint.work != NULL)
+    const int roomed = args->room != NULL;
+    void *const work_cell = roomed ? NULL : g_platform_guard->temporary_buf_alloc(sizeof(SvgPaintWork), owner);
+    // Explicit cast takes the start of the room or of the cell as the work
+    paint.work = (SvgPaintWork *)(roomed ? args->room : work_cell);
+    void *const cover_cell =
+        ((paint.work != NULL) && !roomed)
             ? g_platform_guard->temporary_buf_alloc((size_t)raster->width * raster->height * sizeof(float), owner)
             : NULL;
+    // Explicit cast takes the place after the work of the room as the cover
+    paint.cover = (float *)(roomed ? (void *)(paint.work + 1u) : cover_cell);
     paint.row = (paint.cover != NULL)
                     ? g_platform_guard->temporary_buf_alloc((size_t)raster->width * (sizeof(embed_u32) + 1u), owner)
                     : NULL;
     paint.counts = (paint.row != NULL) ? (unsigned char *)(paint.row + raster->width) : NULL;
     // the first layer is the ground of the paint, and the stack starts at it
-    paint.stack[0] = (paint.row != NULL) ? svg_layer_cell(&paint) : NULL;
+    embed_u32 *const layer_cell = ((paint.row != NULL) && !roomed) ? svg_layer_cell(&paint) : NULL;
+    paint.stack[0] = ((paint.row != NULL) && roomed) ? paint_room_layer(&paint) : layer_cell;
     unsigned int answer = (paint.stack[0] != NULL) ? REDDO2D_READ : REDDO2D_NO_CELL;
     answer = (answer == REDDO2D_READ) ? svg_text_placed(&paint.text, paint.document, &paint.refused_shape) : answer;
     answer = (answer == REDDO2D_READ) ? svg_paint_run(&paint) : answer;
@@ -394,7 +419,7 @@ unsigned int reddo2d_svg_painted(const Reddo2dSvgPaintCfg *args)
     {
         paint_raster_put(&paint, raster, args->premultiplied);
     }
-    void *const cells[5] = {paint.text.places, paint.stack[0], paint.row, paint.cover, paint.work};
+    void *const cells[5] = {paint.text.places, layer_cell, paint.row, cover_cell, work_cell};
     for (unsigned int at = 0u; at < 5u; at += 1u)
     {
         if (cells[at] != NULL)

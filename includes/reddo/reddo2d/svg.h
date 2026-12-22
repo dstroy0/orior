@@ -468,6 +468,10 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // The pixels of `raster` are straight, or multiplied by their alpha where `premultiplied` is 1. The paint leaves them
 // in the same form.
 //
+// Where `room` is not NULL, it holds the bytes that reddo2d_svg_room gives for the raster. The paint then takes no cell
+// for its outlines, its cover or its first layer. The clip of the raster bounds the paint, and a small clip makes it
+// fast.
+//
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:
 // - REDDO2D_TABLE_FULL for an outline past its bound, and REDDO2D_RANGE for layers past REDDO2D_SVG_LAYERS.
@@ -492,6 +496,10 @@ struct Reddo2dSvgPaintCfg
     const CellOwner *owner;
     unsigned int *shape_out;
     unsigned int premultiplied;
+    void *room;
 };
+
+// the bytes of the room of a paint over a raster of `width` by `height` pixels (svg_paint.c)
+unsigned long long reddo2d_svg_room(unsigned int width, unsigned int height);
 
 #endif
