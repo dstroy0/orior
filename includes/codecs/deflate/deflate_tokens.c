@@ -3,45 +3,73 @@
 // deflate_tokens.c: matching, tokens and Huffman code lengths
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "clz/clz.h"
 #include "deflate_internal.h"
+#include "embed_lane.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 
+// the place of the highest set bit of `value`, which is above 0
+static unsigned int deflate_top_bit(unsigned int value)
+{
+    // the count of the zeros is 0 to 63
+    return 63u - (unsigned int)EMBED_CALL(clz.lead, ClzCfg, .val = value);
+}
+
 unsigned int deflate_length_code(unsigned int length)
 {
-    unsigned int code = DEFLATE_LENGTH_CODES - 1u;
-    while (deflate_length_base[code] > length)
+    // The codes from 8 up go four to each power of two. The two bits below the top bit pick one of the four. The
+    // longest match has a code of its own
+    const unsigned int over = length - (unsigned int)DEFLATE_MATCH_FLOOR;
+    if (over < 8u)
     {
-        code -= 1u;
+        return over;
     }
-    return code;
+    if (length == DEFLATE_MATCH_CEILING)
+    {
+        return DEFLATE_LENGTH_CODES - 1u;
+    }
+    const unsigned int top = deflate_top_bit(over);
+    return (4u * (top - 1u)) + ((over >> (top - 2u)) & 3u);
 }
 
 unsigned int deflate_distance_code(unsigned int distance)
 {
-    unsigned int code = DEFLATE_DISTANCE_CODES - 1u;
-    while (deflate_distance_base[code] > distance)
+    // the codes from 2 up go two to each power of two, and the bit below the top bit picks one of the two
+    const unsigned int over = distance - 1u;
+    if (over < 2u)
     {
-        code -= 1u;
+        return over;
     }
-    return code;
+    const unsigned int top = deflate_top_bit(over);
+    return (2u * top) + ((over >> (top - 1u)) & 1u);
 }
 
-static unsigned long long deflate_key(const DeflateMatcher *matcher, unsigned long long at)
+// the four bytes at `at`, which the input holds
+static embed_u32 deflate_word(const DeflateMatcher *matcher, unsigned long long at)
 {
-    // The three bytes, high first. Each key goes to one tree, and a find checks the bytes of each node that it reads.
-    // Thus the tree of a key changes no token, and the hash only spreads the keys over the trees
-    const unsigned long long key =
-        EMBED_CALL(magna_extremitas.rd, EndianCfg, .src = matcher->in + at, .width = MMGR_ENDIAN_24);
-    // the top `key_bits` of the low 32 bits of the key times Knuth's multiplier
-    return (((key * DEFLATE_KEY_MULTIPLIER) & 0xFFFFFFFFULL) >> (32u - matcher->key_bits)) & matcher->mask;
+    // the read gives 32 bits
+    return (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = matcher->in + at, .width = MMGR_ENDIAN_32);
 }
 
-// The count of the bytes at `earlier` and at `at` that agree, `limit` at most, as zstd_agree counts them. cellul.diff
-// gives it, a word at a time. Its read passes its extent by a word less one byte. It reads in place up to a word short
-// of the input's end. The few bytes after that go through it from copies with room after them
-static unsigned long long deflate_agree(const DeflateMatcher *matcher, unsigned long long earlier,
-                                        unsigned long long at, unsigned long long limit)
+// The place `at` put at the head of the chain of its key. The answer is the head before it, a place plus 1, or 0. One
+// multiply and one shift give the key: the top bits of the low 32 bits of the word times Knuth's multiplier
+static unsigned long long deflate_chained(DeflateMatcher *matcher, unsigned long long at)
+{
+    const unsigned long long spread = (deflate_word(matcher, at) * DEFLATE_KEY_MULTIPLIER) & 0xFFFFFFFFULL;
+    embed_u32 *const head = &matcher->heads[spread >> (32u - matcher->key_bits)];
+    const embed_u32 before = *head;
+    matcher->chain[at & (DEFLATE_WINDOW - 1ULL)] = before;
+    // DEFLATE_INPUT_CEILING bounds the input, and a place plus 1 thus fits 32 bits
+    *head = (embed_u32)(at + 1ULL);
+    return before;
+}
+
+// The count of deflate_agree near the end of the input, where a lane does not fit.
+// cellul.diff gives it, a word at a time. Its read passes its extent by a word less one byte. It reads in place up to
+// a word short of the input's end. The few bytes after that go through it from copies with room after them
+static unsigned long long deflate_agree_end(const DeflateMatcher *matcher, unsigned long long earlier,
+                                            unsigned long long at, unsigned long long limit)
 {
     const unsigned long long over = MMGR_SWAR_BYTES - 1ULL;
     const unsigned long long readable = matcher->in_bytes - at;
@@ -63,72 +91,40 @@ static unsigned long long deflate_agree(const DeflateMatcher *matcher, unsigned 
     return in_place + EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = first, .other = second, .cap = left);
 }
 
-// The longest match of the bytes at `at` in the window, and of the longest the nearest. The bytes at `at` then go into
-// the tree of their key as its root. Its answer is a function of the input and `at` alone: the parse puts each place
-// before `at` into the trees, and no other. Thus any matcher that finds the same match gives the same tokens.
-//
-// The tree of a key holds its places in the order of their bytes, to `limit` bytes. A parent is nearer than its
-// children. The search reads the nodes from the root down, nearest first. The nearest of the longest has no nearer node
-// between it and `at` in the order. It thus lies on the path, and the find takes a longer match alone.
-//
-// A node whose bytes agree with those at `at` to the limit goes out of the tree. The place `at` takes its links. Each
-// later find reads to its own limit, which is at most this limit, and `at` is nearer. A node past the window ends the
-// path, and its children are farther still
-static unsigned long long deflate_tree_found(DeflateMatcher *matcher, unsigned long long at,
-                                             unsigned long long *distance)
+// The count of the bytes at `earlier` and at `at` that agree, `limit` at most, a lane at a time. The first byte that
+// differs is the first set bit of the mask of the two lanes
+static unsigned long long deflate_agree(const DeflateMatcher *matcher, unsigned long long earlier,
+                                        unsigned long long at, unsigned long long limit)
 {
-    const unsigned long long limit =
-        ((matcher->in_bytes - at) < DEFLATE_MATCH_CEILING) ? (matcher->in_bytes - at) : DEFLATE_MATCH_CEILING;
-    const unsigned long long key = deflate_key(matcher, at);
-    unsigned long long candidate = matcher->heads[key];
-    matcher->heads[key] = at + 1ULL;
-    unsigned long long *lesser = &matcher->tree[2ULL * (at & (DEFLATE_TREE_RING - 1ULL))];
-    unsigned long long *greater = lesser + 1ULL;
-    // the bytes that agree with the bound on each side: each node between them agrees to the least of the two
-    unsigned long long lesser_agreed = 0ULL;
-    unsigned long long greater_agreed = 0ULL;
-    unsigned long long best = 0ULL;
-    *distance = 0ULL;
-    while ((candidate != 0ULL) && ((at - (candidate - 1ULL)) <= DEFLATE_WINDOW))
+    unsigned long long agreed = 0ULL;
+    while ((agreed < limit) && ((matcher->in_bytes - at - agreed) >= EMBED_LANE_BYTES))
     {
-        const unsigned long long earlier = candidate - 1ULL;
-        unsigned long long *const pair = &matcher->tree[2ULL * (earlier & (DEFLATE_TREE_RING - 1ULL))];
-        const unsigned long long known = (lesser_agreed < greater_agreed) ? lesser_agreed : greater_agreed;
-        const unsigned long long length = known + deflate_agree(matcher, earlier + known, at + known, limit - known);
-        if (length > best)
+        const embed_lane before = EMBED_CALL(embed_lane_load, EmbedLaneLoadCfg, matcher->in + earlier + agreed);
+        const embed_lane here = EMBED_CALL(embed_lane_load, EmbedLaneLoadCfg, matcher->in + at + agreed);
+        const embed_lane_mask differ =
+            EMBED_CALL(embed_lane_bytes_differ, EmbedLaneBytesDifferCfg, .one = before, .other = here);
+        if (differ != 0u)
         {
-            best = length;
-            *distance = at - earlier;
+            const unsigned long long length =
+                agreed + EMBED_CALL(embed_lane_mask_first, EmbedLaneMaskFirstCfg, .mask = differ);
+            return (length < limit) ? length : limit;
         }
-        if (length == limit)
-        {
-            *lesser = pair[0];
-            *greater = pair[1];
-            return best;
-        }
-        if (matcher->in[earlier + length] < matcher->in[at + length])
-        {
-            *lesser = candidate;
-            lesser = &pair[1];
-            candidate = *lesser;
-            lesser_agreed = length;
-        }
-        else
-        {
-            *greater = candidate;
-            greater = &pair[0];
-            candidate = *greater;
-            greater_agreed = length;
-        }
+        agreed += EMBED_LANE_BYTES;
     }
-    *lesser = 0ULL;
-    *greater = 0ULL;
-    return best;
+    return (agreed < limit) ? (agreed + deflate_agree_end(matcher, earlier + agreed, at + agreed, limit - agreed))
+                            : limit;
 }
 
-// The match at `at` of deflate_tree_found, 0 for one shorter than the floor. A place within the floor of the end goes
-// into no tree. The lazy parse asks for one place twice in turn, and the second ask reads the first answer
-static unsigned long long deflate_find(DeflateMatcher *matcher, unsigned long long at, unsigned long long *distance)
+// The match at `at` that is longer than `floor`: of the first `places` places of its chain, the longest, and of the
+// longest the nearest. The floor is DEFLATE_WORD_BYTES or more. The place goes into its chain. The answer is 0 for no such match, and for a place with no whole
+// word before the end. The lazy parse
+// asks for one place twice in turn, and the second ask reads the first answer.
+//
+// A longer match has the same four bytes up to the byte past the best one. One compare of those words thus
+// leaves out most places. The links of a chain go down. A link that does not is from a
+// place past the window, and ends the chain
+static unsigned long long deflate_find(DeflateMatcher *matcher, unsigned long long at, unsigned int places,
+                                       unsigned long long floor, unsigned long long *distance)
 {
     if (matcher->ahead == (at + 1ULL))
     {
@@ -136,17 +132,42 @@ static unsigned long long deflate_find(DeflateMatcher *matcher, unsigned long lo
         return matcher->ahead_length;
     }
     *distance = 0ULL;
-    if ((matcher->in_bytes - at) < DEFLATE_MATCH_FLOOR)
+    const unsigned long long rest = matcher->in_bytes - at;
+    if (rest < DEFLATE_WORD_BYTES)
     {
         return 0ULL;
     }
-    const unsigned long long found = deflate_tree_found(matcher, at, distance);
-    const unsigned long long length = (found >= DEFLATE_MATCH_FLOOR) ? found : 0ULL;
-    *distance = (length != 0ULL) ? *distance : 0ULL;
+    const unsigned long long limit = (rest < DEFLATE_MATCH_CEILING) ? rest : DEFLATE_MATCH_CEILING;
+    unsigned long long candidate = deflate_chained(matcher, at);
+    unsigned long long best = floor;
+    // the word ends at the byte past the best match, and inside the limit
+    unsigned long long tail = ((best < limit) ? best : (limit - 1ULL)) - (DEFLATE_WORD_BYTES - 1ULL);
+    embed_u32 word = deflate_word(matcher, at + tail);
+    for (unsigned int left = places; (left != 0u) && (candidate != 0ULL) && (best < limit); left -= 1u)
+    {
+        const unsigned long long earlier = candidate - 1ULL;
+        if ((at - earlier) > DEFLATE_WINDOW)
+        {
+            break;
+        }
+        if (deflate_word(matcher, earlier + tail) == word)
+        {
+            const unsigned long long length = deflate_agree(matcher, earlier, at, limit);
+            if (length > best)
+            {
+                best = length;
+                *distance = at - earlier;
+                tail = ((best < limit) ? best : (limit - 1ULL)) - (DEFLATE_WORD_BYTES - 1ULL);
+                word = deflate_word(matcher, at + tail);
+            }
+        }
+        const unsigned long long link = matcher->chain[earlier & (DEFLATE_WINDOW - 1ULL)];
+        candidate = (link < candidate) ? link : 0ULL;
+    }
     matcher->ahead = at + 1ULL;
-    matcher->ahead_length = length;
+    matcher->ahead_length = (best > floor) ? best : 0ULL;
     matcher->ahead_distance = *distance;
-    return length;
+    return matcher->ahead_length;
 }
 
 static void deflate_token(DeflateToken *tokens, unsigned long long *count, unsigned long long length,
@@ -159,12 +180,6 @@ static void deflate_token(DeflateToken *tokens, unsigned long long *count, unsig
     *count += 1ULL;
 }
 
-unsigned long long deflate_parse(DeflateMatcher *matcher, DeflateToken *tokens)
-{
-    unsigned long long at = 0ULL;
-    return deflate_parse_part(matcher, &at, tokens, ~0ULL);
-}
-
 unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long long *place, DeflateToken *tokens,
                                       unsigned long long room)
 {
@@ -173,28 +188,32 @@ unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long lon
     while ((at < matcher->in_bytes) && (count < room))
     {
         unsigned long long distance = 0ULL;
-        const unsigned long long length = deflate_find(matcher, at, &distance);
+        const unsigned long long length = deflate_find(matcher, at, DEFLATE_CHAIN_CEILING, DEFLATE_WORD_BYTES, &distance);
         if (length == 0ULL)
         {
             deflate_token(tokens, &count, 0ULL, matcher->in[at]);
             at += 1ULL;
             continue;
         }
+        const int asks = (length < DEFLATE_MATCH_LAZY) && ((at + 1ULL) < matcher->in_bytes);
+        const unsigned int places =
+            (length < DEFLATE_MATCH_GOOD) ? DEFLATE_CHAIN_CEILING : (DEFLATE_CHAIN_CEILING / 4u);
         unsigned long long later_distance = 0ULL;
-        const unsigned long long later =
-            ((at + 1ULL) < matcher->in_bytes) ? deflate_find(matcher, at + 1ULL, &later_distance) : 0ULL;
-        if (later > length)
+        const unsigned long long later = asks ? deflate_find(matcher, at + 1ULL, places, length, &later_distance) : 0ULL;
+        if (later != 0ULL)
         {
             deflate_token(tokens, &count, 0ULL, matcher->in[at]);
             at += 1ULL;
             continue;
         }
         deflate_token(tokens, &count, length, distance);
-        // the find at `at` plus 1 put it in its tree, and each other place of the match goes in by its find
-        for (unsigned long long step = 2ULL; step < length; step += 1ULL)
+        // each place of the match that no find put in its chain goes in now, up to the last whole key
+        const unsigned long long keyed =
+            (matcher->in_bytes >= DEFLATE_WORD_BYTES) ? (matcher->in_bytes - DEFLATE_WORD_BYTES + 1ULL) : 0ULL;
+        const unsigned long long end = ((at + length) < keyed) ? (at + length) : keyed;
+        for (unsigned long long next = at + (asks ? 2ULL : 1ULL); next < end; next += 1ULL)
         {
-            unsigned long long passed = 0ULL;
-            (void)deflate_find(matcher, at + step, &passed);
+            (void)deflate_chained(matcher, next);
         }
         at += length;
     }

@@ -9,12 +9,13 @@
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"
 
-#define CHECK_SIDE 64u
+#define CHECK_SIDE 512u
+#define CHECK_PLAIN_SIDE 64u
 
 // the raster that the check writes, the raster that the read fills, and the file between them
 static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
 static Color s_read_pixels[CHECK_SIDE * CHECK_SIDE];
-static unsigned char s_file[1u << 16u];
+static unsigned char s_file[1u << 21u];
 
 // the raster of the check at `width` by `height`
 static Raster raster_of(Color *pixels, unsigned int width, unsigned int height)
@@ -72,14 +73,71 @@ static void colors_checked(void)
 
 static void plain_checked(void)
 {
-    for (unsigned int at = 0u; at < (CHECK_SIDE * CHECK_SIDE); at += 1u)
+    for (unsigned int at = 0u; at < (CHECK_PLAIN_SIDE * CHECK_PLAIN_SIDE); at += 1u)
     {
         s_pixels[at] = 0xff3060c0u;
     }
     unsigned long long size = 0ULL;
-    cli_check((written(CHECK_SIDE, CHECK_SIDE, sizeof(s_file), &size) == REDDO2D_READ) && (size < 1024ULL) &&
-                  read_back(size, CHECK_SIDE, CHECK_SIDE),
+    cli_check((written(CHECK_PLAIN_SIDE, CHECK_PLAIN_SIDE, sizeof(s_file), &size) == REDDO2D_READ) &&
+                  (size < 1024ULL) && read_back(size, CHECK_PLAIN_SIDE, CHECK_PLAIN_SIDE),
               "a page of one color packs far below its rows, and reads back");
+}
+
+// the rows from `first` to `end` of a raster of the side of the check, each pixel a step of a linear congruence
+static void noise_put(unsigned int first, unsigned int end)
+{
+    unsigned int step = 12345u;
+    for (unsigned int at = first * CHECK_SIDE; at < (end * CHECK_SIDE); at += 1u)
+    {
+        step = (step * 1664525u) + 1013904223u;
+        // the high bits of a step are the ones with no short period
+        const unsigned int high = step >> 16u;
+        step = (step * 1664525u) + 1013904223u;
+        s_pixels[at] = (high << 16u) | (step >> 16u) | 0xff000000u;
+    }
+}
+
+static void noise_checked(void)
+{
+    noise_put(0u, CHECK_SIDE);
+    const unsigned long long bound =
+        EMBED_CALL(reddo2d_png.bound, Reddo2dPngCfg, .width = CHECK_SIDE, .height = CHECK_SIDE);
+    unsigned long long size = 0ULL;
+    cli_check((written(CHECK_SIDE, CHECK_SIDE, bound, &size) == REDDO2D_READ) && (size <= bound) &&
+                  read_back(size, CHECK_SIDE, CHECK_SIDE),
+              "a page of noise takes many blocks, stays inside its bound, and reads back");
+}
+
+// a group of rows of noise that repeats down the page: each repeat lies thousands of bytes after the last one
+static void repeat_checked(void)
+{
+    const unsigned int group = 8u;
+    const unsigned int height = 128u;
+    noise_put(0u, group);
+    for (unsigned int y = group; y < height; y += group)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_pixels + ((size_t)y * CHECK_SIDE), .src = s_pixels,
+                   .bytes = (size_t)group * CHECK_SIDE * sizeof(Color));
+    }
+    unsigned long long size = 0ULL;
+    cli_check((written(CHECK_SIDE, height, sizeof(s_file), &size) == REDDO2D_READ) && (size < 65536ULL) &&
+                  read_back(size, CHECK_SIDE, height),
+              "rows that repeat 16 KiB apart pack to a fourth of their bytes at most, and read back");
+}
+
+static void small_checked(void)
+{
+    noise_put(0u, 1u);
+    unsigned int right = 0u;
+    for (unsigned int at = 0u; at < 64u; at += 1u)
+    {
+        const unsigned int width = 1u + (at % 8u);
+        const unsigned int height = 1u + (at / 8u);
+        unsigned long long size = 0ULL;
+        right += ((written(width, height, sizeof(s_file), &size) == REDDO2D_READ) && read_back(size, width, height)) ? 1u
+                                                                                                                  : 0u;
+    }
+    cli_check(right == 64u, "each page of 1 to 8 pixels a side reads back");
 }
 
 static void refusals_checked(void)
@@ -100,6 +158,9 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     colors_checked();
     plain_checked();
+    noise_checked();
+    repeat_checked();
+    small_checked();
     refusals_checked();
     return cli_on_check();
 }

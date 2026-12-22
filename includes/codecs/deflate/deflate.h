@@ -12,6 +12,8 @@ extern "C"
 
     unsigned long long deflate_raw_bound(unsigned long long in_bytes);
 
+    // The raw deflate stream of the input. The answer is its count of bytes. It is ENGINE_BYTES_ERROR where the output
+    // has no room, where the pool has no cell, or where the input passes 2^32 - 2 bytes
     long long deflate_raw_encode(const EngineBytesRequest *request);
 
     // The strategies of zlib's deflateInit2, by zlib's own numbers

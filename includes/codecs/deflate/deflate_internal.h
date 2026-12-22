@@ -5,13 +5,27 @@
 #define DEFLATE_INTERNAL_H
 
 #include "deflate.h"
+#include "mmgr.h"
 
 #define DEFLATE_WINDOW 32768ULL
 #define DEFLATE_MATCH_FLOOR 3ULL
 #define DEFLATE_MATCH_CEILING 258ULL
 #define DEFLATE_STORED_CEILING 65535ULL
 #define DEFLATE_STORED_FRAME 5ULL
-#define DEFLATE_KEYS (1ULL << 24u)
+// the chains of the matcher at most, whose heads stay in the cache of a processor
+#define DEFLATE_KEYS (1ULL << 16u)
+// The bytes of the word that the matcher reads at a place, which is its key. A match is longer than its key, as the
+// codes of a match of 4 bytes cost more than the bytes do
+#define DEFLATE_WORD_BYTES 4ULL
+// The bounds of a find. It reads DEFLATE_CHAIN_CEILING places of a chain at most. After a match of DEFLATE_MATCH_GOOD
+// bytes, the next find reads a quarter of the places. A match of DEFLATE_MATCH_LAZY bytes needs no next find
+#define DEFLATE_CHAIN_CEILING 64u
+#define DEFLATE_MATCH_GOOD 8ULL
+#define DEFLATE_MATCH_LAZY 64ULL
+// the tokens of a block at most
+#define DEFLATE_BLOCK_TOKENS 65536ULL
+// the most bytes of an input, whose places plus 1 fit the 32 bits of a link
+#define DEFLATE_INPUT_CEILING 0xFFFFFFFEULL
 // the multiplier of the hash of a key: 2^32 over the golden ratio, odd
 #define DEFLATE_KEY_MULTIPLIER 2654435761ULL
 #define DEFLATE_LITERAL_CODES 286u
@@ -36,16 +50,15 @@ typedef struct
     unsigned int right;
 } DeflateNode;
 
-// The matcher of one input. `heads` holds the root of the tree of each key, a place plus 1, and 0 for no root. `tree`
-// holds two links of each slot (DEFLATE_TREE_SLOTS): the lesser first, then the greater. `ahead` is the place plus 1 of
-// the last find, and `ahead_length` and `ahead_distance` are its answer. The caller sets `ahead` to 0
+// The matcher of one input. `heads` holds the nearest place of each key, plus 1, and 0 for none. `chain` holds a ring of
+// DEFLATE_WINDOW links, each the place before with the same key, plus 1. `ahead` is the place plus 1 of the last find,
+// and `ahead_length` and `ahead_distance` are its answer. The caller sets `ahead` to 0
 typedef struct
 {
     const unsigned char *in;
     unsigned long long in_bytes;
-    unsigned long long *heads;
-    unsigned long long *tree;
-    unsigned long long mask;
+    embed_u32 *heads;
+    embed_u32 *chain;
     unsigned int key_bits;
     unsigned long long ahead;
     unsigned long long ahead_length;
@@ -61,6 +74,13 @@ typedef struct
     unsigned int count;
     int overflow;
 } DeflateWriter;
+
+// the count of each code of a block, the literals and the lengths first, then the distances
+typedef struct
+{
+    unsigned long long literal[DEFLATE_LITERAL_CODES];
+    unsigned long long distance[DEFLATE_DISTANCE_CODES];
+} DeflateCounts;
 
 typedef struct
 {
@@ -88,17 +108,8 @@ unsigned int deflate_length_code(unsigned int length);
 
 unsigned int deflate_distance_code(unsigned int distance);
 
-// The ring of the matcher's tree: twice the window. A find writes the slot of its own place, and the slots of the
-// window stay whole under it
-#define DEFLATE_TREE_RING (2ULL * DEFLATE_WINDOW)
-
-// The slots of the matcher's tree for `in_bytes` bytes, two links each
-#define DEFLATE_TREE_SLOTS(in_bytes) (((in_bytes) < DEFLATE_TREE_RING) ? ((in_bytes) + 1ULL) : DEFLATE_TREE_RING)
-
-unsigned long long deflate_parse(DeflateMatcher *matcher, DeflateToken *tokens);
-
-// The parse of deflate_parse from the byte at `*at`, at max `room` tokens into `tokens`. `*at` takes the byte after the
-// last token. The parts of a parse give the tokens of the whole parse, in turn. The answer is the count of tokens
+// The tokens of the input from the byte at `*at`, at max `room` of them into `tokens`. `*at` takes the byte after the
+// last token. The parts of an input give the tokens of the whole, in turn. The answer is the count of tokens
 unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long long *at, DeflateToken *tokens,
                                       unsigned long long room);
 

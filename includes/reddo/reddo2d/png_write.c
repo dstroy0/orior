@@ -25,13 +25,14 @@ static const unsigned char s_signature[8] = {0x89u, 'P', 'N', 'G', '\r', '\n', 0
 #define PNG_WRITE_PIXEL 4u
 #define PNG_WRITE_FILTERS 5u
 
+// A row to filter: its bytes and the bytes of the row above, both as the raster gave them, and their count. `out` is
+// room for the filtered row
 typedef struct
 {
     unsigned char *row;
     const unsigned char *prior;
+    unsigned char *out;
     unsigned int bytes;
-    unsigned int filter;
-    unsigned int at;
 } PngWriteCtx;
 
 // the CRC of the chunk at `chunk`, whose data is `length` bytes, put after its data
@@ -42,59 +43,122 @@ static void png_write_crc(unsigned char *chunk, unsigned int length)
                      .val = (unsigned int)zip_crc32(chunk + 4u, 4ULL + length), .width = MMGR_ENDIAN_32);
 }
 
-// The prediction of the filter `filter` from the byte to the left, the byte above, and the byte above the left one
-static int png_write_predicted(unsigned int filter, int left, int above, int corner)
+// The prediction of the filter `filter` from the byte to the left, the byte above, and the byte above the left one. Each
+// caller gives a constant filter, and the compiler thus keeps the work of that filter alone
+EMBED_INLINE int png_write_predicted(unsigned int filter, int left, int above, int corner)
 {
+    if (filter < 3u)
+    {
+        return (filter == 0u) ? 0 : ((filter == 1u) ? left : above);
+    }
+    if (filter == 3u)
+    {
+        // both bytes are 0 to 255, and the shift halves their sum
+        return (left + above) >> 1;
+    }
     const int estimate = (left + above) - corner;
     const int to_left = (estimate > left) ? (estimate - left) : (left - estimate);
     const int to_above = (estimate > above) ? (estimate - above) : (above - estimate);
     const int to_corner = (estimate > corner) ? (estimate - corner) : (corner - estimate);
-    const int paeth =
-        ((to_left <= to_above) && (to_left <= to_corner)) ? left : ((to_above <= to_corner) ? above : corner);
-    const int predicted[PNG_WRITE_FILTERS] = {0, left, above, (left + above) / 2, paeth};
-    return predicted[filter];
+    const int beside = (to_above <= to_corner) ? above : corner;
+    return ((to_left <= to_above) && (to_left <= to_corner)) ? left : beside;
 }
 
-// the byte `at` of the row under the filter of `args`, from the row and the row above as the raster gave them
-EMBED_INLINE unsigned char png_write_filtered(const PngWriteCtx *args)
+// the byte `at` of the row of `args` under the filter `filter`. The first pixel of a row has no byte to its left
+EMBED_INLINE unsigned char png_write_filtered(const PngWriteCtx *args, unsigned int filter, unsigned int at,
+                                              unsigned int first)
 {
-    const unsigned int at = args->at;
-    const int left = (at >= PNG_WRITE_PIXEL) ? args->row[at - PNG_WRITE_PIXEL] : 0;
-    const int above = (args->prior != NULL) ? args->prior[at] : 0;
-    const int corner = ((args->prior != NULL) && (at >= PNG_WRITE_PIXEL)) ? args->prior[at - PNG_WRITE_PIXEL] : 0;
+    const int left = (first != 0u) ? 0 : args->row[at - PNG_WRITE_PIXEL];
+    const int corner = (first != 0u) ? 0 : args->prior[at - PNG_WRITE_PIXEL];
     // the low byte of the difference is the byte of the format
-    return (unsigned char)((args->row[at] - png_write_predicted(args->filter, left, above, corner)) & 0xff);
+    return (unsigned char)((args->row[at] - png_write_predicted(filter, left, args->prior[at], corner)) & 0xff);
 }
 
-// the sum of the bytes of the row as signed bytes under the filter of `args`
-EMBED_INLINE unsigned long long png_write_cost(const PngWriteCtx *args)
+// the filtered byte as a signed byte, without its sign
+EMBED_INLINE unsigned int png_write_size(unsigned int byte)
 {
-    unsigned long long sum = 0ULL;
-    for (unsigned int at = 0u; at < args->bytes; at += 1u)
+    return (byte < 128u) ? byte : (256u - byte);
+}
+
+// The sum of the bytes of the row as signed bytes under the filter `filter`. The bytes of a row are at most four times
+// REDDO2D_PNG_SIDE, and their sum fits 32 bits
+EMBED_INLINE unsigned int png_write_cost(const PngWriteCtx *args, unsigned int filter)
+{
+    unsigned int sum = 0u;
+    for (unsigned int at = 0u; at < PNG_WRITE_PIXEL; at += 1u)
     {
-        const unsigned int byte = EMBED_CALL(png_write_filtered, PngWriteCtx, .row = args->row, .prior = args->prior,
-                                             .bytes = args->bytes, .filter = args->filter, .at = at);
-        sum += (byte < 128u) ? byte : (256u - byte);
+        sum += png_write_size(png_write_filtered(args, filter, at, 1u));
+    }
+    for (unsigned int at = PNG_WRITE_PIXEL; at < args->bytes; at += 1u)
+    {
+        sum += png_write_size(png_write_filtered(args, filter, at, 0u));
     }
     return sum;
 }
 
+// the row of `args` under the filter `filter` into its room
+EMBED_INLINE void png_write_row_put(const PngWriteCtx *args, unsigned int filter)
+{
+    for (unsigned int at = 0u; at < PNG_WRITE_PIXEL; at += 1u)
+    {
+        args->out[at] = png_write_filtered(args, filter, at, 1u);
+    }
+    for (unsigned int at = PNG_WRITE_PIXEL; at < args->bytes; at += 1u)
+    {
+        args->out[at] = png_write_filtered(args, filter, at, 0u);
+    }
+}
+
+// the cost of the filter `filter` of the row of `args`, one loop for each filter
+static unsigned int png_write_filter_cost(const PngWriteCtx *args, unsigned int filter)
+{
+    switch (filter)
+    {
+    case 0u:
+        return png_write_cost(args, 0u);
+    case 1u:
+        return png_write_cost(args, 1u);
+    case 2u:
+        return png_write_cost(args, 2u);
+    case 3u:
+        return png_write_cost(args, 3u);
+    default:
+        return png_write_cost(args, 4u);
+    }
+}
+
 // the row of `args` filtered in place by the filter of the least cost, its byte before the row
-EMBED_INLINE void png_write_row_filtered(const PngWriteCtx *args)
+static void png_write_row_filtered(const PngWriteCtx *args)
 {
     unsigned int best = 0u;
-    unsigned long long best_cost = ~0ULL;
-    for (unsigned int filter = 0u; filter < PNG_WRITE_FILTERS; filter += 1u)
+    unsigned int best_cost = png_write_filter_cost(args, 0u);
+    // no filter costs less than 0
+    for (unsigned int filter = 1u; (filter < PNG_WRITE_FILTERS) && (best_cost != 0u); filter += 1u)
     {
-        const unsigned long long cost = EMBED_CALL(png_write_cost, PngWriteCtx, .row = args->row, .prior = args->prior,
-                                                   .bytes = args->bytes, .filter = filter);
+        const unsigned int cost = png_write_filter_cost(args, filter);
         best = (cost < best_cost) ? filter : best;
         best_cost = (cost < best_cost) ? cost : best_cost;
     }
-    for (unsigned int at = args->bytes; at > 0u; at -= 1u)
+    switch (best)
     {
-        args->row[at - 1u] = EMBED_CALL(png_write_filtered, PngWriteCtx, .row = args->row, .prior = args->prior,
-                                        .bytes = args->bytes, .filter = best, .at = at - 1u);
+    case 1u:
+        png_write_row_put(args, 1u);
+        break;
+    case 2u:
+        png_write_row_put(args, 2u);
+        break;
+    case 3u:
+        png_write_row_put(args, 3u);
+        break;
+    case 4u:
+        png_write_row_put(args, 4u);
+        break;
+    default:
+        break;
+    }
+    if (best != 0u)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->row, .src = args->out, .bytes = args->bytes);
     }
     // the filter's byte lies just before the row, in the same cell
     *(args->row - 1) = (unsigned char)best;
@@ -161,18 +225,25 @@ unsigned int reddo2d_png_written(const Reddo2dPngCfg *args)
     // The rows of a page can pass the largest region of the temporary tier with the cells of its caller. Thus they go
     // on the persistent tier, and go back before the call returns
     unsigned char *const rows = g_platform_guard->persistent_buf_alloc(rows_bytes, args->owner);
-    if (rows == NULL)
+    // a clear row, which stands above the first row, then the room of a filtered row
+    const size_t row_bytes = (size_t)(stride - 1ULL);
+    unsigned char *const clear = g_platform_guard->temporary_buf_alloc(2u * row_bytes, args->owner);
+    if ((rows == NULL) || (clear == NULL))
     {
+        g_platform_guard->buf_release(clear, args->owner);
+        g_platform_guard->buf_release(rows, args->owner);
         return REDDO2D_NO_CELL;
     }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = clear, .val = 0, .bytes = row_bytes);
     png_write_rows_put(args, rows);
     for (unsigned int y = args->height; y > 0u; y -= 1u)
     {
         // a side is at most REDDO2D_PNG_SIDE, and a row's bytes fit 32 bits
         EMBED_CALL(png_write_row_filtered, PngWriteCtx, .row = rows + ((y - 1u) * stride) + 1ULL,
-                   .prior = (y > 1u) ? (rows + ((y - 2u) * stride) + 1ULL) : NULL,
-                   .bytes = (unsigned int)(stride - 1ULL));
+                   .prior = (y > 1u) ? (rows + ((y - 2u) * stride) + 1ULL) : clear, .out = clear + row_bytes,
+                   .bytes = (unsigned int)row_bytes);
     }
+    g_platform_guard->buf_release(clear, args->owner);
     unsigned char *const out = args->out;
     png_write_head(args, out);
     unsigned char *const data = out + sizeof(s_signature) + PNG_WRITE_IHDR;
