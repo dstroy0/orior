@@ -56,6 +56,14 @@ unsigned int skeleton_editor_properties(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int skinned = editor->skin != REDDO2D_NONE;
+    // the selected attachment of the viewport shows its properties before each pick of the tree
+    if (editor->shape != 0u)
+    {
+        const unsigned int polygon = (editor->shape_type == REDDO2D_ATTACHMENT_CLIPPING)
+                                         ? R2D_SKELETON_PROPERTIES_CLIPPING
+                                         : R2D_SKELETON_PROPERTIES_BOUNDINGBOX;
+        return (editor->shape_type == REDDO2D_ATTACHMENT_PATH) ? R2D_SKELETON_PROPERTIES_PATH : polygon;
+    }
     // Add to Skin takes the active skin, and Remove the skins of the rows of the pick
     const int held = skin_link_held();
     if (editor->skins_picked)

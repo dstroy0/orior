@@ -175,18 +175,19 @@ int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args);
 void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args);
 // A new knot on the path of `vertices_read` at the place on its curves nearest `x`, `y`, into `vertices_out`. The knot
 // splits its curve, and the curve keeps its shape. The new knot takes the bones and the weights of the nearer knot of
-// its curve. 1, or 0 where no curve is inside `grip` of the place or the vertices are at their bound (edit_knot.c)
+// its curve. A polygon takes one new vertex on its nearest edge in the same way. 1, or 0 where no curve or edge is
+// inside `grip` of the place, or the vertices are at their bound (edit_knot.c)
 int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args);
 // The vertex `vertex` of `vertices_read` deleted into `vertices_out`. A vertex of a path takes its knot and both its
 // handles with it. 1, or 0 where a path has two knots or a polygon has three vertices (edit_knot.c)
 int reddo2d_edit_vertex_deleted(const Reddo2dEditCfg *args);
 // A new knot after the last knot of the path of `vertices_read`, at the place `x`, `y`, into `vertices_out`. Its two
-// handles lie on it. Its numbers take the place into the axes of the bone of the `slot` in `pose_read`. The two sets
-// can be one. 1, or 0 where the vertices have weights or are at their bound (edit_knot_new.c)
+// handles lie on it. A polygon takes one vertex. Its numbers take the place into the axes of the bone of the `slot` in
+// `pose_read`. The two sets can be one. 1, or 0 where the vertices have weights or are at their bound (edit_knot_new.c)
 int reddo2d_edit_knot_appended(const Reddo2dEditCfg *args);
 // The handles of the knot `vertex` of the path of `vertices_read` pulled into `vertices_out`. The handle after the knot
-// goes to the place `x`, `y`, and the handle before it to the place across the knot. The two sets can be one. 1, or 0
-// where `vertex` is no knot or the vertices have weights
+// goes to the place `x`, `y`, and the handle before it to the place across the knot. The vertex `vertex` of a polygon
+// goes to the place itself. The two sets can be one. 1, or 0 where `vertex` is no knot or the vertices have weights
 int reddo2d_edit_knot_pulled(const Reddo2dEditCfg *args);
 // The block of the attachment of `vertices_read` in the `length` bytes at `text`, onto `out` with the new vertices.
 // The block begins at the line `line`, from 1, and ends at its `end`. The count of its lines goes into `lines_out`.

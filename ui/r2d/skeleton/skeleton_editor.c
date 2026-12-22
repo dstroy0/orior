@@ -299,16 +299,12 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .shape_closed = editor->shape_closed,
         .shape_constant = editor->shape_constant,
         .vertex_picks = editor->vertex_picks,
-        // Edit Path shows only in setup mode, with a path as the selection
-        .path_editing = (editor->path_editing && (editor->shape != 0u) &&
-                         (editor->shape_type == REDDO2D_ATTACHMENT_PATH) && (editor->mode == R2D_SKELETON_EDITOR_SETUP))
-                            ? 1u
-                            : 0u,
+        // Edit Path shows only in setup mode, with a path, a `boundingbox` or a clip as the selection
+        .path_editing =
+            (editor->path_editing && (editor->shape != 0u) && (editor->mode == R2D_SKELETON_EDITOR_SETUP)) ? 1u : 0u,
         .path_tool = editor->path_tool,
-        // a path as the selection shows its properties before the group Skins
-        .properties = ((editor->shape != 0u) && (editor->shape_type == REDDO2D_ATTACHMENT_PATH))
-                          ? R2D_SKELETON_PROPERTIES_PATH
-                          : skeleton_editor_properties(),
+        .properties = skeleton_editor_properties(),
+        .parent_offered = skeleton_editor_parent_shown() ? 1u : 0u,
         .picked_row = skeleton_editor_picked_row(),
         .skin_adding = editor->skin_adding ? 1u : 0u,
         .duplicate_open = editor->duplicate_open,

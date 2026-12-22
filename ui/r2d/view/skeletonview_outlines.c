@@ -64,15 +64,17 @@ static void outlines_curve(const SkeletonviewCtx *args, const float *places, con
     }
 }
 
-// the outline `outline`, with its vertices in `places`
-static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *outline, const float *places)
+// The outline `outline`, with its vertices in `places`. A polygon with `open` at 1 has no line from its last vertex to
+// its first
+static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *outline, const float *places,
+                         unsigned int open)
 {
     const Color color = outlines_color(outline->color);
     const float *const own = places + (2u * outline->first);
     const unsigned int count = outline->count;
     if (outline->type != REDDO2D_ATTACHMENT_PATH)
     {
-        for (unsigned int at = 0u; at < count; at += 1u)
+        for (unsigned int at = 0u; (at + open) < count; at += 1u)
         {
             const unsigned int next = ((at + 1u) < count) ? (at + 1u) : 0u;
             outlines_line(args, own[2u * at], own[(2u * at) + 1u], own[2u * next], own[(2u * next) + 1u], color);
@@ -91,8 +93,9 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
 // A path has Edit Path, then the keys of R2D_SKELETON_SHAPE_*. The group Skins has New Skin, and a `slot` has New Skin
-// Placeholder. A skin has Duplicate
-#define OUTLINES_PROPERTY_SETS 8u
+// Placeholder. A skin has Duplicate. A `boundingbox` and a clip have their own edit, then the words of an attachment
+// while Set Parent can take them
+#define OUTLINES_PROPERTY_SETS 10u
 static const char *const s_property_words[OUTLINES_PROPERTY_SETS][R2D_SKELETONVIEW_PROPERTY_WORDS] = {
     {"", "", ""},
     {"Edit Path", "Closed", "Constant Speed"},
@@ -101,17 +104,33 @@ static const char *const s_property_words[OUTLINES_PROPERTY_SETS][R2D_SKELETONVI
     {"Add to Skin", "", ""},
     {"Remove", "", ""},
     {"Duplicate", "", ""},
-    {"Set Parent", "New Skin Placeholder", ""}};
+    {"Set Parent", "New Skin Placeholder", ""},
+    {"Edit Bounding Box", "Set Parent", "New Skin Placeholder"},
+    {"Edit Clipping", "Set Parent", "New Skin Placeholder"}};
 static const unsigned int s_property_counts[OUTLINES_PROPERTY_SETS] = {
-    0u, R2D_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u, 1u, 1u, 1u, 2u};
+    0u, R2D_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u, 1u};
 _Static_assert((R2D_SKELETONVIEW_PROPERTY_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) &&
-                   (R2D_SKELETON_PROPERTIES_ATTACHMENT < OUTLINES_PROPERTY_SETS),
+                   (R2D_SKELETON_PROPERTIES_CLIPPING < OUTLINES_PROPERTY_SETS),
                "skeletonview_outlines.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
 static unsigned int outlines_property_set(const R2dSkeletonEditorShown *shown)
 {
     return (shown->properties < OUTLINES_PROPERTY_SETS) ? shown->properties : R2D_SKELETON_PROPERTIES_NONE;
+}
+
+// 1 where the set `set` is that of a `boundingbox` or of a clip
+static unsigned int outlines_property_polygon(unsigned int set)
+{
+    return (unsigned int)((set == R2D_SKELETON_PROPERTIES_BOUNDINGBOX) || (set == R2D_SKELETON_PROPERTIES_CLIPPING));
+}
+
+// the count of the words of the set of `shown`
+static unsigned int outlines_property_count(const R2dSkeletonEditorShown *shown)
+{
+    const unsigned int set = outlines_property_set(shown);
+    const int parents = (outlines_property_polygon(set) != 0u) && (shown->parent_offered != 0u);
+    return parents ? R2D_SKELETONVIEW_PROPERTY_WORDS : s_property_counts[set];
 }
 
 // The mark of the vertex `vertex` of `places`, a square `half` pixels to each side of it, in the color `color`
@@ -166,15 +185,15 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
         {
             const Reddo2dBakeOutline made = {.slot = outline->slot,
                                              .attachment = outline->attachment,
-                                             .type = REDDO2D_ATTACHMENT_PATH,
+                                             .type = shown->shape_type,
                                              .color = outline->color,
                                              .count = shown->shape_count,
                                              .closed = shown->shape_places_closed};
-            outlines_one(args, &made, shown->shape_places);
+            outlines_one(args, &made, shown->shape_places, 1u);
             outlines_vertices(args, &made, shown->shape_places);
             continue;
         }
-        outlines_one(args, outline, shown->outline_places);
+        outlines_one(args, outline, shown->outline_places, 0u);
     }
     for (unsigned int at = 0u; (shown->vertex_picks != NULL) && !renewed && (at < shown->outline_count); at += 1u)
     {
@@ -192,20 +211,34 @@ void skeletonview_properties_laid(const SkeletonviewCtx *args)
     SkeletonviewLaid *const laid = args->laid_out;
     const unsigned int set = outlines_property_set(args->shown);
     const int bar = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_BAR);
-    const int room = ((set != R2D_SKELETON_PROPERTIES_NONE) && (laid->tree.height > (2 * bar))) ? bar : 0;
+    const unsigned int count = outlines_property_count(args->shown);
     const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
+    // a word past the right edge of the tree begins a row under the words before it
+    int places[R2D_SKELETONVIEW_PROPERTY_WORDS] = {0};
+    int widths[R2D_SKELETONVIEW_PROPERTY_WORDS] = {0};
+    int rows[R2D_SKELETONVIEW_PROPERTY_WORDS] = {0};
+    int row = 0;
+    int place = pad;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        widths[at] =
+            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_property_words[set][at]);
+        const int breaks = (at != 0u) && ((place + widths[at]) > laid->tree.width);
+        row += breaks;
+        place = breaks ? pad : place;
+        places[at] = place;
+        rows[at] = row;
+        place += widths[at] + gap;
+    }
+    const int high = (row + 1) * bar;
+    const int room = ((count != 0u) && (laid->tree.height > (high + bar))) ? high : 0;
     laid->tree.height -= room;
     laid->properties_bar = (Rect){laid->tree.x, laid->tree.y + laid->tree.height, laid->tree.width, room};
-    int x = laid->tree.x + pad;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PROPERTY_WORDS; at += 1u)
     {
-        const int width =
-            ((room != 0) && (at < s_property_counts[set]))
-                ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_property_words[set][at])
-                : 0;
-        laid->properties[at] = (Rect){x, laid->properties_bar.y + gap, width, (room != 0) ? (room - (2 * gap)) : 0};
-        x += width + gap;
+        laid->properties[at] = (Rect){laid->tree.x + places[at], laid->properties_bar.y + gap + (rows[at] * bar),
+                                      (room != 0) ? widths[at] : 0, (room != 0) ? (bar - (2 * gap)) : 0};
     }
 }
 
@@ -226,10 +259,12 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     // Add to Skin and Set Parent are lit while their modes are on
     const unsigned int parents = (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? args->shown->parenting : 0u;
     const unsigned int first = (set == R2D_SKELETON_PROPERTIES_LINK) ? args->shown->skin_adding : parents;
-    const unsigned int on[R2D_SKELETONVIEW_PROPERTY_WORDS] = {path ? args->shown->path_editing : first,
-                                                              path ? args->shown->shape_closed : 0u,
+    const int polygon = outlines_property_polygon(set) != 0u;
+    const unsigned int second = polygon ? args->shown->parenting : 0u;
+    const unsigned int on[R2D_SKELETONVIEW_PROPERTY_WORDS] = {(path || polygon) ? args->shown->path_editing : first,
+                                                              path ? args->shown->shape_closed : second,
                                                               path ? args->shown->shape_constant : 0u};
-    for (unsigned int at = 0u; at < s_property_counts[set]; at += 1u)
+    for (unsigned int at = 0u; at < outlines_property_count(args->shown); at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->properties[at],
                    .text = s_property_words[set][at], .lit = (unsigned long long)on[at]);
@@ -326,7 +361,8 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
 {
     const unsigned int index = args->work->index;
     const unsigned int set = outlines_property_set(args->shown);
-    if ((index < R2D_SKELETONVIEW_PROPERTIES) || (index >= (R2D_SKELETONVIEW_PROPERTIES + s_property_counts[set])))
+    if ((index < R2D_SKELETONVIEW_PROPERTIES) ||
+        (index >= (R2D_SKELETONVIEW_PROPERTIES + outlines_property_count(args->shown))))
     {
         return ((index >= R2D_SKELETONVIEW_PROPERTIES) &&
                 (index < (R2D_SKELETONVIEW_PROPERTIES + R2D_SKELETONVIEW_PROPERTY_WORDS)))
@@ -341,7 +377,10 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                 : EMBED_CALL(r2d_skeleton_editor.skin_removed, R2dSkeletonEditorCfg, .key = args->shown->key);
         return edited ? WORK_EDITED : WORK_TAKEN;
     }
-    if ((set == R2D_SKELETON_PROPERTIES_ATTACHMENT) && (index != R2D_SKELETONVIEW_PROPERTIES))
+    // Set Parent and New Skin Placeholder come after the edit of a polygon
+    const unsigned int parent = R2D_SKELETONVIEW_PROPERTIES + outlines_property_polygon(set);
+    const int parents = (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) || (outlines_property_polygon(set) != 0u);
+    if (parents && (index > parent))
     {
         const unsigned int moved = EMBED_CALL(r2d_skeleton_parent.made, R2dSkeletonEditorCfg, .key = args->shown->key);
         if (moved != 0u)
@@ -350,7 +389,7 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
         }
         return (moved != 0u) ? WORK_EDITED : WORK_TAKEN;
     }
-    if (set == R2D_SKELETON_PROPERTIES_ATTACHMENT)
+    if (parents && (index == parent))
     {
         EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;

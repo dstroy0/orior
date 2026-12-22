@@ -296,8 +296,8 @@ typedef struct
 #define R2D_SKELETON_TREE_DOT_SKIN 3u
 
 // The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
-// those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Last comes
-// Set Parent of an attachment
+// those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Set
+// Parent of an attachment follows, and last those of a `boundingbox` and of a clip
 #define R2D_SKELETON_PROPERTIES_NONE 0u
 #define R2D_SKELETON_PROPERTIES_PATH 1u
 #define R2D_SKELETON_PROPERTIES_SKINS 2u
@@ -306,6 +306,8 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_UNLINK 5u
 #define R2D_SKELETON_PROPERTIES_SKIN 6u
 #define R2D_SKELETON_PROPERTIES_ATTACHMENT 7u
+#define R2D_SKELETON_PROPERTIES_BOUNDINGBOX 8u
+#define R2D_SKELETON_PROPERTIES_CLIPPING 9u
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
@@ -502,6 +504,7 @@ typedef struct
     const char *duplicate_skin;
     // 1 while Set Parent takes the next press in the tree, else 0
     unsigned int parenting;
+    unsigned int parent_offered;
 } R2dSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where R2D_SKELETON_EDITOR_TABS tabs are open as one

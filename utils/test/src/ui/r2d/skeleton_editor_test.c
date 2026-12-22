@@ -2838,6 +2838,68 @@ static void edit_path_checked(Work *work, const WindowFrame *frame, Glyphs *glyp
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// `Edit Bounding Box` of Spine on the `boundingbox` of the rope. Create puts a vertex on an edge, and a double press
+// deletes it. New takes a vertex for each press, writes from the third, and a press on the first ends it
+static void edit_box_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/rope_box.skeleton", s_rope);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rope_box.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/rope_box.skeleton", s_rope, 1ULL);
+    (void)editor_stepped(key, "skel/rope_box.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    // the rows of the tree: root, body, square, line, the path, hit, and then the `boundingbox`
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + 6u);
+    const R2dSkeletonEditorShown picked = shown_read();
+    cli_check((picked.properties == R2D_SKELETON_PROPERTIES_BOUNDINGBOX) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN) &&
+                  (shown_read().path_editing == 1u) && (shown_read().path_tool == R2D_SKELETON_PATH_CREATE),
+              "Edit Bounding Box under the tree turns its edit on with the Create tool");
+    cli_check((arm_clicked(work, frame, glyphs, 0.0f, -7.0f, 1u) == WORK_EDITED) &&
+                  (shown_read().vertex_picks[0] == 2ULL) &&
+                  (arm_moved(work, frame, glyphs, 0.0f, -8.0f) == WORK_EDITED) &&
+                  view_holds(key, "vertices -7 -7 0 -8 7 -7 7 -5"),
+              "with Create, a press on an edge puts a vertex there, and it follows the pointer");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((arm_clicked(work, frame, glyphs, 0.0f, -8.0f, 2u) == WORK_EDITED) &&
+                  view_holds(key, "vertices -7 -7 7 -7 7 -5 -7 -5\nend\n"),
+              "a double press on a vertex deletes it alone");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PATH_TOOLS);
+    static const float s_places[4][2] = {{-6.0f, 0.0f}, {0.0f, 6.0f}, {6.0f, 6.0f}, {6.0f, 0.0f}};
+    unsigned int answers[4];
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        answers[at] = arm_clicked(work, frame, glyphs, s_places[at][0], s_places[at][1], 1u);
+        EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+        if (at == 1u)
+        {
+            cli_check((arm_clicked(work, frame, glyphs, 0.0f, 6.0f, 2u) == WORK_TAKEN) &&
+                          (shown_read().shape_count == 1u) && view_holds(key, "vertices -7 -7 7 -7 7 -5 -7 -5\n"),
+                      "with New, a double press deletes a vertex, and the text waits for three");
+            EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+        }
+    }
+    cli_check((answers[0] == WORK_TAKEN) && (answers[2] == WORK_TAKEN) && (answers[3] == WORK_EDITED) &&
+                  view_holds(key, "boundingbox color 00ff00ff\nvertices -6 0 6 6 6 0\nend\n"),
+              "with New, the third vertex writes the polygon");
+    (void)arm_clicked(work, frame, glyphs, 6.0f, 6.0f, 1u);
+    cli_check((arm_moved(work, frame, glyphs, 6.0f, 4.0f) == WORK_EDITED) &&
+                  view_holds(key, "vertices -6 0 6 4 6 0\nend\n"),
+              "with New, a drag of a vertex moves it");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)arm_clicked(work, frame, glyphs, -6.0f, 0.0f, 1u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((shown_read().path_tool == R2D_SKELETON_PATH_CREATE) && view_holds(key, "vertices -6 0 6 4 6 0\nend\n"),
+              "a press of New on the first vertex ends New");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PATH_TOOLS);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PATH_TOOLS);
+    cli_check((shown_read().path_tool == R2D_SKELETON_PATH_CREATE) && view_holds(key, "vertices -6 0 6 4 6 0\nend\n"),
+              "a second press on New ends New");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The rope with an animation of two keys of the root, a second apart
 static const char s_rope_bend[] = "skeleton rope\n"
                                   "x -8\n"
@@ -3793,6 +3855,7 @@ int program_main(int word_count, char **words)
     pose_checked(&raster, &work, &frame, &glyphs, palette);
     vertices_checked(&raster, &work, &frame, &glyphs, palette);
     edit_path_checked(&work, &frame, &glyphs);
+    edit_box_checked(&work, &frame, &glyphs);
     deform_checked(&work, &frame, &glyphs);
     skin_checked(&work, &frame, &glyphs);
     link_checked(&work, &frame, &glyphs);

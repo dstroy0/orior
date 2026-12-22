@@ -6,8 +6,13 @@
 //
 // The new knot splits its curve by the rule of de Casteljau. Thus the two new curves keep the shape of the old one. The
 // handles of the two knots of the curve shorten to the split. The three new vertices take the numbers of the nearer
-// knot of the curve, and then move to their places through its bones
+// knot of the curve, and then move to their places through its bones.
+//
+// On a polygon, Create puts one vertex on the edge nearest the pointer. The vertex takes the numbers of the nearer end
+// of its edge in the same way
 #include "edit_internal.h"
+
+#include "../../arith/arith.h"
 
 // the places on each curve that the find of the Create tool looks at, the ends left out
 #define EDIT_KNOT_STEPS 64u
@@ -112,10 +117,66 @@ static int edit_knot_put(const Reddo2dEditCfg *args, const unsigned int *numbers
     return 1;
 }
 
+// The Create tool on the polygon `vertices_read` of `args`: a new vertex on its nearest edge inside `grip`. 1, or 0
+// where no edge is that near or the vertices are at their bound
+static int edit_polygon_inserted(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditVertices *const from = args->vertices_read;
+    const unsigned int count = from->vertices;
+    if ((count < 2u) || (count >= REDDO2D_EDIT_VERTICES))
+    {
+        return 0;
+    }
+    float nearest = args->grip * args->grip;
+    unsigned int edge = REDDO2D_NONE;
+    unsigned int nearer = 0u;
+    float place[2] = {0.0f, 0.0f};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned int next = ((at + 1u) < count) ? (at + 1u) : 0u;
+        const float *const start = &from->world[2u * at];
+        const float *const end = &from->world[2u * next];
+        const float across = end[0] - start[0];
+        const float down = end[1] - start[1];
+        const float whole = (across * across) + (down * down);
+        const float along = ((args->x - start[0]) * across) + ((args->y - start[1]) * down);
+        // an edge with no length has its place at its start
+        const float share = (whole > 0.0f) ? arith_min_f32(arith_max_f32(along / whole, 0.0f), 1.0f) : 0.0f;
+        float on[2];
+        edit_knot_between(start, end, share, on);
+        const float far = ((on[0] - args->x) * (on[0] - args->x)) + ((on[1] - args->y) * (on[1] - args->y));
+        const int found = far <= nearest;
+        nearest = found ? far : nearest;
+        edge = found ? at : edge;
+        nearer = found ? ((share < 0.5f) ? at : next) : nearer;
+        place[0] = found ? on[0] : place[0];
+        place[1] = found ? on[1] : place[1];
+    }
+    if (edge == REDDO2D_NONE)
+    {
+        return 0;
+    }
+    unsigned int numbers[REDDO2D_EDIT_VERTICES];
+    unsigned int weights[REDDO2D_EDIT_VERTICES];
+    edit_knot_walked(from, numbers, weights);
+    edit_vertices_emptied(args->vertices_out, from);
+    int put = 1;
+    for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
+    {
+        put = put && edit_vertex_put(args->vertices_out, from, vertex, numbers[vertex], weights[vertex]);
+        put = put && ((vertex != edge) || edit_knot_put(args, numbers, weights, nearer, place));
+    }
+    return put;
+}
+
 int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args)
 {
     const Reddo2dEditVertices *const from = args->vertices_read;
-    if ((from->type != REDDO2D_ATTACHMENT_PATH) || ((from->vertices + 3u) > REDDO2D_EDIT_VERTICES))
+    if (from->type != REDDO2D_ATTACHMENT_PATH)
+    {
+        return edit_polygon_inserted(args);
+    }
+    if ((from->vertices + 3u) > REDDO2D_EDIT_VERTICES)
     {
         return 0;
     }

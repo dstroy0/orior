@@ -197,6 +197,14 @@ static void knots_checked(void)
                   !EMBED_CALL(reddo2d_edit.vertex_deleted, Reddo2dEditCfg, .vertices_read = &s_again, .vertex = 0u,
                               .vertices_out = &s_made),
               "Delete takes one vertex of a polygon, and a polygon keeps three");
+    const float added[10] = {0.0f, 0.0f, 4.0f, 0.0f, 4.0f, 4.0f, 0.0f, 4.0f, 0.0f, 1.0f};
+    cli_check(EMBED_CALL(reddo2d_edit.knot_inserted, Reddo2dEditCfg, .vertices_read = &s_made, .pose_read = &s_pose,
+                         .x = 10.4f, .y = 21.0f, .grip = 1.0f, .vertices_out = &s_again) &&
+                  (s_again.vertices == 5u) && numbers_are(&s_again, 0u, added, 10u),
+              "Create on the last edge of a polygon puts the vertex on the edge, after the last");
+    cli_check(!EMBED_CALL(reddo2d_edit.knot_inserted, Reddo2dEditCfg, .vertices_read = &s_made, .pose_read = &s_pose,
+                          .x = 12.0f, .y = 22.0f, .grip = 1.0f, .vertices_out = &s_again),
+              "Create far from each edge puts no vertex");
 }
 
 // The block of the attachment at `line` written with `set` into `put`. The answer is the count of its lines, 0 where
@@ -335,6 +343,15 @@ static void new_checked(void)
     cli_check(!EMBED_CALL(reddo2d_edit.knot_appended, Reddo2dEditCfg, .vertices_read = &s_made, .pose_read = &s_pose,
                           .x = 0.0f, .y = 0.0f, .vertices_out = &s_made),
               "New puts no knot on a path with weights");
+    (void)EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = CHECK_HIT,
+                     .vertices_out = &s_made);
+    const float corner[4] = {0.0f, 4.0f, 6.0f, 7.0f};
+    cli_check(EMBED_CALL(reddo2d_edit.knot_appended, Reddo2dEditCfg, .vertices_read = &s_made, .pose_read = &s_pose,
+                         .x = 15.0f, .y = 25.0f, .vertices_out = &s_made) &&
+                  EMBED_CALL(reddo2d_edit.knot_pulled, Reddo2dEditCfg, .vertices_read = &s_made, .pose_read = &s_pose,
+                             .vertex = 4u, .x = 16.0f, .y = 27.0f, .vertices_out = &s_made) &&
+                  (s_made.vertices == 5u) && numbers_are(&s_made, 6u, corner, 4u),
+              "New puts one vertex after the last of a polygon, and a drag moves it");
 }
 
 int program_main(int word_count, char **words)

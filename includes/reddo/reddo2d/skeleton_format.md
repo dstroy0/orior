@@ -431,6 +431,11 @@ knot. The path stays open, and a press on its first knot closes it and picks Cre
 A path has two knots at least, and thus the first knot of New stays in the editor until the second. The knots of New have no weights, and
 their places are in the axes of the bone of the `slot`.
 
+`Edit Bounding Box` and `Edit Clipping` of Spine edit the vertices of a `boundingbox` and of a clip with the same tools. Create
+puts a new vertex on an edge, and Delete deletes one vertex. A polygon keeps three vertices at least. With New, each press
+puts one vertex, and a drag moves a vertex. A double press deletes a vertex, and a press on the first of three or more ends
+New. A press on New while it is on ends it too.
+
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.
 

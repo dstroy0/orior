@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_paths.c: Edit Path of Spine in the skeleton editor. It goes on from the properties of the selected
-// path in setup mode, and Space, Escape or Edit Path again turn it off.
+// skeleton_editor_paths.c: Edit Path of Spine in the skeleton editor, with `Edit Bounding Box` and `Edit Clipping`. It
+// goes on from the properties of the selection in setup mode, and Space, Escape or the same button turn it off. A
+// polygon takes one vertex where a path takes a knot.
 //
 // The Create tool puts a new knot on a curve where a press finds no vertex, and the new knot then follows the pointer.
 // The Delete tool deletes the knot of a pressed vertex, with its handles, and so does a double press with Create. A
@@ -42,8 +43,7 @@ void r2d_skeleton_paths_turned(const R2dSkeletonEditorCfg *args)
 {
     (void)args;
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const int can = (editor->shape != 0u) && (editor->shape_type == REDDO2D_ATTACHMENT_PATH) &&
-                    (editor->mode == R2D_SKELETON_EDITOR_SETUP);
+    const int can = (editor->shape != 0u) && (editor->mode == R2D_SKELETON_EDITOR_SETUP);
     editor->path_editing = !editor->path_editing && can;
     editor->path_tool = R2D_SKELETON_PATH_CREATE;
     skeleton_editor_paths_new_ended();
@@ -55,9 +55,11 @@ void r2d_skeleton_paths_picked(const R2dSkeletonEditorCfg *args)
     {
         return;
     }
-    g_skeleton_editor.path_tool = args->at;
+    // a press on New while it is on ends it, and Create is the tool again
+    const int ends = (args->at == R2D_SKELETON_PATH_NEW) && (g_skeleton_editor.path_tool == R2D_SKELETON_PATH_NEW);
+    g_skeleton_editor.path_tool = ends ? R2D_SKELETON_PATH_CREATE : args->at;
     skeleton_editor_paths_new_ended();
-    if (args->at == R2D_SKELETON_PATH_NEW)
+    if (g_skeleton_editor.path_tool == R2D_SKELETON_PATH_NEW)
     {
         paths_picks_put(REDDO2D_NONE);
         skeleton_editor_paths_new_begun(args->key);
@@ -120,9 +122,9 @@ static void paths_pressed(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     const unsigned int at = skeleton_editor_vertices_shown(skeleton, pose);
-    const int taken = (at != REDDO2D_NONE) && (skeleton->attachments[at].type == REDDO2D_ATTACHMENT_PATH) &&
-                      EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose,
-                                 .slot = g_skeleton_editor.shape - 1u, .vertices_out = &s_paths_taken);
+    const int taken =
+        (at != REDDO2D_NONE) && EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = pose,
+                                           .slot = g_skeleton_editor.shape - 1u, .vertices_out = &s_paths_taken);
     if (taken)
     {
         paths_edited(read, skeleton, pose, at);
