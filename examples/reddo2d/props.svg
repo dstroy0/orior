@@ -31,5 +31,11 @@
   <path d="M66 9 L70 3 L74 3 L78 9 Z" fill="#2e2a2c"/>
   <ellipse cx="72" cy="9" rx="3" ry="1" fill="#fff2c0"/>
  </g>
+ <g id="panes">
+  <rect x="40" y="26" width="9" height="9" fill="#ffffff"/>
+  <rect x="51" y="26" width="9" height="9" fill="#ffffff"/>
+  <rect x="40" y="37" width="9" height="9" fill="#ffffff"/>
+  <rect x="51" y="37" width="9" height="9" fill="#ffffff"/>
+ </g>
  <circle cx="104" cy="24" r="24" fill="url(#glow)"/>
 </svg>

@@ -12,6 +12,9 @@ brazier
 lamp
   bounds: 64, 0, 16, 10
   pivot: 8, 0
+panes
+  bounds: 40, 26, 20, 20
+  pivot: 10, 10
 glow
   bounds: 80, 0, 48, 48
   pivot: 24, 24

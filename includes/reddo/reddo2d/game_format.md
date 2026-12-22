@@ -100,6 +100,19 @@ solid instance stops at it. The event `tile.<object>.<flag>` runs for an instanc
 `shadow` makes the tile a shadow caster. Each side of the tile that no other tile with the flag covers blocks the
 light.
 
+Each layer of a map, and each group of layers, has these keys. Tiled gives them the same names in a `.tmx` and in a
+`.tmj` file:
+
+| Key | Value | Default |
+|---|---|---|
+| `offsetx`, `offsety` | the move of the layer across and down, in pixels | 0 |
+| `parallaxx`, `parallaxy` | the share of the moves of the view that the layer takes, 1 for a layer of the room | 1 |
+| `opacity` | the opacity of the layer, from 0 to 1 | 1 |
+| `visible` | 1 or `true`, else 0 or `false`: a layer with 0 does not draw | 1 |
+
+A layer in a group adds the offsets of the group to its own. It multiplies its parallax and its opacity by those of the
+group. It draws only where the group is visible too.
+
 The object layers of a map put an instance of the object that the type of each object names. Tiled also calls the
 type the class. An object of no type puts no instance, and a type that names no object stops the game at its start.
 The instance comes at the top left of the object, and a tile object has its place at its bottom left.
@@ -130,8 +143,20 @@ world. Thus a replay gives the same digests on a machine with no sound device.
 
 ## The draw
 
-The layers of a map below its first object layer draw under the instances, and the layers after it draw in front
-of them. A layer of tiles draws the tiles in the view alone. Its parallax moves it by that share of the moves of the
+The draw has four layers, and the `layers` of a light and the `caster_layers` of an object name them. They draw in this
+order:
+
+| Layer | What it holds |
+|---|---|
+| `far` | the image layers of the map before its first tile layer |
+| `near` | the other layers of the map before its first object layer |
+| `instances` | the instances |
+| `front` | the layers of the map after its first object layer |
+
+Inside `far`, `near` and `front`, the layers draw in the order of the map. A map with no object layer has no layer in
+`front`.
+
+A layer of tiles draws the tiles in the view alone. Its parallax moves it by that share of the moves of the
 view, and its opacity and its offset apply. A tile can flip across and down, and a tile that turns across its
 diagonal does not draw, and the game stops at its start. A tileset needs an image of its own. The image is a PNG file
 or an SVG file.
