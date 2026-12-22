@@ -27,7 +27,9 @@
 #define REDDO2D_TREE_EVENT 6u
 #define REDDO2D_TREE_ANIMATION 7u
 #define REDDO2D_TREE_PLACEHOLDER 8u
-#define REDDO2D_TREE_KINDS 9u
+// the active skin under a placeholder that it has no attachment for, with the place of the placeholder
+#define REDDO2D_TREE_VACANT 9u
+#define REDDO2D_TREE_KINDS 10u
 
 // the places of the groups, each the kind of its records less REDDO2D_TREE_SKIN
 #define REDDO2D_TREE_SKINS 0u

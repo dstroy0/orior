@@ -456,7 +456,8 @@ placeholder shows the skin icon before its name. A region or a mesh under a plac
 the attachment in Spine.
 
 With the view setting Show all skin attachments on, the attachment of each skin stands under the placeholder. Its row
-shows the name of its skin first, then a slash. The setting starts off. While it is off, the Dopesheet and the Graph
+shows the name of its skin first, then a slash. The active skin has a row there with no attachment too, and Set Parent
+takes a press on it. The setting starts off. While it is off, the Dopesheet and the Graph
 show no `deform` key of an attachment that only other skins have.
 
 The bones and the constraints that the active skin names stand under its row, in the order of its keys. Each opened

@@ -132,8 +132,9 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     const int defaulted = (plain != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(plain) == REDDO2D_SKELETON_SKIN);
     editor->skin_plain = defaulted ? REDDO2D_SKELETON_INDEX(plain) : REDDO2D_NONE;
     const int every_skin = skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
-    const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton,
-                                          .active = active, .opened = editor->skins_opened);
+    const unsigned int count =
+        EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active,
+                   .opened = editor->skins_opened, .every_skin = (unsigned int)(every_skin != 0));
     // the rows of the last read have the state of each arrow, and the room can take their cell away
     const SkeletonFolds folds = skeleton_editor_folds_taken();
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
@@ -189,7 +190,9 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         editor->skin_row = skinned ? at : editor->skin_row;
         const int attached =
             (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments);
-        const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : REDDO2D_NONE;
+        // the active skin has a row with no attachment under a placeholder that it does not fill
+        const unsigned int vacant = (rows[at].kind == REDDO2D_TREE_VACANT) ? skin : REDDO2D_NONE;
+        const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : vacant;
         // the viewport shows a path of the skin `default` or of the active skin, and an edit takes such a path alone
         const int path = attached && ((owner == editor->skin_plain) || (owner == skin)) &&
                          (skeleton->attachments[rows[at].place].type == REDDO2D_ATTACHMENT_PATH);

@@ -109,12 +109,13 @@ unsigned int r2d_skeleton_parent_put(const R2dSkeletonEditorCfg *args)
     const unsigned int kind = editor->tree[args->at].kind;
     // the attachments of each skin follow their placeholder, and those of the skin `default` follow their `slot`
     unsigned int above = args->at;
-    while ((above > 0u) && (editor->tree[above].kind == REDDO2D_TREE_ATTACHMENT))
+    while ((above > 0u) &&
+           ((editor->tree[above].kind == REDDO2D_TREE_ATTACHMENT) || (editor->tree[above].kind == REDDO2D_TREE_VACANT)))
     {
         above -= 1u;
     }
     const int under = (kind == REDDO2D_TREE_ATTACHMENT) && (editor->tree[above].kind == REDDO2D_TREE_PLACEHOLDER);
-    if ((kind != REDDO2D_TREE_PLACEHOLDER) && !under)
+    if ((kind != REDDO2D_TREE_PLACEHOLDER) && (kind != REDDO2D_TREE_VACANT) && !under)
     {
         return 0u;
     }

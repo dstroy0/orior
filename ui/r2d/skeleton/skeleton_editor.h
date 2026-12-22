@@ -50,10 +50,11 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 // the tabs open as a skeleton at most
 #define R2D_SKELETON_EDITOR_TABS 16u
 // The rows of the tree at most: its groups, and the most records of each kind that a skeleton holds. An attachment
-// can show twice, as a placeholder and under it. Each skin can show the names of its keys, at most the words of a
-// statement less 2. The editor takes a cell at the count of the rows of the file. Then the deepest depth of a row
+// can show twice, as a placeholder and under it, and the active skin can have a row under each placeholder. Each skin
+// can show the names of its keys, at most the words of a statement less 2. The editor takes a cell at the count of the
+// rows of the file. Then the deepest depth of a row
 #define R2D_SKELETON_EDITOR_TREE_ROWS                                                                                  \
-    (REDDO2D_TREE_GROUPS + REDDO2D_BONES + REDDO2D_SLOTS + (2u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +                \
+    (REDDO2D_TREE_GROUPS + REDDO2D_BONES + REDDO2D_SLOTS + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +                \
      REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)))
 #define R2D_SKELETON_EDITOR_TREE_DEEPEST 16u
 

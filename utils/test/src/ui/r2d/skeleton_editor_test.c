@@ -3520,6 +3520,22 @@ static void parent_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     view_input(key, &undo);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, s_dress), "one undo takes back Set Parent");
+    const unsigned int hidden_rows = tree_rows_counted(REDDO2D_TREE_VACANT, "");
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
+    const unsigned int vacant = tree_row_found(REDDO2D_TREE_VACANT, "");
+    cli_check((hidden_rows == 0u) && (tree_rows_counted(REDDO2D_TREE_VACANT, "") == 1u) &&
+                  (vacant == (tree_row_found(REDDO2D_TREE_PLACEHOLDER, "head") + 1u)) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().tree[vacant].skin, .other = "girl",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "Show all skin attachments shows the active skin under a placeholder that it does not fill");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "hat"));
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + vacant) == (int)WORK_EDITED) &&
+                  view_holds(key, "skin girl\nattachment root.trim.head mesh path hat\n"),
+              "Set Parent takes a press on the row of the active skin");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    view_input(key, &undo);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "rim"));
     (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs, .text = "p",
                      .length = 1ULL);
