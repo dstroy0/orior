@@ -519,7 +519,8 @@ static int zarr_shard_chunk_read(const EngineSideBytes *side, unsigned long long
              ((axis != chunk->channel_axis) || (chunk->chunk[axis] == 1ULL));
         elements *= ok ? chunk->chunk[axis] : 1ULL;
     }
-    return ok && (elements == side->pixel_stored[member]);
+    // the cell of the chunk's coded bytes takes one byte more, and so the largest word would wrap to a cell of none
+    return ok && (elements == side->pixel_stored[member]) && ((side->member_bytes[member] + 1ULL) != 0ULL);
 }
 
 // The chunk's elements cut from its image's `elements` into `out`, in the chunk's own order. A place past the array's
@@ -918,16 +919,16 @@ static ZarrShardOpen *zarr_shard_opened(ZarrShardWriter *writer, unsigned long l
     }
     const unsigned long long elements = writer->side->pixel_stored[member];
     const unsigned long long bytes = chunk->element_bytes;
+    // the place past the table is the count itself, and so the test comes before the first write
+    if (!ZARR_CHECK(writer->opened < ZARR_SHARD_OPEN_MAX, &writer->opened, error, ENGINE_ERROR_RESOURCE))
+    {
+        return NULL;
+    }
     ZarrShardOpen *const open = &writer->open[writer->opened];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = open, .bytes = sizeof(*open), .val = 0);
     open->member = member;
     // The chunk lasts across the calls of the tiles that fill it, and no caller holds it. Its cells thus go on the
     // persistent tier. A streamed chunk holds its frame and its coder's window, and no element
-    if (writer->opened >= ZARR_SHARD_OPEN_MAX)
-    {
-        (void)ZARR_CHECK(0, &writer->opened, error, ENGINE_ERROR_RESOURCE);
-        return NULL;
-    }
     if (streamed)
     {
         const unsigned long long frame_bytes = writer->side->member_bytes[member];
@@ -1041,6 +1042,19 @@ static unsigned long long zarr_shard_meets(const ZarrShardChunk *chunk, const un
     return meets;
 }
 
+// 1 where the chunk is of the grid's array: its rank, its c axis, the bytes of its element and its sizes. Each record
+// names these for itself, and a tile's box and elements are the grid's
+static int zarr_shard_of_grid(const ZarrShardChunk *chunk, const ZarrShardGrid *grid)
+{
+    int same = (chunk->rank == grid->rank) && (chunk->channel_axis == grid->channel_axis) &&
+               (chunk->element_bytes == grid->element_bytes);
+    for (unsigned int axis = 0u; same && (axis < grid->rank); axis += 1u)
+    {
+        same = chunk->size[axis] == grid->size[axis];
+    }
+    return same;
+}
+
 // The chunk of member `member` into `chunk`, and the first tile that meets it into `first`. The boxes of the tiles part
 // the array, and so the first is the tile that holds the chunk's first element. 1 where three things are true. The
 // chunk is of the writer's image. It streams from that tile as zarr_shard_tile decides it. That tile lies at or past
@@ -1051,7 +1065,7 @@ static int zarr_shard_streamed_at(const ZarrShardWriter *writer, unsigned long l
     const EngineSideBytes *const side = writer->side;
     const ZarrShardGrid *const grid = &writer->grid;
     if ((side->pixel_stored[member] == 0ULL) || !zarr_shard_chunk_read(side, member, chunk) ||
-        (chunk->image != writer->image))
+        (chunk->image != writer->image) || !zarr_shard_of_grid(chunk, grid))
     {
         return 0;
     }
@@ -1148,6 +1162,11 @@ long zarr_shard_tile(ZarrShardWriter *writer, const unsigned char *elements, uns
         ok = ZARR_CHECK(zarr_shard_chunk_read(side, member, &chunk), &side->byte_start[member], error,
                         ENGINE_ERROR_LOGIC);
         if (!ok || (chunk.image != writer->image))
+        {
+            continue;
+        }
+        ok = ZARR_CHECK(zarr_shard_of_grid(&chunk, grid), &side->byte_start[member], error, ENGINE_ERROR_LOGIC);
+        if (!ok)
         {
             continue;
         }

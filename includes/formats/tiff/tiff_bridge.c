@@ -954,6 +954,7 @@ static int tiff_member_laid(TiffFile *file, const unsigned char *bytes, unsigned
     {
         return tiff_fail(file, "the side bytes hold fewer bytes than the file less its chunks");
     }
+    const unsigned long long kept_from = at;
     unsigned long long kept_at = at;
     unsigned long long out_at = 0ULL;
     at = table_from;
@@ -963,7 +964,8 @@ static int tiff_member_laid(TiffFile *file, const unsigned char *bytes, unsigned
         unsigned long long hole_bytes = 0ULL;
         (void)tiff_number_get(bytes, length, &at, &gap);
         (void)tiff_number_get(bytes, length, &at, &hole_bytes);
-        if ((gap > (whole - out_at)) || (hole_bytes > (whole - out_at - gap)))
+        // the gaps so far may fit the file and yet pass the kept bytes, where a later hole is long
+        if ((gap > (kept - (kept_at - kept_from))) || (gap > (whole - out_at)) || (hole_bytes > (whole - out_at - gap)))
         {
             return tiff_fail(file, "the side bytes place a hole past the end of the file");
         }

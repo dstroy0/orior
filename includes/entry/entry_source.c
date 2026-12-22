@@ -766,6 +766,11 @@ int entry_parent_members(const EngineParent *parent, const EngineSideBytes *side
     {
         largest = (side->member_bytes[leaf] > largest) ? side->member_bytes[leaf] : largest;
     }
+    // the cell takes one byte more, and so the largest word would wrap to a cell of no bytes
+    if (!ENGINE_CHECK((largest + 1ULL) != 0ULL, side, error, ENGINE_ERROR_LOGIC))
+    {
+        return 0;
+    }
     unsigned char *const member = (unsigned char *)platform_cell_taken(
         (size_t)largest + 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = ENGINE_CHECK(member != NULL, &member, error, ENGINE_ERROR_RESOURCE);

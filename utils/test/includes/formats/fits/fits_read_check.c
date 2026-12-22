@@ -313,6 +313,17 @@ static void check_bridge(const char *name, const char *path, const char *member,
     s_out[got - 1LL] ^= 0x01u;
     check_line(name, "an element one off does not pass as the file",
                (changed < 0LL) || (zip_crc32(s_rebuilt, (unsigned long long)changed) != side.member_crc[0]));
+    // a set that names a file shorter than its header. The writer once laid the header before it looked
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    side.member_bytes[0] = 1ULL;
+    const long long shorter = fits_member_write(&side, 0ULL, s_out, (unsigned long long)got, s_rebuilt, 1ULL, &error);
+    unsigned int kept = 1u;
+    for (unsigned long long at = 1ULL; at < sizeof(s_rebuilt); at += 1ULL)
+    {
+        kept &= (s_rebuilt[at] == 0xCCu) ? 1u : 0u;
+    }
+    check_line(name, "a set of a shorter file gives an error, and no byte past the file",
+               (shorter < 0LL) && (kept != 0u));
     platform_cell_released(side.pixel_at, platform_place_g_program_owner);
     platform_cell_released(side.pixel_stored, platform_place_g_program_owner);
     platform_cell_released(side.byte_start, platform_place_g_program_owner);

@@ -1784,7 +1784,7 @@ long fits_shard_leaf(FitsShardWriter *writer, const unsigned char *slice, unsign
     const unsigned long long records = fits_stored_records(stored);
     const unsigned long long gap = target - file_at;
     // a grid leaf comes a tile at a time, through fits_shard_grid
-    if (!FITS_CHECK(((stored & FITS_STORED_GRID) == 0ULL) && (target >= file_at) &&
+    if (!FITS_CHECK(((stored & FITS_STORED_GRID) == 0ULL) && (target >= file_at) && (target <= writer->whole) &&
                         (gap <= (writer->literal_bytes - writer->literal_at)) &&
                         (records <= (side->byte_start[leaf + 1ULL] - side->byte_start[leaf])) &&
                         // a plain run lies in the file, where a tiled image decodes to more bytes than its tiles

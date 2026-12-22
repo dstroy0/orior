@@ -1030,6 +1030,47 @@ static void check_case(const CheckCase *one, const char *folder)
     check_side_release(&side);
 }
 
+// A table of two holes in a file of 200 bytes. Its first gap is 150 bytes and its second hole 150, and so the set keeps
+// 50 bytes. The gap fits the file and passes the kept bytes. The writer once read on past the set
+static void check_long_gap(void)
+{
+    // the count, then each hole's gap and bytes, 7 bits a byte with the low bits first
+    static unsigned char bytes[400] = {2u, 0x96u, 1u, 0u, 0u, 0x96u, 1u};
+    for (unsigned int at = 7u; at < sizeof(bytes); at += 1u)
+    {
+        bytes[at] = 0x77u;
+    }
+    char names[1] = {'f'};
+    unsigned long long pixel_at[1] = {0ULL};
+    unsigned long long pixel_stored[1] = {0ULL};
+    unsigned long long byte_start[2] = {0ULL, 57ULL};
+    unsigned long long name_start[2] = {0ULL, 1ULL};
+    unsigned long long member_crc[1] = {0ULL};
+    unsigned long long member_bytes[1] = {200ULL};
+    EngineSideBytes side;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &side, .bytes = sizeof(side), .val = 0);
+    side.leaves = 1ULL;
+    side.pixel_at = pixel_at;
+    side.pixel_stored = pixel_stored;
+    side.byte_start = byte_start;
+    side.bytes = bytes;
+    side.name_start = name_start;
+    side.names = names;
+    side.member_crc = member_crc;
+    side.member_bytes = member_bytes;
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    const long long written = tiff_member_write(&side, 0ULL, s_out, 1ULL, s_rebuilt, 200ULL, &error);
+    unsigned int kept = 1u;
+    for (unsigned int at = 50u; at < sizeof(s_rebuilt); at += 1u)
+    {
+        kept &= (s_rebuilt[at] == 0xCCu) ? 1u : 0u;
+    }
+    check_line("gap", "a gap past the kept bytes gives an error, and no byte from past the set",
+               (written < 0LL) && (kept != 0u));
+}
+
 int program_main(int count, char **words)
 {
     if (count != 2)
@@ -1043,6 +1084,7 @@ int program_main(int count, char **words)
     {
         check_case(&s_cases[at], words[1]);
     }
+    check_long_gap();
     VerbaLinea *const out = platform_line_out();
     mmgr_line_put(out, "  tiff_bridge_check: ");
     mmgr_line_decimal(out, s_passed + s_failed, 1u);

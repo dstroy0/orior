@@ -147,7 +147,7 @@ static long long dicom_member_framed(const EngineSideBytes *side, unsigned long 
     const unsigned char *const bytes = side->bytes + start;
     unsigned long long at = before;
     unsigned long long part_bytes = 0ULL;
-    if (!DICOM_CHECK((pixels != NULL) && (before <= kept) && (whole <= capacity) &&
+    if (!DICOM_CHECK((pixels != NULL) && (before <= kept) && (before <= whole) && (whole <= capacity) &&
                          dicom_number_get(bytes, kept, &at, &part_bytes) && (part_bytes <= (kept - at)),
                      side, error, ENGINE_ERROR_REQUEST))
     {
@@ -165,8 +165,8 @@ static long long dicom_member_framed(const EngineSideBytes *side, unsigned long 
     head.member_bytes = whole;
     unsigned long long region = 0ULL;
     if (!dicom_parse(&head, error) ||
-        !DICOM_CHECK((head.encapsulated != 0u) && (head.pixel_bytes == pixel_bytes) && (after <= whole), out, error,
-                     ENGINE_ERROR_REQUEST) ||
+        !DICOM_CHECK((head.encapsulated != 0u) && (head.pixel_bytes == pixel_bytes) && (after <= (whole - before)), out,
+                     error, ENGINE_ERROR_REQUEST) ||
         !dicom_frame_written(&head, bytes + at, part_bytes, pixels, pixel_bytes, out + before, whole - before - after,
                              &region, error))
     {

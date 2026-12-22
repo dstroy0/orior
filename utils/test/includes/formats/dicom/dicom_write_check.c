@@ -514,6 +514,17 @@ static void check_series(const CheckSeries *series, const char *folder)
                (series->foreign_high != 0u) ? "a changed pixel leaves a whole member as it was"
                                             : "a changed pixel does not pass as the member",
                (series->foreign_high != 0u) ? !caught : caught);
+    // a set that names a member shorter than its bytes before the pixels. The writer of a frame once laid them first
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rebuilt, .bytes = sizeof(s_rebuilt), .val = 0xCC);
+    side.member_bytes[0] = 1ULL;
+    const long long shorter = dicom_member_write(&side, 0ULL, s_pixels, slice_bytes, s_rebuilt, 1ULL, &error);
+    unsigned int kept = 1u;
+    for (unsigned long long at = 1ULL; at < sizeof(s_rebuilt); at += 1ULL)
+    {
+        kept &= (s_rebuilt[at] == 0xCCu) ? 1u : 0u;
+    }
+    check_line(series->name, "a set of a shorter member gives an error, and no byte past the member",
+               (shorter < 0LL) && (kept != 0u));
     check_side_released(&side);
 }
 

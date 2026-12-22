@@ -6806,3 +6806,82 @@ Files with good starts still read. Five TIFF and FITS parents and a FITS shard o
 The proof leaves out the reads of the disk, the room of the pool, and what each bridge does with the side bytes.
 
 Status: proved in Lean and checked on the host. The reader refuses starts that fall.
+
+\section{\texorpdfstring{The writers of the bridges over damaged construction sets (host)}{The writers of the bridges over damaged construction sets (host)}}
+
+A bridge writes a parent's file from the elements and the words of a construction set. The set comes from a file. A damaged or crafted set can thus name any size and any place. The roots carry no key, and the CRC-32 of a file comes after its bytes. Each writer must check a word before it uses that word.
+
+A read of the four writers and a harness of changed sets both looked for a word that no check bounds. The harness takes a real file through a bridge's own reader. It changes 1 to 3 words or bytes of the set, and then calls the writer. Each cell of its pool ends at an unmapped page, and an overrun thus faults at its own place. The address sanitizer leaves MMgr alone, and MMgr makes each copy here.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3433\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4555\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2013\linewidth-2\tabcolsep\relax}}
+\toprule
+writer & fault & found by \\
+\midrule
+\endhead
+FITS, a plain image & wrote past the file's cell where the image lies past the file's end & both \\
+DICOM, a lossless JPEG frame & wrote past the member's cell where the bytes before the frame pass the member & both \\
+TIFF, the layout of a file & read past the set where an early gap uses the room of a later hole & harness \\
+zarr, a tile of a grid & read past the tile where a chunk's record names another element or rank than its image & both \\
+zarr, the table of open chunks & cleared the entry past its 64, which is its own count & read \\
+the caller of the FITS, TIFF and DICOM writers & took a cell of no bytes for a size of 2\textasciicircum{}64 - 1 & harness \\
+zarr, the coded bytes of a chunk & the same wrap & read \\
+\bottomrule
+\end{longtable}
+}
+
+The first fix of FITS was not whole. A run of 1,020,000 sets still gave 20 faults, all from the wrap in the caller.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4879\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2894\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2227\linewidth-2\tabcolsep\relax}}
+\toprule
+build & changed sets & faults \\
+\midrule
+\endhead
+before the fixes, 6,000 sets of each of 34 pairs of writer and file & 204,000 & 363 \\
+after them, the same seed, 9,000 of each & 306,000 & 0 \\
+after them, another seed, 60,000 of each & 2,040,000 & 0 \\
+\bottomrule
+\end{longtable}
+}
+
+The fault of the zarr table needs no damaged set. A store of 65 raw chunks across y and x went in under a budget of 2,000,000 bytes, less than one chunk takes. Each slab then opens every chunk. Three stores differ in their chunks alone.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2148\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.4563\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3289\linewidth-2\tabcolsep\relax}}
+\toprule
+chunks across y and x & before & after \\
+\midrule
+\endhead
+64 & codes, and comes back byte for byte & the same bytes \\
+65 & refused with an error of logic, after the write past the table & refused with an error of room \\
+81 & refused with an error of logic, after the write past the table & refused with an error of room \\
+\bottomrule
+\end{longtable}
+}
+
+The writer no longer damages its memory. It still refuses the last two stores, which are good. The limit of 64 waits for a decision.
+
+The checks of the four formats now hold rows for these faults. The old code fails those rows alone.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3920\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1817\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2131\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2131\linewidth-2\tabcolsep\relax}}
+\toprule
+check & rows & failed, new code & failed, old code \\
+\midrule
+\endhead
+fits\_\allowbreak{}read\_\allowbreak{}check & 338 & 0 & 30 \\
+dicom\_\allowbreak{}write\_\allowbreak{}check & 63 & 0 & 4 \\
+tiff\_\allowbreak{}bridge\_\allowbreak{}check & 276 & 0 & 1 \\
+zarr\_\allowbreak{}shard\_\allowbreak{}check & 18 & 0 & 3 \\
+\bottomrule
+\end{longtable}
+}
+
+No row holds the wrap in the caller, which the harness alone covers. The harness is scratch code outside the tree. A sum over its cases is no proof, and the writers have no Lean model yet.
+
+Status: fixed and checked on the host. The limit of 64 open chunks is open.
