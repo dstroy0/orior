@@ -155,9 +155,11 @@ optimized_of() {
 COMPILE_WORDS=("--target=$HOST" -std=c11 -g ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
     ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"} -Dclock_milliseconds=test_clock_milliseconds)
 
-# The compiles and the links that run at once, 2 where JOBS has no count. The host faults under more clang processes
-# than that, as ui/cli/build.sh says
-JOBS="${JOBS:-2}"
+# The jobs that run at once: a compile for each processor, and fewer links, as each link optimizes the whole program on
+# all processors itself
+PROCESSORS="$(nproc 2>/dev/null || echo 4)"
+LINKS=$(( PROCESSORS / 4 ))
+[ "$LINKS" -ge 2 ] || LINKS=2
 
 # "$@" run in the background after a job ends, where $LIMIT jobs run already. A bash before 4.3 has no wait for the
 # next job, as the bash 3.2 of macOS, and looks again after a tenth of a second
@@ -187,7 +189,7 @@ compile_one() {
 # The optimizations whose objects the script compiled, each between spaces. The bash 3.2 of macOS has no reference to
 # a list by its name, and thus each folder's objects come again from the shared sources
 COMPILED=" "
-LIMIT="$JOBS"
+LIMIT="$PROCESSORS"
 for test in "${TESTS[@]}"; do
     optimized="$(optimized_of "$test")"
     case "$COMPILED" in
@@ -216,7 +218,7 @@ if [ "$SHARED_FAILED" -ne 0 ]; then
     exit 1
 fi
 
-# Each check compiled and linked against the shared objects, the links at once to $JOBS. A check that does not build
+# Each check compiled and linked against the shared objects, the links at once to $LINKS. A check that does not build
 # leaves its log and a mark.
 #
 # A check can be of a program of its own in ui/<program>. That is ORIOR_CHECKS_PROGRAM where the caller sets it, as
@@ -252,7 +254,7 @@ link_one() {
         ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"} -I "$TOP/ui/cli/src" -I "$TOP/includes" \
         "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
 }
-LIMIT="$JOBS"
+LIMIT="$LINKS"
 for test in "${TESTS[@]}"; do
     name="$(basename "$test" .c)"
     rm -f "$RUN/$name.failed"
