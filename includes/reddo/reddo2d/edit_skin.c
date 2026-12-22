@@ -8,7 +8,7 @@
 //
 // A new skin placeholder is a `placeholder` statement after the statement of its `slot`. It takes the name
 // `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has
-#include "edit.h"
+#include "edit_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -36,8 +36,7 @@ static unsigned int skin_line_next(const void *records, unsigned int count, size
     return next;
 }
 
-// The line before which the block of a new skin goes, from 1, and 0 for the end of the text
-static unsigned int skin_line_found(const Reddo2dSkeleton *skeleton)
+unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton)
 {
     const Reddo2dSkeletonCounts *const count = &skeleton->count;
     const unsigned int skins = count->skins;
@@ -60,8 +59,8 @@ static unsigned int skin_line_found(const Reddo2dSkeleton *skeleton)
     return (next != 0xffffffffu) ? next : 0u;
 }
 
-// The name `stem` into `name`, with the number `number` after it from 2 on
-static void edit_name_numbered(char *name, const char *stem, unsigned int number)
+// The name `stem` into `name`, with the number `number` after it from 2 on. 1, or 0 where the name is too long
+static int edit_name_numbered(char *name, const char *stem, unsigned int number)
 {
     VerbaLinea line = mmgr_line_over(name, REDDO2D_CHAIN_BYTES);
     (void)mmgr_line_put(&line, stem);
@@ -69,31 +68,38 @@ static void edit_name_numbered(char *name, const char *stem, unsigned int number
     {
         mmgr_line_decimal(&line, number, 1u);
     }
+    return mmgr_line_ok(&line) ? 1 : 0;
+}
+
+int edit_name_free(const Reddo2dSkeleton *skeleton, const char *stem, unsigned int first, char *name)
+{
+    const Reddo2dSkeletonCounts *const count = &skeleton->count;
+    // Each name of the file takes at most one of the names that the walk tries. Thus one past their count is free
+    const unsigned int names =
+        count->bones + count->slots + count->skins + count->constraints + count->events + count->animations + 1u;
+    int vacant = 0;
+    int fits = 1;
+    for (unsigned int number = first; !vacant && fits && (number < (first + names)); number += 1u)
+    {
+        fits = edit_name_numbered(name, stem, number);
+        vacant = fits && (EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                     .name = name) == REDDO2D_NONE);
+    }
+    return vacant;
 }
 
 int reddo2d_edit_skin_made(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
-    const Reddo2dSkeletonCounts *const count = &skeleton->count;
-    // Each name of the file takes at most one of the names that the walk tries. Thus one past their count is free
-    const unsigned int names =
-        count->bones + count->slots + count->skins + count->constraints + count->events + count->animations + 1u;
     char name[REDDO2D_CHAIN_BYTES];
-    int vacant = 0;
-    for (unsigned int number = 1u; !vacant && (number <= names); number += 1u)
-    {
-        edit_name_numbered(name, SKIN_STEM, number);
-        vacant = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = name) ==
-                 REDDO2D_NONE;
-    }
-    if (!vacant)
+    if (!edit_name_free(skeleton, SKIN_STEM, 1u, name))
     {
         return 0;
     }
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = sizeof(name)});
     const size_t put = mmgr_line_put(args->out, "skin ") + mmgr_line_put_n(args->out, name, length) +
                        mmgr_line_put(args->out, "\nend\n");
-    *args->lines_out = skin_line_found(skeleton);
+    *args->lines_out = edit_skin_line(skeleton);
     // the block is the word, the name, a line break, `end` and a line break
     return put == (length + 10u);
 }
@@ -124,7 +130,8 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
     int vacant = 0;
     for (unsigned int number = 1u; !vacant && (number <= names); number += 1u)
     {
-        edit_name_numbered(name, PLACEHOLDER_STEM, number);
+        // the stem and a number of the table of attachments are far inside REDDO2D_CHAIN_BYTES
+        (void)edit_name_numbered(name, PLACEHOLDER_STEM, number);
         vacant = placeholder_vacant(skeleton, args->slot, name);
     }
     const Reddo2dSlot *const slot = &skeleton->slots[args->slot];

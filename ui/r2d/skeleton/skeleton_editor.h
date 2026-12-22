@@ -294,13 +294,16 @@ typedef struct
 #define R2D_SKELETON_TREE_DOT_SKIN 3u
 
 // The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
-// those of a `slot`
+// those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin
 #define R2D_SKELETON_PROPERTIES_NONE 0u
 #define R2D_SKELETON_PROPERTIES_PATH 1u
 #define R2D_SKELETON_PROPERTIES_SKINS 2u
 #define R2D_SKELETON_PROPERTIES_SLOT 3u
 #define R2D_SKELETON_PROPERTIES_LINK 4u
 #define R2D_SKELETON_PROPERTIES_UNLINK 5u
+#define R2D_SKELETON_PROPERTIES_SKIN 6u
+// the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
+#define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
 // A row of the tree: its kind, one of REDDO2D_TREE_*, its depth from 0, and the line of its statement from 1. A group
 // with no records has the line 0. The state of the key button of the deform of a path follows, one of
@@ -475,6 +478,11 @@ typedef struct
     unsigned int properties;
     unsigned int picked_row;
     unsigned int skin_adding;
+    // whether the pane of Duplicate is open, the options that it shows, those that are on, and the name of the skin
+    int duplicate_open;
+    unsigned int duplicate_offers;
+    unsigned int duplicate_options;
+    const char *duplicate_skin;
 } R2dSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where R2D_SKELETON_EDITOR_TABS tabs are open as one
@@ -502,7 +510,7 @@ int r2d_skeleton_editor_animated(const R2dSkeletonEditorCfg *args);
 // active skin, or no skin is active where it was. 1, or 0 where the row has no dot (skeleton_editor_skin.c)
 int r2d_skeleton_editor_skinned(const R2dSkeletonEditorCfg *args);
 // The row `at` of the tree picked by a press. The group Skins picked shows New Skin under the tree, and a `slot` picked
-// shows New Skin Placeholder (skeleton_editor_skin.c)
+// shows New Skin Placeholder. A skin picked shows Duplicate (skeleton_editor_skin.c)
 void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args);
 // New Skin of Spine on the view `key`: the block of a new skin goes into the text as one step of undo. The line of its
 // statement from 1, or 0 where the text takes no block (skeleton_editor_skin.c)
@@ -1055,6 +1063,32 @@ EMBED_TABLE_STORAGE R2dSkeletonFieldNs r2d_skeleton_field EMBED_UNUSED = {
     .key = r2d_skeleton_field_key,
     .closed = r2d_skeleton_field_closed,
     .loop_set = r2d_skeleton_loop_set,
+};
+
+// The pane of Duplicate opened for the picked skin of the view `key`, with the options that the skin has a use for. 1,
+// or 0 with no skin picked (skeleton_editor_duplicate.c)
+int r2d_skeleton_duplicate_opened(const R2dSkeletonEditorCfg *args);
+// The option `at` of the pane turned on or off, where the pane shows it
+void r2d_skeleton_duplicate_turned(const R2dSkeletonEditorCfg *args);
+// Duplicate of Spine on the view `key`, with the options that are on. The new skin and the new keys go into the text as
+// one step of undo, and the pane closes. The line of the new skin statement from 1, or 0 where the text does not change
+unsigned int r2d_skeleton_duplicate_put(const R2dSkeletonEditorCfg *args);
+// the pane of Duplicate closed with no change
+void r2d_skeleton_duplicate_closed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*opened)(const R2dSkeletonEditorCfg *args);
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*put)(const R2dSkeletonEditorCfg *args);
+    void (*closed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonDuplicateNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonDuplicateNs, opened, turned, put, closed);
+EMBED_TABLE_STORAGE R2dSkeletonDuplicateNs r2d_skeleton_duplicate EMBED_UNUSED = {
+    .opened = r2d_skeleton_duplicate_opened,
+    .turned = r2d_skeleton_duplicate_turned,
+    .put = r2d_skeleton_duplicate_put,
+    .closed = r2d_skeleton_duplicate_closed,
 };
 
 // The floating Preferences opened or closed (skeleton_editor_preferences.c)

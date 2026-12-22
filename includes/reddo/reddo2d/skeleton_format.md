@@ -39,7 +39,7 @@ end
 ## Lines and words
 
 The read splits a line into words at spaces and tabs. A word in double quotes holds its spaces, and the quotes do not
-belong to the word. A line with no words, and a line whose first word begins with `;`, hold no statement.
+belong to the word. In the brackets of a chain, a comma splits words too, and a word in double quotes holds its commas. A line with no words, and a line whose first word begins with `;`, hold no statement.
 
 A number is decimal, with `-` before it where it is below 0, and with `.` before its fraction. A truth is `true` or
 `false`. A color is 8 hex digits, `rrggbbaa`, and a dark color is 6 hex digits, `rrggbb`, as Spine writes them.
@@ -485,6 +485,19 @@ A press on the group Skins picks it, and New Skin of Spine stands under the tree
 block of a new skin into the text as one step of undo, and the cursor goes to its statement. The new skin takes the
 name `skin`, or `skin` and the first number from 2 that no other thing has. Its block goes after the last skin. A
 skeleton with no skin takes it before its first constraint, event or animation, else at the end.
+
+A press on a skin picks it, and Duplicate of Spine stands under the tree. Duplicate opens a pane with the options that
+the skin has a use for. OK or Enter makes the new skin as one step of undo, and Cancel or Escape closes the pane
+(`edit_duplicate.c`). The new skin has the attachments, the bones and the constraints of the source, and its block goes
+where New Skin puts one. It takes the name of the source and the first number from 2 that no other thing has. A number at
+the end of the name of the source gives way to the new one.
+
+| Option | Shows for | What it does |
+|---|---|---|
+| Linked meshes | a skin with a mesh | the new skin has a `linkedmesh` of each mesh in place of a copy |
+| Inherit deform | a skin with a mesh, while Linked meshes is on | the linked meshes move with the `deform` keys of their parents, and take no copies of the keys |
+| Duplicate keys | a skin with `deform` keys | each `deform` key of the skin has a copy for the new skin in each animation |
+| Rename attachments | a skin with an image | the `path` of each image has the name of the new skin and a slash before it, for art in a folder of the skin |
 
 A press on a `slot` picks it, and New Skin Placeholder of Spine stands under the tree. It puts a `placeholder`
 statement after the statement of the `slot`, and the cursor goes to it. The new placeholder takes the name

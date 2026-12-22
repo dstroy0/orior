@@ -50,6 +50,13 @@ _Static_assert((REDDO2D_EDIT_VERTICES % 64u) == 0u, "edit.h: the bits of the sel
 #define REDDO2D_EDIT_ALONE 1u
 #define REDDO2D_EDIT_ANGLE 2u
 
+// The options of Duplicate of Spine for a skin, a bit for each: Linked meshes, Inherit deform, Duplicate keys and
+// Rename attachments. Inherit deform acts with Linked meshes alone
+#define REDDO2D_DUPLICATE_LINKED 1u
+#define REDDO2D_DUPLICATE_INHERIT 2u
+#define REDDO2D_DUPLICATE_KEYS 4u
+#define REDDO2D_DUPLICATE_RENAME 8u
+
 // a matrix of the world and its place: the four numbers a, b, c and d, then x and y
 typedef struct
 {
@@ -205,6 +212,14 @@ int reddo2d_edit_skin_unlinked(const Reddo2dEditCfg *args);
 // goes goes into `lines_out`, 0 for the end of the text. 1, or 0 where no name is free or `out` is full
 // (edit_skin.c)
 int reddo2d_edit_skin_made(const Reddo2dEditCfg *args);
+// Duplicate of Spine for the skin `skin` of `skeleton_read`, with the bits of REDDO2D_DUPLICATE_* in `options`. The
+// `length` bytes at `text` are the text of the read. The change goes onto `out` as one run of the text.
+//
+// The run takes the place of the lines between the two lines from 1 that go into `places_out`. Each is 0 for the end of
+// the text. The line of the new skin statement in the new text goes into `lines_out`. The name of the new skin goes
+// into `name_out` of REDDO2D_CHAIN_BYTES. 1, or 0 where the skins are at their bound, no name is free, a new image is
+// too long, or `out` is full (edit_duplicate.c)
+int reddo2d_edit_skin_duplicated(const Reddo2dEditCfg *args);
 // The `placeholder` statement of a new skin placeholder of the `slot` `slot` onto `out`. The line from 1 before which
 // it goes goes into `lines_out`, the line after the statement of the `slot`. 1, or 0 where the `slot` is past the
 // table, no name is free, the chain is too long or `out` is full (edit_skin.c)
@@ -243,6 +258,11 @@ struct Reddo2dEditCfg
     const Reddo2dEditVertexDrag *vertex_drag_read;
     const char *key_word;
     const char *value_word;
+    unsigned int skin;
+    unsigned int options;
+    unsigned int *places_out;
+    char *name_out;
+    const CellOwner *owner;
 };
 
 typedef struct
@@ -267,10 +287,12 @@ typedef struct
     int (*keyed)(const Reddo2dEditCfg *args);
     int (*skin_linked)(const Reddo2dEditCfg *args);
     int (*skin_unlinked)(const Reddo2dEditCfg *args);
+    int (*skin_duplicated)(const Reddo2dEditCfg *args);
 } Reddo2dEditNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved, vertices_taken, vertex_found,
                    vertices_begun, vertices_moved, knot_inserted, vertex_deleted, knot_appended, knot_pulled,
-                   vertices_written, attachment_keyed, skin_made, placeholder_made, keyed, skin_linked, skin_unlinked);
+                   vertices_written, attachment_keyed, skin_made, placeholder_made, keyed, skin_linked, skin_unlinked,
+                   skin_duplicated);
 EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .begun = reddo2d_edit_begun,
     .moved = reddo2d_edit_moved,
@@ -292,6 +314,7 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .keyed = reddo2d_edit_keyed,
     .skin_linked = reddo2d_edit_skin_linked,
     .skin_unlinked = reddo2d_edit_skin_unlinked,
+    .skin_duplicated = reddo2d_edit_skin_duplicated,
 };
 
 #endif

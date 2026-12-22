@@ -37,6 +37,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return WORK_TAKEN;
     }
+    const unsigned int duplicated = EMBED_CALL(skeletonview_duplicate_key, SkeletonviewCtx, .work = args);
+    if (duplicated != WORK_PASSED)
+    {
+        return duplicated;
+    }
     const int deselects = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Space", .cap = 16ULL}) ||
                           cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL});
     if (deselects)

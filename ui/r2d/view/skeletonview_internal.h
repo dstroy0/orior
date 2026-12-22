@@ -127,6 +127,7 @@ typedef struct
     Rect properties_bar;
     Rect properties[R2D_SKELETONVIEW_PROPERTY_WORDS];
     Rect path_tools[R2D_SKELETONVIEW_PATH_TOOL_WORDS];
+    Rect duplicate_parts[R2D_SKELETONVIEW_DUPLICATE_PARTS];
 } SkeletonviewLaid;
 
 typedef struct
@@ -506,6 +507,18 @@ unsigned int skeletonview_preferences_press(const SkeletonviewCtx *args);
 int skeletonview_preferences_dragged(const SkeletonviewCtx *args);
 // the Preferences drawn over each other part of the view, where they are open (skeletonview_preferences.c)
 void skeletonview_preferences_draw(const SkeletonviewCtx *args);
+// the pane of Duplicate laid out where it is open, in the middle of the viewport (skeletonview_duplicate.c)
+void skeletonview_duplicate_laid(const SkeletonviewCtx *args);
+// 1 where `work` is on the open pane of Duplicate, with its part put (skeletonview_duplicate.c)
+int skeletonview_duplicate_hit(const SkeletonviewCtx *args);
+// The press of `work` on a part of the pane of Duplicate: an option turned, the new skin made, or the pane closed.
+// WORK_PASSED for another part (skeletonview_duplicate.c)
+unsigned int skeletonview_duplicate_press(const SkeletonviewCtx *args);
+// The key of `work` on the open pane of Duplicate: Enter is OK, and Escape is Cancel. WORK_PASSED for another key and
+// for a closed pane (skeletonview_duplicate.c)
+unsigned int skeletonview_duplicate_key(const SkeletonviewCtx *args);
+// the pane of Duplicate drawn over each other part of the view, where it is open (skeletonview_duplicate.c)
+void skeletonview_duplicate_draw(const SkeletonviewCtx *args);
 // The place of the pointer of `work` on the Favor slider of `laid`, -1 at its left end and 1 at its right end. A
 // place past an end goes past -1 or 1 (skeletonview_buttons.c)
 float skeletonview_favor_place(const SkeletonviewCtx *args);

@@ -190,7 +190,8 @@ EMBED_INLINE unsigned int chain_verb_found(const ChainCtx *args)
 }
 
 // The words of `length` bytes at `text` into the arguments of the chain, and the unit of the first where it names one.
-// The answer is REDDO2D_READ, REDDO2D_WORD_COUNT past REDDO2D_ARGUMENTS, or REDDO2D_TEXT_LONG
+// A word in double quotes holds its blanks and commas. The answer is REDDO2D_READ, REDDO2D_WORD_COUNT past
+// REDDO2D_ARGUMENTS, REDDO2D_TEXT_LONG, or REDDO2D_UNKNOWN for a quote that does not close
 EMBED_INLINE unsigned int chain_arguments_read(const ChainCtx *args)
 {
     Reddo2dChain *const chain = args->chain;
@@ -208,16 +209,24 @@ EMBED_INLINE unsigned int chain_arguments_read(const ChainCtx *args)
         {
             return REDDO2D_WORD_COUNT;
         }
+        const int quoted = args->text[at] == '"';
+        // the byte after the quote is at the end of the words at most
+        at += quoted ? 1u : 0u;
         // a word is no longer than the words, which are below REDDO2D_STATEMENT bytes
-        const unsigned int word = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->text + at,
-                                                           .cap = args->length - at, .other = s_between);
+        const unsigned int word =
+            (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = args->text + at, .cap = args->length - at,
+                                     .other = quoted ? "\"" : s_between);
+        if (quoted && ((at + word) >= args->length))
+        {
+            return REDDO2D_UNKNOWN;
+        }
         if (EMBED_CALL(chain_copied, ChainCtx, .text = args->text + at, .length = word,
                        .dst = chain->argument[chain->arguments], .capacity = REDDO2D_CHAIN_BYTES) != REDDO2D_READ)
         {
             return REDDO2D_TEXT_LONG;
         }
         chain->arguments += 1u;
-        at += word;
+        at += word + (quoted ? 1u : 0u);
     }
     for (unsigned int unit = 1u; (chain->arguments != 0u) && (unit < CHAIN_UNITS); unit += 1u)
     {

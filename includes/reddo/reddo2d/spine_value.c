@@ -188,8 +188,8 @@ static unsigned int spine_row_put(SpineImport *import, unsigned int node, const 
         break;
     case SPINE_ROW_BONE:
     case SPINE_ROW_SLOT:
-        answer = spine_record_named(import, found, NULL, (row->kind == SPINE_ROW_SLOT) ? SPINE_SLOTS : SPINE_BONES,
-                                    &place);
+        answer =
+            spine_record_named(import, found, NULL, (row->kind == SPINE_ROW_SLOT) ? SPINE_SLOTS : SPINE_BONES, &place);
         break;
     default:
         break;
@@ -249,14 +249,8 @@ void spine_number_put(VerbaLinea *out, double number)
 
 void spine_word_put(VerbaLinea *out, const char *word)
 {
-    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = word, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const embed_bool blank =
-        (length == 0u) ||
-        (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word, .cap = length, .other = " \t") != length);
     mmgr_line_ch(out, ' ');
-    mmgr_line_put(out, blank ? "\"" : "");
-    mmgr_line_put(out, word);
-    mmgr_line_put(out, blank ? "\"" : "");
+    statement_name_put(out, word);
 }
 
 unsigned int spine_list_put(SpineImport *import, const char *word, unsigned int array, unsigned int first,

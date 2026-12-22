@@ -161,6 +161,11 @@
 // From R2D_SKELETONVIEW_ROW_BUTTONS on, the button at the right of the row of the tree whose index is the number less
 // R2D_SKELETONVIEW_ROW_BUTTONS. That is the key button of the deform of a path, or the visibility dot of a skin
 #define R2D_SKELETONVIEW_ROW_BUTTONS 0xd00000u
+// The parts of the pane of Duplicate from R2D_SKELETONVIEW_DUPLICATE: the ground, the options in the order of
+// REDDO2D_DUPLICATE_*, then OK and Cancel
+#define R2D_SKELETONVIEW_DUPLICATE 0xe00000u
+#define R2D_SKELETONVIEW_DUPLICATE_OK 5u
+#define R2D_SKELETONVIEW_DUPLICATE_PARTS 7u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
 // Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of
@@ -186,9 +191,9 @@
 #define R2D_SKELETONVIEW_PREFERENCE_ROWS 6u
 #define R2D_SKELETONVIEW_PREFERENCE_SECTIONS 2u
 #define R2D_SKELETONVIEW_PREFERENCE_PARTS (3u + R2D_SKELETONVIEW_PREFERENCE_ROWS)
-// From R2D_SKELETONVIEW_PROPERTIES on, the properties under the tree. They are Edit Path, Closed and Constant Speed of
-// the selected path, New Skin of the group Skins, or New Skin Placeholder of a `slot`. From R2D_SKELETONVIEW_PATH_TOOLS
-// on, the tools of Edit Path: New, Create and Delete
+// From R2D_SKELETONVIEW_PROPERTIES on, the properties under the tree. A selected path has Edit Path, Closed and
+// Constant Speed. The group Skins has New Skin, a `slot` has New Skin Placeholder, and a skin has Duplicate. From
+// R2D_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New, Create and Delete
 #define R2D_SKELETONVIEW_PROPERTIES 75u
 #define R2D_SKELETONVIEW_PROPERTY_WORDS 3u
 #define R2D_SKELETONVIEW_PATH_TOOLS 78u

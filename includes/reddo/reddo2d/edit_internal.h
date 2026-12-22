@@ -1,12 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// edit_internal.h: what the vertex tools share. A vertex of a set holds its numbers and the bones of its weights. The
-// walk of the set finds the place of each vertex in each table. The tools put each vertex of a new set from an
-// old set, and move it in the world through its bones (edit_vertex.c, edit_knot.c, edit_vertex_write.c)
+// edit_internal.h: what the tools of a skin share, and what the vertex tools share. A vertex of a set holds its numbers
+// and the bones of its weights. The walk of the set finds the place of each vertex in each table. The tools put each
+// vertex of a new set from an old set, and move it in the world through its bones (edit_vertex.c, edit_knot.c,
+// edit_vertex_write.c)
 #ifndef REDDO2D_EDIT_INTERNAL_H
 #define REDDO2D_EDIT_INTERNAL_H
 #include "edit.h"
 #include "pose_internal.h"
+
+// The line before which the block of a new skin goes, from 1, and 0 for the end of the text (edit_skin.c)
+unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
+// The name `stem` with the first number from `first` that no thing of `skeleton` has, into `name`. The number 1 puts
+// the stem alone. 1, or 0 where the name is too long (edit_skin.c)
+int edit_name_free(const Reddo2dSkeleton *skeleton, const char *stem, unsigned int first, char *name);
 
 // The count of the numbers of the vertex at the number `number` of `set`. A vertex has x and y, or the count of its
 // bones and x, y and the weight for each bone

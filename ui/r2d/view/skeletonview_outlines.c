@@ -91,19 +91,20 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
 // A path has Edit Path, then the keys of R2D_SKELETON_SHAPE_*. The group Skins has New Skin, and a `slot` has New Skin
-// Placeholder
-#define OUTLINES_PROPERTY_SETS 6u
+// Placeholder. A skin has Duplicate
+#define OUTLINES_PROPERTY_SETS 7u
 static const char *const s_property_words[OUTLINES_PROPERTY_SETS][R2D_SKELETONVIEW_PROPERTY_WORDS] = {
     {"", "", ""},
     {"Edit Path", "Closed", "Constant Speed"},
     {"New Skin", "", ""},
     {"New Skin Placeholder", "", ""},
     {"Add to Skin", "", ""},
-    {"Remove", "", ""}};
-static const unsigned int s_property_counts[OUTLINES_PROPERTY_SETS] = {0u, R2D_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u, 1u,
-                                                                       1u};
+    {"Remove", "", ""},
+    {"Duplicate", "", ""}};
+static const unsigned int s_property_counts[OUTLINES_PROPERTY_SETS] = {
+    0u, R2D_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u, 1u, 1u, 1u};
 _Static_assert((R2D_SKELETONVIEW_PROPERTY_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) &&
-                   (R2D_SKELETON_PROPERTIES_UNLINK < OUTLINES_PROPERTY_SETS),
+                   (R2D_SKELETON_PROPERTIES_SKIN < OUTLINES_PROPERTY_SETS),
                "skeletonview_outlines.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -306,6 +307,11 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                 ? EMBED_CALL(r2d_skeleton_editor.skin_added, R2dSkeletonEditorCfg, .key = args->shown->key)
                 : EMBED_CALL(r2d_skeleton_editor.skin_removed, R2dSkeletonEditorCfg, .key = args->shown->key);
         return edited ? WORK_EDITED : WORK_TAKEN;
+    }
+    if (set == R2D_SKELETON_PROPERTIES_SKIN)
+    {
+        (void)EMBED_CALL(r2d_skeleton_duplicate.opened, R2dSkeletonEditorCfg, .key = args->shown->key);
+        return WORK_TAKEN;
     }
     // New Skin and New Skin Placeholder put the cursor on the new statement
     if ((set == R2D_SKELETON_PROPERTIES_SKINS) || (set == R2D_SKELETON_PROPERTIES_SLOT))

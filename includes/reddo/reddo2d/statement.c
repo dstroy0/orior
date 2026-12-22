@@ -111,6 +111,25 @@ int statement_word_is(StatementWord word, const char *other)
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = word.text, .other = other, .bytes = word.length) == 0);
 }
 
+int statement_begins(StatementLine line, const char *word)
+{
+    // the first word is no longer than the line
+    const StatementWord first = {.text = line.text,
+                                 .length = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = line.text,
+                                                                    .cap = line.length, .other = s_blanks)};
+    return statement_word_is(first, word);
+}
+
+void statement_name_put(VerbaLinea *out, const char *name)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = REDDO2D_CHAIN_BYTES);
+    const int split = (length == 0u) || (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = name, .cap = length,
+                                                    .other = " \t,") != length);
+    (void)mmgr_line_put_n(out, "\"", split ? 1u : 0u);
+    (void)mmgr_line_put_n(out, name, length);
+    (void)mmgr_line_put_n(out, "\"", split ? 1u : 0u);
+}
+
 unsigned int statement_fixed(double number, embed_i32 *value)
 {
     if ((number < -32768.0) || (number > 32767.0))

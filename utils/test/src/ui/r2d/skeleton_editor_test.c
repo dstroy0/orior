@@ -3011,9 +3011,8 @@ static void skin_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
                   view_holds(key, "end\nend\nskin skin\nend\n"),
               "New Skin puts the block of the skin skin after the last skin, at the end of the text");
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + crown) == (int)WORK_CURSOR) &&
-                  (shown_read().properties == R2D_SKELETON_PROPERTIES_NONE) &&
-                  (shown_read().picked_row == REDDO2D_NONE),
-              "a press on another row ends the pick of the group Skins");
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_SKIN) && (shown_read().picked_row == crown),
+              "a press on a skin ends the pick of the group Skins and picks the skin");
     const unsigned int cap = tree_row_found(REDDO2D_TREE_SLOT, "cap");
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + cap) == (int)WORK_CURSOR) &&
                   (shown_read().properties == R2D_SKELETON_PROPERTIES_SLOT) && (shown_read().picked_row == cap),
@@ -3257,6 +3256,102 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Duplicate of Spine for a skin. A press on the skin red shows Duplicate under the tree, and it opens a pane. The pane
+// shows the options that the skin has a use for. Inherit deform shows while Linked meshes is on. Cancel and Escape
+// close the pane with no change. OK puts the new skin and its keys into the text as one step of undo.
+//
+// Enter on the pane is OK too, and the options that are on stay on for it. A skin with no attachment has no options
+static void duplicate_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_twin[] = "skeleton twin\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root length 4\n"
+                                 "slot root.trim\n"
+                                 "skin red\n"
+                                 "attachment root.trim.rim mesh\n"
+                                 "uvs 0 0 1 0 0 1\n"
+                                 "triangles 0 1 2\n"
+                                 "vertices 0 0 4 0 0 4\n"
+                                 "end\n"
+                                 "end\n"
+                                 "skin bare\n"
+                                 "end\n"
+                                 "animation sway\n"
+                                 "time 0\n"
+                                 "root.trim.deform(rim skin red)\n"
+                                 "vertices 1\n"
+                                 "end\n";
+    file_written("skel/twin.skeleton", s_twin);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/twin.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/twin.skeleton", s_twin, 1ULL);
+    (void)editor_stepped(key, "skel/twin.skeleton");
+    const unsigned int part = R2D_SKELETONVIEW_DUPLICATE;
+    int x = 0;
+    int y = 0;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SKIN, "red"));
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_SKIN) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_TAKEN) &&
+                  shown_read().duplicate_open && part_found(work, frame, glyphs, part + 1u, &x, &y) &&
+                  !part_found(work, frame, glyphs, part + 2u, &x, &y) &&
+                  part_found(work, frame, glyphs, part + 3u, &x, &y) &&
+                  part_found(work, frame, glyphs, part + 4u, &x, &y),
+              "Duplicate opens a pane with Linked meshes, Duplicate keys and Rename attachments");
+    cli_check((pressed(work, frame, glyphs, part + 1u) == (int)WORK_TAKEN) &&
+                  (shown_read().duplicate_options == REDDO2D_DUPLICATE_LINKED) &&
+                  part_found(work, frame, glyphs, part + 2u, &x, &y),
+              "a press on Linked meshes turns it on, and Inherit deform shows");
+    cli_check((pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_DUPLICATE_OK + 1u) == (int)WORK_TAKEN) &&
+                  !shown_read().duplicate_open && view_holds(key, "end\nend\nskin bare\nend\nanimation"),
+              "Cancel closes the pane with no change");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    cli_check((key_typed(work, frame, glyphs, "Escape") == (int)WORK_TAKEN) && !shown_read().duplicate_open,
+              "Escape closes the pane");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    (void)pressed(work, frame, glyphs, part + 3u);
+    static const char s_made[] = "skin bare\nend\n"
+                                 "skin red2\n"
+                                 "attachment root.trim.rim linkedmesh parent rim skin red timelines false\n"
+                                 "end\n"
+                                 "animation sway\n"
+                                 "time 0\n"
+                                 "root.trim.deform(rim skin red)\n"
+                                 "vertices 1\n"
+                                 "root.trim.deform(rim skin red2)\n"
+                                 "vertices 1\n"
+                                 "end\n";
+    cli_check((pressed(work, frame, glyphs, part + R2D_SKELETONVIEW_DUPLICATE_OK) == (int)WORK_EDITED) &&
+                  !shown_read().duplicate_open && view_holds(key, s_made),
+              "OK puts the skin red2 with a linked mesh, and a copy of the key that names red2");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    // the tree reads the text again at the bake of the new text
+    char made[1024];
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = made);
+    baked("skel/twin.skeleton", made, 2ULL);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    cli_check((shown_read().picked_row == tree_row_found(REDDO2D_TREE_SKIN, "red2")) &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_SKIN),
+              "the new skin is the pick in the tree");
+    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    view_input(key, &undo);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    cli_check(view_holds(key, "skin bare\nend\nanimation sway\ntime 0\nroot.trim.deform(rim skin red)\n"
+                              "vertices 1\nend\n"),
+              "one undo takes back the skin and its key");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SKIN, "bare"));
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    const int none = !part_found(work, frame, glyphs, part + 1u, &x, &y) &&
+                     !part_found(work, frame, glyphs, part + 3u, &x, &y) &&
+                     !part_found(work, frame, glyphs, part + 4u, &x, &y);
+    cli_check(none && (key_typed(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "skin bare\nend\nskin bare2\nend\nanimation sway\n"),
+              "a skin with no attachment shows no option, and Enter makes its duplicate");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
 // next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
 // on the row of the animation makes it active again
@@ -3402,6 +3497,7 @@ int program_main(int word_count, char **words)
     link_checked(&work, &frame, &glyphs);
     skins_every_checked(&work, &frame, &glyphs);
     skins_keys_checked(&work, &frame, &glyphs);
+    duplicate_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

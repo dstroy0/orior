@@ -7,7 +7,8 @@
 //
 // A press on the group Skins picks it, and New Skin then shows under the tree. New Skin puts the block of a new skin
 // into the text (edit_skin.c), and the cursor goes to its statement. A press on a `slot` picks it, and New Skin
-// Placeholder then shows. It puts a `placeholder` statement after the statement of the `slot`.
+// Placeholder then shows. It puts a `placeholder` statement after the statement of the `slot`. A press on a skin picks
+// it, and Duplicate then shows (skeleton_editor_duplicate.c).
 //
 // The pose of the editor takes the active skin (pose.h). While a skin is active, the pose bake draws each frame on
 // show in that skin, and its bones and outlines show (skeleton_editor_pose.c)
@@ -65,6 +66,11 @@ unsigned int skeleton_editor_properties(void)
     {
         return R2D_SKELETON_PROPERTIES_SLOT;
     }
+    // Add to Skin stays while its mode is on
+    if ((editor->skin_row != REDDO2D_NONE) && !editor->skin_adding)
+    {
+        return R2D_SKELETON_PROPERTIES_SKIN;
+    }
     if (skinned && (editor->skin_adding || (held && !editor->link_under)))
     {
         return R2D_SKELETON_PROPERTIES_LINK;
@@ -82,6 +88,10 @@ unsigned int skeleton_editor_picked_row(void)
     if (editor->slot_picked != REDDO2D_NONE)
     {
         return editor->slot_row;
+    }
+    if (editor->skin_row != REDDO2D_NONE)
+    {
+        return editor->skin_row;
     }
     // a bone or a constraint under a skin lights its own row, and not the row of the record
     return (editor->link_under && skin_link_held()) ? editor->link_row : REDDO2D_NONE;
@@ -139,6 +149,11 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     const int slot = inside && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT);
     editor->slot_picked = slot ? editor->tree_places[args->at] : REDDO2D_NONE;
     editor->slot_row = slot ? args->at : REDDO2D_NONE;
+    const int skin = inside && (editor->tree[args->at].kind == REDDO2D_TREE_SKIN);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->skin_picked, .src = skin ? editor->tree[args->at].name : "",
+               .cap = REDDO2D_CHAIN_BYTES);
+    editor->skin_row = skin ? args->at : REDDO2D_NONE;
+    editor->duplicate_open = 0;
     skeleton_editor_link_picked(args->at);
 }
 
@@ -161,12 +176,24 @@ static unsigned long long skin_breaks_counted(const char *text, unsigned long lo
     return breaks;
 }
 
+void skeleton_editor_text_end(const char *text, unsigned long long length, unsigned long long *line,
+                              unsigned long long *units)
+{
+    const char *const last = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = text, .cap = length, .byte = '\n');
+    const char *const tail = (last != NULL) ? (last + 1) : text;
+    *line = skin_breaks_counted(text, length);
+    // the last line of a text under REDDO2D_FILE_BYTES fits a size_t
+    *units = EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = tail, .size = (size_t)((text + length) - tail));
+}
+
 // The block of a new skin or a new skin placeholder of `skeleton`, and its place in the text of the read. A place past
 // the last line is the end of the text. A text with no line break at its end takes one before the block
 static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
 {
     SkinNew *const made = (SkinNew *)context;
-    const unsigned long long breaks = skin_breaks_counted(made->text, made->length);
+    unsigned long long breaks = 0ULL;
+    unsigned long long units = 0ULL;
+    skeleton_editor_text_end(made->text, made->length, &breaks, &units);
     const int open = (made->length > 0ULL) && (made->text[made->length - 1ULL] != '\n');
     VerbaLinea out = mmgr_line_over(made->block, sizeof(made->block));
     (void)mmgr_line_put_n(&out, "\n", open ? 1u : 0u);
@@ -191,15 +218,9 @@ static void skin_new_put(const Reddo2dSkeleton *skeleton, void *context)
                    .bytes = out.at - opened);
         out.at -= opened;
     }
-    const char *const last =
-        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = made->text, .cap = made->length, .byte = '\n');
-    const char *const tail = (last != NULL) ? (last + 1) : made->text;
     made->block_length = out.at;
     made->place_line = (before != 0u) ? ((unsigned long long)before - 1ULL) : breaks;
-    // the last line of a text under REDDO2D_FILE_BYTES fits a size_t
-    made->place_units = ((before == 0u) && open) ? EMBED_CALL(text_size_byte.units, TextSizeByteCfg, .text = tail,
-                                                              .size = (size_t)((made->text + made->length) - tail))
-                                                 : 0ULL;
+    made->place_units = (before == 0u) ? units : 0ULL;
     // the count of the lines of a text under REDDO2D_FILE_BYTES fits an unsigned int
     made->line = (before != 0u) ? before : (unsigned int)(breaks + (open ? 2ULL : 1ULL));
 }

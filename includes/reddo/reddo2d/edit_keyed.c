@@ -18,21 +18,6 @@
 #define KEYED_SKIN_KEYS 5u
 static const char *const s_skin_keys[KEYED_SKIN_KEYS] = {"bones", "ik", "transform", "path", "physics"};
 
-// the first byte of the word `word` of `text`, the quote before it for a quoted word
-static const char *keyed_word_from(const char *text, StatementWord word)
-{
-    const int quoted = (word.text > text) && (word.text[-1] == '"');
-    return quoted ? (word.text - 1) : word.text;
-}
-
-// the byte past the word `word`, past the quote after it for a quoted word
-static const char *keyed_word_end(const char *end, StatementWord word)
-{
-    const char *const past = word.text + word.length;
-    const int quoted = (past < end) && (*past == '"');
-    return quoted ? (past + 1) : past;
-}
-
 // The statement of the `count` words at `words` onto `out`, with `value_word` for the key `key_word` from the word
 // `first` on. A `value_word` of NULL takes the key and its value out
 static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, unsigned int count, unsigned int first)
@@ -49,14 +34,14 @@ static int keyed_put(const Reddo2dEditCfg *args, const StatementWord *words, uns
         }
         const StatementWord value = words[at + 1u];
         // a key out goes with the blanks before it, from the end of the word before it
-        const char *const from =
-            (args->value_word != NULL) ? keyed_word_from(args->text, value) : keyed_word_end(end, words[at - 1u]);
+        const char *const from = (args->value_word != NULL) ? statement_word_from(args->text, value)
+                                                            : statement_word_end(end, words[at - 1u]);
         (void)mmgr_line_put_n(out, put, (size_t)(from - put));
         if (args->value_word != NULL)
         {
             mmgr_line_put(out, args->value_word);
         }
-        put = keyed_word_end(end, value);
+        put = statement_word_end(end, value);
         found = 1;
     }
     (void)mmgr_line_put_n(out, put, (size_t)(end - put));
@@ -166,7 +151,7 @@ int reddo2d_edit_skin_linked(const Reddo2dEditCfg *args)
     VerbaLinea *const out = args->out;
     const char *const text_end = args->text + args->length;
     // a list takes the name after its last word, and a skin with no such list takes the key and the name at its end
-    const char *const at = listed ? keyed_word_end(text_end, words[end - 1u]) : text_end;
+    const char *const at = listed ? statement_word_end(text_end, words[end - 1u]) : text_end;
     (void)mmgr_line_put_n(out, args->text, (size_t)(at - args->text));
     mmgr_line_ch(out, ' ');
     if (!listed)
@@ -197,8 +182,8 @@ int reddo2d_edit_skin_unlinked(const Reddo2dEditCfg *args)
     // The name goes out with the blanks before it. The last name of a list takes its key out too
     const char *const text_end = args->text + args->length;
     const unsigned int before = ((end - key) == 2u) ? (key - 1u) : (name - 1u);
-    const char *const cut = keyed_word_end(text_end, words[before]);
-    const char *const past = keyed_word_end(text_end, words[name]);
+    const char *const cut = statement_word_end(text_end, words[before]);
+    const char *const past = statement_word_end(text_end, words[name]);
     (void)mmgr_line_put_n(args->out, args->text, (size_t)(cut - args->text));
     (void)mmgr_line_put_n(args->out, past, (size_t)(text_end - past));
     return mmgr_line_ok(args->out) ? 1 : 0;

@@ -9,6 +9,7 @@
 #define REDDO2D_STATEMENT_H
 #include "../../platform/platform_pool.h"
 #include "reddo2d.h"
+#include "verba_scribo/verba_linea.h"
 
 // A word of a statement: its bytes in the text of the file, without the quotes of a quoted word
 typedef struct
@@ -88,6 +89,10 @@ unsigned int statement_sorted(void *records, unsigned int count, unsigned long l
 unsigned int statement_words_split(const char *text, unsigned int length, StatementWord *words, unsigned int *count);
 // whether the word is the terminated `other`
 int statement_word_is(StatementWord word, const char *other);
+// whether the first word of the line `line` is the terminated `word`
+int statement_begins(StatementLine line, const char *word);
+// The name `name` onto `out`, in double quotes where it is empty or a blank or a comma would split it
+void statement_name_put(VerbaLinea *out, const char *name);
 // The word read as a number into `value`: REDDO2D_READ, or REDDO2D_NUMBER
 unsigned int statement_number(StatementWord word, double *value);
 // The number `number` as 16.16 into `value`. The answer is REDDO2D_READ, or REDDO2D_RANGE for a number past -32768
@@ -104,6 +109,21 @@ unsigned int statement_name_set(char *name, StatementWord word);
 // of the file, and `tables` the tables of words of the grammar. The answer is REDDO2D_READ, or a refusal of the format
 unsigned int statement_keys_read(const char *text, const StatementWords *tables, const StatementWord *words,
                                  unsigned int count, const StatementRecord *record);
+
+// the first byte of the word `word` of `text`, the quote before it for a quoted word
+EMBED_INLINE const char *statement_word_from(const char *text, StatementWord word)
+{
+    const int quoted = (word.text > text) && (word.text[-1] == '"');
+    return quoted ? (word.text - 1) : word.text;
+}
+
+// the byte past the word `word` of the text that ends at `end`, past the quote after it for a quoted word
+EMBED_INLINE const char *statement_word_end(const char *end, StatementWord word)
+{
+    const char *const past = word.text + word.length;
+    const int quoted = (past < end) && (*past == '"');
+    return quoted ? (past + 1) : past;
+}
 
 // The name of a new record from the second word. The answer is REDDO2D_READ, REDDO2D_WORD_COUNT for a statement with
 // no name, or REDDO2D_TEXT_LONG

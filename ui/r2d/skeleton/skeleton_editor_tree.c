@@ -123,6 +123,7 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                               .every_skin = (unsigned int)(every_skin != 0));
     editor->skins_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
+    editor->skin_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
     // the rows under a skin follow its row, deeper than it
     int in_skin = 0;
@@ -142,6 +143,11 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
             ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == REDDO2D_TREE_SKINS)) ? at : editor->skins_row;
         editor->slot_row =
             ((rows[at].kind == REDDO2D_TREE_SLOT) && (rows[at].place == editor->slot_picked)) ? at : editor->slot_row;
+        // the picked skin keeps its pick by its name, and an edit of the text can move its place
+        const int skinned = (rows[at].kind == REDDO2D_TREE_SKIN) && (rows[at].place < skeleton->count.skins) &&
+                            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[rows[at].place].name,
+                                       .other = editor->skin_picked, .cap = REDDO2D_CHAIN_BYTES);
+        editor->skin_row = skinned ? at : editor->skin_row;
         const int attached =
             (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments);
         const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : REDDO2D_NONE;

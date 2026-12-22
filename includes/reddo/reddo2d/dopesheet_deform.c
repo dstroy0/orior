@@ -114,12 +114,12 @@ static int dopesheet_deform_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out
     dopesheet_deform_walked(args, &walk);
     mmgr_line_put(out, skeleton->slots[args->slot].name);
     mmgr_line_put(out, ".deform(");
-    mmgr_line_put(out, skeleton->attachments[args->attachment].name);
+    statement_name_put(out, skeleton->attachments[args->attachment].name);
     const char *const skin = skeleton->skins[skeleton->attachments[args->attachment].skin].name;
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skin, .other = "default", .cap = REDDO2D_CHAIN_BYTES))
     {
         mmgr_line_put(out, " skin ");
-        mmgr_line_put(out, skin);
+        statement_name_put(out, skin);
     }
     if ((walk.first != REDDO2D_NONE) && (walk.first != 0u))
     {

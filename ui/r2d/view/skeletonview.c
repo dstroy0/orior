@@ -94,6 +94,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_boxed, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_properties_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     EMBED_CALL(skeletonview_paths_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
+    EMBED_CALL(skeletonview_duplicate_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
 }
 
 void skeletonview_read(const SkeletonviewCtx *args)
@@ -139,8 +140,10 @@ static int skeletonview_hit(const WorkCfg *args)
         EMBED_CALL(skeletonview_other_read, SkeletonviewCtx, .work = args, .shown = &read, .shown_out = &shown,
                    .laid_out = &laid);
     }
-    // the Preferences stand over each other part, then the Preview, and the open menu of the filters over the rest
-    if (EMBED_CALL(skeletonview_preferences_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+    // the pane of Duplicate stands over each other part. Then come the Preferences, the Preview, and the open menu of
+    // the filters
+    if (EMBED_CALL(skeletonview_duplicate_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
+        EMBED_CALL(skeletonview_preferences_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_preview_hit, SkeletonviewCtx, .work = args, .laid = &laid) ||
         EMBED_CALL(skeletonview_filter_hit, SkeletonviewCtx, .work = args, .laid = &laid))
     {
@@ -234,6 +237,12 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     if ((args->index < R2D_SKELETONVIEW_FIELD) || (args->index >= R2D_SKELETONVIEW_FIELD + R2D_SKELETON_FIELDS))
     {
         EMBED_CALL(r2d_skeleton_field.closed, R2dSkeletonEditorCfg, .key = NULL);
+    }
+    const unsigned int duplicated =
+        EMBED_CALL(skeletonview_duplicate_press, SkeletonviewCtx, .work = args, .shown = &shown);
+    if (duplicated != WORK_PASSED)
+    {
+        return duplicated;
     }
     const unsigned int preferred =
         EMBED_CALL(skeletonview_preferences_press, SkeletonviewCtx, .work = args, .laid = &laid);

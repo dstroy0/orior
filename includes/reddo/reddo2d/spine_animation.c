@@ -575,8 +575,10 @@ static unsigned int spine_words_put(SpineImport *import, const SpineKey *key)
         return answer;
     case REDDO2D_TIMELINE_ATTACHMENT:
         answer = spine_text(import, key->node, "name", SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
-        mmgr_line_put(import->out, (text[0] != '\0') ? " " : "");
-        mmgr_line_put(import->out, text);
+        if (text[0] != '\0')
+        {
+            spine_word_put(import->out, text);
+        }
         return answer;
     case REDDO2D_TIMELINE_RGBA:
     case REDDO2D_TIMELINE_RGB:
@@ -597,15 +599,14 @@ static unsigned int spine_words_put(SpineImport *import, const SpineKey *key)
         return answer;
     case REDDO2D_TIMELINE_DEFORM:
         answer = spine_text(import, key->data, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES);
-        mmgr_line_ch(import->out, ' ');
-        mmgr_line_put(import->out, text);
+        spine_word_put(import->out, text);
         answer = (answer == REDDO2D_READ) ? spine_text(import, key->skin, NULL, SPINE_NAME, text, REDDO2D_CHAIN_BYTES)
                                           : answer;
         // a key with no skin takes the skin `default`
         if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = "default", .cap = REDDO2D_CHAIN_BYTES))
         {
-            mmgr_line_put(import->out, " skin ");
-            mmgr_line_put(import->out, text);
+            mmgr_line_put(import->out, " skin");
+            spine_word_put(import->out, text);
         }
         answer = (answer == REDDO2D_READ) ? spine_number(import, key->node, "offset", &offset) : answer;
         mmgr_line_put(import->out, (offset != 0.0) ? " offset" : "");

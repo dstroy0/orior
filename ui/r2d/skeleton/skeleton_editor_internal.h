@@ -111,6 +111,13 @@ typedef struct
     unsigned int skins_row;
     unsigned int slot_picked;
     unsigned int slot_row;
+    // The name of the skin that the last press in the tree picked, empty for none, and its row. Then come whether the
+    // pane of Duplicate is open, the options that the skin has a use for, and the options that are on
+    char skin_picked[REDDO2D_CHAIN_BYTES];
+    unsigned int skin_row;
+    int duplicate_open;
+    unsigned int duplicate_offers;
+    unsigned int duplicate_options;
     // The bone or the constraint that the last press in the tree picked. First come its kind and place, REDDO2D_NONE
     // for none. Its row follows, and whether the row stands under a skin. Then comes whether Add to Skin is on. Last
     // comes whether a press on its skin icon picked it under each of its skins, and the skin of its row, REDDO2D_NONE
@@ -591,6 +598,12 @@ void skeleton_editor_deform_states(void);
 // The skin that a pose of `skeleton` takes: the active skin, or REDDO2D_NONE where none is active or the skeleton has
 // no such skin (skeleton_editor_skin.c)
 unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton);
+// The end of the `length` bytes at `text` into `line` and `units`, as a line from 0 and a column
+// (skeleton_editor_skin.c)
+void skeleton_editor_text_end(const char *text, unsigned long long length, unsigned long long *line,
+                              unsigned long long *units);
+// The options that the pane of Duplicate shows, the bits of REDDO2D_DUPLICATE_* (skeleton_editor_duplicate.c)
+unsigned int skeleton_editor_duplicate_offers(void);
 // 1 where a skin is active, else 0 (skeleton_editor_skin.c)
 int skeleton_editor_skinned(void);
 // the properties of the pick of the tree, one of R2D_SKELETON_PROPERTIES_*, and the row that the pick lights
