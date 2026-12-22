@@ -7,12 +7,27 @@
 // A vertex of the selected path, `boundingbox` or clip takes a press before a bone. A vertex of another outline takes
 // a press that finds no bone. Either selects the vertex and puts the cursor on the statement of its attachment.
 //
+// The press picks the row of the bone in the tree too, and so Add to Skin shows while a skin is active. While the mode
+// of Add to Skin is on, a press on a bone puts it in the active skin alone.
+//
 // With the Pose tool, a press in empty space ends the selection and begins a box, as Spine does. The box follows the
 // pointer, and at the release each bone whose origin lies in it becomes selected. With Ctrl, the box adds to the
 // selection
 #include "skeletonview_internal.h"
 
 #include "../../../includes/window/input_event.h"
+
+// The bone whose statement is at the line `line` picked in the tree of `shown`. The bones stand before the skins, and
+// so the first row of that line is the bone itself. A bone with no row ends the pick
+static void bones_row_picked(const R2dSkeletonEditorShown *shown, unsigned long long line)
+{
+    unsigned int found = shown->rows;
+    for (unsigned int at = 0u; (found == shown->rows) && (at < shown->rows); at += 1u)
+    {
+        found = ((shown->tree[at].kind == REDDO2D_TREE_BONE) && (shown->tree[at].line == line)) ? at : found;
+    }
+    EMBED_CALL(r2d_skeleton_editor.tree_picked, R2dSkeletonEditorCfg, .at = found);
+}
 
 unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
 {
@@ -23,6 +38,19 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         return WORK_TAKEN;
     }
     const SkeletonviewPlace place = EMBED_CALL(skeletonview_place, SkeletonviewCtx, .work = work, .laid = args->laid);
+    // the mode of Add to Skin takes each press, and a press on no bone does nothing
+    if (shown->skin_adding != 0u)
+    {
+        const unsigned long long added =
+            EMBED_CALL(r2d_skeleton_editor.press, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .grip = place.grip);
+        if (added == 0ULL)
+        {
+            return WORK_TAKEN;
+        }
+        bones_row_picked(shown, added);
+        return EMBED_CALL(r2d_skeleton_editor.skin_linked, R2dSkeletonEditorCfg, .key = shown->key) ? WORK_EDITED
+                                                                                                    : WORK_TAKEN;
+    }
     const int adds = (work->mods & MOD_CONTROL) != 0u;
     const unsigned long long own = EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = shown->key,
                                               .x = place.x, .y = place.y, .grip = place.grip, .adds = adds, .at = 0u);
@@ -51,6 +79,7 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         return adds ? WORK_TAKEN : EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = work);
     }
     EMBED_CALL(r2d_skeleton_bones.picked, R2dSkeletonEditorCfg, .line = line, .adds = adds);
+    bones_row_picked(shown, line);
     if (!adds)
     {
         EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = shown->key, .line = line);

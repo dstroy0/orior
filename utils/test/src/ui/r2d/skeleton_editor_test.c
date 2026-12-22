@@ -3072,6 +3072,29 @@ static void link_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, "bone root length 4\n") && view_holds(key, "skin crown bones root.hat\n"),
               "one undo takes back both statements of Add to Skin");
+    // the bone root goes from the middle of the frame 4 units across
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Skins"));
+    cli_check((arm_pressed(work, frame, glyphs, 3.0f, 0.0f, 0u) == WORK_CURSOR) &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_LINK),
+              "a press on a bone in the viewport shows Add to Skin while a skin is active");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    view_input(key, &undo);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    cli_check((shown_read().skin_adding == 1u) && !view_holds(key, "skin crown bones root.hat root\n") &&
+                  (arm_pressed(work, frame, glyphs, 3.0f, 0.0f, 0u) == WORK_EDITED) &&
+                  view_holds(key, "bone root length 4 skin true\n") &&
+                  view_holds(key, "skin crown bones root.hat root\n"),
+              "while the mode is on, a press on a bone in the viewport puts it in the active skin");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    view_input(key, &undo);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    cli_check((arm_pressed(work, frame, glyphs, -7.0f, -7.0f, 0u) == WORK_TAKEN) &&
+                  view_holds(key, "skin crown bones root.hat\n") && (shown_read().skin_adding == 1u),
+              "while the mode is on, a press on no bone changes nothing");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)key_typed(work, frame, glyphs, "Escape");
     const unsigned int under = tree_row_found(REDDO2D_TREE_SKIN, "crown") + 1u;
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + under) == (int)WORK_CURSOR) &&
                   (shown_read().properties == R2D_SKELETON_PROPERTIES_UNLINK) && (shown_read().picked_row == under),

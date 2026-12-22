@@ -503,10 +503,13 @@ A press on a `slot` picks it, and New Skin Placeholder of Spine stands under the
 statement after the statement of the `slot`, and the cursor goes to it. The new placeholder takes the name
 `placeholder`, or `placeholder` and the first number from 2 that no attachment of the `slot` has.
 
-With a skin active, a press on a bone or a constraint picks it, and Add to Skin of Spine stands under the tree. Add to
-Skin puts its chain at the end of a list of the active skin: `bones`, or `ik`, `transform`, `path` or `physics` for a
-constraint. The bone or the constraint takes `skin true`. Both writes undo as one step. Add to Skin then stays lit, and
-each press on a bone or a constraint in the tree adds it too. A second press of Add to Skin, Space or Escape ends it.
+With a skin active, a press on a bone or a constraint in the tree picks it. A press on a bone in the viewport picks it
+too. Add to Skin of Spine then stands under the tree. Add to Skin puts the chain at the end of a list of the active
+skin: `bones`, or `ik`, `transform`, `path` or `physics` for a constraint. The bone or the constraint takes `skin true`.
+Both writes undo as one step.
+
+Add to Skin then stays lit. Each press on a bone or a constraint in the tree, and on a bone in the viewport, adds it too.
+A second press of Add to Skin, Space or Escape ends it.
 
 A press on a bone or a constraint under the active skin lights its row, and Remove stands under the tree. Remove takes
 its chain out of the list of the skin, and a list with no other chain goes with it. Where no other skin names the bone
