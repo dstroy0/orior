@@ -5,13 +5,13 @@
 // the editor of the page gives it. A character comes as text, and a key with the control key down types no text. Alt+F4
 // closes the window as the system closes it, and comes as no key.
 //
-// The press and the release of the pointer come at their pixel, and the wheel turns.
+// The press and the release of the pointer come at their pixel, and the wheel turns. The wakes that wait are one wake.
 //
 // On X11 the check opens a window and sends key events to it from a connection of its own. A key that stays down comes
 // as its press and as presses with their repeat, and its release comes by its bare name. With no display, and on
 // macOS, the check has no window to open, and checks nothing
-#include "../../../../../includes/window/system.h"
 #include "../../../../../includes/callback_cfg/callback_cfg.h"
+#include "../../../../../includes/window/system.h"
 #include "../cli/cli_check.h"
 
 #if defined(_WIN32) || defined(__linux__)
@@ -35,6 +35,8 @@ typedef struct
     unsigned int sized;
     unsigned int motions;
     unsigned int closings;
+    unsigned int wakes;
+    System *woken_again;
     unsigned int presses;
     unsigned int repeats;
     unsigned int releases;
@@ -107,9 +109,17 @@ static void transferred_input(const EachInputCfg *args)
     }
 }
 
-static void transferred_nothing(void *context)
+// a wake counted. The first wake of a check of the wakes asks for one more while it runs
+static void transferred_woken(void *context)
 {
-    (void)context;
+    Transferred *const transferred = (Transferred *)context;
+    System *const again = transferred->woken_again;
+    transferred->wakes += 1u;
+    transferred->woken_again = NULL;
+    if (again != NULL)
+    {
+        EMBED_CALL(system_table.wake, SystemCfg, .system = again);
+    }
 }
 
 static unsigned int transferred_hit(const EachInputCfg *args)
@@ -138,9 +148,8 @@ static int same(const char *one, const char *other)
     return cellul.eq(&(CatenaFinitaCfg){.src = one, .other = other, .cap = 64ULL});
 }
 
-static const SystemEvents s_events = {transferred_sized,   transferred_input, transferred_nothing,
-                                         transferred_closing, transferred_hit,   transferred_displayed,
-                                         transferred_motion};
+static const SystemEvents s_events = {transferred_sized, transferred_input,     transferred_woken, transferred_closing,
+                                      transferred_hit,   transferred_displayed, transferred_motion};
 #endif
 
 #if defined(_WIN32)
@@ -184,6 +193,17 @@ int program_main(int word_count, char **words)
     HWND window = (HWND)EMBED_CALL(window_system_position.native, SystemPositionCfg, .system_read = system);
     EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
     cli_check(transferred.sized > 0u, "the window is sized as it opens");
+    transferred.wakes = 0u;
+    for (unsigned int at = 0u; at < 50u; at += 1u)
+    {
+        EMBED_CALL(system_table.wake, SystemCfg, .system = system);
+    }
+    EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
+    cli_check(transferred.wakes == 1u, "the wakes that come before the window runs are one wake");
+    transferred.woken_again = system;
+    EMBED_CALL(system_table.wake, SystemCfg, .system = system);
+    EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
+    cli_check(transferred.wakes == 3u, "a wake that comes while a wake runs is a wake of its own");
     SetWindowPos(window, NULL, 0, 0, 100, 100, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
     RECT min;
@@ -328,9 +348,9 @@ int program_main(int word_count, char **words)
     // a second window its owner's: it has its own events, and closing it leaves the owner running
     static Transferred owner_transferred;
     const WindowPosition owner_position = {60, 60, 200, 120, 0};
-    System *const owner = EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg,
-                                        .owner = system, .place = &owner_position, .title = "orior owned",
-                                        .events = &s_events, .context = &owner_transferred, .err_msg = &why);
+    System *const owner =
+        EMBED_CALL(system_position_title.owner_open, SystemPositionTitleCfg, .owner = system, .place = &owner_position,
+                   .title = "orior owned", .events = &s_events, .context = &owner_transferred, .err_msg = &why);
     cli_check(owner != NULL, "a window owned by it opens");
     if (owner != NULL)
     {
@@ -445,8 +465,7 @@ static void pumped_until(System *system, const Transferred *transferred, unsigne
 {
     Wake pause = WAKE_INIT;
     const unsigned long long last_ms = clock_milliseconds() + 2000ULL;
-    while (((transferred->presses < presses) || (transferred->releases < releases)) &&
-           (clock_milliseconds() < last_ms))
+    while (((transferred->presses < presses) || (transferred->releases < releases)) && (clock_milliseconds() < last_ms))
     {
         EMBED_CALL(system_table.pumped, SystemCfg, .system = system);
         (void)EMBED_CALL(wake_internal.wake_wait_for, WakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);

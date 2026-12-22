@@ -95,6 +95,8 @@ struct System
     // 1 where the system draws the window's caption, controls and frame, View's System Title Bar. The client is then
     // the system's own client, and the system answers the hits off it
     int decorated;
+    // 1 while a wake is in the queue of the window, 0 from the moment that the window takes it
+    embed_atomic_word wake_posted;
 };
 // the message another thread posts to wake the window's thread
 #define WAKE_MESSAGE (WM_APP + 1u)
@@ -1204,6 +1206,8 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         return 0;
     }
     case WAKE_MESSAGE:
+        // the word goes back first, and thus a wake that comes while this one runs goes into the queue
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &system->wake_posted, .value = 0u);
         system->events->woken(system->context);
         return 0;
     case WM_CLOSE:
@@ -1429,6 +1433,14 @@ void system_run(const SystemCfg *args)
     MSG message;
     while (!args->system->closed && (GetMessageW(&message, NULL, 0u, 0u) > 0))
     {
+        // The system gives a posted message before the input that waits. A window that draws at each wake can get its
+        // next wake before the draw ends, and its input would then never come. Thus the input goes before the wake
+        MSG input;
+        while ((message.message == WAKE_MESSAGE) && !args->system->closed &&
+               PeekMessageW(&input, NULL, 0u, 0u, PM_REMOVE | PM_QS_INPUT))
+        {
+            EMBED_CALL(system_message_alloc, SystemWindowsCtx, .message = &input);
+        }
         EMBED_CALL(system_message_alloc, SystemWindowsCtx, .message = &message);
     }
 }
@@ -1527,9 +1539,16 @@ void system_present_part(const SystemRasterCfg *args)
 
 void system_wake(const SystemCfg *args)
 {
-    if (args->system->window != NULL)
+    // one wake at most is in the queue. More would each run in turn, long after the moment that asked for them
+    embed_atomic_word_value none = 0u;
+    if ((args->system->window != NULL) &&
+        EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &args->system->wake_posted,
+                   .expected = &none, .value = 1u) &&
+        !PostMessageW(args->system->window, WAKE_MESSAGE, 0u, 0))
     {
-        PostMessageW(args->system->window, WAKE_MESSAGE, 0u, 0);
+        // a full queue takes no message, and the next wake tries again
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->system->wake_posted,
+                   .value = 0u);
     }
 }
 

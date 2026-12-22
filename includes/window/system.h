@@ -85,7 +85,7 @@ void *system_native(const SystemPositionCfg *args);
 void system_present(const SystemRasterCfg *args);
 // the rows of `raster` that `part` spans displayed again in the client, the rest located as last displayed
 void system_present_part(const SystemRasterCfg *args);
-// the window's thread woken, from any thread
+// The window's thread woken, from any thread. The wakes that come before the thread runs are one wake
 void system_wake(const SystemCfg *args);
 // The thread that calls waits until the display's next refresh, from any thread: 1, or 0 where the system has no
 // refresh to wait for. Then the caller paces itself
