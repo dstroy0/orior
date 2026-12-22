@@ -26,6 +26,7 @@ static const char s_text[] = "skeleton cloth\n"
                              "attachment root.body.sheet mesh path cloth hull 4 width 20 height 10\n"
                              "uvs 0 0 1 0 1 1 0 1\n"
                              "triangles 0 1 2 0 2 3\n"
+                             "edges 0 2\n"
                              "vertices -10 -5 10 -5\n"
                              "vertices 10 5 -10 5\n"
                              "end\n"
@@ -100,7 +101,8 @@ static void meshes_checked(void)
                   same(sheet->path, "cloth") && (sheet->value[REDDO2D_ATTACHMENT_HULL] == 4.0),
               "a mesh reads its UVs, its triangles, its vertices over two lines, its hull and its image");
     cli_check((sheet != NULL) && (s_skeleton.numbers[sheet->first_number + 4u] == 10.0f) &&
-                  (s_skeleton.numbers[sheet->first_triangle + 5u] == 3.0f),
+                  (s_skeleton.numbers[sheet->first_triangle + 5u] == 3.0f) && (sheet->edges == 2u) &&
+                  (s_skeleton.numbers[sheet->first_edge + 1u] == 2.0f),
               "the lists of a mesh are runs of the table of numbers");
     const Reddo2dAttachment *const bent = attachment_of("bent");
     const unsigned int root =
@@ -143,6 +145,9 @@ static void refusals_checked(void)
     cli_check(
         refused(CHECK_HEAD "uvs 0 0 1 0 1 1\ntriangles 0 1 3\nvertices 0 0 1 0 1 1\nend\nend\n", REDDO2D_RANGE, 5u),
         "a triangle past the vertices is a refusal");
+    cli_check(refused(CHECK_HEAD "edges 0 3\n" CHECK_BODY, REDDO2D_RANGE, 5u) &&
+                  refused(CHECK_HEAD "edges 0 1 2\n" CHECK_BODY, REDDO2D_WORD_COUNT, 5u),
+              "an edge past the vertices and an edge with one end are refusals");
     cli_check(refused(CHECK_HEAD "uvs 0 0 1 0\ntriangles 0 1 2\nuvs 1 1\nvertices 0 0 1 0 1 1\nend\nend\n",
                       REDDO2D_TWICE, 8u),
               "a list that another list comes between is a refusal at its second run");

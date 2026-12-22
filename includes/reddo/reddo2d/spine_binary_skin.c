@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_binary_skin.c: the skins of the binary of Spine, and their attachments. The first skin is the default one, and it
-// has no name in the file. Up to version 4.1 an attachment gives each of its values. From version 4.2 its first byte
+// spine_binary_skin.c: the skins of the binary of Spine, and their attachments. The first skin is the default one, and
+// it has no name in the file. Up to version 4.1 an attachment gives each of its values. From version 4.2 its first byte
 // holds its type and the flags of the values that it gives
 #include "spine_binary_internal.h"
 
@@ -54,8 +54,7 @@ static void binary_sequence_refused(SpineBinary *binary, unsigned int flags)
 static void binary_image_put(SpineBinary *binary, unsigned int flags)
 {
     const embed_bool flagged = binary_flagged(binary);
-    const unsigned int path =
-        (!flagged || ((flags & SPINE_FLAG_PATH) != 0u)) ? spine_binary_reference(binary) : 0u;
+    const unsigned int path = (!flagged || ((flags & SPINE_FLAG_PATH) != 0u)) ? spine_binary_reference(binary) : 0u;
     if (path != 0u)
     {
         spine_binary_text_put(binary, "path", path);
@@ -199,11 +198,6 @@ static void binary_mesh_early_put(SpineBinary *binary)
     binary_vertices_put(binary, count, spine_binary_truth(binary));
     spine_binary_number_put(binary, "hull", (double)spine_binary_count(binary));
     binary_sequence_refused(binary, 0u);
-    if (binary->extra)
-    {
-        // the edges, which only the editor of Spine reads
-        binary_places_put(binary, NULL, spine_binary_count(binary));
-    }
 }
 
 // The members of a mesh from version 4.2. The hull and the vertices give the count of the triangles
@@ -223,10 +217,6 @@ static void binary_mesh_late_put(SpineBinary *binary, unsigned int flags)
         // the `slot` records whose keys can bend the mesh, which the JSON does not hold
         binary_places_put(binary, NULL, spine_binary_count(binary));
     }
-    if (binary->extra)
-    {
-        binary_places_put(binary, NULL, spine_binary_count(binary));
-    }
 }
 
 // The members of a mesh
@@ -241,6 +231,11 @@ static void binary_mesh_put(SpineBinary *binary, unsigned int flags)
     else
     {
         binary_mesh_early_put(binary);
+    }
+    if (binary->extra)
+    {
+        // the edges, which only the editor of Spine reads
+        binary_places_put(binary, "edges", spine_binary_count(binary));
     }
     binary_size_put(binary);
 }
@@ -319,8 +314,7 @@ static void binary_members_put(SpineBinary *binary, unsigned int type, unsigned 
         spine_binary_float_put(binary, "y", 0.0);
         binary_mark_color_put(binary, SPINE_COLOR_POINT);
         break;
-    default:
-    {
+    default: {
         const unsigned int slot = spine_binary_count(binary);
         spine_binary_text_put(binary, "end", spine_binary_found(binary, SPINE_LIST_SLOTS, slot));
         (void)binary_outline_put(binary, (flags & 16u) != 0u);

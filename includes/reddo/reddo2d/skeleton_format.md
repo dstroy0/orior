@@ -149,7 +149,7 @@ such placeholder.
 | `boundingbox` | `color` | `vertices` |
 | `point` | `x`, `y`, `rotation`, `color` | none |
 | `clipping` | `end`, `color` | `vertices` |
-| `mesh` | `path`, `width`, `height`, `color`, `hull` | `uvs`, `triangles`, `vertices` |
+| `mesh` | `path`, `width`, `height`, `color`, `hull` | `uvs`, `triangles`, `edges`, `vertices` |
 | `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color` | none |
 | `path` | `closed`, `constantSpeed`, `color` | `lengths`, `vertices` |
 
@@ -191,6 +191,7 @@ covered pixels, painted once. The image of a PNG file is the whole file. The UVs
 |---|---|
 | `uvs` | u and v of each vertex, from 0 to 1 across and down the image |
 | `triangles` | three places of vertices for each triangle, from 0 |
+| `edges` | two places of vertices for each edge, from 0. A mesh can leave them out, as only its edit reads them |
 | `vertices` | x and y of each vertex, or the bones of each vertex with their weights |
 
 A mesh has 3 vertices at least, and two UVs for each vertex. A vertex with weights is the count of its bones, from 1 to

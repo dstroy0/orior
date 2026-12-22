@@ -180,8 +180,8 @@ static int skeleton_whole_below(double value, unsigned int bound)
 }
 
 // The lists of a mesh checked against its vertices, and the bones of its weights found. A mesh has 3 vertices at least,
-// two UVs for each, and triangles of three places below the count of its vertices. Its hull holds no more than its
-// vertices. The answer is REDDO2D_READ, or a refusal
+// two UVs for each, and triangles of three places below the count of its vertices. Each edge is two such places. Its
+// hull holds no more than its vertices. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAttachment *attachment)
 {
     if (attachment->weighted == 0u)
@@ -189,7 +189,7 @@ static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
         attachment->vertices = ((attachment->numbers % 2u) == 0u) ? (attachment->numbers / 2u) : 0u;
     }
     if ((attachment->vertices < 3u) || (attachment->uvs != (2u * attachment->vertices)) ||
-        (attachment->triangles < 3u) || ((attachment->triangles % 3u) != 0u))
+        (attachment->triangles < 3u) || ((attachment->triangles % 3u) != 0u) || ((attachment->edges % 2u) != 0u))
     {
         return REDDO2D_WORD_COUNT;
     }
@@ -197,6 +197,14 @@ static unsigned int skeleton_mesh_resolved(Reddo2dSkeleton *skeleton, Reddo2dAtt
     {
         // a float widens to a double with no loss
         if (!skeleton_whole_below((double)skeleton->numbers[attachment->first_triangle + at], attachment->vertices))
+        {
+            return REDDO2D_RANGE;
+        }
+    }
+    for (unsigned int at = 0u; at < attachment->edges; at += 1u)
+    {
+        // a float widens to a double with no loss
+        if (!skeleton_whole_below((double)skeleton->numbers[attachment->first_edge + at], attachment->vertices))
         {
             return REDDO2D_RANGE;
         }

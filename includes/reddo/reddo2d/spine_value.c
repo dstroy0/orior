@@ -272,6 +272,7 @@ unsigned int spine_list_put(SpineImport *import, const char *word, unsigned int 
         mmgr_line_put(import->out, ((at % SPINE_LINE_NUMBERS) == 0u) ? word : "");
         double number = 0.0;
         answer = spine_number(import, element, NULL, &number);
+        number *= (flip == SPINE_FLIP_HALF) ? 0.5 : 1.0;
         spine_number_put(import->out, ((at & 1u) == flip) ? -number : number);
         const embed_bool ended = (((at + 1u) % SPINE_LINE_NUMBERS) == 0u) || ((at + 1u) == count);
         mmgr_line_put(import->out, ended ? "\n" : "");

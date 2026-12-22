@@ -253,10 +253,10 @@ static unsigned int skeleton_weights_read(SkeletonRead *read, const StatementWor
     return answer;
 }
 
-// A statement of the body of a mesh or a path. A mesh takes `uvs` and `triangles`, and a path takes `lengths`. Both
-// take `vertices` with weights or without. Each line of `vertices` has weights where its third word is no number, and
-// all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part of
-// the body, or a refusal
+// A statement of the body of a mesh or a path. A mesh takes `uvs`, `triangles` and `edges`. A path takes `lengths`.
+// Both take `vertices` with weights or without. Each line of `vertices` has weights where its third word is no number,
+// and all the lines of one attachment agree. The answer is REDDO2D_READ, REDDO2D_NONE for a statement that is no part
+// of the body, or a refusal
 static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
 {
     Reddo2dAttachment *const attachment = &read->skeleton->attachments[read->attachment];
@@ -268,6 +268,10 @@ static unsigned int skeleton_mesh_read(SkeletonRead *read, const StatementWord *
     if (mesh && statement_word_is(words[0], "triangles"))
     {
         return skeleton_run_put(read, words, count, &attachment->first_triangle, &attachment->triangles);
+    }
+    if (mesh && statement_word_is(words[0], "edges"))
+    {
+        return skeleton_run_put(read, words, count, &attachment->first_edge, &attachment->edges);
     }
     if ((!mesh) && statement_word_is(words[0], "lengths"))
     {

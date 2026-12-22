@@ -34,14 +34,11 @@ static const SpineRow s_mesh_rows[] = {{"width", "width", SPINE_ROW_NUMBER, 0u, 
                                        {"height", "height", SPINE_ROW_NUMBER, 0u, 0.0},
                                        {"color", "color", SPINE_ROW_WORD, 0u, 0.0},
                                        {"hull", "hull", SPINE_ROW_NUMBER, 0u, 0.0}};
-static const SpineRow s_linked_rows[] = {{"parent", "parent", SPINE_ROW_WORD, 0u, 0.0},
-                                         {"source", "parent", SPINE_ROW_WORD, 0u, 0.0},
-                                         {"skin", "skin", SPINE_ROW_WORD, 0u, 0.0},
-                                         {"timelines", "timelines", SPINE_ROW_TRUTH, 0u, 1.0},
-                                         {"deform", "timelines", SPINE_ROW_TRUTH, 0u, 1.0},
-                                         {"width", "width", SPINE_ROW_NUMBER, 0u, 0.0},
-                                         {"height", "height", SPINE_ROW_NUMBER, 0u, 0.0},
-                                         {"color", "color", SPINE_ROW_WORD, 0u, 0.0}};
+static const SpineRow s_linked_rows[] = {
+    {"parent", "parent", SPINE_ROW_WORD, 0u, 0.0},     {"source", "parent", SPINE_ROW_WORD, 0u, 0.0},
+    {"skin", "skin", SPINE_ROW_WORD, 0u, 0.0},         {"timelines", "timelines", SPINE_ROW_TRUTH, 0u, 1.0},
+    {"deform", "timelines", SPINE_ROW_TRUTH, 0u, 1.0}, {"width", "width", SPINE_ROW_NUMBER, 0u, 0.0},
+    {"height", "height", SPINE_ROW_NUMBER, 0u, 0.0},   {"color", "color", SPINE_ROW_WORD, 0u, 0.0}};
 static const SpineRow s_path_rows[] = {{"closed", "closed", SPINE_ROW_TRUTH, 0u, 0.0},
                                        {"constantSpeed", "constantSpeed", SPINE_ROW_TRUTH, 0u, 1.0},
                                        {"color", "color", SPINE_ROW_WORD, 0u, 0.0}};
@@ -151,6 +148,14 @@ static unsigned int spine_whole_put(SpineImport *import, unsigned int node, cons
     return spine_list_put(import, name, list, 0u, spine_count(import, list), SPINE_FLIP_NONE);
 }
 
+// The edges of the mesh `node` put on their lines, two vertices for each. The editor of Spine alone reads them, and a
+// file can leave them out. The answer is REDDO2D_READ, or a refusal
+static unsigned int spine_edges_put(SpineImport *import, unsigned int node)
+{
+    const unsigned int list = spine_member(import, node, "edges");
+    return spine_list_put(import, "edges", list, 0u, spine_count(import, list), SPINE_FLIP_HALF);
+}
+
 // The body of the attachment `node` of the type `type`, and its `end`. The answer is REDDO2D_READ, or a refusal
 static unsigned int spine_body_put(SpineImport *import, unsigned int node, const SpineType *type)
 {
@@ -166,17 +171,18 @@ static unsigned int spine_body_put(SpineImport *import, unsigned int node, const
                      : answer;
         // A list of vertices holds two numbers for each vertex at least. The count of a list is an unsigned int, and a
         // double holds it exactly
-        answer = ((answer == REDDO2D_READ) &&
-                  ((count < 0.0) ||
-                   ((2.0 * count) > (double)spine_count(import, spine_member(import, node, "vertices")))))
-                     ? REDDO2D_RANGE
-                     : answer;
+        answer =
+            ((answer == REDDO2D_READ) &&
+             ((count < 0.0) || ((2.0 * count) > (double)spine_count(import, spine_member(import, node, "vertices")))))
+                ? REDDO2D_RANGE
+                : answer;
         // the count of the vertices is far inside an unsigned int where the answer is REDDO2D_READ
         answer = (answer == REDDO2D_READ) ? spine_vertices_put(import, node, 2u * (unsigned int)count) : answer;
         break;
     case SPINE_BODY_MESH:
         answer = spine_whole_put(import, node, "uvs");
         answer = (answer == REDDO2D_READ) ? spine_whole_put(import, node, "triangles") : answer;
+        answer = (answer == REDDO2D_READ) ? spine_edges_put(import, node) : answer;
         answer = (answer == REDDO2D_READ)
                      ? spine_vertices_put(import, node, spine_count(import, spine_member(import, node, "uvs")))
                      : answer;
@@ -197,10 +203,10 @@ static unsigned int spine_type_read(SpineImport *import, unsigned int node, cons
     *type = (word[0] == '\0') ? &s_types[0] : NULL;
     for (unsigned int at = 0u; at < SPINE_TYPES; at += 1u)
     {
-        *type = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_types[at].word,
-                           .cap = REDDO2D_CHAIN_BYTES)
-                    ? &s_types[at]
-                    : *type;
+        *type =
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_types[at].word, .cap = REDDO2D_CHAIN_BYTES)
+                ? &s_types[at]
+                : *type;
     }
     answer = ((answer == REDDO2D_READ) && (*type == NULL)) ? REDDO2D_UNKNOWN : answer;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < SPINE_ROWS(s_refused)); at += 1u)

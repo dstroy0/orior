@@ -288,8 +288,8 @@ typedef struct
 //
 // A mesh holds its vertices in the numbers, as x and y of each. A vertex with weights holds the count of its bones,
 // then x, y and the weight for each bone. The bones of the weights are in the table of links, one for each weight.
-// `uvs` and `triangles` are numbers too, and `vertices` is the count of the vertices. A linked mesh holds the place of
-// its parent mesh. Its texts hold the name of its parent and the name of the skin of its parent
+// `uvs`, `triangles` and `edges` are numbers too, and `vertices` is the count of the vertices. A linked mesh holds the
+// place of its parent mesh. Its texts hold the name of its parent and the name of the skin of its parent
 typedef struct
 {
     unsigned int type;
@@ -306,6 +306,8 @@ typedef struct
     unsigned int uvs;
     unsigned int first_triangle;
     unsigned int triangles;
+    unsigned int first_edge;
+    unsigned int edges;
     unsigned int first_link;
     unsigned int links;
     unsigned int first_length;

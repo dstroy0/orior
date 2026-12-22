@@ -112,8 +112,10 @@ typedef struct
 #define SPINE_NAME 1u
 #define SPINE_LINK 2u
 
-// The numbers of a list that change sign: none, or the numbers at the even places or at the odd places
+// The numbers of a list that change sign: none, or the numbers at the even places or at the odd places. With
+// SPINE_FLIP_HALF each number goes out at its half, as Spine gives each end of an edge at twice its vertex
 #define SPINE_FLIP_NONE 2u
+#define SPINE_FLIP_HALF 3u
 
 // The node of the member `name` of the object `node`, 0 where it has none
 unsigned int spine_member(const SpineImport *import, unsigned int node, const char *name);
