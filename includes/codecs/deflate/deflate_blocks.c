@@ -80,22 +80,116 @@ static unsigned int deflate_run_extra_bits(unsigned int symbol)
     return (symbol == 16u) ? 2u : ((symbol == 17u) ? 3u : ((symbol == 18u) ? 7u : 0u));
 }
 
-// the count of each code of the tokens, and of the one end of the block
-static void deflate_counted(const DeflateToken *tokens, unsigned long long count, const DeflateCodes *codes,
-                            DeflateCounts *counts)
+// the count of each code of the tokens of the bytes at `in`, and of the one end of the block
+static void deflate_counted(const DeflateToken *tokens, unsigned long long count, const unsigned char *in,
+                            const DeflateCodes *codes, DeflateCounts *counts)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = counts, .bytes = sizeof(*counts), .val = 0);
+    unsigned long long at = 0ULL;
     for (unsigned long long token = 0ULL; token < count; token += 1ULL)
     {
-        if (tokens[token].length == 0u)
+        const unsigned int length = tokens[token].length;
+        if (length == 0u)
         {
             counts->literal[tokens[token].value] += 1ULL;
+            at += 1ULL;
             continue;
         }
-        counts->literal[DEFLATE_END_OF_BLOCK + 1u + codes->length[tokens[token].length - DEFLATE_MATCH_FLOOR]] += 1ULL;
+        if ((length & DEFLATE_PLAIN) != 0u)
+        {
+            for (unsigned int byte = 0u; byte < (length ^ DEFLATE_PLAIN); byte += 1u)
+            {
+                counts->literal[in[at + byte]] += 1ULL;
+            }
+            at += length ^ DEFLATE_PLAIN;
+            continue;
+        }
+        counts->literal[DEFLATE_END_OF_BLOCK + 1u + codes->length[length - DEFLATE_MATCH_FLOOR]] += 1ULL;
         counts->distance[deflate_distance_code(codes, tokens[token].value)] += 1ULL;
+        at += length;
     }
     counts->literal[DEFLATE_END_OF_BLOCK] += 1ULL;
+}
+
+// The matches of fewer than DEFLATE_MATCH_GOOD bytes whose codes in `trees` take more bits than their bytes do, each
+// marked plain. A byte with no code takes the longest one. The answer is 1 where a match gave way
+static int deflate_dearer_dropped(const DeflateTokens *parse, const unsigned char *in, const DeflateCodes *codes,
+                                  const DeflateTrees *trees)
+{
+    int dropped = 0;
+    unsigned long long at = 0ULL;
+    for (unsigned long long token = 0ULL; token < parse->count; token += 1ULL)
+    {
+        const unsigned int length = parse->tokens[token].length;
+        if ((length != 0u) && (length < DEFLATE_MATCH_GOOD))
+        {
+            const unsigned int length_code = codes->length[length - DEFLATE_MATCH_FLOOR];
+            const unsigned int distance_code = deflate_distance_code(codes, parse->tokens[token].value);
+            const unsigned int match = trees->lengths[DEFLATE_END_OF_BLOCK + 1u + length_code] +
+                                       deflate_length_extra[length_code] +
+                                       trees->lengths[DEFLATE_LITERAL_CODES + distance_code] +
+                                       deflate_distance_extra[distance_code];
+            unsigned int bytes = 0u;
+            for (unsigned int byte = 0u; byte < length; byte += 1u)
+            {
+                const unsigned int bits = trees->lengths[in[at + byte]];
+                bytes += (bits != 0u) ? bits : DEFLATE_CODE_BITS;
+            }
+            const int dearer = match > bytes;
+            // a length below DEFLATE_MATCH_GOOD and the mark fit an unsigned short
+            parse->tokens[token].length = (unsigned short)(dearer ? (length | DEFLATE_PLAIN) : length);
+            dropped |= dearer;
+        }
+        at += (length != 0u) ? length : 1u;
+    }
+    return dropped;
+}
+
+// The tokens of the block at `start` with no match shorter than DEFLATE_LEAST_LONG, put after the
+// DEFLATE_BLOCK_TOKENS places of `tokens`. A short match gives way to its bytes. A short match can cover the start of a
+// longer one. Thus a match takes back each byte before it that agrees at its distance
+static DeflateTokens deflate_rejoined(const DeflateMatcher *matcher, unsigned long long start, DeflateToken *tokens,
+                                      unsigned long long count)
+{
+    const unsigned char *const in = matcher->in;
+    DeflateTokens longer = {tokens + DEFLATE_BLOCK_TOKENS, 0ULL};
+    unsigned long long at = start;
+    for (unsigned long long token = 0ULL; token < count; token += 1ULL)
+    {
+        const DeflateToken here = tokens[token];
+        if (here.length == 0u)
+        {
+            longer.tokens[longer.count] = here;
+            longer.count += 1ULL;
+            at += 1ULL;
+            continue;
+        }
+        const unsigned long long distance = here.value;
+        unsigned long long from = at;
+        const unsigned long long end = at + here.length;
+        while ((longer.count != 0ULL) && (longer.tokens[longer.count - 1ULL].length == 0u) && (from > distance) &&
+               ((end - from) < DEFLATE_MATCH_CEILING) && (in[from - 1ULL] == in[from - 1ULL - distance]))
+        {
+            from -= 1ULL;
+            longer.count -= 1ULL;
+        }
+        if ((end - from) >= DEFLATE_LEAST_LONG)
+        {
+            // a match is at most DEFLATE_MATCH_CEILING bytes, which fit an unsigned short
+            longer.tokens[longer.count] = (DeflateToken){(unsigned short)(end - from), here.value};
+            longer.count += 1ULL;
+        }
+        else
+        {
+            for (unsigned long long byte = from; byte < end; byte += 1ULL)
+            {
+                longer.tokens[longer.count] = (DeflateToken){0u, in[byte]};
+                longer.count += 1ULL;
+            }
+        }
+        at = end;
+    }
+    return longer;
 }
 
 static int deflate_trees(const DeflateCounts *counts, DeflateTrees *trees)
@@ -223,11 +317,12 @@ static void deflate_align(DeflateWriter *writer)
     deflate_put(writer, 0ULL, (8u - writer->count) & 7u);
 }
 
-// The codes of the tokens, then the end of the block. A match joins its two codes and their extra bits, 48 bits at most,
+// The codes of the tokens of the bytes at `in`, then the end of the block. A match joins its two codes and their extra bits, 48 bits at most,
 // and takes one put
 static void deflate_write_symbols(DeflateWriter *writer, const DeflateToken *tokens, unsigned long long count,
-                                  const DeflateCodes *codes, const DeflateTrees *trees)
+                                  const unsigned char *in, const DeflateCodes *codes, const DeflateTrees *trees)
 {
+    unsigned long long at = 0ULL;
     for (unsigned long long token = 0ULL; (token < count) && (writer->overflow == 0); token += 1ULL)
     {
         const unsigned int value = tokens[token].value;
@@ -235,8 +330,19 @@ static void deflate_write_symbols(DeflateWriter *writer, const DeflateToken *tok
         if (length == 0u)
         {
             deflate_put(writer, trees->codes[value], trees->lengths[value]);
+            at += 1ULL;
             continue;
         }
+        if ((length & DEFLATE_PLAIN) != 0u)
+        {
+            for (unsigned int byte = 0u; byte < (length ^ DEFLATE_PLAIN); byte += 1u)
+            {
+                deflate_put(writer, trees->codes[in[at + byte]], trees->lengths[in[at + byte]]);
+            }
+            at += length ^ DEFLATE_PLAIN;
+            continue;
+        }
+        at += length;
         const unsigned int length_code = codes->length[length - DEFLATE_MATCH_FLOOR];
         const unsigned int distance_code = deflate_distance_code(codes, value);
         const unsigned int length_symbol = DEFLATE_END_OF_BLOCK + 1u + length_code;
@@ -255,7 +361,7 @@ static void deflate_write_symbols(DeflateWriter *writer, const DeflateToken *tok
 }
 
 static void deflate_write_dynamic(DeflateWriter *writer, const DeflateToken *tokens, unsigned long long count,
-                                  const DeflateCodes *codes, const DeflateTrees *trees, unsigned int last)
+                                  const unsigned char *in, const DeflateCodes *codes, const DeflateTrees *trees, unsigned int last)
 {
     deflate_put(writer, last, 1u);
     deflate_put(writer, 2u, 2u);
@@ -272,15 +378,15 @@ static void deflate_write_dynamic(DeflateWriter *writer, const DeflateToken *tok
         deflate_put(writer, trees->code_length_codes[symbol], trees->code_length_lengths[symbol]);
         deflate_put(writer, trees->run_extras[run], deflate_run_extra_bits(symbol));
     }
-    deflate_write_symbols(writer, tokens, count, codes, trees);
+    deflate_write_symbols(writer, tokens, count, in, codes, trees);
 }
 
 static void deflate_write_fixed(DeflateWriter *writer, const DeflateToken *tokens, unsigned long long count,
-                                const DeflateCodes *codes, const DeflateTrees *fixed, unsigned int last)
+                                const unsigned char *in, const DeflateCodes *codes, const DeflateTrees *fixed, unsigned int last)
 {
     deflate_put(writer, last, 1u);
     deflate_put(writer, 1u, 2u);
-    deflate_write_symbols(writer, tokens, count, codes, fixed);
+    deflate_write_symbols(writer, tokens, count, in, codes, fixed);
 }
 
 static void deflate_write_stored(DeflateWriter *writer, const unsigned char *in, unsigned long long in_bytes,
@@ -321,20 +427,46 @@ unsigned long long deflate_raw_bound(unsigned long long in_bytes)
     return in_bytes + (DEFLATE_STORED_FRAME * blocks);
 }
 
-// The block of the `count` tokens of the bytes of `part`. It takes the form of the fewest bits: codes of its own, the
-// fixed codes, or stored. `last` is 1 for the last block. The answer is 0 where the codes have no cell
-static int deflate_block_written(DeflateWriter *writer, const DeflateToken *tokens, unsigned long long count,
-                                 const EngineBytesRequest *part, const DeflateCodes *codes, DeflateTrees *trees,
-                                 const DeflateTrees *fixed, unsigned int last)
+// The bits of a parse of a block with own codes. The first codes give the price of each short match, and the codes of
+// what stays go into `trees`. The answer is 0 where the codes have no cell
+static unsigned long long deflate_priced(const DeflateTokens *parse, const unsigned char *in, const DeflateCodes *codes,
+                                         DeflateCounts *counts, DeflateTrees *trees)
 {
-    DeflateCounts counts;
-    deflate_counted(tokens, count, codes, &counts);
-    if (!deflate_trees(&counts, trees))
+    deflate_counted(parse->tokens, parse->count, in, codes, counts);
+    if (!deflate_trees(counts, trees))
+    {
+        return 0ULL;
+    }
+    if (deflate_dearer_dropped(parse, in, codes, trees))
+    {
+        deflate_counted(parse->tokens, parse->count, in, codes, counts);
+        if (!deflate_trees(counts, trees))
+        {
+            return 0ULL;
+        }
+    }
+    return deflate_dynamic_bits(counts, trees);
+}
+
+// The block of the bytes of `part`, from the one of its two parses that takes fewer bits. It takes the form of the
+// fewest bits: codes of its own, the fixed codes, or stored. `trees` holds the codes of each parse, then the fixed ones.
+// `last` is 1 for the last block. The answer is 0 where the codes have no cell
+static int deflate_block_written(DeflateWriter *writer, const DeflateTokens *parses, const EngineBytesRequest *part,
+                                 const DeflateCodes *codes, DeflateTrees *trees, unsigned int last)
+{
+    DeflateCounts counts[2];
+    const unsigned long long all = deflate_priced(&parses[0], part->in, codes, &counts[0], &trees[0]);
+    const unsigned long long longer = deflate_priced(&parses[1], part->in, codes, &counts[1], &trees[1]);
+    if ((all == 0ULL) || (longer == 0ULL))
     {
         return 0;
     }
-    const unsigned long long own = deflate_dynamic_bits(&counts, trees);
-    const unsigned long long shared = 3ULL + deflate_symbol_bits(&counts, fixed);
+    const unsigned int taken = (longer < all) ? 1u : 0u;
+    const DeflateToken *const tokens = parses[taken].tokens;
+    const unsigned long long count = parses[taken].count;
+    const DeflateTrees *const fixed = &trees[2];
+    const unsigned long long own = (longer < all) ? longer : all;
+    const unsigned long long shared = 3ULL + deflate_symbol_bits(&counts[taken], fixed);
     const unsigned long long stored = 8ULL * deflate_raw_bound(part->in_bytes);
     if ((stored < own) && (stored < shared))
     {
@@ -342,11 +474,11 @@ static int deflate_block_written(DeflateWriter *writer, const DeflateToken *toke
     }
     else if (shared < own)
     {
-        deflate_write_fixed(writer, tokens, count, codes, fixed, last);
+        deflate_write_fixed(writer, tokens, count, part->in, codes, fixed, last);
     }
     else
     {
-        deflate_write_dynamic(writer, tokens, count, codes, trees, last);
+        deflate_write_dynamic(writer, tokens, count, part->in, codes, &trees[taken], last);
     }
     return 1;
 }
@@ -367,7 +499,7 @@ static int deflate_part_blocks(DeflateWriter *writer, DeflateMatcher *matcher, u
 {
     unsigned long long at = from;
     int whole = 0;
-    deflate_fixed_trees(&trees[1]);
+    deflate_fixed_trees(&trees[2]);
     deflate_primed(matcher, from);
     while (!whole && (writer->overflow == 0))
     {
@@ -375,7 +507,8 @@ static int deflate_part_blocks(DeflateWriter *writer, DeflateMatcher *matcher, u
         const unsigned long long count = deflate_parse_part(matcher, &at, tokens, DEFLATE_BLOCK_TOKENS);
         const EngineBytesRequest block = {.in = matcher->in + start, .in_bytes = at - start};
         whole = at == matcher->in_bytes;
-        if (!deflate_block_written(writer, tokens, count, &block, codes, &trees[0], &trees[1], whole ? last : 0u))
+        const DeflateTokens parses[2] = {{tokens, count}, deflate_rejoined(matcher, start, tokens, count)};
+        if (!deflate_block_written(writer, parses, &block, codes, trees, whole ? last : 0u))
         {
             return 0;
         }
@@ -414,12 +547,17 @@ static int deflate_part_written(void *context, unsigned long long item)
     // the parse reads no link before it writes it
     matcher.chain = (embed_u32 *)platform_cell_taken(DEFLATE_WINDOW * sizeof(embed_u32), platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY);
+    matcher.shorts = (embed_u32 *)platform_cell_cleared((size_t)1u << DEFLATE_SHORT_BITS, sizeof(embed_u32),
+                                                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    // The tokens of the parse of a block, then those of its long matches. A short match is at most
+    // DEFLATE_LEAST_LONG - 1 bytes, each a token there
     DeflateToken *const tokens = (DeflateToken *)platform_cell_taken(
-        DEFLATE_BLOCK_TOKENS * sizeof(DeflateToken), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    // the codes of a block, then the fixed codes
+        DEFLATE_BLOCK_TOKENS * DEFLATE_LEAST_LONG * sizeof(DeflateToken), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    // the codes of each parse of a block, then the fixed codes
     DeflateTrees *const trees = (DeflateTrees *)platform_cell_cleared(
-        2u, sizeof(DeflateTrees), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    int ok = (matcher.heads != NULL) && (matcher.chain != NULL) && (tokens != NULL) && (trees != NULL);
+        3u, sizeof(DeflateTrees), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    int ok = (matcher.heads != NULL) && (matcher.chain != NULL) && (matcher.shorts != NULL) && (tokens != NULL) && (trees != NULL);
     DeflateWriter writer = {out, bound, 0ULL, 0ULL, 0u, 0};
     ok = ok && deflate_part_blocks(&writer, &matcher, from, tokens, trees, parts->codes, last);
     if (ok && (writer.overflow != 0))
@@ -429,6 +567,7 @@ static int deflate_part_written(void *context, unsigned long long item)
     }
     platform_cell_released(trees, platform_place_g_program_owner);
     platform_cell_released(tokens, platform_place_g_program_owner);
+    platform_cell_released(matcher.shorts, platform_place_g_program_owner);
     platform_cell_released(matcher.chain, platform_place_g_program_owner);
     platform_cell_released(matcher.heads, platform_place_g_program_owner);
     // the bound of a part is far inside 32 bits

@@ -157,7 +157,8 @@ typedef struct
 //
 // Then come the lanes of the bake, which draw its frames at the same time (bake_lane.c). `whole` is the bake that a
 // lane is a copy of, and the bake itself for the first lane. `room` is the room of the paint of a lane (svg.h), NULL
-// where the paint takes its own cells.
+// where the paint takes its own cells. `reach` is the left, the top, the right and the bottom of what the blends of
+// the frame wrote, and a right of 0 is nothing.
 //
 // A pose bake outlasts the call that began it. Thus its bake holds a copy of that call and of its measure, and its call
 // and its measure point to them. The refusal of a paint of a pose bake goes into its own line
@@ -198,6 +199,7 @@ struct Bake
     unsigned int lanes_count;
     void *lanes_cell;
     void *room;
+    unsigned int reach[4];
 };
 
 // The place of a lane among the `count` lanes of a pass. Then come the page that the pass fills and its raster, and the
@@ -214,9 +216,10 @@ typedef struct
 // A place of a turn in degrees and a scale at x, y, as a transform. A point goes through the scale, the turn, then
 // the move
 VectorTransform bake_placed(float x, float y, float rotation, float scale_x, float scale_y);
-// The box of the covered pixels of `raster` into `box`: left, top, width and height. The rows go through memor.run
-// and memor.run_last. 1, or 0 where no pixel has a covered byte
-unsigned int bake_covered(const Raster *raster, unsigned int *box);
+// The box of the covered pixels of `raster` into `box`: left, top, width and height. No pixel outside the box `within`
+// has cover, and NULL is the whole raster. The rows go through memor.run and memor.run_last. 1, or 0 where no pixel
+// has a covered byte
+unsigned int bake_covered(const Raster *raster, const unsigned int *within, unsigned int *box);
 // the box `box` of `raster` made clear again, one row at a time
 void bake_cleared(const Raster *raster, const unsigned int *box);
 // the bytes of the text of the document of the inline shapes and the PNG parts of `skeleton`, at most

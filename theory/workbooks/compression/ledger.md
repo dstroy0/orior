@@ -3315,9 +3315,20 @@ the time. A binary tree of each key holds the same places in the order of their 
 reads one path, and the nearest of the longest lies on that path. The byte coder takes the tree.
 
 The matcher of deflate takes the chain with a bound of 64 places. An insert into a chain is one store, and an insert
-into a tree is a whole find. The parse of an image thus searches only where a token starts. A match has 5 bytes or
-more, as the codes of a shorter one cost more than its bytes do. The 17 pages of 2,048 by 2,048 pixels of a baked
-skeleton take 48,271,748 bytes with the chain, and 49,470,491 bytes with the tree.
+into a tree is a whole find. The parse of an image thus searches only where a token starts.
+
+A match of 3 or 4 bytes
+pays on art of few colors, and costs more than its bytes on noisy pixels. Each block of 65,536 tokens thus has two
+token lists from the one search. The first keeps each match, and the second keeps the matches of 5 bytes or more.
+In the second, a match takes back the bytes before it that agree at its distance. The block takes the list of fewer
+bits, with the bits of its code tables in the count.
+
+| set | matches of 5 bytes or more alone | the lesser of two lists a block |
+|---|---|---|
+| 17 pages of 2,048 by 2,048 pixels of a baked skeleton | 48,271,748 | 48,214,586 |
+| one page of flat art | 178,922 | 158,968 |
+
+The 17 pages take 49,470,491 bytes with the tree.
 
 The bench gives the byte form with each matcher, on the 5960X:
 

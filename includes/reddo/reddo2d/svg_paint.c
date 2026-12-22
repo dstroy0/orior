@@ -60,6 +60,48 @@ unsigned int svg_paint_cover_made(SvgPaint *paint, VectorOutline *outline, unsig
     return 1u;
 }
 
+// the byte of a share of a cover from 0 to 1
+EMBED_INLINE embed_u32 paint_share(float cover, float alpha)
+{
+    return (embed_u32)((cover * alpha * 255.0f) + 0.5f);
+}
+
+// The columns with cover of the row `cover` of `width` columns, into `span`: the first, and the one after the last. A
+// part that turns leaves much of its box clear, and the row paints none of that
+EMBED_INLINE void paint_span(const float *cover, unsigned int width, unsigned int *span)
+{
+    // a cover of 0 is four clear bytes
+    const size_t bytes = (size_t)width * sizeof(float);
+    const size_t clear = EMBED_CALL(memor.run, MemoriaCfg, .src = cover, .bytes = bytes, .val = 0u);
+    const size_t clear_end =
+        (clear == bytes) ? 0u : EMBED_CALL(memor.run_last, MemoriaCfg, .src = cover, .bytes = bytes, .val = 0u);
+    // a row holds fewer columns than an unsigned int counts
+    span[0] = (unsigned int)(clear / sizeof(float));
+    span[1] = width - (unsigned int)(clear_end / sizeof(float));
+}
+
+// The pixels of an image at the columns `span` of the row of the box at `x`, `y`, into the row of the paint. Each goes
+// times the share of its cover. The parts of the transform that a row does not change stay out of the loop
+static void paint_image_row(SvgPaint *paint, const PaintSource *source, const float *cover, const unsigned int *span,
+                            unsigned int x, unsigned int y)
+{
+    const SvgPattern pattern = source->pattern;
+    const VectorTransform inverse = pattern.inverse;
+    const float alpha = source->alpha;
+    const float pixel_y = (float)y + 0.5f;
+    const float row_x = inverse.skew_x * pixel_y;
+    const float row_y = inverse.scale_y * pixel_y;
+    embed_u32 *const row = paint->row;
+    for (unsigned int across = span[0]; across < span[1]; across += 1u)
+    {
+        const float pixel_x = (float)(x + across) + 0.5f;
+        const float tile_x = (inverse.scale_x * pixel_x) + row_x + inverse.move_x;
+        const float tile_y = (inverse.skew_y * pixel_x) + row_y + inverse.move_y;
+        row[across] = svg_lanes_packed(
+            svg_lanes_scaled(svg_tile_mixed(&pattern, tile_x, tile_y), paint_share(cover[across], alpha)));
+    }
+}
+
 // the cover of `outline` painted by `source` over the layer at the top of the stack
 static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int rule, const PaintSource *source)
 {
@@ -74,11 +116,20 @@ static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int 
     for (unsigned int down = 0u; down < (unsigned int)box[3]; down += 1u)
     {
         const unsigned int y = (unsigned int)box[1] + down;
-        for (unsigned int across = 0u; across < width; across += 1u)
+        const float *const covers = paint->cover + ((size_t)down * width);
+        unsigned int span[2];
+        paint_span(covers, width, span);
+        const int image = (source->kind == PAINT_PATTERN) && (source->pattern.smooth == 1u);
+        if (image)
         {
-            const float cover = paint->cover[(down * width) + across];
+            // the box lies inside the pixels of the paint: its places are not negative
+            paint_image_row(paint, source, covers, span, (unsigned int)box[0], y);
+        }
+        for (unsigned int across = span[0]; (across < span[1]) && !image; across += 1u)
+        {
+            const float cover = covers[across];
             // a share of a cover from 0 to 1 is a byte from 0 to 255
-            const embed_u32 share = (embed_u32)((cover * source->alpha * 255.0f) + 0.5f);
+            const embed_u32 share = paint_share(cover, source->alpha);
             const float x = (float)((unsigned int)box[0] + across);
             const embed_u32 color = ((share == 0u) || (source->kind == SVG_GRADIENT_SOLID)) ? source->color
                                     : (source->kind == PAINT_PATTERN)
@@ -87,8 +138,8 @@ static void paint_covered(SvgPaint *paint, VectorOutline *outline, unsigned int 
             paint->row[across] = (share == 0u) ? 0u : svg_pixel_scaled(color, share);
         }
         EMBED_CALL(compositor_over, CompositorOverCfg,
-                   .target = layer + ((size_t)y * paint->width) + (unsigned int)box[0], .source = paint->row,
-                   .count = width);
+                   .target = layer + ((size_t)y * paint->width) + (unsigned int)box[0] + span[0],
+                   .source = paint->row + span[0], .count = (span[1] > span[0]) ? (span[1] - span[0]) : 0u);
     }
 }
 

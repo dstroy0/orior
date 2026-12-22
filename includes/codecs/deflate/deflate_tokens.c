@@ -63,16 +63,25 @@ EMBED_INLINE embed_u32 deflate_word(const DeflateMatcher *matcher, unsigned long
     return (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = matcher->in + at, .width = MMGR_ENDIAN_32);
 }
 
+// the root of the key of the first three bytes of `word`
+EMBED_INLINE embed_u32 *deflate_short(const DeflateMatcher *matcher, embed_u32 word)
+{
+    const unsigned long long spread = ((word & 0xFFFFFFu) * DEFLATE_KEY_MULTIPLIER) & 0xFFFFFFFFULL;
+    return &matcher->shorts[spread >> (32u - DEFLATE_SHORT_BITS)];
+}
+
 // The place `at` put at the head of the chain of its key. The answer is the head before it, a place plus 1, or 0. One
 // multiply and one shift give the key: the top bits of the low 32 bits of the word times Knuth's multiplier
 EMBED_INLINE unsigned long long deflate_chained(DeflateMatcher *matcher, unsigned long long at)
 {
-    const unsigned long long spread = (deflate_word(matcher, at) * DEFLATE_KEY_MULTIPLIER) & 0xFFFFFFFFULL;
+    const embed_u32 word = deflate_word(matcher, at);
+    const unsigned long long spread = (word * DEFLATE_KEY_MULTIPLIER) & 0xFFFFFFFFULL;
     embed_u32 *const head = &matcher->heads[spread >> (32u - matcher->key_bits)];
     const embed_u32 before = *head;
     matcher->chain[at & (DEFLATE_WINDOW - 1ULL)] = before;
     // DEFLATE_INPUT_CEILING bounds the input, and a place plus 1 thus fits 32 bits
     *head = (embed_u32)(at + 1ULL);
+    *deflate_short(matcher, word) = (embed_u32)(at + 1ULL);
     return before;
 }
 
@@ -127,9 +136,9 @@ static unsigned long long deflate_agree(const DeflateMatcher *matcher, unsigned 
 }
 
 // The match at `at` that is longer than `floor`: of the first `places` places of its chain, the longest, and of the
-// longest the nearest. The floor is DEFLATE_WORD_BYTES or more. The place goes into its chain. The answer is 0 for no such match, and for a place with no whole
-// word before the end. The lazy parse
-// asks for one place twice in turn, and the second ask reads the first answer.
+// longest the nearest. A floor of 0 takes any match, one of three bytes too. The place goes into its chain.
+// The answer is 0 for no such match, and for a place with no whole word before the end. The lazy parse asks for one
+// place twice in turn, and the second ask reads the first answer.
 //
 // A longer match has the same four bytes up to the byte past the best one. One compare of those words thus
 // leaves out most places. The links of a chain go down. A link that does not is from a
@@ -149,8 +158,12 @@ static unsigned long long deflate_find(DeflateMatcher *matcher, unsigned long lo
         return 0ULL;
     }
     const unsigned long long limit = (rest < DEFLATE_MATCH_CEILING) ? rest : DEFLATE_MATCH_CEILING;
+    // the place that the key of three bytes had, before this place takes its root
+    const unsigned long long near = *deflate_short(matcher, deflate_word(matcher, at));
     unsigned long long candidate = deflate_chained(matcher, at);
-    unsigned long long best = floor;
+    // a word finds a match of four bytes or more
+    const unsigned long long least = (floor == 0ULL) ? DEFLATE_MATCH_FLOOR : floor;
+    unsigned long long best = least;
     // the word ends at the byte past the best match, and inside the limit
     unsigned long long tail = ((best < limit) ? best : (limit - 1ULL)) - (DEFLATE_WORD_BYTES - 1ULL);
     embed_u32 word = deflate_word(matcher, at + tail);
@@ -175,8 +188,15 @@ static unsigned long long deflate_find(DeflateMatcher *matcher, unsigned long lo
         const unsigned long long link = matcher->chain[earlier & (DEFLATE_WINDOW - 1ULL)];
         candidate = (link < candidate) ? link : 0ULL;
     }
+    if (best == least)
+    {
+        const int three = (floor == 0ULL) && (near != 0ULL) && ((at - (near - 1ULL)) <= DEFLATE_WINDOW) &&
+                          (((deflate_word(matcher, near - 1ULL) ^ deflate_word(matcher, at)) & 0xFFFFFFu) == 0u);
+        best = three ? DEFLATE_MATCH_FLOOR : 0ULL;
+        *distance = three ? (at - (near - 1ULL)) : 0ULL;
+    }
     matcher->ahead = at + 1ULL;
-    matcher->ahead_length = (best > floor) ? best : 0ULL;
+    matcher->ahead_length = best;
     matcher->ahead_distance = *distance;
     return matcher->ahead_length;
 }
@@ -191,6 +211,7 @@ static unsigned long long deflate_run_chained(DeflateMatcher *matcher, unsigned 
     {
         return from;
     }
+    // `last` alone takes the root of the key of three bytes, as the nearest place
     for (unsigned long long next = from; next < last; next += 1ULL)
     {
         // the place before `next`, plus 1. DEFLATE_INPUT_CEILING bounds the input, and it fits 32 bits
@@ -219,7 +240,7 @@ unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long lon
     while ((at < matcher->in_bytes) && (count < room))
     {
         unsigned long long distance = 0ULL;
-        const unsigned long long length = deflate_find(matcher, at, DEFLATE_CHAIN_CEILING, DEFLATE_WORD_BYTES, &distance);
+        const unsigned long long length = deflate_find(matcher, at, DEFLATE_CHAIN_CEILING, 0ULL, &distance);
         if (length == 0ULL)
         {
             deflate_token(tokens, &count, 0ULL, matcher->in[at]);

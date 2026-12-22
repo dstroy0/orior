@@ -14,9 +14,15 @@
 #define DEFLATE_STORED_FRAME 5ULL
 // the chains of the matcher at most, whose heads stay in the cache of a processor
 #define DEFLATE_KEYS (1ULL << 16u)
-// The bytes of the word that the matcher reads at a place, which is its key. A match is longer than its key, as the
-// codes of a match of 4 bytes cost more than the bytes do
+// The bytes of the word that the matcher reads at a place, which is its key
 #define DEFLATE_WORD_BYTES 4ULL
+// The roots of the keys of three bytes. Each has the nearest place alone, for a match shorter than a word
+#define DEFLATE_SHORT_BITS 15u
+// The shortest match that a block keeps is DEFLATE_MATCH_FLOOR or DEFLATE_LEAST_LONG bytes. The block takes the one
+// that gives it fewer bits
+#define DEFLATE_LEAST_LONG 5u
+// A token whose match gave way to its bytes. The mark joins its length, and the bytes come from the input
+#define DEFLATE_PLAIN 0x8000u
 // The bounds of a find. It reads DEFLATE_CHAIN_CEILING places of a chain at most. After a match of DEFLATE_MATCH_GOOD
 // bytes, the next find reads a quarter of the places. A match of DEFLATE_MATCH_LAZY bytes needs no next find
 #define DEFLATE_CHAIN_CEILING 64u
@@ -47,6 +53,13 @@ typedef struct
     unsigned short value;
 } DeflateToken;
 
+// the tokens of a block and their count
+typedef struct
+{
+    DeflateToken *tokens;
+    unsigned long long count;
+} DeflateTokens;
+
 typedef struct
 {
     unsigned long long weight;
@@ -56,14 +69,16 @@ typedef struct
 } DeflateNode;
 
 // The matcher of one input. `heads` holds the nearest place of each key, plus 1, and 0 for none. `chain` holds a ring of
-// DEFLATE_WINDOW links, each the place before with the same key, plus 1. `ahead` is the place plus 1 of the last find,
-// and `ahead_length` and `ahead_distance` are its answer. The caller sets `ahead` to 0
+// DEFLATE_WINDOW links, each the place before with the same key, plus 1. `shorts` holds the nearest place of each key of
+// three bytes, plus 1. `ahead` is the place plus 1 of the last find, and `ahead_length` and `ahead_distance` are its
+// answer. The caller sets `ahead` to 0
 typedef struct
 {
     const unsigned char *in;
     unsigned long long in_bytes;
     embed_u32 *heads;
     embed_u32 *chain;
+    embed_u32 *shorts;
     unsigned int key_bits;
     unsigned long long ahead;
     unsigned long long ahead_length;

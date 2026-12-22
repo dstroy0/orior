@@ -125,6 +125,23 @@ static void repeat_checked(void)
               "rows that repeat 16 KiB apart over 3 parts pack to 1 in 32 of their bytes at most, and read back");
 }
 
+// a page whose top half has pixels of 8 colors, and whose bottom half has a noisy ramp of one color
+static void mixed_checked(void)
+{
+    noise_put(0u, CHECK_SIDE);
+    for (unsigned int at = 0u; at < (CHECK_SIDE * CHECK_SIDE); at += 1u)
+    {
+        const unsigned int pick = (s_pixels[at] >> 16u) & 7u;
+        const unsigned int ramp = 0x20u + ((at % CHECK_SIDE) / 8u) + pick;
+        s_pixels[at] = (at < ((CHECK_SIDE / 2u) * CHECK_SIDE)) ? (0xff102030u + (pick * 0x00150b07u))
+                                                               : (0xff000000u | (ramp << 8u));
+    }
+    unsigned long long size = 0ULL;
+    cli_check((written(CHECK_SIDE, CHECK_SIDE, sizeof(s_file), &size) == REDDO2D_READ) && (size < (1ULL << 21u)) &&
+                  read_back(size, CHECK_SIDE, CHECK_SIDE),
+              "a page of short matches and of noise packs to half of its bytes at most, and reads back");
+}
+
 static void small_checked(void)
 {
     noise_put(0u, 1u);
@@ -160,6 +177,7 @@ int program_main(int word_count, char **words)
     plain_checked();
     noise_checked();
     repeat_checked();
+    mixed_checked();
     small_checked();
     refusals_checked();
     return cli_on_check();

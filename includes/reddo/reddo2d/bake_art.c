@@ -217,16 +217,18 @@ unsigned long long bake_art_bytes(const Reddo2dSkeleton *skeleton)
     return bytes;
 }
 
-unsigned int bake_covered(const Raster *raster, unsigned int *box)
+unsigned int bake_covered(const Raster *raster, const unsigned int *within, unsigned int *box)
 {
-    const size_t row_bytes = (size_t)raster->width * sizeof(Color);
+    const unsigned int whole[4] = {0u, 0u, raster->width, raster->height};
+    const unsigned int *const bounds = (within != NULL) ? within : whole;
+    const size_t row_bytes = (size_t)bounds[2] * sizeof(Color);
     unsigned int top = raster->height;
     unsigned int bottom = 0u;
     unsigned int left = raster->width;
     unsigned int right = 0u;
-    for (unsigned int y = 0u; y < raster->height; y += 1u)
+    for (unsigned int y = bounds[1]; y < (bounds[1] + bounds[3]); y += 1u)
     {
-        const Color *const row = raster->pixels + ((size_t)y * raster->width);
+        const Color *const row = raster->pixels + ((size_t)y * raster->width) + bounds[0];
         const size_t clear = EMBED_CALL(memor.run, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
         if (clear == row_bytes)
         {
@@ -234,8 +236,8 @@ unsigned int bake_covered(const Raster *raster, unsigned int *box)
         }
         const size_t clear_end = EMBED_CALL(memor.run_last, MemoriaCfg, .src = row, .bytes = row_bytes, .val = 0u);
         // a row holds fewer pixels than an unsigned int counts
-        const unsigned int first = (unsigned int)(clear / sizeof(Color));
-        const unsigned int last = raster->width - (unsigned int)(clear_end / sizeof(Color));
+        const unsigned int first = bounds[0] + (unsigned int)(clear / sizeof(Color));
+        const unsigned int last = bounds[0] + bounds[2] - (unsigned int)(clear_end / sizeof(Color));
         top = (y < top) ? y : top;
         bottom = y + 1u;
         left = (first < left) ? first : left;
@@ -282,7 +284,7 @@ static unsigned int art_group_box(Bake *bake, const Reddo2dAttachment *attachmen
         *args->refused_out = attachment->line;
         return answer;
     }
-    (void)bake_covered(raster, box);
+    (void)bake_covered(raster, NULL, box);
     const unsigned int answer_kept =
         (kept[BAKE_GROUP_MESH] != 0u) ? bake_mesh_kept(bake, raster, box, &kept[BAKE_GROUP_KEPT]) : REDDO2D_READ;
     bake_cleared(raster, box);

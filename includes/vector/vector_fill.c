@@ -66,24 +66,41 @@ EMBED_INLINE unsigned int fill_crossings_found(const FillCtx *args)
 }
 
 // A run across the row from x0 to x1 in pixels, counted into the counts of the fill across the samples that it covers.
-// Inside it the count goes a whole pixel at a time. The span of the samples of the runs of the row grows to hold it. A
+// The pixels inside it take their samples whole. The span of the samples of the runs of the row grows to hold it. A
 // sample is at the middle of its part of a pixel, the first at or past each end
 EMBED_INLINE void fill_run_counted(const FillCtx *args)
 {
     const int first = (int)arith_ceil_f32((args->x0 * (float)FILL_SAMPLES) - 0.5f);
     const int end = (int)arith_ceil_f32((args->x1 * (float)FILL_SAMPLES) - 0.5f);
-    int sample = (first < 0) ? 0 : first;
+    const int sample = (first < 0) ? 0 : first;
     const int stop = (end > args->samples_width) ? args->samples_width : end;
     *args->seen_from = ((sample < stop) && (sample < *args->seen_from)) ? sample : *args->seen_from;
     *args->seen_to = ((sample < stop) && (stop > *args->seen_to)) ? stop : *args->seen_to;
-    while (sample < stop)
+    if (sample >= stop)
     {
-        const int whole =
-            (((sample % (int)FILL_SAMPLES) == 0) && (sample + (int)FILL_SAMPLES <= stop)) ? (int)FILL_SAMPLES : 1;
-        // a pixel's count of its samples is 16 at most, and the sample lies on the row
-        args->fill->counts[(unsigned int)sample / FILL_SAMPLES] =
-            (unsigned char)(args->fill->counts[(unsigned int)sample / FILL_SAMPLES] + whole);
-        sample += whole;
+        return;
+    }
+    // the samples lie on the row, and are not negative
+    const unsigned int from = (unsigned int)sample;
+    const unsigned int to = (unsigned int)stop;
+    const unsigned int left = from / FILL_SAMPLES;
+    const unsigned int right = to / FILL_SAMPLES;
+    unsigned char *const counts = args->fill->counts;
+    if (left == right)
+    {
+        // a pixel's count of its samples stays inside a byte, here and below
+        counts[left] = (unsigned char)(counts[left] + (to - from));
+        return;
+    }
+    counts[left] = (unsigned char)(counts[left] + (FILL_SAMPLES - (from % FILL_SAMPLES)));
+    for (unsigned int pixel = left + 1u; pixel < right; pixel += 1u)
+    {
+        counts[pixel] = (unsigned char)(counts[pixel] + FILL_SAMPLES);
+    }
+    // a run that ends with a whole pixel has no part of the next one, which can lie past the row
+    if ((to % FILL_SAMPLES) != 0u)
+    {
+        counts[right] = (unsigned char)(counts[right] + (to % FILL_SAMPLES));
     }
 }
 

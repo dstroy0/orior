@@ -433,18 +433,33 @@ unsigned int svg_gradient_made(SvgGradientCtx *args);
 // the color of the gradient at the middle of the pixel x, y of the raster, multiplied by its alpha
 embed_u32 svg_gradient_color(const SvgGradient *gradient, float x, float y);
 
-// A pixel multiplied by `share`, 0 to 255, in each channel, rounded. The channels go in four lanes of 16 bits, as the
-// glass spreads them (bead.c)
+// the lanes of a pixel: blue at bit 0, red at 16, green at 32 and alpha at 48, a byte each, and the half of each lane
+#define SVG_LANES 0x00ff00ff00ff00ffULL
+#define SVG_LANE_HALF 0x0080008000800080ULL
+
+EMBED_INLINE unsigned long long svg_lanes(embed_u32 pixel)
+{
+    return (unsigned long long)(pixel & 0x00ff00ffu) | ((unsigned long long)(pixel & 0xff00ff00u) << 24u);
+}
+
+EMBED_INLINE embed_u32 svg_lanes_packed(unsigned long long lanes)
+{
+    // the lanes hold a byte each, which the pixel's bytes take whole
+    return (embed_u32)(lanes & 0x00ff00ffULL) | (embed_u32)((lanes >> 24u) & 0xff00ff00ULL);
+}
+
+// The lanes multiplied by `share`, 0 to 255, each rounded. Each lane holds 255 times 255 at most, and the round keeps
+// it inside its 16 bits
+EMBED_INLINE unsigned long long svg_lanes_scaled(unsigned long long lanes, embed_u32 share)
+{
+    const unsigned long long lifted = (lanes * share) + SVG_LANE_HALF;
+    return ((lifted + ((lifted >> 8u) & SVG_LANES)) >> 8u) & SVG_LANES;
+}
+
+// a pixel multiplied by `share`, 0 to 255, in each channel, rounded
 EMBED_INLINE embed_u32 svg_pixel_scaled(embed_u32 pixel, embed_u32 share)
 {
-    const unsigned long long lanes =
-        ((unsigned long long)(pixel & 0x00ff00ffu) | ((unsigned long long)(pixel & 0xff00ff00u) << 24u)) * share;
-    // each lane holds 255 times 255 at most, and the round keeps it inside its 16 bits
-    const unsigned long long lifted = lanes + 0x0080008000800080ULL;
-    const unsigned long long rounded =
-        ((lifted + ((lifted >> 8u) & 0x00ff00ff00ff00ffULL)) >> 8u) & 0x00ff00ff00ff00ffULL;
-    // the lanes hold a byte each, which the pixel's bytes take whole
-    return (embed_u32)(rounded & 0x00ff00ffULL) | (embed_u32)((rounded >> 24u) & 0xff00ff00ULL);
+    return svg_lanes_packed(svg_lanes_scaled(svg_lanes(pixel), share));
 }
 
 // a color of 0xAARRGGBB multiplied by its alpha
@@ -571,47 +586,55 @@ typedef struct
     unsigned int smooth;
 } SvgPattern;
 
-// The pixel of a share from 0 to 256 of `second` and the rest of `first`, in two lanes of 16 bits at once. A lane holds
-// 255 times 256 and the half at most, and no lane carries into the next
-EMBED_INLINE embed_u32 svg_pixels_mixed(embed_u32 first, embed_u32 second, embed_u32 share)
+// The lanes of a share from 0 to 256 of `second` and the rest of `first`. A lane holds 255 times 256 and the half at
+// most, and no lane carries into the next
+EMBED_INLINE unsigned long long svg_lanes_mixed(unsigned long long first, unsigned long long second, embed_u32 share)
 {
-    const embed_u32 keep = 256u - share;
-    const embed_u32 red_blue =
-        ((((first & 0x00ff00ffu) * keep) + ((second & 0x00ff00ffu) * share) + 0x00800080u) >> 8u) & 0x00ff00ffu;
-    const embed_u32 alpha_green =
-        ((((first >> 8u) & 0x00ff00ffu) * keep) + (((second >> 8u) & 0x00ff00ffu) * share) + 0x00800080u) & 0xff00ff00u;
-    return red_blue | alpha_green;
+    return (((first * (256u - share)) + (second * share) + SVG_LANE_HALF) >> 8u) & SVG_LANES;
 }
 
-// The pixel of a tile at the place x, y of the tile, which mixes the four pixels round it. A place past an edge takes
+// the pixel of a share from 0 to 256 of `second` and the rest of `first`
+EMBED_INLINE embed_u32 svg_pixels_mixed(embed_u32 first, embed_u32 second, embed_u32 share)
+{
+    return svg_lanes_packed(svg_lanes_mixed(svg_lanes(first), svg_lanes(second), share));
+}
+
+// the whole part of `place`, rounded down, of a place far inside the range of an int
+EMBED_INLINE int svg_floor(float place)
+{
+    const int whole = (int)place;
+    return whole - ((place < (float)whole) ? 1 : 0);
+}
+
+// the column or the row `whole` of a tile whose last one is `last`: a place past an edge takes the pixel at the edge
+EMBED_INLINE size_t svg_tile_kept(int whole, int last)
+{
+    const int above = (whole < 0) ? 0 : whole;
+    // the place is 0 or more after the first bound
+    return (size_t)((above < last) ? above : last);
+}
+
+// The lanes of a tile at the place x, y of the tile, which mixes the four pixels round it. A place past an edge takes
 // the pixel at the edge
-EMBED_INLINE embed_u32 svg_tile_mixed(const SvgPattern *pattern, float across, float down)
+EMBED_INLINE unsigned long long svg_tile_mixed(const SvgPattern *pattern, float across, float down)
 {
     // the place lies on the tile or a step past it, far inside the range of an int
     const float place_x = arith_min_f32(arith_max_f32(across - 0.5f, -1.0f), (float)pattern->width);
     const float place_y = arith_min_f32(arith_max_f32(down - 0.5f, -1.0f), (float)pattern->height);
-    const float left = arith_floor_f32(place_x);
-    const float top = arith_floor_f32(place_y);
+    const int column = svg_floor(place_x);
+    const int row = svg_floor(place_y);
     const int last_x = (int)pattern->width - 1;
     const int last_y = (int)pattern->height - 1;
-    const int column = (int)left;
-    const int row = (int)top;
-    // each place lies on the tile, and is not negative
-    const unsigned int columns[2] = {
-        (unsigned int)((column < 0) ? 0 : ((column > last_x) ? last_x : column)),
-        (unsigned int)(((column + 1) < 0) ? 0 : (((column + 1) > last_x) ? last_x : (column + 1)))};
-    const unsigned int rows[2] = {(unsigned int)((row < 0) ? 0 : ((row > last_y) ? last_y : row)),
-                                  (unsigned int)(((row + 1) < 0) ? 0 : (((row + 1) > last_y) ? last_y : (row + 1)))};
     // a part of a pixel is a share from 0 to 256
-    const embed_u32 share_x = (embed_u32)(((place_x - left) * 256.0f) + 0.5f);
-    const embed_u32 share_y = (embed_u32)(((place_y - top) * 256.0f) + 0.5f);
-    const embed_u32 *const tile = pattern->tile;
-    const unsigned int width = pattern->width;
-    const embed_u32 upper =
-        svg_pixels_mixed(tile[(rows[0] * width) + columns[0]], tile[(rows[0] * width) + columns[1]], share_x);
-    const embed_u32 lower =
-        svg_pixels_mixed(tile[(rows[1] * width) + columns[0]], tile[(rows[1] * width) + columns[1]], share_x);
-    return svg_pixels_mixed(upper, lower, share_y);
+    const embed_u32 share_x = (embed_u32)(((place_x - (float)column) * 256.0f) + 0.5f);
+    const embed_u32 share_y = (embed_u32)(((place_y - (float)row) * 256.0f) + 0.5f);
+    const embed_u32 *const upper = pattern->tile + (svg_tile_kept(row, last_y) * pattern->width);
+    const embed_u32 *const lower = pattern->tile + (svg_tile_kept(row + 1, last_y) * pattern->width);
+    const size_t left = svg_tile_kept(column, last_x);
+    const size_t right = svg_tile_kept(column + 1, last_x);
+    const unsigned long long above = svg_lanes_mixed(svg_lanes(upper[left]), svg_lanes(upper[right]), share_x);
+    const unsigned long long below = svg_lanes_mixed(svg_lanes(lower[left]), svg_lanes(lower[right]), share_x);
+    return svg_lanes_mixed(above, below, share_y);
 }
 
 // A pattern to make. It holds the paint, the shape, the id that its paint names, and the box of the shape in its units.
@@ -644,7 +667,7 @@ EMBED_INLINE embed_u32 svg_pattern_color(const SvgPattern *pattern, float x, flo
     const float down = (inverse->skew_y * pixel_x) + (inverse->scale_y * pixel_y) + inverse->move_y;
     if (pattern->smooth == 1u)
     {
-        return svg_tile_mixed(pattern, across, down);
+        return svg_lanes_packed(svg_tile_mixed(pattern, across, down));
     }
     const float width = (float)pattern->width;
     const float height = (float)pattern->height;
