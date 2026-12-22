@@ -6643,3 +6643,75 @@ The proof leaves these out.
 \end{itemize}
 
 Status: proved in Lean and checked on the host. The coder did not change.
+
+\section{\texorpdfstring{The index of a shard in Lean (host)}{The index of a shard in Lean (host)}}
+
+A shard holds the crystals of a parent's images and then its construction set. Each part has a tag before it, with its kind and its count of bytes. An end tag stops the shard. The file theory/noise\_\allowbreak{}catalog/NoiseCatalog/Shard.lean models the writer and the reader of krep\_\allowbreak{}io.c, with the window of 20 bytes that the reader takes at each tag.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4103\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5897\linewidth-2\tabcolsep\relax}}
+\toprule
+theorem & what it proves \\
+\midrule
+\endhead
+\texttt{indexed\_\allowbreak{}put} & the index gives the parent, and the kind, count and place of each part \\
+\texttt{part\_\allowbreak{}back} & the read of a part gives the bytes that the writer put \\
+\texttt{indexed\_\allowbreak{}only} & the reader takes the writer's own bytes alone, and a shard has one byte form \\
+\texttt{stopped\_\allowbreak{}refused} & a shard that lost any of its last bytes has no index \\
+\texttt{longer\_\allowbreak{}refused} & a shard with bytes after its end tag has no index \\
+\texttt{places\_\allowbreak{}apart} & no two parts share a byte, and no place passes the size of the file \\
+\texttt{walk\_\allowbreak{}enough} & the walk over the tags ends, in fewer steps than the file has bytes \\
+\texttt{heads\_\allowbreak{}back} & each crystal's head reads back from its first 160 bytes, against the shard's base \\
+\bottomrule
+\end{longtable}
+}
+
+A write that stops early thus leaves no file that reads as a whole shard. A reader of one crystal takes two short reads before it, one for the base and one for the head.
+
+The check krep\_\allowbreak{}shard\_\allowbreak{}check runs krep\_\allowbreak{}io.c over a file in memory, and it notes the place of each read. It ran 13 checks, and 0 failed.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.7087\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2913\linewidth-2\tabcolsep\relax}}
+\toprule
+what the check did & count \\
+\midrule
+\endhead
+shards of 1 to 24 parts that came back whole & 4,160 \\
+shorter and longer forms, each with no index & 64,102 \\
+shards with 1 to 3 drawn bytes put over their own & 262,144 \\
+changed shards that have an index, each the writer's own bytes & 98,419 \\
+shards whose base and heads read back & 4,096 \\
+\bottomrule
+\end{longtable}
+}
+
+The fourth row shows a limit. The index does not see a change inside a part. The roots in the crystals see that. The seal beside the shard sees it too, where the flag -s wrote one.
+
+Two controls each change the reader.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6742\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3258\linewidth-2\tabcolsep\relax}}
+\toprule
+control & checks that fail \\
+\midrule
+\endhead
+the reader leaves out the test that the end tag stops at the end of the file & 2 of 13 \\
+the reader takes a number in more bytes than it needs & 2 of 13 \\
+\bottomrule
+\end{longtable}
+}
+
+AddressSanitizer found one fault, which is older than this entry. \texttt{krep\_\allowbreak{}head\_\allowbreak{}read} compares the 4 bytes of a file's type through \texttt{memor.\allowbreak{}cmp}. That call reads whole words of 8 bytes, and its contract asks for them. The read thus passes the end of the 4 bytes. The call masks the bytes past the count, and its answer is right. The fault is open.
+
+The proof leaves these out.
+
+\begin{itemize}
+\item The disk: a read that fails gives an error in the C, and the model has no such read.
+\item The bytes inside a part: the crystal has its own proofs, and the construction set has none yet.
+\item The checks of a crystal's head: theory/noise\_\allowbreak{}catalog/NoiseCatalog/Head.lean has them.
+\end{itemize}
+
+Status: proved in Lean and checked on the host. The format and the reader did not change.

@@ -4706,3 +4706,56 @@ The proof leaves these out.
 - The step from the C to the model: the check tests it, and no proof does.
 
 Status: proved in Lean and checked on the host. The coder did not change.
+
+## The index of a shard in Lean (host)
+
+A shard holds the crystals of a parent's images and then its construction set. Each part has a tag before it, with its
+kind and its count of bytes. An end tag stops the shard. The file theory/noise_catalog/NoiseCatalog/Shard.lean models
+the writer and the reader of krep_io.c, with the window of 20 bytes that the reader takes at each tag.
+
+| theorem | what it proves |
+|---|---|
+| `indexed_put` | the index gives the parent, and the kind, count and place of each part |
+| `part_back` | the read of a part gives the bytes that the writer put |
+| `indexed_only` | the reader takes the writer's own bytes alone, and a shard has one byte form |
+| `stopped_refused` | a shard that lost any of its last bytes has no index |
+| `longer_refused` | a shard with bytes after its end tag has no index |
+| `places_apart` | no two parts share a byte, and no place passes the size of the file |
+| `walk_enough` | the walk over the tags ends, in fewer steps than the file has bytes |
+| `heads_back` | each crystal's head reads back from its first 160 bytes, against the shard's base |
+
+A write that stops early thus leaves no file that reads as a whole shard. A reader of one crystal takes two short reads
+before it, one for the base and one for the head.
+
+The check krep_shard_check runs krep_io.c over a file in memory, and it notes the place of each read. It ran 13 checks,
+and 0 failed.
+
+| what the check did | count |
+|---|---:|
+| shards of 1 to 24 parts that came back whole | 4,160 |
+| shorter and longer forms, each with no index | 64,102 |
+| shards with 1 to 3 drawn bytes put over their own | 262,144 |
+| changed shards that have an index, each the writer's own bytes | 98,419 |
+| shards whose base and heads read back | 4,096 |
+
+The fourth row shows a limit. The index does not see a change inside a part. The roots in the crystals see that. The
+seal beside the shard sees it too, where the flag -s wrote one.
+
+Two controls each change the reader.
+
+| control | checks that fail |
+|---|---:|
+| the reader leaves out the test that the end tag stops at the end of the file | 2 of 13 |
+| the reader takes a number in more bytes than it needs | 2 of 13 |
+
+AddressSanitizer found one fault, which is older than this entry. `krep_head_read` compares the 4 bytes of a file's
+type through `memor.cmp`. That call reads whole words of 8 bytes, and its contract asks for them. The read thus
+passes the end of the 4 bytes. The call masks the bytes past the count, and its answer is right. The fault is open.
+
+The proof leaves these out.
+
+- The disk: a read that fails gives an error in the C, and the model has no such read.
+- The bytes inside a part: the crystal has its own proofs, and the construction set has none yet.
+- The checks of a crystal's head: theory/noise_catalog/NoiseCatalog/Head.lean has them.
+
+Status: proved in Lean and checked on the host. The format and the reader did not change.
