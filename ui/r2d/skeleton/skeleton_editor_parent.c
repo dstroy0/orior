@@ -4,8 +4,9 @@
 // Set Parent shows under the tree while a skin is active. Set Parent then takes the next press in the tree.
 //
 // A press on a skin placeholder moves the attachment into the active skin for that placeholder (edit_parent.c). A press
-// on the attachment under a placeholder does the same, and the old attachment goes. The change is one step of undo, and
-// it ends the mode. A press on another row changes nothing, and the mode stays
+// on the attachment under a placeholder does the same, and the old attachment goes. A region then takes the transform
+// of the old region. The change is one step of undo, and it ends the mode. A press on another row changes nothing, and
+// the mode stays
 #include "skeleton_editor_internal.h"
 
 #include "../../../includes/editor/document.h"
@@ -67,6 +68,9 @@ static void parent_made(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     const Reddo2dAttachment *const target = &skeleton->attachments[place];
+    // a press on the old attachment copies its transform, and a press on the placeholder does not
+    const unsigned int options =
+        (editor->tree[read->row].kind == REDDO2D_TREE_ATTACHMENT) ? REDDO2D_PARENT_TRANSFORM : 0u;
     const size_t statements = (size_t)skeleton->count.attachments + skeleton->count.keys + 2u;
     // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
     const size_t room = (2u * (size_t)read->run.length) + (statements * PARENT_ADDS);
@@ -81,8 +85,8 @@ static void parent_made(const Reddo2dSkeleton *skeleton, void *context)
     const int made = EMBED_CALL(reddo2d_edit.attachment_parented, Reddo2dEditCfg, .skeleton_read = skeleton,
                                 // a text under REDDO2D_FILE_BYTES fits an unsigned int
                                 .text = read->run.text, .length = (unsigned int)read->run.length, .attachment = source,
-                                .skin = skin, .slot = target->slot, .value_word = target->name, .out = &out,
-                                .places_out = places, .lines_out = &line, .owner = g_skeleton_owner);
+                                .skin = skin, .slot = target->slot, .value_word = target->name, .options = options,
+                                .out = &out, .places_out = places, .lines_out = &line, .owner = g_skeleton_owner);
     skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
 }
 

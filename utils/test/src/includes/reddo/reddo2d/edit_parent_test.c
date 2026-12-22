@@ -174,35 +174,70 @@ static unsigned int attachment_found(unsigned int skin, unsigned int slot, const
 
 // Set Parent of the attachment `from` of the skin `owner` and the first `slot`, onto the name `to` of the skin `skin`
 // and the `slot` `slot`. 1 where the text changes to `whole`, and `whole` reads with the attachment at its line
-static int parented(unsigned int owner, const char *from, unsigned int skin, unsigned int slot, const char *to,
-                    const char *whole)
+static int parented_in(const char *text, size_t length, unsigned int options, unsigned int owner, const char *from,
+                       unsigned int skin, unsigned int slot, const char *to, const char *whole)
 {
     static char s_put[CHECK_TEXT];
     static char s_new[CHECK_TEXT];
     VerbaLinea out = mmgr_line_over(s_put, sizeof(s_put));
-    const size_t length = sizeof(s_text) - 1u;
     unsigned int places[2] = {REDDO2D_NONE, REDDO2D_NONE};
     unsigned int line = 0u;
     // a text of the check is a few hundred bytes
     const unsigned int size = (unsigned int)length;
-    if (!text_read(s_text, size) ||
-        !EMBED_CALL(reddo2d_edit.attachment_parented, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = s_text,
+    if (!text_read(text, size) ||
+        !EMBED_CALL(reddo2d_edit.attachment_parented, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = text,
                     .length = size, .attachment = attachment_found(owner, 0u, from), .skin = skin, .slot = slot,
-                    .value_word = to, .out = &out, .places_out = places, .lines_out = &line, .owner = g_view_owner))
+                    .value_word = to, .options = options, .out = &out, .places_out = places, .lines_out = &line,
+                    .owner = g_view_owner))
     {
         return 0;
     }
     VerbaLinea joined = mmgr_line_over(s_new, sizeof(s_new));
-    const size_t after = line_byte(s_text, length, places[1]);
-    (void)mmgr_line_put_n(&joined, s_text, line_byte(s_text, length, places[0]));
+    const size_t after = line_byte(text, length, places[1]);
+    (void)mmgr_line_put_n(&joined, text, line_byte(text, length, places[0]));
     (void)mmgr_line_put_n(&joined, s_put, out.at);
-    (void)mmgr_line_put_n(&joined, s_text + after, length - after);
+    (void)mmgr_line_put_n(&joined, text + after, length - after);
     const int same =
         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_new, .other = whole, .cap = sizeof(s_new)) != EMBED_FALSE;
     const int reads = text_read(s_new, (unsigned int)joined.at);
     const unsigned int found = reads ? attachment_found(skin, slot, to) : REDDO2D_NONE;
     return same && (found != REDDO2D_NONE) && (s_skeleton.attachments[found].line == line);
 }
+
+// the move of `parented_in` in the text of the check, with no options
+static int parented(unsigned int owner, const char *from, unsigned int skin, unsigned int slot, const char *to,
+                    const char *whole)
+{
+    return parented_in(s_text, sizeof(s_text) - 1u, 0u, owner, from, skin, slot, to, whole);
+}
+
+// A region with a transform for the placeholder of girl, and a region of `default` with a transform of its own
+static const char s_place[] = "skeleton t\n"
+                              "bone root\n"
+                              "slot root.head\n"
+                              "skin default\n"
+                              "attachment root.head.cap region x 1 path \"red cap\" rotation 5 width 4 height 4\n"
+                              "end\n"
+                              "skin girl\n"
+                              "attachment root.head.hat region width 8 scaleX 2 y -3 height 8 path crown\n"
+                              "end\n";
+// the region with the transform of the region that goes, and then with its own
+static const char s_taken[] = "skeleton t\n"
+                              "bone root\n"
+                              "slot root.head\n"
+                              "skin default\n"
+                              "end\n"
+                              "skin girl\n"
+                              "attachment root.head.hat region path \"red cap\" width 4 height 4 scaleX 2 y -3\n"
+                              "end\n";
+static const char s_own[] = "skeleton t\n"
+                            "bone root\n"
+                            "slot root.head\n"
+                            "skin default\n"
+                            "end\n"
+                            "skin girl\n"
+                            "attachment root.head.hat region x 1 path \"red cap\" rotation 5 width 4 height 4\n"
+                            "end\n";
 
 int program_main(int word_count, char **words)
 {
@@ -215,6 +250,10 @@ int program_main(int word_count, char **words)
               "a region with no body goes on an empty placeholder and keeps its image");
     cli_check(parented(0u, "dot", 2u, 1u, "glove", s_dot),
               "a region of shapes goes to another slot with its body and no `path`");
+    cli_check(parented_in(s_place, sizeof(s_place) - 1u, REDDO2D_PARENT_TRANSFORM, 0u, "cap", 1u, 0u, "hat", s_taken),
+              "a region takes the transform of the region that goes, and keeps its other keys");
+    cli_check(parented_in(s_place, sizeof(s_place) - 1u, 0u, 0u, "cap", 1u, 0u, "hat", s_own),
+              "with no option a region keeps its own transform");
     cli_check(!parented(1u, "hair", 1u, 0u, "hair", s_text), "an attachment at its new place is a refusal");
     cli_check(!parented(0u, "head", 2u, 1u, "glove", s_text),
               "the parent of a linked mesh does not go to another slot");

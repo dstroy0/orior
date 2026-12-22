@@ -33,8 +33,9 @@ typedef struct
 // The move as the walk of the text makes it. First come its arguments, and the place of the attachment that goes,
 // REDDO2D_NONE for none. Then come whether the names in the `slot` change, and the changes by their lines.
 //
-// The bytes of the attachment in the text and the line of the `end` of the skin come from a first walk. Then come the
-// byte past the text that `out` has, whether a first change came, and the lines that went before the line on show
+// The first walk of the text finds the bytes of the attachment, and the byte of the one that goes. It ends at the `end`
+// of the skin, which comes after the one that goes. Then come the byte past the text that `out` has, whether a first
+// change came, and the lines that went before the line on show
 typedef struct
 {
     const Reddo2dEditCfg *args;
@@ -44,6 +45,7 @@ typedef struct
     unsigned int count;
     unsigned int source_at;
     unsigned int source_end;
+    unsigned int old_at;
     unsigned int skin_end;
     unsigned int put;
     int begun;
@@ -164,6 +166,8 @@ static int parent_places_found(ParentWalk *walk)
     const Reddo2dEditCfg *const args = walk->args;
     const unsigned int source = args->skeleton_read->attachments[args->attachment].line;
     const unsigned int skin = args->skeleton_read->skins[args->skin].line;
+    const unsigned int old =
+        (walk->old != REDDO2D_NONE) ? args->skeleton_read->attachments[walk->old].line : REDDO2D_NONE;
     unsigned int at = 0u;
     unsigned int number = 1u;
     while ((at < args->length) && ((walk->skin_end == 0u) || (walk->source_end == 0u)))
@@ -171,6 +175,7 @@ static int parent_places_found(ParentWalk *walk)
         const StatementLine line = statement_line(args->text, args->length, at);
         unsigned int lines = 1u;
         unsigned int next = edit_text_next(args, &line);
+        walk->old_at = (number == old) ? at : walk->old_at;
         if (number == source)
         {
             next = parent_attachment_end(args, at, &lines);
@@ -207,6 +212,45 @@ static void parent_opened(ParentWalk *walk, unsigned int at, unsigned int line, 
     walk->put = to;
 }
 
+// The keys of the statement of `count` words at `words` in the line `line` put onto `out`, each with a blank before it.
+// With `transform` at 1 they are the keys of a transform alone, else each other key
+static void parent_transform_put(const Reddo2dEditCfg *args, const StatementLine *line, const StatementWord *words,
+                                 unsigned int count, int transform)
+{
+    static const char *const s_transform[5] = {"x", "y", "rotation", "scaleX", "scaleY"};
+    const char *const end = line->text + line->length;
+    for (unsigned int at = 3u; (at + 1u) < count; at += 2u)
+    {
+        int held = 0;
+        for (unsigned int key = 0u; !held && (key < 5u); key += 1u)
+        {
+            held = statement_word_is(words[at], s_transform[key]);
+        }
+        if (held == transform)
+        {
+            mmgr_line_ch(args->out, ' ');
+            (void)mmgr_line_put_n(args->out, words[at].text,
+                                  (size_t)(statement_word_end(end, words[at + 1u]) - words[at].text));
+        }
+    }
+}
+
+// The type and the keys of the region in the line `line`, with the transform of the region that goes in place of its
+// own
+static void parent_region_put(const ParentWalk *walk, const StatementLine *line, const StatementWord *words,
+                              unsigned int count)
+{
+    const Reddo2dEditCfg *const args = walk->args;
+    const StatementLine old = statement_line(args->text, args->length, walk->old_at);
+    StatementWord old_words[REDDO2D_WORDS];
+    unsigned int old_count = 0u;
+    // the read took each statement of the text, and so its words split
+    (void)statement_words_split(old.text, old.length, old_words, &old_count);
+    (void)mmgr_line_put_n(args->out, words[2].text, words[2].length);
+    parent_transform_put(args, line, words, count, 0);
+    parent_transform_put(args, &old, old_words, old_count, 1);
+}
+
 // The attachment at its new place: its statement with the chain of the placeholder, and its body. An image that gives
 // no `path` takes its old name there. 1, or 0 where the new chain is too long
 static int parent_block_put(const ParentWalk *walk)
@@ -240,7 +284,17 @@ static int parent_block_put(const ParentWalk *walk)
     mmgr_line_put(args->out, "attachment ");
     statement_name_put(args->out, chain);
     mmgr_line_ch(args->out, ' ');
-    (void)mmgr_line_put_n(args->out, words[2].text, (size_t)((line.text + line.length) - words[2].text));
+    const int transforms = ((args->options & REDDO2D_PARENT_TRANSFORM) != 0u) && (walk->old != REDDO2D_NONE) &&
+                           (source->type == REDDO2D_ATTACHMENT_REGION) &&
+                           (skeleton->attachments[walk->old].type == REDDO2D_ATTACHMENT_REGION);
+    if (transforms)
+    {
+        parent_region_put(walk, &line, words, count);
+    }
+    else
+    {
+        (void)mmgr_line_put_n(args->out, words[2].text, (size_t)((line.text + line.length) - words[2].text));
+    }
     if (imaged && !pathed && !parent_same(source->path, args->value_word))
     {
         mmgr_line_put(args->out, " path ");
@@ -338,29 +392,6 @@ static int parent_key_put(const ParentWalk *walk, const StatementLine *line, con
     return 1;
 }
 
-// The byte past the deform key at the byte `at` and its lines of `vertices`, with the count of the lines into `lines`
-static unsigned int parent_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines)
-{
-    const StatementLine first = statement_line(args->text, args->length, at);
-    unsigned int end = edit_text_next(args, &first);
-    unsigned int next = end;
-    unsigned int passed = 1u;
-    int open = 1;
-    *lines = 1u;
-    while (open && (next < args->length))
-    {
-        const StatementLine line = statement_line(args->text, args->length, next);
-        const int blank = (line.length == 0u) || (line.text[0] == ';');
-        const int vertices = !blank && statement_begins(line, "vertices");
-        next = edit_text_next(args, &line);
-        passed += 1u;
-        open = blank || vertices;
-        end = vertices ? next : end;
-        *lines = vertices ? passed : *lines;
-    }
-    return end;
-}
-
 // The second walk of the text, which puts each change onto `out`. 1, or 0 where a statement does not go
 static int parent_walked(ParentWalk *walk)
 {
@@ -385,7 +416,7 @@ static int parent_walked(ParentWalk *walk)
         {
             const int cut = change->kind == PARENT_CUT;
             const int goes = change->kind == PARENT_GONE;
-            next = cut ? parent_attachment_end(args, at, &lines) : (goes ? parent_key_end(args, at, &lines) : next);
+            next = cut ? parent_attachment_end(args, at, &lines) : (goes ? edit_key_end(args, at, &lines) : next);
             walk->gone += (cut || goes) ? lines : 0u;
             parent_opened(walk, at, number, next, number + lines);
         }

@@ -23,6 +23,9 @@
 
 typedef struct Reddo2dEditCfg Reddo2dEditCfg;
 
+// The option of Set Parent of Spine for an attachment: a region takes the transform of the region that goes
+#define REDDO2D_PARENT_TRANSFORM 1u
+
 // the transform tools of Spine
 #define REDDO2D_TOOL_ROTATE 0u
 #define REDDO2D_TOOL_TRANSLATE 1u
@@ -227,7 +230,8 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args);
 // Set Parent of Spine for the attachment `attachment` of `skeleton_read`. It moves into the skin `skin` as the
 // attachment `value_word` of the `slot` `slot`, and the attachment there goes. The `length` bytes at `text` are the
 // text of the read. The change goes onto `out` as one run of the text, with its lines into `places_out` as
-// skin_duplicated gives them.
+// skin_duplicated gives them. With REDDO2D_PARENT_TRANSFORM in `options`, a region takes the place, the rotation and
+// the scale of the region that goes, in place of its own.
 //
 // The line of the attachment in the new text goes into `lines_out`. 1, or 0 with nothing to use in `out`. That is for
 // an attachment at its new place, a place past a table, a chain that is too long, or a full `out`. A linked mesh keeps

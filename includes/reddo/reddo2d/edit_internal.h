@@ -32,6 +32,10 @@ unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
 // the stem alone. 1, or 0 where the name is too long (edit_skin.c)
 int edit_name_free(const Reddo2dSkeleton *skeleton, const char *stem, unsigned int first, char *name);
 
+// The byte past the deform key at the byte `at` and its lines of `vertices`, with the count of the lines into `lines`
+// (edit_duplicate.c)
+unsigned int edit_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines);
+
 // The count of the numbers of the vertex at the number `number` of `set`. A vertex has x and y, or the count of its
 // bones and x, y and the weight for each bone
 unsigned int edit_vertex_size(const Reddo2dEditVertices *set, unsigned int number);

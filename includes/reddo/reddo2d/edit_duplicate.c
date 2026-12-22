@@ -279,6 +279,28 @@ static int duplicate_block_put(DuplicateWalk *walk, unsigned int at, unsigned in
     return fits;
 }
 
+unsigned int edit_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines)
+{
+    const StatementLine first = statement_line(args->text, args->length, at);
+    unsigned int end = edit_text_next(args, &first);
+    unsigned int next = end;
+    unsigned int passed = 1u;
+    int open = 1;
+    *lines = 1u;
+    while (open && (next < args->length))
+    {
+        const StatementLine line = statement_line(args->text, args->length, next);
+        const int blank = (line.length == 0u) || (line.text[0] == ';');
+        const int vertices = !blank && statement_begins(line, "vertices");
+        next = edit_text_next(args, &line);
+        passed += 1u;
+        open = blank || vertices;
+        end = vertices ? next : end;
+        *lines = vertices ? passed : *lines;
+    }
+    return end;
+}
+
 // The deform key `key` at the byte `at` of its line `number` with a copy after it that names the new skin. The byte
 // past the key and its lines of `vertices` goes into `at_out`, and the line there into `number_out`. The copy takes the
 // curve of the key and its `vertices`
@@ -288,22 +310,10 @@ static void duplicate_key_put(DuplicateWalk *walk, const Reddo2dKey *key, unsign
     const Reddo2dEditCfg *const args = walk->args;
     VerbaLinea *const out = args->out;
     const StatementLine statement = statement_line(args->text, args->length, *at_out);
-    // the first walk finds the last line of `vertices`, and the next puts those lines
     const unsigned int first = edit_text_next(args, &statement);
-    unsigned int end = first;
-    unsigned int number = *number_out + 1u;
-    unsigned int line_at = number;
-    int vertices = 1;
-    for (unsigned int at = first; vertices && (at < args->length);)
-    {
-        const StatementLine line = statement_line(args->text, args->length, at);
-        const int blank = (line.length == 0u) || (line.text[0] == ';');
-        vertices = blank || statement_begins(line, "vertices");
-        at = edit_text_next(args, &line);
-        line_at += 1u;
-        end = (vertices && !blank) ? at : end;
-        number = (vertices && !blank) ? line_at : number;
-    }
+    unsigned int lines = 1u;
+    const unsigned int end = edit_key_end(args, *at_out, &lines);
+    const unsigned int number = *number_out + lines;
     duplicate_opened(walk, end, number);
     const char *const close =
         EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = statement.text, .cap = statement.length, .byte = ')');
