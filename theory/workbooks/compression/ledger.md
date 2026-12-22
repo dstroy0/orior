@@ -4318,3 +4318,36 @@ at 24,045,720 bytes against 24,051,028, with 3 terms kept. The restore gives 28,
 The run takes 343 s at a peak working set of 67,248,128 bytes.
 
 Status: measured. The sieve over the EM movie runs within the pool.
+
+## The rank form of a wide element in Lean (host)
+
+A crystal of a 32-bit or a 64-bit element can hold each sample as its rank beside a table of the distinct values.
+The file theory/noise_catalog/NoiseCatalog/RankForm.lean now models that form as entry_listing.c writes and reads it. The width
+is a variable, and each theorem holds at both widths.
+
+| part of the C | theorem | what it proves |
+|---|---|---|
+| entry_rank_lanes_key | `split_joined` | the lanes come back from the word |
+| entry_rank_key, entry_rank_word | `wordOf_keyOf`, `keyOf_wordOf` | the turn of a float is a bijection |
+| entry_rank_key | `key_negative`, `key_positive`, `key_signs` | the keys order as the floats do, by sign and size |
+| entry_rank_sorted | `sorted_ascending`, `mem_sorted` | a pass for each digit sorts the keys and loses none |
+| entry_rank_of | `search_finds` | the search ends at the one index that holds the key |
+| entry_rank_side | `side_holds`, `side_least`, `side_most` | the side is the least that holds the table, and 256 at most |
+| entry_rank_keys | `readTable_tableWords` | the read takes each table that the writer writes |
+| entry_rank_keys | `readTable_only` | the words that the read takes are the words that the writer writes |
+| entry_ranks_encode, entry_ranks_decode | `ranks_lane`, `decode_encode` | each rank fits its lane, and each lane of each sample comes back |
+
+`readTable_only` says more than the round trip. A table has one form alone, and the read refuses every other form of
+the same values.
+
+The check utils/test/includes/entry/rank_form_check holds the model to the C. It takes entry_listing.c whole and calls
+its static functions. 16 checks ran, and 0 failed. They cover 65,536 pairs of words at each width, and the side of
+each count from 1 to 65,536. They also sort 1,024 keys at each width against an insertion sort, and read back the
+table of each. The read refuses a step of 0, a step past the width, and a word past the table.
+
+The model leaves three things to the C check or to other proofs. It states the turn of a float as sums, and the C uses
+bits. It states a pass as the keys of each digit in turn, and the C counts them. The code of the ranks and the table by
+kcr lies outside it, as does the limb where the table starts.
+
+Status: proved and checked. The whole catalog builds under a cap of 1,500 MB, with no sorry. Each theorem rests on
+propext, Quot.sound and Classical.choice at most.
