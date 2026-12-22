@@ -118,8 +118,7 @@ static int placeholder_vacant(const Reddo2dSkeleton *skeleton, unsigned int slot
     return vacant;
 }
 
-// The name of a new placeholder of the `slot` `slot` into `name`. 1, or 0 where none is free
-static int placeholder_named(const Reddo2dSkeleton *skeleton, unsigned int slot, char *name)
+int edit_attachment_free(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *stem, char *name)
 {
     // Each attachment takes at most one of the names that the walk tries. Thus one past their count is free
     const unsigned int names = skeleton->count.attachments + 1u;
@@ -127,7 +126,7 @@ static int placeholder_named(const Reddo2dSkeleton *skeleton, unsigned int slot,
     for (unsigned int number = 1u; !vacant && (number <= names); number += 1u)
     {
         // the stem and a number of the table of attachments are far inside REDDO2D_CHAIN_BYTES
-        (void)edit_name_numbered(name, PLACEHOLDER_STEM, number);
+        (void)edit_name_numbered(name, stem, number);
         vacant = placeholder_vacant(skeleton, slot, name);
     }
     return vacant;
@@ -138,7 +137,7 @@ int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args)
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     char name[REDDO2D_CHAIN_BYTES];
     if ((args->attachment >= skeleton->count.attachments) ||
-        !placeholder_named(skeleton, skeleton->attachments[args->attachment].slot, name))
+        !edit_attachment_free(skeleton, skeleton->attachments[args->attachment].slot, PLACEHOLDER_STEM, name))
     {
         return 0;
     }
@@ -152,7 +151,8 @@ int reddo2d_edit_placeholder_made(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     char name[REDDO2D_CHAIN_BYTES];
-    const int vacant = (args->slot < skeleton->count.slots) && placeholder_named(skeleton, args->slot, name);
+    const int vacant =
+        (args->slot < skeleton->count.slots) && edit_attachment_free(skeleton, args->slot, PLACEHOLDER_STEM, name);
     if (!vacant)
     {
         return 0;

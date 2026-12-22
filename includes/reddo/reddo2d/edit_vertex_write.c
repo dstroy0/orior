@@ -120,6 +120,18 @@ static int edit_write_begins(StatementLine line, const char *word)
            (count != 0u) && statement_word_is(words[0], word);
 }
 
+// 1 where the attachment whose statement ends before the byte `at` has a body of `vertices` or `lengths`
+static int edit_write_bodied(const Reddo2dEditCfg *args, unsigned int at)
+{
+    StatementLine line = {.length = 0u};
+    for (unsigned int next = at; (next < args->length) && ((line.length == 0u) || (line.text[0] == ';'));
+         next = line.next)
+    {
+        line = statement_line(args->text, args->length, next);
+    }
+    return edit_write_begins(line, "vertices") || edit_write_begins(line, "lengths");
+}
+
 int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
 {
     const char *const text = args->text;
@@ -135,7 +147,21 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
     }
     VerbaLinea *const out = args->out;
     (void)mmgr_line_put_n(out, text + at, edit_write_stop(args, at) - at);
-    at = statement_line(text, length, at).next;
+    const StatementLine statement = statement_line(text, length, at);
+    if (!edit_write_bodied(args, statement.next))
+    {
+        // the statement stands alone, and takes a body with its own `end`. The blanks before it go before each line.
+        // They lie inside the line, below REDDO2D_STATEMENT
+        const unsigned int indent = (unsigned int)(statement.text - (text + at));
+        edit_write_vertices(args, text + at, indent);
+        edit_write_lengths(args, text + at, indent);
+        mmgr_line_ch(out, '\n');
+        (void)mmgr_line_put_n(out, text + at, indent);
+        mmgr_line_put(out, "end");
+        *args->lines_out = 1u;
+        return mmgr_line_ok(out) ? 1 : 0;
+    }
+    at = statement.next;
     unsigned int lines = 1u;
     int written = 0;
     while (at < length)

@@ -297,7 +297,7 @@ typedef struct
 
 // The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
 // those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Set
-// Parent of an attachment follows, and last those of a `boundingbox` and of a clip
+// Parent of an attachment follows, those of a `boundingbox` and of a clip, and last those of a bone
 #define R2D_SKELETON_PROPERTIES_NONE 0u
 #define R2D_SKELETON_PROPERTIES_PATH 1u
 #define R2D_SKELETON_PROPERTIES_SKINS 2u
@@ -308,6 +308,7 @@ typedef struct
 #define R2D_SKELETON_PROPERTIES_ATTACHMENT 7u
 #define R2D_SKELETON_PROPERTIES_BOUNDINGBOX 8u
 #define R2D_SKELETON_PROPERTIES_CLIPPING 9u
+#define R2D_SKELETON_PROPERTIES_BONE 10u
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
@@ -505,6 +506,7 @@ typedef struct
     // 1 while Set Parent takes the next press in the tree, else 0
     unsigned int parenting;
     unsigned int parent_offered;
+    unsigned int box_offered;
 } R2dSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where R2D_SKELETON_EDITOR_TABS tabs are open as one
@@ -1250,6 +1252,10 @@ void r2d_skeleton_paths_switched(const R2dSkeletonEditorCfg *args);
 // and begins its drag. The New tool puts a knot after the last, and a drag pulls its handles. A press of New on the
 // first knot closes the path
 unsigned int r2d_skeleton_paths_pressed(const R2dSkeletonEditorCfg *args);
+// `New Bounding Box` of Spine for the picked bone or `slot` of the view `key`, as one step of undo. The new
+// `boundingbox` is the selection, and its edit turns on with the New tool. The line of its statement from 1, or 0 where
+// the text does not change (skeleton_editor_boundingbox.c)
+unsigned int r2d_skeleton_paths_made(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1257,13 +1263,15 @@ typedef struct
     void (*picked)(const R2dSkeletonEditorCfg *args);
     void (*switched)(const R2dSkeletonEditorCfg *args);
     unsigned int (*pressed)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*made)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonPathsNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonPathsNs, turned, picked, switched, pressed);
+EMBED_TABLE_LAYOUT(R2dSkeletonPathsNs, turned, picked, switched, pressed, made);
 EMBED_TABLE_STORAGE R2dSkeletonPathsNs r2d_skeleton_paths EMBED_UNUSED = {
     .turned = r2d_skeleton_paths_turned,
     .picked = r2d_skeleton_paths_picked,
     .switched = r2d_skeleton_paths_switched,
     .pressed = r2d_skeleton_paths_pressed,
+    .made = r2d_skeleton_paths_made,
 };
 
 // The floating Preview opened or closed. A close ends its pose bake, and the tracks keep their animations

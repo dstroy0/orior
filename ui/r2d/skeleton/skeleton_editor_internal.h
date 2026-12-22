@@ -649,6 +649,12 @@ int skeleton_editor_parenting(void);
 unsigned int skeleton_editor_duplicate_offers(void);
 // 1 where a skin is active, else 0 (skeleton_editor_skin.c)
 int skeleton_editor_skinned(void);
+// 1 where the picked bone or constraint is the selection, with the cursor on the line of its row
+// (skeleton_editor_skin.c)
+int skeleton_editor_link_held(void);
+// 1 where `New Bounding Box` can take the pick of the tree: a bone or a `slot` in setup mode
+// (skeleton_editor_boundingbox.c)
+int skeleton_editor_box_offered(void);
 // the properties of the pick of the tree, one of R2D_SKELETON_PROPERTIES_*, and the row that the pick lights
 unsigned int skeleton_editor_properties(void);
 unsigned int skeleton_editor_picked_row(void);

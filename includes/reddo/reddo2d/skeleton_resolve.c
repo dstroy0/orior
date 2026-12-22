@@ -254,7 +254,9 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
         const int region = attachment->type == REDDO2D_ATTACHMENT_REGION;
         const int clip = attachment->type == REDDO2D_ATTACHMENT_CLIPPING;
         const int polygon = (attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) || clip;
-        if (polygon && ((attachment->numbers < 6u) || ((attachment->numbers % 2u) != 0u)))
+        // a `boundingbox` with no body has no vertices, as New of Spine makes one
+        const int empty = !clip && (attachment->numbers == 0u);
+        if (polygon && !empty && ((attachment->numbers < 6u) || ((attachment->numbers % 2u) != 0u)))
         {
             return REDDO2D_WORD_COUNT;
         }

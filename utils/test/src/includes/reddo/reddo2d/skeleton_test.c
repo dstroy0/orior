@@ -3,7 +3,8 @@
 // skeleton_test.c: the check of the read of a skeleton. A skeleton reads whole with its head, its bones, its `slot`
 // records, a skin with three attachments, four constraints, an event, a tag and an animation. A bone finds its parent
 // through its chain, and each value that it leaves out takes the default of Spine. A `slot` and an attachment find
-// their parents too. Each constraint finds its bones and its target, and takes the defaults of Spine that it leaves out.
+// their parents too. Each constraint finds its bones and its target, and takes the defaults of Spine that it leaves
+// out.
 //
 // The keys of the animation sort by timeline, and each holds its time, its curve and its values. A turn in radians
 // goes as degrees. An event key takes the values of its event that it leaves out. Each refusal names its line
@@ -300,6 +301,8 @@ static void refusals_checked(void)
     cli_check(refused("skeleton s\nbone a\nslot a.s\nskin k\nattachment a.s.p point\nattachment a.s.p point\nend\n",
                       REDDO2D_TWICE, 6u),
               "an attachment of a `slot` that comes twice in a skin is a refusal");
+    cli_check(refused("skeleton s\nbone a\nslot a.s\nskin k\nattachment a.s.b clipping\nend\n", REDDO2D_WORD_COUNT, 5u),
+              "a clip with no vertices is a refusal");
     cli_check(refused("skeleton s\nbone a\nslot a.s\nskin k\nattachment a.s.b boundingbox\nvertices 1 2\nend\nend\n",
                       REDDO2D_WORD_COUNT, 5u),
               "a polygon of fewer than three points is a refusal at its attachment");

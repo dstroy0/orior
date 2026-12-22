@@ -1,0 +1,85 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// skeleton_editor_boundingbox.c: `New Bounding Box` of Spine. It shows under the tree in setup mode while a bone or a
+// `slot` is the pick. The new `boundingbox` goes into the text as one step of undo (edit_box.c). Its edit then turns on
+// with the New tool, and each press in the viewport puts a vertex
+#include "skeleton_editor_internal.h"
+
+#include "../../../includes/editor/document.h"
+#include "../../../includes/platform/platform.h"
+
+// the bytes that the two statements and a new skin add at most: four names and the words between them
+#define BOX_ADDS ((4u * REDDO2D_CHAIN_BYTES) + 128u)
+
+// the read of a new `boundingbox`: the run of the text that it changes, and the `slot` or the bone of the pick
+typedef struct
+{
+    SkeletonEditorRun run;
+    unsigned int slot;
+    unsigned int bone;
+} BoxRead;
+
+int skeleton_editor_box_offered(void)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const int bone = (editor->link_kind == REDDO2D_TREE_BONE) && !editor->skin_adding && skeleton_editor_link_held();
+    return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && ((editor->slot_picked != REDDO2D_NONE) || bone);
+}
+
+// The change of the new `boundingbox` in `skeleton` into a cell of the temporary tier. The run holds text of the file
+// and the new statements. Thus the text and the new statements bound it
+static void box_change_made(const Reddo2dSkeleton *skeleton, void *context)
+{
+    BoxRead *const read = (BoxRead *)context;
+    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
+    const size_t room = (size_t)read->run.length + BOX_ADDS;
+    read->run.cell = g_platform_guard->temporary_buf_alloc(room, g_skeleton_owner);
+    if (read->run.cell == NULL)
+    {
+        return;
+    }
+    VerbaLinea out = mmgr_line_over(read->run.cell, room);
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    const int made = EMBED_CALL(reddo2d_edit.boundingbox_made, Reddo2dEditCfg, .skeleton_read = skeleton,
+                                .text = read->run.text, .length = (unsigned int)read->run.length, .slot = read->slot,
+                                .bone = read->bone, .out = &out, .places_out = places, .lines_out = &line);
+    skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
+}
+
+static void box_text_read(const EachTextLengthCfg *args)
+{
+    BoxRead *const read = (BoxRead *)args->context;
+    read->run.text = args->text;
+    read->run.length = args->length;
+    (void)skeleton_editor_read(
+        &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = box_change_made, .context = read});
+}
+
+unsigned int r2d_skeleton_paths_made(const R2dSkeletonEditorCfg *args)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    if (!skeleton_editor_box_offered())
+    {
+        return 0u;
+    }
+    const int slotted = editor->slot_picked != REDDO2D_NONE;
+    BoxRead read = {.slot = editor->slot_picked, .bone = slotted ? REDDO2D_NONE : editor->link_place};
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key, .each = box_text_read, .context = &read);
+    const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
+    if (line == 0u)
+    {
+        return 0u;
+    }
+    // the new attachment is the selection, and its row takes the light from the row of the pick
+    editor->slot_picked = REDDO2D_NONE;
+    editor->slot_row = REDDO2D_NONE;
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = args->key, .line = line);
+    if (editor->shape != 0u)
+    {
+        editor->path_editing = 0;
+        EMBED_CALL(r2d_skeleton_paths.turned, R2dSkeletonEditorCfg, .key = args->key);
+        EMBED_CALL(r2d_skeleton_paths.picked, R2dSkeletonEditorCfg, .key = args->key, .at = R2D_SKELETON_PATH_NEW);
+    }
+    return line;
+}

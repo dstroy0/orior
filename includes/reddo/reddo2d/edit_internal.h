@@ -32,6 +32,10 @@ unsigned int edit_skin_line(const Reddo2dSkeleton *skeleton);
 // the stem alone. 1, or 0 where the name is too long (edit_skin.c)
 int edit_name_free(const Reddo2dSkeleton *skeleton, const char *stem, unsigned int first, char *name);
 
+// The name `stem`, or `stem` with the first number from 2, that no attachment of the `slot` `slot` has, into `name`. 1,
+// or 0 where none is free. A stem is a short word (edit_skin.c)
+int edit_attachment_free(const Reddo2dSkeleton *skeleton, unsigned int slot, const char *stem, char *name);
+
 // The byte past the deform key at the byte `at` and its lines of `vertices`, with the count of the lines into `lines`
 // (edit_duplicate.c)
 unsigned int edit_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines);

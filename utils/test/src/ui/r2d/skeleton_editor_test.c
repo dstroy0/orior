@@ -2900,6 +2900,50 @@ static void edit_box_checked(Work *work, const WindowFrame *frame, Glyphs *glyph
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// `New Bounding Box` of Spine on the bone root of the rope, and then on the `slot` of the square
+static void new_box_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/rope_new.skeleton", s_rope);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rope_new.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/rope_new.skeleton", s_rope, 1ULL);
+    (void)editor_stepped(key, "skel/rope_new.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS);
+    const char *const made = "slot root.hit attachment hit\n"
+                             "slot root.boundingbox attachment boundingbox\n"
+                             "skin default\n"
+                             "attachment root.boundingbox.boundingbox boundingbox\n"
+                             "attachment root.body.square region\n";
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_BONE) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES) == (int)WORK_EDITED) &&
+                  view_holds(key, made),
+              "New Bounding Box on a bone puts a new slot and its empty box into the text");
+    cli_check((shown_read().path_editing == 1u) && (shown_read().path_tool == R2D_SKELETON_PATH_NEW) &&
+                  (shown_read().shape_slot == 3u) && (shown_read().properties == R2D_SKELETON_PROPERTIES_BOUNDINGBOX),
+              "the new box is the selection, and New is the tool");
+    static const float s_places[3][2] = {{-6.0f, 0.0f}, {6.0f, 6.0f}, {6.0f, 0.0f}};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        (void)arm_clicked(work, frame, glyphs, s_places[at][0], s_places[at][1], 1u);
+        EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    }
+    cli_check(view_holds(key, "attachment root.boundingbox.boundingbox boundingbox\nvertices -6 0 6 6 6 0\nend\n"
+                              "attachment root.body.square region\n"),
+              "the third press gives the empty box its vertices and its end");
+    arm_undone(work, frame, glyphs, key);
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_rope), "one undo takes back New Bounding Box");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + 1u);
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_SLOT) && (shown_read().box_offered == 1u) &&
+                  (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.body attachment boundingbox\n") &&
+                  view_holds(key, "skin default\nattachment root.body.boundingbox boundingbox\n"),
+              "New Bounding Box on a slot shows the empty box in it");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The rope with an animation of two keys of the root, a second apart
 static const char s_rope_bend[] = "skeleton rope\n"
                                   "x -8\n"
@@ -3856,6 +3900,7 @@ int program_main(int word_count, char **words)
     vertices_checked(&raster, &work, &frame, &glyphs, palette);
     edit_path_checked(&work, &frame, &glyphs);
     edit_box_checked(&work, &frame, &glyphs);
+    new_box_checked(&work, &frame, &glyphs);
     deform_checked(&work, &frame, &glyphs);
     skin_checked(&work, &frame, &glyphs);
     link_checked(&work, &frame, &glyphs);

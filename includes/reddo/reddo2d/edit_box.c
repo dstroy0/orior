@@ -1,0 +1,194 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// edit_box.c: `New Bounding Box` of Spine. A `slot` takes a new `boundingbox` in the skin `default` and shows it. A
+// bone takes a new `slot` first, the last in the draw order. The new `boundingbox` has no vertices, and thus no body.
+//
+// The change is one run of the text, as that of Duplicate is (edit_duplicate.c). It has two parts: the statement of the
+// `slot`, and the statement of the attachment. A file with no skin `default` takes one before its other skins
+#include "edit_internal.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+
+// the stem of the names of a new `boundingbox` and of its new `slot`
+#define BOX_STEM "boundingbox"
+
+// A part of the change. First comes the line of the text that it goes before, from 1, and 0 for the end of the text.
+// Then come the bytes of the text that it takes the place of, and the line at its first byte
+typedef struct
+{
+    unsigned int line;
+    unsigned int at;
+    unsigned int end;
+    unsigned int number;
+} BoxPart;
+
+// The first byte of the line of `part` found, and the line that a statement there has. With `takes` at 1, the part
+// takes the place of that line
+static void box_part_found(const Reddo2dEditCfg *args, BoxPart *part, int takes)
+{
+    unsigned int at = 0u;
+    unsigned int number = 1u;
+    while ((at < args->length) && (number != part->line))
+    {
+        const StatementLine line = statement_line(args->text, args->length, at);
+        at = edit_text_next(args, &line);
+        number += 1u;
+    }
+    part->at = at;
+    part->end = at;
+    part->number = number;
+    if (takes && (at < args->length))
+    {
+        const StatementLine line = statement_line(args->text, args->length, at);
+        part->end = edit_text_next(args, &line);
+    }
+}
+
+// the line after the last bone and the last `slot` of the skeleton, where a new `slot` is the last in the draw order
+static unsigned int box_slot_line(const Reddo2dSkeleton *skeleton)
+{
+    unsigned int last = 0u;
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        last = (skeleton->bones[at].line > last) ? skeleton->bones[at].line : last;
+    }
+    for (unsigned int at = 0u; at < skeleton->count.slots; at += 1u)
+    {
+        last = (skeleton->slots[at].line > last) ? skeleton->slots[at].line : last;
+    }
+    return last + 1u;
+}
+
+// The line that the statement of the attachment goes before, with whether the file has the skin `default` into `held`.
+// That is the line after the statement of the skin. With no such skin, it is the line of the first skin, or the line
+// where a new skin goes
+static unsigned int box_skin_line(const Reddo2dSkeleton *skeleton, int *held)
+{
+    const unsigned int plain =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    *held = (plain != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(plain) == REDDO2D_SKELETON_SKIN);
+    if (*held)
+    {
+        return skeleton->skins[REDDO2D_SKELETON_INDEX(plain)].line + 1u;
+    }
+    unsigned int first = (skeleton->count.skins != 0u) ? skeleton->skins[0].line : edit_skin_line(skeleton);
+    for (unsigned int at = 1u; at < skeleton->count.skins; at += 1u)
+    {
+        first = (skeleton->skins[at].line < first) ? skeleton->skins[at].line : first;
+    }
+    return first;
+}
+
+// The statement of the `slot` onto `out`. The `slot` of `args` shows the attachment `name`, or a new `slot` named
+// `chain` does. 1, or 0 where the statement does not go
+static int box_slot_put(const Reddo2dEditCfg *args, const BoxPart *part, const char *chain, const char *name)
+{
+    VerbaLinea *const out = args->out;
+    if (args->slot == REDDO2D_NONE)
+    {
+        mmgr_line_put(out, "slot ");
+        statement_name_put(out, chain);
+        mmgr_line_put(out, " attachment ");
+        mmgr_line_put(out, name);
+        mmgr_line_ch(out, '\n');
+        return 1;
+    }
+    const StatementLine line = statement_line(args->text, args->length, part->at);
+    const char *const front = args->text + part->at;
+    (void)mmgr_line_put_n(out, front, (size_t)(line.text - front));
+    const int put = EMBED_CALL(reddo2d_edit.keyed, Reddo2dEditCfg, .text = line.text, .length = line.length,
+                               .key_word = "attachment", .value_word = name, .out = out);
+    mmgr_line_ch(out, '\n');
+    return put;
+}
+
+// The statement of the new attachment `chain` onto `out`, in a new skin `default` where `held` is 0
+static void box_attachment_put(const Reddo2dEditCfg *args, const char *chain, int held)
+{
+    VerbaLinea *const out = args->out;
+    mmgr_line_put(out, held ? "" : "skin default\n");
+    mmgr_line_put(out, "attachment ");
+    statement_name_put(out, chain);
+    mmgr_line_put(out, " boundingbox\n");
+    mmgr_line_put(out, held ? "" : "end\n");
+}
+
+// The chain of the `slot` into `chain`, and the name of the attachment in it into `name`. The chain of the attachment
+// goes into `whole`. 1, or 0 where a name is too long or no name is free
+static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *whole)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const int renewed = args->slot == REDDO2D_NONE;
+    if (renewed ? (args->bone >= skeleton->count.bones) : (args->slot >= skeleton->count.slots))
+    {
+        return 0;
+    }
+    char stem[REDDO2D_CHAIN_BYTES];
+    VerbaLinea line = mmgr_line_over(stem, sizeof(stem));
+    mmgr_line_put(&line, renewed ? skeleton->bones[args->bone].name : skeleton->slots[args->slot].name);
+    mmgr_line_put(&line, renewed ? "." BOX_STEM : "");
+    if (mmgr_line_ok(&line) == EMBED_FALSE)
+    {
+        return 0;
+    }
+    int named = renewed ? edit_name_free(skeleton, stem, 1u, chain) : 1;
+    if (!renewed)
+    {
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = chain, .src = stem, .cap = REDDO2D_CHAIN_BYTES);
+    }
+    named = named && edit_attachment_free(skeleton, args->slot, BOX_STEM, name);
+    VerbaLinea joined = mmgr_line_over(whole, REDDO2D_CHAIN_BYTES);
+    mmgr_line_put(&joined, chain);
+    mmgr_line_put(&joined, ".");
+    mmgr_line_put(&joined, name);
+    // a chain that names a thing of the file finds that thing, and not the attachment
+    return named && (mmgr_line_ok(&joined) != EMBED_FALSE) &&
+           (EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = whole) ==
+            REDDO2D_NONE);
+}
+
+int reddo2d_edit_boundingbox_made(const Reddo2dEditCfg *args)
+{
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    char chain[REDDO2D_CHAIN_BYTES];
+    char name[REDDO2D_CHAIN_BYTES];
+    char whole[REDDO2D_CHAIN_BYTES];
+    if (!box_named(args, chain, name, whole))
+    {
+        return 0;
+    }
+    const int renewed = args->slot == REDDO2D_NONE;
+    int held = 0;
+    BoxPart slot = {.line = renewed ? box_slot_line(skeleton) : skeleton->slots[args->slot].line};
+    BoxPart skin = {.line = box_skin_line(skeleton, &held)};
+    box_part_found(args, &slot, !renewed);
+    box_part_found(args, &skin, 0);
+    // two parts at one line put the `slot` first
+    const int skin_first = skin.at < slot.at;
+    const BoxPart *const parts[2] = {skin_first ? &skin : &slot, skin_first ? &slot : &skin};
+    int open = (args->length != 0u) && (args->text[args->length - 1u] != '\n');
+    int put = 1;
+    for (unsigned int part = 0u; part < 2u; part += 1u)
+    {
+        const BoxPart *const one = parts[part];
+        const unsigned int from = (part != 0u) ? parts[0]->end : one->at;
+        (void)mmgr_line_put_n(args->out, args->text + from, (size_t)one->at - from);
+        // a statement after an open last line begins a line of its own
+        (void)mmgr_line_put_n(args->out, "\n", (open && (one->at == args->length)) ? 1u : 0u);
+        open = open && (one->end != args->length);
+        if (one == &slot)
+        {
+            put = box_slot_put(args, one, chain, name) && put;
+        }
+        else
+        {
+            box_attachment_put(args, whole, held);
+        }
+    }
+    const BoxPart *const last = parts[1];
+    // a part at the end of the text has no line there
+    args->places_out[0] = (parts[0]->at < args->length) ? parts[0]->number : 0u;
+    args->places_out[1] = (last->end < args->length) ? (last->number + ((last->end != last->at) ? 1u : 0u)) : 0u;
+    *args->lines_out = skin.number + ((renewed && !skin_first) ? 1u : 0u) + (held ? 0u : 1u);
+    return put && (mmgr_line_ok(args->out) != EMBED_FALSE);
+}

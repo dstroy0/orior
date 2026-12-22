@@ -153,6 +153,8 @@ such placeholder.
 | `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color` | none |
 | `path` | `closed`, `constantSpeed`, `color` | `lengths`, `vertices` |
 
+A `boundingbox` with no `vertices` and no `end` is empty, as `New Bounding Box` of Spine makes one.
+
 `path` names the image of a region or a mesh: a group of the SVG file, or a PNG file. A region or a mesh with no `path`
 has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
 stops.
@@ -435,6 +437,10 @@ their places are in the axes of the bone of the `slot`.
 puts a new vertex on an edge, and Delete deletes one vertex. A polygon keeps three vertices at least. With New, each press
 puts one vertex, and a drag moves a vertex. A double press deletes a vertex, and a press on the first of three or more ends
 New. A press on New while it is on ends it too.
+
+While a bone or a `slot` is the pick of the tree in setup mode, `New Bounding Box` of Spine stands at the foot of the tree. The
+`slot` shows the new `boundingbox`, and a bone takes a new `slot` for it. The change is one step of undo, and New is then
+the tool.
 
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.

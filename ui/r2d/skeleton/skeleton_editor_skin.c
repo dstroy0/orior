@@ -44,8 +44,7 @@ unsigned int skeleton_editor_skin_of(const Reddo2dSkeleton *skeleton)
     return (skin < skeleton->count.skins) ? skin : REDDO2D_NONE;
 }
 
-// 1 where the picked bone or constraint is the selection, with the cursor on the line of its row
-static int skin_link_held(void)
+int skeleton_editor_link_held(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     return (editor->link_row < editor->rows) &&
@@ -65,7 +64,7 @@ unsigned int skeleton_editor_properties(void)
         return (editor->shape_type == REDDO2D_ATTACHMENT_PATH) ? R2D_SKELETON_PROPERTIES_PATH : polygon;
     }
     // Add to Skin takes the active skin, and Remove the skins of the rows of the pick
-    const int held = skin_link_held();
+    const int held = skeleton_editor_link_held();
     if (editor->skins_picked)
     {
         return R2D_SKELETON_PROPERTIES_SKINS;
@@ -87,7 +86,11 @@ unsigned int skeleton_editor_properties(void)
     {
         return R2D_SKELETON_PROPERTIES_LINK;
     }
-    return (held && editor->link_under) ? R2D_SKELETON_PROPERTIES_UNLINK : R2D_SKELETON_PROPERTIES_NONE;
+    if (held && editor->link_under)
+    {
+        return R2D_SKELETON_PROPERTIES_UNLINK;
+    }
+    return skeleton_editor_box_offered() ? R2D_SKELETON_PROPERTIES_BONE : R2D_SKELETON_PROPERTIES_NONE;
 }
 
 unsigned int skeleton_editor_picked_row(void)
@@ -106,7 +109,7 @@ unsigned int skeleton_editor_picked_row(void)
         return editor->skin_row;
     }
     // a bone or a constraint under a skin lights its own row, and not the row of the record
-    return (editor->link_under && skin_link_held()) ? editor->link_row : REDDO2D_NONE;
+    return (editor->link_under && skeleton_editor_link_held()) ? editor->link_row : REDDO2D_NONE;
 }
 
 int skeleton_editor_skinned(void)
