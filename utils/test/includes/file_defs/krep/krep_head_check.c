@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // krep_head_check.c: the rows of theory/noise_catalog/NoiseCatalog/Head.lean on the C of krep_io.c. The Lean proves
-// that a crystal's head reads back against any base. These rows hold its model to the C. They cover the numbers, the
-// mask, the product of the extent and the checks of the ranks and the basis. The functions are static there, and so
-// this file takes krep_io.c whole.
+// that a crystal's head reads back against any base, and that a number has one byte form alone. These rows hold its
+// model to the C. They cover the numbers, the mask, the product of the extent and the checks of the ranks and the
+// basis. The functions are static there, and so this file takes krep_io.c whole.
 //
 //     utils/test/includes/file_defs/krep/krep_head_check.sh
 #include "../../../../../includes/file_defs/krep/krep_io.c"
@@ -122,6 +122,73 @@ static int check_heads(void)
     return holds;
 }
 
+// whether each head reads back against its own words, as a load reads a shard's first crystal (own_base)
+static int check_own_base(void)
+{
+    int holds = 1;
+    for (unsigned int round = 0u; holds && (round < CHECK_ROUNDS); round += 1u)
+    {
+        unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
+        for (unsigned int word = 0u; word < KREP_CRYSTAL_HEAD_WORDS; word += 1u)
+        {
+            head[word] = (check_next() & 1ULL) ? check_word() : 0ULL;
+        }
+        VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+        holds = krep_head_put(&line, head, krep_no_base) &&
+                check_parsed(s_bytes, krep_head_bytes(head, krep_no_base), head, head);
+    }
+    return holds;
+}
+
+// Whether the mask and the words of each head that reads from changed bytes put those bytes again (parsed_form). Each
+// round changes one byte of a head that the writer put. `taken` counts the heads that still read
+static int check_one_form(unsigned int *taken)
+{
+    int holds = 1;
+    *taken = 0u;
+    for (unsigned int round = 0u; holds && (round < CHECK_ROUNDS); round += 1u)
+    {
+        unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
+        unsigned long long base[KREP_CRYSTAL_HEAD_WORDS];
+        for (unsigned int word = 0u; word < KREP_CRYSTAL_HEAD_WORDS; word += 1u)
+        {
+            head[word] = check_word();
+            base[word] = (check_next() & 1ULL) ? head[word] : check_word();
+        }
+        VerbaLinea line = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+        const unsigned long long size = krep_head_bytes(head, base);
+        holds = krep_head_put(&line, head, base);
+        unsigned char changed[KREP_CRYSTAL_HEAD_BYTES_MAX];
+        for (unsigned long long at = 0ULL; at < size; at += 1ULL)
+        {
+            changed[at] = s_bytes[at];
+        }
+        const unsigned long long place = check_next() % size;
+        // half the rounds clear the byte, as a number padded with 0 needs one
+        changed[place] = (check_next() & 1ULL) ? (unsigned char)(changed[place] & 0x80u) : (unsigned char)check_next();
+        KrepFileRead read = check_read(changed, size);
+        unsigned long long got[KREP_CRYSTAL_HEAD_WORDS] = {0ULL};
+        if (holds && krep_head_parsed(&read, base, got))
+        {
+            *taken += 1u;
+            KrepFileRead again = check_read(changed, size);
+            unsigned long long mask = 0ULL;
+            VerbaLinea formed = mmgr_line_over((char *)s_bytes, sizeof(s_bytes));
+            holds = krep_number_read(&again, &mask) && krep_length_put(&formed, mask);
+            for (unsigned int word = 0u; holds && (word < KREP_CRYSTAL_HEAD_WORDS); word += 1u)
+            {
+                holds = ((mask >> word) & 1ULL) ? krep_length_put(&formed, got[word]) : 1;
+            }
+            holds = holds && ((unsigned long long)formed.at == read.at);
+            for (unsigned long long at = 0ULL; holds && (at < read.at); at += 1ULL)
+            {
+                holds = (s_bytes[at] == changed[at]);
+            }
+        }
+    }
+    return holds;
+}
+
 // Whether the reader takes a head of 1,024 lanes of 4-byte floats from a TIFF, with these bits, ranks and basis. The
 // head goes through its own bytes, as the head of a shard's first crystal does
 static int check_taken(unsigned long long bits, unsigned long long ranks, unsigned long long rank_bits,
@@ -150,16 +217,19 @@ int program_main(int argc, char **argv)
     (void)argv;
     check_line("number", "65,536 words of 0 to 64 bits read back, and their bytes count", check_numbers());
 
-    // padded_reads and high_bits_drop
+    // padded_refused and high_bits_refused
     const unsigned char five[1] = {5u};
     const unsigned char padded[2] = {133u, 0u};
-    check_line("number", "a byte of 0 after a number reads as the same number",
-               check_number(five, 1ULL, 5ULL) && check_number(padded, 2ULL, 5ULL));
+    const unsigned char zero[1] = {0u};
+    check_line("number", "the reader refuses a byte of 0 after a number, and takes a number of 0",
+               check_number(five, 1ULL, 5ULL) && !check_number(padded, 2ULL, 5ULL) && check_number(zero, 1ULL, 0ULL));
     unsigned char ten[11] = {128u, 128u, 128u, 128u, 128u, 128u, 128u, 128u, 128u, 1u, 0u};
     const int top = check_number(ten, 10ULL, 1ULL << 63u);
     ten[9] = 2u;
-    check_line("number", "the tenth byte gives bit 63, and the reader drops the bits above it",
-               top && check_number(ten, 10ULL, 0ULL));
+    KrepFileRead ten_read = check_read(ten, 10ULL);
+    unsigned long long dropped = 0ULL;
+    check_line("number", "the tenth byte gives bit 63, and the reader refuses the bits above it",
+               top && (krep_number_read(&ten_read, &dropped) == 0));
     ten[9] = 128u;
     check_line("number", "the reader refuses a number of 11 bytes", check_number(ten, 11ULL, 0ULL) == 0);
 
@@ -175,6 +245,7 @@ int program_main(int argc, char **argv)
     const unsigned char idle[4] = {17u, 1u, 172u, 2u};
     check_line("head", "a mask that names a word equal to its base's reads as the same head",
                check_parsed(idle, 4ULL, row, row));
+    check_line("head", "65,536 heads put against a base of all 0 read back against their own words", check_own_base());
     const unsigned char bitless[2] = {1u, 1u};
     const unsigned char beyond[4] = {144u, 128u, 2u, 1u};
     const unsigned char ended[2] = {16u, 172u};
@@ -187,6 +258,11 @@ int program_main(int argc, char **argv)
                    (krep_head_parsed(&beyond_read, krep_no_base, got) == 0) &&
                    (krep_head_parsed(&ended_read, krep_no_base, got) == 0));
     check_line("head", "65,536 heads against bases that share words read back, 160 bytes at most", check_heads());
+
+    unsigned int taken = 0u;
+    const int one_form = check_one_form(&taken);
+    check_line("head", "of 65,536 heads with one byte changed, each that reads puts the same bytes again",
+               one_form && (taken != 0u) && (taken != CHECK_ROUNDS));
 
     // lanes_rows
     const unsigned long long cap[4] = {1024ULL, 1024ULL, 1024ULL, 1024ULL};

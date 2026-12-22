@@ -224,20 +224,23 @@ static int krep_length_put(VerbaLinea *line, unsigned long long value)
 }
 
 // One number from the read's place into `value`, 7 bits a byte. 1, or 0 where it runs past the file or past
-// KREP_LENGTH_BYTES
+// KREP_LENGTH_BYTES. A number has one form alone, the one that krep_length_put writes. A last byte of 0 after another
+// byte adds nothing, and the tenth byte holds bit 63 alone. The read refuses every other form
 static int krep_number_read(KrepFileRead *read, unsigned long long *value)
 {
     unsigned long long number = 0ULL;
     int ended = 0;
+    int least = 0;
     for (unsigned int part = 0u; (part < KREP_LENGTH_BYTES) && !ended && (read->at < read->size); part += 1u)
     {
         const unsigned char byte = read->bytes[read->at];
         read->at += 1ULL;
         number |= (unsigned long long)(byte & 0x7Fu) << (7u * part);
         ended = (byte & 0x80u) == 0u;
+        least = ((part == 0u) || (byte != 0u)) && (((part + 1u) < KREP_LENGTH_BYTES) || (byte <= 1u));
     }
     *value = number;
-    return ended;
+    return ended && least;
 }
 
 // one length from the read's place into `value`: 1, or 0 where it does not read or the bytes it counts pass the file
@@ -336,7 +339,8 @@ static int krep_head_put(VerbaLinea *line, const unsigned long long head[KREP_CR
 }
 
 // The head from the read's place against `base`. 1, or 0 where it does not read, or its mask names a word past the
-// head or leaves out the bits
+// head or leaves out the bits. The mask can name a word that the base gives already. A shard's first crystal goes
+// against a base of all 0, and each load reads it against its own head
 static int krep_head_parsed(KrepFileRead *read, const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS],
                             unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
 {

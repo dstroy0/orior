@@ -4388,3 +4388,50 @@ against bases that share words.
 The model leaves out the checks of the parent's words, the seal, and the 16 bytes that open a k-file.
 
 Status: proved and checked. No theorem uses sorry.
+
+## A number has one byte form alone, and the mask's rule broke a shard (host)
+
+The entry before this one found three byte forms that the reader took and the writer never wrote. The user chose to
+refuse them. The reader now refuses two of the three. The third fails as a change to the reader alone.
+
+| case | theorem | the read now |
+|---|---|---|
+| a byte of 0 after a number | `padded_refused` | refuses 133, 0 |
+| a tenth byte past bit 63 | `high_bits_refused` | refuses a tenth byte of 2 |
+| a mask that names a word equal to its base's | `idle_word_reads` | takes it as before |
+
+**The failure.** A first build refused all three. Its Lean checked, and its C check gave 0 failed of 18. The zarr
+store idr_6001240 then did not restore from its shard, and the arto of before restored it.
+
+A shard's first crystal
+goes against a base of all 0. The loads in entry_crystal.c, the list in arto.c and the device's batch read it against
+its own head. Its mask then names words equal to that base's. The model and the check covered the base that the
+format names, and no load used that base there.
+
+The mask's rule went back. Its refusal needs each of those callers to give the first crystal a base of all 0. That
+stays a proposal.
+
+Three theorems of Head.lean now cover the case.
+
+- `read_only`: the bytes of a number that the reader takes are the bytes that the writer writes.
+- `parsed_form`: the mask and the words fix each byte of a head that reads.
+- `own_base`: a head that went against any base reads back against its own words. The loads are thus right.
+
+The construction set's head, the lengths and the shard's tags read through the same call. They take the same rule,
+and krep_length_put writes each of them. The writer did not change.
+
+The check krep_head_check has two rows more, and 19 checks ran with 0 failed. One reads 65,536 heads against their own
+words. The other changes one byte in each of 65,536 heads. The mask and the words of each head that still reads put
+the same bytes again.
+
+The arto of before wrote five real sources, and the new arto read each file.
+
+| source | bytes of the crystal or shard | the new read of the older file |
+|---|---:|---|
+| a FITS of Keck LRIS, a shard | 4,759,177 | restored whole |
+| a FITS of gzip tiles | 84,139 | restored whole |
+| the zarr store idr_6001240, a shard of 6 crystals | 28,294,083 | restored whole |
+| an npy | 53,451 | verified with -t, as an npy has no bridge |
+| a stack of the SDSS | 3,865,442 | verified with -t, as a stack has no bridge |
+
+Status: the numbers adopted, the mask refuted for the reader alone.

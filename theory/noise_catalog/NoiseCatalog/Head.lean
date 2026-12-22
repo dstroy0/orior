@@ -13,9 +13,13 @@ takes 7 bits a byte. This file models the writer, the reader, and the checks of 
   starts inside the stream.
 - `basis_word`: the checks leave the basis word no bit without a name.
 
-The reader takes more bytes than the writer writes. `padded_reads`, `high_bits_drop` and `idle_word_reads` give a
-witness of each case. They are a number with a byte of 0 after it, a number past 64 bits, and a word equal to its
-base. One head thus has many byte forms.
+A number has one byte form alone. `read_only` proves that the reader takes no bytes but those that the writer writes.
+`padded_refused` and `high_bits_refused` give a witness of each refusal. They are a number with a byte of 0 after it,
+and a number past 64 bits.
+
+A head keeps one choice, its mask. `parsed_form` proves that the mask and the words fix each byte of a head that
+reads. The mask can name a word equal to its base's (`idle_word_reads`). The loads need that. A shard's first crystal
+goes against a base of all 0, and the loads read it against its own head. `own_base` proves that this read is right.
 -/
 
 namespace NoiseCatalog.Head
@@ -30,45 +34,113 @@ def put : Nat → Nat → List Nat
   | 0, _ => []
   | n + 1, v => if v < 128 then [v] else (v % 128 + 128) :: put n (v / 128)
 
-/-- The sum of the bytes' digits, and the bytes after them. None where the bytes or the places end first. -/
-def digits : Nat → List Nat → Option (Nat × List Nat)
-  | 0, _ => none
-  | _ + 1, [] => none
-  | n + 1, b :: bs => if b < 128 then some (b, bs) else (digits n bs).map (fun r => (b % 128 + 128 * r.1, r.2))
+/-- The sum of the bytes' digits, and the bytes after them. `first` marks the first byte, the only one that ends a
+number at 0. The last place takes 1 at most. None where the bytes or the places end first. -/
+def digits : Bool → Nat → List Nat → Option (Nat × List Nat)
+  | _, 0, _ => none
+  | _, _ + 1, [] => none
+  | first, n + 1, b :: bs =>
+    if b < 128 then (if (first = true ∨ b ≠ 0) ∧ (n ≠ 0 ∨ b ≤ 1) then some (b, bs) else none)
+    else (digits false n bs).map (fun r => (b % 128 + 128 * r.1, r.2))
 
 /-- `krep_number_read`: 10 bytes at most, in a word that keeps its low 64 bits. -/
-def read (bs : List Nat) : Option (Nat × List Nat) := (digits 10 bs).map (fun r => (r.1 % word, r.2))
+def read (bs : List Nat) : Option (Nat × List Nat) := (digits true 10 bs).map (fun r => (r.1 % word, r.2))
 
-theorem digits_put (n v : Nat) (rest : List Nat) (h : v < 128 ^ n) (hn : 0 < n) :
-    digits n (put n v ++ rest) = some (v, rest) := by
-  induction n generalizing v with
-  | zero => omega
+theorem digits_put (n v : Nat) (first : Bool) (rest : List Nat) (h : v < 2 * 128 ^ n) (hf : first = true ∨ v ≠ 0) :
+    digits first (n + 1) (put (n + 1) v ++ rest) = some (v, rest) := by
+  induction n generalizing v first with
+  | zero =>
+    rw [Nat.pow_zero] at h
+    have hv : v < 128 := by omega
+    have h1 : v ≤ 1 := by omega
+    simp [put, digits, hv, hf, h1]
   | succ n ih =>
-    unfold put
+    rw [put]
     split
     · rename_i hv
-      simp [digits, hv]
+      simp [digits, hv, hf]
     · rename_i hv
-      have hdiv : v / 128 < 128 ^ n := by
-        rw [Nat.pow_succ, Nat.mul_comm] at h
-        exact Nat.div_lt_of_lt_mul h
-      have hpos : 0 < n := by
-        rcases Nat.eq_zero_or_pos n with h0 | h0
-        · subst h0
-          rw [Nat.pow_zero] at hdiv
-          omega
-        · exact h0
+      have hdiv : v / 128 < 2 * 128 ^ n := by
+        rw [Nat.pow_succ] at h
+        omega
       have hb : ¬ (v % 128 + 128 < 128) := by omega
-      simp only [List.cons_append, digits, hb, ↓reduceIte, ih (v / 128) hdiv hpos, Option.map_some, Option.some.injEq,
-        Prod.mk.injEq, and_true]
+      have hr := ih (v / 128) false hdiv (Or.inr (by omega))
+      rw [List.cons_append, digits, ite_eq_right hb, hr]
+      simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq, and_true]
       omega
 
-theorem word_fits : word ≤ 128 ^ 10 := by decide
+/-- The digits take no bytes but those of `put`, and their sum fits. -/
+theorem digits_only (n v : Nat) (first : Bool) (bs rest : List Nat) (hbs : ∀ b ∈ bs, b < 256)
+    (h : digits first (n + 1) bs = some (v, rest)) :
+    bs = put (n + 1) v ++ rest ∧ (first = true ∨ v ≠ 0) ∧ v < 2 * 128 ^ n := by
+  induction n generalizing v first bs with
+  | zero =>
+    cases bs with
+    | nil => simp [digits] at h
+    | cons b bs =>
+      rw [digits] at h
+      split at h
+      · rename_i hb
+        split at h
+        · rename_i hc
+          simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          have h1 : b ≤ 1 := by omega
+          refine ⟨by simp [put, hb], hc.1, by rw [Nat.pow_zero]; omega⟩
+        · simp at h
+      · simp [digits] at h
+  | succ n ih =>
+    cases bs with
+    | nil => simp [digits] at h
+    | cons b bs =>
+      rw [digits] at h
+      have hp : 0 < 128 ^ n := Nat.pow_pos (by omega)
+      split at h
+      · rename_i hb
+        split at h
+        · rename_i hc
+          simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          refine ⟨by simp [put, hb], hc.1, by rw [Nat.pow_succ]; omega⟩
+        · simp at h
+      · rename_i hb
+        have h256 := hbs b (by simp)
+        cases hd : digits false (n + 1) bs with
+        | none => simp [hd] at h
+        | some r =>
+          obtain ⟨q, tail⟩ := r
+          simp only [hd, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨hv, rfl⟩ := h
+          obtain ⟨h1, h2, h3⟩ := ih q false bs (fun x hx => hbs x (by simp [hx])) hd
+          have hq : q ≠ 0 := by simpa using h2
+          have hv128 : ¬ (v < 128) := by omega
+          have hdiv : v / 128 = q := by omega
+          have hmod : v % 128 + 128 = b := by omega
+          refine ⟨?_, Or.inr (by omega), by rw [Nat.pow_succ]; omega⟩
+          rw [put, ite_eq_right hv128, hdiv, hmod, List.cons_append, ← h1]
+
+theorem word_places : word = 2 * 128 ^ 9 := by decide
 
 /-- A number reads back from its bytes. -/
 theorem read_put (v : Nat) (rest : List Nat) (h : v < word) : read (put 10 v ++ rest) = some (v, rest) := by
   unfold read
-  rw [digits_put 10 v rest (Nat.lt_of_lt_of_le h word_fits) (by omega), Option.map_some, Nat.mod_eq_of_lt h]
+  rw [digits_put 9 v true rest (word_places ▸ h) (Or.inl rfl), Option.map_some, Nat.mod_eq_of_lt h]
+
+/-- The bytes of a number that the reader takes are the bytes that the writer writes. -/
+theorem read_only (bs : List Nat) (v : Nat) (rest : List Nat) (hbs : ∀ b ∈ bs, b < 256)
+    (h : read bs = some (v, rest)) : bs = put 10 v ++ rest ∧ v < word := by
+  unfold read at h
+  cases hd : digits true 10 bs with
+  | none => simp [hd] at h
+  | some r =>
+    obtain ⟨q, tail⟩ := r
+    simp only [hd, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨hv, rfl⟩ := h
+    obtain ⟨h1, _, h3⟩ := digits_only 9 q true bs tail hbs hd
+    rw [← word_places] at h3
+    rw [Nat.mod_eq_of_lt h3] at hv
+    subst hv
+    exact ⟨h1, h3⟩
 
 /-- The loop of `krep_length_bytes`. -/
 def lengthOf : Nat → Nat → Nat
@@ -212,8 +284,116 @@ theorem parsed_put (head base rest : List Nat) (hh : head.length = 15) (hb : bas
   have hmw : maskOf (flags 0 head base) < word := Nat.lt_trans hm (by decide)
   unfold parsed putHead
   rw [List.append_assoc, read_put _ _ hmw]
+  simp only [Nat.div_eq_of_lt hm, mask_bits head base hh hb, and_self, ↓reduceIte, hf,
+    readWords_put 0 head base rest (by omega) hw]
+
+/-- The words that the reader takes under some flags are the bytes that the writer puts under them. -/
+theorem readWords_only (fs : List Bool) (base bytes hs rest : List Nat) (hl : fs.length = base.length)
+    (hbs : ∀ b ∈ bytes, b < 256) (h : readWords fs base bytes = some (hs, rest)) :
+    bytes = putWords fs hs ++ rest ∧ hs.length = base.length := by
+  induction fs generalizing base bytes hs with
+  | nil =>
+    cases base with
+    | nil =>
+      simp only [readWords, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      simp [putWords]
+    | cons b bs => simp at hl
+  | cons f fs ih =>
+    cases base with
+    | nil => simp at hl
+    | cons b bs =>
+      have hl' : fs.length = bs.length := by simpa using hl
+      rw [readWords] at h
+      cases f with
+      | true =>
+        simp only [↓reduceIte] at h
+        cases hr : read bytes with
+        | none => simp [hr] at h
+        | some r =>
+          obtain ⟨w, tail⟩ := r
+          have h1 := (read_only bytes w tail hbs hr).1
+          have htail : ∀ x ∈ tail, x < 256 := fun x hx => hbs x (by rw [h1]; simp [hx])
+          simp only [hr] at h
+          cases hw : readWords fs bs tail with
+          | none => simp [hw] at h
+          | some q =>
+            obtain ⟨ws, last⟩ := q
+            simp only [hw, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+            obtain ⟨rfl, rfl⟩ := h
+            obtain ⟨h2, h3⟩ := ih bs tail ws hl' htail hw
+            refine ⟨?_, by simp [h3]⟩
+            simp only [putWords, ↓reduceIte, List.append_assoc]
+            rw [← h2]
+            exact h1
+      | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte] at h
+        cases hw : readWords fs bs bytes with
+        | none => simp [hw] at h
+        | some q =>
+          obtain ⟨ws, last⟩ := q
+          simp only [hw, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          obtain ⟨h2, h3⟩ := ih bs bytes ws hl' hbs hw
+          refine ⟨?_, by simp [h3]⟩
+          simpa [putWords] using h2
+
+theorem flagsOf_length (n m : Nat) : (flagsOf n m).length = n := by
+  induction n generalizing m with
+  | zero => rfl
+  | succ n ih => simp [flagsOf, ih]
+
+/-- The mask and the words fix each byte of a head that the reader takes. -/
+theorem parsed_form (base bytes head rest : List Nat) (hb : base.length = 15) (hbs : ∀ b ∈ bytes, b < 256)
+    (h : parsed base bytes = some (head, rest)) :
+    ∃ mask, mask < 2 ^ 15 ∧ bytes = put 10 mask ++ (putWords (flagsOf 15 mask) head ++ rest) ∧ head.length = 15 := by
+  unfold parsed at h
+  cases hr : read bytes with
+  | none => simp [hr] at h
+  | some r =>
+    obtain ⟨mask, tail⟩ := r
+    have h1 := (read_only bytes mask tail hbs hr).1
+    have htail : ∀ x ∈ tail, x < 256 := fun x hx => hbs x (by rw [h1]; simp [hx])
+    simp only [hr] at h
+    split at h
+    · rename_i hc
+      obtain ⟨h2, h3⟩ := readWords_only _ base tail head rest (by rw [flagsOf_length, hb]) htail h
+      refine ⟨mask, by omega, ?_, by rw [h3, hb]⟩
+      rw [← h2]
+      exact h1
+    · simp at h
+
+theorem readWords_own (fs : List Bool) (head rest : List Nat) (hl : fs.length = head.length)
+    (hw : ∀ w ∈ head, w < word) : readWords fs head (putWords fs head ++ rest) = some (head, rest) := by
+  induction fs generalizing head with
+  | nil =>
+    cases head with
+    | nil => rfl
+    | cons h hs => simp at hl
+  | cons f fs ih =>
+    cases head with
+    | nil => simp at hl
+    | cons h hs =>
+      have hi := ih hs (by simpa using hl) (fun x hx => hw x (by simp [hx]))
+      cases f with
+      | true =>
+        simp only [putWords, readWords, ↓reduceIte, List.append_assoc, read_put h _ (hw h (by simp)), hi,
+          Option.map_some]
+      | false =>
+        simp only [putWords, readWords, Bool.false_eq_true, ↓reduceIte, List.nil_append, hi, Option.map_some]
+
+/-- A head that went against any base reads back against its own words. A shard's first crystal reads so. -/
+theorem own_base (head base rest : List Nat) (hh : head.length = 15) (hb : base.length = 15)
+    (hw : ∀ w ∈ head, w < word) : parsed head (putHead head base ++ rest) = some (head, rest) := by
+  have hl : (flags 0 head base).length = 15 := by rw [flags_length 0 head base (by omega), hh]
+  have hm := mask_lt (flags 0 head base)
+  have hf := flags_mask (flags 0 head base)
+  rw [hl] at hm hf
+  have hmw : maskOf (flags 0 head base) < word := Nat.lt_trans hm (by decide)
+  unfold parsed putHead
+  rw [List.append_assoc, read_put _ _ hmw]
   simp only [Nat.div_eq_of_lt hm, mask_bits head base hh hb, and_self, ↓reduceIte, hf]
-  exact readWords_put 0 head base rest (by omega) hw
+  exact readWords_own _ head rest (by omega) hw
 
 theorem putWords_most (fs : List Bool) (hs : List Nat) : (putWords fs hs).length ≤ 10 * hs.length := by
   induction hs generalizing fs with
@@ -358,12 +538,12 @@ theorem head_row : putHead headRow none15 =
 /-- Against itself as the base, a head takes its mask and its bits alone. -/
 theorem same_row : putHead headRow headRow = [16, 172, 2] := by decide
 
-/-- A byte of 0 after a number's bytes reads as the same number. -/
-theorem padded_reads : read [5] = some (5, []) ∧ read [133, 0] = some (5, []) := by decide
+/-- The reader refuses a byte of 0 after a number's bytes, and takes a number of one byte of 0. -/
+theorem padded_refused : read [5] = some (5, []) ∧ read [133, 0] = none ∧ read [0] = some (0, []) := by decide
 
-/-- The tenth byte holds one bit of a 64-bit word, and the reader drops the others. -/
-theorem high_bits_drop :
-    read [128, 128, 128, 128, 128, 128, 128, 128, 128, 2] = some (0, []) ∧
+/-- The tenth byte holds one bit of a 64-bit word, and the reader refuses the others. -/
+theorem high_bits_refused :
+    read [128, 128, 128, 128, 128, 128, 128, 128, 128, 2] = none ∧
       read [128, 128, 128, 128, 128, 128, 128, 128, 128, 1] = some (9223372036854775808, []) := by decide
 
 /-- A mask that names a word equal to its base's reads as the same head. -/

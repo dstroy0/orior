@@ -6244,3 +6244,59 @@ The check utils/test/includes/file\_\allowbreak{}defs/krep/krep\_\allowbreak{}he
 The model leaves out the checks of the parent's words, the seal, and the 16 bytes that open a k-file.
 
 Status: proved and checked. No theorem uses sorry.
+
+\section{\texorpdfstring{A number has one byte form alone, and the mask's rule broke a shard (host)}{A number has one byte form alone, and the mask's rule broke a shard (host)}}
+
+The entry before this one found three byte forms that the reader took and the writer never wrote. The user chose to refuse them. The reader now refuses two of the three. The third fails as a change to the reader alone.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3158\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3981\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2861\linewidth-2\tabcolsep\relax}}
+\toprule
+case & theorem & the read now \\
+\midrule
+\endhead
+a byte of 0 after a number & \texttt{padded\_\allowbreak{}refused} & refuses 133, 0 \\
+a tenth byte past bit 63 & \texttt{high\_\allowbreak{}bits\_\allowbreak{}refused} & refuses a tenth byte of 2 \\
+a mask that names a word equal to its base's & \texttt{idle\_\allowbreak{}word\_\allowbreak{}reads} & takes it as before \\
+\bottomrule
+\end{longtable}
+}
+
+\textbf{The failure.} A first build refused all three. Its Lean checked, and its C check gave 0 failed of 18. The zarr store idr\_\allowbreak{}6001240 then did not restore from its shard, and the arto of before restored it.
+
+A shard's first crystal goes against a base of all 0. The loads in entry\_\allowbreak{}crystal.c, the list in arto.c and the device's batch read it against its own head. Its mask then names words equal to that base's. The model and the check covered the base that the format names, and no load used that base there.
+
+The mask's rule went back. Its refusal needs each of those callers to give the first crystal a base of all 0. That stays a proposal.
+
+Three theorems of Head.lean now cover the case.
+
+\begin{itemize}
+\item \texttt{read\_\allowbreak{}only}: the bytes of a number that the reader takes are the bytes that the writer writes.
+\item \texttt{parsed\_\allowbreak{}form}: the mask and the words fix each byte of a head that reads.
+\item \texttt{own\_\allowbreak{}base}: a head that went against any base reads back against its own words. The loads are thus right.
+\end{itemize}
+
+The construction set's head, the lengths and the shard's tags read through the same call. They take the same rule, and krep\_\allowbreak{}length\_\allowbreak{}put writes each of them. The writer did not change.
+
+The check krep\_\allowbreak{}head\_\allowbreak{}check has two rows more, and 19 checks ran with 0 failed. One reads 65,536 heads against their own words. The other changes one byte in each of 65,536 heads. The mask and the words of each head that still reads put the same bytes again.
+
+The arto of before wrote five real sources, and the new arto read each file.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3692\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2835\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3473\linewidth-2\tabcolsep\relax}}
+\toprule
+source & bytes of the crystal or shard & the new read of the older file \\
+\midrule
+\endhead
+a FITS of Keck LRIS, a shard & 4,759,177 & restored whole \\
+a FITS of gzip tiles & 84,139 & restored whole \\
+the zarr store idr\_\allowbreak{}6001240, a shard of 6 crystals & 28,294,083 & restored whole \\
+an npy & 53,451 & verified with -t, as an npy has no bridge \\
+a stack of the SDSS & 3,865,442 & verified with -t, as a stack has no bridge \\
+\bottomrule
+\end{longtable}
+}
+
+Status: the numbers adopted, the mask refuted for the reader alone.
