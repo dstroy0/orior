@@ -20,3 +20,4 @@ import NoiseCatalog.Head
 import NoiseCatalog.Program
 import NoiseCatalog.Bytes
 import NoiseCatalog.Values
+import NoiseCatalog.Layout

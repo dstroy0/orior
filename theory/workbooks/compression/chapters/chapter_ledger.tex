@@ -6467,3 +6467,54 @@ The first form of the check failed 2 of the 18. The wide values pass the first r
 A control started every strip of a band in one round. All 16 checks of the order then failed, and the 2 checks of one value passed. The check can thus see a wrong order. Under the address and the undefined sanitizer of clang, no report names the coder.
 
 Status: proved in Lean and checked on the host. The coder did not change.
+
+\section{\texorpdfstring{The bands of a plane, and the plane whole in Lean (host)}{The bands of a plane, and the plane whole in Lean (host)}}
+
+The entry before this one left two parts open: the parent of a value, and the order of the head. The file theory/noise\_\allowbreak{}catalog/NoiseCatalog/Layout.lean closes both. It models the bands as tower\_\allowbreak{}subband and kcr\_\allowbreak{}context.c cut them.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4465\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5535\linewidth-2\tabcolsep\relax}}
+\toprule
+theorem & what it proves \\
+\midrule
+\endhead
+\texttt{bands\_\allowbreak{}cover} & each value of a plane lies in a band \\
+\texttt{bands\_\allowbreak{}apart} & no value lies in two bands \\
+\texttt{parent\_\allowbreak{}coded} & the parent of a value lies in a band of the floor above \\
+\texttt{raster\_\allowbreak{}ordered} & the raster order of the head codes each neighbor first \\
+\texttt{plane\_\allowbreak{}ordered} & each place that a context reads comes before its reader, over the whole plane \\
+\texttt{plane\_\allowbreak{}restores} & a plane of any extents comes back whole from its coded streams \\
+\texttt{plane\_\allowbreak{}damaged\_\allowbreak{}inside} & over any bytes, each question lies inside the tables of the model \\
+\bottomrule
+\end{longtable}
+}
+
+\texttt{plane\_\allowbreak{}restores} holds for any count of floors and any cut between the head and the strips. The cut can thus move for size or speed, and no value is at risk.
+
+The proof still leaves these out.
+
+\begin{itemize}
+\item The workers and the device: each runs a round in another order than the model.
+\item The model's own steps: the proof takes any that both sides run alike.
+\item The words of the C: the model takes numbers with no top.
+\end{itemize}
+
+The check kcr\_\allowbreak{}layout\_\allowbreak{}check writes the Lean's bands again in C, and compares them with kcr\_\allowbreak{}context\_\allowbreak{}bands. It also marks the band of each value, and tests each parent against the marks. It ran 3 checks, and 0 failed.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.6804\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3196\linewidth-2\tabcolsep\relax}}
+\toprule
+planes & count \\
+\midrule
+\endhead
+each plane of 1 to 9 values an axis, over 0 to 4 floors & 32,805 \\
+planes drawn to 70,000 values & 600 \\
+\bottomrule
+\end{longtable}
+}
+
+A control gave each subband a parent, also where the floor above does not split its axes. Its 2 checks of many planes failed, and the check of one small plane passed. The address and the undefined sanitizer name no function of the coder.
+
+Status: proved in Lean and checked on the host. The coder did not change.

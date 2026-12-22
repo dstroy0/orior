@@ -4566,3 +4566,41 @@ value passed. The check can thus see a wrong order. Under the address and the un
 names the coder.
 
 Status: proved in Lean and checked on the host. The coder did not change.
+
+## The bands of a plane, and the plane whole in Lean (host)
+
+The entry before this one left two parts open: the parent of a value, and the order of the head. The file
+theory/noise_catalog/NoiseCatalog/Layout.lean closes both. It models the bands as tower_subband and kcr_context.c cut
+them.
+
+| theorem | what it proves |
+|---|---|
+| `bands_cover` | each value of a plane lies in a band |
+| `bands_apart` | no value lies in two bands |
+| `parent_coded` | the parent of a value lies in a band of the floor above |
+| `raster_ordered` | the raster order of the head codes each neighbor first |
+| `plane_ordered` | each place that a context reads comes before its reader, over the whole plane |
+| `plane_restores` | a plane of any extents comes back whole from its coded streams |
+| `plane_damaged_inside` | over any bytes, each question lies inside the tables of the model |
+
+`plane_restores` holds for any count of floors and any cut between the head and the strips. The cut can thus move for
+size or speed, and no value is at risk.
+
+The proof still leaves these out.
+
+- The workers and the device: each runs a round in another order than the model.
+- The model's own steps: the proof takes any that both sides run alike.
+- The words of the C: the model takes numbers with no top.
+
+The check kcr_layout_check writes the Lean's bands again in C, and compares them with kcr_context_bands. It also marks
+the band of each value, and tests each parent against the marks. It ran 3 checks, and 0 failed.
+
+| planes | count |
+|---|---:|
+| each plane of 1 to 9 values an axis, over 0 to 4 floors | 32,805 |
+| planes drawn to 70,000 values | 600 |
+
+A control gave each subband a parent, also where the floor above does not split its axes. Its 2 checks of many planes
+failed, and the check of one small plane passed. The address and the undefined sanitizer name no function of the coder.
+
+Status: proved in Lean and checked on the host. The coder did not change.
