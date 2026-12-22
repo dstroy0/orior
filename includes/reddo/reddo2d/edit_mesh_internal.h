@@ -49,6 +49,10 @@ unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number);
 // or 0 where `out` is full (edit_mesh_write.c)
 int edit_mesh_run_put(const Reddo2dEditCfg *args, const double *value);
 
+// The vertices of `mesh`, which has its UVs, put with no weights where their UVs lie on the image of `mesh_read`. The
+// image keeps its place on the bone. 1, or 0 where the UVs of `mesh_read` lie on one line (edit_mesh.c)
+int edit_mesh_renewed(const Reddo2dEditCfg *args, Reddo2dEditMesh *mesh);
+
 // The next five are in edit_mesh_build.c
 //
 // the place of the vertex `vertex` of `mesh` on its image, x and y, into `place`

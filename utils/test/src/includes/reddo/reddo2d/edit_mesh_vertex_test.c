@@ -219,6 +219,47 @@ static void weights_checked(void)
               "Reset takes the weights out");
 }
 
+static int generated(void)
+{
+    return EMBED_CALL(reddo2d_edit_mesh.generated, Reddo2dEditCfg, .pose_read = &s_pose, .mesh_read = &s_from,
+                      .mesh_out = &s_to) &&
+           written();
+}
+
+static void generate_checked(void)
+{
+    static const float s_places[6] = {0.0f, 0.0f, 8.0f, 0.0f, 4.0f, 4.0f};
+    static const float s_line[6] = {0.0f, 0.0f, 8.0f, 0.0f, 4.0f, 0.0f};
+    cli_check(begun(s_quad) &&
+                  EMBED_CALL(reddo2d_edit_mesh.drawn, Reddo2dEditCfg, .pose_read = &s_pose, .mesh_read = &s_from,
+                             .mesh_out = &s_to, .places_read = s_places, .count = 3u) &&
+                  written() && !said("deform") && said("hull 3\nuvs 0 0 1 0 0.5 1\n") &&
+                  said("vertices -4 -2 4 -2 0 2\n"),
+              "New takes the hull from the pressed places");
+    cli_check(!EMBED_CALL(reddo2d_edit_mesh.drawn, Reddo2dEditCfg, .pose_read = &s_pose, .mesh_read = &s_from,
+                          .mesh_out = &s_to, .places_read = s_line, .count = 3u) &&
+                  !EMBED_CALL(reddo2d_edit_mesh.drawn, Reddo2dEditCfg, .pose_read = &s_pose, .mesh_read = &s_from,
+                              .mesh_out = &s_to, .places_read = s_places, .count = 2u),
+              "places on a line and two places are refusals");
+    cli_check(generated() && (s_from.set.vertices == 4u) && (s_from.hull == 3u) &&
+                  said("uvs 0 0 1 0 0.5 1 0.5 0.33333\n"),
+              "Generate puts a vertex in the middle of the largest triangle");
+    cli_check(begun(s_weighted) && generated() && !said("deform") && (s_from.set.weighted == 0u) &&
+                  (s_from.set.vertices == 6u) && said("uvs 0 0 0.5 0 1 0 1 1 0.5 1 0 1\n") && generated() &&
+                  (s_from.set.vertices == 12u) && (s_from.hull == 10u) && (s_from.triangles == 12u),
+              "Generate makes a grid of the four corners, and then a denser grid");
+    int more = 1;
+    unsigned int before = 0u;
+    while (more && (s_from.set.vertices > before))
+    {
+        before = s_from.set.vertices;
+        more = EMBED_CALL(reddo2d_edit_mesh.generated, Reddo2dEditCfg, .pose_read = &s_pose, .mesh_read = &s_from,
+                          .mesh_out = &s_to);
+        s_from = more ? s_to : s_from;
+    }
+    cli_check(!more && (s_from.set.vertices > 600u), "Generate ends at the bound of the vertices");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -228,5 +269,6 @@ int program_main(int word_count, char **words)
     edges_checked();
     modify_checked();
     weights_checked();
+    generate_checked();
     return cli_on_check();
 }

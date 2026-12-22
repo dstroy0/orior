@@ -15,7 +15,6 @@
 // the corners of a region, as UVs in the order of the hull
 #define MESH_CORNERS 4u
 static const float s_corners[2u * MESH_CORNERS] = {0.0f, 0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f};
-static const unsigned int s_corner_triangles[6] = {0u, 1u, 2u, 0u, 2u, 3u};
 
 const char *const g_edit_mesh_transform[EDIT_MESH_VALUES] = {"x", "y", "rotation", "scaleX", "scaleY"};
 
@@ -198,37 +197,30 @@ static void mesh_plane_put(const Reddo2dEditCfg *args, Reddo2dEditMesh *mesh, co
     mesh->renewed = 1u;
 }
 
-int reddo2d_edit_mesh_cornered(const Reddo2dEditCfg *args)
-{
-    const Reddo2dEditMesh *const from = args->mesh_read;
-    Reddo2dEditMesh *const to = args->mesh_out;
-    MeshPlane plane;
-    if (!mesh_plane_found(args, from, &plane))
-    {
-        return 0;
-    }
-    edit_vertices_emptied(&to->set, &from->set);
-    to->width = from->width;
-    to->height = from->height;
-    to->set.vertices = MESH_CORNERS;
-    to->hull = MESH_CORNERS;
-    to->edges = 0u;
-    to->triangles = 2u;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->uv, .src = s_corners, .bytes = sizeof(s_corners));
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to->triangle, .src = s_corner_triangles,
-               .bytes = sizeof(s_corner_triangles));
-    mesh_plane_put(args, to, &plane);
-    return 1;
-}
-
-int reddo2d_edit_mesh_reset(const Reddo2dEditCfg *args)
+int edit_mesh_renewed(const Reddo2dEditCfg *args, Reddo2dEditMesh *mesh)
 {
     MeshPlane plane;
     if (!mesh_plane_found(args, args->mesh_read, &plane))
     {
         return 0;
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->mesh_out, .src = args->mesh_read, .bytes = sizeof(Reddo2dEditMesh));
-    mesh_plane_put(args, args->mesh_out, &plane);
+    mesh_plane_put(args, mesh, &plane);
     return 1;
+}
+
+int reddo2d_edit_mesh_cornered(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditMesh *const from = args->mesh_read;
+    const float places[2u * MESH_CORNERS] = {0.0f,        0.0f,         from->width, 0.0f,
+                                             from->width, from->height, 0.0f,        from->height};
+    Reddo2dEditCfg corners = *args;
+    corners.places_read = places;
+    corners.count = MESH_CORNERS;
+    return reddo2d_edit_mesh_drawn(&corners);
+}
+
+int reddo2d_edit_mesh_reset(const Reddo2dEditCfg *args)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->mesh_out, .src = args->mesh_read, .bytes = sizeof(Reddo2dEditMesh));
+    return edit_mesh_renewed(args, args->mesh_out);
 }

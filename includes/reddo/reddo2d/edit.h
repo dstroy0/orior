@@ -303,6 +303,7 @@ struct Reddo2dEditCfg
     const Reddo2dEditMesh *mesh_read;
     const Reddo2dEditMesh *mesh_from_read;
     Reddo2dEditMesh *mesh_out;
+    const float *places_read;
     unsigned int vertex_to;
     unsigned int edge;
     const CellOwner *owner;

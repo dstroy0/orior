@@ -90,6 +90,13 @@ int reddo2d_edit_mesh_edge_deleted(const Reddo2dEditCfg *args);
 // the UVs lie on one line (edit_mesh.c)
 int reddo2d_edit_mesh_cornered(const Reddo2dEditCfg *args);
 int reddo2d_edit_mesh_reset(const Reddo2dEditCfg *args);
+// New of Spine: the `count` places at `places_read`, x and y of each on the image of `mesh_read`, as the hull of a mesh
+// with no weights into `mesh_out`. 1, or 0 where the places are no hull or are past the bound (edit_mesh_generate.c)
+int reddo2d_edit_mesh_drawn(const Reddo2dEditCfg *args);
+// Generate of Spine: more vertices for `mesh_read` into `mesh_out`, with no weights. The four corners alone, or a grid,
+// give a denser grid. Each other mesh keeps its vertices, and new ones go into its largest triangles. 1, or 0 where the
+// vertices pass the bound (edit_mesh_generate.c)
+int reddo2d_edit_mesh_generated(const Reddo2dEditCfg *args);
 // The mesh `mesh_read` in place of the mesh `mesh_from_read` of `skeleton_read`, the mesh of the text. The change goes
 // onto `out` as mesh_made gives it. The deform keys take the new vertices, or go where `renewed` is 1. 1, or 0
 // where `out` is full (edit_mesh_write.c)
@@ -109,10 +116,12 @@ typedef struct
     int (*edge_deleted)(const Reddo2dEditCfg *args);
     int (*cornered)(const Reddo2dEditCfg *args);
     int (*reset)(const Reddo2dEditCfg *args);
+    int (*drawn)(const Reddo2dEditCfg *args);
+    int (*generated)(const Reddo2dEditCfg *args);
     int (*written)(const Reddo2dEditCfg *args);
 } Reddo2dEditMeshNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditMeshNs, made, unmade, taken, vertex_found, edge_found, moved, vertex_made, edge_made,
-                   vertices_deleted, edge_deleted, cornered, reset, written);
+                   vertices_deleted, edge_deleted, cornered, reset, drawn, generated, written);
 EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .made = reddo2d_edit_mesh_made,
     .unmade = reddo2d_edit_mesh_unmade,
@@ -126,6 +135,8 @@ EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .edge_deleted = reddo2d_edit_mesh_edge_deleted,
     .cornered = reddo2d_edit_mesh_cornered,
     .reset = reddo2d_edit_mesh_reset,
+    .drawn = reddo2d_edit_mesh_drawn,
+    .generated = reddo2d_edit_mesh_generated,
     .written = reddo2d_edit_mesh_written,
 };
 
