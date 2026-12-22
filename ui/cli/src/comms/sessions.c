@@ -9,6 +9,7 @@
 #include "../../../../includes/job_ring/job_ring.h"
 #include "../../../../includes/machine/reach.h"
 #include "../../../../includes/messages/messages.h"
+#include "../../../../includes/text/text.h"
 #include "../machine/overseer.h"
 #include "embed_atomic.h"
 #include "link.h"
@@ -1057,6 +1058,54 @@ EMBED_INLINE const char *sessions_tree_name(const SessionsOpCtx *args)
     return args->root + cut;
 }
 
+// The digits at the start of each line of the protocol of git, which give the size of the line with these digits in it
+#define SESSIONS_GIT_DIGITS 4u
+
+// 1 where the program at the other end of `sock` serves the tree `name` as git daemon does. The port is free before the
+// server starts, and another program can take it first. Thus a connection alone does not show the server.
+//
+// The call sends the request of a clone. The server answers with the list of the refs: a size, then the hash of a
+// commit. A tree with no commit gives the size 0. An error of git, or the answer of another program, does not start
+// with these digits
+static int sessions_tree_answered(const Socket *sock, const char *name)
+{
+    char request[PATH_MAX_LEN + 64u];
+    VerbaLinea line = {request, sizeof(request), 0ULL};
+    mmgr_line_put(&line, "0000git-upload-pack /");
+    mmgr_line_put(&line, name);
+    mmgr_line_put_n(&line, "\0host=127.0.0.1", sizeof("\0host=127.0.0.1"));
+    const unsigned long long size = mmgr_line_finish(&line);
+    if (size == 0ULL)
+    {
+        return 0;
+    }
+    for (unsigned int at = 0u; at < SESSIONS_GIT_DIGITS; at += 1u)
+    {
+        request[at] = "0123456789abcdef"[(size >> (4u * (SESSIONS_GIT_DIGITS - 1u - at))) & 15ULL];
+    }
+    EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = sock, .milliseconds = 1000u);
+    char answer[2u * SESSIONS_GIT_DIGITS];
+    if (!EMBED_CALL(bytes_size_internal.socket_write, BytesSizeCtx, .sock = sock, .bytes = request, .size = size) ||
+        !EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = sock, .bytes_out = answer,
+                    .size = SESSIONS_GIT_DIGITS))
+    {
+        return 0;
+    }
+    if (memor.cmp(&(MemoriaCfg){.src = answer, .other = "0000", .bytes = SESSIONS_GIT_DIGITS}) == 0)
+    {
+        return 1;
+    }
+    unsigned long long end = 0ULL;
+    const int whole = EMBED_CALL(size_bytes_internal.socket_read, SizeBytesCtx, .sock = sock,
+                                 .bytes_out = answer + SESSIONS_GIT_DIGITS, .size = SESSIONS_GIT_DIGITS);
+    if (whole)
+    {
+        (void)EMBED_CALL(text_at_size.hex, TextAtSizeCfg, .text = answer, .at = 0ULL, .size = sizeof(answer),
+                         .end = &end);
+    }
+    return end == sizeof(answer);
+}
+
 static int cli_sessions_served_run(const CliSessionsCfg *args)
 {
     const int up = (s_sessions.port != 0u) &&
@@ -1106,7 +1155,7 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
         {
             return 0;
         }
-        // the server takes connections within a few seconds, else it ended, and what it reported says why
+        // the server serves the tree within a few seconds, else it ended, and what it reported says why
         const unsigned long long until = clock_milliseconds() + 5000ULL;
         for (;;)
         {
@@ -1116,8 +1165,12 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
             if (EMBED_CALL(err_msg_internal.socket_connected_within, ErrMsgCtx, .sock_out = &probe, .host = "127.0.0.1",
                            .port = port, .milliseconds = 200u, .err_msg = &probe_err_msg))
             {
+                const int answered = sessions_tree_answered(&probe, name);
                 EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &probe);
-                break;
+                if (answered)
+                {
+                    break;
+                }
             }
             if ((EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &s_sessions.server, .code = &code) !=
                  0) ||

@@ -134,8 +134,16 @@ static int daemon_given(const WordsErrMsgCtx *args)
 // whether no port is free, where the case says
 static int s_ports_refused;
 
+// the port that the server's start takes as free, 0 where the system gives one
+static unsigned int s_port_held;
+
 static int port_free_given(const ErrMsgPortCtx *args)
 {
+    if (s_port_held != 0u)
+    {
+        *args->port_pointer = s_port_held;
+        return 1;
+    }
     if (s_ports_refused)
     {
         mmgr_line_put(args->err_msg, "no free port");
@@ -256,6 +264,7 @@ void setUp(void)
     s_spawn_refused = 0;
     s_daemon_dies = 0;
     s_ports_refused = 0;
+    s_port_held = 0u;
     s_jobs_held = 0;
     s_held = NULL;
     s_daemon_hangs = 0;
@@ -1119,6 +1128,27 @@ void test_a_server_that_never_serves_is_ended_after_its_wait(void)
     VerbaLinea out = {url, sizeof(url), 0ULL};
     s_daemon_hangs = 1;
     TEST_ASSERT_FALSE(asked(cli_sessions_served, (CliSessionsCfg){.root = s_tree, .out = &out}));
+    CLI_TEST_ASSERT_CONTAINS("git daemon serves nothing: ", s_error);
+}
+
+void test_a_stranger_on_the_port_is_not_the_server(void)
+{
+    static char s_tree[PATH_MAX_LEN];
+    char hash[NAME_MAX_LEN];
+    cli_unity_folder("sessions_server_stranger", s_tree);
+    repository_made(s_tree, "one.txt", "one\n", hash);
+    char url[PATH_MAX_LEN + 64u];
+    VerbaLinea out = {url, sizeof(url), 0ULL};
+    // another program takes the port between the look for it and the start, and takes each connection
+    Socket stranger = {0ULL};
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea refused = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(err_msg_port_internal.socket_listening, ErrMsgPortCtx, .port_pointer = &s_port_held,
+                                .listener = &stranger, .err_msg = &refused));
+    s_daemon_hangs = 1;
+    const int served = asked(cli_sessions_served, (CliSessionsCfg){.root = s_tree, .out = &out});
+    EMBED_CALL(err_msg_internal.socket_close, ErrMsgCtx, .sock_out = &stranger);
+    TEST_ASSERT_FALSE(served);
     CLI_TEST_ASSERT_CONTAINS("git daemon serves nothing: ", s_error);
 }
 
