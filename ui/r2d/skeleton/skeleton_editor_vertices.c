@@ -17,8 +17,9 @@
 #include "memoria_operor/memoria_operor.h"
 
 // The drag that a press began: whether one holds, and whether a write of it went to the view. The line of the
-// statement of the attachment from 1 follows, with the place of the press. The drag of the edit and the vertices of a
-// move end the record
+// statement of the attachment from 1 follows, with the place of the press. Then come whether the drag is of a tool on
+// the whole selection, whether it left the press, and the reach of the press. The drag of the edit and the vertices of
+// a move end the record
 typedef struct
 {
     int held;
@@ -26,6 +27,9 @@ typedef struct
     unsigned int line;
     float x;
     float y;
+    int tooled;
+    int moved;
+    float grip;
     Reddo2dEditVertexDrag drag;
     Reddo2dEditVertices made;
 } SkeletonVertexDrag;
@@ -289,6 +293,8 @@ static unsigned long long vertices_grabbed(const char *key, float x, float y, in
 {
     SkeletonVertexRead read = {.use = vertices_begun, .x = x, .y = y, .begins = begins};
     s_vertex_drag.held = 0;
+    s_vertex_drag.tooled = 0;
+    s_vertex_drag.moved = 0;
     s_vertex_drag.written = written;
     s_vertex_drag.x = x;
     s_vertex_drag.y = y;
@@ -318,6 +324,20 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
     return vertices_grabbed(args->key, args->x, args->y, !args->adds, 0);
 }
 
+int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    // an attachment takes no shear, and a press of the Pose tool in empty space begins a box
+    if ((editor->shape == 0u) || (editor->tool >= REDDO2D_TOOL_SHEAR))
+    {
+        return 0;
+    }
+    (void)vertices_grabbed(args->key, args->x, args->y, 1, 0);
+    s_vertex_drag.tooled = s_vertex_drag.held;
+    s_vertex_drag.grip = args->grip;
+    return s_vertex_drag.held;
+}
+
 void skeleton_editor_vertices_grabbed(const char *key, float x, float y)
 {
     (void)vertices_grabbed(key, x, y, 1, 1);
@@ -328,7 +348,8 @@ int skeleton_editor_vertices_held(void)
     return s_vertex_drag.held;
 }
 
-// The selected vertices moved to the place of the read, and the block of their attachment written
+// The selected vertices moved to the place of the read, or changed by the tool of the drag. The block of their
+// attachment is the write
 static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
 {
     const SkeletonVertexRead *const read = (const SkeletonVertexRead *)context;
@@ -337,8 +358,11 @@ static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
     {
         return;
     }
-    EMBED_CALL(reddo2d_edit.vertices_moved, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag, .pose_read = pose,
-               .x = read->x, .y = read->y, .keep = read->keep, .vertices_out = &s_vertex_drag.made);
+    void (*const change)(const Reddo2dEditCfg *) =
+        s_vertex_drag.tooled ? reddo2d_edit_vertices.transformed : reddo2d_edit.vertices_moved;
+    EMBED_CALL(change, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag, .pose_read = pose, .x = read->x,
+               .y = read->y, .keep = read->keep, .tool = g_skeleton_editor.tool, .axes = g_skeleton_editor.axes,
+               .grip = s_vertex_drag.grip, .vertices_out = &s_vertex_drag.made);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
@@ -367,6 +391,7 @@ int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned
     {
         return 0;
     }
+    s_vertex_drag.moved = 1;
     SkeletonVertexRead read = {.use = vertices_moved, .x = x, .y = y, .keep = keep};
     s_vertex_write.made = 0;
     skeleton_editor_vertices_each(key, &read);
@@ -380,6 +405,13 @@ int skeleton_editor_vertices_dragged(const char *key, float x, float y, unsigned
 
 void skeleton_editor_vertices_released(void)
 {
+    // a press in empty space that no drag follows deselects the vertices, and keeps the attachment
+    if (s_vertex_drag.held && s_vertex_drag.tooled && !s_vertex_drag.moved)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = g_skeleton_editor.vertex_picks, .val = 0,
+                   .bytes = sizeof(g_skeleton_editor.vertex_picks));
+    }
+    s_vertex_drag.tooled = 0;
     s_vertex_drag.held = 0;
     s_vertex_drag.written = 0;
 }

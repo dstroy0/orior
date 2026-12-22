@@ -2724,6 +2724,38 @@ static void vertices_checked(Raster *raster, Work *work, const WindowFrame *fram
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The tools of the toolbar on the whole `boundingbox` of the rope, from a press in empty space. A press with no drag
+// deselects its vertices alone
+static void vertices_tooled_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    file_written("skel/rope_tool.skeleton", s_rope);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/rope_tool.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/rope_tool.skeleton", s_rope, 1ULL);
+    (void)editor_stepped(key, "skel/rope_tool.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    // the rows of the tree: root, body, square, line, the path, hit, and then the `boundingbox`
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + 6u);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_WORD + REDDO2D_TOOL_TRANSLATE);
+    (void)arm_pressed(work, frame, glyphs, -4.0f, 7.0f, 0u);
+    cli_check((arm_moved(work, frame, glyphs, -4.0f, 8.0f) == WORK_EDITED) &&
+                  view_holds(key, "vertices -7 -6 7 -6 7 -4 -7 -4\n"),
+              "Translate moves the whole box from a drag in empty space");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_rope), "one undo takes back the move of the box");
+    (void)arm_pressed(work, frame, glyphs, 7.0f, -7.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const unsigned long long picked = shown_read().vertex_picks[0];
+    (void)arm_pressed(work, frame, glyphs, -4.0f, 7.0f, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check((picked == 2ULL) && (shown_read().vertex_picks[0] == 0ULL) && (shown_read().shape_slot == 2u) &&
+                  view_holds(key, s_rope),
+              "a press in empty space deselects the vertices and keeps the box");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_WORD + REDDO2D_TOOL_ROTATE);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // a press in the viewport at the place x, y of the pose, the press `clicks` of a row
 static unsigned int arm_clicked(Work *work, const WindowFrame *frame, Glyphs *glyphs, float x, float y,
                                 unsigned int clicks)
@@ -3860,6 +3892,7 @@ int program_main(int word_count, char **words)
     animate_checked(&raster, &work, &frame, &glyphs, palette, key);
     pose_checked(&raster, &work, &frame, &glyphs, palette);
     vertices_checked(&raster, &work, &frame, &glyphs, palette);
+    vertices_tooled_checked(&work, &frame, &glyphs);
     edit_path_checked(&work, &frame, &glyphs);
     edit_box_checked(&work, &frame, &glyphs);
     new_box_checked(&work, &frame, &glyphs);

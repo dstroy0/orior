@@ -1182,6 +1182,11 @@ EMBED_TABLE_STORAGE R2dSkeletonBonesNs r2d_skeleton_bones EMBED_UNUSED = {
 // begins a drag of the selected vertices. The answer is the line of the statement of the attachment from 1, or 0 for
 // no vertex (skeleton_editor_vertices.c)
 unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *args);
+// A drag of the tool of the toolbar on the selected attachment begun, from the press at `x`, `y` in empty space.
+// Rotate, Translate and Scale change the selected vertices, or each vertex where the selection has none. A release with
+// no move deselects the vertices. 1, or 0 with no attachment as the selection or a tool that takes none
+// (skeleton_editor_vertices.c)
+int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args);
 // The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox` or a clip that its `slot` shows
 // becomes the selection, and a row of another kind ends the selection
 void r2d_skeleton_vertices_shaped(const R2dSkeletonEditorCfg *args);
@@ -1193,12 +1198,14 @@ typedef struct
     unsigned long long (*pressed)(const R2dSkeletonEditorCfg *args);
     void (*shaped)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
+    int (*tooled)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonVerticesNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed);
+EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed, tooled);
 EMBED_TABLE_STORAGE R2dSkeletonVerticesNs r2d_skeleton_vertices EMBED_UNUSED = {
     .pressed = r2d_skeleton_vertices_pressed,
     .shaped = r2d_skeleton_vertices_shaped,
     .keyed = r2d_skeleton_vertices_keyed,
+    .tooled = r2d_skeleton_vertices_tooled,
 };
 
 // The tools of Edit Path of Spine. New makes the path again from new knots. Create puts a knot on a curve, and Delete

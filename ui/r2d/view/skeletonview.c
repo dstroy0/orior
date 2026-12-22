@@ -440,8 +440,7 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
 
 // A press of the right button on the plot of the Graph holds the plot for a drag, as Spine pans the Graph. On the
 // Dopesheet it holds the columns and the rows for a drag. On the filter button it turns the filters on or off. In
-// Edit Path, it changes the tool.
-// Elsewhere the view passes it
+// Edit Path, it changes the tool. Elsewhere the view passes it
 static unsigned int skeletonview_right_press(const WorkCfg *args)
 {
     if (args->index == R2D_SKELETONVIEW_FILTERING)

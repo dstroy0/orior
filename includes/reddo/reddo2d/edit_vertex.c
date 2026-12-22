@@ -231,12 +231,27 @@ static void edit_vertex_path_moved(const Reddo2dEditVertexDrag *drag, float move
     }
 }
 
+void edit_vertices_placed(const Reddo2dEditCfg *args, const float *places)
+{
+    const Reddo2dEditVertices *const press = &args->vertex_drag_read->press;
+    Reddo2dEditVertices *const set = args->vertices_out;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set, .src = press, .bytes = sizeof(Reddo2dEditVertices));
+    unsigned int number = 0u;
+    unsigned int weight = 0u;
+    for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
+    {
+        const unsigned int size = edit_vertex_size(press, number);
+        edit_vertex_shifted(set, args->pose_read, vertex, number, weight, places[2u * vertex],
+                            places[(2u * vertex) + 1u]);
+        number += size;
+        weight += (press->weighted != 0u) ? ((size - 1u) / 3u) : 0u;
+    }
+}
+
 void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args)
 {
     const Reddo2dEditVertexDrag *const drag = args->vertex_drag_read;
     const Reddo2dEditVertices *const press = &drag->press;
-    Reddo2dEditVertices *const set = args->vertices_out;
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = set, .src = press, .bytes = sizeof(Reddo2dEditVertices));
     const float move_x = args->x - drag->from_x;
     const float move_y = args->y - drag->from_y;
     float places[2u * REDDO2D_EDIT_VERTICES];
@@ -255,14 +270,5 @@ void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args)
             places[(2u * vertex) + 1u] += move_y * picked;
         }
     }
-    unsigned int number = 0u;
-    unsigned int weight = 0u;
-    for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
-    {
-        const unsigned int size = edit_vertex_size(press, number);
-        edit_vertex_shifted(set, args->pose_read, vertex, number, weight, places[2u * vertex],
-                            places[(2u * vertex) + 1u]);
-        number += size;
-        weight += (press->weighted != 0u) ? ((size - 1u) / 3u) : 0u;
-    }
+    edit_vertices_placed(args, places);
 }

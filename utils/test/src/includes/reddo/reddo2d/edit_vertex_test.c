@@ -166,6 +166,46 @@ static void moved_checked(void)
               "a vertex with weights moves by the move on each of its bones");
 }
 
+// the tool `tool` from the place `from` to the place `to` on the `slot` `slot`, with the picks `picks`
+static void tooled(unsigned int slot, unsigned int tool, unsigned long long picks, const float *from, const float *to,
+                   unsigned int keep)
+{
+    const unsigned long long picked[REDDO2D_EDIT_VERTEX_WORDS] = {picks};
+    (void)EMBED_CALL(reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = &s_pose, .slot = slot,
+                     .vertex_picks = picked, .x = from[0], .y = from[1], .vertex_drag = &s_drag);
+    EMBED_CALL(reddo2d_edit_vertices.transformed, Reddo2dEditCfg, .vertex_drag_read = &s_drag, .pose_read = &s_pose,
+               .tool = tool, .axes = REDDO2D_AXES_LOCAL, .x = to[0], .y = to[1], .grip = 0.5f, .keep = keep,
+               .vertices_out = &s_made);
+}
+
+// The tools on the square, whose centroid is at 12, 22, and on the path of the arm
+static void tools_checked(void)
+{
+    const float right[2] = {22.0f, 22.0f};
+    const float under[2] = {12.0f, 32.0f};
+    tooled(CHECK_HIT, REDDO2D_TOOL_ROTATE, 0ULL, right, under, 0u);
+    cli_check(placed(&s_made, 0u, 14.0f, 20.0f) && placed(&s_made, 2u, 10.0f, 24.0f),
+              "Rotate turns each vertex round the centroid");
+    const float near_under[2] = {13.0f, 32.0f};
+    tooled(CHECK_HIT, REDDO2D_TOOL_ROTATE, 0ULL, right, near_under, REDDO2D_EDIT_ANGLE);
+    cli_check(placed(&s_made, 0u, 14.0f, 20.0f), "with Shift, Rotate turns by steps of 15 degrees");
+    const float far_right[2] = {32.0f, 22.0f};
+    tooled(CHECK_HIT, REDDO2D_TOOL_SCALE, 0ULL, right, far_right, 0u);
+    cli_check(placed(&s_made, 0u, 8.0f, 20.0f) && placed(&s_made, 2u, 16.0f, 24.0f),
+              "Scale stretches along the axis of the press alone");
+    tooled(CHECK_HIT, REDDO2D_TOOL_TRANSLATE, 3ULL, right, far_right, 0u);
+    cli_check(placed(&s_made, 0u, 20.0f, 20.0f) && placed(&s_made, 1u, 24.0f, 20.0f) &&
+                  placed(&s_made, 2u, 14.0f, 24.0f),
+              "Translate moves the selected vertices alone");
+    // the first knot lies at 10, 20 with its handles one unit to each side along the arm, which points down
+    const float beside[2] = {20.0f, 20.0f};
+    const float below[2] = {10.0f, 30.0f};
+    tooled(CHECK_LINE, REDDO2D_TOOL_ROTATE, 2ULL, beside, below, 0u);
+    cli_check(placed(&s_made, 0u, 11.0f, 20.0f) && placed(&s_made, 1u, 10.0f, 20.0f) &&
+                  placed(&s_made, 2u, 9.0f, 20.0f) && placed(&s_made, 4u, 10.0f, 30.0f),
+              "a selected knot takes its handles with it");
+}
+
 // Create and Delete on the path, and Delete on the polygon
 static void knots_checked(void)
 {
@@ -363,6 +403,9 @@ int program_main(int word_count, char **words)
     cli_check(posed(s_text, (unsigned int)(sizeof(s_text) - 1u)), "the skeleton of the check reads");
     taken_checked();
     moved_checked();
+    tools_checked();
+    (void)EMBED_CALL(reddo2d_edit.vertices_taken, Reddo2dEditCfg, .pose_read = &s_pose, .slot = CHECK_LINE,
+                     .vertices_out = &s_taken);
     knots_checked();
     written_checked();
     read_back_checked();

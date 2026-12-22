@@ -417,6 +417,10 @@ In setup mode, a drag moves the selected vertices, and the block of the attachme
 knot by the same angle. With Alt, the handle moves alone, and with Shift, it keeps its angle. A weighted vertex moves
 the place of the vertex on each of its bones. The writes of one drag undo as one step.
 
+Rotate, Translate and Scale take the selected attachment too. A drag from empty space changes the selected vertices, or
+each vertex where the selection has none. Rotate and Scale go round the centroid of those vertices, and with Shift, Rotate turns by
+steps of 15 degrees. A press in empty space with no drag deselects the vertices.
+
 While a path is the selection, Edit Path, Closed and Constant Speed of Spine stand at the foot of the tree. Closed and
 Constant Speed are lit while they are on, and a press turns the key in the statement of the path. A path whose speed
 is not constant takes its `lengths` again, measured as Spine measures them.

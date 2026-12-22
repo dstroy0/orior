@@ -1,0 +1,160 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// edit_vertex_tool.c: the Rotate, Translate and Scale tools of Spine on the vertices of a path, a `boundingbox` or a
+// clip. The tool takes the selected vertices, or each vertex where the selection has none. A selected knot of a path
+// takes its two handles with it.
+//
+// Rotate and Scale go round the centroid of the vertices that the tool takes. The attachment keeps no rotation and no
+// scale, and thus its vertices alone change
+#include "edit_internal.h"
+
+#include "memoria_operor/memoria_operor.h"
+
+// the least length or determinant that a tool divides by
+#define EDIT_TOOL_SMALL 0.0001f
+// Shift of Spine turns by steps of this many degrees
+#define EDIT_TOOL_STEP 15.0f
+
+// The matrix that a tool puts on each vertex round `x`, `y`, and then the move
+typedef struct
+{
+    float a;
+    float b;
+    float c;
+    float d;
+    float x;
+    float y;
+    float move_x;
+    float move_y;
+} EditToolChange;
+
+// the bits of the vertices that the tool takes from the drag `drag`, into `picks`
+static void tool_picks_made(const Reddo2dEditVertexDrag *drag, unsigned long long *picks)
+{
+    unsigned long long any = 0ULL;
+    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    {
+        any |= drag->picks[word];
+        picks[word] = drag->picks[word];
+    }
+    // a selection with no vertex takes each vertex
+    const unsigned long long every = (any == 0ULL) ? ~0ULL : 0ULL;
+    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    {
+        picks[word] |= every;
+    }
+    const int path = drag->press.type == REDDO2D_ATTACHMENT_PATH;
+    for (unsigned int knot = 1u; path && ((knot + 1u) < drag->press.vertices); knot += 3u)
+    {
+        const unsigned long long bit = (drag->picks[knot / 64u] >> (knot % 64u)) & 1ULL;
+        picks[(knot - 1u) / 64u] |= bit << ((knot - 1u) % 64u);
+        picks[(knot + 1u) / 64u] |= bit << ((knot + 1u) % 64u);
+    }
+}
+
+// The turn of the pointer from the press to `x`, `y` round the origin of `change`. With Shift in `keep`, the turn goes
+// by whole steps
+static void tool_turned(EditToolChange *change, const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditVertexDrag *const drag = args->vertex_drag_read;
+    const float from_x = drag->from_x - change->x;
+    const float from_y = drag->from_y - change->y;
+    const float to_x = args->x - change->x;
+    const float to_y = args->y - change->y;
+    const float lengths = arith_hypot_f32(from_x, from_y) * arith_hypot_f32(to_x, to_y);
+    if (lengths < EDIT_TOOL_SMALL)
+    {
+        return;
+    }
+    float cosine = ((from_x * to_x) + (from_y * to_y)) / lengths;
+    float sine = ((from_x * to_y) - (from_y * to_x)) / lengths;
+    if ((args->keep & REDDO2D_EDIT_ANGLE) != 0u)
+    {
+        const float degrees = arith_atan2_f32(sine, cosine) * POSE_DEGREES;
+        const float stepped = arith_round_f32(degrees / EDIT_TOOL_STEP) * EDIT_TOOL_STEP;
+        cosine = pose_cos(stepped);
+        sine = pose_sin(stepped);
+    }
+    change->a = cosine;
+    change->b = -sine;
+    change->c = sine;
+    change->d = cosine;
+}
+
+// The stretch of the pointer from the press to `x`, `y` along the axes of the bone of the `slot`, or along the axes of
+// the world. An axis along which the press is within `grip` of the origin does not stretch
+static void tool_stretched(EditToolChange *change, const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditVertexDrag *const drag = args->vertex_drag_read;
+    const Reddo2dPose *const pose = args->pose_read;
+    const Reddo2dPoseBone *const bone = &pose->bones[pose->skeleton->slots[drag->press.slot].bone];
+    const int world = args->axes == REDDO2D_AXES_WORLD;
+    const float a = world ? 1.0f : bone->a;
+    const float b = world ? 0.0f : bone->b;
+    const float c = world ? 0.0f : bone->c;
+    const float d = world ? 1.0f : bone->d;
+    const float whole = (a * d) - (b * c);
+    if (arith_abs_f32(whole) < EDIT_TOOL_SMALL)
+    {
+        return;
+    }
+    const float inverse = 1.0f / whole;
+    const float from_x = drag->from_x - change->x;
+    const float from_y = drag->from_y - change->y;
+    const float to_x = args->x - change->x;
+    const float to_y = args->y - change->y;
+    const float from[2] = {((d * from_x) - (b * from_y)) * inverse, ((a * from_y) - (c * from_x)) * inverse};
+    const float to[2] = {((d * to_x) - (b * to_y)) * inverse, ((a * to_y) - (c * to_x)) * inverse};
+    const int held_x = (arith_abs_f32(from[0]) * arith_hypot_f32(a, c)) > args->grip;
+    const int held_y = (arith_abs_f32(from[1]) * arith_hypot_f32(b, d)) > args->grip;
+    const float across = held_x ? (to[0] / from[0]) : 1.0f;
+    const float down = held_y ? (to[1] / from[1]) : 1.0f;
+    // the stretch is the axes, then the shares, then the inverse of the axes
+    change->a = ((a * across * d) - (b * down * c)) * inverse;
+    change->b = ((b * down * a) - (a * across * b)) * inverse;
+    change->c = ((c * across * d) - (d * down * c)) * inverse;
+    change->d = ((d * down * a) - (c * across * b)) * inverse;
+}
+
+void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditVertexDrag *const drag = args->vertex_drag_read;
+    const Reddo2dEditVertices *const press = &drag->press;
+    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS];
+    tool_picks_made(drag, picks);
+    float places[2u * REDDO2D_EDIT_VERTICES];
+    float taken = 0.0f;
+    EditToolChange change = {.a = 1.0f, .d = 1.0f};
+    for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
+    {
+        const float held = (((picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL) ? 1.0f : 0.0f;
+        change.x += press->world[2u * vertex] * held;
+        change.y += press->world[(2u * vertex) + 1u] * held;
+        taken += held;
+    }
+    const float share = (taken > 0.0f) ? (1.0f / taken) : 0.0f;
+    change.x *= share;
+    change.y *= share;
+    if (args->tool == REDDO2D_TOOL_ROTATE)
+    {
+        tool_turned(&change, args);
+    }
+    if (args->tool == REDDO2D_TOOL_SCALE)
+    {
+        tool_stretched(&change, args);
+    }
+    const int moves = args->tool == REDDO2D_TOOL_TRANSLATE;
+    change.move_x = moves ? (args->x - drag->from_x) : 0.0f;
+    change.move_y = moves ? (args->y - drag->from_y) : 0.0f;
+    for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
+    {
+        const int held = ((picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
+        const float x = press->world[2u * vertex];
+        const float y = press->world[(2u * vertex) + 1u];
+        const float across = x - change.x;
+        const float down = y - change.y;
+        places[2u * vertex] = held ? (change.x + (change.a * across) + (change.b * down) + change.move_x) : x;
+        places[(2u * vertex) + 1u] = held ? (change.y + (change.c * across) + (change.d * down) + change.move_y) : y;
+    }
+    edit_vertices_placed(args, places);
+}

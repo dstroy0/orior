@@ -173,6 +173,14 @@ int reddo2d_edit_vertices_begun(const Reddo2dEditCfg *args);
 // handle on the other side of its knot, where the selection and `keep` hold neither that handle nor Alt.
 // A handle moves along its own line where `keep` holds Shift (edit_vertex.c)
 void reddo2d_edit_vertices_moved(const Reddo2dEditCfg *args);
+// The tool `tool` on the vertices of `vertex_drag_read`, from its press to the place `x`, `y`, with the new vertices
+// into `vertices_out`. It takes the selected vertices, or each vertex where the drag selects none. Rotate and Scale go
+// round the centroid of them.
+//
+// Scale stretches along the axes of the bone of the `slot`, and with REDDO2D_AXES_WORLD in `axes` along those of the
+// world. An axis along which the press is within `grip` of the centroid keeps its scale. With REDDO2D_EDIT_ANGLE in
+// `keep`, Rotate turns by steps of 15 degrees. Shear changes nothing (edit_vertex_tool.c)
+void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args);
 // A new knot on the path of `vertices_read` at the place on its curves nearest `x`, `y`, into `vertices_out`. The knot
 // splits its curve, and the curve keeps its shape. The new knot takes the bones and the weights of the nearer knot of
 // its curve. A polygon takes one new vertex on its nearest edge in the same way. 1, or 0 where no curve or edge is
@@ -347,6 +355,16 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .attachment_parented = reddo2d_edit_attachment_parented,
     .placeholder_parented = reddo2d_edit_placeholder_parented,
     .boundingbox_made = reddo2d_edit_boundingbox_made,
+};
+
+// the tools of the toolbar on the vertices of an attachment
+typedef struct
+{
+    void (*transformed)(const Reddo2dEditCfg *args);
+} Reddo2dEditVerticesNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed);
+EMBED_TABLE_STORAGE Reddo2dEditVerticesNs reddo2d_edit_vertices EMBED_UNUSED = {
+    .transformed = reddo2d_edit_vertices_transformed,
 };
 
 #endif

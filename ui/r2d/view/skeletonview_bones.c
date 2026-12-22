@@ -7,6 +7,8 @@
 // A vertex of the selected path, `boundingbox` or clip takes a press before a bone. A vertex of another outline takes
 // a press that finds no bone. Either selects the vertex and puts the cursor on the statement of its attachment.
 //
+// Another press in empty space begins a drag of the tool on the selected attachment, as Spine does.
+//
 // The press picks the row of the bone in the tree too, and so Add to Skin shows while a skin is active. While the mode
 // of Add to Skin is on, a press on a bone puts it in the active skin alone.
 //
@@ -73,6 +75,11 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
         }
         if (shown->tool != R2D_SKELETON_TOOL_POSE)
         {
+            if (!adds)
+            {
+                (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
+                                 .y = place.y, .grip = place.grip);
+            }
             return WORK_TAKEN;
         }
         EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);
