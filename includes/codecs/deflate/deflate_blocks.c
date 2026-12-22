@@ -351,27 +351,66 @@ static int deflate_block_written(DeflateWriter *writer, const DeflateToken *toke
     return 1;
 }
 
-long long deflate_raw_encode(const EngineBytesRequest *request)
+// The parts of an input as its threads share them. First come the request, and the codes of the lengths and the
+// distances. Last come the bytes that each part took
+typedef struct
 {
-    if ((request == NULL) || ((request->in == NULL) && (request->in_bytes != 0ULL)) || (request->out == NULL) ||
-        (request->in_bytes > DEFLATE_INPUT_CEILING))
+    const EngineBytesRequest *request;
+    const DeflateCodes *codes;
+    embed_u32 sizes[DEFLATE_PARTS_CEILING];
+} DeflateParts;
+
+// The blocks of the part from `from` to the end of the matcher's input, into the writer. A part that is not the last
+// ends with an empty stored block, which ends on a whole byte. The answer is 0 where the codes have no cell
+static int deflate_part_blocks(DeflateWriter *writer, DeflateMatcher *matcher, unsigned long long from,
+                               DeflateToken *tokens, DeflateTrees *trees, const DeflateCodes *codes, unsigned int last)
+{
+    unsigned long long at = from;
+    int whole = 0;
+    deflate_fixed_trees(&trees[1]);
+    deflate_primed(matcher, from);
+    while (!whole && (writer->overflow == 0))
     {
-        return ENGINE_BYTES_ERROR;
+        const unsigned long long start = at;
+        const unsigned long long count = deflate_parse_part(matcher, &at, tokens, DEFLATE_BLOCK_TOKENS);
+        const EngineBytesRequest block = {.in = matcher->in + start, .in_bytes = at - start};
+        whole = at == matcher->in_bytes;
+        if (!deflate_block_written(writer, tokens, count, &block, codes, &trees[0], &trees[1], whole ? last : 0u))
+        {
+            return 0;
+        }
     }
-    const unsigned long long in_bytes = request->in_bytes;
-    const unsigned long long range = (in_bytes < DEFLATE_KEYS) ? in_bytes : DEFLATE_KEYS;
-    unsigned int key_bits = 0u;
-    while ((1ULL << key_bits) < range)
+    if (last == 0u)
+    {
+        deflate_write_stored(writer, matcher->in, 0ULL, 0u);
+    }
+    deflate_align(writer);
+    return 1;
+}
+
+// The part `item` of the input, at the bound of the parts before it in the output. A part whose blocks pass its own
+// bound goes in stored
+static int deflate_part_written(void *context, unsigned long long item)
+{
+    // Explicit cast reads the context as the parts that the call shares
+    DeflateParts *const parts = (DeflateParts *)context;
+    const EngineBytesRequest *const request = parts->request;
+    const unsigned long long from = item * DEFLATE_PART_BYTES;
+    const unsigned long long rest = request->in_bytes - from;
+    const unsigned long long bytes = (rest < DEFLATE_PART_BYTES) ? rest : DEFLATE_PART_BYTES;
+    const unsigned int last = (bytes == rest) ? 1u : 0u;
+    unsigned char *const out = request->out + ((item == 0ULL) ? 0ULL : deflate_raw_bound(from));
+    const unsigned long long bound = deflate_raw_bound(bytes);
+    unsigned int key_bits = 1u;
+    while (((1ULL << key_bits) < request->in_bytes) && ((1ULL << key_bits) < DEFLATE_KEYS))
     {
         key_bits += 1u;
     }
-    const unsigned long long slots = 2ULL << key_bits;
-    // each member with no value here starts at 0, and an input of one byte still has a key of one bit
-    DeflateMatcher matcher = {
-        .in = request->in, .in_bytes = in_bytes, .key_bits = (key_bits == 0u) ? 1u : key_bits};
+    // each member with no value here starts at 0
+    DeflateMatcher matcher = {.in = request->in, .in_bytes = from + bytes, .key_bits = key_bits};
     // the matcher's tables, the tokens and the trees end with this call: cells of the temporary tier
-    matcher.heads = (embed_u32 *)platform_cell_cleared((size_t)slots, sizeof(embed_u32), platform_place_g_program_owner,
-                                                       PLATFORM_TIER_TEMPORARY);
+    matcher.heads = (embed_u32 *)platform_cell_cleared((size_t)1u << key_bits, sizeof(embed_u32),
+                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the parse reads no link before it writes it
     matcher.chain = (embed_u32 *)platform_cell_taken(DEFLATE_WINDOW * sizeof(embed_u32), platform_place_g_program_owner,
                                                      PLATFORM_TIER_TEMPORARY);
@@ -381,38 +420,50 @@ long long deflate_raw_encode(const EngineBytesRequest *request)
     DeflateTrees *const trees = (DeflateTrees *)platform_cell_cleared(
         2u, sizeof(DeflateTrees), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     int ok = (matcher.heads != NULL) && (matcher.chain != NULL) && (tokens != NULL) && (trees != NULL);
-    if (ok)
+    DeflateWriter writer = {out, bound, 0ULL, 0ULL, 0u, 0};
+    ok = ok && deflate_part_blocks(&writer, &matcher, from, tokens, trees, parts->codes, last);
+    if (ok && (writer.overflow != 0))
     {
-        deflate_fixed_trees(&trees[1]);
+        writer = (DeflateWriter){out, bound, 0ULL, 0ULL, 0u, 0};
+        deflate_write_stored(&writer, request->in + from, bytes, last);
+    }
+    platform_cell_released(trees, platform_place_g_program_owner);
+    platform_cell_released(tokens, platform_place_g_program_owner);
+    platform_cell_released(matcher.chain, platform_place_g_program_owner);
+    platform_cell_released(matcher.heads, platform_place_g_program_owner);
+    // the bound of a part is far inside 32 bits
+    parts->sizes[item] = (embed_u32)writer.written;
+    return ok;
+}
+
+long long deflate_raw_encode(const EngineBytesRequest *request)
+{
+    if ((request == NULL) || ((request->in == NULL) && (request->in_bytes != 0ULL)) || (request->out == NULL) ||
+        (request->in_bytes > DEFLATE_INPUT_CEILING) || (request->out_capacity < deflate_raw_bound(request->in_bytes)))
+    {
+        return ENGINE_BYTES_ERROR;
     }
     DeflateCodes codes;
     deflate_codes_filled(&codes);
-    DeflateWriter writer = {request->out, request->out_capacity, 0ULL, 0ULL, 0u, 0};
-    unsigned long long at = 0ULL;
-    unsigned int last = 0u;
-    while (ok && (last == 0u) && (writer.overflow == 0))
+    DeflateParts parts;
+    parts.request = request;
+    parts.codes = &codes;
+    const unsigned long long whole = (request->in_bytes + DEFLATE_PART_BYTES - 1ULL) / DEFLATE_PART_BYTES;
+    const unsigned long long count = (whole == 0ULL) ? 1ULL : whole;
+    const unsigned int processors = platform_processors();
+    const unsigned int workers = (processors < DEFLATE_WORKERS) ? processors : DEFLATE_WORKERS;
+    if (!platform_each(count, workers, deflate_part_written, &parts))
     {
-        const unsigned long long from = at;
-        const unsigned long long count = deflate_parse_part(&matcher, &at, tokens, DEFLATE_BLOCK_TOKENS);
-        const EngineBytesRequest part = {.in = request->in + from, .in_bytes = at - from};
-        last = (at == in_bytes) ? 1u : 0u;
-        ok = deflate_block_written(&writer, tokens, count, &part, &codes, &trees[0], &trees[1], last);
+        return ENGINE_BYTES_ERROR;
     }
-    if (ok)
+    // each part goes down to the end of the one before it
+    unsigned long long written = parts.sizes[0];
+    for (unsigned long long item = 1ULL; item < count; item += 1ULL)
     {
-        deflate_align(&writer);
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = request->out + written,
+                   .src = request->out + deflate_raw_bound(item * DEFLATE_PART_BYTES), .bytes = parts.sizes[item]);
+        written += parts.sizes[item];
     }
-    // blocks that do not fit, or that pass the bound of the call, give way to the input stored whole
-    if (ok && ((writer.overflow != 0) || (writer.written > deflate_raw_bound(in_bytes))))
-    {
-        writer = (DeflateWriter){request->out, request->out_capacity, 0ULL, 0ULL, 0u, 0};
-        deflate_write_stored(&writer, request->in, in_bytes, 1u);
-    }
-    ok = ok && (writer.overflow == 0);
-    platform_cell_released(matcher.heads, platform_place_g_program_owner);
-    platform_cell_released(matcher.chain, platform_place_g_program_owner);
-    platform_cell_released(tokens, platform_place_g_program_owner);
-    platform_cell_released(trees, platform_place_g_program_owner);
     // the written count is at max the caller's capacity, a size in memory, and fits a long long
-    return ok ? (long long)writer.written : ENGINE_BYTES_ERROR;
+    return (long long)written;
 }

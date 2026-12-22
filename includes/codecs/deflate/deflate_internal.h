@@ -24,6 +24,11 @@
 #define DEFLATE_MATCH_LAZY 64ULL
 // the tokens of a block at most
 #define DEFLATE_BLOCK_TOKENS 65536ULL
+// The bytes of a part of an input, a whole count of stored blocks. The sum of the bounds of the parts is thus the bound of
+// the input. Then come the parts of an input at most, and the threads that take them at most
+#define DEFLATE_PART_BYTES (32ULL * DEFLATE_STORED_CEILING)
+#define DEFLATE_PARTS_CEILING 2049u
+#define DEFLATE_WORKERS 8u
 // the most bytes of an input, whose places plus 1 fit the 32 bits of a link
 #define DEFLATE_INPUT_CEILING 0xFFFFFFFEULL
 // the multiplier of the hash of a key: 2^32 over the golden ratio, odd
@@ -124,6 +129,9 @@ EMBED_INLINE unsigned int deflate_distance_code(const DeflateCodes *codes, unsig
     const unsigned int far = codes->far[over >> 7u];
     return (over < 256u) ? near : far;
 }
+
+// The places of the window before `at` put into their chains, for a parse that starts there
+void deflate_primed(DeflateMatcher *matcher, unsigned long long at);
 
 // The tokens of the input from the byte at `*at`, at max `room` of them into `tokens`. `*at` takes the byte after the
 // last token. The parts of an input give the tokens of the whole, in turn. The answer is the count of tokens

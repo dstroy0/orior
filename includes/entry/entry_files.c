@@ -184,60 +184,10 @@ static unsigned long long entry_each_workers(unsigned long long items)
     return (workers < items) ? workers : items;
 }
 
-// the workers that one run of items takes at max, the one that calls among them
-#define ENTRY_EACH_WORKERS_MAX 256u
-
-// what the workers of one run of items share: the counter of the next item, the mark of a failure, and the work
-typedef struct
-{
-    embed_atomic_u64 next;
-    embed_atomic_u32 failed;
-    unsigned long long items;
-    EngineEachWork work;
-    void *context;
-} EntryEach;
-
-// one worker: the next item from the counter, until the items run out or one failed
-static void entry_each_run(void *supplied)
-{
-    // Explicit cast takes the pointer that the run gave as the state that its workers share
-    EntryEach *const each = (EntryEach *)supplied;
-    for (;;)
-    {
-        const EmbedAtomicU64FetchAddCfg take = {&each->next, 1ULL};
-        const unsigned long long item = embed_atomic_u64_fetch_add(&take);
-        const EmbedAtomicU32LoadCfg seen = {&each->failed};
-        if ((item >= each->items) || (embed_atomic_u32_load(&seen) != 0u))
-        {
-            return;
-        }
-        if (each->work(each->context, item) == 0)
-        {
-            const EmbedAtomicU32StoreCfg mark = {&each->failed, 1u};
-            embed_atomic_u32_store(&mark);
-        }
-    }
-}
-
-// Every item on the workers. Each worker takes the next item from one counter until none remains or one failed. A
-// worker that the system refuses leaves its share to the ones that run
+// every item on the workers of a run
 static int entry_each(unsigned long long items, EngineEachWork work, void *context)
 {
-    EntryEach each = {EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0u), items, work, context};
-    const unsigned long long asked = entry_each_workers(items);
-    const unsigned long long workers = (asked < ENTRY_EACH_WORKERS_MAX) ? asked : ENTRY_EACH_WORKERS_MAX;
-    PlatformWorker started[ENTRY_EACH_WORKERS_MAX];
-    for (unsigned long long worker = 1ULL; worker < workers; worker += 1ULL)
-    {
-        (void)platform_worker_started(&started[worker], entry_each_run, &each);
-    }
-    entry_each_run(&each);
-    for (unsigned long long worker = 1ULL; worker < workers; worker += 1ULL)
-    {
-        platform_worker_joined(&started[worker]);
-    }
-    const EmbedAtomicU32LoadCfg seen = {&each.failed};
-    return (embed_atomic_u32_load(&seen) == 0u) ? 1 : 0;
+    return platform_each(items, entry_each_workers(items), work, context);
 }
 
 static long long entry_blosc_decode(const EngineBytesRequest *request)

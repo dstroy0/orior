@@ -4,6 +4,7 @@
 // system files (windows/platform_windows.c, posix/platform_posix.c) and their facts, and none calls the system itself.
 // It takes no cell of the pool. Thus a program with a pool of its own links it too
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "embed_atomic.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform_internal.h"
 
@@ -19,6 +20,58 @@
 #else
 #define PLATFORM_STARTS_PROGRAMS 1
 #endif
+
+// what the workers of one run of items share: the counter of the next item, the mark of a failure, and the work
+typedef struct
+{
+    embed_atomic_u64 next;
+    embed_atomic_u32 failed;
+    unsigned long long items;
+    int (*work)(void *context, unsigned long long item);
+    void *context;
+} PlatformEach;
+
+// one worker: the next item from the counter, until the items run out or one failed
+static void platform_each_run(void *supplied)
+{
+    // Explicit cast takes the pointer that the run gave as the state that its workers share
+    PlatformEach *const each = (PlatformEach *)supplied;
+    for (;;)
+    {
+        const EmbedAtomicU64FetchAddCfg take = {&each->next, 1ULL};
+        const unsigned long long item = embed_atomic_u64_fetch_add(&take);
+        const EmbedAtomicU32LoadCfg seen = {&each->failed};
+        if ((item >= each->items) || (embed_atomic_u32_load(&seen) != 0u))
+        {
+            return;
+        }
+        if (each->work(each->context, item) == 0)
+        {
+            const EmbedAtomicU32StoreCfg mark = {&each->failed, 1u};
+            embed_atomic_u32_store(&mark);
+        }
+    }
+}
+
+int platform_each(unsigned long long items, unsigned long long workers,
+                  int (*work)(void *context, unsigned long long item), void *context)
+{
+    PlatformEach each = {EMBED_ATOMIC_INIT(0ULL), EMBED_ATOMIC_INIT(0u), items, work, context};
+    const unsigned long long asked = (workers < items) ? workers : items;
+    const unsigned long long most = (asked < PLATFORM_EACH_WORKERS) ? asked : PLATFORM_EACH_WORKERS;
+    PlatformWorker started[PLATFORM_EACH_WORKERS];
+    for (unsigned long long worker = 1ULL; worker < most; worker += 1ULL)
+    {
+        (void)platform_worker_started(&started[worker], platform_each_run, &each);
+    }
+    platform_each_run(&each);
+    for (unsigned long long worker = 1ULL; worker < most; worker += 1ULL)
+    {
+        platform_worker_joined(&started[worker]);
+    }
+    const EmbedAtomicU32LoadCfg seen = {&each.failed};
+    return (embed_atomic_u32_load(&seen) == 0u) ? 1 : 0;
+}
 
 // 1 once the process takes the remote mode. A process sets it before its first thread, and every thread reads it after
 static int s_platform_programs_closed = (PLATFORM_STARTS_PROGRAMS == 0);

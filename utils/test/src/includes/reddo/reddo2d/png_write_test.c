@@ -9,13 +9,13 @@
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"
 
-#define CHECK_SIDE 512u
+#define CHECK_SIDE 1024u
 #define CHECK_PLAIN_SIDE 64u
 
 // the raster that the check writes, the raster that the read fills, and the file between them
 static Color s_pixels[CHECK_SIDE * CHECK_SIDE];
 static Color s_read_pixels[CHECK_SIDE * CHECK_SIDE];
-static unsigned char s_file[1u << 21u];
+static unsigned char s_file[(1u << 22u) + (1u << 16u)];
 
 // the raster of the check at `width` by `height`
 static Raster raster_of(Color *pixels, unsigned int width, unsigned int height)
@@ -105,14 +105,14 @@ static void noise_checked(void)
     unsigned long long size = 0ULL;
     cli_check((written(CHECK_SIDE, CHECK_SIDE, bound, &size) == REDDO2D_READ) && (size <= bound) &&
                   read_back(size, CHECK_SIDE, CHECK_SIDE),
-              "a page of noise takes many blocks, stays inside its bound, and reads back");
+              "a page of noise takes many blocks in 3 parts, stays inside its bound, and reads back");
 }
 
 // a group of rows of noise that repeats down the page: each repeat lies thousands of bytes after the last one
 static void repeat_checked(void)
 {
-    const unsigned int group = 8u;
-    const unsigned int height = 128u;
+    const unsigned int group = 4u;
+    const unsigned int height = CHECK_SIDE;
     noise_put(0u, group);
     for (unsigned int y = group; y < height; y += group)
     {
@@ -120,9 +120,9 @@ static void repeat_checked(void)
                    .bytes = (size_t)group * CHECK_SIDE * sizeof(Color));
     }
     unsigned long long size = 0ULL;
-    cli_check((written(CHECK_SIDE, height, sizeof(s_file), &size) == REDDO2D_READ) && (size < 65536ULL) &&
+    cli_check((written(CHECK_SIDE, height, sizeof(s_file), &size) == REDDO2D_READ) && (size < 131072ULL) &&
                   read_back(size, CHECK_SIDE, height),
-              "rows that repeat 16 KiB apart pack to a fourth of their bytes at most, and read back");
+              "rows that repeat 16 KiB apart over 3 parts pack to 1 in 32 of their bytes at most, and read back");
 }
 
 static void small_checked(void)

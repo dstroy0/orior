@@ -3317,7 +3317,7 @@ reads one path, and the nearest of the longest lies on that path. The byte coder
 The matcher of deflate takes the chain with a bound of 64 places. An insert into a chain is one store, and an insert
 into a tree is a whole find. The parse of an image thus searches only where a token starts. A match has 5 bytes or
 more, as the codes of a shorter one cost more than its bytes do. The 17 pages of 2,048 by 2,048 pixels of a baked
-skeleton take 48,268,193 bytes with the chain, and 49,470,491 bytes with the tree.
+skeleton take 48,271,748 bytes with the chain, and 49,470,491 bytes with the tree.
 
 The bench gives the byte form with each matcher, on the 5960X:
 

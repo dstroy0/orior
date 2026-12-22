@@ -637,6 +637,15 @@ int platform_worker_started(PlatformWorker *worker, void (*run)(void *context), 
 // The wait for the worker to end, and its handle given back. A worker that does not run is no wait
 void platform_worker_joined(PlatformWorker *worker);
 
+// the workers of one run of items at max, with the thread of the call as one of them
+#define PLATFORM_EACH_WORKERS 256u
+
+// The work on each of `items` items, on `workers` threads at most, with the thread of the call as one of them. Each
+// thread takes the next item from one counter until none remains or the work gives 0 for an item. A thread that the
+// system refuses leaves its share to the others. The answer is 1, or 0 where the work gave 0
+int platform_each(unsigned long long items, unsigned long long workers,
+                  int (*work)(void *context, unsigned long long item), void *context);
+
 // the hooks that platform_close runs most allowed
 #define PLATFORM_CLOSE_HOOKS 32u
 

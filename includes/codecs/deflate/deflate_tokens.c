@@ -254,6 +254,15 @@ unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long lon
     return count;
 }
 
+void deflate_primed(DeflateMatcher *matcher, unsigned long long at)
+{
+    for (unsigned long long next = (at > DEFLATE_WINDOW) ? (at - DEFLATE_WINDOW) : 0ULL;
+         (next < at) && ((next + DEFLATE_WORD_BYTES) <= matcher->in_bytes); next += 1ULL)
+    {
+        (void)deflate_chained(matcher, next);
+    }
+}
+
 static unsigned int deflate_count_leaves(const DeflateNode *nodes, unsigned int node, unsigned char *lengths)
 {
     if (nodes[node].left == nodes[node].right)
