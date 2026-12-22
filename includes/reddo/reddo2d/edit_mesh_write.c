@@ -26,7 +26,14 @@ typedef struct
     unsigned int key;
 } MeshChange;
 
-void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const char *type)
+// the keys that a write of the statement leaves out: the transform, `hull` and `wireframe`
+#define MESH_CUT_TRANSFORM 1u
+#define MESH_CUT_HULL 2u
+#define MESH_CUT_WIRE 4u
+
+// The statement at the byte `at` onto `out` with the type `type`, without the keys of `cut`. 1, or 0 where the words
+// are no statement of an attachment
+static int mesh_words_put(const Reddo2dEditCfg *args, unsigned int at, const char *type, unsigned int cut)
 {
     VerbaLinea *const out = args->out;
     const StatementLine line = statement_line(args->text, args->length, at);
@@ -34,25 +41,37 @@ void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const 
     const char *const front = args->text + at;
     StatementWord words[REDDO2D_WORDS];
     unsigned int count = 0u;
-    // the read took each statement of the text, and so its words split
-    (void)statement_words_split(line.text, line.length, words, &count);
+    if ((statement_words_split(line.text, line.length, words, &count) != REDDO2D_READ) || (count < 3u))
+    {
+        return 0;
+    }
+    // a statement that changes its type leaves out what a region and a mesh do not share
+    const unsigned int cuts = cut | (statement_word_is(words[2], type) ? 0u : (MESH_CUT_TRANSFORM | MESH_CUT_WIRE));
     (void)mmgr_line_put_n(out, front, (size_t)(statement_word_end(end, words[1]) - front));
     mmgr_line_ch(out, ' ');
     mmgr_line_put(out, type);
     for (unsigned int word = 3u; (word + 1u) < count; word += 2u)
     {
-        int cut = statement_word_is(words[word], "hull");
+        unsigned int own = statement_word_is(words[word], "hull") ? MESH_CUT_HULL : 0u;
+        own |= statement_word_is(words[word], "wireframe") ? MESH_CUT_WIRE : 0u;
         for (unsigned int key = 0u; key < EDIT_MESH_VALUES; key += 1u)
         {
-            cut = cut || statement_word_is(words[word], g_edit_mesh_transform[key]);
+            own |= statement_word_is(words[word], g_edit_mesh_transform[key]) ? MESH_CUT_TRANSFORM : 0u;
         }
-        if (!cut)
+        if ((own & cuts) == 0u)
         {
             mmgr_line_ch(out, ' ');
             (void)mmgr_line_put_n(out, words[word].text,
                                   (size_t)(statement_word_end(end, words[word + 1u]) - words[word].text));
         }
     }
+    return 1;
+}
+
+void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const char *type)
+{
+    // the read took each statement of the text, and so its words split
+    (void)mesh_words_put(args, at, type, MESH_CUT_HULL);
 }
 
 unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number)
@@ -65,14 +84,12 @@ unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number)
     return at;
 }
 
-// the statement of the region of the mesh at the byte `at` onto `out`. A value of its transform that is the default of
-// its key stays out
-static void mesh_region_put(const Reddo2dEditCfg *args, unsigned int at, const double *value)
+// The transform `value` onto `out`, from its value `first` on. A value that is the default of its key stays out
+static void mesh_transform_put(const Reddo2dEditCfg *args, const double *value, unsigned int first)
 {
     static const double s_defaults[EDIT_MESH_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0};
     static const double s_rounds[EDIT_MESH_VALUES] = {EDIT_PLACE, EDIT_PLACE, EDIT_PLACE, EDIT_WEIGHT, EDIT_WEIGHT};
-    edit_mesh_statement_put(args, at, "region");
-    for (unsigned int key = 0u; key < EDIT_MESH_VALUES; key += 1u)
+    for (unsigned int key = first; key < EDIT_MESH_VALUES; key += 1u)
     {
         const double off = (value[key] - s_defaults[key]) * s_rounds[key];
         if ((off >= 0.5) || (off <= -0.5))
@@ -83,6 +100,26 @@ static void mesh_region_put(const Reddo2dEditCfg *args, unsigned int at, const d
             edit_number_put(args->out, (float)value[key], s_rounds[key]);
         }
     }
+}
+
+int reddo2d_edit_mesh_transformed(const Reddo2dEditCfg *args)
+{
+    const float *const own = args->transform_read;
+    // a float widens to a double with no loss
+    const double value[EDIT_MESH_VALUES] = {0.0, 0.0, (double)own[0], (double)own[1], (double)own[2]};
+    if (!mesh_words_put(args, 0u, "mesh", MESH_CUT_TRANSFORM))
+    {
+        return 0;
+    }
+    mesh_transform_put(args, value, 2u);
+    return mmgr_line_ok(args->out) ? 1 : 0;
+}
+
+// the statement of the region of the mesh at the byte `at` onto `out`
+static void mesh_region_put(const Reddo2dEditCfg *args, unsigned int at, const double *value)
+{
+    edit_mesh_statement_put(args, at, "region");
+    mesh_transform_put(args, value, 0u);
     mmgr_line_ch(args->out, '\n');
 }
 

@@ -5,7 +5,10 @@
 // tool is lit, and so is each option that is on.
 //
 // The mesh draws over the frame in the colors of Spine. The hull is cyan, and the manual edges are orange. With
-// Triangles on, the automatic edges are gray and dashed. A selected vertex draws in the color of a selection
+// Triangles on, the automatic edges are gray and dashed. A selected vertex draws in the color of a selection. A side of
+// the image near a vertex of a drag is a gray line.
+//
+// Outside of Edit Mesh, the selected mesh and each mesh with Wireframe on draw in the same colors
 #include "skeletonview_internal.h"
 
 #include "../../../includes/arith/arith.h"
@@ -77,10 +80,10 @@ void skeletonview_mesh_draw(const SkeletonviewCtx *args)
 }
 
 // the dashed line between the vertices `one` and `other` of the mesh. A dash and its gap keep their size in pixels
-static void mesh_dashes_draw(const SkeletonviewCtx *args, unsigned int one, unsigned int other)
+static void mesh_dashes_draw(const SkeletonviewCtx *args, const float *places, unsigned int one, unsigned int other)
 {
-    const float *const from = &args->shown->mesh.places[2u * one];
-    const float *const to = &args->shown->mesh.places[2u * other];
+    const float *const from = &places[2u * one];
+    const float *const to = &places[2u * other];
     // the box of the frame holds the frame at the zoom of the viewport, and its sides are far inside a float
     const float zoom = (float)args->laid->box.width / (float)args->shown->head->width;
     const float across = to[0] - from[0];
@@ -100,20 +103,17 @@ static void mesh_dashes_draw(const SkeletonviewCtx *args, unsigned int one, unsi
 }
 
 // the line between the vertices `one` and `other` of the mesh in the color `color`
-static void mesh_edge_draw(const SkeletonviewCtx *args, unsigned int one, unsigned int other, Color color)
+static void mesh_edge_draw(const SkeletonviewCtx *args, const float *places, unsigned int one, unsigned int other,
+                           Color color)
 {
-    const float *const from = &args->shown->mesh.places[2u * one];
-    const float *const to = &args->shown->mesh.places[2u * other];
+    const float *const from = &places[2u * one];
+    const float *const to = &places[2u * other];
     skeletonview_frame_line(args, from[0], from[1], to[0], to[1], color);
 }
 
-void skeletonview_mesh_edges_draw(const SkeletonviewCtx *args)
+// the edges and the vertices of `mesh` drawn over the frame
+static void mesh_lines_draw(const SkeletonviewCtx *args, const R2dSkeletonMeshShown *mesh)
 {
-    const R2dSkeletonMeshShown *const mesh = &args->shown->mesh;
-    if (mesh->editing == 0u)
-    {
-        return;
-    }
     // Two triangles share each inner edge, and it draws once, from its lower vertex. The hull and the manual edges draw
     // over the edges of the triangles
     const int triangles = (mesh->options & R2D_SKELETON_MESH_TRIANGLES) != 0u;
@@ -123,27 +123,70 @@ void skeletonview_mesh_edges_draw(const SkeletonviewCtx *args)
         const unsigned int other = mesh->triangle[((at % 3u) == 2u) ? (at - 2u) : (at + 1u)];
         if (one < other)
         {
-            mesh_dashes_draw(args, one, other);
+            mesh_dashes_draw(args, mesh->places, one, other);
         }
     }
     for (unsigned int edge = 0u; edge < mesh->edges; edge += 1u)
     {
-        mesh_edge_draw(args, mesh->edge[2u * edge], mesh->edge[(2u * edge) + 1u], MESH_EDGE_COLOR);
+        mesh_edge_draw(args, mesh->places, mesh->edge[2u * edge], mesh->edge[(2u * edge) + 1u], MESH_EDGE_COLOR);
     }
     for (unsigned int vertex = 0u; (vertex + mesh->open) < mesh->hull; vertex += 1u)
     {
-        mesh_edge_draw(args, vertex, ((vertex + 1u) < mesh->hull) ? (vertex + 1u) : 0u, MESH_HULL_COLOR);
+        mesh_edge_draw(args, mesh->places, vertex, ((vertex + 1u) < mesh->hull) ? (vertex + 1u) : 0u, MESH_HULL_COLOR);
+    }
+    const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
+    for (unsigned int vertex = 0u; vertex < mesh->vertices; vertex += 1u)
+    {
+        const int lit = (mesh->picks != NULL) && (((mesh->picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL);
+        const Color own = (vertex < mesh->hull) ? MESH_HULL_COLOR : MESH_EDGE_COLOR;
+        skeletonview_frame_mark(args, mesh->places, vertex, half, lit ? args->work->palette->signal : own);
+    }
+}
+
+void skeletonview_mesh_edges_draw(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonMeshShown *const mesh = &args->shown->mesh;
+    if (mesh->editing == 0u)
+    {
+        return;
+    }
+    for (unsigned int at = 0u; at < mesh->borders; at += 1u)
+    {
+        const float *const side = &mesh->border[4u * at];
+        skeletonview_frame_line(args, side[0], side[1], side[2], side[3], MESH_TRIANGLE_COLOR);
     }
     if (mesh->line != NULL)
     {
         skeletonview_frame_line(args, mesh->line[0], mesh->line[1], mesh->line[2], mesh->line[3], MESH_EDGE_COLOR);
     }
-    const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
-    for (unsigned int vertex = 0u; vertex < mesh->vertices; vertex += 1u)
+    mesh_lines_draw(args, mesh);
+}
+
+void skeletonview_wire_draw(const SkeletonviewCtx *args, unsigned int at)
+{
+    const R2dSkeletonEditorShown *const shown = args->shown;
+    const Reddo2dBakeOutline *const outline = &shown->outlines[at];
+    const int selected = outline->slot == shown->shape_slot;
+    // Edit Mesh draws its own mesh
+    const int edited = selected && (shown->mesh.editing != 0u);
+    for (unsigned int wire = 0u; !edited && (wire < shown->wire_count); wire += 1u)
     {
-        const int lit = ((mesh->picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
-        const Color own = (vertex < mesh->hull) ? MESH_HULL_COLOR : MESH_EDGE_COLOR;
-        skeletonview_frame_mark(args, mesh->places, vertex, half, lit ? args->work->palette->signal : own);
+        const R2dSkeletonWire *const own = &shown->wires[wire];
+        // a bake of an older text can have another count of vertices, and the next bake draws the mesh again
+        if ((own->attachment == outline->attachment) && (own->vertices == outline->count) &&
+            (own->vertices <= REDDO2D_EDIT_VERTICES) && (selected || (own->wireframe != 0u)))
+        {
+            const R2dSkeletonMeshShown mesh = {.options = R2D_SKELETON_MESH_TRIANGLES,
+                                               .places = shown->outline_places + (2u * outline->first),
+                                               .vertices = own->vertices,
+                                               .hull = own->hull,
+                                               .edge = own->edge,
+                                               .edges = own->edges,
+                                               .triangle = own->triangle,
+                                               .triangles = own->triangles,
+                                               .picks = selected ? shown->vertex_picks : NULL};
+            mesh_lines_draw(args, &mesh);
+        }
     }
 }
 

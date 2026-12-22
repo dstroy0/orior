@@ -335,8 +335,9 @@ typedef struct
 //
 // The places of the vertices in the frame follow, x and y of each. Their count and the count of the vertices of the
 // hull come with them. Then come the manual edges and the triangles, as
-// the places of their vertices, each with its count. The bits of the selected vertices follow. Last are the two ends of
-// the edge that a drag makes, NULL for none
+// the places of their vertices, each with its count. The bits of the selected vertices follow. Then come the two ends
+// of the edge that a drag makes, NULL for none. Last are the sides of the image near a vertex of a drag, as the two
+// ends of each, and their count
 typedef struct
 {
     unsigned int editing;
@@ -352,7 +353,24 @@ typedef struct
     unsigned int triangles;
     const unsigned long long *picks;
     const float *line;
+    const float *border;
+    unsigned int borders;
 } R2dSkeletonMeshShown;
+
+// The edges of a mesh outside of Edit Mesh. First come the place of its attachment, 1 where Wireframe is on, and the
+// counts of its vertices and of the vertices of its hull. Then come its manual edges and its triangles, as the places
+// of their vertices, each with its count
+typedef struct
+{
+    unsigned int attachment;
+    unsigned int wireframe;
+    unsigned int vertices;
+    unsigned int hull;
+    const unsigned int *edge;
+    unsigned int edges;
+    const unsigned int *triangle;
+    unsigned int triangles;
+} R2dSkeletonWire;
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
@@ -368,7 +386,7 @@ typedef struct
 // The count of the bytes at the start of the name that the row leaves out stands before the name. With Hide skin names
 // on, that is the name of the active skin and its slash, and an ellipsis draws there. It is 0 for each other row.
 //
-// The Mesh of an attachment comes after the line, one of R2D_SKELETON_MESH_*.
+// The Mesh of an attachment comes after the line, one of R2D_SKELETON_MESH_*, then 1 for a mesh with Wireframe on.
 //
 // The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
 // where its arrow hides them (skeleton_editor_fold.c)
@@ -381,6 +399,7 @@ typedef struct
     unsigned int depth;
     unsigned int line;
     unsigned int mesh;
+    unsigned int wireframe;
     unsigned int key_state;
     unsigned int dot;
     unsigned int picked;
@@ -548,10 +567,15 @@ typedef struct
     // 1 while Set Parent takes the next press in the tree, else 0
     unsigned int parenting;
     unsigned int parent_offered;
-    unsigned int box_offered;
+    unsigned int new_offered;
     // Mesh of the picked attachment, one of R2D_SKELETON_MESH_*
     unsigned int mesh_offered;
+    // 1 where Wireframe of the picked mesh is on
+    unsigned int mesh_wireframe;
     R2dSkeletonMeshShown mesh;
+    // the edges of the selected mesh and of each mesh with Wireframe on, and their count
+    const R2dSkeletonWire *wires;
+    unsigned int wire_count;
 } R2dSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where R2D_SKELETON_EDITOR_TABS tabs are open as one
@@ -681,7 +705,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args);
 // its drag changes, and has no key button of its own
 #define R2D_SKELETON_TOOL_POSE REDDO2D_TOOLS
 // the most vertices of the outlines of a frame that the editor shows: a frame with more shows no outline
-#define R2D_SKELETON_OUTLINE_VERTICES 4096u
+#define R2D_SKELETON_OUTLINE_VERTICES 16384u
 // the words of the bits of the selected bones, one bit for each bone in the order of the skeleton
 #define R2D_SKELETON_PICK_WORDS (REDDO2D_BONES / 64u)
 _Static_assert((REDDO2D_BONES % 64u) == 0u, "skeleton_editor.h: the bits of the selected bones fill whole words");
@@ -1214,6 +1238,11 @@ int r2d_skeleton_mesh_deleted(const R2dSkeletonEditorCfg *args);
 // Reset of the properties of a mesh: its vertices go where their UVs lie on the image, with no weights and no deform
 // keys. 1 where the text changed
 int r2d_skeleton_mesh_reset(const R2dSkeletonEditorCfg *args);
+// Freeze of the properties of a mesh: its rotation goes to 0 and its scale to 1, and its vertices stay. 1 where the
+// text changed (skeleton_editor_mesh_shape.c)
+int r2d_skeleton_mesh_frozen(const R2dSkeletonEditorCfg *args);
+// Wireframe of the picked mesh turned. 1 where the text changed (skeleton_editor_mesh_shape.c)
+int r2d_skeleton_mesh_wired(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1224,8 +1253,10 @@ typedef struct
     unsigned int (*pressed)(const R2dSkeletonEditorCfg *args);
     int (*deleted)(const R2dSkeletonEditorCfg *args);
     int (*reset)(const R2dSkeletonEditorCfg *args);
+    int (*frozen)(const R2dSkeletonEditorCfg *args);
+    int (*wired)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonMeshNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned, edited, picked, switched, pressed, deleted, reset);
+EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned, edited, picked, switched, pressed, deleted, reset, frozen, wired);
 EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .turned = r2d_skeleton_mesh_turned,
     .edited = r2d_skeleton_mesh_edited,
@@ -1234,6 +1265,8 @@ EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .pressed = r2d_skeleton_mesh_pressed,
     .deleted = r2d_skeleton_mesh_deleted,
     .reset = r2d_skeleton_mesh_reset,
+    .frozen = r2d_skeleton_mesh_frozen,
+    .wired = r2d_skeleton_mesh_wired,
 };
 
 // The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as
@@ -1279,11 +1312,14 @@ unsigned long long r2d_skeleton_vertices_pressed(const R2dSkeletonEditorCfg *arg
 // no move deselects the vertices. 1, or 0 with no attachment as the selection or a tool that takes none
 // (skeleton_editor_vertices.c)
 int r2d_skeleton_vertices_tooled(const R2dSkeletonEditorCfg *args);
-// The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox` or a clip that its `slot` shows
-// becomes the selection, and a row of another kind ends the selection
+// The row of the tree at the line `line` from 1 pressed. A path, a `boundingbox`, a clip or a mesh that its `slot`
+// shows becomes the selection, and a row of another kind ends the selection
 void r2d_skeleton_vertices_shaped(const R2dSkeletonEditorCfg *args);
 // The key `at` of R2D_SKELETON_SHAPE_* of the selected path turned in its statement. 1 where the text changed
 int r2d_skeleton_vertices_keyed(const R2dSkeletonEditorCfg *args);
+// The selected vertices of the selected mesh deselected, and the mesh stays the selection. 1, or 0 where the selection
+// is no mesh or has no vertex (skeleton_editor_mesh_shape.c)
+int r2d_skeleton_vertices_emptied(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -1291,13 +1327,15 @@ typedef struct
     void (*shaped)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
     int (*tooled)(const R2dSkeletonEditorCfg *args);
+    int (*emptied)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonVerticesNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed, tooled);
+EMBED_TABLE_LAYOUT(R2dSkeletonVerticesNs, pressed, shaped, keyed, tooled, emptied);
 EMBED_TABLE_STORAGE R2dSkeletonVerticesNs r2d_skeleton_vertices EMBED_UNUSED = {
     .pressed = r2d_skeleton_vertices_pressed,
     .shaped = r2d_skeleton_vertices_shaped,
     .keyed = r2d_skeleton_vertices_keyed,
     .tooled = r2d_skeleton_vertices_tooled,
+    .emptied = r2d_skeleton_vertices_emptied,
 };
 
 // The tools of Edit Path of Spine. New makes the path again from new knots. Create puts a knot on a curve, and Delete
@@ -1331,9 +1369,10 @@ void r2d_skeleton_paths_switched(const R2dSkeletonEditorCfg *args);
 // and begins its drag. The New tool puts a knot after the last, and a drag pulls its handles. A press of New on the
 // first knot closes the path
 unsigned int r2d_skeleton_paths_pressed(const R2dSkeletonEditorCfg *args);
-// `New Bounding Box` of Spine for the picked bone or `slot` of the view `key`, as one step of undo. The new
-// `boundingbox` is the selection, and its edit turns on with the New tool. The line of its statement from 1, or 0 where
-// the text does not change (skeleton_editor_boundingbox.c)
+// `New Bounding Box`, `New Clipping`, `New Path` or `New Point` of Spine for the picked bone or `slot` of the view
+// `key`, as one step of undo. `at` is the type of the attachment, a REDDO2D_ATTACHMENT_* value. A new outline is the
+// selection, and its edit turns on with the New tool. The line of its statement from 1, or 0 where the text does not
+// change (skeleton_editor_attachment.c)
 unsigned int r2d_skeleton_paths_made(const R2dSkeletonEditorCfg *args);
 
 typedef struct

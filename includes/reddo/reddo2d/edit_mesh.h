@@ -81,7 +81,8 @@ int reddo2d_edit_mesh_vertex_made(const Reddo2dEditCfg *args);
 // there, or it leaves the hull or crosses a manual edge
 int reddo2d_edit_mesh_edge_made(const Reddo2dEditCfg *args);
 // Delete of Spine: the vertices of `mesh_read` that the bits of `vertex_picks` name go, with their edges, into
-// `mesh_out`. 1, or 0 where the hull has less than three vertices then, or the vertices give no triangles
+// `mesh_out`. An inner vertex that the smaller hull leaves outside or on its side goes into the hull. 1, or 0 where
+// the hull has less than three vertices then, or the vertices give no triangles
 int reddo2d_edit_mesh_vertices_deleted(const Reddo2dEditCfg *args);
 // Delete of Spine: the manual edge `edge` of `mesh_read` goes, into `mesh_out`. 1, or 0 for an edge past the edges
 int reddo2d_edit_mesh_edge_deleted(const Reddo2dEditCfg *args);
@@ -101,6 +102,10 @@ int reddo2d_edit_mesh_generated(const Reddo2dEditCfg *args);
 // onto `out` as mesh_made gives it. The deform keys take the new vertices, or go where `renewed` is 1. 1, or 0
 // where `out` is full (edit_mesh_write.c)
 int reddo2d_edit_mesh_written(const Reddo2dEditCfg *args);
+// The statement of a mesh, the `length` bytes at `text`, onto `out` with the rotation, `scaleX` and `scaleY` at
+// `transform_read`. A default value stays out, and so 0, 1 and 1 give the Freeze of Spine. 1, or 0 where the text is no
+// statement of an attachment or `out` is full (edit_mesh_write.c)
+int reddo2d_edit_mesh_transformed(const Reddo2dEditCfg *args);
 
 typedef struct
 {
@@ -119,9 +124,10 @@ typedef struct
     int (*drawn)(const Reddo2dEditCfg *args);
     int (*generated)(const Reddo2dEditCfg *args);
     int (*written)(const Reddo2dEditCfg *args);
+    int (*transformed)(const Reddo2dEditCfg *args);
 } Reddo2dEditMeshNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditMeshNs, made, unmade, taken, vertex_found, edge_found, moved, vertex_made, edge_made,
-                   vertices_deleted, edge_deleted, cornered, reset, drawn, generated, written);
+                   vertices_deleted, edge_deleted, cornered, reset, drawn, generated, written, transformed);
 EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .made = reddo2d_edit_mesh_made,
     .unmade = reddo2d_edit_mesh_unmade,
@@ -138,6 +144,7 @@ EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
     .drawn = reddo2d_edit_mesh_drawn,
     .generated = reddo2d_edit_mesh_generated,
     .written = reddo2d_edit_mesh_written,
+    .transformed = reddo2d_edit_mesh_transformed,
 };
 
 #endif

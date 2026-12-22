@@ -55,8 +55,9 @@ unsigned int skeleton_editor_properties(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
     const int skinned = editor->skin != REDDO2D_NONE;
-    // the selected attachment of the viewport shows its properties before each pick of the tree
-    if (editor->shape != 0u)
+    // the selected attachment of the viewport shows its properties before each pick of the tree, and a mesh shows those
+    // of its row
+    if ((editor->shape != 0u) && !skeleton_editor_mesh_shaped())
     {
         const unsigned int polygon = (editor->shape_type == REDDO2D_ATTACHMENT_CLIPPING)
                                          ? R2D_SKELETON_PROPERTIES_CLIPPING
@@ -94,7 +95,7 @@ unsigned int skeleton_editor_properties(void)
     {
         return R2D_SKELETON_PROPERTIES_UNLINK;
     }
-    return skeleton_editor_box_offered() ? R2D_SKELETON_PROPERTIES_BONE : R2D_SKELETON_PROPERTIES_NONE;
+    return skeleton_editor_new_offered() ? R2D_SKELETON_PROPERTIES_BONE : R2D_SKELETON_PROPERTIES_NONE;
 }
 
 unsigned int skeleton_editor_picked_row(void)

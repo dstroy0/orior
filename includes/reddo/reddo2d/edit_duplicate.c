@@ -55,6 +55,18 @@ static int duplicate_links(const Reddo2dEditCfg *args, const Reddo2dAttachment *
     return ((args->options & REDDO2D_DUPLICATE_LINKED) != 0u) && (attachment->type == REDDO2D_ATTACHMENT_MESH);
 }
 
+// 1 where `word` is a key of a mesh that a linked mesh does not take, else 0
+static int duplicate_mesh_key(StatementWord word)
+{
+    static const char *const s_keys[] = {"hull", "rotation", "scaleX", "scaleY", "wireframe"};
+    int own = 0;
+    for (unsigned int at = 0u; at < (sizeof(s_keys) / sizeof(s_keys[0])); at += 1u)
+    {
+        own = own || statement_word_is(word, s_keys[at]);
+    }
+    return own;
+}
+
 // 1 where the deform key `key` takes a copy. That is a key of the source, but for a mesh whose copy inherits its keys
 static int duplicate_key_copied(const Reddo2dEditCfg *args, const Reddo2dKey *key)
 {
@@ -196,10 +208,10 @@ static int duplicate_attachment_put(const DuplicateWalk *walk, const StatementLi
     {
         (void)mmgr_line_put_n(out, words[2].text, words[2].length);
     }
-    // a linked mesh takes no `hull`, and a new image takes the place of the image of the source
+    // a linked mesh does not take each key of a mesh, and a new image takes the place of the image of the source
     for (unsigned int at = 3u; (at + 1u) < count; at += 2u)
     {
-        if ((links && statement_word_is(words[at], "hull")) || (renames && statement_word_is(words[at], "path")))
+        if ((links && duplicate_mesh_key(words[at])) || (renames && statement_word_is(words[at], "path")))
         {
             continue;
         }

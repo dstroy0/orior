@@ -151,7 +151,8 @@ typedef struct Reddo2dSkeletonCfg Reddo2dSkeletonCfg;
 #define REDDO2D_ATTACHMENT_TIMELINES 9u
 #define REDDO2D_ATTACHMENT_CLOSED 10u
 #define REDDO2D_ATTACHMENT_CONSTANT_SPEED 11u
-#define REDDO2D_ATTACHMENT_VALUES 12u
+#define REDDO2D_ATTACHMENT_WIREFRAME 12u
+#define REDDO2D_ATTACHMENT_VALUES 13u
 
 // the most vertices of a path: three for each of 256 knots
 #define REDDO2D_PATH_VERTICES 768u

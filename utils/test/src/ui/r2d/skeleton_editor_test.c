@@ -3000,11 +3000,25 @@ static void new_box_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     arm_undone(work, frame, glyphs, key);
     cli_check(view_holds(key, s_rope), "one undo takes back New Bounding Box");
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + 1u);
-    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_SLOT) && (shown_read().box_offered == 1u) &&
+    cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_SLOT) && (shown_read().new_offered == 1u) &&
                   (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES + 1u) == (int)WORK_EDITED) &&
                   view_holds(key, "slot root.body attachment boundingbox\n") &&
                   view_holds(key, "skin default\nattachment root.body.boundingbox boundingbox\n"),
               "New Bounding Box on a slot shows the empty box in it");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, s_rope), "one undo takes back the new box of the slot");
+    static const char *const s_made[3] = {"attachment root.clipping.clipping clipping\n",
+                                          "attachment root.path.path path\n", "attachment root.point.point point\n"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS);
+        cli_check((shown_read().properties == R2D_SKELETON_PROPERTIES_BONE) &&
+                      (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PROPERTIES + 1u + at) == (int)WORK_EDITED) &&
+                      view_holds(key, s_made[at]) && (shown_read().path_editing == ((at < 2u) ? 1u : 0u)),
+                  "New Clipping, New Path and New Point put their attachments into the text");
+        arm_undone(work, frame, glyphs, key);
+    }
+    cli_check(view_holds(key, s_rope), "one undo takes back each of them");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

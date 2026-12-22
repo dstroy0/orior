@@ -180,7 +180,8 @@ int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
     }
     Reddo2dPoseValues values;
     const unsigned int changed = EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &s_skeleton_drag.drag,
-                                            .x = args->x, .y = args->y, .grip = args->grip, .values_out = &values);
+                                            .x = args->x, .y = args->y, .grip = args->grip, .keep = args->keep,
+                                            .values_out = &values);
     const unsigned int drag = s_skeleton_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
     if (s_skeleton_drag.chained)
     {

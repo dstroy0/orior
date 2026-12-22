@@ -32,6 +32,11 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_paths.turned, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
+    // the vertices of a selected mesh go first, and the mesh stays the selection
+    if (EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = shown.key))
+    {
+        return WORK_TAKEN;
+    }
     EMBED_CALL(r2d_skeleton_bones.cleared, R2dSkeletonEditorCfg, .key = NULL);
     // the statement of an animation selects no record
     const int animated =

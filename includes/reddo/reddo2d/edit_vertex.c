@@ -109,7 +109,7 @@ int reddo2d_edit_vertices_taken(const Reddo2dEditCfg *args)
     const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
     const unsigned int type = attachment->type;
     const int vertexed = (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
-                         (type == REDDO2D_ATTACHMENT_CLIPPING);
+                         (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH);
     if (!vertexed || (attachment->vertices > REDDO2D_EDIT_VERTICES) || (attachment->numbers > REDDO2D_EDIT_NUMBERS) ||
         (attachment->links > REDDO2D_EDIT_WEIGHTS))
     {

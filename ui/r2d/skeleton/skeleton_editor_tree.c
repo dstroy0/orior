@@ -200,6 +200,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         const int attached =
             (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments);
         row->mesh = attached ? tree_meshed(&skeleton->attachments[rows[at].place]) : R2D_SKELETON_MESH_NONE;
+        row->wireframe =
+            (attached && (skeleton->attachments[rows[at].place].value[REDDO2D_ATTACHMENT_WIREFRAME] != 0.0)) ? 1u : 0u;
         // the active skin has a row with no attachment under a placeholder that it does not fill
         const unsigned int vacant = (rows[at].kind == REDDO2D_TREE_VACANT) ? skin : REDDO2D_NONE;
         const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : vacant;

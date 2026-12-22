@@ -166,6 +166,9 @@ static void moved_checked(void)
               "a vertex with weights moves by the move on each of its bones");
 }
 
+// the degrees and the two shares of the last tool
+static float s_transform[3];
+
 // the tool `tool` from the place `from` to the place `to` on the `slot` `slot`, with the picks `picks`
 static void tooled(unsigned int slot, unsigned int tool, unsigned long long picks, const float *from, const float *to,
                    unsigned int keep)
@@ -175,7 +178,7 @@ static void tooled(unsigned int slot, unsigned int tool, unsigned long long pick
                      .vertex_picks = picked, .x = from[0], .y = from[1], .vertex_drag = &s_drag);
     EMBED_CALL(reddo2d_edit_vertices.transformed, Reddo2dEditCfg, .vertex_drag_read = &s_drag, .pose_read = &s_pose,
                .tool = tool, .axes = REDDO2D_AXES_LOCAL, .x = to[0], .y = to[1], .grip = 0.5f, .keep = keep,
-               .vertices_out = &s_made);
+               .vertices_out = &s_made, .transform_out = s_transform);
 }
 
 // The tools on the square, whose centroid is at 12, 22, and on the path of the arm
@@ -186,6 +189,8 @@ static void tools_checked(void)
     tooled(CHECK_HIT, REDDO2D_TOOL_ROTATE, 0ULL, right, under, 0u);
     cli_check(placed(&s_made, 0u, 14.0f, 20.0f) && placed(&s_made, 2u, 10.0f, 24.0f),
               "Rotate turns each vertex round the centroid");
+    cli_check((arith_abs_f32(s_transform[0] - 90.0f) < 0.01f) && (s_transform[1] == 1.0f) && (s_transform[2] == 1.0f),
+              "Rotate gives its degrees and no stretch");
     const float near_under[2] = {13.0f, 32.0f};
     tooled(CHECK_HIT, REDDO2D_TOOL_ROTATE, 0ULL, right, near_under, REDDO2D_EDIT_ANGLE);
     cli_check(placed(&s_made, 0u, 14.0f, 20.0f), "with Shift, Rotate turns by steps of 15 degrees");

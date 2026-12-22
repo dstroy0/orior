@@ -63,6 +63,15 @@ float skeleton_editor_mesh_image_at(const Reddo2dEditMesh *mesh, float x, float 
 // the place `image` on the image in the frame into `place_out`, while the viewport shows the whole image
 // (skeleton_editor_mesh_edit.c)
 void skeleton_editor_mesh_placed(const float *image, float *place_out);
+// The place `x`, `y` in the triangle of the places `one`, `two` and `three`, as the shares of the three corners into
+// `share`. The answer is the double of the area of the triangle, and 0 gives no shares (skeleton_editor_mesh_edit.c)
+float skeleton_editor_mesh_shares(const float *one, const float *two, const float *three, float x, float y,
+                                  float *share);
+// the sides of an image
+#define SKELETON_MESH_SIDES 4u
+// The sides of the image near a vertex of the drag, while Deformed is on. The answer holds the two ends of each in the
+// frame, and their count goes into `count_out` (skeleton_editor_mesh_border.c)
+const float *skeleton_editor_mesh_borders(unsigned int *count_out);
 // The change `change` of the mesh written into the text of the view on show. `args` has the values that the change
 // takes. The change works on `mesh_read` of `args`, or on the mesh of the text where that is NULL. `drag` is the step
 // of undo of the write. The mesh of the edit mode is then the new mesh. 1, or 0 where the change refuses

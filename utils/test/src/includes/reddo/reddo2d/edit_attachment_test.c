@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// edit_box_test.c: the check of a new `boundingbox` on a bone and on a `slot`. Each case gives the whole text that the
-// change must give. The new text must read, with an empty `boundingbox` at the line of the call
+// edit_attachment_test.c: the check of a new attachment on a bone and on a `slot`. Each case gives the whole text that
+// the change must give. The new text must read, with an empty `boundingbox` at the line of the call
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
@@ -41,7 +41,10 @@ static unsigned int line_byte(const char *text, unsigned int length, unsigned in
     return (line != 0u) ? at : length;
 }
 
-// 1 where the new `boundingbox` of the bone `bone`, or of the `slot` `slot`, turns `text` into `expected`
+// the type of the new attachment
+static unsigned int s_type = REDDO2D_ATTACHMENT_BOUNDINGBOX;
+
+// 1 where the new attachment of the bone `bone`, or of the `slot` `slot`, turns `text` into `expected`
 static int boxed(const char *text, unsigned int slot, unsigned int bone, const char *expected)
 {
     // a text of the check is under CHECK_TEXT
@@ -52,8 +55,8 @@ static int boxed(const char *text, unsigned int slot, unsigned int bone, const c
     unsigned int line = 0u;
     VerbaLinea out = mmgr_line_over(change, sizeof(change));
     if (!text_read(text, length) ||
-        !EMBED_CALL(reddo2d_edit.boundingbox_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .text = text,
-                    .length = length, .slot = slot, .bone = bone, .out = &out, .places_out = places,
+        !EMBED_CALL(reddo2d_edit.attachment_made, Reddo2dEditCfg, .skeleton_read = &s_skeleton, .options = s_type,
+                    .text = text, .length = length, .slot = slot, .bone = bone, .out = &out, .places_out = places,
                     .lines_out = &line))
     {
         return 0;
@@ -76,8 +79,7 @@ static int boxed(const char *text, unsigned int slot, unsigned int bone, const c
     for (unsigned int at = 0u; at < s_skeleton.count.attachments; at += 1u)
     {
         const Reddo2dAttachment *const one = &s_skeleton.attachments[at];
-        found =
-            found || ((one->line == line) && (one->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) && (one->vertices == 0u));
+        found = found || ((one->line == line) && (one->type == s_type) && (one->vertices == 0u));
     }
     return found;
 }
@@ -116,5 +118,21 @@ int program_main(int word_count, char **words)
               "a taken name takes a number");
     cli_check(!boxed(s_text, 9u, REDDO2D_NONE, s_text) && !boxed(s_text, REDDO2D_NONE, 9u, s_text),
               "a slot or a bone past its table is a refusal");
+    static const unsigned int s_types[3] = {REDDO2D_ATTACHMENT_CLIPPING, REDDO2D_ATTACHMENT_PATH,
+                                            REDDO2D_ATTACHMENT_POINT};
+    static const char *const s_made[3] = {
+        "skeleton t\nbone root\nslot root.clipping attachment clipping\nskin default\n"
+        "attachment root.clipping.clipping clipping\nend\n",
+        "skeleton t\nbone root\nslot root.path attachment path\nskin default\nattachment root.path.path path\nend\n",
+        "skeleton t\nbone root\nslot root.point attachment point\nskin default\nattachment root.point.point point\n"
+        "end\n"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        s_type = s_types[at];
+        cli_check(boxed("skeleton t\nbone root\n", REDDO2D_NONE, 0u, s_made[at]),
+                  "New makes an empty clip, an empty path and a point");
+    }
+    s_type = REDDO2D_ATTACHMENT_MESH;
+    cli_check(!boxed(s_text, 0u, REDDO2D_NONE, s_text), "New makes no mesh");
     return cli_on_check();
 }

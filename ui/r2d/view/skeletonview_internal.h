@@ -454,6 +454,9 @@ void skeletonview_frame_mark(const SkeletonviewCtx *args, const float *places, u
 // (skeletonview_mesh.c)
 void skeletonview_mesh_laid(const SkeletonviewCtx *args);
 void skeletonview_mesh_draw(const SkeletonviewCtx *args);
+// The mesh of the outline `at` of the frame drawn over it: the selected mesh, or a mesh with Wireframe on
+// (skeletonview_mesh.c)
+void skeletonview_wire_draw(const SkeletonviewCtx *args, unsigned int at);
 // the mesh of Edit Mesh drawn over the frame (skeletonview_mesh.c)
 void skeletonview_mesh_edges_draw(const SkeletonviewCtx *args);
 // A press on a word of Edit Mesh. WORK_PASSED for a press on another part (skeletonview_mesh.c)

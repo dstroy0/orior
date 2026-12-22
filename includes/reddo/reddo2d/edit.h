@@ -251,14 +251,15 @@ int reddo2d_edit_attachment_parented(const Reddo2dEditCfg *args);
 // New Skin Placeholder of Spine for the attachment `attachment` of `skeleton_read`. It moves into the skin `skin` under
 // the name of a new placeholder of its `slot`. The rest is as for attachment_parented (edit_skin.c)
 int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args);
-// `New Bounding Box` of Spine for the `slot` `slot` of `skeleton_read`, or for the bone `bone` where `slot` is
-// REDDO2D_NONE. The bone takes a new `slot`, the last in the draw order. The `slot` shows the new `boundingbox`, which
-// has no vertices, from the skin `default`. The `length` bytes at `text` are the text of the read. The change goes onto
-// `out` as one run of the text, with its lines into `places_out` as skin_duplicated gives them.
+// `New Bounding Box`, `New Clipping`, `New Path` and `New Point` of Spine for the `slot` `slot` of `skeleton_read`, or
+// for the bone `bone` where `slot` is REDDO2D_NONE. `options` is the type of the attachment, a REDDO2D_ATTACHMENT_*
+// value. The bone takes a new `slot`, the last in the draw order. The `slot` shows the new attachment, which has no
+// vertices, from the skin `default`. The `length` bytes at `text` are the text of the read. The change goes onto `out`
+// as one run of the text, with its lines into `places_out` as skin_duplicated gives them.
 //
-// The line of the attachment in the new text goes into `lines_out`. 1, or 0 where `slot` or `bone` is past its table,
-// no name is free, a chain is too long or `out` is full (edit_box.c)
-int reddo2d_edit_boundingbox_made(const Reddo2dEditCfg *args);
+// The line of the attachment in the new text goes into `lines_out`. 1, or 0 for another type, where `slot` or `bone` is
+// past its table, no name is free, a chain is too long or `out` is full (edit_attachment.c)
+int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args);
 
 struct Reddo2dEditCfg
 {
@@ -304,6 +305,8 @@ struct Reddo2dEditCfg
     const Reddo2dEditMesh *mesh_from_read;
     Reddo2dEditMesh *mesh_out;
     const float *places_read;
+    float *transform_out;
+    const float *transform_read;
     unsigned int vertex_to;
     unsigned int edge;
     const CellOwner *owner;
@@ -334,12 +337,12 @@ typedef struct
     int (*skin_duplicated)(const Reddo2dEditCfg *args);
     int (*attachment_parented)(const Reddo2dEditCfg *args);
     int (*placeholder_parented)(const Reddo2dEditCfg *args);
-    int (*boundingbox_made)(const Reddo2dEditCfg *args);
+    int (*attachment_made)(const Reddo2dEditCfg *args);
 } Reddo2dEditNs;
 EMBED_TABLE_LAYOUT(Reddo2dEditNs, begun, moved, written, chain_begun, chain_moved, vertices_taken, vertex_found,
                    vertices_begun, vertices_moved, knot_inserted, vertex_deleted, knot_appended, knot_pulled,
                    vertices_written, attachment_keyed, skin_made, placeholder_made, keyed, skin_linked, skin_unlinked,
-                   skin_duplicated, attachment_parented, placeholder_parented, boundingbox_made);
+                   skin_duplicated, attachment_parented, placeholder_parented, attachment_made);
 EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .begun = reddo2d_edit_begun,
     .moved = reddo2d_edit_moved,
@@ -364,7 +367,7 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .skin_duplicated = reddo2d_edit_skin_duplicated,
     .attachment_parented = reddo2d_edit_attachment_parented,
     .placeholder_parented = reddo2d_edit_placeholder_parented,
-    .boundingbox_made = reddo2d_edit_boundingbox_made,
+    .attachment_made = reddo2d_edit_attachment_made,
 };
 
 // the tools of the toolbar on the vertices of an attachment

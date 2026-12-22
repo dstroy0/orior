@@ -102,6 +102,11 @@ static void rotate_checked(void)
     drag = begun("root.flip.finger", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_LOCAL, 2.0f, 20.0f);
     (void)moved(&drag, 6.0f, 24.0f, &values);
     cli_check(near(values.rotation, 90.0f), "under a parent that reflects, the turn goes the other way");
+    drag = begun("root.arm", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_LOCAL, 25.0f, 20.0f);
+    // the pointer turns by 26.57 degrees from the 90 of the bone
+    (void)EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &drag, .x = 25.0f, .y = 25.0f, .grip = 1.0f,
+                     .keep = REDDO2D_EDIT_ANGLE, .values_out = &values);
+    cli_check(near(values.rotation, 120.0f), "with Shift, the rotation goes by steps of 15 degrees");
 }
 
 static void translate_checked(void)

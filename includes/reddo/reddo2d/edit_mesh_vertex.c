@@ -7,6 +7,9 @@
 
 #include "memoria_operor/memoria_operor.h"
 
+// the square of the way inside which a vertex lies on a side of the hull
+#define MESH_ON_SIDE 0.000001f
+
 // The world place of each vertex of `set` in the pose of `args`
 static void mesh_world_put(const Reddo2dEditCfg *args, Reddo2dEditVertices *set)
 {
@@ -117,8 +120,22 @@ unsigned int reddo2d_edit_mesh_vertex_found(const Reddo2dEditCfg *args)
     return found;
 }
 
-// The place nearest `x`, `y` on the edge of `mesh` from `one` to `other` into `on`. The answer is the square of the way
-// to it
+// The place nearest `x`, `y` on the line from `start` to `end` into `on`. The answer is the square of the way to it
+static float mesh_line_near(const float *start, const float *end, float x, float y, float *on)
+{
+    const float across = end[0] - start[0];
+    const float down = end[1] - start[1];
+    const float whole = (across * across) + (down * down);
+    const float along = ((x - start[0]) * across) + ((y - start[1]) * down);
+    // an edge with no length has its place at its start
+    const float share = (whole > 0.0f) ? arith_min_f32(arith_max_f32(along / whole, 0.0f), 1.0f) : 0.0f;
+    on[0] = start[0] + (across * share);
+    on[1] = start[1] + (down * share);
+    return ((on[0] - x) * (on[0] - x)) + ((on[1] - y) * (on[1] - y));
+}
+
+// The place nearest the place of `args` on the edge of `mesh` from `one` to `other` into `on`. The answer is the square
+// of the way to it
 static float mesh_edge_near(const Reddo2dEditMesh *mesh, unsigned int one, unsigned int other,
                             const Reddo2dEditCfg *args, float *on)
 {
@@ -126,15 +143,7 @@ static float mesh_edge_near(const Reddo2dEditMesh *mesh, unsigned int one, unsig
     float end[2];
     edit_mesh_place(mesh, one, start);
     edit_mesh_place(mesh, other, end);
-    const float across = end[0] - start[0];
-    const float down = end[1] - start[1];
-    const float whole = (across * across) + (down * down);
-    const float along = ((args->x - start[0]) * across) + ((args->y - start[1]) * down);
-    // an edge with no length has its place at its start
-    const float share = (whole > 0.0f) ? arith_min_f32(arith_max_f32(along / whole, 0.0f), 1.0f) : 0.0f;
-    on[0] = start[0] + (across * share);
-    on[1] = start[1] + (down * share);
-    return ((on[0] - args->x) * (on[0] - args->x)) + ((on[1] - args->y) * (on[1] - args->y));
+    return mesh_line_near(start, end, args->x, args->y, on);
 }
 
 // the manual edge nearest the place of `args`, inside `grip` of it, or REDDO2D_NONE, with the place on it into `on`
@@ -255,6 +264,98 @@ int reddo2d_edit_mesh_vertex_made(const Reddo2dEditCfg *args)
     return 1;
 }
 
+// the double of the area of the hull of `mesh`, below 0 for a hull that goes the other way round
+static double mesh_hull_area(const Reddo2dEditMesh *mesh)
+{
+    double area = 0.0;
+    for (unsigned int at = 0u; at < mesh->hull; at += 1u)
+    {
+        float one[2];
+        float other[2];
+        edit_mesh_place(mesh, at, one);
+        edit_mesh_place(mesh, ((at + 1u) < mesh->hull) ? (at + 1u) : 0u, other);
+        area += ((double)one[0] * (double)other[1]) - ((double)other[0] * (double)one[1]);
+    }
+    return area;
+}
+
+// 1 where the hull of `list` holds the place of `entry`. A line from the place to the right crosses the hull an odd
+// count of times
+static int mesh_hull_holds(const EditMeshList *list, const EditMeshEntry *entry)
+{
+    int holds = 0;
+    for (unsigned int at = 0u; at < list->hull; at += 1u)
+    {
+        const EditMeshEntry *const one = &list->entry[at];
+        const EditMeshEntry *const other = &list->entry[((at + 1u) < list->hull) ? (at + 1u) : 0u];
+        if ((one->y > entry->y) != (other->y > entry->y))
+        {
+            const float share = (entry->y - one->y) / (other->y - one->y);
+            holds ^= (entry->x < (one->x + (share * (other->x - one->x)))) ? 1 : 0;
+        }
+    }
+    return holds;
+}
+
+// The inner vertices of `list` that the hull does not hold put into the edges that a delete opened. The vertex farthest
+// from those edges goes first, and it opens the two edges at its sides. Thus the hull stays inside the hull `from`
+static void mesh_hull_covered(const Reddo2dEditMesh *from, EditMeshList *list)
+{
+    const double area = mesh_hull_area(from);
+    unsigned int found = 0u;
+    while (found != REDDO2D_NONE)
+    {
+        found = REDDO2D_NONE;
+        unsigned int side = 0u;
+        float farthest = -1.0f;
+        for (unsigned int inner = list->hull; inner < list->count; inner += 1u)
+        {
+            const EditMeshEntry *const entry = &list->entry[inner];
+            unsigned int own = REDDO2D_NONE;
+            float nearest = 0.0f;
+            for (unsigned int at = 0u; at < list->hull; at += 1u)
+            {
+                const EditMeshEntry *const one = &list->entry[at];
+                const EditMeshEntry *const other = &list->entry[((at + 1u) < list->hull) ? (at + 1u) : 0u];
+                const float start[2] = {one->x, one->y};
+                const float end[2] = {other->x, other->y};
+                float on[2];
+                const float far = mesh_line_near(start, end, entry->x, entry->y, on);
+                const int near = (one->opened != 0u) && ((own == REDDO2D_NONE) || (far < nearest));
+                own = near ? at : own;
+                nearest = near ? far : nearest;
+            }
+            const int out = (own != REDDO2D_NONE) && ((nearest <= MESH_ON_SIDE) || !mesh_hull_holds(list, entry));
+            const int farther = out && (nearest > farthest);
+            found = farther ? inner : found;
+            side = farther ? own : side;
+            farthest = farther ? nearest : farthest;
+        }
+        if (found == REDDO2D_NONE)
+        {
+            continue;
+        }
+        EditMeshEntry entry = list->entry[found];
+        entry.opened = 1u;
+        unsigned int place = side + 1u;
+        if (list->hull == 2u)
+        {
+            // two vertices have an edge each way, and the new vertex goes where the hull keeps its way round
+            const EditMeshEntry *const one = &list->entry[0];
+            const EditMeshEntry *const other = &list->entry[1];
+            const double turn = (((double)other->x - (double)one->x) * ((double)entry.y - (double)one->y)) -
+                                (((double)entry.x - (double)one->x) * ((double)other->y - (double)one->y));
+            place = ((turn > 0.0) == (area > 0.0)) ? 2u : 1u;
+        }
+        for (unsigned int at = found; at > place; at -= 1u)
+        {
+            list->entry[at] = list->entry[at - 1u];
+        }
+        list->entry[place] = entry;
+        list->hull += 1u;
+    }
+}
+
 int reddo2d_edit_mesh_vertices_deleted(const Reddo2dEditCfg *args)
 {
     const Reddo2dEditMesh *const from = args->mesh_read;
@@ -263,10 +364,16 @@ int reddo2d_edit_mesh_vertices_deleted(const Reddo2dEditCfg *args)
     {
         if (!mesh_picked(args, vertex))
         {
+            const unsigned int next = ((vertex + 1u) < from->hull) ? (vertex + 1u) : 0u;
             list.entry[list.count] = mesh_entry(from, vertex);
+            list.entry[list.count].opened = ((vertex < from->hull) && mesh_picked(args, next)) ? 1u : 0u;
             list.count += 1u;
             list.hull += (vertex < from->hull) ? 1u : 0u;
         }
+    }
+    if (list.hull >= 2u)
+    {
+        mesh_hull_covered(from, &list);
     }
     return edit_mesh_built(args, &list, REDDO2D_NONE);
 }

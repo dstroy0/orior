@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// edit_box.c: `New Bounding Box` of Spine. A `slot` takes a new `boundingbox` in the skin `default` and shows it. A
-// bone takes a new `slot` first, the last in the draw order. The new `boundingbox` has no vertices, and thus no body.
+// edit_attachment.c: `New Bounding Box`, `New Clipping`, `New Path` and `New Point` of Spine. A `slot` takes a new
+// attachment in the skin `default` and shows it. A bone takes a new `slot` first, the last in the draw order. The new
+// attachment has no vertices, and thus no body.
 //
 // The change is one run of the text, as that of Duplicate is (edit_duplicate.c). It has two parts: the statement of the
 // `slot`, and the statement of the attachment. A file with no skin `default` takes one before its other skins
@@ -9,8 +10,14 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-// the stem of the names of a new `boundingbox` and of its new `slot`
-#define BOX_STEM "boundingbox"
+// The type of each new attachment. It is also the stem of the names of the attachment and of its new `slot`, NULL for a
+// type that New does not make
+static const char *new_stem(unsigned int type)
+{
+    static const char *const s_stems[REDDO2D_ATTACHMENT_PLACEHOLDER] = {
+        NULL, "boundingbox", "point", "clipping", NULL, NULL, "path"};
+    return (type < REDDO2D_ATTACHMENT_PLACEHOLDER) ? s_stems[type] : NULL;
+}
 
 // A part of the change. First comes the line of the text that it goes before, from 1, and 0 for the end of the text.
 // Then come the bytes of the text that it takes the place of, and the line at its first byte
@@ -109,7 +116,9 @@ static void box_attachment_put(const Reddo2dEditCfg *args, const char *chain, in
     mmgr_line_put(out, held ? "" : "skin default\n");
     mmgr_line_put(out, "attachment ");
     statement_name_put(out, chain);
-    mmgr_line_put(out, " boundingbox\n");
+    mmgr_line_ch(out, ' ');
+    mmgr_line_put(out, new_stem(args->options));
+    mmgr_line_ch(out, '\n');
     mmgr_line_put(out, held ? "" : "end\n");
 }
 
@@ -118,7 +127,12 @@ static void box_attachment_put(const Reddo2dEditCfg *args, const char *chain, in
 static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *whole)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const char *const own = new_stem(args->options);
     const int renewed = args->slot == REDDO2D_NONE;
+    if (own == NULL)
+    {
+        return 0;
+    }
     if (renewed ? (args->bone >= skeleton->count.bones) : (args->slot >= skeleton->count.slots))
     {
         return 0;
@@ -126,7 +140,8 @@ static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *
     char stem[REDDO2D_CHAIN_BYTES];
     VerbaLinea line = mmgr_line_over(stem, sizeof(stem));
     mmgr_line_put(&line, renewed ? skeleton->bones[args->bone].name : skeleton->slots[args->slot].name);
-    mmgr_line_put(&line, renewed ? "." BOX_STEM : "");
+    mmgr_line_put(&line, renewed ? "." : "");
+    mmgr_line_put(&line, renewed ? own : "");
     if (mmgr_line_ok(&line) == EMBED_FALSE)
     {
         return 0;
@@ -136,7 +151,7 @@ static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *
     {
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = chain, .src = stem, .cap = REDDO2D_CHAIN_BYTES);
     }
-    named = named && edit_attachment_free(skeleton, args->slot, BOX_STEM, name);
+    named = named && edit_attachment_free(skeleton, args->slot, own, name);
     VerbaLinea joined = mmgr_line_over(whole, REDDO2D_CHAIN_BYTES);
     mmgr_line_put(&joined, chain);
     mmgr_line_put(&joined, ".");
@@ -147,7 +162,7 @@ static int box_named(const Reddo2dEditCfg *args, char *chain, char *name, char *
             REDDO2D_NONE);
 }
 
-int reddo2d_edit_boundingbox_made(const Reddo2dEditCfg *args)
+int reddo2d_edit_attachment_made(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     char chain[REDDO2D_CHAIN_BYTES];

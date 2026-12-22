@@ -15,7 +15,8 @@
 // Shift of Spine turns by steps of this many degrees
 #define EDIT_TOOL_STEP 15.0f
 
-// The matrix that a tool puts on each vertex round `x`, `y`, and then the move
+// The matrix that a tool puts on each vertex round `x`, `y`, and then the move. Last come the degrees of a turn and the
+// two shares of a stretch
 typedef struct
 {
     float a;
@@ -26,6 +27,9 @@ typedef struct
     float y;
     float move_x;
     float move_y;
+    float degrees;
+    float across;
+    float down;
 } EditToolChange;
 
 // the bits of the vertices that the tool takes from the drag `drag`, into `picks`
@@ -68,12 +72,12 @@ static void tool_turned(EditToolChange *change, const Reddo2dEditCfg *args)
     }
     float cosine = ((from_x * to_x) + (from_y * to_y)) / lengths;
     float sine = ((from_x * to_y) - (from_y * to_x)) / lengths;
+    change->degrees = arith_atan2_f32(sine, cosine) * POSE_DEGREES;
     if ((args->keep & REDDO2D_EDIT_ANGLE) != 0u)
     {
-        const float degrees = arith_atan2_f32(sine, cosine) * POSE_DEGREES;
-        const float stepped = arith_round_f32(degrees / EDIT_TOOL_STEP) * EDIT_TOOL_STEP;
-        cosine = pose_cos(stepped);
-        sine = pose_sin(stepped);
+        change->degrees = arith_round_f32(change->degrees / EDIT_TOOL_STEP) * EDIT_TOOL_STEP;
+        cosine = pose_cos(change->degrees);
+        sine = pose_sin(change->degrees);
     }
     change->a = cosine;
     change->b = -sine;
@@ -109,6 +113,8 @@ static void tool_stretched(EditToolChange *change, const Reddo2dEditCfg *args)
     const int held_y = (arith_abs_f32(from[1]) * arith_hypot_f32(b, d)) > args->grip;
     const float across = held_x ? (to[0] / from[0]) : 1.0f;
     const float down = held_y ? (to[1] / from[1]) : 1.0f;
+    change->across = across;
+    change->down = down;
     // the stretch is the axes, then the shares, then the inverse of the axes
     change->a = ((a * across * d) - (b * down * c)) * inverse;
     change->b = ((b * down * a) - (a * across * b)) * inverse;
@@ -124,7 +130,7 @@ void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args)
     tool_picks_made(drag, picks);
     float places[2u * REDDO2D_EDIT_VERTICES];
     float taken = 0.0f;
-    EditToolChange change = {.a = 1.0f, .d = 1.0f};
+    EditToolChange change = {.a = 1.0f, .d = 1.0f, .across = 1.0f, .down = 1.0f};
     for (unsigned int vertex = 0u; vertex < press->vertices; vertex += 1u)
     {
         const float held = (((picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL) ? 1.0f : 0.0f;
@@ -157,4 +163,14 @@ void reddo2d_edit_vertices_transformed(const Reddo2dEditCfg *args)
         places[(2u * vertex) + 1u] = held ? (change.y + (change.c * across) + (change.d * down) + change.move_y) : y;
     }
     edit_vertices_placed(args, places);
+    if (args->transform_out != NULL)
+    {
+        // a bone that mirrors turns the other way in its own axes
+        const Reddo2dPose *const pose = args->pose_read;
+        const Reddo2dPoseBone *const bone = &pose->bones[pose->skeleton->slots[press->slot].bone];
+        const int mirrors = ((bone->a * bone->d) - (bone->b * bone->c)) < 0.0f;
+        args->transform_out[0] = mirrors ? -change.degrees : change.degrees;
+        args->transform_out[1] = change.across;
+        args->transform_out[2] = change.down;
+    }
 }

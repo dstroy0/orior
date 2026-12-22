@@ -206,6 +206,35 @@ static void modify_checked(void)
               "Reset of the edit mode gives the four corners again");
 }
 
+// Delete of a vertex of the hull that covers inner vertices, and the keys of the statement
+static void hull_checked(void)
+{
+    cli_check(begun(s_quad) && (vertex_made(6.0f, 1.0f) == 4u) && written() && (vertex_made(7.0f, 3.0f) == 5u) &&
+                  written() && deleted(2u) && written() && (s_from.hull == 4u) &&
+                  said("hull 4\nuvs 0 0 0.75 0.25 1 1 0 1 0.875 0.75\n"),
+              "an inner vertex that a delete leaves outside goes into the hull, and one that it covers stays inside");
+    cli_check(begun(s_quad) && (vertex_made(4.0f, 1.0f) == 4u) && written() && deleted(3u) && written() &&
+                  said("hull 3\nuvs 1 1 0 1 0.5 0.25\n") && !deleted(1u),
+              "two vertices of the hull and an inner vertex make a hull, which keeps its way round");
+    static const char s_keys[] = "attachment root.arm.a.m mesh rotation 5 path face wireframe true hull 4";
+    static const float s_transforms[2][3] = {{30.0f, 2.0f, 1.0f}, {0.0f, 1.0f, 1.0f}};
+    static const char *const s_wanted[2] = {
+        "attachment root.arm.a.m mesh path face wireframe true hull 4 rotation 30 scaleX 2",
+        "attachment root.arm.a.m mesh path face wireframe true hull 4"};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        char line[256];
+        VerbaLinea out = mmgr_line_over(line, sizeof(line));
+        // the statement of the check is under 256 bytes
+        const unsigned int length = (unsigned int)(sizeof(s_keys) - 1u);
+        const int put = EMBED_CALL(reddo2d_edit_mesh.transformed, Reddo2dEditCfg, .text = s_keys, .length = length,
+                                   .transform_read = s_transforms[at], .out = &out);
+        (void)mmgr_line_finish(&out);
+        cli_check(put && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = line, .other = s_wanted[at], .cap = 256u),
+                  "the statement takes a new transform, and a default value stays out");
+    }
+}
+
 static void weights_checked(void)
 {
     cli_check(begun(s_weighted) && (vertex_made(4.0f, 2.0f) == 4u) && written() &&
@@ -268,6 +297,7 @@ int program_main(int word_count, char **words)
     create_checked();
     edges_checked();
     modify_checked();
+    hull_checked();
     weights_checked();
     generate_checked();
     return cli_on_check();

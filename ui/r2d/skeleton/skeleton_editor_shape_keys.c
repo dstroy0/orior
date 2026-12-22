@@ -12,28 +12,40 @@ static const char *const s_shape_keys[R2D_SKELETON_SHAPE_KEYS] = {"closed", "con
 static const unsigned int s_shape_values[R2D_SKELETON_SHAPE_KEYS] = {REDDO2D_ATTACHMENT_CLOSED,
                                                                      REDDO2D_ATTACHMENT_CONSTANT_SPEED};
 
-// The block `block` of `length` bytes and `lines` lines, at the line `line` from 1, kept on the write. Its first line
-// takes the key `key` of R2D_SKELETON_SHAPE_* at the value `value`
-static void vertices_block_keyed(const SkeletonVertexRead *read, const char *block, size_t length, unsigned int lines,
-                                 unsigned int line, unsigned int key, unsigned int value)
+int skeleton_editor_block_headed(const SkeletonVertexRead *read, const SkeletonBlock *block,
+                                 int (*head)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args)
 {
-    const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = block, .val = '\n', .bytes = length);
-    const char *const rest = (next != NULL) ? next : block + length;
+    const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = block->text, .val = '\n', .bytes = block->length);
+    const char *const rest = (next != NULL) ? next : block->text + block->length;
     VerbaLinea out = skeleton_editor_vertices_write_over();
-    // the first line of a block under SKELETON_VERTEX_BLOCK_BYTES fits an unsigned int
-    const unsigned int header = (unsigned int)(rest - block);
-    if (!EMBED_CALL(reddo2d_edit.attachment_keyed, Reddo2dEditCfg, .text = block, .length = header,
-                    .key_word = s_shape_keys[key], .value_word = (value != 0u) ? "true" : "false", .out = &out))
+    Reddo2dEditCfg line = *args;
+    line.text = block->text;
+    // the first line of a block of a text under REDDO2D_FILE_BYTES fits an unsigned int
+    line.length = (unsigned int)(rest - block->text);
+    line.out = &out;
+    if (!head(&line))
     {
-        return;
+        return 0;
     }
     // the rest of the block lies inside it
-    const size_t tail = length - (size_t)(rest - block);
+    const size_t tail = block->length - (size_t)(rest - block->text);
     if (mmgr_line_put_n(&out, rest, tail) != tail)
+    {
+        return 0;
+    }
+    skeleton_editor_vertices_span_kept(read, block->line, block->lines, &out);
+    return 1;
+}
+
+// The block `block` kept on the write. Its first line takes the key `key` of R2D_SKELETON_SHAPE_* at the value `value`
+static void vertices_block_keyed(const SkeletonVertexRead *read, const SkeletonBlock *block, unsigned int key,
+                                 unsigned int value)
+{
+    const Reddo2dEditCfg head = {.key_word = s_shape_keys[key], .value_word = (value != 0u) ? "true" : "false"};
+    if (!skeleton_editor_block_headed(read, block, reddo2d_edit.attachment_keyed, &head))
     {
         return;
     }
-    skeleton_editor_vertices_span_kept(read, line, lines, &out);
     // the strip shows the new value before the next bake of the text
     unsigned int *const shown[R2D_SKELETON_SHAPE_KEYS] = {&g_skeleton_editor.shape_closed,
                                                           &g_skeleton_editor.shape_constant};
@@ -56,7 +68,8 @@ void skeleton_editor_vertices_keyed_put(const SkeletonVertexRead *read, const Re
     if (EMBED_CALL(reddo2d_edit.vertices_written, Reddo2dEditCfg, .text = read->text, .length = read->length,
                    .line = line, .skeleton_read = skeleton, .vertices_read = made, .out = &whole, .lines_out = &lines))
     {
-        vertices_block_keyed(read, block, whole.at, lines, line, key, values[key]);
+        vertices_block_keyed(read, &(SkeletonBlock){.text = block, .length = whole.at, .line = line, .lines = lines},
+                             key, values[key]);
     }
     g_platform_guard->buf_release(block, g_skeleton_owner);
 }

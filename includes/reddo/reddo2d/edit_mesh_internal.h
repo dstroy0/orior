@@ -17,13 +17,15 @@ extern const char *const g_edit_mesh_transform[EDIT_MESH_VALUES];
 #define EDIT_MESH_SMALL 0.000000001
 
 // A vertex of the list of a new mesh. First comes its vertex in the old mesh, REDDO2D_NONE for a new one. Then come
-// whether it takes the shares of the triangle at its place, and its place on the image
+// whether it takes the shares of the triangle at its place, and its place on the image. Last comes 1 where a delete
+// opened the edge of the hull after it
 typedef struct
 {
     unsigned int old;
     unsigned int shares;
     float x;
     float y;
+    unsigned int opened;
 } EditMeshEntry;
 
 // the list of the vertices of a new mesh, the hull first
@@ -40,8 +42,8 @@ int edit_mesh_image_size(const Reddo2dEditCfg *args, const Reddo2dAttachment *at
 // The move `world`, x and y, in the world as a move on the bone `bone` into `place`, through the inverse of its matrix.
 // A bone whose matrix has no inverse gives 0 (edit_mesh.c)
 void edit_mesh_turned_back(const Reddo2dPoseBone *bone, const double *world, float *place);
-// The statement at the byte `at` onto `out` with the type `type`, without `hull` and the keys of a transform
-// (edit_mesh_write.c)
+// The statement at the byte `at` onto `out` with the type `type`, without `hull`. A statement that changes its type
+// also leaves out the keys of a transform and `wireframe` (edit_mesh_write.c)
 void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const char *type);
 // the byte of the line `number` of the text, from 1 (edit_mesh_write.c)
 unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number);

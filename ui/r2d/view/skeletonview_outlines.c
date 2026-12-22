@@ -136,6 +136,11 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     for (unsigned int at = 0u; at < shown->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
+        if (outline->type == REDDO2D_ATTACHMENT_MESH)
+        {
+            skeletonview_wire_draw(args, at);
+            continue;
+        }
         if (renewed && (outline->slot == shown->shape_slot))
         {
             const Reddo2dBakeOutline made = {.slot = outline->slot,
@@ -153,7 +158,8 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
     for (unsigned int at = 0u; (shown->vertex_picks != NULL) && !renewed && (at < shown->outline_count); at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &shown->outlines[at];
-        if ((outline->slot == shown->shape_slot) && (outline->attachment != REDDO2D_NONE))
+        if ((outline->slot == shown->shape_slot) && (outline->attachment != REDDO2D_NONE) &&
+            (outline->type != REDDO2D_ATTACHMENT_MESH))
         {
             outlines_vertices(args, outline, shown->outline_places);
         }

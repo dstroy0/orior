@@ -78,9 +78,8 @@ void skeleton_editor_mesh_placed(const float *image, float *place_out)
     place_out[1] = world[1] + (across * (world[3] - world[1])) + (down * (world[7] - world[1]));
 }
 
-// The place `x`, `y` of the frame in the triangle of the frame places `one`, `two` and `three`, as the shares of the
-// three corners into `share`. The answer is the double of the area of the triangle, and 0 gives no shares
-static float mesh_shares(const float *one, const float *two, const float *three, float x, float y, float *share)
+float skeleton_editor_mesh_shares(const float *one, const float *two, const float *three, float x, float y,
+                                  float *share)
 {
     const float area = ((two[0] - one[0]) * (three[1] - one[1])) - ((three[0] - one[0]) * (two[1] - one[1]));
     if (arith_abs_f32(area) <= MESH_AREA)
@@ -104,8 +103,8 @@ float skeleton_editor_mesh_image_at(const Reddo2dEditMesh *mesh, float x, float 
     {
         const unsigned int *const corner = &from->triangle[3u * at];
         float share[3];
-        const float area =
-            mesh_shares(&world[2u * corner[0]], &world[2u * corner[1]], &world[2u * corner[2]], x, y, share);
+        const float area = skeleton_editor_mesh_shares(&world[2u * corner[0]], &world[2u * corner[1]],
+                                                       &world[2u * corner[2]], x, y, share);
         const float low = arith_min_f32(share[0], arith_min_f32(share[1], share[2]));
         if ((area == 0.0f) || ((scale != 0.0f) && (low <= least)))
         {
@@ -359,7 +358,6 @@ int skeleton_editor_mesh_left(void)
 
 void r2d_skeleton_mesh_edited(const R2dSkeletonEditorCfg *args)
 {
-    (void)args;
     SkeletonMeshEdit *const edit = &g_skeleton_mesh;
     if (edit->on)
     {
@@ -383,6 +381,8 @@ void r2d_skeleton_mesh_edited(const R2dSkeletonEditorCfg *args)
     edit->own = 0;
     edit->tool = R2D_SKELETON_MESH_MODIFY;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = edit->picks, .val = 0, .bytes = sizeof(edit->picks));
+    // the bits of the viewport can name vertices that an edit deletes
+    (void)r2d_skeleton_vertices_emptied(args);
     skeleton_editor_mesh_reviewed();
 }
 

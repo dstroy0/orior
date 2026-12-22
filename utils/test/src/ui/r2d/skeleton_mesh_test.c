@@ -276,6 +276,139 @@ static void edit_words_checked(const char *key)
     cli_check(s_shown.mesh.editing == 0u, "a press on another row ends Edit Mesh");
 }
 
+// the whole text of the view `key` replaced by `text`
+static void text_put(const char *key, const char *text)
+{
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = NULL);
+    unsigned long long lines = 0ULL;
+    const char *next = EMBED_CALL(memor.chr, MemoriaCfg, .src = s_text, .val = '\n', .bytes = length_of(s_text));
+    while (next != NULL)
+    {
+        lines += 1ULL;
+        const size_t rest = length_of(s_text) - (size_t)(next + 1 - s_text);
+        next = EMBED_CALL(memor.chr, MemoriaCfg, .src = next + 1, .val = '\n', .bytes = rest);
+    }
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    const ViewInput replaced = {
+        .type = VIEW_REPLACE, .text = text, .length = length_of(text), .to = {lines, 0ULL}, .drag = VIEW_DRAG_NONE};
+    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) !=
+                  0,
+              "the view takes a new text");
+}
+
+// the text of the view baked again, as the servers bake it, and what the editor then shows
+static void baked_again(const char *key)
+{
+    static unsigned long long s_run = 1ULL;
+    s_run += 1ULL;
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = NULL);
+    EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .path = s_path, .text = s_text, .size = length_of(s_text),
+               .run = s_run);
+    stepped(key);
+}
+
+// the row of the mesh pressed, and its attachment then the selection of the viewport
+static int mesh_row_pressed(const char *key)
+{
+    const int pressed = row_pressed(key, "m");
+    for (unsigned int at = 0u; pressed && (at < s_shown.rows); at += 1u)
+    {
+        if (s_shown.tree[at].mesh == R2D_SKELETON_MESH_ON)
+        {
+            EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = key, .line = s_shown.tree[at].line);
+        }
+    }
+    stepped(key);
+    return pressed && (s_shown.shape_slot == 0u) && (s_shown.shape_type == REDDO2D_ATTACHMENT_MESH);
+}
+
+// the tool `tool` dragged on the selection from `from` to `to`
+static void shape_dragged(const char *key, unsigned int tool, const float *from, const float *to)
+{
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = tool, .axes = REDDO2D_AXES_LOCAL);
+    (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = key, .x = from[0], .y = from[1],
+                     .grip = 0.5f);
+    (void)mesh_moved(key, to[0], to[1]);
+    mesh_let_go(key);
+}
+
+// The mesh as the selection of the viewport, outside of Edit Mesh. Its corners stand from 6, 6 to 12, 10 of the frame
+static void shape_checked(const char *key)
+{
+    text_put(key, s_mesh);
+    baked_again(key);
+    cli_check(mesh_row_pressed(key) && (s_shown.properties == R2D_SKELETON_PROPERTIES_MESH) &&
+                  (s_shown.wire_count == 1u) && (s_shown.wires[0].vertices == 4u) && (s_shown.wires[0].hull == 4u) &&
+                  (s_shown.wires[0].triangles == 2u),
+              "a picked mesh is the selection of the viewport, with its edges");
+    static const float s_moves[2][2] = {{9.0f, 8.0f}, {10.0f, 8.0f}};
+    shape_dragged(key, REDDO2D_TOOL_TRANSLATE, s_moves[0], s_moves[1]);
+    cli_check(view_holds(key, "mesh path face hull 4\n") && view_holds(key, "\nvertices -1 -2 5 -2 5 2 -1 2\n"),
+              "Translate moves the whole mesh");
+    static const float s_scales[2][2] = {{13.0f, 8.0f}, {16.0f, 8.0f}};
+    shape_dragged(key, REDDO2D_TOOL_SCALE, s_scales[0], s_scales[1]);
+    cli_check(view_holds(key, "hull 4 scaleX 2\n") && view_holds(key, "\nvertices -4 -2 8 -2 8 2 -4 2\n"),
+              "Scale moves the vertices and keeps its scale in the statement");
+    static const float s_turns[2][2] = {{13.0f, 8.0f}, {10.0f, 11.0f}};
+    shape_dragged(key, REDDO2D_TOOL_ROTATE, s_turns[0], s_turns[1]);
+    cli_check(view_holds(key, "hull 4 rotation 90 scaleX 2\n") && view_holds(key, "\nvertices 4 -6 4 6 0 6 0 -6\n"),
+              "Rotate turns the vertices and keeps its rotation in the statement");
+    cli_check(EMBED_CALL(r2d_skeleton_mesh.frozen, R2dSkeletonEditorCfg, .key = key) &&
+                  view_holds(key, "mesh path face hull 4\n") && view_holds(key, "\nvertices 4 -6 4 6 0 6 0 -6\n") &&
+                  !EMBED_CALL(r2d_skeleton_mesh.frozen, R2dSkeletonEditorCfg, .key = key),
+              "Freeze takes the rotation and the scale out, and the vertices stay");
+    stepped(key);
+    cli_check((s_shown.mesh_wireframe == 0u) && EMBED_CALL(r2d_skeleton_mesh.wired, R2dSkeletonEditorCfg, .key = key) &&
+                  view_holds(key, "hull 4 wireframe true\n"),
+              "Wireframe goes into the statement");
+    baked_again(key);
+    cli_check(s_shown.mesh_wireframe == 1u, "Wireframe is on");
+    cli_check(row_pressed(key, "dot"), "another row is the pick");
+    EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = key, .line = 1ULL);
+    stepped(key);
+    cli_check((s_shown.shape_slot == REDDO2D_NONE) && (s_shown.wire_count == 1u) && (s_shown.wires[0].wireframe == 1u),
+              "with Wireframe, the edges of the mesh show while it is not the selection");
+    cli_check(EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = key, .x = 12.0f, .y = 2.0f,
+                         .grip = 0.5f, .at = 1u) == 0ULL,
+              "a mesh that is not the selection gives no vertex to a press");
+    cli_check(mesh_row_pressed(key) &&
+                  (EMBED_CALL(r2d_skeleton_vertices.pressed, R2dSkeletonEditorCfg, .key = key, .x = 12.0f, .y = 2.0f,
+                              .grip = 0.5f) != 0ULL) &&
+                  mesh_moved(key, 13.0f, 3.0f) && view_holds(key, "\nvertices 5 -5 4 6 0 6 0 -6\n"),
+              "a drag of a vertex moves it alone");
+    mesh_let_go(key);
+    cli_check(EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = key) &&
+                  !EMBED_CALL(r2d_skeleton_vertices.emptied, R2dSkeletonEditorCfg, .key = key) &&
+                  (s_shown.shape_slot == 0u),
+              "Escape deselects the vertices, and the mesh stays the selection");
+    baked_again(key);
+    EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = 7.0f, .y = 12.0f, .adds = 1);
+    (void)EMBED_CALL(r2d_skeleton_bones.swept, R2dSkeletonEditorCfg, .x = 14.0f, .y = 15.0f);
+    mesh_let_go(key);
+    cli_check(s_shown.vertex_picks[0] == 6ULL, "Ctrl and a drag in empty space select the vertices in the box");
+}
+
+// With Deformed on, the sides of the image near the vertex of a drag show
+static void border_checked(const char *key)
+{
+    EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);
+    (void)mesh_word(key, R2D_SKELETON_MESH_RESET);
+    (void)mesh_word(key, 9u);
+    const float x = s_shown.mesh.places[0];
+    const float y = s_shown.mesh.places[1];
+    cli_check((s_shown.mesh.borders == 0u) && (mesh_put(key, x, y, 1u) == R2D_SKELETON_PATH_PICKED),
+              "a press on a corner");
+    stepped(key);
+    cli_check((s_shown.mesh.borders == 2u) && (arith_abs_f32(s_shown.mesh.border[0] - x) < 0.01f) &&
+                  (arith_abs_f32(s_shown.mesh.border[1] - y) < 0.01f),
+              "the two sides of the image at the corner show");
+    mesh_let_go(key);
+    cli_check(s_shown.mesh.borders == 0u, "the sides go at the release");
+    (void)mesh_word(key, 9u);
+    EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -302,5 +435,7 @@ int program_main(int word_count, char **words)
     mesh_checked(key);
     edit_checked(key);
     edit_words_checked(key);
+    shape_checked(key);
+    border_checked(key);
     return cli_on_check();
 }

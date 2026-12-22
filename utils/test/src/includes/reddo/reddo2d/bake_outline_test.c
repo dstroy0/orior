@@ -25,6 +25,7 @@ static const char s_text[] = "skeleton outline\n"
                              "slot root.cut attachment cut\n"
                              "slot root.body attachment square\n"
                              "slot root.hidden\n"
+                             "slot root.net attachment net\n"
                              "skin default\n"
                              "attachment root.line.line path closed true\n"
                              "vertices 0 0 1 0 2 0\n"
@@ -41,6 +42,9 @@ static const char s_text[] = "skeleton outline\n"
                              "end\n"
                              "attachment root.hidden.ghost path\n"
                              "vertices 0 0 0 1 0 2 0 3 0 4 0 5 0 6 0 7 0 8\n"
+                             "end\n"
+                             "attachment root.net.net mesh width 2 height 2 hull 3\n"
+                             "uvs 0 0 1 0 0 1\ntriangles 0 1 2\nvertices 0 0 2 0 0 2\n"
                              "end\n"
                              "end\n";
 
@@ -90,10 +94,10 @@ static void outlines_checked(void)
     unsigned int count = 0u;
     const unsigned int room =
         EMBED_CALL(reddo2d_bake.outline_room, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .count_out = &count);
-    cli_check((count == 4u) && (room == 22u),
+    cli_check((count == 5u) && (room == 25u),
               "each `slot` with an outline takes a record, and its room is the most vertices of its outlines");
-    Reddo2dBakeOutline outlines[4];
-    float places[44];
+    Reddo2dBakeOutline outlines[5];
+    float places[50];
     EMBED_CALL(reddo2d_bake.outlined, Reddo2dBakeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose, .scale = 2u,
                .outlines_out = outlines, .places_out = places);
     cli_check((outlines[0].slot == 0u) && (outlines[0].type == REDDO2D_ATTACHMENT_PATH) && (outlines[0].closed == 1u) &&
@@ -112,6 +116,10 @@ static void outlines_checked(void)
     cli_check((outlines[3].slot == 4u) && (outlines[3].attachment == REDDO2D_NONE) && (outlines[3].first == 13u) &&
                   (outlines[3].count == 0u),
               "a `slot` that shows no outline keeps its record and its room, with no vertices");
+    static const float net[6] = {20.0f, 0.0f, 24.0f, 0.0f, 20.0f, 4.0f};
+    cli_check((outlines[4].type == REDDO2D_ATTACHMENT_MESH) && (outlines[4].first == 22u) &&
+                  (outlines[4].count == 3u) && places_are(places + 44u, net, 3u),
+              "the outline of a mesh has each of its vertices");
 }
 
 int program_main(int word_count, char **words)

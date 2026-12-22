@@ -28,10 +28,14 @@ static const StatementKey s_point_keys[] = {{"x", REDDO2D_ATTACHMENT_X, STATEMEN
 static const StatementKey s_clipping_keys[] = {{"end", 0u, STATEMENT_NAME, 0u},
                                                {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
 static const StatementKey s_mesh_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
+                                           {"rotation", REDDO2D_ATTACHMENT_ROTATION, STATEMENT_NUMBER, 0u},
+                                           {"scaleX", REDDO2D_ATTACHMENT_SCALE_X, STATEMENT_NUMBER, 0u},
+                                           {"scaleY", REDDO2D_ATTACHMENT_SCALE_Y, STATEMENT_NUMBER, 0u},
                                            {"width", REDDO2D_ATTACHMENT_WIDTH, STATEMENT_NUMBER, 0u},
                                            {"height", REDDO2D_ATTACHMENT_HEIGHT, STATEMENT_NUMBER, 0u},
                                            {"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u},
-                                           {"hull", REDDO2D_ATTACHMENT_HULL, STATEMENT_NUMBER, 0u}};
+                                           {"hull", REDDO2D_ATTACHMENT_HULL, STATEMENT_NUMBER, 0u},
+                                           {"wireframe", REDDO2D_ATTACHMENT_WIREFRAME, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_linked_keys[] = {{"path", 0u, STATEMENT_NAME, 0u},
                                              {"parent", REDDO2D_LINKED_PARENT, STATEMENT_TEXT, 0u},
                                              {"skin", REDDO2D_LINKED_SKIN, STATEMENT_TEXT, 0u},
@@ -49,7 +53,7 @@ static const unsigned int s_shape_numbers[] = {4u, 6u, 8u, 2u, 4u, 3u, 4u, 0u};
 // the keys of each type of attachment, in the order of the codes of the types, and whether the type takes a body
 static const StatementKey *const s_type_keys[] = {s_region_keys, NULL,          s_point_keys, s_clipping_keys,
                                                   s_mesh_keys,   s_linked_keys, s_path_keys};
-static const unsigned int s_type_counts[] = {9u, 0u, 4u, 2u, 5u, 7u, 3u};
+static const unsigned int s_type_counts[] = {9u, 0u, 4u, 2u, 9u, 7u, 3u};
 static const StatementKey s_box_keys[] = {{"color", REDDO2D_ATTACHMENT_COLOR, STATEMENT_COLOR, 0u}};
 
 // An attachment of the open skin, with its keys. The block becomes the body that can begin where the type takes one.

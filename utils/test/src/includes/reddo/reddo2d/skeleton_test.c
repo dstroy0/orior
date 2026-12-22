@@ -301,8 +301,9 @@ static void refusals_checked(void)
     cli_check(refused("skeleton s\nbone a\nslot a.s\nskin k\nattachment a.s.p point\nattachment a.s.p point\nend\n",
                       REDDO2D_TWICE, 6u),
               "an attachment of a `slot` that comes twice in a skin is a refusal");
-    cli_check(refused("skeleton s\nbone a\nslot a.s\nskin k\nattachment a.s.b clipping\nend\n", REDDO2D_WORD_COUNT, 5u),
-              "a clip with no vertices is a refusal");
+    cli_check(refused("skeleton s\nbone a\nslot a.s\nskin k\nattachment a.s.b clipping\nvertices 1 2 3 4\nend\nend\n",
+                      REDDO2D_WORD_COUNT, 5u),
+              "a clip of two vertices is a refusal");
     cli_check(refused("skeleton s\nbone a\nslot a.s\nskin k\nattachment a.s.b boundingbox\nvertices 1 2\nend\nend\n",
                       REDDO2D_WORD_COUNT, 5u),
               "a polygon of fewer than three points is a refusal at its attachment");

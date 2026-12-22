@@ -80,6 +80,11 @@ unsigned int skeletonview_viewport_press(const SkeletonviewCtx *args)
                 (void)EMBED_CALL(r2d_skeleton_vertices.tooled, R2dSkeletonEditorCfg, .key = shown->key, .x = place.x,
                                  .y = place.y, .grip = place.grip);
             }
+            else if ((shown->shape_slot != REDDO2D_NONE) && (shown->shape_type == REDDO2D_ATTACHMENT_MESH))
+            {
+                // Ctrl and a drag in empty space select the vertices of the mesh in a box
+                EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = 1);
+            }
             return WORK_TAKEN;
         }
         EMBED_CALL(r2d_skeleton_bones.boxed, R2dSkeletonEditorCfg, .x = place.x, .y = place.y, .adds = adds);

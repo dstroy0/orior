@@ -346,7 +346,19 @@ unsigned int skeleton_editor_vertices_shown(const Reddo2dSkeleton *skeleton, con
 void skeleton_editor_vertices_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton,
                                   const Reddo2dEditVertices *made, unsigned int line);
 // the bytes of the block of an attachment that a write puts at most
-#define SKELETON_VERTEX_BLOCK_BYTES (64u * 1024u)
+#define SKELETON_VERTEX_BLOCK_BYTES (256u * 1024u)
+// the block of an attachment: its text and its length, its first line from 1, and the count of its lines
+typedef struct
+{
+    const char *text;
+    size_t length;
+    unsigned int line;
+    unsigned int lines;
+} SkeletonBlock;
+// The block `block` in the text of `read` kept on the write, with a new first line. `head` writes that line from the
+// values of `args`. 1, or 0 where the line has no statement or the room is full (skeleton_editor_shape_keys.c)
+int skeleton_editor_block_headed(const SkeletonVertexRead *read, const SkeletonBlock *block,
+                                 int (*head)(const Reddo2dEditCfg *args), const Reddo2dEditCfg *args);
 // The `lines` lines from the line `line`, from 1, of the text of `read` that the write of `out` replaces, kept on the
 // write of a block (skeleton_editor_vertices.c)
 void skeleton_editor_vertices_span_kept(const SkeletonVertexRead *read, unsigned int line, unsigned int lines,
@@ -670,6 +682,17 @@ int skeleton_editor_mesh_dragged(float x, float y, float grip, unsigned int keep
 void skeleton_editor_mesh_released(void);
 // The vertices of Edit Mesh in the box `box` selected. 1, or 0 while the mode is off (skeleton_editor_mesh_tools.c)
 int skeleton_editor_mesh_boxed(const float *box, int adds);
+// 1 where the selected attachment of the viewport is a mesh (skeleton_editor_mesh_shape.c)
+int skeleton_editor_mesh_shaped(void);
+// The edges of the mesh `selected` of `skeleton`, and of each mesh with Wireframe on, kept for the viewport.
+// REDDO2D_NONE selects none (skeleton_editor_mesh_shape.c)
+void skeleton_editor_wires_read(const Reddo2dSkeleton *skeleton, unsigned int selected);
+// the edges of the last read, into `shown` (skeleton_editor_mesh_shape.c)
+void skeleton_editor_wires_shown(R2dSkeletonEditorShown *shown);
+// The block of the mesh at the line `line` from 1 written with the vertices `made`, and with the rotation, `scaleX` and
+// `scaleY` at `transform`. The next replace of the view takes it (skeleton_editor_mesh_shape.c)
+void skeleton_editor_mesh_shape_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton,
+                                    const Reddo2dEditVertices *made, unsigned int line, const float *transform);
 // the mesh of Edit Mesh as the viewport shows it, into `shown` (skeleton_editor_mesh_tools.c)
 void skeleton_editor_mesh_shown(R2dSkeletonMeshShown *shown);
 // the pose bake begun from the text of `args` (skeleton_editor_pose.c)
@@ -686,9 +709,9 @@ int skeleton_editor_skinned(void);
 // 1 where the picked bone or constraint is the selection, with the cursor on the line of its row
 // (skeleton_editor_skin.c)
 int skeleton_editor_link_held(void);
-// 1 where `New Bounding Box` can take the pick of the tree: a bone or a `slot` in setup mode
-// (skeleton_editor_boundingbox.c)
-int skeleton_editor_box_offered(void);
+// 1 where New can take the pick of the tree for an attachment: a bone or a `slot` in setup mode
+// (skeleton_editor_attachment.c)
+int skeleton_editor_new_offered(void);
 // the properties of the pick of the tree, one of R2D_SKELETON_PROPERTIES_*, and the row that the pick lights
 unsigned int skeleton_editor_properties(void);
 unsigned int skeleton_editor_picked_row(void);

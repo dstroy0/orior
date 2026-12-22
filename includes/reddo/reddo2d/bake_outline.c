@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// bake_outline.c: the outlines of a frame, as the editor of Spine draws a path, a `boundingbox` and a clip over the
-// frame. A `slot` has an outline where a skin gives it one of those attachments. Each frame holds one outline for each
-// such `slot`, in the order of the `slot` records, and the room of the vertices of each `slot` stays the same.
+// bake_outline.c: the outlines of a frame, as the editor of Spine draws a path, a `boundingbox`, a clip and a mesh over
+// the frame. A `slot` has an outline where a skin gives it one of those attachments. Each frame holds one outline for
+// each such `slot`, in the order of the `slot` records, and the room of the vertices of each `slot` stays the same.
 //
 // The vertices of an outline are its world places in the pose (pose_mesh.c), times the scale of the bake. They are in
 // the pixels of the frame before its trim, as the bones are
@@ -12,7 +12,7 @@
 static int outline_typed(unsigned int type)
 {
     return (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
-           (type == REDDO2D_ATTACHMENT_CLIPPING);
+           (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH);
 }
 
 // The most vertices of the outlines of each `slot` of `skeleton` into `most`, 0 for a `slot` with none. A `slot` with

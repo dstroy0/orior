@@ -470,6 +470,7 @@ void skeleton_editor_mesh_shown(R2dSkeletonMeshShown *shown)
     shown->triangle = edit->mesh.triangle;
     shown->triangles = edit->drawing ? 0u : edit->mesh.triangles;
     shown->picks = edit->picks;
+    shown->border = skeleton_editor_mesh_borders(&shown->borders);
     if ((edit->drag == SKELETON_MESH_DRAG_EDGE) && edit->moved)
     {
         s_line[0] = edit->places[2u * edit->vertex];

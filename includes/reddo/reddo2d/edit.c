@@ -13,6 +13,9 @@
 // the values of a bone that a tool changes: the place, the turn, the scale and the shear
 #define EDIT_KEYS (REDDO2D_BONE_SHEAR_Y + 1u)
 
+// the degrees of a step of Rotate with Shift
+#define EDIT_ROTATION_STEP 15.0f
+
 // the words of the keys that a tool changes, in the order of the values of a bone (skeleton.h)
 static const char *const s_edit_keys[EDIT_KEYS] = {"x", "y", "rotation", "scaleX", "scaleY", "shearX", "shearY"};
 
@@ -160,6 +163,10 @@ unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
     {
     case REDDO2D_TOOL_ROTATE:
         values->rotation = drag->local.rotation + turn;
+        // with Shift, the rotation goes by whole steps, as in Spine
+        values->rotation = ((args->keep & REDDO2D_EDIT_ANGLE) != 0u)
+                               ? (arith_round_f32(values->rotation / EDIT_ROTATION_STEP) * EDIT_ROTATION_STEP)
+                               : values->rotation;
         return REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION);
     case REDDO2D_TOOL_TRANSLATE:
         return edit_translated(drag, args->x, args->y, values);

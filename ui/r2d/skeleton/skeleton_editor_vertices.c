@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// skeleton_editor_vertices.c: the selected path, `boundingbox` or clip of the skeleton editor, and the drag of its
-// vertices. A press on a vertex of an outline selects its attachment and the vertex. With Ctrl, the press puts the
+// skeleton_editor_vertices.c: the selected path, `boundingbox`, clip or mesh of the skeleton editor, and the drag of
+// its vertices. A press on a vertex of an outline selects its attachment and the vertex. With Ctrl, the press puts the
 // vertex into the selection or out of it. A press on the row of the attachment in the tree selects it too.
 //
 // A press without Ctrl begins a drag of the selected vertices (edit.h). Each move reads the text of the view once and
@@ -18,8 +18,8 @@
 
 // The drag that a press began: whether one holds, and whether a write of it went to the view. The line of the
 // statement of the attachment from 1 follows, with the place of the press. Then come whether the drag is of a tool on
-// the whole selection, whether it left the press, and the reach of the press. The drag of the edit and the vertices of
-// a move end the record
+// the whole selection, whether it left the press, and the reach of the press. The rotation and the scale of a mesh at
+// the press follow. The drag of the edit and the vertices of a move end the record
 typedef struct
 {
     int held;
@@ -30,6 +30,7 @@ typedef struct
     int tooled;
     int moved;
     float grip;
+    float transform[3];
     Reddo2dEditVertexDrag drag;
     Reddo2dEditVertices made;
 } SkeletonVertexDrag;
@@ -50,11 +51,11 @@ typedef struct
 static SkeletonVertexDrag s_vertex_drag;
 static SkeletonVertexWrite s_vertex_write;
 
-// the attachment of a path, a `boundingbox` or a clip
+// the attachment of a path, a `boundingbox`, a clip or a mesh
 static int vertices_typed(unsigned int type)
 {
     return (type == REDDO2D_ATTACHMENT_PATH) || (type == REDDO2D_ATTACHMENT_BOUNDINGBOX) ||
-           (type == REDDO2D_ATTACHMENT_CLIPPING);
+           (type == REDDO2D_ATTACHMENT_CLIPPING) || (type == REDDO2D_ATTACHMENT_MESH);
 }
 
 void skeleton_editor_shape_cleared(void)
@@ -108,6 +109,7 @@ void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton)
     skeleton_editor_mesh_followed(skeleton);
     if (editor->shape == 0u)
     {
+        skeleton_editor_wires_read(skeleton, REDDO2D_NONE);
         return;
     }
     Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
@@ -119,9 +121,11 @@ void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton)
     if ((at == REDDO2D_NONE) || !vertices_typed(skeleton->attachments[at].type))
     {
         skeleton_editor_shape_cleared();
+        skeleton_editor_wires_read(skeleton, REDDO2D_NONE);
         return;
     }
     vertices_kept(&skeleton->attachments[at]);
+    skeleton_editor_wires_read(skeleton, at);
 }
 
 // the text of the view given to the use of the read, through its skeleton
@@ -251,6 +255,11 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
                        .slot = g_skeleton_editor.shape - 1u, .vertex_picks = g_skeleton_editor.vertex_picks,
                        .x = read->x, .y = read->y, .vertex_drag = &s_vertex_drag.drag);
         s_vertex_drag.line = read->found;
+        const double *const value = skeleton->attachments[at].value;
+        // the rotation and the scale of a mesh are far inside the range of a float
+        s_vertex_drag.transform[0] = (float)value[REDDO2D_ATTACHMENT_ROTATION];
+        s_vertex_drag.transform[1] = (float)value[REDDO2D_ATTACHMENT_SCALE_X];
+        s_vertex_drag.transform[2] = (float)value[REDDO2D_ATTACHMENT_SCALE_Y];
         if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
         {
             skeleton_editor_deform_pressed(&s_vertex_drag.drag);
@@ -260,7 +269,8 @@ static void vertices_begun(const Reddo2dSkeleton *skeleton, void *context)
 }
 
 // The nearest vertex to the place of `args` inside its grip, among the vertices of each outline on show. Where `own`
-// is 1, only the outline of the selection counts. The `slot` and the vertex go into `slot_out` and `vertex_out`
+// is 1, only the outline of the selection counts. A mesh shows its vertices to a press only while it is the selection.
+// The `slot` and the vertex go into `slot_out` and `vertex_out`
 static void vertices_nearest(const R2dSkeletonEditorCfg *args, int own, unsigned int *slot_out,
                              unsigned int *vertex_out)
 {
@@ -269,7 +279,8 @@ static void vertices_nearest(const R2dSkeletonEditorCfg *args, int own, unsigned
     for (unsigned int at = 0u; at < editor->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &editor->outlines[at];
-        if ((outline->attachment == REDDO2D_NONE) || (own && (editor->shape != (outline->slot + 1u))))
+        const int selected = editor->shape == (outline->slot + 1u);
+        if ((outline->attachment == REDDO2D_NONE) || (!selected && (own || (outline->type == REDDO2D_ATTACHMENT_MESH))))
         {
             continue;
         }
@@ -348,6 +359,24 @@ int skeleton_editor_vertices_held(void)
     return s_vertex_drag.held;
 }
 
+// The write of the mesh of the drag, whose tool changed the transform at the press by `turn`: the degrees and the two
+// shares. A tool on the whole mesh changes its rotation and its scale, and a tool on some vertices does not
+static void vertices_mesh_put(const SkeletonVertexRead *read, const Reddo2dSkeleton *skeleton, const float *turn)
+{
+    unsigned long long picked = 0ULL;
+    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    {
+        picked |= s_vertex_drag.drag.picks[word];
+    }
+    const int whole = s_vertex_drag.tooled && (picked == 0ULL);
+    const float *const from = s_vertex_drag.transform;
+    const float degrees = from[0] + (whole ? turn[0] : 0.0f);
+    const float under = (degrees > 180.0f) ? (degrees - 360.0f) : degrees;
+    const float transform[3] = {(under <= -180.0f) ? (under + 360.0f) : under, from[1] * (whole ? turn[1] : 1.0f),
+                                from[2] * (whole ? turn[2] : 1.0f)};
+    skeleton_editor_mesh_shape_put(read, skeleton, &s_vertex_drag.made, s_vertex_drag.line, transform);
+}
+
 // The selected vertices moved to the place of the read, or changed by the tool of the drag. The block of their
 // attachment is the write
 static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
@@ -358,15 +387,21 @@ static void vertices_moved(const Reddo2dSkeleton *skeleton, void *context)
     {
         return;
     }
+    float turn[3] = {0.0f, 1.0f, 1.0f};
     void (*const change)(const Reddo2dEditCfg *) =
         s_vertex_drag.tooled ? reddo2d_edit_vertices.transformed : reddo2d_edit.vertices_moved;
     EMBED_CALL(change, Reddo2dEditCfg, .vertex_drag_read = &s_vertex_drag.drag, .pose_read = pose, .x = read->x,
                .y = read->y, .keep = read->keep, .tool = g_skeleton_editor.tool, .axes = g_skeleton_editor.axes,
-               .grip = s_vertex_drag.grip, .vertices_out = &s_vertex_drag.made);
+               .grip = s_vertex_drag.grip, .vertices_out = &s_vertex_drag.made, .transform_out = turn);
     g_platform_guard->buf_release(pose, g_skeleton_owner);
     if (g_skeleton_editor.mode == R2D_SKELETON_EDITOR_ANIMATE)
     {
         skeleton_editor_deform_moved(&s_vertex_drag.made);
+        return;
+    }
+    if (s_vertex_drag.made.type == REDDO2D_ATTACHMENT_MESH)
+    {
+        vertices_mesh_put(read, skeleton, turn);
         return;
     }
     skeleton_editor_vertices_put(read, skeleton, &s_vertex_drag.made, s_vertex_drag.line);
@@ -439,10 +474,12 @@ static void vertices_row_shaped(const Reddo2dSkeleton *skeleton, void *context)
     if (found == REDDO2D_NONE)
     {
         skeleton_editor_shape_cleared();
+        skeleton_editor_wires_read(skeleton, REDDO2D_NONE);
         return;
     }
     vertices_shaped(found);
     vertices_kept(&skeleton->attachments[kept]);
+    skeleton_editor_wires_read(skeleton, kept);
 }
 
 void r2d_skeleton_vertices_shaped(const R2dSkeletonEditorCfg *args)

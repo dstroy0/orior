@@ -149,11 +149,16 @@ such placeholder.
 | `boundingbox` | `color` | `vertices` |
 | `point` | `x`, `y`, `rotation`, `color` | none |
 | `clipping` | `end`, `color` | `vertices` |
-| `mesh` | `path`, `width`, `height`, `color`, `hull` | `uvs`, `triangles`, `edges`, `vertices` |
+| `mesh` | `path`, `rotation`, `scaleX`, `scaleY`, `width`, `height`, `color`, `hull`, `wireframe` | `uvs`, `triangles`, `edges`, `vertices` |
 | `linkedmesh` | `path`, `parent`, `skin`, `timelines`, `width`, `height`, `color` | none |
 | `path` | `closed`, `constantSpeed`, `color` | `lengths`, `vertices` |
 
-A `boundingbox` with no `vertices` and no `end` is empty, as `New Bounding Box` of Spine makes one.
+A `boundingbox`, a `clipping` or a `path` with no `vertices` and no `end` is empty, as New of Spine makes one. An empty
+clip clips nothing.
+
+The `rotation`, `scaleX` and `scaleY` of a mesh move nothing, as its `vertices` hold its places. The editor changes them
+with its tools, as Spine does. With `wireframe true`, the editor draws the edges of the mesh while it is not the
+selection.
 
 `path` names the image of a region or a mesh: a group of the SVG file, or a PNG file. A region or a mesh with no `path`
 has its own name for the image. A region with shapes draws its shapes and no image. `end` names the `slot` where a clip
@@ -443,9 +448,11 @@ puts a new vertex on an edge, and Delete deletes one vertex. A polygon keeps thr
 puts one vertex, and a drag moves a vertex. A double press deletes a vertex, and a press on the first of three or more ends
 New. A press on New while it is on ends it too.
 
-While a bone or a `slot` is the pick of the tree in setup mode, `New Bounding Box` of Spine stands at the foot of the tree. The
-`slot` shows the new `boundingbox`, and a bone takes a new `slot` for it. The change is one step of undo, and New is then
-the tool.
+While a bone or a `slot` is the pick of the tree in setup mode, `New Bounding Box`, `New Clipping`, `New Path` and
+`New Point` of Spine stand in the Inspector. The `slot` shows the new attachment, and a bone takes a new `slot` for it.
+The change is one step of undo. New is then the tool for each of them but a point.
+
+With Shift, a drag of Rotate on a bone gives its rotation in steps of 15 degrees.
 
 While a region of an image or a mesh is the pick of the tree in setup mode, Mesh of Spine stands in the Inspector. It is
 lit for a mesh. A press turns the region into a mesh with a vertex in each corner, or the mesh back into its region. A
@@ -453,8 +460,17 @@ region with no `width` and no `height` takes the size of its image from the last
 
 A region of shapes has no image, and thus no Mesh. A mesh that a linked mesh uses stays a mesh.
 
-A mesh has Edit Mesh and Reset after Mesh. Reset puts each vertex where its UVs lie on the image. The weights and the
-deform keys of the mesh go.
+A mesh has Wireframe, Edit Mesh, Freeze and Reset after Mesh. Wireframe draws the edges and the vertices of the mesh also
+while it is not the selection. Freeze sets the rotation to 0 and the scale to 1, and the vertices stay. Reset puts each
+vertex where its UVs lie on the image. The weights and the deform keys of the mesh go.
+
+A picked mesh is the selection of the viewport, with its edges and its vertices over the frame. In setup mode, Rotate,
+Translate and Scale work on the whole mesh from a press in empty space. Rotate and Scale also change the rotation and
+the scale of its statement. A drag of a vertex moves the selected vertices with each tool.
+
+Ctrl and a press on a vertex put it into the selection or out of it. Ctrl and a drag in empty space select the vertices
+in a box. The tools then work on the selected vertices alone, and the rotation and the scale of the mesh stay. Space,
+Escape or a press in empty space deselect the vertices.
 
 Edit Mesh turns the edit mode of Spine on, and Edit Mesh again, Space or Escape turn it off. Modify, Create, Delete, New,
 Reset and Generate then float at the top of the viewport, with the options Triangles, Dim, Isolate and Deformed under
@@ -462,7 +478,8 @@ them. The hull is cyan, and the manual edges are orange. With Triangles on, the 
 
 Modify moves the selected vertices, and they stay inside the image. Create puts a new vertex at a press. A drag from a
 vertex makes a manual edge to the vertex at the release, or to a new vertex there. Shift takes no vertex, and keeps the
-edge level or upright. Delete deletes a vertex or a manual edge.
+edge level or upright. Delete deletes a vertex or a manual edge. An inner vertex that the smaller hull leaves outside
+goes into the hull.
 
 A double press on a vertex deletes it, and Ctrl puts a vertex into the selection or out of it. A press in empty space
 begins a box, and the Delete key deletes the selected vertices. A right press in the viewport changes the tool.
@@ -472,8 +489,8 @@ so does New again. The mesh of the file stays until then. Reset leaves a vertex 
 vertices. New, Reset and Generate take away the weights and the deform keys.
 
 With Deformed off, the viewport shows the whole image, and a move of a vertex changes its UVs alone. With Deformed on, it
-shows the mesh as it looks outside of the edit mode, and a move changes the place of the vertex too. Dim makes the image
-faint, and Isolate hides each other attachment.
+shows the mesh as it looks outside of the edit mode, and a move changes the place of the vertex too. A side of the image
+near the vertex of a drag is then a gray line. Dim makes the image faint, and Isolate hides each other attachment.
 
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.

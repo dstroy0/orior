@@ -15,8 +15,8 @@ static const char s_blanks[] = " \t\r\n";
 const double g_skeleton_bone_defaults[REDDO2D_BONE_VALUES] = {0.0, 0.0, 0.0, 1.0, 1.0,         0.0,
                                                               0.0, 0.0, 0.0, 0.0, 0x989898ffu, 1.0};
 const double g_skeleton_slot_defaults[REDDO2D_SLOT_VALUES] = {0xffffffffu, 0.0, 0.0, 1.0};
-static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0, 0.0,         0.0, 1.0, 1.0, 0.0,
-                                                               0.0, 0xffffffffu, 0.0, 1.0, 0.0, 1.0};
+static const double s_attachment[REDDO2D_ATTACHMENT_VALUES] = {0.0,         0.0, 0.0, 1.0, 1.0, 0.0, 0.0,
+                                                               0xffffffffu, 0.0, 1.0, 0.0, 1.0, 0.0};
 
 // The color of each type of attachment where it gives none, in the order of the codes of the types. A `boundingbox`,
 // a clip and a path take the colors of Spine, and each other type takes white
@@ -262,8 +262,8 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
         const int region = attachment->type == REDDO2D_ATTACHMENT_REGION;
         const int clip = attachment->type == REDDO2D_ATTACHMENT_CLIPPING;
         const int polygon = (attachment->type == REDDO2D_ATTACHMENT_BOUNDINGBOX) || clip;
-        // a `boundingbox` with no body has no vertices, as New of Spine makes one
-        const int empty = !clip && (attachment->numbers == 0u);
+        // a `boundingbox`, a clip or a path with no body has no vertices, as New of Spine makes one
+        const int empty = (attachment->numbers == 0u) && (attachment->lengths == 0u) && (attachment->links == 0u);
         if (polygon && !empty && ((attachment->numbers < 6u) || ((attachment->numbers % 2u) != 0u)))
         {
             return REDDO2D_WORD_COUNT;
@@ -297,7 +297,9 @@ static unsigned int skeleton_attachments_resolved(Reddo2dSkeleton *skeleton, uns
                 : s_type_colors[type];
         attachment->vertices = polygon ? (attachment->numbers / 2u) : attachment->vertices;
         unsigned int answer = mesh ? skeleton_mesh_resolved(skeleton, attachment) : REDDO2D_READ;
-        answer = (attachment->type == REDDO2D_ATTACHMENT_PATH) ? skeleton_path_resolved(skeleton, attachment) : answer;
+        answer = ((attachment->type == REDDO2D_ATTACHMENT_PATH) && !empty)
+                     ? skeleton_path_resolved(skeleton, attachment)
+                     : answer;
         if (answer != REDDO2D_READ)
         {
             return answer;

@@ -115,7 +115,8 @@ static int edit_write_begins(StatementLine line, const char *word)
            (count != 0u) && statement_word_is(words[0], word);
 }
 
-// 1 where the attachment whose statement ends before the byte `at` has a body of `vertices` or `lengths`
+// 1 where the attachment whose statement ends before the byte `at` has a body: `vertices`, `lengths`, or a list of a
+// mesh
 static int edit_write_bodied(const Reddo2dEditCfg *args, unsigned int at)
 {
     StatementLine line = {.length = 0u};
@@ -124,7 +125,8 @@ static int edit_write_bodied(const Reddo2dEditCfg *args, unsigned int at)
     {
         line = statement_line(args->text, args->length, next);
     }
-    return edit_write_begins(line, "vertices") || edit_write_begins(line, "lengths");
+    return edit_write_begins(line, "vertices") || edit_write_begins(line, "lengths") ||
+           edit_write_begins(line, "uvs") || edit_write_begins(line, "triangles") || edit_write_begins(line, "edges");
 }
 
 int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)

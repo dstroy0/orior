@@ -101,8 +101,10 @@ unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args)
     const unsigned int line = skeleton_editor_run_put(args->key, &read.run);
     if (line != 0u)
     {
-        // the rows take their new lines and Mesh its new state before the next bake
+        // The rows take their new lines and Mesh its new state before the next bake. A new mesh is the selection of the
+        // viewport, and a region is not
         skeleton_editor_tree_read();
+        EMBED_CALL(r2d_skeleton_vertices.shaped, R2dSkeletonEditorCfg, .key = args->key, .line = line);
     }
     return line;
 }

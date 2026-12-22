@@ -301,9 +301,12 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
             (editor->path_editing && (editor->shape != 0u) && (editor->mode == R2D_SKELETON_EDITOR_SETUP)) ? 1u : 0u,
         .path_tool = editor->path_tool,
         .properties = skeleton_editor_properties(),
-        .box_offered = skeleton_editor_box_offered() ? 1u : 0u,
+        .new_offered = skeleton_editor_new_offered() ? 1u : 0u,
         .parent_offered = skeleton_editor_parent_shown() ? 1u : 0u,
         .mesh_offered = skeleton_editor_mesh_offered(),
+        .mesh_wireframe = (skeleton_editor_mesh_offered() != R2D_SKELETON_MESH_NONE)
+                              ? editor->tree[editor->attachment_row].wireframe
+                              : 0u,
         .picked_row = skeleton_editor_picked_row(),
         .skin_adding = editor->skin_adding ? 1u : 0u,
         .duplicate_open = editor->duplicate_open,
@@ -315,6 +318,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_deform_shown(args->shown_out);
     skeleton_editor_paths_new_shown(args->shown_out);
     skeleton_editor_mesh_shown(&args->shown_out->mesh);
+    skeleton_editor_wires_shown(args->shown_out);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 
