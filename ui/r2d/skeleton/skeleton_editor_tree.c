@@ -52,6 +52,32 @@ static int tree_skinned(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *r
            (constraint && (skeleton->constraints[row->place].value[REDDO2D_CONSTRAINT_SKIN] != 0.0));
 }
 
+// The bytes at the start of `name` that Hide skin names leaves out: the name `skin` of the active skin and a slash. 0
+// where the name does not start with them
+static unsigned int tree_name_hidden(const char *name, const char *skin)
+{
+    const unsigned long long length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = skin, .cap = REDDO2D_CHAIN_BYTES);
+    const int starts = (length != 0ULL) && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = name,
+                                                      .cap = REDDO2D_CHAIN_BYTES, .other = skin);
+    // a length under REDDO2D_CHAIN_BYTES fits an unsigned int
+    return (starts && (name[length] == '/')) ? ((unsigned int)length + 1u) : 0u;
+}
+
+// The name that the row `row` shows. An attachment under a placeholder has a name of its own as in Spine, and `path`
+// holds it for a region or a mesh. `plain` is the place of the skin `default`
+static const char *tree_name_shown(const Reddo2dSkeleton *skeleton, const Reddo2dTreeRow *row, unsigned int plain)
+{
+    const Reddo2dAttachment *const attachment =
+        ((row->kind == REDDO2D_TREE_ATTACHMENT) && (row->place < skeleton->count.attachments))
+            ? &skeleton->attachments[row->place]
+            : NULL;
+    const int own = (attachment != NULL) && (attachment->skin != plain) &&
+                    ((attachment->type == REDDO2D_ATTACHMENT_REGION) || (attachment->type == REDDO2D_ATTACHMENT_MESH) ||
+                     (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH));
+    return own ? attachment->path
+               : EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = row);
+}
+
 // Room in the table of the editor for `count` rows. 1, or 0 where the pool gives no larger cell and the table keeps its
 // old rows
 static int tree_room_taken(unsigned int count)
@@ -125,6 +151,10 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     editor->slot_row = REDDO2D_NONE;
     editor->skin_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
+    const char *const hidden_skin =
+        (skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_NAMES) && (skin != REDDO2D_NONE))
+            ? skeleton->skins[skin].name
+            : "";
     // the rows under a skin follow its row, deeper than it
     int in_skin = 0;
     for (unsigned int at = 0u; at < editor->rows; at += 1u)
@@ -159,8 +189,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                    .cap = REDDO2D_CHAIN_BYTES);
         editor->tree_shapes[at] = path ? rows[at].place : REDDO2D_NONE;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
-                   .src = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &rows[at]),
-                   .cap = REDDO2D_CHAIN_BYTES);
+                   .src = tree_name_shown(skeleton, &rows[at], editor->skin_plain), .cap = REDDO2D_CHAIN_BYTES);
+        row->hidden = tree_name_hidden(row->name, hidden_skin);
         skeleton_editor_link_found(at);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);

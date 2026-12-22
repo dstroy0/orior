@@ -451,7 +451,9 @@ with its records under it.
 
 Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. The
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
-attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder.
+attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder. A
+placeholder shows the skin icon before its name. A region or a mesh under a placeholder shows its `path`, the name of
+the attachment in Spine.
 
 With the view setting Show all skin attachments on, the attachment of each skin stands under the placeholder. Its row
 shows the name of its skin first, then a slash. The setting starts off. While it is off, the Dopesheet and the Graph
@@ -467,6 +469,10 @@ press does nothing.
 
 Remove takes a bone or a constraint out of the skin of its row. After a press on a skin icon, Remove takes it out of
 each opened skin. Remove shows with no active skin too.
+
+With the view setting Hide skin names on, a name of the tree can start with the name of the active skin and a slash. An
+ellipsis then stands in their place, as in Spine: `girl/head` shows as `...head` while the skin `girl` is active. The
+setting starts off.
 
 A skin bone or a skin constraint is active only where the active skin names it, as in Spine. The view settings of the
 tree for them in the Preferences are Hide skin bones and constraints and Hide viewport skin bones. The first starts off,

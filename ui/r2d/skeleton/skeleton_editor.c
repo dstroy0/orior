@@ -266,6 +266,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_ROWS),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SYNC),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_NAMES),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_TREE_SKIN),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN)},
         .bones_shown = g_skeleton_editor.bones_shown,

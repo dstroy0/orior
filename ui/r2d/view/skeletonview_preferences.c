@@ -17,6 +17,7 @@ static const char *const s_preferences_words[R2D_SKELETONVIEW_PREFERENCE_ROWS] =
                                                                                   "Rows",
                                                                                   "Sync",
                                                                                   "Show all skin attachments",
+                                                                                  "Hide skin names",
                                                                                   "Hide skin bones and constraints",
                                                                                   "Hide viewport skin bones"};
 

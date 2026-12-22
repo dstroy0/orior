@@ -3279,6 +3279,84 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame, Glyphs *gly
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The names under the placeholders. The placeholder head shows the skin icon before its name, the icon that the skin
+// bone hat has at the right of its row. The mesh of the skin girl shows its own name girl/head. Hide skin names then
+// leaves out the start girl/ while girl is active, and not with no active skin. The name of the skin itself stays whole
+static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                               const Palette *palette)
+{
+    static const char s_girl[] = "skeleton girl\n"
+                                 "size 16 16\n"
+                                 "bone root length 4\n"
+                                 "bone root.hat y 4 skin true\n"
+                                 "slot root.trim\n"
+                                 "skin girl bones root.hat\n"
+                                 "attachment root.trim.head mesh path girl/head\n"
+                                 "uvs 0 0 1 0 0 1\n"
+                                 "triangles 0 1 2\n"
+                                 "vertices 0 0 4 0 0 4\n"
+                                 "end\n"
+                                 "end\n";
+    file_written("skel/girl.skeleton", s_girl);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/girl.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/girl.skeleton", s_girl, 1ULL);
+    (void)editor_stepped(key, "skel/girl.skeleton");
+    // the draw takes the icons, and the check draws over a clear raster
+    Icons icons;
+    EMBED_CALL(window_icons.init, IconsCfg, .icons = &icons);
+    memor.set(&(MemoriaCfg){
+        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    EMBED_CALL(window_work.draw, WorkCfg, .work_read = work, .frame = frame, .raster = raster, .glyphs = glyphs,
+               .icons = &icons, .palette = palette);
+    const unsigned int head = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "head");
+    const unsigned int hat = tree_row_found(REDDO2D_TREE_BONE, "hat");
+    const R2dSkeletonEditorShown first = shown_read();
+    // a row of the tree is a few rows down, and its depth is small
+    const int left = frame->editor.x + frame->editor.width - R2D_SKELETONVIEW_TREE;
+    const int inset = R2D_SKELETONVIEW_ROW / 6;
+    const int side = R2D_SKELETONVIEW_ROW - (2 * inset);
+    const int head_x = left + R2D_SKELETONVIEW_PAD + ((int)first.tree[head].depth * R2D_SKELETONVIEW_INDENT);
+    const int hat_x = left + R2D_SKELETONVIEW_TREE - side - (2 * inset);
+    const int head_y = frame->editor.y + ((int)head * R2D_SKELETONVIEW_ROW) + inset;
+    const int hat_y = frame->editor.y + ((int)hat * R2D_SKELETONVIEW_ROW) + inset;
+    unsigned int same = 0u;
+    unsigned int drawn_pixels = 0u;
+    for (int at = 0; at < (side * side); at += 1)
+    {
+        const Color one = pixel_at(raster, head_x + (at % side), head_y + (at / side));
+        same += (unsigned int)(one == pixel_at(raster, hat_x + (at % side), hat_y + (at / side)));
+        drawn_pixels += (unsigned int)(one != palette->surface);
+    }
+    // the sides of an icon are positive
+    cli_check((same == (unsigned int)(side * side)) && (drawn_pixels != 0u),
+              "a placeholder shows the skin icon before its name");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "girl"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const unsigned int own = tree_row_found(REDDO2D_TREE_ATTACHMENT, "girl/head");
+    cli_check((own == (head + 1u)) && (shown_read().tree[own].hidden == 0u) &&
+                  !shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_NAMES],
+              "the mesh of the active skin shows its own name under the placeholder, and Hide skin names starts off");
+    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_SKIN_NAMES) ==
+               (int)WORK_TAKEN) &&
+                  shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_NAMES] &&
+                  (shown_read().tree[own].hidden == 5u) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_SKIN, "girl")].hidden == 0u),
+              "Hide skin names leaves out the name of the active skin and its slash, and the skin keeps its name");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "girl"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    cli_check(shown_read().tree[tree_row_found(REDDO2D_TREE_ATTACHMENT, "girl/head")].hidden == 0u,
+              "with no active skin, Hide skin names leaves each name whole");
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_NAMES);
+    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // Duplicate of Spine for a skin. A press on the skin red shows Duplicate under the tree, and it opens a pane. The pane
 // shows the options that the skin has a use for. Inherit deform shows while Linked meshes is on. Cancel and Escape
 // close the pane with no change. OK puts the new skin and its keys into the text as one step of undo.
@@ -3520,6 +3598,7 @@ int program_main(int word_count, char **words)
     link_checked(&work, &frame, &glyphs);
     skins_every_checked(&work, &frame, &glyphs);
     skins_keys_checked(&work, &frame, &glyphs);
+    skin_names_checked(&raster, &work, &frame, &glyphs, palette);
     duplicate_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
