@@ -4646,3 +4646,63 @@ function of the coder.
 The proof still leaves these out: the containers, and a bound of the length that kcr gives.
 
 Status: proved in Lean and checked on the host. The coder did not change.
+
+## The workers of the coder in Lean, on the model of embedded_types (host)
+
+The entries before this one take the strips of a round one after another. On the host, workers run them side by side.
+The file theory/noise_catalog/NoiseCatalog/Workers.lean proves that this changes no value and no byte.
+
+It stands on the Lean of embedded_types. `EmbeddedTypes.Integrated` gives the ring its steps, and each ticket has one
+grant there. `EmbeddedTypes.RC11` decides the memory order. The catalog now requires that package in its lakefile, as
+theory/crossing does.
+
+| theorem | what it proves |
+|---|---|
+| `crew_order` | jobs that share no cell give one memory in any interleaving of their steps |
+| `go_inv` | the ring runs each job one time, from its pop to its release |
+| `done_read` | where the grantor reads a place as done, the job of that ticket ran to its end |
+| `phases_alike` | runs of jobs, with the grantor's code between them, end as one thread ends them |
+| `row_reads` | no job of a round reads a value that another job of the round codes |
+| `row_own` | the jobs of a round share no cell |
+| `floor_alike` | a floor has one code, for any count of workers and of merge parts |
+| `hand_forbidden` | a worker that reads a push also reads the data before that push |
+| `chain_forbidden` | a job reads each write of the run before it, through the grantor |
+
+A round of one job shares nothing. A large floor gives a job to each strip, and these jobs meet in two places. They
+all read the shared model, which no job writes before the merge. The last column of a row also reads the first column
+of the strip to its right. The grantor codes that column before the run.
+
+All else belongs to the strip: its range, its bytes, its model and its list of decisions. The C keeps them by strip and
+not by thread. A strip can change its worker at each round, and its state must go with it.
+
+`hand_relaxed_allowed` is the control of the memory order. With a relaxed swap or a relaxed read, RC11 allows the new
+stamp with the old data.
+
+The check kcr_workers_check codes three lattices with 1, 2, 3, 4, 8 and 16 workers, and with pauses at random places.
+Each count wrote the same bytes, and each decoded the code of 1 worker. It ran 10 checks, and 0 failed. These are the
+counts of one run.
+
+| what the check saw | count |
+|---|---:|
+| reads of a context that it tested | 118,379,730 |
+| rows that a strip coded on another thread than its row before | 175,516 |
+| threads that coded values in one encode, at most | 16 |
+
+Two controls each change the coder.
+
+| control | checks that fail |
+|---|---:|
+| the ring codes the first column of each strip | 6 of 10 |
+| each part of the merge also takes the cells of another part | 7 of 10 |
+
+The check had two faults of its own at first. It copied whole limbs of 4 bytes, and lost the last bytes of a code.
+Three of its checks then failed. It also gave a first column the mark of a value with no code. The first control thus
+failed 3 checks, and the test of the reads passed. That test now fails there.
+
+The proof leaves these out.
+
+- The ring's progress: the theorems hold where a run ends, and they do not prove that it ends.
+- The device: its grid runs the strips in another order, which needs the barrier of theory/crossing.
+- The step from the C to the model: the check tests it, and no proof does.
+
+Status: proved in Lean and checked on the host. The coder did not change.

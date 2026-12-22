@@ -22,3 +22,4 @@ import NoiseCatalog.Bytes
 import NoiseCatalog.Values
 import NoiseCatalog.Layout
 import NoiseCatalog.Damage
+import NoiseCatalog.Workers
