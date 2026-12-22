@@ -576,9 +576,11 @@ static int arto_shard_list(const char *shard)
                                                     platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
            : NULL;
     unsigned long long indexed = 0ULL;
-    unsigned long long base[KREP_CRYSTAL_HEAD_WORDS];
+    // the first crystal reads against a base of all 0, and each later one against the first one's words (kcr.h)
+    unsigned long long base[KREP_CRYSTAL_HEAD_WORDS] = {0ULL};
+    int based = 0;
     ok = ok && (parts != NULL) && (krep_shard_indexed(shard, NULL, parts, count, &indexed, &error) != 0) &&
-         (indexed == count) && (krep_shard_base(shard, parts, count, base, &error) != 0);
+         (indexed == count);
     for (unsigned long long part = 0ULL; ok && (part < count); part += 1ULL)
     {
         char text[ARTO_LINE_BYTES];
@@ -599,6 +601,11 @@ static int arto_shard_list(const char *shard)
             KrepFileRead crystal = {bytes, parts[part].count, 0ULL, 0};
             ok = (bytes != NULL) && (krep_shard_part_read(shard, &parts[part], bytes, &error) != 0) &&
                  (krep_crystal_parse(&crystal, &head, &seal, base, &error) != 0);
+            if (ok && !based)
+            {
+                krep_crystal_words(&head, base);
+                based = 1;
+            }
             platform_cell_released(bytes, platform_place_g_program_owner);
             for (unsigned int axis = 0u; ok && (axis < 4u); axis += 1u)
             {

@@ -17,9 +17,9 @@ A number has one byte form alone. `read_only` proves that the reader takes no by
 `padded_refused` and `high_bits_refused` give a witness of each refusal. They are a number with a byte of 0 after it,
 and a number past 64 bits.
 
-A head keeps one choice, its mask. `parsed_form` proves that the mask and the words fix each byte of a head that
-reads. The mask can name a word equal to its base's (`idle_word_reads`). The loads need that. A shard's first crystal
-goes against a base of all 0, and the loads read it against its own head. `own_base` proves that this read is right.
+A head has one byte form alone against its base (`parsed_only`). The reader refuses a mask that names a word equal to
+its base's (`idle_word_refused`). The base must thus be the one that the writer took. A shard's first crystal goes
+against a base of all 0, and its own head as the base refuses it (`own_base_refused`).
 -/
 
 namespace NoiseCatalog.Head
@@ -226,12 +226,17 @@ def readWords : List Bool → List Nat → List Nat → Option (List Nat × List
 def putHead (head base : List Nat) : List Nat :=
   put 10 (maskOf (flags 0 head base)) ++ putWords (flags 0 head base) head
 
-/-- `krep_head_parsed`: none where the mask names a word past the head, or leaves out the bits. -/
+/-- `krep_head_parsed`: none where the mask is not the writer's. Such a mask names a word past the head, leaves out
+the bits, or names a word that the base gives. -/
 def parsed (base bytes : List Nat) : Option (List Nat × List Nat) :=
   match read bytes with
   | none => none
   | some (mask, rest) =>
-    if mask / 2 ^ 15 = 0 ∧ mask / 2 ^ 4 % 2 = 1 then readWords (flagsOf 15 mask) base rest else none
+    if mask / 2 ^ 15 = 0 ∧ mask / 2 ^ 4 % 2 = 1 then
+      match readWords (flagsOf 15 mask) base rest with
+      | none => none
+      | some r => if mask = maskOf (flags 0 r.1 base) then some r else none
+    else none
 
 theorem flags_length (i : Nat) (head base : List Nat) (h : head.length = base.length) :
     (flags i head base).length = head.length := by
@@ -343,10 +348,9 @@ theorem flagsOf_length (n m : Nat) : (flagsOf n m).length = n := by
   | zero => rfl
   | succ n ih => simp [flagsOf, ih]
 
-/-- The mask and the words fix each byte of a head that the reader takes. -/
-theorem parsed_form (base bytes head rest : List Nat) (hb : base.length = 15) (hbs : ∀ b ∈ bytes, b < 256)
-    (h : parsed base bytes = some (head, rest)) :
-    ∃ mask, mask < 2 ^ 15 ∧ bytes = put 10 mask ++ (putWords (flagsOf 15 mask) head ++ rest) ∧ head.length = 15 := by
+/-- The bytes of a head that the reader takes are the bytes that the writer writes. A head thus has one form. -/
+theorem parsed_only (base bytes head rest : List Nat) (hb : base.length = 15) (hbs : ∀ b ∈ bytes, b < 256)
+    (h : parsed base bytes = some (head, rest)) : bytes = putHead head base ++ rest ∧ head.length = 15 := by
   unfold parsed at h
   cases hr : read bytes with
   | none => simp [hr] at h
@@ -356,44 +360,27 @@ theorem parsed_form (base bytes head rest : List Nat) (hb : base.length = 15) (h
     have htail : ∀ x ∈ tail, x < 256 := fun x hx => hbs x (by rw [h1]; simp [hx])
     simp only [hr] at h
     split at h
-    · rename_i hc
-      obtain ⟨h2, h3⟩ := readWords_only _ base tail head rest (by rw [flagsOf_length, hb]) htail h
-      refine ⟨mask, by omega, ?_, by rw [h3, hb]⟩
-      rw [← h2]
-      exact h1
+    · cases hw : readWords (flagsOf 15 mask) base tail with
+      | none => simp [hw] at h
+      | some q =>
+        obtain ⟨ws, last⟩ := q
+        simp only [hw] at h
+        split at h
+        · rename_i hm
+          simp only [Option.some.injEq, Prod.mk.injEq] at h
+          obtain ⟨rfl, rfl⟩ := h
+          obtain ⟨h2, h3⟩ := readWords_only _ base tail ws last (by rw [flagsOf_length, hb]) htail hw
+          have hl : (flags 0 ws base).length = 15 := by rw [flags_length 0 ws base h3, h3, hb]
+          have hf := flags_mask (flags 0 ws base)
+          rw [hl, ← hm] at hf
+          refine ⟨?_, by rw [h3, hb]⟩
+          unfold putHead
+          rw [← hm, List.append_assoc]
+          rw [hf] at h2
+          rw [← h2]
+          exact h1
+        · simp at h
     · simp at h
-
-theorem readWords_own (fs : List Bool) (head rest : List Nat) (hl : fs.length = head.length)
-    (hw : ∀ w ∈ head, w < word) : readWords fs head (putWords fs head ++ rest) = some (head, rest) := by
-  induction fs generalizing head with
-  | nil =>
-    cases head with
-    | nil => rfl
-    | cons h hs => simp at hl
-  | cons f fs ih =>
-    cases head with
-    | nil => simp at hl
-    | cons h hs =>
-      have hi := ih hs (by simpa using hl) (fun x hx => hw x (by simp [hx]))
-      cases f with
-      | true =>
-        simp only [putWords, readWords, ↓reduceIte, List.append_assoc, read_put h _ (hw h (by simp)), hi,
-          Option.map_some]
-      | false =>
-        simp only [putWords, readWords, Bool.false_eq_true, ↓reduceIte, List.nil_append, hi, Option.map_some]
-
-/-- A head that went against any base reads back against its own words. A shard's first crystal reads so. -/
-theorem own_base (head base rest : List Nat) (hh : head.length = 15) (hb : base.length = 15)
-    (hw : ∀ w ∈ head, w < word) : parsed head (putHead head base ++ rest) = some (head, rest) := by
-  have hl : (flags 0 head base).length = 15 := by rw [flags_length 0 head base (by omega), hh]
-  have hm := mask_lt (flags 0 head base)
-  have hf := flags_mask (flags 0 head base)
-  rw [hl] at hm hf
-  have hmw : maskOf (flags 0 head base) < word := Nat.lt_trans hm (by decide)
-  unfold parsed putHead
-  rw [List.append_assoc, read_put _ _ hmw]
-  simp only [Nat.div_eq_of_lt hm, mask_bits head base hh hb, and_self, ↓reduceIte, hf]
-  exact readWords_own _ head rest (by omega) hw
 
 theorem putWords_most (fs : List Bool) (hs : List Nat) : (putWords fs hs).length ≤ 10 * hs.length := by
   induction hs generalizing fs with
@@ -546,8 +533,13 @@ theorem high_bits_refused :
     read [128, 128, 128, 128, 128, 128, 128, 128, 128, 2] = none ∧
       read [128, 128, 128, 128, 128, 128, 128, 128, 128, 1] = some (9223372036854775808, []) := by decide
 
-/-- A mask that names a word equal to its base's reads as the same head. -/
-theorem idle_word_reads : parsed headRow [17, 1, 172, 2] = parsed headRow (putHead headRow headRow) := by decide
+/-- The reader refuses a mask that names a word equal to its base's. -/
+theorem idle_word_refused : parsed headRow [17, 1, 172, 2] = none ∧
+    parsed headRow (putHead headRow headRow) = some (headRow, []) := by decide
+
+/-- A shard's first crystal reads against a base of all 0, and against its own head it does not. -/
+theorem own_base_refused : parsed none15 (putHead headRow none15) = some (headRow, []) ∧
+    parsed headRow (putHead headRow none15) = none := by decide
 
 /-- The reader refuses a mask that leaves out the bits, one that names word 15, and bytes that end inside a word. -/
 theorem refused_rows : parsed none15 [1, 1] = none ∧ parsed none15 [144, 128, 2, 1] = none ∧

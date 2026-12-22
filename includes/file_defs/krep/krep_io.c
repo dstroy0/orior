@@ -338,9 +338,9 @@ static int krep_head_put(VerbaLinea *line, const unsigned long long head[KREP_CR
     return ok;
 }
 
-// The head from the read's place against `base`. 1, or 0 where it does not read, or its mask names a word past the
-// head or leaves out the bits. The mask can name a word that the base gives already. A shard's first crystal goes
-// against a base of all 0, and each load reads it against its own head
+// The head from the read's place against `base`. 1, or 0 where it does not read, or its mask is not the one that
+// krep_head_put writes. Such a mask names a word past the head, leaves out the bits, or names a word that the base
+// gives already
 static int krep_head_parsed(KrepFileRead *read, const unsigned long long base[KREP_CRYSTAL_HEAD_WORDS],
                             unsigned long long head[KREP_CRYSTAL_HEAD_WORDS])
 {
@@ -352,7 +352,7 @@ static int krep_head_parsed(KrepFileRead *read, const unsigned long long base[KR
         head[word] = base[word];
         ok = ((mask >> word) & 1ULL) ? krep_number_read(read, &head[word]) : 1;
     }
-    return ok;
+    return ok && (mask == krep_head_mask(head, base));
 }
 
 // A crystal file opens with the k-file's head and holds all four roots. A shard's crystal has neither, as the shard

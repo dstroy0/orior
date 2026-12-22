@@ -181,7 +181,8 @@ extern "C"
                              EngineError *error);
 
     // The base of the crystals of the shard at `path`, from the first crystal of its `count` parts. All 0 where the
-    // shard has no crystal. Every reader of one crystal of a shard reads this first. 1, or 0 with the error set
+    // shard has no crystal. A reader of one crystal past the first reads this before it. The first crystal itself goes
+    // against a base of all 0 (kcr.h). 1, or 0 with the error set
     int krep_shard_base(const char *path, const KrepShardPart *parts, unsigned long long count,
                         unsigned long long base[KREP_CRYSTAL_HEAD_WORDS], EngineError *error);
 

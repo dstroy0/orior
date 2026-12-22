@@ -6300,3 +6300,53 @@ a stack of the SDSS & 3,865,442 & verified with -t, as a stack has no bridge \\
 }
 
 Status: the numbers adopted, the mask refuted for the reader alone.
+
+\section{\texorpdfstring{A head has one byte form alone against its base (host)}{A head has one byte form alone against its base (host)}}
+
+The entry before this one left the mask's rule as a proposal. The user chose to take it. Each reader of a shard now gives the first crystal a base of all 0, as kcr.h names. The read of a head then takes the writer's mask alone.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3831\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3026\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.3143\linewidth-2\tabcolsep\relax}}
+\toprule
+place & before & now \\
+\midrule
+\endhead
+the two loads of a crystal in entry\_\allowbreak{}crystal.c & the first crystal's own head & all 0, then the first crystal's words \\
+the read back of the device's batch & the base after the first crystal moved it & the base that the crystal went against \\
+the list of a shard in arto.c & the first crystal's own head & all 0, then the first crystal's words \\
+\bottomrule
+\end{longtable}
+}
+
+One call, entry\_\allowbreak{}base\_\allowbreak{}taken, moves the base for the ingest and the loads alike. A load thus reads the first head once. No load calls krep\_\allowbreak{}shard\_\allowbreak{}base now. It stays for a reader of one crystal past the first.
+
+Head.lean proves it.
+
+\begin{itemize}
+\item \texttt{parsed\_\allowbreak{}only}: the bytes of a head that the reader takes are the bytes that the writer writes.
+\item \texttt{own\_\allowbreak{}base\_\allowbreak{}refused}: a shard's first crystal reads against a base of all 0, and against its own head it does not.
+\end{itemize}
+
+\texttt{parsed\_\allowbreak{}only} takes the place of \texttt{parsed\_\allowbreak{}form}, and \texttt{own\_\allowbreak{}base} no longer holds. The check krep\_\allowbreak{}head\_\allowbreak{}check ran 19 checks, and 0 failed.
+
+The arto of before and the new arto each wrote these sources, and the new one restored the older file.
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3971\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2142\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1828\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2058\linewidth-2\tabcolsep\relax}}
+\toprule
+source & crystals & the two files & the restore \\
+\midrule
+\endhead
+the zarr store idr\_\allowbreak{}6001240 & 6 & same & whole \\
+a FITS of Keck LRIS, whole images & 6 & same & whole \\
+the same FITS in tiles, -M 16000000 & 20 & same & whole \\
+a FITS of gzip tiles, a crystal file & 1 & same & whole \\
+\bottomrule
+\end{longtable}
+}
+
+The npy and the stack of the entry before verify with -t.
+
+Status: adopted on the host. No device ran it. The batch's read back and the batched loads need a run there.

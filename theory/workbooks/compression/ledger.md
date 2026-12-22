@@ -4435,3 +4435,38 @@ The arto of before wrote five real sources, and the new arto read each file.
 | a stack of the SDSS | 3,865,442 | verified with -t, as a stack has no bridge |
 
 Status: the numbers adopted, the mask refuted for the reader alone.
+
+## A head has one byte form alone against its base (host)
+
+The entry before this one left the mask's rule as a proposal. The user chose to take it. Each reader of a shard now
+gives the first crystal a base of all 0, as kcr.h names. The read of a head then takes the writer's mask alone.
+
+| place | before | now |
+|---|---|---|
+| the two loads of a crystal in entry_crystal.c | the first crystal's own head | all 0, then the first crystal's words |
+| the read back of the device's batch | the base after the first crystal moved it | the base that the crystal went against |
+| the list of a shard in arto.c | the first crystal's own head | all 0, then the first crystal's words |
+
+One call, entry_base_taken, moves the base for the ingest and the loads alike. A load thus reads the first head once.
+No load calls krep_shard_base now. It stays for a reader of one crystal past the first.
+
+Head.lean proves it.
+
+- `parsed_only`: the bytes of a head that the reader takes are the bytes that the writer writes.
+- `own_base_refused`: a shard's first crystal reads against a base of all 0, and against its own head it does not.
+
+`parsed_only` takes the place of `parsed_form`, and `own_base` no longer holds. The check krep_head_check ran 19
+checks, and 0 failed.
+
+The arto of before and the new arto each wrote these sources, and the new one restored the older file.
+
+| source | crystals | the two files | the restore |
+|---|---:|---|---|
+| the zarr store idr_6001240 | 6 | same | whole |
+| a FITS of Keck LRIS, whole images | 6 | same | whole |
+| the same FITS in tiles, -M 16000000 | 20 | same | whole |
+| a FITS of gzip tiles, a crystal file | 1 | same | whole |
+
+The npy and the stack of the entry before verify with -t.
+
+Status: adopted on the host. No device ran it. The batch's read back and the batched loads need a run there.
