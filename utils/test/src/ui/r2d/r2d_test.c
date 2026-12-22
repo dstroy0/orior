@@ -4,21 +4,23 @@
 // compiles the sources of r2d with this check, without main.c, and the check holds the state that main.c defines. No
 // system window opens, and the check calls the chrome of r2d as the events of its window call it.
 //
-// The chrome begins with one view and no tools in the bar, and the strip holds the seven tools of r2d. The first size
-// makes the claim, and the claim takes the edges. The sides and the corners are borders, and the middle is the client.
+// The chrome begins with one view and no tools in the bar, and the strip holds the seven tools of r2d. The bar, the
+// strip and the status bar stay on the window while the pointer is in the view. The sides and the corners are borders,
+// and the middle is the client.
 //
-// A rest in the corner brings the controls, and each control is its own hit. A press on Close holds Close, and a
-// release off it lets the press go. A rest on a control shows its name over it, and a rest on the eye shows the name
-// of the program. A rest at the left edge brings the strip. Each tool of the strip sets the mode, the view at the foot
-// or the play, and the strip lights the tools of that state. Preview and Preferences each open and close their window,
-// and the strip lights the tool of each open window.
+// Each control is its own hit. A press on Close holds Close, and a release off it lets the press go. A rest on a
+// control shows its name over it, and a rest on the eye shows the name of the program. Each tool of the strip sets the
+// mode, the view at the foot or the play, and the strip lights the tools of that state. Preview and Preferences each
+// open and close their window, and the strip lights the tool of each open window.
 //
-// A rest at the foot brings the status bar. In animate mode the bar shows the animation and its frame at its right.
-// Each part goes again as the pointer goes off it
+// The menu bar has the titles of the Unity editor. A press on a title opens its menu, a press on a row runs its
+// command, and a press off the menus closes them. In animate mode the status bar shows the animation and its frame at
+// its right
 #include "../../../../../includes/window/claim.h"
 #include "../../../../../includes/window/controls.h"
 #include "../../../../../ui/gui/src/faces.h"
 #include "../../../../../ui/gui/src/pages.h"
+#include "../../../../../ui/gui/src/thread.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../cli/cli_check.h"
 #include "../gui/test_clock.h"
@@ -197,7 +199,6 @@ static void r2d_hits_checked(R2d *r2d)
     cli_check(r2d_hit_at(r2d, R2D_TEST_MIDDLE_X, 0) == HIT_TOP, "the top side is a border");
     cli_check(r2d_hit_at(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y) == HIT_CLIENT, "the middle is the client");
     r2d_rested(r2d, (int)R2D_TEST_WIDTH - 10, 8);
-    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_CONTROLS, "a rest in the corner brings the controls");
     static const unsigned int s_hits[WINDOW_CONTROLS] = {HIT_MINIMIZE, HIT_MAXIMIZE, HIT_CLOSE};
     for (unsigned int which = 0u; which < WINDOW_CONTROLS; which += 1u)
     {
@@ -215,7 +216,6 @@ static void r2d_hits_checked(R2d *r2d)
     EMBED_CALL(r2d_chrome_released, R2dCfg, .r2d = r2d, .input = UP_INPUT(R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y));
     cli_check(r2d->chrome.pressed == HIT_CLIENT, "a release off Close lets the press go");
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
-    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "off the controls, the claim takes the corner back");
 }
 
 // 1 where the pointer of r2d is on the window in `shape` at x, y, after a move there
@@ -275,13 +275,11 @@ static void r2d_tips_checked(R2d *r2d)
                   "a rest on a control shows its name over it");
     }
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, 8);
-    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_TOP, "a rest at the top brings the bar");
     const Rect eye =
         EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = clock_milliseconds());
     cli_check(r2d_tip_shows(r2d, "orior", eye), "a rest on the eye shows the name of the program over it");
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
-    cli_check(!r2d->tip.displayed && (r2d->chrome.claim.displayed == AUTOHIDE_NONE),
-              "off the bar, the tip goes and the claim takes the top back");
+    cli_check(!r2d->tip.displayed, "off the bar, the tip goes");
 }
 
 // the strip brought at the left edge, and each of its tools pressed
@@ -289,7 +287,6 @@ static void r2d_strip_checked(R2d *r2d)
 {
     r2d_rested(r2d, 10, R2D_TEST_MIDDLE_Y);
     const Rect strip = r2d->frame.side_menu;
-    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_LEFT, "a rest at the left edge brings the strip");
     cli_check((strip.width > 0) && (strip.x >= 0) && ((strip.x + strip.width) < (int)(R2D_TEST_WIDTH / 4u)),
               "the strip stands at the left of the window");
     cli_check(r2d_tool_pressed(r2d, R2D_TOOL_ANIMATE) && (r2d->shown.mode == R2D_SKELETON_EDITOR_ANIMATE),
@@ -335,7 +332,6 @@ static void r2d_status_checked(R2d *r2d)
 {
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, (int)R2D_TEST_HEIGHT - 12);
     const Rect status = r2d->frame.status;
-    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_BOTTOM, "a rest at the foot brings the status bar");
     cli_check((status.height > 0) && (status.height <= (int)R2D_TEST_STATUS_ROWS) &&
                   (status.y > (int)(R2D_TEST_HEIGHT / 2u)) && ((status.y + status.height) <= (int)R2D_TEST_HEIGHT),
               "the status bar stands at the foot of the window");
@@ -352,7 +348,89 @@ static void r2d_status_checked(R2d *r2d)
     r2d_drawn_here(r2d);
     cli_check(r2d_status_same(r2d, 0), "setup mode leaves the right of the status bar as it was");
     r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
-    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "off the status bar, the claim takes the foot back");
+}
+
+// 1 where `text` and `other` are the same text of a menu
+static int r2d_words_same(const char *text, const char *other)
+{
+    return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = other, .cap = LABEL_MAX_LEN);
+}
+
+// the title of the bar whose text is `text` pressed at its middle: 1 where the menus took the press
+static int r2d_title_pressed(R2d *r2d, const char *text)
+{
+    for (unsigned int at = 0u; at < r2d->menubar.titles; at += 1u)
+    {
+        if (r2d_words_same(
+                menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = r2d->menubar.title[at].menu})}),
+                text))
+        {
+            const Input press = r2d_middle(r2d->menubar.title[at].rect);
+            return EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = r2d, .input = &press);
+        }
+    }
+    return 0;
+}
+
+// The place of the row of the open menu whose command is `command` into `place`, found down the menu a pixel at a time.
+// 1, or 0 where the menu has no such row
+static int r2d_row_found(const R2d *r2d, const char *command, Input *place)
+{
+    const Rect menu = r2d->menubar.menu_rect[0];
+    for (int y = menu.y; y < (menu.y + menu.height); y += 1)
+    {
+        unsigned int level = 0u;
+        unsigned int index = 0u;
+        CommandLineItem item;
+        *place = (Input){.type = INPUT_DOWN, .x = menu.x + (menu.width / 2), .y = y};
+        if ((EMBED_CALL(gui_menubar_x.hit, GuiMenubarXCfg, .menubar_read = &r2d->menubar, .scale = r2d->frame.scale,
+                        .x = place->x, .y = y, .level = &level, .index = &index) == CLI_HIT_MENU_ROW) &&
+            menus_row(&(MenusCfg){.level = level, .at = index, .item = &item}) && r2d_words_same(item.command, command))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The menus of the bar. Each title is the client's, and not the caption's. The press of a title opens its menu over the
+// view, and the press of a row runs its command and closes the menu. A row of the other kind of file does nothing
+static void r2d_menus_checked(R2d *r2d)
+{
+    static const char *const s_titles[] = {"File", "Edit", "Assets", "Window"};
+    const unsigned int count = (unsigned int)(sizeof(s_titles) / sizeof(s_titles[0]));
+    int named = (menu_titles() == count) && (r2d->menubar.titles == count);
+    for (unsigned int at = 0u; named && (at < count); at += 1u)
+    {
+        const Input middle = r2d_middle(r2d->menubar.title[at].rect);
+        named = r2d_words_same(menu_title_text(&(MenusCfg){.menu = menu_title_menu(&(MenusCfg){.at = at})}),
+                               s_titles[at]) &&
+                (r2d_hit_at(r2d, middle.x, middle.y) == HIT_CLIENT);
+    }
+    cli_check(named, "the bar shows File, Edit, Assets and Window, and each title is the client's");
+    Input row;
+    cli_check(r2d_title_pressed(r2d, "Window") && (menus_levels() == 1u) && r2d_row_found(r2d, "r2d-graph", &row) &&
+                  (r2d_hit_at(r2d, row.x, row.y) == HIT_CLIENT),
+              "a press on Window opens its menu, and the menu has Graph");
+    r2d_drawn_here(r2d);
+    cli_check(EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = r2d, .input = &row) && (menus_levels() == 0u),
+              "a press on Graph closes the menu");
+    r2d_viewed(r2d);
+    cli_check((r2d->shown.mode == R2D_SKELETON_EDITOR_ANIMATE) && (r2d->shown.tab == R2D_SKELETON_EDITOR_GRAPH),
+              "Graph of the menu puts the Graph at the foot");
+    cli_check(r2d_title_pressed(r2d, "Window") && r2d_row_found(r2d, "r2d-profiler", &row) &&
+                  EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = r2d, .input = &row) && (menus_levels() == 1u),
+              "for a skeleton, the row of the 2D Profiler cannot be chosen");
+    const Input off = {.type = INPUT_DOWN, .x = R2D_TEST_MIDDLE_X, .y = R2D_TEST_MIDDLE_Y};
+    (void)EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = r2d, .input = &off);
+    cli_check(menus_levels() == 0u, "a press off the menus closes them");
+    cli_check(EMBED_CALL(r2d_menus_keyed, R2dCfg, .r2d = r2d, .text = "Alt+e") && (menus_levels() == 1u) &&
+                  r2d_row_found(r2d, "undo", &row),
+              "Alt with the first letter of Edit opens Edit");
+    cli_check(EMBED_CALL(r2d_menus_keyed, R2dCfg, .r2d = r2d, .text = "Escape") && (menus_levels() == 0u),
+              "Escape closes the menu");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    r2d_viewed(r2d);
 }
 
 // the row of Preferences whose key is `key`, and the count of the rows where none is
@@ -451,7 +529,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &r2d->palette_own, .scheme = SCHEME_DARK);
     r2d->palette = &r2d->palette_own.colors;
-    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("menu.r2d.r2d-setup"),
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("menu.window.r2d-setup"),
                          .other = "Setup", .cap = LABEL_MAX_LEN) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("window.close"), .other = "Close",
                              .cap = LABEL_MAX_LEN),
@@ -468,12 +546,16 @@ int program_main(int word_count, char **words)
                          .scale = 100),
               "the chrome takes the first size");
     cli_check((r2d->frame.width == R2D_TEST_WIDTH) && (r2d->frame.height == R2D_TEST_HEIGHT) &&
-                  r2d->chrome.claim.autohidden,
-              "the first size makes the claim, and the claim takes the edges");
+                  !r2d->chrome.claim.autohidden,
+              "the first size makes the claim, and the claim takes no edge");
     // the frame that follows the first size shows the editor on the view, as r2d_sized does
     r2d_viewed(r2d);
     r2d_waited(r2d, AUTOHIDE_ANIMATION_MS + 1ULL);
-    cli_check(r2d->chrome.claim.displayed == AUTOHIDE_NONE, "with the claim at rest, no part shows");
+    r2d_rested(r2d, R2D_TEST_MIDDLE_X, R2D_TEST_MIDDLE_Y);
+    cli_check((r2d->frame.top_menu.height > 0) && (r2d->frame.top_menu.y >= 0) && (r2d->frame.side_menu.width > 0) &&
+                  (r2d->frame.side_menu.x >= 0) && (r2d->frame.status.height > 0) &&
+                  ((r2d->frame.status.y + r2d->frame.status.height) <= (int)R2D_TEST_HEIGHT),
+              "with the pointer in the view, the bar, the strip and the status bar stay on the window");
     // the check has no system window, as r2d has none while the system makes it
     r2d->owed = 0;
     const Input focus = {.type = INPUT_FOCUS};
@@ -482,6 +564,7 @@ int program_main(int word_count, char **words)
     r2d_hits_checked(r2d);
     r2d_pointer_checked(r2d);
     r2d_tips_checked(r2d);
+    r2d_menus_checked(r2d);
     r2d_strip_checked(r2d);
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);

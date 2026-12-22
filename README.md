@@ -106,7 +106,7 @@ the commands. A press on a row puts it into the chart at the foot of the frame.
 ### Spine import
 
 r2d imports Spine skeleton data from its JSON export (`.json`) or its binary export (`.skel`), versions
-3.5 to 4.3. Run **r2d > Import Spine Skeleton** (Ctrl+Alt+I), or `imp r2d import-spine <json|skel>`
+3.5 to 4.3. Run **Assets > Import Spine Skeleton** (Ctrl+Alt+I), or `imp r2d import-spine <json|skel>`
 with r2d open, and the path of the file from the project root. The import:
 
 1. Converts the bones, slots, skins, constraints, attachments and animations to a `.skeleton` file

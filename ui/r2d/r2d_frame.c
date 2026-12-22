@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d_frame.c: the frames of r2d, on the thread of the window. The chrome takes an input first (r2d_chrome.c). An
-// input that the chrome does not take goes to the skeleton view as the floated view of tab routes it
-// (ui/gui/src/window_floated_view.c). A key that the view passes runs its command of the catalog of r2d.
+// r2d_frame.c: the frames of r2d, on the thread of the window. The menus take an input first (r2d_menus.c), and then
+// the chrome (r2d_chrome.c). An input that the chrome does not take goes to the skeleton view as the floated view of
+// tab routes it (ui/gui/src/window_floated_view.c). A key that the view passes runs its command of the catalog of r2d.
 //
 // Each frame runs the commands of the door, and asks the baker for the sheet where the text changed. The baker bakes on
 // a thread of its own, and the editor shows the last sheet until the new one is there. Then the frame steps the editor
@@ -116,6 +116,7 @@ void r2d_framed(const R2dCfg *args)
         return;
     }
     (void)reach_take(&(ReachCfg){.run = r2d_door_run});
+    r2d_import_ticked(args);
     if (r2d->game)
     {
         // the game editor reads the game again where its texts changed, and bakes no sheet
@@ -214,7 +215,7 @@ static void r2d_key_passed(R2d *r2d, const char *name)
     CommandLineItem item;
     if (menus_keyed(&(MenusCfg){.name = name, .item = &item}))
     {
-        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = item.command);
+        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = item.command, .asking = 1);
     }
 }
 
@@ -281,7 +282,10 @@ static void r2d_input(const EachInputCfg *args)
     }
     if (input->type == INPUT_DOWN)
     {
-        if ((r2d->held != R2D_HELD_NONE) || !EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = input))
+        const int taken =
+            (r2d->held == R2D_HELD_NONE) && (EMBED_CALL(r2d_menus_pressed, R2dCfg, .r2d = r2d, .input = input) ||
+                                             EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = input));
+        if (!taken)
         {
             r2d_pressed(r2d, input);
         }
@@ -299,6 +303,10 @@ static void r2d_input(const EachInputCfg *args)
             (void)EMBED_CALL(window_work.moved, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
                              .glyphs = &r2d->glyphs, .x = input->x, .y = input->y, .mods = input->mods);
         }
+        else
+        {
+            EMBED_CALL(r2d_menus_moved, R2dCfg, .r2d = r2d, .input = input);
+        }
     }
     else if (input->type == INPUT_LEFT)
     {
@@ -306,12 +314,16 @@ static void r2d_input(const EachInputCfg *args)
     }
     else if (input->type == INPUT_WHEEL)
     {
-        (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                         .x = input->x, .y = input->y, .rows = input->rows);
+        if (!EMBED_CALL(r2d_menus_wheeled, R2dCfg, .r2d = r2d, .input = input))
+        {
+            (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
+                             .glyphs = &r2d->glyphs, .x = input->x, .y = input->y, .rows = input->rows);
+        }
     }
     else if (input->type == INPUT_KEY)
     {
-        const int answer = EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
+        const int answer = EMBED_CALL(r2d_menus_keyed, R2dCfg, .r2d = r2d, .text = input->name) ||
+                           EMBED_CALL(window_work.key, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
                                       .glyphs = &r2d->glyphs, .name = input->name);
         if (answer == 0)
         {
@@ -320,8 +332,12 @@ static void r2d_input(const EachInputCfg *args)
     }
     else if (input->type == INPUT_TEXT)
     {
-        (void)EMBED_CALL(window_work.text, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
-                         .text = input->text, .length = input->size);
+        // the text of a key that an open menu takes is not a text of the view
+        if (menus_levels() == 0u)
+        {
+            (void)EMBED_CALL(window_work.text, WorkCfg, .work = &r2d->work, .frame = &r2d->frame,
+                             .glyphs = &r2d->glyphs, .text = input->text, .length = input->size);
+        }
     }
     else if (input->type == INPUT_FOCUS)
     {
@@ -396,7 +412,7 @@ static void r2d_motion(void *context)
     r2d->chrome.motion_system =
         EMBED_CALL(window_system_position.motion_reduce, SystemPositionCfg, .system_read = r2d->system);
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
-               .menubar = NULL, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
+               .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
     r2d->owed = 1;
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
 }

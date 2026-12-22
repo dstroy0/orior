@@ -41,6 +41,7 @@
 #include "../../includes/window/tip.h"
 #include "../../includes/window/work.h"
 #include "../gui/src/chrome.h"
+#include "../gui/src/menubar.h"
 #include "../gui/src/preferences_view.h"
 #include "../gui/src/window_ground.h"
 #include "game/game_editor.h"
@@ -53,8 +54,6 @@
 #define R2D_SETTING_ROOT "ORIOR_ROOT"
 #define R2D_SETTING_WIDTH "ORIOR_R2D_WIDTH"
 
-// The word of the menu of the catalog of r2d. The strip, the keys and the door of r2d run the commands of that menu
-#define R2D_MENU "r2d"
 // the command of that menu that opens and closes Preferences
 #define R2D_COMMAND_PREFERENCES "r2d-preferences"
 
@@ -84,8 +83,8 @@
 #define R2D_GAME_TOOL_PREFERENCES 2u
 #define R2D_GAME_TOOLS 3u
 
-// the rectangles of the hit test that the caption gives way to: the eye in the bar
-#define R2D_HIT_CLIENTS 1u
+// the rectangles of the hit test that the caption gives way to: the titles, the open menus, and the eye in the bar
+#define R2D_HIT_CLIENTS (MENUBAR_TITLES + MENUBAR_MENU_LEVELS + 1u)
 
 // what holds the view: nothing, a press of the left button, or a press of the right button
 #define R2D_HELD_NONE 0u
@@ -97,9 +96,9 @@
 //
 // Then the window: the largest monitor, the system window and its title. Then its rasters, the raster that it draws
 // into, its frame, and the scale of the system there. Then the glyphs, the icons, the colors of r2d and the palette
-// over them. Then the chrome, the tip of the tool that the pointer rests on, and whether the window owes a frame. Then
-// Preferences and its system window, or NULL where Preferences does not show. Then whether the system opens or closes
-// that window now.
+// over them. Then the chrome, the menu bar, the tip of the tool that the pointer rests on, and whether the window owes
+// a frame. Then Preferences and its system window, or NULL where Preferences does not show. Then whether the system
+// opens or closes that window now.
 //
 // Then the pointer that r2d draws over its main window. Then the pointer last sent to the surface, with its shape, its
 // count of bakes and its scale (pointer.h).
@@ -133,6 +132,7 @@ typedef struct
     PaletteOwn palette_own;
     const Palette *palette;
     GuiChrome chrome;
+    GuiMenubar menubar;
     Tip tip;
     int owed;
     GuiPreferencesView preferences_view;
@@ -167,7 +167,8 @@ extern R2d g_r2d;
 extern const SystemEvents g_r2d_events;
 
 // The r2d of a call and a text. Then the words of a command and their count, an input of the window, and the size and
-// scale of the client. Last the place of a tool on the strip
+// scale of the client. Then the place of a tool on the strip. Then the rectangles that a call gives. Last whether a
+// person chose the command, which then asks for its words
 typedef struct
 {
     R2d *r2d;
@@ -179,6 +180,8 @@ typedef struct
     unsigned int height;
     int scale;
     unsigned int at;
+    Rect *rects_out;
+    int asking;
 } R2dCfg;
 
 // the tools of a strip at their places, and their count
@@ -199,21 +202,39 @@ typedef struct
 // the program (r2d_bake.c)
 int r2d_baked(const R2dWordsCfg *args);
 
-// 1 where the menu R2D_MENU of the catalog has a row whose command is `text`, and else 0
-EMBED_INLINE int r2d_command_named(const R2dCfg *args)
-{
-    unsigned int menu = 0u;
-    CommandLineItem item;
-    return command_line_menu_by_name(&(CommandsWordCfg){.word_text = R2D_MENU, .menu_pointer = &menu}) &&
-           command_line_menu_command(&(CommandsMenuCfg){.menu = menu, .word_text = args->text, .item = &item});
-}
+// 1 where a menu of the bar has a row whose command is `text`, and else 0 (r2d_menus.c)
+int r2d_command_named(const R2dCfg *args);
+// Whether the reader cannot choose `item` in r2d: no menu of the bar has it, or it works on the other kind of file
+// (r2d_menus.c)
+int r2d_item_disabled(const CommandLineItem *item);
+// the count of the titles that the bar shows given to the menus, after the titles took their places (r2d_menus.c)
+void r2d_menus_laid(const R2dCfg *args);
+// each open menu closed (r2d_menus.c)
+void r2d_menus_closed(const R2dCfg *args);
+// The rectangles of the titles and of the open menus into `rects_out`, sized for R2D_HIT_CLIENTS. The caption gives
+// way to them. The answer is their count (r2d_menus.c)
+unsigned int r2d_menus_clients(const R2dCfg *args);
+// 1 where the place of `input` is on a title or on an open menu, and else 0 (r2d_menus.c)
+int r2d_menus_holds(const R2dCfg *args);
+// The press `input` on a title or on a row of an open menu. A press on neither closes each open menu. 1 where the menus
+// took the press (r2d_menus.c)
+int r2d_menus_pressed(const R2dCfg *args);
+// the move `input` over the menus, which marks the title or the row under the pointer (r2d_menus.c)
+void r2d_menus_moved(const R2dCfg *args);
+// The wheel `input` over an open menu, which scrolls its rows. A wheel off the menus closes them. 1 where the menus
+// took it (r2d_menus.c)
+int r2d_menus_wheeled(const R2dCfg *args);
+// the key `text` where the menus take it: 1, and else 0 (r2d_menus.c)
+int r2d_menus_keyed(const R2dCfg *args);
+// the end of a rest on a row, which opens the rows beside it (r2d_menus.c)
+void r2d_menus_ticked(const R2dCfg *args);
 
 // the text `text` written to the standard error (main.c)
 void r2d_said(const R2dCfg *args);
 // The refusal `text` said after the path of the file, by the message r2d.refused, with the end of a line. The answer is
 // 1, the exit of a refusal (main.c)
 int r2d_refused(const R2dCfg *args);
-// The command `text` of the menu R2D_MENU run with its `words`, as the strip, a key or the door gives it. Undo and redo
+// The command `text` of the menus run with its `words`, as the strip, a key or the door gives it. Undo and redo
 // step the undo of the view, and save writes the view to its file. A tool's command sets the mode, the view at the foot
 // or the play, or opens and closes Preview or Preferences. Import Spine Skeleton imports the JSON that its word names
 // (r2d_import.c). 1 where r2d ran it, 0 with the reason said where it refused it, and REACH_NONE where r2d has no such
@@ -225,6 +246,8 @@ const R2dToolSet *r2d_tool_set(const R2dCfg *args);
 // the place among the tools of `r2d` of the tool whose command is `text`, their count where no tool has it
 // (r2d_tools.c)
 unsigned int r2d_tool_of(const R2dCfg *args);
+// 1 where `text` is the command of a tool of the other kind of file alone, and else 0 (r2d_tools.c)
+int r2d_tool_foreign(const R2dCfg *args);
 // The tool `at` of the strip used. For a skeleton, a mode set, a view put at the foot, or the play started or stopped.
 // Preview and Preferences each open or close their window. For a game, the light batches or the 2D profiler opened
 // or closed (r2d_tools.c)
@@ -238,6 +261,9 @@ void r2d_tools_lit(const R2dCfg *args);
 // the skeleton. 1 where the skeleton went, 0 with the reason said, and REACH_NONE where `text` is another command
 // (r2d_import.c)
 int r2d_import_run(const R2dCfg *args);
+// The end of the system's picker of Import Spine Skeleton, which runs the import on the file that the person chose. The
+// path of the file goes from the top of the tree, and a file outside the tree is a refusal (r2d_import.c)
+void r2d_import_ticked(const R2dCfg *args);
 // The baker: it bakes the sheet of the skeleton for each count that the window asks for, and wakes the window. A new
 // count or the end of r2d stops a bake before its next frame (r2d_frame.c)
 void r2d_baker(void *context);
@@ -262,7 +288,7 @@ void r2d_chrome_ended(const R2dCfg *args);
 // claim. 1, or 0 where the rasters have no room for the size, which then stays as it was (r2d_chrome.c)
 int r2d_chrome_sized(const R2dCfg *args);
 // The press `input` where the chrome takes it: the top band, a control, the caption, a border and the strip's tools.
-// A tool of the strip runs its command of the menu R2D_MENU. 1 where the chrome took the press (r2d_chrome.c)
+// A tool of the strip runs its command of the menus. 1 where the chrome took the press (r2d_chrome.c)
 int r2d_chrome_pressed(const R2dCfg *args);
 // The release `input`: the beads spring back, and a control pressed and let go over itself acts (r2d_chrome.c)
 void r2d_chrome_released(const R2dCfg *args);

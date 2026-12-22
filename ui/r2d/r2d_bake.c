@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d_bake.c: the word `bake` of r2d. `r2d bake <skeleton|game> <folder>` writes the sheet of a skeleton of reddo2d into
-// the folder, or the sheet of each skeleton that a game of reddo2d names. It opens no window. A refusal goes to the
-// standard error as a compiler gives a fault: the path, the line and the reason
+// r2d_bake.c: the word `bake` of r2d. `r2d bake <skeleton|game> <folder>` writes the sheet of a skeleton of reddo2d
+// into the folder, or the sheet of each skeleton that a game of reddo2d names. It opens no window. A refusal goes to
+// the standard error as a compiler gives a fault: the path, the line and the reason
 #include "../../includes/command_line/command_line_base_calls.h"
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/game.h"
@@ -33,9 +33,8 @@ static unsigned int bake_file_read(const char *path, char **text_out, unsigned l
                           : (size >= REDDO2D_FILE_BYTES)   ? REDDO2D_TOO_LARGE
                                                            : REDDO2D_READ;
     // a file below REDDO2D_FILE_BYTES has a size that a size_t holds
-    char *const text = (answer == REDDO2D_READ)
-                           ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, R2D_BAKE_OWNER)
-                           : NULL;
+    char *const text =
+        (answer == REDDO2D_READ) ? g_platform_guard->temporary_buf_alloc((size_t)size + 1u, R2D_BAKE_OWNER) : NULL;
     answer = ((answer == REDDO2D_READ) && (text == NULL)) ? REDDO2D_NO_CELL : answer;
     answer = ((answer == REDDO2D_READ) && !platform_file_read(path, text, size, got_out)) ? REDDO2D_UNREAD : answer;
     *text_out = text;
@@ -102,8 +101,8 @@ static int bake_game_refused(const char *path, unsigned int line, unsigned int a
 static int bake_skeleton_named(const char *name)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PATH_MAX_LEN);
-    return (length > 9u) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name + length - 9u, .other = ".skeleton",
-                                       .cap = PATH_MAX_LEN);
+    return (length > 9u) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name + length - 9u, .other = ".skeleton", .cap = PATH_MAX_LEN);
 }
 
 // 1 where the name `name` ends in `.game` after a name of its own

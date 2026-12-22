@@ -109,7 +109,7 @@ static void r2d_preferences_layout(const GuiPreferencesViewCfg *args)
     EMBED_CALL(palette_own_bar_percent.opacity_layout, PaletteOwnBarPercentCfg, .own = &r2d->palette_own,
                .bar_percent = view->values.bar_percent, .editor_percent = view->values.editor_percent);
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
-               .menubar = NULL, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
+               .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
     EMBED_CALL(window_background.pause, BackgroundCfg, .background_fill = &view->ground,
                .paused = !view->preferences.displayed || r2d->chrome.lattice_frozen, .now_ms = clock_milliseconds());
     view->pending = 1;

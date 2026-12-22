@@ -5,15 +5,37 @@
 // (spine.h) beside that file, with .skeleton in place of the end of its name. The atlas beside the file then cuts into
 // the folder of the art.
 //
+// A person who chooses the command with no path chooses the file in the picker of the system. The picker is on a thread
+// of its own, as the picker of tab is (ui/gui/src/window_runs.c), and the window answers while it is open.
+//
 // A refusal names the file, the line and the reason. A refusal of a binary names no line. Then r2d starts on the
 // skeleton, as tab starts it (ui/gui/src/window_r2d.c)
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/art.h"
 #include "../../includes/reddo/reddo2d/spine.h"
+#include "../../includes/servers/servers_internal.h"
 #include "r2d.h"
 
-// the command of Import Spine Skeleton in the menu R2D_MENU
+// the command of Import Spine Skeleton in the menus
 #define R2D_COMMAND_IMPORT "import-spine"
+
+// The state of the picker of the system. It is not open, or it is open. Or the person ended it, and the window did not
+// take the end yet
+#define R2D_PICK_IDLE 0u
+#define R2D_PICK_OPEN 1u
+#define R2D_PICK_ENDED 2u
+
+// The one picker of the program: the path that the person chose, whether the person chose one, its thread, and its
+// state, one of R2D_PICK_*. The thread writes the path and the choice before the state, and the window reads them after
+typedef struct
+{
+    char path[PATH_MAX_LEN];
+    int chosen;
+    Thread thread;
+    embed_atomic_word state;
+} R2dPick;
+
+static R2dPick s_pick;
 
 // The refusal `answer` of the file `path` at `line` put on `text`, as a checker writes it: the path, the line where it
 // is not 0, and the reason
@@ -40,8 +62,8 @@ static void r2d_import_unwritten_put(VerbaLinea *text, const char *path)
 }
 
 // The JSON at the whole path `json` imported into the text `text` as the skeleton `name`. The JSON goes once into a
-// temporary cell at its size, as the bake reads a file (r2d_bake.c). The line of a refusal goes into `line_out`, and the
-// folder of the art into `images`. The answer is that of the import, or REDDO2D_UNREAD, REDDO2D_TOO_LARGE or
+// temporary cell at its size, as the bake reads a file (r2d_bake.c). The line of a refusal goes into `line_out`, and
+// the folder of the art into `images`. The answer is that of the import, or REDDO2D_UNREAD, REDDO2D_TOO_LARGE or
 // REDDO2D_NO_CELL where the JSON does not read
 static unsigned int r2d_import_read(const char *json, const char *name, PlatformText *text, unsigned int *line_out,
                                     char *images)
@@ -85,12 +107,83 @@ static int r2d_import_started(const char *root, const char *relative)
                       .count = 1u);
 }
 
+// The picker on its own thread, which wakes the window at its end. No wake comes where r2d ends first
+static void r2d_import_picked(void *context)
+{
+    // Explicit cast reads the context as the picker that the start gave
+    R2dPick *const pick = (R2dPick *)context;
+    pick->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = pick->path,
+                              .capacity_bytes = sizeof(pick->path), .type = PICK_FILE);
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &pick->state, .value = R2D_PICK_ENDED);
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &g_r2d.paced) != R2D_PACER_ENDED)
+    {
+        EMBED_CALL(system_table.wake, SystemCfg, .system = g_r2d.system);
+    }
+}
+
+// the picker of the system opened: 1, or 0 with the reason said where one is open or none starts
+static int r2d_import_asked(R2d *r2d)
+{
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_pick.state) != R2D_PICK_IDLE)
+    {
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
+                          .text = command_line_message("window-runs.system-s-picker-open")) == 0;
+    }
+    s_pick.thread = (Thread){r2d_import_picked, &s_pick};
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_pick.state, .value = R2D_PICK_OPEN);
+    if (!EMBED_CALL(thread_internal.thread_start, ThreadCtx, .thread = &s_pick.thread))
+    {
+        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_pick.state,
+                   .value = R2D_PICK_IDLE);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("dialog.picker-failed")) == 0;
+    }
+    return 1;
+}
+
+void r2d_import_ticked(const R2dCfg *args)
+{
+    if (EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_pick.state) != R2D_PICK_ENDED)
+    {
+        return;
+    }
+    char relative[PATH_MAX_LEN];
+    char whole[PATH_MAX_LEN];
+    char reason[ERR_MSG_MAX_LEN];
+    VerbaLinea relative_line = mmgr_line_over(relative, sizeof(relative));
+    VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+    const int chosen = s_pick.chosen;
+    if (chosen)
+    {
+        EMBED_CALL(servers_path_err_msg_internal.tree_path, ServersPathErrMsgCtx, .tree = args->r2d->root,
+                   .path = s_pick.path, .out = &relative_line);
+    }
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_pick.state, .value = R2D_PICK_IDLE);
+    if (!chosen)
+    {
+        return;
+    }
+    const int fits = mmgr_line_finish(&relative_line) != 0ULL;
+    if (!fits || !EMBED_CALL(root_internal.inside, JupyterRootCtx, .root = args->r2d->root, .relative = relative,
+                             .joined = whole, .err_msg = &why))
+    {
+        (void)mmgr_line_finish(&why);
+        (void)EMBED_CALL(r2d_refused, R2dCfg, .r2d = args->r2d, .text = reason);
+        return;
+    }
+    const char *const words[1u] = {relative};
+    (void)EMBED_CALL(r2d_import_run, R2dCfg, .r2d = args->r2d, .text = R2D_COMMAND_IMPORT, .words = words, .count = 1u);
+}
+
 int r2d_import_run(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
     if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->text, .other = R2D_COMMAND_IMPORT, .cap = LABEL_MAX_LEN))
     {
         return REACH_NONE;
+    }
+    if ((args->count == 0u) && args->asking)
+    {
+        return r2d_import_asked(r2d);
     }
     if (args->count != 1u)
     {

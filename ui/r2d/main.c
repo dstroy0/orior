@@ -229,7 +229,7 @@ static int r2d_window_opened(R2d *r2d)
     r2d->chrome.motion_system =
         EMBED_CALL(window_system_position.motion_reduce, SystemPositionCfg, .system_read = r2d->system);
     EMBED_CALL(gui_chrome.motion, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame, .palette = r2d->palette,
-               .menubar = NULL, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
+               .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .time_ms = clock_milliseconds());
     EMBED_CALL(window_work.init, WorkCfg, .work = &r2d->work);
     EMBED_CALL(window_work.open, WorkCfg, .work = &r2d->work,
                .table = r2d->game ? &r2d_gameview_table : &r2d_skeletonview_table, .frame = &r2d->frame);

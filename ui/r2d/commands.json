@@ -4,22 +4,40 @@
   ],
   "menus": [
     {
-      "title": "menu.r2d",
+      "title": "menu.file",
       "items": [
-        { "label": "menu.r2d.r2d-setup", "command": "r2d-setup" },
-        { "label": "menu.r2d.r2d-animate", "command": "r2d-animate" },
-        { "label": "menu.r2d.r2d-dopesheet", "command": "r2d-dopesheet" },
-        { "label": "menu.r2d.r2d-graph", "command": "r2d-graph" },
-        { "label": "menu.r2d.r2d-play", "command": "r2d-play" },
-        { "label": "menu.r2d.r2d-preview", "command": "r2d-preview" },
-        { "label": "menu.r2d.r2d-preferences", "command": "r2d-preferences", "keys": "Ctrl+," },
-        { "label": "menu.r2d.r2d-batching", "command": "r2d-batching" },
-        { "label": "menu.r2d.r2d-profiler", "command": "r2d-profiler" },
-        "-",
+        { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" }
+      ]
+    },
+    {
+      "title": "menu.edit",
+      "items": [
         { "label": "menu.edit.undo", "command": "undo", "keys": "Ctrl+Z" },
         { "label": "menu.edit.redo", "command": "redo", "keys": "Ctrl+Y", "also": "Ctrl+Shift+Z" },
-        { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
-        { "label": "menu.r2d.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "<json|skel>" }
+        "-",
+        { "label": "menu.edit.r2d-play", "command": "r2d-play" },
+        "-",
+        { "label": "menu.edit.r2d-preferences", "command": "r2d-preferences", "keys": "Ctrl+," }
+      ]
+    },
+    {
+      "title": "menu.assets",
+      "items": [
+        { "label": "menu.assets.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "[json|skel]" }
+      ]
+    },
+    {
+      "title": "menu.window",
+      "items": [
+        { "label": "menu.window.r2d-setup", "command": "r2d-setup" },
+        { "label": "menu.window.r2d-animate", "command": "r2d-animate" },
+        "-",
+        { "label": "menu.window.r2d-dopesheet", "command": "r2d-dopesheet" },
+        { "label": "menu.window.r2d-graph", "command": "r2d-graph" },
+        { "label": "menu.window.r2d-preview", "command": "r2d-preview" },
+        "-",
+        { "label": "menu.window.r2d-batching", "command": "r2d-batching" },
+        { "label": "menu.window.r2d-profiler", "command": "r2d-profiler" }
       ]
     },
     {
