@@ -19,7 +19,7 @@
         { "label": "menu.edit.undo", "command": "undo", "keys": "Ctrl+Z" },
         { "label": "menu.edit.redo", "command": "redo", "keys": "Ctrl+Y", "also": "Ctrl+Shift+Z" },
         { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
-        { "label": "menu.r2d.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "<json>" }
+        { "label": "menu.r2d.import-spine", "command": "import-spine", "keys": "Ctrl+Alt+I", "args": "<json|skel>" }
       ]
     }
   ]

@@ -18,7 +18,7 @@
     "r2d.block-not-there": "the block of the monitor is not there",
     "r2d.editor-not-open": "the skeleton editor does not open",
     "r2d.help.bake": "Bake a skeleton into its atlas and its pages",
-    "r2d.import-spine-usage": "Usage: r2d import-spine <json>",
+    "r2d.import-spine-usage": "Usage: r2d import-spine <json|skel>",
     "r2d.lattice-no-place": "the lattice has no place",
     "r2d.profile-color": "Color",
     "r2d.profile-commands": "Commands",

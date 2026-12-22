@@ -10,11 +10,7 @@
 // turn and the size of the icon of a bone
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
-#include "spine_internal.h"
-
-// the first and the last versions of Spine that the import reads
-#define SPINE_VERSION_FIRST SPINE_VERSION(3u, 5u)
-#define SPINE_VERSION_LAST SPINE_VERSION(4u, 3u)
+#include "spine_binary_internal.h"
 
 // the bound of the records of each table, in the order of the tables
 static const unsigned int s_table_bounds[SPINE_TABLES] = {REDDO2D_BONES, REDDO2D_SLOTS, REDDO2D_CONSTRAINTS};
@@ -344,7 +340,8 @@ static void spine_cells_ended(SpineCells *cells, const CellOwner *owner)
     }
 }
 
-unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
+// The JSON of the call `args` imported, as spine.h gives it
+static unsigned int spine_json_imported(const Reddo2dSpineCfg *args)
 {
     const unsigned long long size = platform_text_size(args->text_out);
     *args->line_out = 0u;
@@ -390,5 +387,34 @@ unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
         platform_text_cut(args->text_out, size);
     }
     spine_cells_ended(&cells, args->owner);
+    return answer;
+}
+
+unsigned int reddo2d_spine_imported(const Reddo2dSpineCfg *args)
+{
+    // the bytes of the file read with no sign, which each char of the text holds the same
+    if (spine_binary_version((const unsigned char *)(const void *)args->text, args->length) == 0u)
+    {
+        return spine_json_imported(args);
+    }
+    *args->line_out = 0u;
+    // the JSON of the binary grows across many writes, and so it takes the movable tier, as the text of an import does
+    PlatformText json;
+    // the place of an owner is a row of the list of owners, which an unsigned int holds
+    platform_text_begun(&json, REDDO2D_FILE_BYTES, (unsigned int)args->owner->place, PLATFORM_TIER_MOVABLE);
+    unsigned int answer = spine_binary_written(args, &json);
+    const char *const bytes = (answer == REDDO2D_READ) ? platform_text_bytes(&json) : NULL;
+    answer = ((answer == REDDO2D_READ) && (bytes == NULL)) ? REDDO2D_NO_CELL : answer;
+    if (answer == REDDO2D_READ)
+    {
+        Reddo2dSpineCfg import = *args;
+        import.text = bytes;
+        // the text is REDDO2D_FILE_BYTES at most, which an unsigned int holds
+        import.length = (unsigned int)platform_text_size(&json);
+        answer = spine_json_imported(&import);
+        // a line of that JSON names no line of the binary
+        *args->line_out = 0u;
+    }
+    platform_text_ended(&json);
     return answer;
 }

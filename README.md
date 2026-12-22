@@ -105,14 +105,14 @@ the commands. A press on a row puts it into the chart at the foot of the frame.
 
 ### Spine import
 
-r2d imports Spine skeleton data from its JSON export, versions 3.5 to 4.3. Run **r2d > Import Spine
-Skeleton** (Ctrl+Alt+I), or `imp r2d import-spine <json>` with the path of the `.json` file from the
-project root. The import:
+r2d imports Spine skeleton data from its JSON export (`.json`) or its binary export (`.skel`), versions
+3.5 to 4.3. Run **r2d > Import Spine Skeleton** (Ctrl+Alt+I), or `imp r2d import-spine <json|skel>`
+with the path of the file from the project root. The import:
 
 1. Converts the bones, slots, skins, constraints, attachments and animations to a `.skeleton` file
-   beside the JSON, with the same base name.
+   beside the export, with the same base name.
 2. Unpacks the texture atlas into one PNG per region, in the images folder that the skeleton data
-   names. The atlas is the `.atlas` file with the base name of the JSON, else the one `.atlas` file
+   names. The atlas is the `.atlas` file with the base name of the export, else the one `.atlas` file
    in its folder. Rotated regions turn back, stripped whitespace comes back as transparent pixels,
    and pages with premultiplied alpha convert to straight alpha. A PNG that is already there stays.
 3. Opens the new skeleton in r2d.
@@ -120,8 +120,9 @@ project root. The import:
 Spine is y-up, and a positive rotation is counterclockwise. reddo2d is y-down, and a positive
 rotation is clockwise. Thus the import negates each y, each rotation and each shear, and it flips the
 bend direction of each IK constraint. It drops data that only the Spine editor uses, such as the
-edges of a mesh. A value that the skeleton format cannot hold stops the import, with the file, the
-line and the reason. The binary `.skel` export does not import.
+edges of a mesh. A value that the skeleton format cannot hold stops the import, with the file and the
+reason, and with the line for a JSON export. A binary export names its images folder only where Spine
+exported it with nonessential data. Without that data the atlas does not unpack.
 
 ```sh
 ui/cli/build.sh library                          # the library that each program links

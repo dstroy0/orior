@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine.h: the import of a skeleton of Spine, from its JSON of the versions 3.5 to 4.3. The import writes the text of a
-// skeleton of reddo2d (skeleton_format.md), and the read of that text gives the skeleton. The words of the text are
-// the words of Spine.
+// spine.h: the import of a skeleton of Spine, from its JSON or its binary of the versions 3.5 to 4.3. The import writes
+// the text of a skeleton of reddo2d (skeleton_format.md), and the read of that text gives the skeleton. The words of
+// the text are the words of Spine.
 //
 // Spine puts y up, and a turn above 0 goes counterclockwise. The text puts y down, and a turn above 0 goes clockwise.
 // Thus the import changes the sign of each y, each turn and each shear, and the bend of each ik. A value of Spine that
@@ -17,10 +17,10 @@
 
 typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 
-// The `length` bytes at `text`, the JSON of a skeleton of Spine, written onto `text_out` as the text of the skeleton
-// `name`. The tables of the import take cells of the temporary tier from `owner`, and give them back before the call
+// The `length` bytes at `text`, the JSON or the binary of a skeleton of Spine, written onto `text_out` as the text of
+// the skeleton `name`. The version at the start of a binary tells it from a JSON. The tables of the import take cells of the temporary tier from `owner`, and give them back before the call
 // returns. Each member is necessary. The answer is REDDO2D_READ, or one of these refusals:
-// - REDDO2D_MARKUP for a file that does not read as JSON.
+// - REDDO2D_MARKUP for a file that does not read as JSON, and REDDO2D_UNREAD for a binary that ends too early.
 // - REDDO2D_UNKNOWN for a version, a key or a word that the format does not hold.
 // - REDDO2D_NUMBER for a value that is not a number or a truth, and REDDO2D_NAME_UNKNOWN for a name that names nothing.
 // - REDDO2D_TEXT_LONG for a name or a chain past REDDO2D_CHAIN_BYTES, and REDDO2D_TOO_LARGE for a table past its bound.
@@ -28,7 +28,7 @@ typedef struct Reddo2dSpineCfg Reddo2dSpineCfg;
 // - REDDO2D_TWICE for a name that two records of one table have.
 // - REDDO2D_NO_CELL.
 //
-// The line of a refusal in the JSON goes into `line_out`, 0 where it names no line. A refusal cuts `text_out` back to
+// The line of a refusal in the JSON goes into `line_out`, 0 where it names no line and for a binary. A refusal cuts `text_out` back to
 // its size at the call.
 //
 // Where `images_out` is not NULL, the import puts the `images` of the head into it, REDDO2D_CHAIN_BYTES bytes, empty

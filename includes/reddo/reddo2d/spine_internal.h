@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// spine_internal.h: what the sources of the import of Spine share. The import parses the JSON once (spine.c). It
+// spine_internal.h: what the sources of the import of Spine share. A binary of Spine becomes its JSON first
+// (spine_binary_internal.h). The import parses the JSON once (spine.c). It
 // writes the head, the bones, the `slot` records, the constraints and the events (spine_record.c). The skins and their
 // attachments follow (spine_skin.c), and the animations come last (spine_animation.c).
 //
@@ -15,6 +16,10 @@
 
 // The version of Spine as one number: 100 times the major version, and the minor version
 #define SPINE_VERSION(major_, minor_) ((100u * (major_)) + (minor_))
+
+// the first and the last versions of Spine that the import reads
+#define SPINE_VERSION_FIRST SPINE_VERSION(3u, 5u)
+#define SPINE_VERSION_LAST SPINE_VERSION(4u, 3u)
 
 // The count of the rows of a static table. The cast narrows a size_t, and no table of the import holds 100 rows
 #define SPINE_ROWS(rows_) (unsigned int)(sizeof(rows_) / sizeof((rows_)[0]))

@@ -14,6 +14,8 @@
 static const char s_skeleton_end[] = ".skeleton";
 // the end of the path of an atlas that is a skeleton of Spine, which the play imports, then bakes
 static const char s_spine_end[] = ".json";
+static const char s_spine_binary_end[] = ".skel";
+_Static_assert(sizeof(s_spine_end) == sizeof(s_spine_binary_end), "the two ends of a file of Spine have one length");
 
 // A bake of the play. It holds the table of its pages and the owner of their cells. Its answer is REDDO2D_NO_CELL
 // where a page found no cell
@@ -266,7 +268,14 @@ static int play_ends(const char *path, const char *end, size_t end_bytes)
                                                      .other = end, .bytes = end_bytes) == 0);
 }
 
-// The JSON of Spine at `path`, `length` bytes at `text`, written onto `skeleton_out` as the text of a skeleton. The
+// whether the path `path` is the JSON or the binary of a skeleton of Spine
+static embed_bool play_of_spine(const char *path)
+{
+    return play_ends(path, s_spine_end, sizeof(s_spine_end)) ||
+           play_ends(path, s_spine_binary_end, sizeof(s_spine_binary_end));
+}
+
+// The JSON or the binary of Spine at `path`, `length` bytes at `text`, written onto `skeleton_out` as the text of a skeleton. The
 // skeleton takes the name of the file without its end. Then the atlas beside the JSON cuts into the folder of the art,
 // before the bake reads that art. The answer is REDDO2D_READ, or a refusal put into the play. A refusal of the import
 // names its line in the JSON. A refusal of the cut names its file and its line in the atlas
@@ -315,7 +324,7 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
     }
     // The import of a skeleton of Spine grows across many writes, and so it takes the movable tier, as each text of a
     // run does. The JSON goes back after the import, and the bake reads the text of the import
-    const embed_bool of_spine = play_ends(path, s_spine_end, sizeof(s_spine_end)) ? EMBED_TRUE : EMBED_FALSE;
+    const embed_bool of_spine = play_of_spine(path);
     PlatformText imported;
     // the place of an owner is a row of the list of owners, which an unsigned int holds
     platform_text_begun(&imported, PLAY_FILE_BYTES, (unsigned int)owner->place, PLATFORM_TIER_MOVABLE);
@@ -383,7 +392,7 @@ static unsigned int play_atlas_read(Reddo2dPlay *play, unsigned int file, const 
     {
         return play_refused(play, play->game_path, named->line, REDDO2D_TEXT_LONG);
     }
-    if (play_ends(path, s_skeleton_end, sizeof(s_skeleton_end)) || play_ends(path, s_spine_end, sizeof(s_spine_end)))
+    if (play_ends(path, s_skeleton_end, sizeof(s_skeleton_end)) || play_of_spine(path))
     {
         return play_skeleton_baked(play, file, path, owner);
     }

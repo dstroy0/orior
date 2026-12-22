@@ -6,8 +6,8 @@
 // each image, and the drawn set comes again at the scale 2 and at the scale 1.
 //
 // A tileset with an SVG image paints it once at each scale. A sprite caster on an SVG page traces that page painted at
-// the scale 1. The JSON of a skeleton of Spine imports, its atlas cuts into its art, then it bakes. Last, a file that is not there and a line that does
-// not read each stop the play at the path and the line. A sound reads from its WAV file, and a sound that does not read
+// the scale 1. The JSON or the binary of a skeleton of Spine imports, its atlas cuts into its art, then it bakes. Last,
+// a file that is not there and a line that does not read each stop the play at the path and the line. A sound reads from its WAV file, and a sound that does not read
 // stops the play at its path
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/play.h"
@@ -71,6 +71,22 @@ static const char s_spine[] =
     "\"slots\":[{\"name\":\"body\",\"bone\":\"root\",\"attachment\":\"square\"}],\n"
     "\"skins\":[{\"name\":\"default\",\"attachments\":{\"body\":{\"square\":{\"width\":8,\"height\":8}}}}],\n"
     "\"animations\":{\"move\":{\"bones\":{\"root\":{\"translate\":[{},{\"time\":1,\"x\":4}]}}}}}\n";
+
+// that skeleton as a binary of Spine of version 4.2
+static const unsigned char s_spine_binary[] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x07, 0x34, 0x2e, 0x32, 0x2e, 0x31, 0x31, 0xc0,
+    0x80, 0x00, 0x00, 0xc0, 0x80, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00, 0x42,
+    0xc8, 0x00, 0x00, 0x01, 0x41, 0xf0, 0x00, 0x00, 0x07, 0x2e, 0x2f, 0x61, 0x72, 0x74, 0x2f, 0x01,
+    0x01, 0x07, 0x73, 0x71, 0x75, 0x61, 0x72, 0x65, 0x01, 0x05, 0x72, 0x6f, 0x6f, 0x74, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3f, 0x80, 0x00, 0x00, 0x3f, 0x80,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x9b, 0x9b, 0x9b, 0xff, 0x00, 0x01, 0x01, 0x05, 0x62, 0x6f, 0x64, 0x79, 0x00, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xff, 0xff, 0xff, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x3f, 0x80, 0x00, 0x00, 0x3f, 0x80, 0x00,
+    0x00, 0x41, 0x00, 0x00, 0x00, 0x41, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x05, 0x6d, 0x6f, 0x76,
+    0x65, 0x01, 0x00, 0x01, 0x00, 0x01, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x3f, 0x80, 0x00, 0x00, 0x40, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
 // the length of a terminated text of the check
 static unsigned int length_of(const char *text)
@@ -321,6 +337,31 @@ static void spine_checked(void)
               "a skeleton of Spine that does not import stops the play at its path and its line in the JSON");
 }
 
+// The binary of a skeleton of Spine imports and bakes as its JSON does. A binary that ends too early stops the play at
+// its path, with no line
+static void spine_binary_checked(void)
+{
+    char path[PATH_MAX_LEN];
+    path_of("art/square.png", path);
+    (void)platform_file_removed(path);
+    text_written("hero.atlas", "hero.png\nsize: 8, 8\nsquare\n  bounds: 0, 0, 8, 8\n");
+    text_written("game.game", "game play\nview 32 24\natlas hero hero.skel\n"
+                              "object runner sprite_index hero.hero.move\n");
+    char binary[PATH_MAX_LEN];
+    path_of("hero.skel", binary);
+    (void)platform_file_written(binary, s_spine_binary, sizeof(s_spine_binary));
+    const unsigned int answer = play_of();
+    unsigned long long size = 0ULL;
+    cli_check((answer == REDDO2D_READ) && (s_play.baked[0u] == 1u) && platform_file_size(path, &size) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_play.scene.sprites[0u].name, .other = "hero.hero.move",
+                              .bytes = 15u) == 0),
+              "the binary of a skeleton of Spine imports and bakes as its JSON does");
+    EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
+    (void)platform_file_written(binary, s_spine_binary, sizeof(s_spine_binary) / 2u);
+    cli_check((play_of() == REDDO2D_UNREAD) && refused_at("hero.skel") && (s_play.line == 0u),
+              "a binary of Spine that ends too early stops the play at its path");
+}
+
 static void refusals_checked(void)
 {
     text_written("game.game", "game play\nview 32 24\natlas a gone.atlas\n");
@@ -377,6 +418,7 @@ int program_main(int word_count, char **words)
     painted_checked();
     svg_outlined_checked();
     spine_checked();
+    spine_binary_checked();
     refusals_checked();
     sounds_checked();
     return cli_on_check();

@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// r2d_import.c: Import Spine Skeleton, the command `import-spine <json>` of r2d. The JSON of a skeleton of Spine, at
-// its path from the top of the tree, imports as the text of a skeleton (spine.h). The skeleton goes beside the JSON,
-// with .skeleton in place of the end of its name. The atlas beside the JSON then cuts into the folder of the art. A
-// refusal names the file, the line and the reason. Then r2d starts on the skeleton, as tab starts it
-// (ui/gui/src/window_r2d.c)
+// r2d_import.c: Import Spine Skeleton, the command `import-spine <json|skel>` of r2d. It takes the JSON or the
+// binary of a skeleton of Spine, at its path from the top of the tree. The import writes the text of a skeleton
+// (spine.h) beside that file, with .skeleton in place of the end of its name. The atlas beside the file then cuts into
+// the folder of the art.
+//
+// A refusal names the file, the line and the reason. A refusal of a binary names no line. Then r2d starts on the
+// skeleton, as tab starts it (ui/gui/src/window_r2d.c)
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/art.h"
 #include "../../includes/reddo/reddo2d/spine.h"

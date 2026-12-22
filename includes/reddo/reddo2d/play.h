@@ -4,8 +4,8 @@
 // texts. Then it reads each atlas with its regions, each map with the files of its tilesets, and each sound. An atlas
 // that is a `.skeleton` bakes once, as the play begins.
 //
-// An atlas that is the `.json` of a skeleton of Spine imports first. The atlas beside the JSON cuts into the folder of
-// its art, and then the skeleton bakes (spine.h). Then the scene of the game comes, and each of its images reads once.
+// An atlas that is the `.json` or the `.skel` of a skeleton of Spine imports first. The atlas beside that file cuts
+// into the folder of its art, and then the skeleton bakes (spine.h). Then the scene of the game comes, and each of its images reads once.
 // The play multiplies the colors of each image by their alpha, except the pages of an atlas whose pages hold them so.
 //
 // Last, the play makes its drawn set at the scale of the window, where the caller gives that scale. Each input file
