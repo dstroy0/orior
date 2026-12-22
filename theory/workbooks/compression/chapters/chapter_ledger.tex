@@ -6518,3 +6518,53 @@ planes drawn to 70,000 values & 600 \\
 A control gave each subband a parent, also where the floor above does not split its axes. Its 2 checks of many planes failed, and the check of one small plane passed. The address and the undefined sanitizer name no function of the coder.
 
 Status: proved in Lean and checked on the host. The coder did not change.
+
+\section{\texorpdfstring{The range decoder over any bytes in Lean (host)}{The range decoder over any bytes in Lean (host)}}
+
+The file theory/noise\_\allowbreak{}catalog/NoiseCatalog/Damage.lean takes the range decoder over bytes that no encoder wrote. It takes damaged, short and random ones.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3841\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6159\linewidth-2\tabcolsep\relax}}
+\toprule
+theorem & what it proves \\
+\midrule
+\endhead
+\texttt{bit\allowbreak{}D\_\allowbreak{}steady} & the range stays at 2\textasciicircum{}24 or more, and each word stays inside 32 bits \\
+\texttt{norm\_\allowbreak{}ends} & two turns end each normalization \\
+\texttt{bit\allowbreak{}D\_\allowbreak{}place} & a decision takes two bytes at most \\
+\texttt{drive\_\allowbreak{}takes} & a stream takes four bytes, and two at most for each question to it \\
+\texttt{drive\_\allowbreak{}before} & the bytes past the last place that a decode takes change no answer \\
+\texttt{opens\_\allowbreak{}below} & the code opens below the range, but for four bytes of 255 \\
+\texttt{encode\_\allowbreak{}below} & no encoder writes four bytes of 255 first \\
+\bottomrule
+\end{longtable}
+}
+
+\texttt{drive\_\allowbreak{}before} bounds the harm of damage. A decode that stops before the damaged bytes gives its whole answer. The strips of a floor share a model. Thus damage in one strip can reach the values of every strip after that round.
+
+I first took the code to lie below the range at all times. The proof refuted that: four bytes of 255 at the start put the code at the range. A later shift can then drop the high bits of the code. The decode still ends, and it still reads inside its bytes. Its values are wrong, as they are for any damage.
+
+The check kcr\_\allowbreak{}damage\_\allowbreak{}check writes the Lean's decoder again in C, over numbers of 64 bits. It compares the code, the range and the place after each decision. It ran 8 checks, and 0 failed.
+
+{\small
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.7130\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2870\linewidth-2\tabcolsep\relax}}
+\toprule
+what the check saw & count \\
+\midrule
+\endhead
+streams of random bytes, of runs, and of short lengths & 4,000 \\
+streams that a decode read past their end & 854 \\
+decisions with the code at the range or past it & 10,017 \\
+shifts that dropped a bit of the code & 1,012 \\
+encodes tested for four bytes of 255 & 20,000 \\
+\bottomrule
+\end{longtable}
+}
+
+A control let the decoder read one byte past its end, and 4 of its 8 checks failed. In its first run only 3 failed. My check then changed the bytes past the last place alone, and not those past the end of a short stream. It now changes both. The address and the undefined sanitizer name no function of the coder.
+
+The proof still leaves these out: the containers, and a bound of the length that kcr gives.
+
+Status: proved in Lean and checked on the host. The coder did not change.

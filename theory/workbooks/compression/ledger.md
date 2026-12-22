@@ -4604,3 +4604,45 @@ A control gave each subband a parent, also where the floor above does not split 
 failed, and the check of one small plane passed. The address and the undefined sanitizer name no function of the coder.
 
 Status: proved in Lean and checked on the host. The coder did not change.
+
+## The range decoder over any bytes in Lean (host)
+
+The file theory/noise_catalog/NoiseCatalog/Damage.lean takes the range decoder over bytes that no encoder wrote. It
+takes damaged, short and random ones.
+
+| theorem | what it proves |
+|---|---|
+| `bitD_steady` | the range stays at 2^24 or more, and each word stays inside 32 bits |
+| `norm_ends` | two turns end each normalization |
+| `bitD_place` | a decision takes two bytes at most |
+| `drive_takes` | a stream takes four bytes, and two at most for each question to it |
+| `drive_before` | the bytes past the last place that a decode takes change no answer |
+| `opens_below` | the code opens below the range, but for four bytes of 255 |
+| `encode_below` | no encoder writes four bytes of 255 first |
+
+`drive_before` bounds the harm of damage. A decode that stops before the damaged bytes gives its whole answer. The
+strips of a floor share a model. Thus damage in one strip can reach the values of every strip after that round.
+
+I first took the code to lie below the range at all times. The proof refuted that: four bytes of 255 at the start put
+the code at the range. A later shift can then drop the high bits of the code. The decode still ends, and it still reads
+inside its bytes. Its values are wrong, as they are for any damage.
+
+The check kcr_damage_check writes the Lean's decoder again in C, over numbers of 64 bits. It compares the code, the
+range and the place after each decision. It ran 8 checks, and 0 failed.
+
+| what the check saw | count |
+|---|---:|
+| streams of random bytes, of runs, and of short lengths | 4,000 |
+| streams that a decode read past their end | 854 |
+| decisions with the code at the range or past it | 10,017 |
+| shifts that dropped a bit of the code | 1,012 |
+| encodes tested for four bytes of 255 | 20,000 |
+
+A control let the decoder read one byte past its end, and 4 of its 8 checks failed. In its first run only 3 failed.
+My check then changed the bytes past the last place alone, and not those past the end of a short stream. It now changes
+both. The address and the undefined sanitizer name no
+function of the coder.
+
+The proof still leaves these out: the containers, and a bound of the length that kcr gives.
+
+Status: proved in Lean and checked on the host. The coder did not change.
