@@ -65,6 +65,16 @@ typedef struct
     unsigned long long ahead_distance;
 } DeflateMatcher;
 
+// The codes of the lengths and of the distances, which a call fills once. A length less DEFLATE_MATCH_FLOOR is a place
+// of `length`. A distance less 1 is a place of `near` below 256. From there, `far` has a place for each 128 of them
+typedef struct
+{
+    unsigned char length[256];
+    unsigned char near[256];
+    unsigned char far[256];
+} DeflateCodes;
+
+// The writer of a stream. `bits` holds the last `count` bits, fewer than 8 between two puts
 typedef struct
 {
     unsigned char *out;
@@ -104,9 +114,16 @@ static const unsigned short deflate_distance_base[DEFLATE_DISTANCE_CODES] = {
     1u,   2u,   3u,   4u,   5u,   7u,    9u,    13u,   17u,   25u,   33u,   49u,   65u,    97u,    129u,
     193u, 257u, 385u, 513u, 769u, 1025u, 1537u, 2049u, 3073u, 4097u, 6145u, 8193u, 12289u, 16385u, 24577u};
 
-unsigned int deflate_length_code(unsigned int length);
+void deflate_codes_filled(DeflateCodes *codes);
 
-unsigned int deflate_distance_code(unsigned int distance);
+// The code of a distance. It reads both tables, and no branch picks between them
+EMBED_INLINE unsigned int deflate_distance_code(const DeflateCodes *codes, unsigned int distance)
+{
+    const unsigned int over = distance - 1u;
+    const unsigned int near = codes->near[over & 255u];
+    const unsigned int far = codes->far[over >> 7u];
+    return (over < 256u) ? near : far;
+}
 
 // The tokens of the input from the byte at `*at`, at max `room` of them into `tokens`. `*at` takes the byte after the
 // last token. The parts of an input give the tokens of the whole, in turn. The answer is the count of tokens

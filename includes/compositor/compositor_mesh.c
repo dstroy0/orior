@@ -50,56 +50,63 @@ EMBED_INLINE unsigned long long mesh_mixed(unsigned long long first, unsigned lo
     return (((first * (256u - share)) + (second * share) + MESH_LANE_HALF) >> 8u) & MESH_LANES;
 }
 
-// The texel at `x`, `y` of the image, with its colors multiplied by its alpha
-EMBED_INLINE embed_u32 mesh_texel(const CompositorTrianglesCfg *args, embed_u32 x, embed_u32 y)
+// The texel `at` of the image as lanes, with its colors multiplied by its alpha. The four lanes take one multiply. The
+// alpha lane starts at 255, and its product rounds to the alpha itself. Each lane rounds as compositor_rounded rounds
+EMBED_INLINE unsigned long long mesh_texel(const Raster *source, size_t at, int premultiplied)
 {
-    const embed_u32 pixel = args->source->pixels[((size_t)y * args->source->width) + x];
-    if (args->premultiplied != 0)
+    const embed_u32 pixel = source->pixels[at];
+    if (premultiplied != 0)
     {
-        return pixel;
+        return mesh_spread(pixel);
     }
-    const embed_u32 alpha = pixel >> 24u;
-    embed_u32 made = alpha << 24u;
-    for (embed_u32 shift = 0u; shift < 24u; shift += 8u)
-    {
-        made |= compositor_scaled((pixel >> shift) & 0xffu, alpha) << shift;
-    }
-    return made;
+    const unsigned long long lifted = (mesh_spread(pixel | 0xff000000u) * (pixel >> 24u)) + MESH_LANE_HALF;
+    return ((lifted + ((lifted >> 8u) & MESH_LANES)) >> 8u) & MESH_LANES;
 }
 
-// The column or row of the image at `place`. A place past an edge of the image takes the texel at that edge
-EMBED_INLINE embed_u32 mesh_texel_place(float place, embed_u32 size)
+// The whole part of `place`, rounded down. The place is past -1 and below the side of the image plus 1. Thus it fits
+EMBED_INLINE embed_i32 mesh_floor(float place)
 {
-    // The place is past -1 and below the side of the image plus 1. Thus its whole part fits
-    const long long whole = (long long)arith_floor_f32(place);
-    return (whole < 0LL) ? 0u : ((whole >= (long long)size) ? (size - 1u) : (embed_u32)whole);
+    const embed_i32 whole = (embed_i32)place;
+    return whole - ((place < (float)whole) ? 1 : 0);
 }
 
-// The color of the image at `u`, `v`, each 0 to 1 across the image: the nearest texel, or the mix of the four nearest
-EMBED_INLINE embed_u32 mesh_sampled(const CompositorTrianglesCfg *args, float u, float v)
+// The column or row `whole` of an image of `size` of them. A place past an edge takes the texel at that edge
+EMBED_INLINE size_t mesh_kept(embed_i32 whole, embed_i32 size)
 {
-    const float across = u * (float)args->source->width;
-    const float down = v * (float)args->source->height;
-    if (args->linear == 0)
+    const embed_i32 above = (whole < 0) ? 0 : whole;
+    // the place is 0 or more after the first bound
+    return (size_t)((above < size) ? above : (size - 1));
+}
+
+// The color of the image at `u`, `v`, each 0 to 1 across the image: the nearest texel, or the mix of the four nearest.
+// The caller gives `linear` and `premultiplied` as constants, and the fill thus has no branch on them
+EMBED_INLINE embed_u32 mesh_sampled(const Raster *source, float u, float v, int linear, int premultiplied)
+{
+    // the side of an image fits a signed word
+    const embed_i32 width = (embed_i32)source->width;
+    const embed_i32 height = (embed_i32)source->height;
+    const float across = u * (float)source->width;
+    const float down = v * (float)source->height;
+    if (linear == 0)
     {
-        return mesh_texel(args, mesh_texel_place(across, args->source->width),
-                          mesh_texel_place(down, args->source->height));
+        const size_t row = mesh_kept(mesh_floor(down), height) * source->width;
+        return mesh_pack(mesh_texel(source, row + mesh_kept(mesh_floor(across), width), premultiplied));
     }
     const float left = across - 0.5f;
     const float top = down - 0.5f;
-    const float left_whole = arith_floor_f32(left);
-    const float top_whole = arith_floor_f32(top);
+    const embed_i32 column = mesh_floor(left);
+    const embed_i32 line = mesh_floor(top);
     // each share is 0 to 256
-    const embed_u32 share_x = (embed_u32)(((left - left_whole) * 256.0f) + 0.5f);
-    const embed_u32 share_y = (embed_u32)(((top - top_whole) * 256.0f) + 0.5f);
-    const embed_u32 x0 = mesh_texel_place(left_whole, args->source->width);
-    const embed_u32 x1 = mesh_texel_place(left_whole + 1.0f, args->source->width);
-    const embed_u32 y0 = mesh_texel_place(top_whole, args->source->height);
-    const embed_u32 y1 = mesh_texel_place(top_whole + 1.0f, args->source->height);
-    const unsigned long long upper =
-        mesh_mixed(mesh_spread(mesh_texel(args, x0, y0)), mesh_spread(mesh_texel(args, x1, y0)), share_x);
-    const unsigned long long lower =
-        mesh_mixed(mesh_spread(mesh_texel(args, x0, y1)), mesh_spread(mesh_texel(args, x1, y1)), share_x);
+    const embed_u32 share_x = (embed_u32)(((left - (float)column) * 256.0f) + 0.5f);
+    const embed_u32 share_y = (embed_u32)(((top - (float)line) * 256.0f) + 0.5f);
+    const size_t x0 = mesh_kept(column, width);
+    const size_t x1 = mesh_kept(column + 1, width);
+    const size_t row0 = mesh_kept(line, height) * source->width;
+    const size_t row1 = mesh_kept(line + 1, height) * source->width;
+    const unsigned long long upper = mesh_mixed(mesh_texel(source, row0 + x0, premultiplied),
+                                                mesh_texel(source, row0 + x1, premultiplied), share_x);
+    const unsigned long long lower = mesh_mixed(mesh_texel(source, row1 + x0, premultiplied),
+                                                mesh_texel(source, row1 + x1, premultiplied), share_x);
     return mesh_pack(mesh_mixed(upper, lower, share_y));
 }
 
@@ -163,6 +170,63 @@ EMBED_INLINE long long mesh_bounded(long long pixel, long long low, long long hi
     return (pixel < low) ? low : ((pixel > high) ? high : pixel);
 }
 
+// An edge of a triangle along one row. It has its weight at the pixel in column 0, and the step of the weight from a
+// pixel to the next. Last comes the least weight of a pixel in the triangle
+typedef struct
+{
+    long long weight;
+    long long step;
+    long long least;
+} MeshEdge;
+
+EMBED_INLINE MeshEdge mesh_edge_row(const MeshVertex *from, const MeshVertex *to, long long center_y)
+{
+    return (MeshEdge){.weight = mesh_edge(from, to, MESH_HALF, center_y),
+                      .step = (from->y - to->y) * MESH_STEPS,
+                      // a pixel on an edge that its triangle does not take needs the edge above 0
+                      .least = mesh_edge_takes(from, to) ? 0LL : 1LL};
+}
+
+// The columns `span[0]` to `span[1]` of a row less those outside of the edge. A weight goes up or down by one step a
+// pixel. Thus one divide gives the first or the last column inside, and no pixel of the row needs a test
+EMBED_INLINE void mesh_edge_cut(const MeshEdge *edge, long long *span)
+{
+    const long long lack = edge->least - edge->weight;
+    if (edge->step > 0LL)
+    {
+        const long long first = (lack <= 0LL) ? 0LL : ((lack + edge->step - 1LL) / edge->step);
+        span[0] = (first > span[0]) ? first : span[0];
+        return;
+    }
+    // a weight that does not go up is under its least value from here on, or on the whole row
+    const long long last = (lack > 0LL) ? -1LL : ((edge->step == 0LL) ? span[1] : (lack / edge->step));
+    span[1] = (last < span[1]) ? last : span[1];
+}
+
+// The pixels `span[0]` to `span[1]` of the row `row` of the triangle, whose edges are `edges`, each the edge across from
+// the vertex of the same place in `vertex`
+EMBED_INLINE void mesh_row_filled(const CompositorTrianglesCfg *args, const MeshVertex *const *vertex,
+                                  const MeshEdge *edges, const long long *span, float share, Color *row, int linear,
+                                  int premultiplied)
+{
+    const Raster source = *args->source;
+    long long weight_a = edges[0].weight + (edges[0].step * span[0]);
+    long long weight_b = edges[1].weight + (edges[1].step * span[0]);
+    long long weight_c = edges[2].weight + (edges[2].step * span[0]);
+    for (long long x = span[0]; x <= span[1]; x += 1LL)
+    {
+        const float part_a = (float)weight_a * share;
+        const float part_b = (float)weight_b * share;
+        const float part_c = (float)weight_c * share;
+        const float u = (part_a * vertex[0]->u) + (part_b * vertex[1]->u) + (part_c * vertex[2]->u);
+        const float v = (part_a * vertex[0]->v) + (part_b * vertex[1]->v) + (part_c * vertex[2]->v);
+        row[x] = mesh_over(row[x], mesh_sampled(&source, u, v, linear, premultiplied));
+        weight_a += edges[0].step;
+        weight_b += edges[1].step;
+        weight_c += edges[2].step;
+    }
+}
+
 // The triangle `a`, `b`, `c` filled into the target, whose area `area` is above 0. The box of the triangle goes one
 // pixel past each side, since a divide of a place below 0 rounds toward 0
 static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshVertex *a, const MeshVertex *b,
@@ -175,31 +239,29 @@ static void mesh_triangle_filled(const CompositorTrianglesCfg *args, const MeshV
     const long long right = mesh_bounded((mesh_highest(a->x, b->x, c->x) / MESH_STEPS) + 1LL, 0LL, last_x);
     const long long top = mesh_bounded((mesh_lowest(a->y, b->y, c->y) / MESH_STEPS) - 1LL, 0LL, last_y);
     const long long bottom = mesh_bounded((mesh_highest(a->y, b->y, c->y) / MESH_STEPS) + 1LL, 0LL, last_y);
-    // a pixel on an edge that its triangle does not take needs the edge above 0
-    const long long bias_a = mesh_edge_takes(b, c) ? 0LL : -1LL;
-    const long long bias_b = mesh_edge_takes(c, a) ? 0LL : -1LL;
-    const long long bias_c = mesh_edge_takes(a, b) ? 0LL : -1LL;
+    const MeshVertex *const vertex[3] = {a, b, c};
     const float share = 1.0f / (float)area;
     for (long long y = top; y <= bottom; y += 1LL)
     {
         const long long center_y = (y * MESH_STEPS) + MESH_HALF;
+        const MeshEdge edges[3] = {mesh_edge_row(b, c, center_y), mesh_edge_row(c, a, center_y),
+                                   mesh_edge_row(a, b, center_y)};
+        long long span[2] = {left, right};
+        mesh_edge_cut(&edges[0], span);
+        mesh_edge_cut(&edges[1], span);
+        mesh_edge_cut(&edges[2], span);
         Color *const row = target->pixels + ((size_t)y * target->width);
-        for (long long x = left; x <= right; x += 1LL)
+        if (args->linear == 0)
         {
-            const long long center_x = (x * MESH_STEPS) + MESH_HALF;
-            const long long weight_a = mesh_edge(b, c, center_x, center_y);
-            const long long weight_b = mesh_edge(c, a, center_x, center_y);
-            const long long weight_c = mesh_edge(a, b, center_x, center_y);
-            if (((weight_a + bias_a) < 0LL) || ((weight_b + bias_b) < 0LL) || ((weight_c + bias_c) < 0LL))
-            {
-                continue;
-            }
-            const float part_a = (float)weight_a * share;
-            const float part_b = (float)weight_b * share;
-            const float part_c = (float)weight_c * share;
-            const float u = (part_a * a->u) + (part_b * b->u) + (part_c * c->u);
-            const float v = (part_a * a->v) + (part_b * b->v) + (part_c * c->v);
-            row[x] = mesh_over(row[x], mesh_sampled(args, u, v));
+            mesh_row_filled(args, vertex, edges, span, share, row, 0, args->premultiplied);
+        }
+        else if (args->premultiplied != 0)
+        {
+            mesh_row_filled(args, vertex, edges, span, share, row, 1, 1);
+        }
+        else
+        {
+            mesh_row_filled(args, vertex, edges, span, share, row, 1, 0);
         }
     }
 }

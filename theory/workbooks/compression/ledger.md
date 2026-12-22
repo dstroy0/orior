@@ -3306,14 +3306,20 @@ block is part of the form. The bench utils/bench/kcr_growth gives the bytes and 
 Blocks of 2 MiB keep the time of blocks of 1 MiB and lose less. The byte form of hst_acs grows 81,731 bytes over one
 block. It still takes 802,076 bytes fewer than the crystal, and it stays the least form of the four.
 
-The matcher of deflate finds at each place the longest match in the window of 32,768 bytes, and the nearest of the
+The matcher of the byte coder finds at each place the longest match in the window of 32,768 bytes, and the nearest of the
 longest. The parse puts each place before the find into the tables, and no other. The answer of a find thus depends on
 the input alone, and any matcher with the same answer gives the same tokens.
 
 A chain walks each earlier place of a key in the window. On noisy samples most keys have long chains, and the walk takes
 the time. A binary tree of each key holds the same places in the order of their bytes, the nearest at the top. Its find
-reads one path, and the nearest of the longest lies on that path. The tree replaces the chain in deflate and in the byte
-coder. The bench gives the byte form with each matcher, on the 5960X:
+reads one path, and the nearest of the longest lies on that path. The byte coder takes the tree.
+
+The matcher of deflate takes the chain with a bound of 64 places. An insert into a chain is one store, and an insert
+into a tree is a whole find. The parse of an image thus searches only where a token starts. A match has 5 bytes or
+more, as the codes of a shorter one cost more than its bytes do. The 17 pages of 2,048 by 2,048 pixels of a baked
+skeleton take 48,268,193 bytes with the chain, and 49,470,491 bytes with the tree.
+
+The bench gives the byte form with each matcher, on the 5960X:
 
 | set | bytes, chain and tree | chain | tree |
 |---|---|---|---|

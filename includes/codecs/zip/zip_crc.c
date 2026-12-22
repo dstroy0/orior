@@ -85,6 +85,9 @@ unsigned long long zip_crc32_combined(unsigned long long crc_before, unsigned lo
 // the most bytes the sums take before they reduce. The high sum stays far below 64 bits after this many
 #define ZIP_ADLER_RUN 1048576ULL
 
+// the bytes of a block of the sums
+#define ZIP_ADLER_BLOCK 32u
+
 unsigned long long zip_adler32(const unsigned char *bytes, unsigned long long length)
 {
     unsigned long long low = 1ULL;
@@ -93,6 +96,21 @@ unsigned long long zip_adler32(const unsigned char *bytes, unsigned long long le
     while (at < length)
     {
         const unsigned long long run_end = ((length - at) > ZIP_ADLER_RUN) ? (at + ZIP_ADLER_RUN) : length;
+        // A block adds its bytes to the low sum. The high sum takes the low sum before the block once for each byte. It takes
+        // each byte once for each low sum from its own place on. No step of a block needs the step before it, and the
+        // compiler puts a block in vectors
+        for (; (run_end - at) >= ZIP_ADLER_BLOCK; at += ZIP_ADLER_BLOCK)
+        {
+            unsigned int sum = 0u;
+            unsigned int weighted = 0u;
+            for (unsigned int place = 0u; place < ZIP_ADLER_BLOCK; place += 1u)
+            {
+                sum += bytes[at + place];
+                weighted += (ZIP_ADLER_BLOCK - place) * bytes[at + place];
+            }
+            high += (low * ZIP_ADLER_BLOCK) + weighted;
+            low += sum;
+        }
         while (at < run_end)
         {
             low += bytes[at];

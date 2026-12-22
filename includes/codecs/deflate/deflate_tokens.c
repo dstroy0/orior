@@ -16,7 +16,7 @@ static unsigned int deflate_top_bit(unsigned int value)
     return 63u - (unsigned int)EMBED_CALL(clz.lead, ClzCfg, .val = value);
 }
 
-unsigned int deflate_length_code(unsigned int length)
+static unsigned int deflate_length_made(unsigned int length)
 {
     // The codes from 8 up go four to each power of two. The two bits below the top bit pick one of the four. The
     // longest match has a code of its own
@@ -33,7 +33,7 @@ unsigned int deflate_length_code(unsigned int length)
     return (4u * (top - 1u)) + ((over >> (top - 2u)) & 3u);
 }
 
-unsigned int deflate_distance_code(unsigned int distance)
+static unsigned int deflate_distance_made(unsigned int distance)
 {
     // the codes from 2 up go two to each power of two, and the bit below the top bit picks one of the two
     const unsigned int over = distance - 1u;
@@ -45,8 +45,19 @@ unsigned int deflate_distance_code(unsigned int distance)
     return (2u * top) + ((over >> (top - 1u)) & 1u);
 }
 
+void deflate_codes_filled(DeflateCodes *codes)
+{
+    for (unsigned int at = 0u; at < 256u; at += 1u)
+    {
+        // a code is below 30, and fits a byte
+        codes->length[at] = (unsigned char)deflate_length_made(at + (unsigned int)DEFLATE_MATCH_FLOOR);
+        codes->near[at] = (unsigned char)deflate_distance_made(at + 1u);
+        codes->far[at] = (unsigned char)deflate_distance_made((at << 7u) + 1u);
+    }
+}
+
 // the four bytes at `at`, which the input holds
-static embed_u32 deflate_word(const DeflateMatcher *matcher, unsigned long long at)
+EMBED_INLINE embed_u32 deflate_word(const DeflateMatcher *matcher, unsigned long long at)
 {
     // the read gives 32 bits
     return (embed_u32)EMBED_CALL(parva_extremitas.rd, EndianCfg, .src = matcher->in + at, .width = MMGR_ENDIAN_32);
@@ -54,7 +65,7 @@ static embed_u32 deflate_word(const DeflateMatcher *matcher, unsigned long long 
 
 // The place `at` put at the head of the chain of its key. The answer is the head before it, a place plus 1, or 0. One
 // multiply and one shift give the key: the top bits of the low 32 bits of the word times Knuth's multiplier
-static unsigned long long deflate_chained(DeflateMatcher *matcher, unsigned long long at)
+EMBED_INLINE unsigned long long deflate_chained(DeflateMatcher *matcher, unsigned long long at)
 {
     const unsigned long long spread = (deflate_word(matcher, at) * DEFLATE_KEY_MULTIPLIER) & 0xFFFFFFFFULL;
     embed_u32 *const head = &matcher->heads[spread >> (32u - matcher->key_bits)];
@@ -170,6 +181,26 @@ static unsigned long long deflate_find(DeflateMatcher *matcher, unsigned long lo
     return matcher->ahead_length;
 }
 
+// The places from `from` whose words lie in a run of one byte that ends before `end`, put into their chain. The place
+// before `from` is in it already. They all have one key, and the place before each is the place beside it. Thus
+// each takes one store. The answer is the first place that is not in yet
+static unsigned long long deflate_run_chained(DeflateMatcher *matcher, unsigned long long from, unsigned long long end)
+{
+    const unsigned long long last = end - DEFLATE_WORD_BYTES;
+    if (last <= from)
+    {
+        return from;
+    }
+    for (unsigned long long next = from; next < last; next += 1ULL)
+    {
+        // the place before `next`, plus 1. DEFLATE_INPUT_CEILING bounds the input, and it fits 32 bits
+        matcher->chain[next & (DEFLATE_WINDOW - 1ULL)] = (embed_u32)next;
+    }
+    (void)deflate_chained(matcher, last);
+    matcher->chain[last & (DEFLATE_WINDOW - 1ULL)] = (embed_u32)last;
+    return last + 1ULL;
+}
+
 static void deflate_token(DeflateToken *tokens, unsigned long long *count, unsigned long long length,
                           unsigned long long value)
 {
@@ -211,7 +242,9 @@ unsigned long long deflate_parse_part(DeflateMatcher *matcher, unsigned long lon
         const unsigned long long keyed =
             (matcher->in_bytes >= DEFLATE_WORD_BYTES) ? (matcher->in_bytes - DEFLATE_WORD_BYTES + 1ULL) : 0ULL;
         const unsigned long long end = ((at + length) < keyed) ? (at + length) : keyed;
-        for (unsigned long long next = at + (asks ? 2ULL : 1ULL); next < end; next += 1ULL)
+        const unsigned long long from = at + (asks ? 2ULL : 1ULL);
+        for (unsigned long long next = (distance == 1ULL) ? deflate_run_chained(matcher, from, at + length) : from;
+             next < end; next += 1ULL)
         {
             (void)deflate_chained(matcher, next);
         }

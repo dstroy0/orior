@@ -97,8 +97,12 @@ EMBED_INLINE unsigned int png_write_cost(const PngWriteCtx *args, unsigned int f
 }
 
 // the row of `args` under the filter `filter` into its room
-EMBED_INLINE void png_write_row_put(const PngWriteCtx *args, unsigned int filter)
+EMBED_INLINE void png_write_row_put(const PngWriteCtx *given, unsigned int filter)
 {
+    // A store of a byte can change any object that a pointer reaches. This copy is out of its reach, and the loop thus
+    // reads each pointer once
+    const PngWriteCtx kept = *given;
+    const PngWriteCtx *const args = &kept;
     for (unsigned int at = 0u; at < PNG_WRITE_PIXEL; at += 1u)
     {
         args->out[at] = png_write_filtered(args, filter, at, 1u);
@@ -185,11 +189,11 @@ static void png_write_rows_put(const Reddo2dPngCfg *args, unsigned char *rows)
         unsigned char *const row = rows + (y * stride) + 1ULL;
         for (unsigned int x = 0u; x < args->width; x += 1u)
         {
+            // red and blue change places, and the word then has the order of the format from its low byte up
             const Color pixel = pixels[x];
-            row[(x * PNG_WRITE_PIXEL) + 0u] = (unsigned char)((pixel >> 16u) & 0xffu);
-            row[(x * PNG_WRITE_PIXEL) + 1u] = (unsigned char)((pixel >> 8u) & 0xffu);
-            row[(x * PNG_WRITE_PIXEL) + 2u] = (unsigned char)(pixel & 0xffu);
-            row[(x * PNG_WRITE_PIXEL) + 3u] = (unsigned char)(pixel >> 24u);
+            const Color turned = (pixel & 0xff00ff00u) | ((pixel >> 16u) & 0xffu) | ((pixel & 0xffu) << 16u);
+            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = row + ((size_t)x * PNG_WRITE_PIXEL), .val = turned,
+                             .width = MMGR_ENDIAN_32);
         }
     }
 }
