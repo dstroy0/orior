@@ -42,9 +42,9 @@
 #include "../../includes/window/work.h"
 #include "../gui/src/chrome.h"
 #include "../gui/src/window_ground.h"
+#include "game/game_editor.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
-#include "game/game_editor.h"
 #include "view/gameview.h"
 #include "view/skeletonview.h"
 
@@ -70,6 +70,10 @@
 #define R2D_TOOL_PREVIEW 5u
 #define R2D_TOOL_PREFERENCES 6u
 #define R2D_TOOLS 7u
+
+// The tools of the strip where the file is a .game, at their places: the light batches
+#define R2D_GAME_TOOL_BATCHING 0u
+#define R2D_GAME_TOOLS 1u
 
 // the rectangles of the hit test that the caption gives way to: the eye in the bar
 #define R2D_HIT_CLIENTS 1u
@@ -142,7 +146,7 @@ extern R2d g_r2d;
 extern const SystemEvents g_r2d_events;
 
 // The r2d of a call and a text. Then the words of a command and their count, an input of the window, and the size and
-// scale of the client
+// scale of the client. Last the place of a tool on the strip
 typedef struct
 {
     R2d *r2d;
@@ -153,7 +157,15 @@ typedef struct
     unsigned int width;
     unsigned int height;
     int scale;
+    unsigned int at;
 } R2dCfg;
+
+// the tools of a strip at their places, and their count
+typedef struct
+{
+    const Tool *tools;
+    unsigned int count;
+} R2dToolSet;
 
 // the words of the program and their count, as program_main takes them
 typedef struct
@@ -186,6 +198,19 @@ int r2d_refused(const R2dCfg *args);
 // (r2d_import.c). 1 where r2d ran it, 0 with the reason said where it refused it, and REACH_NONE where r2d has no such
 // command (r2d_chrome.c)
 int r2d_command_run(const R2dCfg *args);
+// The tools of the strip: those of the game editor where the file of `r2d` is a .game, and else those of the skeleton
+// editor (r2d_tools.c)
+const R2dToolSet *r2d_tool_set(const R2dCfg *args);
+// the place among the tools of `r2d` of the tool whose command is `text`, their count where no tool has it
+// (r2d_tools.c)
+unsigned int r2d_tool_of(const R2dCfg *args);
+// The tool `at` of the strip used. For a skeleton, a mode set, a view put at the foot, or the play started or stopped.
+// Preview and Preferences each open or close their window. For a game, the light batches opened or closed (r2d_tools.c)
+void r2d_tool_used(const R2dCfg *args);
+// The tools of the strip lit by the state of the editor. The tool of the mode is lit, and in animate mode the tool of
+// the view at the foot. The play is lit while it plays. Preview, Preferences and the light batches are each lit while
+// they are open (r2d_tools.c)
+void r2d_tools_lit(const R2dCfg *args);
 // The command `text` of Import Spine Skeleton, with the path of the JSON from the top of the tree as its one word. The
 // JSON imports into a skeleton beside it, and the atlas beside it cuts into the folder of the art. Then r2d starts on
 // the skeleton. 1 where the skeleton went, 0 with the reason said, and REACH_NONE where `text` is another command

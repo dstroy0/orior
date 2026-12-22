@@ -309,6 +309,7 @@ static void light_put(LightGather *gather, unsigned int index, const embed_i32 *
         // the bits of an order, its sign turned, so that the order of the words is the order of the light orders
         const embed_u32 order = (embed_u32)value[REDDO2D_LIGHT_ORDER] ^ 0x80000000u;
         scene->lamps_gathered[gather->lamps] = made;
+        scene->lamp_light[gather->lamps] = index;
         scene->lamp_order[gather->lamps] = ((embed_u64)order << 32u) | gather->lamps;
     }
     gather->lamps += 1u;
@@ -1115,7 +1116,7 @@ static unsigned int light_greatest(unsigned int one, unsigned int two, unsigned 
 // and the alignment of their words thus holds
 static embed_u64 light_tables_bytes(unsigned int lamps, unsigned int points, unsigned int edges)
 {
-    return ((embed_u64)lamps * ((2u * sizeof(embed_u64)) + (2u * sizeof(CompositorLamp)))) +
+    return ((embed_u64)lamps * ((2u * sizeof(embed_u64)) + (2u * sizeof(CompositorLamp)) + sizeof(embed_u32))) +
            ((embed_u64)points * sizeof(CompositorPoint)) +
            ((embed_u64)edges * (sizeof(CompositorEdge) + sizeof(embed_u32)));
 }
@@ -1139,6 +1140,8 @@ static void light_tables_laid(Reddo2dScene *scene, unsigned char *cell, unsigned
     scene->edges = (CompositorEdge *)(void *)place;
     place += (embed_u64)edges * sizeof(CompositorEdge);
     scene->edge_group = (embed_u32 *)(void *)place;
+    place += (embed_u64)edges * sizeof(embed_u32);
+    scene->lamp_light = (embed_u32 *)(void *)place;
     scene->lamps_room = lamps;
     scene->points_room = points;
     scene->edges_room = edges;

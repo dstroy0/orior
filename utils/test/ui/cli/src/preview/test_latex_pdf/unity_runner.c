@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/preview/latex_pdf.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -94,10 +95,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/preview/test_latex_pdf/test_latex_pdf.c");
-  run_test(test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated, "test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated", 56);
-  run_test(test_a_text_longer_than_a_page_goes_out_on_as_many_pages, "test_a_text_longer_than_a_page_goes_out_on_as_many_pages", 83);
-  run_test(test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf, "test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf", 109);
-  run_test(test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels, "test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels", 138);
+  run_test(test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated, "test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated", 110);
+  run_test(test_a_text_longer_than_a_page_goes_out_on_as_many_pages, "test_a_text_longer_than_a_page_goes_out_on_as_many_pages", 137);
+  run_test(test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf, "test_a_research_paper_goes_out_on_as_many_pages_as_its_shipped_pdf", 163);
+  run_test(test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels, "test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels", 192);
 
   return UNITY_END();
 }

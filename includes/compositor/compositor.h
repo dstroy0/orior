@@ -40,6 +40,7 @@ typedef struct CompositorNormalsCfg CompositorNormalsCfg;
 typedef struct CompositorLampsCfg CompositorLampsCfg;
 typedef struct CompositorCastersCfg CompositorCastersCfg;
 typedef struct CompositorRoomCfg CompositorRoomCfg;
+typedef struct CompositorReachedCfg CompositorReachedCfg;
 typedef struct CompositorBlurCfg CompositorBlurCfg;
 typedef struct CompositorShadowCfg CompositorShadowCfg;
 typedef struct CompositorReplayCfg CompositorReplayCfg;
@@ -419,6 +420,16 @@ typedef struct
     embed_i32 height;
 } CompositorRect;
 
+// What a lamp reaches on one layer. `box` is the box that it lights in the pixels of the surface, cut to the surface.
+// `tiles` counts in tiles. It holds each tile whose light the lamp changes, with the reach of a texel of the light.
+// `edges` is the count of the caster edges that can shadow the box, 0 for a lamp with no shadows
+typedef struct
+{
+    CompositorRect box;
+    CompositorRect tiles;
+    embed_u32 edges;
+} CompositorReached;
+
 // The sizes of a compositor. They are the widest and tallest surface, and the most commands that a layer records. Then
 // come the rectangles that the clip ring of a surface holds before it folds. Then come the retained tiles of all the
 // surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
@@ -631,6 +642,10 @@ int compositor_lamps(const CompositorLampsCfg *args);
 // The caster edges over `surface` set to the `count` of `edges`. The call marks the tiles that each shadowed lamp
 // reaches. The result is 1, or 0 with no change where the surface is not open or the count passes its limit
 int compositor_casters(const CompositorCastersCfg *args);
+// What the lamp `lamp` of `surface` reaches on the layer `layer`, into `reached_out`. The compositor holds the places
+// of its edges among the edges of the surface in `edge_reaching`, until the next compose or the next call. The result
+// is 1, or 0 where the surface is not open, or the lamp is not there or does not light the layer
+int compositor_lamp_reached(const CompositorReachedCfg *args);
 // the bytes of a room of `lamps` lamps, `points` points and `edges` edges for each surface
 embed_u64 compositor_lamp_room_bytes(const CompositorRoomCfg *args);
 // The room of the lamps of `compositor` placed in `block` of `bytes`, at `lamps`, `points` and `edges`. The block is
@@ -861,6 +876,15 @@ struct CompositorCastersCfg
     embed_u32 surface;
     const CompositorEdge *edges;
     embed_u32 count;
+};
+
+struct CompositorReachedCfg
+{
+    Compositor *compositor;
+    embed_u32 surface;
+    embed_u32 lamp;
+    embed_u32 layer;
+    CompositorReached *reached_out;
 };
 
 struct CompositorRoomCfg
@@ -1133,14 +1157,16 @@ typedef struct
     float (*falloff)(float share, float strength);
     embed_u64 (*room_bytes)(const CompositorRoomCfg *args);
     int (*roomed)(const CompositorRoomCfg *args);
+    int (*reached)(const CompositorReachedCfg *args);
 } CompositorLampNs;
-EMBED_TABLE_LAYOUT(CompositorLampNs, set, casters, falloff, room_bytes, roomed);
+EMBED_TABLE_LAYOUT(CompositorLampNs, set, casters, falloff, room_bytes, roomed, reached);
 EMBED_TABLE_STORAGE CompositorLampNs compositor_lamp EMBED_UNUSED = {
     .set = compositor_lamps,
     .casters = compositor_casters,
     .falloff = compositor_lamp_falloff,
     .room_bytes = compositor_lamp_room_bytes,
     .roomed = compositor_lamp_roomed,
+    .reached = compositor_lamp_reached,
 };
 
 typedef struct

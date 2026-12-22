@@ -381,6 +381,11 @@ int program_main(int word_count, char **words)
     }
     EMBED_CALL(window_icons.init, IconsCfg, .icons = &r2d->icons);
     r2d->palette = EMBED_CALL(palette_scheme.palette, PaletteCfg, .scheme = SCHEME_DARK);
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("menu.r2d.r2d-setup"),
+                         .other = "Setup", .cap = LABEL_MAX_LEN) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = command_line_message("window.close"), .other = "Close",
+                             .cap = LABEL_MAX_LEN),
+              "the messages of r2d and of the library read from one catalog");
     if (!r2d_file_opened(r2d))
     {
         return cli_on_check();

@@ -5,9 +5,10 @@
 // one pixel of the frame to one pixel of the window. The shape of the draw copies the viewport of the skeleton view
 // (skeletonview_draw.c). The rows of the inspector copy the fields of the print form (printform.c)
 #include "gameview.h"
+#include "gameview_batch.h"
 
-#include "../game/game_editor.h"
 #include "../../../includes/window/image.h"
+#include "../game/game_editor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the first row of the inspector that shows, as the wheel moved it
@@ -197,7 +198,10 @@ static void gameview_points_draw(const WorkCfg *args, Rect place, const R2dGameE
 
 // One row of the inspector at `line`. The key stands at the left in the quiet color. The value stands at the right,
 // in the signal color where it is a refusal. The row of the edit shows the field on the ground of a selection, with
-// the caret after its last character
+// the caret after its last character.
+//
+// The name of a light batch takes the signal color. A lamp that a batch beside its batch lacks takes the link color.
+// The row of the selected lamp stands on the ground of a selection
 static void gameview_row_draw(const WorkCfg *args, Rect line, unsigned int index, const R2dGameEditorShown *shown)
 {
     R2dGameEditorRow row;
@@ -206,6 +210,24 @@ static void gameview_row_draw(const WorkCfg *args, Rect line, unsigned int index
         return;
     }
     const Palette *const palette = args->palette;
+    if (row.kind != R2D_GAME_EDITOR_ROW_KEY)
+    {
+        const int apart = (line.width * 2) / 5;
+        const Rect name = {line.x, line.y, apart, line.height};
+        const Rect counts = {line.x + apart, line.y, line.width - apart, line.height};
+        if (index == shown->batch_row)
+        {
+            EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
+                       .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = args->rect),
+                       .color = palette->selection);
+        }
+        const Color color = (row.kind == R2D_GAME_EDITOR_ROW_PARTS) ? palette->link : palette->text;
+        gameview_text_draw(args, name, row.key,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row.key, .cap = R2D_GAME_EDITOR_VALUE_BYTES),
+                           (row.kind == R2D_GAME_EDITOR_ROW_BATCH) ? palette->signal : color, name);
+        gameview_text_draw(args, counts, row.value, row.length, color, counts);
+        return;
+    }
     const int half = line.width / 2;
     const Rect key = {line.x, line.y, half, line.height};
     const Rect value = {line.x + half, line.y, line.width - half, line.height};
@@ -258,7 +280,8 @@ static void gameview_inspector_draw(const WorkCfg *args, const R2dGameEditorShow
 }
 
 // The view drawn: the well, then the frame in the middle of the room with its handles, or the refusal in its place.
-// The inspector stands at the right
+// While the light batches are open, the tiles and the edges of the selected lamp stand in place of the handles. The
+// inspector stands at the right
 static void gameview_drawn(const WorkCfg *args)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->rect,
@@ -278,6 +301,11 @@ static void gameview_drawn(const WorkCfg *args)
     }
     EMBED_CALL(window_image.draw, WindowImageCfg, .raster = args->raster, .place = place, .clip = args->rect,
                .source = (WindowImage){0u, 0u, 0u, shown.width, shown.height}, .row = r2d_game_editor_row);
+    if (shown.batching != 0u)
+    {
+        gameview_batch_draw(args, place, &shown);
+        return;
+    }
     gameview_bodies_draw(args, place, &shown);
     gameview_handles_draw(args, place, &shown);
     gameview_points_draw(args, place, &shown);

@@ -119,9 +119,11 @@ typedef struct
 // the images that the compositor holds, at that scale. The make puts the frames there at the scale 1. Then it holds
 // the order of the draw of the instances, with the room that its sort takes.
 //
-// The lamps of the last draw follow, as it gathers them and in their light order, with the keys of their sort. Then
-// come the points of the freeform lamps and the edges of the shadow casters. The composite group of the caster of each
-// edge comes next, 0 for no group. The room of each of these comes after them.
+// The lamps of the last draw follow, as it gathers them and in their light order, with the keys of their sort. The low
+// word of the key at a place of the light order is the place of its lamp in the gather. `lamp_light` holds the light
+// of the game that gave each lamp, at its place in the gather. Then come the points of the freeform lamps and the
+// edges of the shadow casters. The composite group of the caster of each edge comes next, 0 for no group. The room of
+// each of these comes after them.
 //
 // These tables lie in one cell with the room of the lamps of the compositor, which `light_room` names. A draw that
 // needs more takes a larger cell at its counts and gives back the cell before it. The play gives back the last cell at
@@ -173,6 +175,7 @@ typedef struct
     CompositorLamp *lamps;
     embed_u64 *lamp_order;
     embed_u64 *lamp_order_spare;
+    embed_u32 *lamp_light;
     CompositorPoint *lamp_points;
     CompositorEdge *edges;
     embed_u32 *edge_group;

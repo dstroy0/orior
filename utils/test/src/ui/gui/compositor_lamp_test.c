@@ -421,6 +421,45 @@ static void casters_checked(void)
               "with no caster the light falls behind the box again");
 }
 
+// what the lamp `lamp` of the surface `surface` reaches on `layer`, into `reached`
+static int reached_read(embed_u32 surface, embed_u32 lamp, embed_u32 layer, CompositorReached *reached)
+{
+    return EMBED_CALL(compositor_lamp.reached, CompositorReachedCfg, .compositor = &s_compositor, .surface = surface,
+                      .lamp = lamp, .layer = layer, .reached_out = reached);
+}
+
+// A spot at 8.5, 32.5 of radius 20 with shadows, and a global lamp. The spot lights the box from 0, 12 to 29, 53. The
+// box caster stands at the right of the spot, and each of its four sides casts into that box. A side on the line of the
+// lamp casts nothing. The surface is one tile
+static void reached_checked(void)
+{
+    CompositorLamp lamps[2] = {spot_lamp(8.5f, 32.5f, 20.0f), global_lamp(0u, 1.0f)};
+    lamps[0].shadow_strength = 1.0f;
+    lamps[1].shadow_strength = 1.0f;
+    const CompositorEdge edges[5] = {{24.0f, 24.0f, 24.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                     {24.0f, 40.0f, 32.0f, 40.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                     {32.0f, 40.0f, 32.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                     {32.0f, 24.0f, 24.0f, 24.0f, TEST_ALL, 1u, 0u, 0u, 0u, 4u},
+                                     {12.0f, 32.5f, 16.0f, 32.5f, TEST_ALL, 1u, 0u, 0u, 0u, 0u}};
+    cli_check(lamps_set(lamps, 2u, NULL, 0u) && casters_set(edges, 5u), "the lamps and the casters are set");
+    CompositorReached reached = {{0, 0, 0, 0}, {0, 0, 0, 0}, 9u};
+    cli_check(reached_read(0u, 0u, COMPOSITOR_CONTENT, &reached) && (reached.box.x == 0) && (reached.box.y == 12) &&
+                  (reached.box.width == 29) && (reached.box.height == 41) && (reached.tiles.x == 0) &&
+                  (reached.tiles.y == 0) && (reached.tiles.width == 1) && (reached.tiles.height == 1),
+              "a spot reaches the tile that its box covers");
+    cli_check((reached.edges == 3u) && (s_compositor.edge_reaching[0] == 0u) && (s_compositor.edge_reaching[1] == 1u) &&
+                  (s_compositor.edge_reaching[2] == 3u),
+              "a spot reaches the edges that cast into its box, and no edge past the box or on its own line");
+    cli_check(reached_read(0u, 1u, COMPOSITOR_CONTENT, &reached) && (reached.box.width == (embed_i32)TEST_WIDTH) &&
+                  (reached.tiles.width == 1) && (reached.edges == 0u),
+              "a global lamp reaches the whole surface and no edge");
+    cli_check(!reached_read(0u, 2u, COMPOSITOR_CONTENT, &reached) &&
+                  !reached_read(0u, 0u, COMPOSITOR_CONTENT + 1u, &reached) &&
+                  !reached_read(COMPOSITOR_SURFACES, 0u, COMPOSITOR_CONTENT, &reached),
+              "a lamp past the count, a layer that the lamp does not light and a surface past the table give 0");
+    cli_check(casters_set(NULL, 0u), "the casters go");
+}
+
 // The Shadow2D material on the box of casters_checked under the same lamp. A shadow 8 pixels long ends before the
 // column 48. A back band of the whole length makes the shadow fall to 0 along it. An aim down sends the shadow of the
 // box below it, and the light falls behind the box again
@@ -779,6 +818,7 @@ int program_main(int word_count, char **words)
     shapes_checked();
     meshes_checked();
     casters_checked();
+    reached_checked();
     shadow_material_checked();
     renderings_checked();
     hdrs_checked();

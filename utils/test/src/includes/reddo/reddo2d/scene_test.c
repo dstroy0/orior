@@ -576,6 +576,14 @@ static void lights_checked(void)
     cli_check((surface->lamps == 3u) && (lamp[0].kind == COMPOSITOR_LAMP_SPRITE) &&
                   (lamp[1].kind == COMPOSITOR_LAMP_GLOBAL) && (lamp[2].kind == COMPOSITOR_LAMP_SPOT),
               "the lamps come in their order, the least first, and in the order of the gather inside one order");
+    int named = 1;
+    for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
+    {
+        // the low word of the key of a lamp is its place in the gather
+        const embed_u32 light = s_scene.lamp_light[(embed_u32)(s_scene.lamp_order[at] & 0xffffffffu)];
+        named = named && (light < s_game.count.lights) && (s_game.lights[light].kind == lamp[at].kind);
+    }
+    cli_check(named, "the scene names the light of the game that gave each lamp");
     cli_check((s_scene.light_cell != NULL) && (s_compositor.room == s_scene.light_room) &&
                   (s_compositor.lamps_room == s_scene.lamps_room) && (s_scene.lamps_room >= 3u) &&
                   (s_compositor.edges_room == s_scene.edges_room) && (s_scene.edges_room >= surface->edges),

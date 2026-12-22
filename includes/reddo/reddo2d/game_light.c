@@ -9,13 +9,11 @@
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the kinds of a light, in the order of REDDO2D_LIGHT_*
-static const char *const s_kinds[] = {"global", "spot", "freeform", "sprite", "mesh"};
-static const StatementWords s_kind_words = {s_kinds, (unsigned int)(sizeof(s_kinds) / sizeof(s_kinds[0]))};
+const char *const g_reddo2d_light_kinds[REDDO2D_LIGHT_KINDS] = {"global", "spot", "freeform", "sprite", "mesh"};
+static const StatementWords s_kind_words = {g_reddo2d_light_kinds, REDDO2D_LIGHT_KINDS};
 
-// the layers that a light lights or that a caster shadows, in the order of REDDO2D_LAYER_*
-static const char *const s_layers[] = {"far", "near", "instances", "front"};
-static const StatementWords s_layer_words = {s_layers, (unsigned int)(sizeof(s_layers) / sizeof(s_layers[0]))};
+const char *const g_reddo2d_room_layers[REDDO2D_ROOM_LAYERS] = {"far", "near", "instances", "front"};
+static const StatementWords s_layer_words = {g_reddo2d_room_layers, REDDO2D_ROOM_LAYERS};
 
 // the tables of words of the keys of a light: the overlaps, then the normal modes
 static const char *const s_overlaps[] = {"additive", "alpha_blend"};

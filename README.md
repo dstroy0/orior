@@ -81,7 +81,7 @@ of the regions of an atlas.
   the program `reddo2d`, plays a `.game` in a window of its own. It records the inputs of a play,
   and it plays a record again.
 
-r2d ([`ui/r2d/`](ui/r2d)) is the skeleton editor, a separate program with a window of its own.
+r2d ([`ui/r2d/`](ui/r2d)) is the editor of skeletons and games, a separate program with a window of its own.
 When tabvla starts r2d on the file of a tab, r2d runs alone. It reads and saves the file, and it
 keeps its own undo. Its commands are in its own catalog,
 [`ui/r2d/commands.json`](ui/r2d/commands.json). Each command runs from the menu, from its keyboard
@@ -90,6 +90,13 @@ shortcut, and from impero as `imp r2d <command>`, which reaches r2d over IPC.
 r2d has the chrome of tabvla: the lattice, the glass, the bar, the controls and the claim. The strip
 down the left holds its tools: Setup, Animate, Dopesheet, Graph and Play. The status bar shows the
 state of the editor.
+
+On a `.game` file, r2d shows the room as the game draws it. A press selects an instance or a light, and
+its handles move it. The inspector at the right shows the keys of the selection. Enter writes a key into
+the text.
+
+The command `imp r2d r2d-batching` shows the light batches of the frame in place of the keys. A batch is a
+run of layers with the same lamps and the same casters. A press on a lamp shows its tiles and its edges.
 
 ### Spine import
 

@@ -754,7 +754,11 @@ EMBED_INLINE void definitions_listed_read(const DefinitionsCtx *args)
     for (unsigned int key = first; key != JSON_NONE; key = build->json.node[key].next)
     {
         const char *const name = build->json.text + build->json.node[key].key;
-        if (!cellul.has(&(CatenaFinitaCfg){.src = name, .cap = POOL_BYTES, .other = args->query, .ci = 1}))
+        if (!cellul.has(&(CatenaFinitaCfg){.src = name,
+                                           .cap = POOL_BYTES,
+                                           .other = args->query,
+                                           .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                           .ci = 1}))
         {
             continue;
         }

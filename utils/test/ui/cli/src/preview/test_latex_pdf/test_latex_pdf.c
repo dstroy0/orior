@@ -7,6 +7,7 @@
 // A LaTeX text goes out as a PDF with a page for each page of its layout. Its faces go in as embedded TrueType subsets,
 // and a ToUnicode CMap maps them back to the text. Its links go in as link annotations. The PDF closes with its
 // cross-reference table and its end
+#include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/preview/latex_pdf.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -47,10 +48,63 @@ static unsigned int pdf_read(const char *text, unsigned long long length, const 
     return pages;
 }
 
+// The place of `needle` in the `size` bytes `bytes`, or NULL. The bytes of a stream can be zero, and no zero ends the
+// search
+static const char *bytes_found(const char *bytes, unsigned long long size, const char *needle)
+{
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = needle, .cap = PLATFORM_TEXT_TO_TERMINATOR});
+    const char *at = bytes;
+    const char *const end = bytes + size;
+    while ((at != NULL) && ((size_t)(end - at) >= length))
+    {
+        if (memor.cmp(&(MemoriaCfg){.src = at, .other = needle, .bytes = length}) == 0)
+        {
+            return at;
+        }
+        // Explicit cast reads the first byte of the needle as a byte
+        at = memor.chr(&(MemoriaCfg){.src = at + 1, .val = (embed_u8)needle[0], .bytes = (size_t)(end - at) - 1u});
+    }
+    return NULL;
+}
+
 // whether the PDF holds `needle`
 static int pdf_holds(const char *needle)
 {
-    return cellul.has(&(CatenaFinitaCfg){.src = s_pdf, .cap = (size_t)s_pdf_bytes, .other = needle});
+    return bytes_found(s_pdf, s_pdf_bytes, needle) != NULL;
+}
+
+// Whether a stream of the PDF holds `needle` once it inflates. The content of a page is such a stream. A stream of a
+// face gives its length after its filter, and it stays out
+static int page_holds(const char *needle)
+{
+    static const char s_open[] = " /Filter /FlateDecode >>\nstream\n";
+    static char s_content[1u << 20u];
+    const char *at = bytes_found(s_pdf, s_pdf_bytes, s_open);
+    while (at != NULL)
+    {
+        const char *const from = at + sizeof(s_open) - 1u;
+        const unsigned long long left = s_pdf_bytes - (unsigned long long)(from - s_pdf);
+        const char *const end = bytes_found(from, left, "\nendstream\n");
+        TEST_ASSERT_NOT_NULL(end);
+        // a zlib header of 2 bytes is before the deflated bytes, and a sum of 4 bytes is after them
+        unsigned long long size = 0ULL;
+        unsigned long long used = 0ULL;
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        // the casts read the chars of the PDF and of the content as bytes
+        const int inflated =
+            EMBED_CALL(cli_archive_size.inflate, CliArchiveSizeCfg, .data = (const unsigned char *)from + 2,
+                       .size = (unsigned long long)(end - from) - 6ULL, .out = (unsigned char *)s_content,
+                       .capacity = sizeof(s_content), .out_size = &size, .used = &used, .err_msg = &err_msg);
+        (void)mmgr_line_finish(&err_msg);
+        TEST_ASSERT_EQUAL_INT_MESSAGE(1, inflated, why);
+        if (bytes_found(s_content, size, needle) != NULL)
+        {
+            return 1;
+        }
+        at = bytes_found(from, left, s_open);
+    }
+    return 0;
 }
 
 void test_a_text_goes_out_as_a_pdf_with_its_faces_embedded_and_its_link_annotated(void)
@@ -153,7 +207,7 @@ void test_a_tikz_picture_goes_out_with_its_boxes_its_lines_and_its_labels(void)
         "\\end{tikzpicture}\n\\end{center}\n\\end{document}\n";
     TEST_ASSERT_EQUAL_UINT(1u, pdf_read(s_text, CLI_UNITY_LENGTH(s_text), "tikz.pdf"));
     // the nodes go out as stroked boxes, and the edges and their tips as stroked lines
-    TEST_ASSERT_TRUE(pdf_holds(" re S\n"));
-    TEST_ASSERT_TRUE(pdf_holds(" l S\n"));
-    TEST_ASSERT_TRUE(pdf_holds(" re f\n"));
+    TEST_ASSERT_TRUE(page_holds(" re S\n"));
+    TEST_ASSERT_TRUE(page_holds(" l S\n"));
+    TEST_ASSERT_TRUE(page_holds(" re f\n"));
 }

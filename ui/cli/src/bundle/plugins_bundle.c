@@ -536,7 +536,8 @@ static int cli_members_found(const unsigned char *bytes, unsigned long long size
 {
     // Explicit cast reads the bytes of the catalog as its text
     const char *const text = (const char *)bytes;
-    const char *const named = cellul.find(&(CatenaFinitaCfg){.src = text, .cap = size, .other = "\"messages\""});
+    const char *const named = cellul.find(&(CatenaFinitaCfg){
+        .src = text, .cap = size, .other = "\"messages\"", .other_len = sizeof("\"messages\"") - 1u});
     // the name is inside the text, at or after its start
     const char *const open = (named != NULL)
                                  ? cellul.chr(&(CatenaFinitaCfg){

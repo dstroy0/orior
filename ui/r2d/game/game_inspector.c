@@ -6,6 +6,7 @@
 // The write of an edit copies the drag of game_editor.c. It finds the place in the line in UTF-16 units. Then it sends
 // one replace, and the view takes it as one step of the undo
 #include "game_inspector.h"
+#include "game_batch.h"
 
 #include "../../../includes/editor/document.h"
 #include "../../../includes/editor/view.h"
@@ -260,11 +261,17 @@ void game_inspector_shown(const GameInspectorCfg *args)
 
 int r2d_game_editor_inspected(const R2dGameEditorCfg *args)
 {
-    return inspector_row(args->index, args->row_out);
+    const GameBatchCfg batch = {.index = args->index, .row_out = args->row_out};
+    return game_batch_open(&batch) ? game_batch_row(&batch) : inspector_row(args->index, args->row_out);
 }
 
 int r2d_game_editor_row_pressed(const R2dGameEditorCfg *args)
 {
+    const GameBatchCfg batch = {.index = args->index};
+    if (game_batch_open(&batch))
+    {
+        return game_batch_pressed(&batch);
+    }
     R2dGameEditorRow row;
     if (!inspector_row(args->index, &row) || (row.refused != 0u))
     {

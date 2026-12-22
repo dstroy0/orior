@@ -4,12 +4,8 @@
 // calls of tab in the order of tab (ui/gui/src/window.c, window_step.c, window_input.c and thread.c). The frame holds
 // one view alone, with no tools in the bar and no menu bar.
 //
-// The strip holds the tools of r2d. Each tool runs its command of the menu R2D_MENU, as a key or the door runs it.
-// Setup and Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph set the view at
-// the foot, and the tool of that view is lit. Play starts and stops the play, and its tool is lit while the animation plays.
-//
-// Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the strip, opens and closes
-// the floating Preferences. The tool of each floating window is lit while the window is open.
+// The strip holds the tools of the editor of the file (r2d_tools.c). Each tool runs its command of the menu R2D_MENU,
+// as a key or the door runs it.
 //
 // A rest on a tool shows the label of its command in a tip at the right of the tool. A rest on a control or on the eye
 // shows its name in a tip over it. The status bar shows the active animation and its frame
@@ -30,18 +26,6 @@
 #define R2D_ITEM_FRAME 0u
 #define R2D_ITEM_ANIMATION 1u
 #define R2D_ITEMS 2u
-
-// The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
-// its command in the menu R2D_MENU, and a press runs that command
-static const Tool s_r2d_tools[R2D_TOOLS] = {
-    {"r2d.setup", "structure", "menu.r2d.r2d-setup", "r2d-setup", TOOL_TOP, 0, 0},
-    {"r2d.animate", "sim", "menu.r2d.r2d-animate", "r2d-animate", TOOL_TOP, 0, 0},
-    {"r2d.dopesheet", "pipeline", "menu.r2d.r2d-dopesheet", "r2d-dopesheet", TOOL_TOP, 0, 0},
-    {"r2d.graph", "profile", "menu.r2d.r2d-graph", "r2d-graph", TOOL_TOP, 0, 0},
-    {"r2d.play", "play", "menu.r2d.r2d-play", "r2d-play", TOOL_TOP, 0, 0},
-    {"r2d.preview", "view", "menu.r2d.r2d-preview", "r2d-preview", TOOL_TOP, 0, 0},
-    {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", "r2d-preferences", TOOL_FOOTER, 0, 0},
-};
 
 // the commands of the menu of r2d that step the undo of the view, and the command that writes the view to its file
 #define R2D_COMMAND_UNDO "undo"
@@ -84,18 +68,6 @@ static void r2d_item_text(const GuiStatusbarCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
-// the place among the tools of the tool whose command is `name`, R2D_TOOLS where no tool has it
-static unsigned int r2d_tool_of(const char *name)
-{
-    unsigned int at = 0u;
-    while ((at < R2D_TOOLS) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_r2d_tools[at].command, .other = name, .cap = LABEL_MAX_LEN))
-    {
-        at += 1u;
-    }
-    return at;
-}
-
 // Whether the reader cannot choose `item` in r2d: an item that the menu R2D_MENU does not hold
 static int r2d_item_disabled(const CommandLineItem *item)
 {
@@ -105,16 +77,17 @@ static int r2d_item_disabled(const CommandLineItem *item)
 int r2d_chrome_begun(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
+    const R2dToolSet *const set = r2d_tool_set(args);
     // the lights placed over the largest monitor, once: a size of the window moves no light
     EMBED_CALL(lights_table.display, LightsCfg, .width = r2d->monitor_width, .height = r2d->monitor_height);
     r2d->raster = &r2d->framebuffer.raster[0];
-    if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &r2d->chrome, .tools = s_r2d_tools,
-                    .tools_count = R2D_TOOLS, .time_ms = clock_milliseconds()))
+    if (!EMBED_CALL(gui_chrome.begin, GuiChromeCfg, .chrome = &r2d->chrome, .tools = set->tools,
+                    .tools_count = set->count, .time_ms = clock_milliseconds()))
     {
         return 0;
     }
     // each tool docks where its window is, as the settings of tab start
-    for (unsigned int at = 0u; at < R2D_TOOLS; at += 1u)
+    for (unsigned int at = 0u; at < set->count; at += 1u)
     {
         EMBED_CALL(window_side_menu.dock_set, SideMenuCfg, .side_menu = &r2d->chrome.side_menu, .at = at,
                    .dock = TOOL_DOCK_OWN);
@@ -214,35 +187,6 @@ int r2d_chrome_pointed(const R2dCfg *args)
                       .y = input->y, .shape = shape, .shown = 1);
 }
 
-// The tool `at` of the strip used: a mode set, a view put at the foot, or the play started or stopped. Preview and
-// Preferences each open or close their window. The editor works on the view that it shows
-static void r2d_tool_used(unsigned int at)
-{
-    if ((at == R2D_TOOL_SETUP) || (at == R2D_TOOL_ANIMATE))
-    {
-        EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg,
-                   .mode = (at == R2D_TOOL_SETUP) ? R2D_SKELETON_EDITOR_SETUP : R2D_SKELETON_EDITOR_ANIMATE);
-    }
-    else if ((at == R2D_TOOL_DOPESHEET) || (at == R2D_TOOL_GRAPH))
-    {
-        EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
-                   .at = (at == R2D_TOOL_DOPESHEET) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH);
-    }
-    else if (at == R2D_TOOL_PLAY)
-    {
-        (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
-                         .now_ms = clock_milliseconds());
-    }
-    else if (at == R2D_TOOL_PREVIEW)
-    {
-        EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
-    }
-    else if (at == R2D_TOOL_PREFERENCES)
-    {
-        EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
-    }
-}
-
 int r2d_chrome_pressed(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
@@ -274,9 +218,10 @@ int r2d_chrome_pressed(const R2dCfg *args)
     // the tools are fewer than an int counts
     EMBED_CALL(gui_chrome.tool_press, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame, .at = (int)at,
                .time_ms = clock_milliseconds());
-    if (at < R2D_TOOLS)
+    const R2dToolSet *const set = r2d_tool_set(args);
+    if (at < set->count)
     {
-        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = s_r2d_tools[at].command);
+        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = set->tools[at].command);
     }
     r2d->owed = 1;
     return 1;
@@ -329,12 +274,12 @@ int r2d_command_run(const R2dCfg *args)
     {
         return r2d_view_saved(r2d);
     }
-    const unsigned int at = r2d_tool_of(name);
-    if (at == R2D_TOOLS)
+    const unsigned int at = r2d_tool_of(args);
+    if (at == r2d_tool_set(args)->count)
     {
         return EMBED_CALL(r2d_import_run, R2dCfg, .r2d = r2d, .text = name, .words = args->words, .count = args->count);
     }
-    r2d_tool_used(at);
+    EMBED_CALL(r2d_tool_used, R2dCfg, .r2d = r2d, .at = at);
     return 1;
 }
 
@@ -375,6 +320,7 @@ void r2d_chrome_tip_cleared(const R2dCfg *args)
 static void r2d_tip_pointed(R2d *r2d, int x, int y)
 {
     static const char *const s_control_labels[WINDOW_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
+    const R2dToolSet *const set = EMBED_CALL(r2d_tool_set, R2dCfg, .r2d = r2d);
     const char *label = NULL;
     const char *keys = NULL;
     Rect anchor = {x, y, 1, 1};
@@ -384,11 +330,11 @@ static void r2d_tip_pointed(R2d *r2d, int x, int y)
     const unsigned long long now_ms = clock_milliseconds();
     if (EMBED_CALL(side_menu_frame.hit, SideMenuFrameCfg, .side_menu_read = &r2d->chrome.side_menu,
                    .frame = &r2d->frame, .x = x, .y = y, .at_pointer = &at) &&
-        (at < R2D_TOOLS))
+        (at < set->count))
     {
         CommandLineItem item;
-        label = command_line_message(s_r2d_tools[at].label);
-        keys = menus_named(&(MenusCfg){.name = s_r2d_tools[at].command, .item = &item}) ? item.keys : "";
+        label = command_line_message(set->tools[at].label);
+        keys = menus_named(&(MenusCfg){.name = set->tools[at].command, .item = &item}) ? item.keys : "";
         anchor = EMBED_CALL(window_side_menu.button, SideMenuCfg, .side_menu_read = &r2d->chrome.side_menu,
                             .frame = &r2d->frame, .at = at);
         beside = 1;
@@ -458,18 +404,7 @@ void r2d_chrome_ground(const R2dCfg *args)
 void r2d_chrome_parts(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
-    const R2dSkeletonEditorShown *const shown = &r2d->shown;
-    SideMenu *const strip = &r2d->chrome.side_menu;
-    // The tool of the mode, the tool of the view at the foot in animate mode, and the play while it plays. Preview and
-    // Preferences are each lit while their window is open
-    strip->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
-    strip->collapsed = 0;
-    strip->foot = (shown->mode != R2D_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
-                  : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
-                                                               : (int)R2D_TOOL_DOPESHEET;
-    strip->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
-    strip->window_lit = ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
-                        ((shown->preferences_open != 0) ? (1u << R2D_TOOL_PREFERENCES) : 0u);
+    r2d_tools_lit(args);
     const GuiStatus status = {.path = r2d->relative,
                               .indent_tabs = -1,
                               .items = s_r2d_items,

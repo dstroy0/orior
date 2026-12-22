@@ -9,7 +9,10 @@
 //
 // The inspector shows a row for each key of the selection, its key at the left and its value at the right. A press on
 // a row opens its value as a field. The field takes the typed text, and Enter writes it into the text of the view.
-// Each other key passes on while no field is open. Thus undo and redo go to the keys of r2d (gameview.c)
+// Each other key passes on while no field is open. Thus undo and redo go to the keys of r2d (gameview.c).
+//
+// While the light batches are open, the inspector shows them in place of the keys. A press on the row of a lamp shows
+// the tiles that it reaches and its caster edges over the frame (gameview_batch.c)
 #ifndef R2D_GAMEVIEW_H
 #define R2D_GAMEVIEW_H
 #include "../../../includes/window/work.h"

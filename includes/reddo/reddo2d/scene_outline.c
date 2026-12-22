@@ -285,6 +285,7 @@ void reddo2d_scene_ended(const Reddo2dSceneCfg *args)
     scene->lamps = NULL;
     scene->lamp_order = NULL;
     scene->lamp_order_spare = NULL;
+    scene->lamp_light = NULL;
     scene->lamp_points = NULL;
     scene->edges = NULL;
     scene->edge_group = NULL;

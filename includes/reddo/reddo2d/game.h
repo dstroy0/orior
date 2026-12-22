@@ -133,6 +133,15 @@ typedef struct Reddo2dGameCfg Reddo2dGameCfg;
 #define REDDO2D_LIGHT_FREEFORM 2u
 #define REDDO2D_LIGHT_SPRITE 3u
 #define REDDO2D_LIGHT_MESH 4u
+#define REDDO2D_LIGHT_KINDS 5u
+
+// the layers of the room, from REDDO2D_LAYER_FAR to REDDO2D_LAYER_FRONT
+#define REDDO2D_ROOM_LAYERS 4u
+
+// The word of each kind of a light at its REDDO2D_LIGHT_* code. Then the word of each layer of the room at its
+// REDDO2D_LAYER_* code. A light lights those layers, and a caster shadows them (game_light.c)
+extern const char *const g_reddo2d_light_kinds[REDDO2D_LIGHT_KINDS];
+extern const char *const g_reddo2d_room_layers[REDDO2D_ROOM_LAYERS];
 
 // The values of a light, each in 16.16. A code of a table holds its code, and a truth is 0 or REDDO2D_FIXED(1):
 // - the alpha of its color, its intensity, its blend style, its order, and how it joins the lights before it.

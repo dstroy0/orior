@@ -497,6 +497,13 @@ int compositor_lamps(const CompositorLampsCfg *args)
     return 1;
 }
 
+// 1 where the casters block the light of `lamp`, or its light in empty space
+static int lamp_shadowed(const CompositorLamp *lamp)
+{
+    return (lamp->kind != COMPOSITOR_LAMP_GLOBAL) &&
+           ((lamp->shadow_strength > 0.0f) || ((lamp->volume > 0.0f) && (lamp->volume_shadow > 0.0f)));
+}
+
 int compositor_casters(const CompositorCastersCfg *args)
 {
     Compositor *const compositor = args->compositor;
@@ -532,9 +539,7 @@ int compositor_casters(const CompositorCastersCfg *args)
     // each lamp whose light a caster blocks lights its box again
     for (embed_u32 at = 0u; at < surface->lamps; at += 1u)
     {
-        const CompositorLamp *const lamp = &surface->lamp[at];
-        if ((lamp->kind != COMPOSITOR_LAMP_GLOBAL) &&
-            ((lamp->shadow_strength > 0.0f) || ((lamp->volume > 0.0f) && (lamp->volume_shadow > 0.0f))))
+        if (lamp_shadowed(&surface->lamp[at]))
         {
             lamp_damage(compositor, args->surface, surface->lamp_box[at]);
         }
@@ -1790,6 +1795,52 @@ static void lamp_volume_add(const LampTile *tile, const LampTerms *terms)
     }
 }
 
+// The tiles along a side of `count` tiles whose light the `length` pixels from `from` change. `reach` is the reach of a
+// texel of the light. The first of them goes into `first_out`, and the answer is their count
+static embed_i32 lamp_tiles_reached(embed_i32 from, embed_i32 length, embed_i32 reach, embed_u32 count,
+                                    embed_i32 *first_out)
+{
+    // a tile and a count of tiles are far inside an int
+    const embed_i32 side = (embed_i32)COMPOSITOR_TILE;
+    const embed_i32 last_tile = (embed_i32)count - 1;
+    const embed_i32 low = ((from - reach) < 0) ? 0 : ((from - reach) / side);
+    const embed_i32 high = (from + length + reach - 1) / side;
+    *first_out = low;
+    return ((high < last_tile) ? high : last_tile) - low + 1;
+}
+
+int compositor_lamp_reached(const CompositorReachedCfg *args)
+{
+    Compositor *const compositor = args->compositor;
+    if ((args->surface >= COMPOSITOR_SURFACES) || !compositor->surface[args->surface].open ||
+        (args->lamp >= compositor->surface[args->surface].lamps) || (args->layer >= COMPOSITOR_LAYERS))
+    {
+        return 0;
+    }
+    const CompositorSurface *const surface = &compositor->surface[args->surface];
+    const CompositorLamp *const lamp = &surface->lamp[args->lamp];
+    const CompositorRect *const box = &surface->lamp_box[args->lamp];
+    if (((lamp->layers >> args->layer) & 1u) == 0u)
+    {
+        return 0;
+    }
+    CompositorReached reached = {*box, {0, 0, 0, 0}, 0u};
+    if ((box->width > 0) && (box->height > 0))
+    {
+        reached.tiles.width =
+            lamp_tiles_reached(box->x, box->width, compositor_lamp_reach(surface->width, surface->light_scale),
+                               surface->columns, &reached.tiles.x);
+        reached.tiles.height =
+            lamp_tiles_reached(box->y, box->height, compositor_lamp_reach(surface->height, surface->light_scale),
+                               surface->rows, &reached.tiles.y);
+        const LampTile tile = {.compositor = compositor, .surface = surface, .layer_index = args->layer};
+        LampTerms terms;
+        reached.edges = lamp_terms_make(&tile, lamp, box, box, &terms, lamp_shadowed(lamp)) ? terms.edges : 0u;
+    }
+    *args->reached_out = reached;
+    return 1;
+}
+
 // the top layer of the bits `layers`, or COMPOSITOR_LAYERS for none
 static embed_u32 lamp_top_layer(embed_u32 layers)
 {
@@ -1865,8 +1916,7 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
         compositor->lamp_reaching[reached] = at;
         reached += 1u;
         normals |= (lamp->normals != COMPOSITOR_NORMALS_OFF) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL);
-        shadows |= (lamp->kind != COMPOSITOR_LAMP_GLOBAL) &&
-                   ((lamp->shadow_strength > 0.0f) || ((lamp->volume > 0.0f) && (lamp->volume_shadow > 0.0f)));
+        shadows |= lamp_shadowed(lamp);
     }
     // the work pixels serve the work, and then the tile at the stride of a tile
     const embed_u64 work_pixels = (embed_u64)tile.work.width * (embed_u64)tile.work.height;

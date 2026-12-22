@@ -6,6 +6,7 @@
 // The shape copies the game of the preview (ui/cli/src/preview/preview_game.c): the refusal, the scale and the draw.
 // The read of the text copies the bake of r2d (ui/r2d/r2d_frame.c): the serial of the text tells a change
 #include "game_editor.h"
+#include "game_batch.h"
 #include "game_body.h"
 #include "game_inspector.h"
 #include "game_shape.h"
@@ -117,6 +118,7 @@ static void editor_ended(void)
     }
     s_editor.running = 0u;
     s_editor.refusal_length = 0u;
+    game_batch_cleared(&(GameBatchCfg){.runner = NULL});
     game_body_cleared(&(GameBodyCfg){.world = NULL});
 }
 
@@ -231,6 +233,7 @@ static void editor_rescaled(void)
     {
         // the refused runner gave back its cells, and its play keeps the path and the line of the refusal
         s_editor.running = 0u;
+        game_batch_cleared(&(GameBatchCfg){.runner = NULL});
         game_body_cleared(&(GameBodyCfg){.world = NULL});
         game_shape_cleared(&(GameShapeCfg){.game = NULL});
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
@@ -252,6 +255,7 @@ static void editor_drawn(void)
     (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &s_editor.runner.play.scene,
                      .compositor = &s_editor.runner.compositor, .raster = view, .clip = clip);
     s_editor.whole = 0u;
+    game_batch_read(&(GameBatchCfg){.runner = &s_editor.runner});
 }
 
 void r2d_game_editor_view(const R2dGameEditorCfg *args)
@@ -281,6 +285,29 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     shape.shown_out = shown;
     game_shape_shown(&shape);
     game_body_shown(&(GameBodyCfg){.shown_out = shown});
+    game_batch_shown(&(GameBatchCfg){.shown_out = shown});
+}
+
+void r2d_game_editor_batched(const R2dGameEditorCfg *args)
+{
+    (void)args;
+    // the key Escape ends an open edit and writes nothing
+    (void)game_inspector_keyed(
+        &(GameInspectorCfg){.game = &s_editor.runner.play.game, .key = s_editor.key, .name = "Escape"});
+    game_batch_turned(&(GameBatchCfg){.runner = NULL});
+    // the next view draws the frame again, and the batches read that draw
+    s_editor.whole = 1u;
+}
+
+int r2d_game_editor_batching(const R2dGameEditorCfg *args)
+{
+    (void)args;
+    return game_batch_open(&(GameBatchCfg){.runner = NULL});
+}
+
+int r2d_game_editor_edge(const R2dGameEditorCfg *args)
+{
+    return game_batch_edge(&(GameBatchCfg){.index = args->index, .body_out = args->body_out});
 }
 
 // The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of

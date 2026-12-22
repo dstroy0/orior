@@ -1,0 +1,109 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// r2d_tools.c: the tools of the strip of r2d (r2d_chrome.c draws the strip). Each tool runs its command of the menu
+// R2D_MENU, as a key or the door runs it. The strip holds the tools of the editor that takes the file.
+//
+// For a skeleton, Setup and Animate set the mode of the editor, and the tool of the mode is lit. Dopesheet and Graph
+// set the view at the foot, and the tool of that view is lit. Play starts and stops the play, and its tool is lit while
+// the animation plays. Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the
+// strip, opens and closes the floating Preferences. The tool of each floating window is lit while the window is open.
+//
+// For a game, one tool opens and closes the light batches of the frame, and it is lit while they are open
+#include "r2d.h"
+
+// The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
+// its command in the menu R2D_MENU, and a press runs that command
+static const Tool s_skeleton_tools[R2D_TOOLS] = {
+    {"r2d.setup", "structure", "menu.r2d.r2d-setup", "r2d-setup", TOOL_TOP, 0, 0},
+    {"r2d.animate", "sim", "menu.r2d.r2d-animate", "r2d-animate", TOOL_TOP, 0, 0},
+    {"r2d.dopesheet", "pipeline", "menu.r2d.r2d-dopesheet", "r2d-dopesheet", TOOL_TOP, 0, 0},
+    {"r2d.graph", "profile", "menu.r2d.r2d-graph", "r2d-graph", TOOL_TOP, 0, 0},
+    {"r2d.play", "play", "menu.r2d.r2d-play", "r2d-play", TOOL_TOP, 0, 0},
+    {"r2d.preview", "view", "menu.r2d.r2d-preview", "r2d-preview", TOOL_TOP, 0, 0},
+    {"r2d.preferences", "gear", "menu.r2d.r2d-preferences", "r2d-preferences", TOOL_FOOTER, 0, 0},
+};
+static const Tool s_game_tools[R2D_GAME_TOOLS] = {
+    {"r2d.batching", "stage", "menu.r2d.r2d-batching", "r2d-batching", TOOL_TOP, 0, 0},
+};
+static const R2dToolSet s_skeleton_set = {s_skeleton_tools, R2D_TOOLS};
+static const R2dToolSet s_game_set = {s_game_tools, R2D_GAME_TOOLS};
+
+const R2dToolSet *r2d_tool_set(const R2dCfg *args)
+{
+    return args->r2d->game ? &s_game_set : &s_skeleton_set;
+}
+
+unsigned int r2d_tool_of(const R2dCfg *args)
+{
+    const R2dToolSet *const set = r2d_tool_set(args);
+    unsigned int at = 0u;
+    while ((at < set->count) && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = set->tools[at].command,
+                                            .other = args->text, .cap = LABEL_MAX_LEN))
+    {
+        at += 1u;
+    }
+    return at;
+}
+
+// the tool `at` of the strip of a skeleton used. The editor works on the view that it shows
+static void tools_skeleton_used(unsigned int at)
+{
+    if ((at == R2D_TOOL_SETUP) || (at == R2D_TOOL_ANIMATE))
+    {
+        EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg,
+                   .mode = (at == R2D_TOOL_SETUP) ? R2D_SKELETON_EDITOR_SETUP : R2D_SKELETON_EDITOR_ANIMATE);
+    }
+    else if ((at == R2D_TOOL_DOPESHEET) || (at == R2D_TOOL_GRAPH))
+    {
+        EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
+                   .at = (at == R2D_TOOL_DOPESHEET) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH);
+    }
+    else if (at == R2D_TOOL_PLAY)
+    {
+        (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
+                         .now_ms = clock_milliseconds());
+    }
+    else if (at == R2D_TOOL_PREVIEW)
+    {
+        EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);
+    }
+    else if (at == R2D_TOOL_PREFERENCES)
+    {
+        EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+    }
+}
+
+void r2d_tool_used(const R2dCfg *args)
+{
+    if (!args->r2d->game)
+    {
+        tools_skeleton_used(args->at);
+    }
+    else if (args->at == R2D_GAME_TOOL_BATCHING)
+    {
+        EMBED_CALL(r2d_game_editor.batched, R2dGameEditorCfg, .key = NULL);
+    }
+}
+
+void r2d_tools_lit(const R2dCfg *args)
+{
+    const R2dSkeletonEditorShown *const shown = &args->r2d->shown;
+    SideMenu *const strip = &args->r2d->chrome.side_menu;
+    strip->collapsed = 0;
+    if (args->r2d->game)
+    {
+        const int batching = EMBED_CALL(r2d_game_editor.batching, R2dGameEditorCfg, .key = NULL);
+        strip->displayed = SIDE_MENU_NONE;
+        strip->foot = SIDE_MENU_NONE;
+        strip->right = SIDE_MENU_NONE;
+        strip->window_lit = batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u;
+        return;
+    }
+    strip->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
+    strip->foot = (shown->mode != R2D_SKELETON_EDITOR_ANIMATE) ? SIDE_MENU_NONE
+                  : (shown->tab == R2D_SKELETON_EDITOR_GRAPH)  ? (int)R2D_TOOL_GRAPH
+                                                               : (int)R2D_TOOL_DOPESHEET;
+    strip->right = (shown->playing != 0) ? (int)R2D_TOOL_PLAY : SIDE_MENU_NONE;
+    strip->window_lit = ((shown->preview.open != 0) ? (1u << R2D_TOOL_PREVIEW) : 0u) |
+                        ((shown->preferences_open != 0) ? (1u << R2D_TOOL_PREFERENCES) : 0u);
+}

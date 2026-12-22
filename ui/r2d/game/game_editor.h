@@ -10,6 +10,7 @@
 #ifndef R2D_GAME_EDITOR_H
 #define R2D_GAME_EDITOR_H
 #include "../../../includes/command_line/command_line_base.h"
+#include "../../../includes/compositor/compositor.h"
 #include "../../../includes/reddo/reddo2d/game.h"
 #include "../../../includes/window/image.h"
 
@@ -27,9 +28,18 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 #define R2D_GAME_EDITOR_TAKEN 1
 #define R2D_GAME_EDITOR_WRITTEN 2
 
+// The kinds of a row of the inspector. The first is a key of a statement. While the light batches are open, a row is a
+// batch, or a lamp that lights the batch of the row above it. A lamp that a batch beside its batch lacks parts the two
+#define R2D_GAME_EDITOR_ROW_KEY 0u
+#define R2D_GAME_EDITOR_ROW_BATCH 1u
+#define R2D_GAME_EDITOR_ROW_LAMP 2u
+#define R2D_GAME_EDITOR_ROW_PARTS 3u
+
 // A row of the inspector: a key of a statement and its value. `line` is the line of the statement, from 1. `given` is
 // 1 where the line gives the value. `keyed` is 1 for a key that the line writes before its value. A value past
-// R2D_GAME_EDITOR_VALUE_BYTES is a refusal. Then `refused` is 1 and `value` holds the reason in its place
+// R2D_GAME_EDITOR_VALUE_BYTES is a refusal. Then `refused` is 1 and `value` holds the reason in its place.
+//
+// `kind` is a R2D_GAME_EDITOR_ROW_* kind. The key of a batch or a lamp is its name, and it has no line
 typedef struct
 {
     const char *key;
@@ -39,6 +49,7 @@ typedef struct
     unsigned int given;
     unsigned int keyed;
     unsigned int refused;
+    unsigned int kind;
 } R2dGameEditorRow;
 
 // the bytes of a refusal: its path, its line and its reason
@@ -60,8 +71,11 @@ typedef struct
 // Then come the rows of the inspector and the row of the edit, R2D_GAME_EDITOR_NONE for none. Then the text of the
 // field of the edit and its bytes, and the reason that the field refused its last text, NULL for none.
 //
-// Then come the points of the shapes of the selection and the selected point, R2D_GAME_EDITOR_NONE for none. Last
-// comes the count of the bodies of the physics of the room
+// Then come the points of the shapes of the selection and the selected point, R2D_GAME_EDITOR_NONE for none. Then
+// comes the count of the bodies of the physics of the room.
+//
+// Last come the light batches: whether they are open, and the row of the selected lamp, R2D_GAME_EDITOR_NONE for none.
+// Then come the tiles that the lamp reaches, counted in tiles of COMPOSITOR_TILE pixels, and the count of its edges
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -81,6 +95,10 @@ typedef struct
     unsigned int points;
     unsigned int point;
     unsigned int bodies;
+    unsigned int batching;
+    unsigned int batch_row;
+    CompositorRect batch_tiles;
+    unsigned int batch_edges;
 } R2dGameEditorShown;
 
 // A point of a shape of the selection: a point of its freeform or mesh light, then a point of its shape caster. It
@@ -102,6 +120,8 @@ typedef struct
 #define R2D_GAME_EDITOR_BOX 0u
 #define R2D_GAME_EDITOR_BONE 1u
 #define R2D_GAME_EDITOR_LIMIT 2u
+// a caster edge of the selected lamp of the light batches, from one end to the other
+#define R2D_GAME_EDITOR_EDGE 3u
 
 // A body of the physics of the room, on the frame in the pixels of the window. A box goes from `x0`, `y0` at its top
 // left up to `x1`, `y1`, which it does not hold. A bone or a limit goes from `x0`, `y0` at its joint to `x1`, `y1`
@@ -159,10 +179,11 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args);
 int r2d_game_editor_moved(const R2dGameEditorCfg *args);
 // the press let go, and the selection kept
 void r2d_game_editor_released(const R2dGameEditorCfg *args);
-// the row `index` of the inspector into `row_out`. 1, or 0 where the inspector has no such row
+// the row `index` of the inspector, or of the open light batches, into `row_out`. 1, or 0 where they have no such row
 int r2d_game_editor_inspected(const R2dGameEditorCfg *args);
 // An edit of the row `index` begun, its field the value of the row. A refused row takes no edit. 1 where the edit
-// began
+// began. While the light batches are open, no edit begins, and the row of a lamp selects it. Then 1 where the selection
+// changed
 int r2d_game_editor_row_pressed(const R2dGameEditorCfg *args);
 // The `length` bytes of `text` added to the field of the edit. A text past the field or with a gap in it is a refusal.
 // Then the field stays as it was and holds the reason. 1 where the field changed
@@ -175,6 +196,15 @@ int r2d_game_editor_typed(const R2dGameEditorCfg *args);
 // least, and a mesh light keeps each point. The answer is one of R2D_GAME_EDITOR_PASSED, R2D_GAME_EDITOR_TAKEN and
 // R2D_GAME_EDITOR_WRITTEN
 int r2d_game_editor_keyed(const R2dGameEditorCfg *args);
+// The light batches of the frame opened, or closed where they are open. An open edit of a row ends. While they are
+// open, the rows of the inspector are the batches and their lamps. A press on the row of a lamp selects it
+// (game_batch.h)
+void r2d_game_editor_batched(const R2dGameEditorCfg *args);
+// 1 where the light batches are open, else 0
+int r2d_game_editor_batching(const R2dGameEditorCfg *args);
+// The edge `index` of the selected lamp of the light batches into `body_out`, after r2d_game_editor_view. 1, or 0 where
+// the lamp has no such edge
+int r2d_game_editor_edge(const R2dGameEditorCfg *args);
 
 struct R2dGameEditorCfg
 {
@@ -212,9 +242,12 @@ typedef struct
     int (*keyed)(const R2dGameEditorCfg *args);
     int (*point)(const R2dGameEditorCfg *args);
     int (*body)(const R2dGameEditorCfg *args);
+    void (*batched)(const R2dGameEditorCfg *args);
+    int (*batching)(const R2dGameEditorCfg *args);
+    int (*edge)(const R2dGameEditorCfg *args);
 } R2dGameEditorNs;
 EMBED_TABLE_LAYOUT(R2dGameEditorNs, opened, closed, step, view, row, handle, pressed, moved, released, inspected,
-                   row_pressed, typed, keyed, point, body);
+                   row_pressed, typed, keyed, point, body, batched, batching, edge);
 EMBED_TABLE_STORAGE R2dGameEditorNs r2d_game_editor EMBED_UNUSED = {
     .opened = r2d_game_editor_opened,
     .closed = r2d_game_editor_closed,
@@ -231,6 +264,9 @@ EMBED_TABLE_STORAGE R2dGameEditorNs r2d_game_editor EMBED_UNUSED = {
     .keyed = r2d_game_editor_keyed,
     .point = r2d_game_editor_point,
     .body = r2d_game_editor_body,
+    .batched = r2d_game_editor_batched,
+    .batching = r2d_game_editor_batching,
+    .edge = r2d_game_editor_edge,
 };
 
 #endif

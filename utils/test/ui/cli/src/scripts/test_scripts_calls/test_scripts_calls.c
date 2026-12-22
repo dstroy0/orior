@@ -427,19 +427,19 @@ static void served_once(void *context)
     char head[sizeof(s_served.head)];
     unsigned long long length = 0ULL;
     head[0] = '\0';
-    if (EMBED_CALL(listener_internal.socket_accept, ListenerCtx, .listener_read = &s_served.listener,
-                   .peer = &peer))
+    if (EMBED_CALL(listener_internal.socket_accept, ListenerCtx, .listener_read = &s_served.listener, .peer = &peer))
     {
         EMBED_CALL(sock_internal.socket_wait, SockCtx, .sock = &peer, .milliseconds = 10000u);
         long long read = 1LL;
         int whole = 0;
         while ((read > 0LL) && !whole && (length + 1ULL < sizeof(head)))
         {
-            read = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &peer,
-                              .bytes_out = head + length, .capacity = sizeof(head) - 1ULL - length);
+            read = EMBED_CALL(capacity_internal.socket_some, CapacityCtx, .sock = &peer, .bytes_out = head + length,
+                              .capacity = sizeof(head) - 1ULL - length);
             length += (read > 0LL) ? (unsigned long long)read : 0ULL;
             head[length] = '\0';
-            whole = (length >= 4ULL) && cellul.has(&(CatenaFinitaCfg){.src = head, .other = "\r\n\r\n", .cap = length});
+            whole = (length >= 4ULL) &&
+                    cellul.has(&(CatenaFinitaCfg){.src = head, .other = "\r\n\r\n", .other_len = 4u, .cap = length});
         }
         ServedHead kept = {head, s_served.head, length};
         job_ring_run(&s_served_jobs, served_head_job, &kept);
@@ -505,14 +505,19 @@ void test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole(vo
     mmgr_line_put(&call_args, "/api/x?p=1\",\"headers\":{\"Authorization\":\"Bearer t\"}}]");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&call_args));
     const unsigned long long length = entry_answered(calls_net_request, NULL, s_args);
-    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){.src = s_answer, .other = "\"status\":200,", .cap = length}));
-    TEST_ASSERT_TRUE(
-        cellul.has(&(CatenaFinitaCfg){.src = s_answer, .other = "\"body\":\"{\\\"total\\\":3}\"", .cap = length}));
+    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){
+        .src = s_answer, .other = "\"status\":200,", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .cap = length}));
+    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){.src = s_answer,
+                                                   .other = "\"body\":\"{\\\"total\\\":3}\"",
+                                                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                                   .cap = length}));
     char head[sizeof(s_served.head)];
     ServedHead taken = {s_served.head, head, sizeof(head) - 1ULL};
     job_ring_run(&s_served_jobs, served_head_job, &taken);
     static const char s_line[] = "GET /api/x?p=1 HTTP/1.1\r\n";
     TEST_ASSERT_EQUAL_STRING_LEN(s_line, head, sizeof(s_line) - 1u);
-    TEST_ASSERT_TRUE(
-        cellul.has(&(CatenaFinitaCfg){.src = head, .other = "\r\nAuthorization: Bearer t\r\n", .cap = sizeof(head)}));
+    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){.src = head,
+                                                   .other = "\r\nAuthorization: Bearer t\r\n",
+                                                   .other_cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                                   .cap = sizeof(head)}));
 }
