@@ -430,6 +430,23 @@ typedef struct
     embed_u32 edges;
 } CompositorReached;
 
+// The steps of the light of a lit layer that a profile times. The planes are the shadow planes and the normals of a
+// tile. The field is the light of the lamps over a tile. The color puts that light on the pixels of the commands. The
+// volume adds the light of the lamps in empty space
+#define COMPOSITOR_PROFILE_PLANES 0u
+#define COMPOSITOR_PROFILE_FIELD 1u
+#define COMPOSITOR_PROFILE_COLOR 2u
+#define COMPOSITOR_PROFILE_VOLUME 3u
+#define COMPOSITOR_PROFILE_STEPS 4u
+
+// A profile of the composes of a compositor: the clock that the caller gives, in nanoseconds, and the time of each
+// step. Each compose adds its time, and the caller sets the times to 0
+typedef struct
+{
+    unsigned long long (*clock_ns)(void);
+    unsigned long long ns[COMPOSITOR_PROFILE_STEPS];
+} CompositorProfile;
+
 // The sizes of a compositor. They are the widest and tallest surface, and the most commands that a layer records. Then
 // come the rectangles that the clip ring of a surface holds before it folds. Then come the retained tiles of all the
 // surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
@@ -531,7 +548,8 @@ typedef struct
 // plane, the stencil and the unshadow plane of the tile, three floats a pixel.
 //
 // Then come the lamps and the edges that reach the tile, in the room of the lamps. The room holds the lamps with their
-// boxes, the points and the edges of each surface, at the counts that it names. The caller owns the block of the room
+// boxes, the points and the edges of each surface, at the counts that it names. The caller owns the block of the room.
+// Last is the profile that each compose adds its times to, NULL for none
 typedef struct
 {
     CompositorLimitsCfg limits;
@@ -561,6 +579,7 @@ typedef struct
     embed_u32 lamps_room;
     embed_u32 points_room;
     embed_u32 edges_room;
+    CompositorProfile *profile;
 } Compositor;
 
 // the bytes of the block a compositor needs for `limits`, 0 where a limit is 0 or the tiles pass COMPOSITOR_NONE

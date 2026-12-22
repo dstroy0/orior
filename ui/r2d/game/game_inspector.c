@@ -7,6 +7,7 @@
 // one replace, and the view takes it as one step of the undo
 #include "game_inspector.h"
 #include "game_batch.h"
+#include "game_profile.h"
 
 #include "../../../includes/editor/document.h"
 #include "../../../includes/editor/view.h"
@@ -261,12 +262,22 @@ void game_inspector_shown(const GameInspectorCfg *args)
 
 int r2d_game_editor_inspected(const R2dGameEditorCfg *args)
 {
+    const GameProfileCfg profile = {.index = args->index, .row_out = args->row_out};
+    if (game_profile_open(&profile))
+    {
+        return game_profile_row(&profile);
+    }
     const GameBatchCfg batch = {.index = args->index, .row_out = args->row_out};
     return game_batch_open(&batch) ? game_batch_row(&batch) : inspector_row(args->index, args->row_out);
 }
 
 int r2d_game_editor_row_pressed(const R2dGameEditorCfg *args)
 {
+    const GameProfileCfg profile = {.index = args->index};
+    if (game_profile_open(&profile))
+    {
+        return game_profile_pressed(&profile);
+    }
     const GameBatchCfg batch = {.index = args->index};
     if (game_batch_open(&batch))
     {

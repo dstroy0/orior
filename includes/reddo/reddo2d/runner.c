@@ -122,6 +122,7 @@ unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args)
     Reddo2dRunner *const runner = args->runner;
     Reddo2dPlay *const play = &runner->play;
     runner->owner = args->owner;
+    runner->profile = NULL;
     unsigned int answer =
         EMBED_CALL(reddo2d_play.made, Reddo2dPlayCfg, .play = play, .path = args->path, .text = args->text,
                    .length = args->length, .open_texts = args->open_texts, .owner = args->owner);
@@ -216,8 +217,15 @@ void reddo2d_runner_input(const Reddo2dRunnerCfg *args)
 unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;
+    const unsigned long long from = (runner->profile != NULL) ? platform_clock_ns() : 0ULL;
     const unsigned int ended =
         EMBED_CALL(reddo2d_world.stepped, Reddo2dWorldCfg, .world = &runner->world, .pads = &runner->pads);
+    if (runner->profile != NULL)
+    {
+        const unsigned long long took = platform_clock_ns() - from;
+        runner->profile->ns[REDDO2D_PROFILE_PHYSICS] += took;
+        runner->profile->ns[REDDO2D_PROFILE_FRAME] += took;
+    }
     EMBED_CALL(reddo2d_pad.ticked, Reddo2dPadCfg, .pads = &runner->pads);
     // a full ring drops a sound, and the step goes on
     const unsigned int count = (runner->device.open != 0u) ? runner->world.sounds_played : 0u;
@@ -230,13 +238,39 @@ unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args)
     return ended;
 }
 
+// The times of the draw that began at `from` and gathered up to `gathered` added to the profile of `runner`, with the
+// times of the compositor in `lit`. Then the counts of the surface of the view
+static void run_profiled(const Reddo2dRunner *runner, unsigned long long from, unsigned long long gathered,
+                         const CompositorProfile *lit)
+{
+    Reddo2dProfile *const profile = runner->profile;
+    const CompositorSurface *const surface = &runner->compositor.surface[0];
+    profile->ns[REDDO2D_PROFILE_GATHER] += gathered - from;
+    profile->ns[REDDO2D_PROFILE_PLANES] += lit->ns[COMPOSITOR_PROFILE_PLANES];
+    profile->ns[REDDO2D_PROFILE_FIELD] += lit->ns[COMPOSITOR_PROFILE_FIELD];
+    profile->ns[REDDO2D_PROFILE_COLOR] += lit->ns[COMPOSITOR_PROFILE_COLOR];
+    profile->ns[REDDO2D_PROFILE_VOLUME] += lit->ns[COMPOSITOR_PROFILE_VOLUME];
+    profile->ns[REDDO2D_PROFILE_FRAME] += platform_clock_ns() - from;
+    profile->count[REDDO2D_PROFILE_LAMPS] = surface->lamps;
+    profile->count[REDDO2D_PROFILE_EDGES] = surface->edges;
+    profile->count[REDDO2D_PROFILE_COMMANDS] = 0u;
+    for (embed_u32 layer = 0u; layer < COMPOSITOR_LAYERS; layer += 1u)
+    {
+        profile->count[REDDO2D_PROFILE_COMMANDS] += surface->layer[layer].shown_count;
+    }
+}
+
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;
+    CompositorProfile lit = {.clock_ns = platform_clock_ns};
+    const int profiled = runner->profile != NULL;
+    const unsigned long long from = profiled ? platform_clock_ns() : 0ULL;
     // the rest of a step is below one step, and thus its share is below 65536
     const embed_i32 alpha = (embed_i32)((runner->clock.remaining / runner->clock.step) * (float)PHYSICS_ONE);
     (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &runner->play.scene, .owner = runner->owner,
                      .world_read = &runner->world, .compositor = &runner->compositor, .surface = 0u, .alpha = alpha);
+    const unsigned long long gathered = profiled ? platform_clock_ns() : 0ULL;
     CompositorRect texts = {0, 0, 0, 0};
     (void)EMBED_CALL(reddo2d_scene.laid, Reddo2dSceneCfg, .scene = &runner->play.scene, .owner = runner->owner,
                      .world_read = &runner->world, .compositor = &runner->compositor, .scale = runner->scale,
@@ -247,6 +281,12 @@ void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
         EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &runner->compositor, .surface = 0u,
                    .rect = {texts.x - args->left, texts.y - args->top, texts.width, texts.height});
     }
+    runner->compositor.profile = profiled ? &lit : NULL;
     (void)EMBED_CALL(compositor_compositor.compose, CompositorComposeCfg, .compositor = &runner->compositor,
                      .surface = 0u, .raster = &runner->view, .made_out = args->made_out);
+    runner->compositor.profile = NULL;
+    if (profiled)
+    {
+        run_profiled(runner, from, gathered, &lit);
+    }
 }

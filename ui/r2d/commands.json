@@ -14,6 +14,7 @@
         { "label": "menu.r2d.r2d-preview", "command": "r2d-preview" },
         { "label": "menu.r2d.r2d-preferences", "command": "r2d-preferences" },
         { "label": "menu.r2d.r2d-batching", "command": "r2d-batching" },
+        { "label": "menu.r2d.r2d-profiler", "command": "r2d-profiler" },
         "-",
         { "label": "menu.edit.undo", "command": "undo", "keys": "Ctrl+Z" },
         { "label": "menu.edit.redo", "command": "redo", "keys": "Ctrl+Y", "also": "Ctrl+Shift+Z" },

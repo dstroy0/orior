@@ -6,6 +6,7 @@
 // (skeletonview_draw.c). The rows of the inspector copy the fields of the print form (printform.c)
 #include "gameview.h"
 #include "gameview_batch.h"
+#include "gameview_profile.h"
 
 #include "../../../includes/window/image.h"
 #include "../game/game_editor.h"
@@ -201,7 +202,7 @@ static void gameview_points_draw(const WorkCfg *args, Rect place, const R2dGameE
 // the caret after its last character.
 //
 // The name of a light batch takes the signal color. A lamp that a batch beside its batch lacks takes the link color.
-// The row of the selected lamp stands on the ground of a selection
+// The row of the selected lamp, or of the chart of the 2D profiler, stands on the ground of a selection
 static void gameview_row_draw(const WorkCfg *args, Rect line, unsigned int index, const R2dGameEditorShown *shown)
 {
     R2dGameEditorRow row;
@@ -215,7 +216,7 @@ static void gameview_row_draw(const WorkCfg *args, Rect line, unsigned int index
         const int apart = (line.width * 2) / 5;
         const Rect name = {line.x, line.y, apart, line.height};
         const Rect counts = {line.x + apart, line.y, line.width - apart, line.height};
-        if (index == shown->batch_row)
+        if ((index == shown->batch_row) || (index == shown->profile_row))
         {
             EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster,
                        .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = line, .other = args->rect),
@@ -280,8 +281,8 @@ static void gameview_inspector_draw(const WorkCfg *args, const R2dGameEditorShow
 }
 
 // The view drawn: the well, then the frame in the middle of the room with its handles, or the refusal in its place.
-// While the light batches are open, the tiles and the edges of the selected lamp stand in place of the handles. The
-// inspector stands at the right
+// While the light batches are open, the tiles and the edges of the selected lamp stand in place of the handles. While
+// the 2D profiler is open, its chart stands there. The inspector stands at the right
 static void gameview_drawn(const WorkCfg *args)
 {
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = args->raster, .rect = args->rect,
@@ -301,6 +302,11 @@ static void gameview_drawn(const WorkCfg *args)
     }
     EMBED_CALL(window_image.draw, WindowImageCfg, .raster = args->raster, .place = place, .clip = args->rect,
                .source = (WindowImage){0u, 0u, 0u, shown.width, shown.height}, .row = r2d_game_editor_row);
+    if (shown.profiling != 0u)
+    {
+        gameview_profile_draw(args, place, &shown);
+        return;
+    }
     if (shown.batching != 0u)
     {
         gameview_batch_draw(args, place, &shown);

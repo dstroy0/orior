@@ -253,7 +253,13 @@ void game_batch_shown(const GameBatchCfg *args)
     }
 }
 
-int game_batch_edge(const GameBatchCfg *args)
+int r2d_game_editor_batching(const R2dGameEditorCfg *args)
+{
+    (void)args;
+    return s_batches.open != 0u;
+}
+
+int r2d_game_editor_edge(const R2dGameEditorCfg *args)
 {
     if ((s_batches.selected == R2D_GAME_EDITOR_NONE) || (args->index >= s_batches.edges))
     {

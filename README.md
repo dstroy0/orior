@@ -98,6 +98,11 @@ the text.
 The command `imp r2d r2d-batching` shows the light batches of the frame in place of the keys. A batch is a
 run of layers with the same lamps and the same casters. A press on a lamp shows its tiles and its edges.
 
+The command `imp r2d r2d-profiler` shows the 2D profiler in place of the keys, and the game runs. Each row
+gives the last value and the greatest value. The first rows are the times of the frame, its physics, its
+gather, and the planes, field, color and volume of its light. The last rows count the lamps, the edges and
+the commands. A press on a row puts it into the chart at the foot of the frame.
+
 ### Spine import
 
 r2d imports Spine skeleton data from its JSON export, versions 3.5 to 4.3. Run **r2d > Import Spine

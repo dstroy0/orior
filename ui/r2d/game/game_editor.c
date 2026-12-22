@@ -8,7 +8,9 @@
 #include "game_editor.h"
 #include "game_batch.h"
 #include "game_body.h"
+#include "game_frame.h"
 #include "game_inspector.h"
+#include "game_profile.h"
 #include "game_shape.h"
 #include "game_texts.h"
 
@@ -21,7 +23,7 @@
 
 // The editor. It holds the key of its view, the whole path of its file, and the serial of the text that it last read.
 // Then it holds the runner, and whether the runner holds a game. Then it holds the room of the last view in the pixels
-// of the window, and whether the next view draws the whole frame. Last, it holds the refusal and its bytes
+// of the window, and whether the next view draws the frame. Last, it holds the refusal and its bytes
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -32,7 +34,7 @@ typedef struct
     unsigned int running;
     unsigned int width;
     unsigned int height;
-    unsigned int whole;
+    unsigned int owed;
     char refusal[R2D_GAME_EDITOR_REFUSAL_BYTES];
     unsigned int refusal_length;
     unsigned int selected;
@@ -109,6 +111,15 @@ static void editor_refused(const char *path, unsigned int line, unsigned int ans
     s_editor.refusal_length = (unsigned int)length;
 }
 
+// the marks of a game that no longer runs taken back, with the cell of its frame
+static void editor_stopped(void)
+{
+    s_editor.running = 0u;
+    game_frame_cleared(&(GameFrameCfg){.runner = NULL});
+    game_batch_cleared(&(GameBatchCfg){.runner = NULL});
+    game_body_cleared(&(GameBodyCfg){.world = NULL});
+}
+
 // the game ended and its cells given back, with no refusal left
 static void editor_ended(void)
 {
@@ -116,10 +127,8 @@ static void editor_ended(void)
     {
         EMBED_CALL(reddo2d_runner.ended, Reddo2dRunnerCfg, .runner = &s_editor.runner);
     }
-    s_editor.running = 0u;
+    editor_stopped();
     s_editor.refusal_length = 0u;
-    game_batch_cleared(&(GameBatchCfg){.runner = NULL});
-    game_body_cleared(&(GameBodyCfg){.world = NULL});
 }
 
 // The whole text of the view made into the game, inside the call that reads the text. The game that ran before ends
@@ -144,7 +153,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
     if (answer == REDDO2D_READ)
     {
         s_editor.running = 1u;
-        s_editor.whole = 1u;
+        s_editor.owed = 1u;
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
         game_body_read(&(GameBodyCfg){.world = &s_editor.runner.world});
         // an edit that takes the selected statement out takes the selection with it
@@ -179,6 +188,7 @@ int r2d_game_editor_opened(const R2dGameEditorCfg *args)
         return 0;
     }
     editor_ended();
+    game_profile_cleared(&(GameProfileCfg){.runner = NULL});
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.key, .src = args->key, .cap = NAME_MAX_LEN);
     s_editor.read = 0u;
     editor_unselected();
@@ -197,16 +207,34 @@ void r2d_game_editor_closed(const R2dGameEditorCfg *args)
     editor_unselected();
 }
 
+// The steps that the world owes while the 2D profiler is open. A world that ends begins again at the next step of the
+// editor. 1 where the world moved
+static int editor_moved(void)
+{
+    const int moved = (s_editor.running != 0u) ? game_profile_stepped(&(GameProfileCfg){.runner = &s_editor.runner})
+                                               : GAME_PROFILE_STILL;
+    if (moved == GAME_PROFILE_STILL)
+    {
+        return 0;
+    }
+    s_editor.owed = 1u;
+    s_editor.read = (moved == GAME_PROFILE_ENDED) ? 0u : s_editor.read;
+    return 1;
+}
+
 int r2d_game_editor_step(const R2dGameEditorCfg *args)
 {
     DocumentMarks marks;
     const int open = (s_editor.key[0] != '\0') && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_editor.key,
                                                              .other = args->key, .cap = NAME_MAX_LEN);
-    if (!open || !document_marks(s_editor.key, &marks) ||
-        ((s_editor.read != 0u) && (marks.serial == s_editor.serial) &&
-         !game_texts_changed(&(GameTextsCfg){.play_read = &s_editor.runner.play})))
+    if (!open || !document_marks(s_editor.key, &marks))
     {
         return 0;
+    }
+    if ((s_editor.read != 0u) && (marks.serial == s_editor.serial) &&
+        !game_texts_changed(&(GameTextsCfg){.play_read = &s_editor.runner.play}))
+    {
+        return editor_moved();
     }
     s_editor.serial = marks.serial;
     s_editor.read = 1u;
@@ -228,13 +256,11 @@ static void editor_rescaled(void)
     }
     const unsigned int answer = EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &s_editor.runner,
                                            .scale = whole, .width_max = ~0u, .height_max = ~0u);
-    s_editor.whole = 1u;
+    s_editor.owed = 1u;
     if (answer != REDDO2D_READ)
     {
         // the refused runner gave back its cells, and its play keeps the path and the line of the refusal
-        s_editor.running = 0u;
-        game_batch_cleared(&(GameBatchCfg){.runner = NULL});
-        game_body_cleared(&(GameBodyCfg){.world = NULL});
+        editor_stopped();
         game_shape_cleared(&(GameShapeCfg){.game = NULL});
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         game_texts_kept(&(GameTextsCfg){.play_read = &s_editor.runner.play, .path = s_editor.runner.play.game_path});
@@ -242,20 +268,19 @@ static void editor_rescaled(void)
     }
 }
 
-// the world drawn whole into the view, with the texts of the game over it
+// The world drawn into the frame, which the light batches and the 2D profiler then read. A frame with no cell ends the
+// game with that refusal
 static void editor_drawn(void)
 {
-    Raster *const view = &s_editor.runner.view;
-    // the sides of a view are far inside an int
-    const CompositorRect clip = {0, 0, (embed_i32)view->width, (embed_i32)view->height};
-    CompositorRect texts = {0, 0, 0, 0};
-    CompositorRect made = {0, 0, 0, 0};
-    EMBED_CALL(reddo2d_runner.drawn, Reddo2dRunnerCfg, .runner = &s_editor.runner, .left = 0, .top = 0, .clip = clip,
-               .whole = 1u, .box_out = &texts, .made_out = &made);
-    (void)EMBED_CALL(reddo2d_scene.shown, Reddo2dSceneCfg, .scene = &s_editor.runner.play.scene,
-                     .compositor = &s_editor.runner.compositor, .raster = view, .clip = clip);
-    s_editor.whole = 0u;
+    s_editor.owed = 0u;
+    if (!game_frame_drawn(&(GameFrameCfg){.runner = &s_editor.runner}))
+    {
+        editor_ended();
+        editor_refused(s_editor.path, 0u, REDDO2D_NO_CELL);
+        return;
+    }
     game_batch_read(&(GameBatchCfg){.runner = &s_editor.runner});
+    game_profile_kept(&(GameProfileCfg){.runner = &s_editor.runner});
 }
 
 void r2d_game_editor_view(const R2dGameEditorCfg *args)
@@ -266,7 +291,7 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     {
         editor_rescaled();
     }
-    if ((s_editor.running != 0u) && (s_editor.whole != 0u))
+    if ((s_editor.running != 0u) && (s_editor.owed != 0u))
     {
         editor_drawn();
     }
@@ -286,28 +311,57 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     game_shape_shown(&shape);
     game_body_shown(&(GameBodyCfg){.shown_out = shown});
     game_batch_shown(&(GameBatchCfg){.shown_out = shown});
+    game_profile_shown(&(GameProfileCfg){.shown_out = shown});
+}
+
+// 1 where the light batches or the 2D profiler stand in place of the keys and the handles, else 0
+static int editor_listed(void)
+{
+    return game_batch_open(&(GameBatchCfg){.runner = NULL}) || game_profile_open(&(GameProfileCfg){.runner = NULL});
+}
+
+// The open edit of a row ended with nothing written, as the key Escape ends it, and the drag let go
+static void editor_let_go(void)
+{
+    (void)game_inspector_keyed(
+        &(GameInspectorCfg){.game = &s_editor.runner.play.game, .key = s_editor.key, .name = "Escape"});
+    EMBED_CALL(r2d_game_editor.released, R2dGameEditorCfg, .key = NULL);
 }
 
 void r2d_game_editor_batched(const R2dGameEditorCfg *args)
 {
-    (void)args;
-    // the key Escape ends an open edit and writes nothing
-    (void)game_inspector_keyed(
-        &(GameInspectorCfg){.game = &s_editor.runner.play.game, .key = s_editor.key, .name = "Escape"});
+    editor_let_go();
+    if (game_profile_open(&(GameProfileCfg){.runner = NULL}))
+    {
+        r2d_game_editor_profiled(args);
+    }
     game_batch_turned(&(GameBatchCfg){.runner = NULL});
     // the next view draws the frame again, and the batches read that draw
-    s_editor.whole = 1u;
+    s_editor.owed = 1u;
 }
 
-int r2d_game_editor_batching(const R2dGameEditorCfg *args)
+void r2d_game_editor_profiled(const R2dGameEditorCfg *args)
 {
     (void)args;
-    return game_batch_open(&(GameBatchCfg){.runner = NULL});
+    editor_let_go();
+    if (game_batch_open(&(GameBatchCfg){.runner = NULL}))
+    {
+        game_batch_turned(&(GameBatchCfg){.runner = NULL});
+    }
+    game_profile_turned(&(GameProfileCfg){.runner = NULL});
+    // the next step reads the text again, and the world begins again with it
+    s_editor.read = 0u;
 }
 
-int r2d_game_editor_edge(const R2dGameEditorCfg *args)
+int r2d_game_editor_profiling(const R2dGameEditorCfg *args)
 {
-    return game_batch_edge(&(GameBatchCfg){.index = args->index, .body_out = args->body_out});
+    (void)args;
+    return game_profile_open(&(GameProfileCfg){.runner = NULL});
+}
+
+int r2d_game_editor_moving(const R2dGameEditorCfg *args)
+{
+    return (s_editor.running != 0u) && r2d_game_editor_profiling(args);
 }
 
 // The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of
@@ -363,6 +417,10 @@ int r2d_game_editor_body(const R2dGameEditorCfg *args)
 
 int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
 {
+    if (editor_listed())
+    {
+        return 0;
+    }
     GameShapeCfg shape = editor_shape(s_editor.key);
     shape.x = args->x;
     shape.y = args->y;
@@ -446,26 +504,11 @@ int r2d_game_editor_keyed(const R2dGameEditorCfg *args)
 {
     const int inspected = game_inspector_keyed(
         &(GameInspectorCfg){.game = &s_editor.runner.play.game, .key = args->key, .name = args->name});
-    if (inspected != R2D_GAME_EDITOR_PASSED)
+    if ((inspected != R2D_GAME_EDITOR_PASSED) || editor_listed())
     {
         return inspected;
     }
     GameShapeCfg shape = editor_shape(args->key);
     shape.name = args->name;
     return game_shape_keyed(&shape);
-}
-
-int r2d_game_editor_row(const WindowImageRowCfg *args)
-{
-    const Raster *const view = &s_editor.runner.view;
-    const int inside = (s_editor.running != 0u) && (args->y < view->height) && (args->x <= view->width) &&
-                       (args->width <= view->width - args->x);
-    if (!inside)
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->out,
-               .src = view->pixels + ((unsigned long long)args->y * view->width) + args->x,
-               .bytes = (unsigned long long)args->width * sizeof(Color));
-    return 1;
 }

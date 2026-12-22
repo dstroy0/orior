@@ -805,6 +805,39 @@ static void texels_checked(void)
               "the lamps of the check go, and the light is whole again");
 }
 
+static unsigned long long s_clock;
+
+// a clock that moves one nanosecond at each read
+static unsigned long long clock_read(void)
+{
+    s_clock += 1ULL;
+    return s_clock;
+}
+
+// A profile takes the time of each step of the light of a lit layer. The clock of the check moves at each read. Thus
+// a step that reads it at its start and at its end takes one. The field inside the color takes none of the color
+static void profiles_checked(void)
+{
+    CompositorProfile profile = {.clock_ns = clock_read};
+    s_compositor.profile = &profile;
+    EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &s_compositor, .surface = 0u,
+               .rect = {0, 0, (embed_i32)TEST_WIDTH, (embed_i32)TEST_HEIGHT});
+    const CompositorLamp lamp = global_lamp(0u, 1.0f);
+    const int lit = lamps_set(&lamp, 1u, NULL, 0u);
+    filled(TEST_GRAY);
+    const embed_u32 made = composed();
+    cli_check(lit && (made == 1u) && (profile.ns[COMPOSITOR_PROFILE_PLANES] == 1ULL) &&
+                  (profile.ns[COMPOSITOR_PROFILE_FIELD] == 1ULL) && (profile.ns[COMPOSITOR_PROFILE_COLOR] == 2ULL) &&
+                  (profile.ns[COMPOSITOR_PROFILE_VOLUME] == 1ULL),
+              "a profile takes the time of each step of a lit tile, and the color holds no time of the field");
+    const unsigned long long reads = s_clock;
+    s_compositor.profile = NULL;
+    EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &s_compositor, .surface = 0u,
+               .rect = {0, 0, (embed_i32)TEST_WIDTH, (embed_i32)TEST_HEIGHT});
+    (void)composed();
+    cli_check(s_clock == reads, "a compositor with no profile reads no clock");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -829,5 +862,6 @@ int program_main(int word_count, char **words)
     greatest_checked();
     normals_checked();
     volumes_checked();
+    profiles_checked();
     return cli_on_check();
 }

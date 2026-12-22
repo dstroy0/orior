@@ -71,9 +71,10 @@
 #define R2D_TOOL_PREFERENCES 6u
 #define R2D_TOOLS 7u
 
-// The tools of the strip where the file is a .game, at their places: the light batches
+// the tools of the strip where the file is a .game, at their places: the light batches, then the 2D profiler
 #define R2D_GAME_TOOL_BATCHING 0u
-#define R2D_GAME_TOOLS 1u
+#define R2D_GAME_TOOL_PROFILER 1u
+#define R2D_GAME_TOOLS 2u
 
 // the rectangles of the hit test that the caption gives way to: the eye in the bar
 #define R2D_HIT_CLIENTS 1u
@@ -205,11 +206,12 @@ const R2dToolSet *r2d_tool_set(const R2dCfg *args);
 // (r2d_tools.c)
 unsigned int r2d_tool_of(const R2dCfg *args);
 // The tool `at` of the strip used. For a skeleton, a mode set, a view put at the foot, or the play started or stopped.
-// Preview and Preferences each open or close their window. For a game, the light batches opened or closed (r2d_tools.c)
+// Preview and Preferences each open or close their window. For a game, the light batches or the 2D profiler opened
+// or closed (r2d_tools.c)
 void r2d_tool_used(const R2dCfg *args);
 // The tools of the strip lit by the state of the editor. The tool of the mode is lit, and in animate mode the tool of
-// the view at the foot. The play is lit while it plays. Preview, Preferences and the light batches are each lit while
-// they are open (r2d_tools.c)
+// the view at the foot. The play is lit while it plays. Preview, Preferences, the light batches and the 2D profiler
+// are each lit while they are open (r2d_tools.c)
 void r2d_tools_lit(const R2dCfg *args);
 // The command `text` of Import Spine Skeleton, with the path of the JSON from the top of the tree as its one word. The
 // JSON imports into a skeleton beside it, and the atlas beside it cuts into the folder of the art. Then r2d starts on

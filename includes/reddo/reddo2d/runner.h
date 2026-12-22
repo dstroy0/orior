@@ -37,10 +37,37 @@ typedef struct Reddo2dRunnerCfg Reddo2dRunnerCfg;
 // the color of the view where nothing draws
 #define REDDO2D_RUNNER_CLEAR 0xff000000u
 
+// The times of a profile: the whole frame, then its steps. The physics is each step of the world. The gather poses the
+// scene, records its commands and gathers its lamps and its edges. The last four are the steps of the compositor
+#define REDDO2D_PROFILE_FRAME 0u
+#define REDDO2D_PROFILE_PHYSICS 1u
+#define REDDO2D_PROFILE_GATHER 2u
+#define REDDO2D_PROFILE_PLANES 3u
+#define REDDO2D_PROFILE_FIELD 4u
+#define REDDO2D_PROFILE_COLOR 5u
+#define REDDO2D_PROFILE_VOLUME 6u
+#define REDDO2D_PROFILE_TIMES 7u
+
+// the counts of a profile: the lamps and the caster edges of the surface, and the commands of its layers
+#define REDDO2D_PROFILE_LAMPS 0u
+#define REDDO2D_PROFILE_EDGES 1u
+#define REDDO2D_PROFILE_COMMANDS 2u
+#define REDDO2D_PROFILE_COUNTS 3u
+
+// The profile of a frame: its times in nanoseconds, and its counts. The steps of the world add to the times, and then
+// the draw adds to them and sets the counts. The caller sets the profile to 0 before the first step of a frame
+typedef struct
+{
+    unsigned long long ns[REDDO2D_PROFILE_TIMES];
+    unsigned int count[REDDO2D_PROFILE_COUNTS];
+} Reddo2dProfile;
+
 // A runner. It holds the play, the world and the pads. It holds the compositor of the view with its block, and the
 // raster of the view at its whole scale. Then it holds the clock of the steps, its last read, and the steps since the
-// start. Last, it holds the mixer of the sounds of the play, the device that plays it, and the owner of the cells of
-// the runner
+// start. Then it holds the mixer of the sounds of the play, the device that plays it, and the owner of the cells of
+// the runner.
+//
+// Last is the profile that the steps and the draw fill, NULL for none. A begin sets it to NULL
 typedef struct
 {
     Reddo2dPlay play;
@@ -56,6 +83,7 @@ typedef struct
     AudioMixer mixer;
     AudioDevice device;
     const CellOwner *owner;
+    Reddo2dProfile *profile;
 } Reddo2dRunner;
 
 // The game at `path` made into `runner` with the cells of `owner`, and its world begun. Its view comes at the largest

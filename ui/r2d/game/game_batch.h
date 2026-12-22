@@ -28,16 +28,12 @@ int game_batch_pressed(const GameBatchCfg *args);
 // The rows, the selected row, its tiles and the count of its edges into `shown_out`, in place of those of the
 // inspector. While the batches are not open, only the marks of a closed view go in
 void game_batch_shown(const GameBatchCfg *args);
-// The edge `index` of the selected lamp into `body_out`, in the pixels of the window. It reads the edges that the last
-// game_batch_shown found. 1, or 0 where the lamp has no such edge
-int game_batch_edge(const GameBatchCfg *args);
 
 struct GameBatchCfg
 {
     Reddo2dRunner *runner;
     unsigned int index;
     R2dGameEditorRow *row_out;
-    R2dGameEditorBody *body_out;
     R2dGameEditorShown *shown_out;
 };
 

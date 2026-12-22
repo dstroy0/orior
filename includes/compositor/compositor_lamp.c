@@ -1628,6 +1628,21 @@ typedef struct
     embed_u32 next;
 } LampSets;
 
+// the clock of the profile of `compositor` in nanoseconds, or 0 where it has none
+static unsigned long long lamp_clock(const Compositor *compositor)
+{
+    return (compositor->profile != NULL) ? compositor->profile->clock_ns() : 0ULL;
+}
+
+// the time since `from` added to the step `step` of the profile of `compositor`, where it has one
+static void lamp_clocked(const Compositor *compositor, embed_u32 step, unsigned long long from)
+{
+    if (compositor->profile != NULL)
+    {
+        compositor->profile->ns[step] += compositor->profile->clock_ns() - from;
+    }
+}
+
 // The light of each style for the rendering layers of `command`. A set that the tile keeps for those layers gives it.
 // Else a free set, or the next set in turn, takes the light of those layers
 static const float *lamp_set_light(const LampTile *tile, LampSets *sets, embed_u32 reached, embed_u32 used,
@@ -1654,7 +1669,9 @@ static const float *lamp_set_light(const LampTile *tile, LampSets *sets, embed_u
     }
     sets->rendering[set] = command->rendering;
     float *const light = compositor->lamp_field + (set * set_floats);
+    const unsigned long long from = lamp_clock(compositor);
     lamp_set_make(tile, reached, used, command->rendering, light);
+    lamp_clocked(compositor, COMPOSITOR_PROFILE_FIELD, from);
     return light;
 }
 
@@ -1923,19 +1940,33 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
     __builtin_memset(compositor->lamp_pixels, 0,
                      ((work_pixels > COMPOSITOR_TILE_PIXELS) ? work_pixels : COMPOSITOR_TILE_PIXELS) *
                          sizeof(embed_u32));
+    const int shown = args->layer_read->shown_count != 0u;
     // the planes of the shadows serve each lamp of the tile, and the volumes on an empty layer too
+    const unsigned long long planes_from = lamp_clock(compositor);
     if (shadows)
     {
         lamp_planes_make(&tile);
     }
-    if (args->layer_read->shown_count != 0u)
+    if (shown && normals)
     {
-        if (normals)
-        {
-            lamp_normals_make(&tile);
-        }
-        lamp_colors_draw(&tile, used, reached);
+        lamp_normals_make(&tile);
     }
+    lamp_clocked(compositor, COMPOSITOR_PROFILE_PLANES, planes_from);
+    if (shown)
+    {
+        // the draw of the colors makes the fields that it needs, and the time of a field is no time of the color
+        const unsigned long long field =
+            (compositor->profile != NULL) ? compositor->profile->ns[COMPOSITOR_PROFILE_FIELD] : 0ULL;
+        const unsigned long long colors_from = lamp_clock(compositor);
+        lamp_colors_draw(&tile, used, reached);
+        lamp_clocked(compositor, COMPOSITOR_PROFILE_COLOR, colors_from);
+        if (compositor->profile != NULL)
+        {
+            compositor->profile->ns[COMPOSITOR_PROFILE_COLOR] -=
+                compositor->profile->ns[COMPOSITOR_PROFILE_FIELD] - field;
+        }
+    }
+    const unsigned long long volumes_from = lamp_clock(compositor);
     for (embed_u32 at = 0u; at < reached; at += 1u)
     {
         const embed_u32 index = compositor->lamp_reaching[at];
@@ -1950,4 +1981,5 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
             lamp_volume_add(&tile, &terms);
         }
     }
+    lamp_clocked(compositor, COMPOSITOR_PROFILE_VOLUME, volumes_from);
 }

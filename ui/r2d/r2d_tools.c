@@ -8,7 +8,8 @@
 // the animation plays. Preview opens and closes the floating Preview of the editor. Preferences, at the foot of the
 // strip, opens and closes the floating Preferences. The tool of each floating window is lit while the window is open.
 //
-// For a game, one tool opens and closes the light batches of the frame, and it is lit while they are open
+// For a game, one tool opens and closes the light batches of the frame, and one the 2D profiler. Each is lit while its
+// own is open
 #include "r2d.h"
 
 // The tools of the strip at their places. Each opens no menu and has no side pane. The label of a tool is the label of
@@ -24,6 +25,7 @@ static const Tool s_skeleton_tools[R2D_TOOLS] = {
 };
 static const Tool s_game_tools[R2D_GAME_TOOLS] = {
     {"r2d.batching", "stage", "menu.r2d.r2d-batching", "r2d-batching", TOOL_TOP, 0, 0},
+    {"r2d.profiler", "profile", "menu.r2d.r2d-profiler", "r2d-profiler", TOOL_TOP, 0, 0},
 };
 static const R2dToolSet s_skeleton_set = {s_skeleton_tools, R2D_TOOLS};
 static const R2dToolSet s_game_set = {s_game_tools, R2D_GAME_TOOLS};
@@ -83,6 +85,10 @@ void r2d_tool_used(const R2dCfg *args)
     {
         EMBED_CALL(r2d_game_editor.batched, R2dGameEditorCfg, .key = NULL);
     }
+    else if (args->at == R2D_GAME_TOOL_PROFILER)
+    {
+        EMBED_CALL(r2d_game_editor.profiled, R2dGameEditorCfg, .key = NULL);
+    }
 }
 
 void r2d_tools_lit(const R2dCfg *args)
@@ -93,10 +99,12 @@ void r2d_tools_lit(const R2dCfg *args)
     if (args->r2d->game)
     {
         const int batching = EMBED_CALL(r2d_game_editor.batching, R2dGameEditorCfg, .key = NULL);
+        const int profiling = EMBED_CALL(r2d_game_editor.profiling, R2dGameEditorCfg, .key = NULL);
         strip->displayed = SIDE_MENU_NONE;
         strip->foot = SIDE_MENU_NONE;
         strip->right = SIDE_MENU_NONE;
-        strip->window_lit = batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u;
+        strip->window_lit =
+            (batching ? (1u << R2D_GAME_TOOL_BATCHING) : 0u) | (profiling ? (1u << R2D_GAME_TOOL_PROFILER) : 0u);
         return;
     }
     strip->displayed = (shown->mode == R2D_SKELETON_EDITOR_SETUP) ? (int)R2D_TOOL_SETUP : (int)R2D_TOOL_ANIMATE;
