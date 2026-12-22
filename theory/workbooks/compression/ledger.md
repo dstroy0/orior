@@ -4892,3 +4892,36 @@ No row holds the wrap in the caller, which the harness alone covers. The harness
 sum over its cases is no proof, and the writers have no Lean model yet.
 
 Status: fixed and checked on the host. The limit of 64 open chunks is open.
+
+## The bridges in Lean (host)
+
+Bridge.lean models the layout loops of three writers: TIFF, FITS over plain images, and DICOM over a coded frame. Each
+loop copies the bytes that the set keeps, and puts the crystal's bytes in the holes between them. The words come from a
+file, and the model's differences thus wrap at 64 bits as in C. The model lists the copies, those before a refusal too.
+
+| theorem | says |
+|---|---|
+| laid_cut | a file less its holes, with the holes' bytes put back, is the file |
+| tiff_inside, fits_inside, dicom_inside | for any words, each copy stays inside its source and its cell |
+| tiff_back, fits_back, dicom_back | the writer takes the set of a file, and the file comes back over any old bytes |
+| outside_same | before the chunks are back, each TIFF byte outside the holes is the file's own |
+| turn_back | the byte order and the sign bit of a FITS word come back from its element |
+| tiff_unchecked, fits_unchecked, dicom_unchecked | without its new test, each loop makes a copy past its bytes |
+
+A grid of small sets went through the C writers and through the model. The words include 2^63, 2^64 - 2 and 2^64 - 1. Each
+set gives a cell of 12 bytes, and the two outputs must match in every byte, for a set that the writer refuses too.
+
+| writer | sets | sets with a copy | cells that differ | the same, new tests out of the model |
+|---|---:|---:|---:|---:|
+| TIFF | 325,507 | 7,651 | 0 | 5,211 |
+| FITS | 2,450 | 386 | 0 | 280 |
+| DICOM | 560 | 91 | 0 | 56 |
+
+The grid has one FITS leaf at most, and its sets are no real files. The writers thus refuse each of them after the layout.
+The harness of the entry before this one covers real files.
+
+The model takes three things as given. The walk of the FITS headers answers yes or no. The DICOM frame coder stays in the
+room that it gets. The TIFF chunks go back into the holes that the table names. FITS tiles, the grids of FITS and TIFF, and
+zarr have no model yet.
+
+Status: proved, with the axioms propext, Classical.choice and Quot.sound at most. The grid is scratch code.

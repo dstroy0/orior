@@ -1069,6 +1069,24 @@ static void check_long_gap(void)
     }
     check_line("gap", "a gap past the kept bytes gives an error, and no byte from past the set",
                (written < 0LL) && (kept != 0u));
+
+    // the row `layout_row` of the model (Bridge.lean): 10 bytes with holes at 2 and 7. The bytes are no TIFF, and so
+    // the writer refuses them, after its layout
+    static const unsigned char row[11] = {2u, 2u, 3u, 2u, 1u, 0u, 1u, 5u, 6u, 8u, 9u};
+    static const unsigned char laid[10] = {0u, 1u, 0u, 0u, 0u, 5u, 6u, 0u, 8u, 9u};
+    for (unsigned int at = 0u; at < sizeof(row); at += 1u)
+    {
+        bytes[at] = row[at];
+    }
+    byte_start[1] = sizeof(row);
+    member_bytes[0] = sizeof(laid);
+    const long long refused = tiff_member_write(&side, 0ULL, s_out, 1ULL, s_rebuilt, sizeof(laid), &error);
+    unsigned int same = 1u;
+    for (unsigned int at = 0u; at < sizeof(laid); at += 1u)
+    {
+        same &= (s_rebuilt[at] == laid[at]) ? 1u : 0u;
+    }
+    check_line("gap", "the kept bytes lie around zeros in the holes, as in the model", (refused < 0LL) && (same != 0u));
 }
 
 int program_main(int count, char **words)
