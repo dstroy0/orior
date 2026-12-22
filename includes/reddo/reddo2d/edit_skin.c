@@ -132,6 +132,39 @@ int edit_attachment_free(const Reddo2dSkeleton *skeleton, unsigned int slot, con
     return vacant;
 }
 
+unsigned int edit_attachment_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines)
+{
+    const StatementLine first = statement_line(args->text, args->length, at);
+    unsigned int end = edit_text_next(args, &first);
+    unsigned int next = end;
+    unsigned int passed = 1u;
+    int body = 0;
+    int open = 1;
+    *lines = 1u;
+    while (open && (next < args->length))
+    {
+        const StatementLine line = statement_line(args->text, args->length, next);
+        const int said = (line.length != 0u) && (line.text[0] != ';');
+        const int ends = said && statement_begins(line, "end");
+        next = edit_text_next(args, &line);
+        passed += 1u;
+        // an `end` or an attachment before each other statement is past an attachment with no body
+        open = !ends && (body || !(said && statement_begins(line, "attachment")));
+        end = (ends && body) ? next : end;
+        *lines = (ends && body) ? passed : *lines;
+        body = body || said;
+    }
+    return end;
+}
+
+int edit_key_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment)
+{
+    return (key->timeline == REDDO2D_TIMELINE_DEFORM) && (key->skin == attachment->skin) &&
+           (REDDO2D_SKELETON_INDEX(key->target) == attachment->slot) &&
+           (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key->name, .other = attachment->name,
+                       .cap = REDDO2D_CHAIN_BYTES) != EMBED_FALSE);
+}
+
 int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;

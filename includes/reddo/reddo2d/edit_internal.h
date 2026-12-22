@@ -40,6 +40,19 @@ int edit_attachment_free(const Reddo2dSkeleton *skeleton, unsigned int slot, con
 // (edit_duplicate.c)
 unsigned int edit_key_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines);
 
+// The byte past the attachment whose statement starts at the byte `at`. A body goes to its `end`, and an attachment
+// with no body ends with its statement. The lines of the attachment go into `lines` (edit_skin.c)
+unsigned int edit_attachment_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines);
+// 1 where `key` is a deform key of the attachment `attachment` (edit_skin.c)
+int edit_key_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment);
+
+// the rounds of a place and of a weight: two places after the point, and four
+#define EDIT_PLACE 100.0
+#define EDIT_WEIGHT 10000.0
+// A blank and the number `value` onto `out`, rounded by `round`. A rounded 0 below 0 adds 0 and loses its sign
+// (edit_vertex_write.c)
+void edit_number_put(VerbaLinea *out, float value, double round);
+
 // The count of the numbers of the vertex at the number `number` of `set`. A vertex has x and y, or the count of its
 // bones and x, y and the weight for each bone
 unsigned int edit_vertex_size(const Reddo2dEditVertices *set, unsigned int number);

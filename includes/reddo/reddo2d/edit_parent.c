@@ -66,13 +66,6 @@ static int parent_same(const char *one, const char *other)
            EMBED_FALSE;
 }
 
-// 1 where `key` is a deform key of the attachment `attachment`
-static int parent_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment)
-{
-    return (key->timeline == REDDO2D_TIMELINE_DEFORM) && (key->skin == attachment->skin) &&
-           (REDDO2D_SKELETON_INDEX(key->target) == attachment->slot) && parent_same(key->name, attachment->name);
-}
-
 // The change `change` put at the place `count` of `changes`, where `changes` is not NULL and `held` is 1. The answer is
 // the count after it
 static unsigned int parent_change_put(ParentChange *changes, unsigned int count, int held, ParentChange change)
@@ -109,8 +102,8 @@ static unsigned int parent_changes_put(const ParentWalk *walk, ParentChange *cha
         const Reddo2dKey *const key = &skeleton->keys[at];
         const int shown = walk->renames && (key->timeline == REDDO2D_TIMELINE_ATTACHMENT) &&
                           (REDDO2D_SKELETON_INDEX(key->target) == source->slot) && parent_same(key->name, source->name);
-        const int moves = parent_deforms(key, source);
-        const int goes = (old != NULL) && parent_deforms(key, old);
+        const int moves = edit_key_deforms(key, source);
+        const int goes = (old != NULL) && edit_key_deforms(key, old);
         const unsigned int kind = moves ? PARENT_DEFORM : (goes ? PARENT_GONE : PARENT_SHOWN);
         count = parent_change_put(changes, count, shown || moves || goes, (ParentChange){key->line, kind, at});
     }
@@ -132,33 +125,6 @@ static const ParentChange *parent_change_found(const ParentWalk *walk, unsigned 
     return ((low < walk->count) && (walk->changes[low].line == line)) ? &walk->changes[low] : NULL;
 }
 
-// The byte past the attachment whose statement starts at the byte `at`. A body goes to its `end`, and an attachment
-// with no body ends with its statement. The lines of the attachment go into `lines`
-static unsigned int parent_attachment_end(const Reddo2dEditCfg *args, unsigned int at, unsigned int *lines)
-{
-    const StatementLine first = statement_line(args->text, args->length, at);
-    unsigned int end = edit_text_next(args, &first);
-    unsigned int next = end;
-    unsigned int passed = 1u;
-    int body = 0;
-    int open = 1;
-    *lines = 1u;
-    while (open && (next < args->length))
-    {
-        const StatementLine line = statement_line(args->text, args->length, next);
-        const int said = (line.length != 0u) && (line.text[0] != ';');
-        const int ends = said && statement_begins(line, "end");
-        next = edit_text_next(args, &line);
-        passed += 1u;
-        // an `end` or an attachment before each other statement is past an attachment with no body
-        open = !ends && (body || !(said && statement_begins(line, "attachment")));
-        end = (ends && body) ? next : end;
-        *lines = (ends && body) ? passed : *lines;
-        body = body || said;
-    }
-    return end;
-}
-
 // The first walk of the text. It finds the bytes of the attachment, and the line of the `end` of the skin. 1, or 0
 // where the text has not both
 static int parent_places_found(ParentWalk *walk)
@@ -178,14 +144,14 @@ static int parent_places_found(ParentWalk *walk)
         walk->old_at = (number == old) ? at : walk->old_at;
         if (number == source)
         {
-            next = parent_attachment_end(args, at, &lines);
+            next = edit_attachment_end(args, at, &lines);
             walk->source_at = at;
             walk->source_end = next;
         }
         else if ((number > skin) && (walk->skin_end == 0u))
         {
             // the walk jumps over each attachment of the skin, and so the first `end` past them ends the skin
-            next = statement_begins(line, "attachment") ? parent_attachment_end(args, at, &lines) : next;
+            next = statement_begins(line, "attachment") ? edit_attachment_end(args, at, &lines) : next;
             walk->skin_end = statement_begins(line, "end") ? number : 0u;
         }
         at = next;
@@ -416,7 +382,7 @@ static int parent_walked(ParentWalk *walk)
         {
             const int cut = change->kind == PARENT_CUT;
             const int goes = change->kind == PARENT_GONE;
-            next = cut ? parent_attachment_end(args, at, &lines) : (goes ? edit_key_end(args, at, &lines) : next);
+            next = cut ? edit_attachment_end(args, at, &lines) : (goes ? edit_key_end(args, at, &lines) : next);
             walk->gone += (cut || goes) ? lines : 0u;
             parent_opened(walk, at, number, next, number + lines);
         }

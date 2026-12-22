@@ -17,12 +17,8 @@
 // the vertices on one line of `vertices`: a knot and its two handles of a path, or four vertices of a polygon
 #define EDIT_WRITE_PATH 3u
 #define EDIT_WRITE_POLYGON 4u
-// the rounds of a place and of a weight: two places after the point, and four
-#define EDIT_WRITE_PLACE 100.0
-#define EDIT_WRITE_WEIGHT 10000.0
 
-// a blank and the number `value` onto `out`, rounded by `round`. A rounded 0 below 0 adds 0 and loses its sign
-static void edit_write_number(VerbaLinea *out, float value, double round)
+void edit_number_put(VerbaLinea *out, float value, double round)
 {
     mmgr_line_ch(out, ' ');
     const double rounded = ((double)arith_round_f32((float)((double)value * round)) / round) + 0.0;
@@ -48,22 +44,22 @@ static void edit_write_vertices(const Reddo2dEditCfg *args, const char *blank, u
         }
         if (set->weighted == 0u)
         {
-            edit_write_number(out, set->number[number], EDIT_WRITE_PLACE);
-            edit_write_number(out, set->number[number + 1u], EDIT_WRITE_PLACE);
+            edit_number_put(out, set->number[number], EDIT_PLACE);
+            edit_number_put(out, set->number[number + 1u], EDIT_PLACE);
             number += 2u;
             continue;
         }
         // the count of the bones of a vertex is a whole number from 1 to REDDO2D_VERTEX_BONES that the read keeps
         const unsigned int bones = (unsigned int)set->number[number];
-        edit_write_number(out, set->number[number], 1.0);
+        edit_number_put(out, set->number[number], 1.0);
         for (unsigned int bone = 0u; bone < bones; bone += 1u)
         {
             const float *const own = &set->number[number + 1u + (3u * bone)];
             mmgr_line_ch(out, ' ');
             mmgr_line_put(out, args->skeleton_read->bones[set->bone[weight + bone]].name);
-            edit_write_number(out, own[0], EDIT_WRITE_PLACE);
-            edit_write_number(out, own[1], EDIT_WRITE_PLACE);
-            edit_write_number(out, own[2], EDIT_WRITE_WEIGHT);
+            edit_number_put(out, own[0], EDIT_PLACE);
+            edit_number_put(out, own[1], EDIT_PLACE);
+            edit_number_put(out, own[2], EDIT_WEIGHT);
         }
         number += 1u + (3u * bones);
         weight += bones;
@@ -98,7 +94,7 @@ static void edit_write_lengths(const Reddo2dEditCfg *args, const char *blank, un
     mmgr_line_put(out, "lengths");
     for (unsigned int knot = 0u; knot < knots; knot += 1u)
     {
-        edit_write_number(out, lengths[knot], EDIT_WRITE_PLACE);
+        edit_number_put(out, lengths[knot], EDIT_PLACE);
     }
 }
 
