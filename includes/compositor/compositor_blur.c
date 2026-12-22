@@ -38,29 +38,52 @@ EMBED_INLINE CompositorWords blur_spread(embed_u32 pixel)
     return __builtin_convertvector(bytes, CompositorWords);
 }
 
-// a box of the line in the vector form: the sum of a pixel in four lanes
-EMBED_INLINE void blur_box_four(const BoxCtx *args)
+// The pixels of a box from `first` to `end`, and the sum after them. A pixel enters the sum at the far end of the box
+// where `enters` is 1, and one leaves at the near end where `leaves` is 1. Each caller gives them as constants
+EMBED_INLINE CompositorWords blur_box_span(const BoxCtx *args, CompositorWords sum, embed_u32 first, embed_u32 end,
+                                           int enters, int leaves)
 {
     const embed_u32 reach = args->width >> 1u;
     const embed_u32 scale = (65536u + reach) / args->width;
+    const embed_u32 *const from = args->from;
+    const embed_u64 step = args->to_step;
+    embed_u32 *to = args->to + ((embed_u64)first * step);
+    for (embed_u32 at = first; at < end; at += 1u)
+    {
+        const BlurPixel made = __builtin_convertvector(((sum * scale) + 32768u) >> 16u, BlurPixel);
+        __builtin_memcpy(to, &made, sizeof(made));
+        to += step;
+        sum = enters ? (sum + blur_spread(from[at + reach + 1u])) : sum;
+        sum = leaves ? (sum - blur_spread(from[at - reach])) : sum;
+    }
+    return sum;
+}
+
+// A box of the line in the vector form: the sum of a pixel in four lanes. The line has a part where pixels enter the box
+// alone, a part in the middle, and a part where they leave alone. In the middle they do both. Where the box is longer
+// than the line, they do neither there
+EMBED_INLINE void blur_box_four(const BoxCtx *args)
+{
+    const embed_u32 reach = args->width >> 1u;
+    const embed_u32 count = args->count;
+    // no pixel enters from `entered` on, and one leaves from `left` on
+    const embed_u32 entered = (count > (reach + 1u)) ? (count - reach - 1u) : 0u;
+    const embed_u32 left = (reach < count) ? reach : count;
     CompositorWords sum = {0u, 0u, 0u, 0u};
-    for (embed_u32 at = 0u; (at <= reach) && (at < args->count); at += 1u)
+    for (embed_u32 at = 0u; (at <= reach) && (at < count); at += 1u)
     {
         sum += blur_spread(args->from[at]);
     }
-    for (embed_u32 at = 0u; at < args->count; at += 1u)
+    if (left <= entered)
     {
-        const BlurPixel made = __builtin_convertvector(((sum * scale) + 32768u) >> 16u, BlurPixel);
-        __builtin_memcpy(&args->to[(embed_u64)at * args->to_step], &made, sizeof(made));
-        if ((at + reach + 1u) < args->count)
-        {
-            sum += blur_spread(args->from[at + reach + 1u]);
-        }
-        if (at >= reach)
-        {
-            sum -= blur_spread(args->from[at - reach]);
-        }
+        sum = blur_box_span(args, sum, 0u, left, 1, 0);
+        sum = blur_box_span(args, sum, left, entered, 1, 1);
+        (void)blur_box_span(args, sum, entered, count, 0, 1);
+        return;
     }
+    sum = blur_box_span(args, sum, 0u, entered, 1, 0);
+    sum = blur_box_span(args, sum, entered, left, 0, 0);
+    (void)blur_box_span(args, sum, left, count, 0, 1);
 }
 #endif
 
@@ -221,13 +244,7 @@ int compositor_shadow(const CompositorShadowCfg *args)
         for (embed_u32 x = 0u; x < args->width; x += 1u)
         {
             const embed_u64 at = ((embed_u64)y * args->stride) + x;
-            const embed_u32 alpha = args->source[at] >> 24u;
-            embed_u32 made = 0u;
-            for (embed_u32 shift = 0u; shift < 32u; shift += 8u)
-            {
-                made |= compositor_scaled((args->color >> shift) & 0xffu, alpha) << shift;
-            }
-            args->target[at] = made;
+            args->target[at] = compositor_scaled_all(args->color, args->source[at] >> 24u);
         }
     }
     return compositor_blur(&blur);

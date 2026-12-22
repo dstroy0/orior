@@ -39,6 +39,16 @@ typedef struct
     PlatformWorker worker;
 } LaneRun;
 
+// The bytes of the room of the paints of a lane, whole words of 8 bytes. The paints are those of the art and those of
+// the parts, and the room holds the larger
+static unsigned long long lane_room_bytes(const Bake *bake)
+{
+    const unsigned long long of_parts = reddo2d_svg_room(&bake->whole->shapes.document, bake->width, bake->height);
+    const Reddo2dSvgDocument *const art = bake->args->art_read;
+    const unsigned long long of_art = (art != NULL) ? reddo2d_svg_room(art, bake->width, bake->height) : 0ULL;
+    return (((of_art > of_parts) ? of_art : of_parts) + 7ULL) & ~7ULL;
+}
+
 // the bytes of each part of the cell of a lane of `bake` into `parts`, and their sum as the answer
 static unsigned long long lane_measured(const Bake *bake, unsigned long long *parts)
 {
@@ -51,8 +61,7 @@ static unsigned long long lane_measured(const Bake *bake, unsigned long long *pa
         parts[at] = whole[s_own[at]];
         bytes += parts[at];
     }
-    // the room keeps the alignment of the parts of the bake
-    parts[LANE_PARTS_OWN] = (reddo2d_svg_room(bake->width, bake->height) + 7ULL) & ~7ULL;
+    parts[LANE_PARTS_OWN] = lane_room_bytes(bake);
     return bytes + parts[LANE_PARTS_OWN];
 }
 

@@ -70,18 +70,33 @@ void svg_box_clipped(SvgPaint *paint, embed_u32 *pixels, const float *box, Vecto
     EMBED_CALL(vector_outline.transform, VectorCfg, .outline = &outline, .transform = to_pixels);
     int kept[4] = {0, 0, 0, 0};
     const unsigned int covered = svg_paint_cover_made(paint, &outline, VECTOR_NONZERO, kept);
-    // the part that the paint writes lies inside its pixels: its places are not negative
+    // The part that the paint writes lies inside its pixels, and the box of the cover lies inside that part. Thus no
+    // place here is negative
+    const unsigned int left = (unsigned int)paint->left;
+    const unsigned int right = (unsigned int)paint->right;
+    const unsigned int width = (covered == 1u) ? (unsigned int)kept[2] : 0u;
+    const unsigned int first = (width != 0u) ? (unsigned int)kept[0] : right;
+    const unsigned int top = (unsigned int)kept[1];
+    const unsigned int bottom = top + (unsigned int)kept[3];
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
-        for (unsigned int x = (unsigned int)paint->left; x < (unsigned int)paint->right; x += 1u)
+        embed_u32 *const row = pixels + ((size_t)y * paint->width);
+        if ((width == 0u) || (y < top) || (y >= bottom))
         {
-            const int inside = (covered == 1u) && ((int)x >= kept[0]) && ((int)x < (kept[0] + kept[2])) &&
-                               ((int)y >= kept[1]) && ((int)y < (kept[1] + kept[3]));
-            // a place inside the box is a place of the cover, and a share of it is a byte
-            const float share = inside ? paint->cover[(((int)y - kept[1]) * kept[2]) + ((int)x - kept[0])] : 0.0f;
-            embed_u32 *const pixel = &pixels[((size_t)y * paint->width) + x];
-            *pixel = svg_pixel_scaled(*pixel, (embed_u32)((share * 255.0f) + 0.5f));
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = row + left, .val = 0,
+                       .bytes = (size_t)(right - left) * sizeof(embed_u32));
+            continue;
         }
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = row + left, .val = 0,
+                   .bytes = (size_t)(first - left) * sizeof(embed_u32));
+        const float *const shares = paint->cover + ((size_t)(y - top) * width);
+        for (unsigned int x = 0u; x < width; x += 1u)
+        {
+            // a share of the cover is a byte
+            row[first + x] = svg_pixel_scaled(row[first + x], (embed_u32)((shares[x] * 255.0f) + 0.5f));
+        }
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = row + first + width, .val = 0,
+                   .bytes = (size_t)(right - first - width) * sizeof(embed_u32));
     }
 }
 
@@ -123,23 +138,32 @@ static void layer_box(SvgPaint *paint, const Reddo2dSvgLayer *layer, float *box)
     box[3] = most[1] - least[1];
 }
 
+// The luminance of a pixel, 0 to 255. The weights of red, green and blue in the luminance of sRGB, in 256ths, sum to 256
+EMBED_INLINE embed_u32 layer_luminance(embed_u32 pixel)
+{
+    return ((54u * ((pixel >> 16u) & 0xffu)) + (183u * ((pixel >> 8u) & 0xffu)) + (19u * (pixel & 0xffu)) + 128u) >> 8u;
+}
+
 // Each pixel of `pixels` times a share from the pixel of `shares` at its place. The share is the luminance of the pixel
 // where `luminance` is 1, else its alpha. The luminance of a pixel of `shares` is its luminance times its alpha, as
 // each holds its color times its alpha
 static void layer_masked(const SvgPaint *paint, embed_u32 *pixels, const embed_u32 *shares, unsigned int luminance)
 {
     // the part that the paint writes lies inside its pixels: its places are not negative
+    const unsigned int width = (unsigned int)(paint->right - paint->left);
+    const unsigned int lit = (luminance == 1u) ? width : 0u;
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
-        for (unsigned int x = (unsigned int)paint->left; x < (unsigned int)paint->right; x += 1u)
+        const size_t start = ((size_t)y * paint->width) + (unsigned int)paint->left;
+        embed_u32 *const row = pixels + start;
+        const embed_u32 *const share = shares + start;
+        for (unsigned int x = 0u; x < lit; x += 1u)
         {
-            const size_t place = ((size_t)y * paint->width) + x;
-            const embed_u32 share = shares[place];
-            // the weights of red, green and blue in the luminance of sRGB, in 256ths, sum to 256
-            const embed_u32 light = ((54u * ((share >> 16u) & 0xffu)) + (183u * ((share >> 8u) & 0xffu)) +
-                                     (19u * (share & 0xffu)) + 128u) >>
-                                    8u;
-            pixels[place] = svg_pixel_scaled(pixels[place], (luminance == 1u) ? light : (share >> 24u));
+            row[x] = svg_pixel_scaled(row[x], layer_luminance(share[x]));
+        }
+        for (unsigned int x = lit; x < width; x += 1u)
+        {
+            row[x] = svg_pixel_scaled(row[x], share[x] >> 24u);
         }
     }
 }
@@ -306,7 +330,9 @@ void svg_layer_over(const SvgPaint *paint, const embed_u32 *pixels, embed_u32 *u
     for (unsigned int y = (unsigned int)paint->top; y < (unsigned int)paint->bottom; y += 1u)
     {
         const size_t start = ((size_t)y * paint->width) + (unsigned int)paint->left;
-        for (unsigned int x = 0u; (x < width) && (share != 255u); x += 1u)
+        // a layer at its whole opacity goes over with no copy
+        const unsigned int scaled = (share != 255u) ? width : 0u;
+        for (unsigned int x = 0u; x < scaled; x += 1u)
         {
             paint->row[x] = svg_pixel_scaled(pixels[start + x], share);
         }

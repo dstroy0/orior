@@ -410,6 +410,24 @@ unsigned int reddo2d_svg_document_counted(const Reddo2dSvgDocumentCfg *args)
     return document_answer(args, answer, at);
 }
 
+// The most points of an outline and of a stroke of the document, from each of its shapes. An image is a box. Each other
+// shape can have as many points as an outline has at most. A run of text strokes the pen of its font
+static void document_points_counted(Reddo2dSvgDocument *document)
+{
+    unsigned int points = SVG_BOX_POINTS;
+    unsigned int stroke_points = 0u;
+    for (unsigned int at = 0u; at < document->shapes_count; at += 1u)
+    {
+        const Reddo2dSvgShape *const shape = &document->shapes[at];
+        points = (shape->kind != REDDO2D_SVG_IMAGE) ? REDDO2D_SVG_POINTS : points;
+        stroke_points = ((shape->style.stroke.kind != REDDO2D_SVG_PAINT_NONE) || (shape->kind == REDDO2D_SVG_TEXT))
+                            ? REDDO2D_SVG_STROKE_POINTS
+                            : stroke_points;
+    }
+    document->points_most = points;
+    document->stroke_points_most = stroke_points;
+}
+
 unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args)
 {
     Reddo2dSvgDocument *const document = args->document;
@@ -421,6 +439,8 @@ unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args)
     document->layers_count = 0u;
     document->resources_count = 0u;
     document->shapes_drawn = 0u;
+    document->points_most = 0u;
+    document->stroke_points_most = 0u;
     document->rules = args->rules_read;
     document->rules_count = args->rules_count;
     document->ids_count = document_ids_counted(args->xml_read);
@@ -432,6 +452,10 @@ unsigned int reddo2d_svg_document_read(const Reddo2dSvgDocumentCfg *args)
     }
     unsigned int answer = document_ids_put(args->xml_read, document->ids, args->owner, &at);
     answer = (answer == REDDO2D_READ) ? document_walk_run(args, document, 1u, &at) : answer;
+    if (answer == REDDO2D_READ)
+    {
+        document_points_counted(document);
+    }
     if ((answer != REDDO2D_READ) || (document->groups_count == 0u))
     {
         return document_answer(args, answer, at);

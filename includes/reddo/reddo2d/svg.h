@@ -353,7 +353,10 @@ typedef struct
 // elements. Last come the names of the groups in their order, and the ids of the file in their order.
 //
 // The first `shapes_drawn` shapes draw from the top `svg`, and the runs of the resources come after them. Each table is
-// the caller's, with its count and its room. The names have the room of the groups
+// the caller's, with its count and its room. The names have the room of the groups.
+//
+// `points_most` is the most points that the outline of one of the shapes can have, and `stroke_points_most` that of a
+// stroke. The read counts them once, and each paint takes its room at those counts
 typedef struct
 {
     const Reddo2dXml *xml;
@@ -378,6 +381,8 @@ typedef struct
     Reddo2dSvgId *ids;
     unsigned int ids_count;
     unsigned int ids_room;
+    unsigned int points_most;
+    unsigned int stroke_points_most;
 } Reddo2dSvgDocument;
 
 // The shapes, the layers, the resources, the groups and the ids that a read of `xml_read` gives. They go into
@@ -468,9 +473,10 @@ typedef struct Reddo2dSvgPaintCfg Reddo2dSvgPaintCfg;
 // The pixels of `raster` are straight, or multiplied by their alpha where `premultiplied` is 1. The paint leaves them
 // in the same form.
 //
-// Where `room` is not NULL, it holds the bytes that reddo2d_svg_room gives for the raster. The paint then takes no cell
-// for its outlines or its cover. Its first layer is the raster itself. The raster has clear pixels alone inside its
-// clip, and `premultiplied` is 1. The clip of the raster bounds the paint, and a small clip makes it fast.
+// Where `room` is not NULL, it holds the bytes that reddo2d_svg_room gives for the document and the raster. The paint
+// then takes no cell for its outlines, its cover or its row. Its first layer is the raster itself. The raster has clear
+// pixels alone inside its clip, and `premultiplied` is 1. The clip of the raster bounds the paint, and a small clip
+// makes it fast.
 //
 // A layer of the run draws apart and goes over what is under it at its opacity. The cells that the paint takes come
 // from `owner`, and the paint gives each back. The answer is REDDO2D_READ, or a refusal at the shape in `shape_out`:
@@ -499,7 +505,7 @@ struct Reddo2dSvgPaintCfg
     void *room;
 };
 
-// the bytes of the room of a paint over a raster of `width` by `height` pixels (svg_paint.c)
-unsigned long long reddo2d_svg_room(unsigned int width, unsigned int height);
+// the bytes of the room of a paint of `document` over a raster of `width` by `height` pixels (svg_paint.c)
+unsigned long long reddo2d_svg_room(const Reddo2dSvgDocument *document, unsigned int width, unsigned int height);
 
 #endif

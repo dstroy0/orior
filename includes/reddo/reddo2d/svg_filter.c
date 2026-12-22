@@ -155,18 +155,29 @@ static const embed_u32 *filter_input(SvgFilter *filter, unsigned int at, unsigne
     return filter->spare[spare];
 }
 
+// the place `place` of the paint in the pixels of the region that starts at `start`, inside 0 to `side`
+EMBED_INLINE size_t filter_place(int place, int start, unsigned int side)
+{
+    // a place after the first bound is not negative
+    const unsigned int inside = (place > start) ? (unsigned int)(place - start) : 0u;
+    return (inside < side) ? inside : side;
+}
+
 // each pixel of `pixels` outside the box of the pixels of the paint made clear
 static void filter_boxed(const SvgFilter *filter, embed_u32 *pixels, const int *box)
 {
-    for (unsigned int y = 0u; y < filter->height; y += 1u)
+    const size_t left = filter_place(box[0], filter->region[0], filter->width);
+    const size_t right = filter_place(box[2], filter->region[0], filter->width);
+    const size_t top = filter_place(box[1], filter->region[1], filter->height);
+    const size_t bottom = filter_place(box[3], filter->region[1], filter->height);
+    for (size_t y = 0u; y < filter->height; y += 1u)
     {
-        const int down = filter->region[1] + (int)y;
-        for (unsigned int x = 0u; x < filter->width; x += 1u)
-        {
-            const int across = filter->region[0] + (int)x;
-            const int inside = (across >= box[0]) && (across < box[2]) && (down >= box[1]) && (down < box[3]);
-            pixels[((size_t)y * filter->width) + x] = inside ? pixels[((size_t)y * filter->width) + x] : 0u;
-        }
+        embed_u32 *const row = pixels + (y * filter->width);
+        const size_t kept = ((y >= top) && (y < bottom) && (left < right)) ? left : filter->width;
+        const size_t after = (kept < filter->width) ? right : filter->width;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = row, .val = 0, .bytes = kept * sizeof(embed_u32));
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = row + after, .val = 0,
+                   .bytes = (filter->width - after) * sizeof(embed_u32));
     }
 }
 

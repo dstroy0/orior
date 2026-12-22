@@ -25,6 +25,23 @@ EMBED_INLINE embed_u32 effect_pixel(const SvgFilter *filter, const embed_u32 *pi
     return inside ? pixels[((size_t)(unsigned int)y * filter->width) + (unsigned int)x] : 0u;
 }
 
+// The pixels of a moved row whose places can lie past an edge, into `row`. `span` holds the first column, the one after
+// the last, the whole step across, and the row of `from` under this one. `shares` holds the shares across and down
+static void effect_moved_edge(const SvgFilter *filter, const embed_u32 *from, embed_u32 *row, const int *span,
+                              const embed_u32 *shares)
+{
+    const int near_y = span[3];
+    for (int x = span[0]; x < span[1]; x += 1)
+    {
+        const int near_x = x - span[2];
+        const embed_u32 upper = svg_pixels_mixed(effect_pixel(filter, from, near_x, near_y),
+                                                 effect_pixel(filter, from, near_x - 1, near_y), shares[0]);
+        const embed_u32 lower = svg_pixels_mixed(effect_pixel(filter, from, near_x, near_y - 1),
+                                                 effect_pixel(filter, from, near_x - 1, near_y - 1), shares[0]);
+        row[x] = svg_pixels_mixed(upper, lower, shares[1]);
+    }
+}
+
 // The pixels of `from` moved `across` and `down` pixels into `to`. A pixel at a place between pixels mixes the four
 // round it by their shares
 static void effect_moved(const SvgFilter *filter, const embed_u32 *from, embed_u32 *to, float across, float down)
@@ -40,17 +57,35 @@ static void effect_moved(const SvgFilter *filter, const embed_u32 *from, embed_u
     const embed_u32 share_y = (embed_u32)(((move_y - top) * 256.0f) + 0.5f);
     const int whole_x = (int)left;
     const int whole_y = (int)top;
-    for (unsigned int y = 0u; y < filter->height; y += 1u)
+    // the columns whose two pixels both lie inside the region need no test of an edge
+    const int width = (int)filter->width;
+    const int past_left = (whole_x >= 0) ? (whole_x + 1) : 0;
+    const int inner_from = (past_left < width) ? past_left : width;
+    const int past_right = (whole_x < 0) ? (whole_x + width) : width;
+    const int inner_to = (past_right > inner_from) ? past_right : inner_from;
+    for (int y = 0; y < (int)filter->height; y += 1)
     {
-        const int near_y = (int)y - whole_y;
-        for (unsigned int x = 0u; x < filter->width; x += 1u)
+        const int near_y = y - whole_y;
+        const int rows_inside = (near_y >= 1) && (near_y < (int)filter->height);
+        // a row of the region is not negative
+        embed_u32 *const row = to + ((size_t)(unsigned int)y * filter->width);
+        const int first = rows_inside ? inner_from : width;
+        const int end = rows_inside ? inner_to : width;
+        effect_moved_edge(filter, from, row, (const int[4]){0, first, whole_x, near_y}, (const embed_u32[2]){share_x, share_y});
+        effect_moved_edge(filter, from, row, (const int[4]){end, width, whole_x, near_y}, (const embed_u32[2]){share_x, share_y});
+        if (first >= end)
         {
-            const int near_x = (int)x - whole_x;
-            const embed_u32 upper = svg_pixels_mixed(effect_pixel(filter, from, near_x, near_y),
-                                                     effect_pixel(filter, from, near_x - 1, near_y), share_x);
-            const embed_u32 lower = svg_pixels_mixed(effect_pixel(filter, from, near_x, near_y - 1),
-                                                     effect_pixel(filter, from, near_x - 1, near_y - 1), share_x);
-            to[((size_t)y * filter->width) + x] = svg_pixels_mixed(upper, lower, share_y);
+            continue;
+        }
+        // each place of the two rows here lies inside the region
+        const embed_u32 *const near = from + ((size_t)(unsigned int)near_y * filter->width);
+        const embed_u32 *const above = near - filter->width;
+        for (int x = first; x < end; x += 1)
+        {
+            const int near_x = x - whole_x;
+            const embed_u32 upper = svg_pixels_mixed(near[near_x], near[near_x - 1], share_x);
+            const embed_u32 lower = svg_pixels_mixed(above[near_x], above[near_x - 1], share_x);
+            row[x] = svg_pixels_mixed(upper, lower, share_y);
         }
     }
 }

@@ -40,6 +40,10 @@ static const unsigned char s_to_srgb[256] = {
     251u, 252u, 252u, 253u, 253u, 254u, 254u, 255u, 255u,
 };
 
+// The bits of the reciprocal of an alpha. A channel times 255 and half an alpha is below 2^16. The reciprocal rounded
+// up is over by less than one alpha in 2^24. Thus the product and the shift give the exact quotient
+#define COLOR_RECIPROCAL_BITS 24u
+
 void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, size_t count, unsigned int linear)
 {
     const unsigned char *const table = (linear == 1u) ? s_to_linear : s_to_srgb;
@@ -47,11 +51,15 @@ void svg_filter_colors_moved(const embed_u32 *from, embed_u32 *to, size_t count,
     {
         const embed_u32 pixel = from[at];
         const embed_u32 alpha = pixel >> 24u;
+        // a clear pixel has no colors, and each quotient of it is 0
+        const embed_u32 whole = (alpha != 0u) ? alpha : 1u;
+        const embed_u64 reciprocal = ((1u << COLOR_RECIPROCAL_BITS) + whole - 1u) / whole;
         embed_u32 made = alpha << 24u;
-        for (embed_u32 shift = 0u; (alpha != 0u) && (shift < 24u); shift += 8u)
+        for (embed_u32 shift = 0u; shift < 24u; shift += 8u)
         {
             // the channel without its alpha is a byte, as no channel passes its alpha
-            const embed_u32 bare = ((((pixel >> shift) & 0xffu) * 255u) + (alpha / 2u)) / alpha;
+            const embed_u32 lifted = (((pixel >> shift) & 0xffu) * 255u) + (alpha / 2u);
+            const embed_u32 bare = (embed_u32)((lifted * reciprocal) >> COLOR_RECIPROCAL_BITS);
             made |= ((((embed_u32)table[(bare > 255u) ? 255u : bare] * alpha) + 127u) / 255u) << shift;
         }
         to[at] = made;

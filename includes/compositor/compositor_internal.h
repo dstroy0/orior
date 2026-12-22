@@ -114,6 +114,17 @@ EMBED_INLINE embed_u32 compositor_scaled(embed_u32 value, embed_u32 retain)
     return compositor_rounded(value * retain);
 }
 
+// The channels of `pixel` each kept by `retain` of 255, as compositor_scaled keeps one, in two lanes of 16 bits at once.
+// A lane holds 255 times 255 and the round at most, and no lane carries into the next
+EMBED_INLINE embed_u32 compositor_scaled_all(embed_u32 pixel, embed_u32 retain)
+{
+    embed_u32 red_blue = ((pixel & 0x00ff00ffu) * retain) + 0x00800080u;
+    embed_u32 alpha_green = (((pixel >> 8u) & 0x00ff00ffu) * retain) + 0x00800080u;
+    red_blue = ((red_blue + ((red_blue >> 8u) & 0x00ff00ffu)) >> 8u) & 0x00ff00ffu;
+    alpha_green = (alpha_green + ((alpha_green >> 8u) & 0x00ff00ffu)) & 0xff00ff00u;
+    return red_blue | alpha_green;
+}
+
 // `color` with each channel scaled by `cover` of 256
 EMBED_INLINE embed_u32 compositor_covered(embed_u32 color, embed_u32 cover)
 {

@@ -344,7 +344,7 @@ typedef struct
 
 // The outline of the shape in its own units, onto the emptied outline (svg_outline.c). A path that the path read
 // refuses keeps each part before the refusal, as SVG draws it. A vertex is the place of the point at the end of a
-// command of a path, or of each point of another shape. The vertices are REDDO2D_SVG_POINTS at most. A run of text
+// command of a path, or of each point of another shape. The vertices have the room of the points. A run of text
 // gives the outlines of its glyphs (svg_text.c). The answer is REDDO2D_READ, REDDO2D_TABLE_FULL past the room of the
 // outline, or the answer of the read of the points or of the text
 unsigned int svg_outline_made(const SvgOutlineCtx *args);
@@ -468,34 +468,88 @@ EMBED_INLINE embed_u32 svg_premultiplied(embed_u32 color)
     return (svg_pixel_scaled(color | 0xff000000u, color >> 24u) & 0x00ffffffu) | (color & 0xff000000u);
 }
 
-// The room of the outlines of one shape, of the crossings of a fill, and of a gradient, in one cell
+// the points of a box at most, with the one that closes it, and room to spare
+#define SVG_BOX_POINTS 8u
+
+// The room of a paint: the outline of one shape and that of its stroke, the crossings of a fill, and a gradient. A
+// contour of an outline has a point at least. The tables come after the record, at the counts of the document
 typedef struct
 {
-    VectorPoint points[REDDO2D_SVG_POINTS];
-    unsigned int ends[REDDO2D_SVG_CONTOURS];
-    unsigned char closed[REDDO2D_SVG_CONTOURS];
-    VectorPoint stroke_points[REDDO2D_SVG_STROKE_POINTS];
-    unsigned int stroke_ends[REDDO2D_SVG_CONTOURS];
-    unsigned char stroke_closed[REDDO2D_SVG_CONTOURS];
-    VectorCrossing crossings[REDDO2D_SVG_STROKE_POINTS];
-    VectorCrossing scratch[REDDO2D_SVG_STROKE_POINTS];
-    unsigned int vertices[REDDO2D_SVG_POINTS];
+    VectorPoint *points;
+    VectorPoint *stroke_points;
+    VectorCrossing *crossings;
+    VectorCrossing *scratch;
+    unsigned int *ends;
+    unsigned int *stroke_ends;
+    unsigned int *vertices;
+    unsigned char *closed;
+    unsigned char *stroke_closed;
+    unsigned int points_room;
+    unsigned int stroke_points_room;
+    unsigned int stroke_contours_room;
     SvgGradient gradient;
 } SvgPaintWork;
+
+// the contours of a stroke of the document at most
+EMBED_INLINE unsigned int svg_stroke_contours(const Reddo2dSvgDocument *document)
+{
+    return (document->stroke_points_most != 0u) ? REDDO2D_SVG_CONTOURS : 0u;
+}
+
+// the crossings of one row of a fill at most: one for each line of the longer outline
+EMBED_INLINE unsigned int svg_crossings_most(const Reddo2dSvgDocument *document)
+{
+    return (document->stroke_points_most > document->points_most) ? document->stroke_points_most
+                                                                  : document->points_most;
+}
+
+// the bytes of the record with its tables, whole words of 8 bytes
+EMBED_INLINE unsigned long long svg_work_bytes(const Reddo2dSvgDocument *document)
+{
+    const unsigned long long points = document->points_most;
+    const unsigned long long contours = svg_stroke_contours(document);
+    const unsigned long long bytes =
+        sizeof(SvgPaintWork) + (points * (sizeof(VectorPoint) + (2ULL * sizeof(unsigned int)) + 1ULL)) +
+        (document->stroke_points_most * (unsigned long long)sizeof(VectorPoint)) +
+        (contours * (sizeof(unsigned int) + 1ULL)) + (2ULL * svg_crossings_most(document) * sizeof(VectorCrossing));
+    return (bytes + 7ULL) & ~7ULL;
+}
+
+// The record laid at `room`, with its tables after it, the widest first. The room has svg_work_bytes bytes [BORROWS]
+EMBED_INLINE SvgPaintWork *svg_work_laid(const Reddo2dSvgDocument *document, void *room)
+{
+    const unsigned int points = document->points_most;
+    const unsigned int contours = svg_stroke_contours(document);
+    // Explicit casts take the start of the room as the record, and the place after each table as the next one
+    SvgPaintWork *const work = (SvgPaintWork *)room;
+    work->points_room = points;
+    work->stroke_points_room = document->stroke_points_most;
+    work->stroke_contours_room = contours;
+    work->points = (VectorPoint *)(void *)(work + 1u);
+    work->stroke_points = work->points + points;
+    work->crossings = (VectorCrossing *)(void *)(work->stroke_points + document->stroke_points_most);
+    work->scratch = work->crossings + svg_crossings_most(document);
+    work->ends = (unsigned int *)(void *)(work->scratch + svg_crossings_most(document));
+    work->vertices = work->ends + points;
+    work->stroke_ends = work->vertices + points;
+    work->closed = (unsigned char *)(work->stroke_ends + contours);
+    work->stroke_closed = work->closed + points;
+    return work;
+}
 
 // the empty outline of a shape, or of its stroke where `stroke` is 1, over the room of the work
 EMBED_INLINE VectorOutline svg_work_outline(SvgPaintWork *work, unsigned int stroke)
 {
     return (stroke == 1u) ? (VectorOutline){.points = work->stroke_points,
-                                            .points_room = REDDO2D_SVG_STROKE_POINTS,
+                                            .points_room = work->stroke_points_room,
                                             .ends = work->stroke_ends,
                                             .closed = work->stroke_closed,
-                                            .contours_room = REDDO2D_SVG_CONTOURS}
+                                            .contours_room = work->stroke_contours_room}
                           : (VectorOutline){.points = work->points,
-                                            .points_room = REDDO2D_SVG_POINTS,
+                                            .points_room = work->points_room,
                                             .ends = work->ends,
                                             .closed = work->closed,
-                                            .contours_room = REDDO2D_SVG_CONTOURS};
+                                            .contours_room = work->points_room};
 }
 
 // A paint of a run of shapes into a stack of layers. It holds the document and the owner of its cells. It holds the

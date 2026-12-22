@@ -119,7 +119,7 @@ unsigned int svg_outline_made(const SvgOutlineCtx *args)
         const unsigned int answer = EMBED_CALL(
             vector_path.read, VectorCfg, .text = args->document->xml->text + shape->data.at,
             .length = shape->data.length, .pixels = args->pixels, .outline = outline, .vertices = args->vertices,
-            .vertices_room = REDDO2D_SVG_POINTS, .vertices_out = args->vertices_out);
+            .vertices_room = outline->points_room, .vertices_out = args->vertices_out);
         return (answer == VECTOR_FULL) ? REDDO2D_TABLE_FULL : REDDO2D_READ;
     }
     case REDDO2D_SVG_TEXT:

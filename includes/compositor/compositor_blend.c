@@ -22,13 +22,7 @@ typedef struct
 // the dark color multiplied by the alpha of the light color, with no alpha of its own
 EMBED_INLINE embed_u32 blend_dark_lit(embed_u32 dark, embed_u32 light)
 {
-    const embed_u32 alpha = light >> 24u;
-    embed_u32 made = 0u;
-    for (embed_u32 shift = 0u; shift < 24u; shift += 8u)
-    {
-        made |= compositor_scaled((dark >> shift) & 0xffu, alpha) << shift;
-    }
-    return made;
+    return compositor_scaled_all(dark & 0x00ffffffu, light >> 24u);
 }
 
 // One pixel through the two-color tint: (t.a - t)·k + t·l on each channel, with k the dark color that the light's
