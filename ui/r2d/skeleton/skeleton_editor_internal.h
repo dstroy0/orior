@@ -285,8 +285,8 @@ typedef struct
 } SkeletonEditorRead;
 
 // A run of the text of a view that takes the place of some lines. First come the text of the view and its length. Then
-// come the temporary cell of the run with the bytes in it, and the two ends of the lines. Last comes the line from 1
-// that the cursor takes, 0 where the text does not change
+// come the temporary cell of the run with the bytes in it, and the two ends of the lines. Then comes the line from 1
+// that the cursor takes, 0 where the text does not change. Last is the step of undo of the run, one of VIEW_DRAG_*
 typedef struct
 {
     const char *text;
@@ -295,6 +295,7 @@ typedef struct
     size_t bytes;
     Position ends[2];
     unsigned int line;
+    unsigned int drag;
 } SkeletonEditorRun;
 
 // The skeleton of the text read into tables of a temporary cell, given to the use, and given back. 1 where the text
@@ -642,6 +643,40 @@ int skeleton_editor_parent_shown(void);
 int skeleton_editor_attachment_held(void);
 // Mesh of the picked attachment, one of R2D_SKELETON_MESH_* (skeleton_editor_mesh.c)
 unsigned int skeleton_editor_mesh_offered(void);
+// The size of the image of `attachment` from the last bake of the file into `size_out`, 0 by 0 where the store has none
+// (skeleton_editor_mesh.c)
+void skeleton_editor_mesh_image_read(const Reddo2dAttachment *attachment, float *size_out);
+// 1 while Edit Mesh is on for the picked mesh (skeleton_editor_mesh_edit.c)
+unsigned int skeleton_editor_mesh_editing(void);
+// 1 while Edit Mesh shows a frame of its own: the whole image, or Dim or Isolate (skeleton_editor_mesh_edit.c)
+int skeleton_editor_mesh_viewed(void);
+// 1 where the pose bake stays across the new bake of the file. A tool of Edit Mesh changes no pixel of the whole image
+// (skeleton_editor_mesh_edit.c)
+int skeleton_editor_mesh_still(void);
+// the text of the view given to the pose bake, as Edit Mesh shows it (skeleton_editor_mesh_edit.c)
+void skeleton_editor_mesh_text(const EachTextLengthCfg *args);
+// the slots of `pose` as Dim and Isolate of Edit Mesh show them (skeleton_editor_mesh_edit.c)
+void skeleton_editor_mesh_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose);
+// the mesh of Edit Mesh taken again from `skeleton`, the new read of the text (skeleton_editor_mesh_edit.c)
+void skeleton_editor_mesh_followed(const Reddo2dSkeleton *skeleton);
+// Edit Mesh ended where its mesh is no longer the pick. 1 where it ended (skeleton_editor_mesh_edit.c)
+int skeleton_editor_mesh_left(void);
+// Edit Mesh and its drag ended with no draw, before another file shows (skeleton_editor_mesh_edit.c)
+void skeleton_editor_mesh_dropped(void);
+// Whether a drag of Edit Mesh holds, and its move to `x`, `y`. 1 where the text or the view changed. The release writes
+// the edge that the drag made (skeleton_editor_mesh_tools.c)
+int skeleton_editor_mesh_held(void);
+int skeleton_editor_mesh_dragged(float x, float y, float grip, unsigned int keep);
+void skeleton_editor_mesh_released(void);
+// The vertices of Edit Mesh in the box `box` selected. 1, or 0 while the mode is off (skeleton_editor_mesh_tools.c)
+int skeleton_editor_mesh_boxed(const float *box, int adds);
+// the mesh of Edit Mesh as the viewport shows it, into `shown` (skeleton_editor_mesh_tools.c)
+void skeleton_editor_mesh_shown(R2dSkeletonMeshShown *shown);
+// the pose bake begun from the text of `args` (skeleton_editor_pose.c)
+void skeleton_editor_pose_begun(const EachTextLengthCfg *args);
+// The place after the `count` line ends that follow `from` in the text of the read, NULL past its end
+// (skeleton_editor_vertices.c)
+const char *skeleton_editor_lines_jumped(const SkeletonVertexRead *read, const char *from, unsigned long long count);
 // 1 while Set Parent takes the next press in the tree (skeleton_editor_parent.c)
 int skeleton_editor_parenting(void);
 // The options that the pane of Duplicate shows, the bits of REDDO2D_DUPLICATE_* (skeleton_editor_duplicate.c)

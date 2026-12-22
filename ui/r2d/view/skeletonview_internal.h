@@ -130,6 +130,7 @@ typedef struct
     Rect properties_bar;
     Rect properties[R2D_SKELETONVIEW_PROPERTY_WORDS];
     Rect path_tools[R2D_SKELETONVIEW_PATH_TOOL_WORDS];
+    Rect mesh_tools[R2D_SKELETONVIEW_MESH_TOOL_WORDS];
     Rect duplicate_parts[R2D_SKELETONVIEW_DUPLICATE_PARTS];
 } SkeletonviewLaid;
 
@@ -442,6 +443,23 @@ int skeletonview_bones_swept(const SkeletonviewCtx *args);
 // The outlines of the frame on show drawn over it, each in the color of its attachment. The vertices of the selected
 // outline draw over it (skeletonview_outlines.c)
 void skeletonview_outlines_draw(const SkeletonviewCtx *args);
+// The line from the place `x0`, `y0` to the place `x1`, `y1` of the frame, in the color `color`
+// (skeletonview_outlines.c)
+void skeletonview_frame_line(const SkeletonviewCtx *args, float x0, float y0, float x1, float y1, Color color);
+// The mark of the vertex `vertex` of `places`, a square `half` pixels to each side of it, in the color `color`
+// (skeletonview_outlines.c)
+void skeletonview_frame_mark(const SkeletonviewCtx *args, const float *places, unsigned int vertex, int half,
+                             Color color);
+// The words of Edit Mesh laid at the top of the viewport while it is on, and drawn. The options stand under the tools
+// (skeletonview_mesh.c)
+void skeletonview_mesh_laid(const SkeletonviewCtx *args);
+void skeletonview_mesh_draw(const SkeletonviewCtx *args);
+// the mesh of Edit Mesh drawn over the frame (skeletonview_mesh.c)
+void skeletonview_mesh_edges_draw(const SkeletonviewCtx *args);
+// A press on a word of Edit Mesh. WORK_PASSED for a press on another part (skeletonview_mesh.c)
+unsigned int skeletonview_mesh_press(const SkeletonviewCtx *args);
+// A press in the viewport while Edit Mesh is on. A press that finds nothing begins a box (skeletonview_mesh.c)
+unsigned int skeletonview_mesh_viewport_press(const SkeletonviewCtx *args);
 // The properties of the selected path laid at the foot of the tree, which gives up their room. Another selection lays
 // none
 void skeletonview_properties_laid(const SkeletonviewCtx *args);
@@ -542,10 +560,14 @@ float skeletonview_favor_place(const SkeletonviewCtx *args);
 
 // what the model shows into `shown_out`, and the view laid out from it (skeletonview.c)
 void skeletonview_read(const SkeletonviewCtx *args);
+// The view laid out in the panels, from the zoom and what the model shows. The tree fills the Hierarchy. In animate
+// mode the Dopesheet fills the Animation panel. The toolbar stands at the foot of the Scene (skeletonview.c)
+void skeletonview_laid(const SkeletonviewCtx *args);
 // `shown` with the other tab into `shown_out`, and the view laid out from it. While Sync is on, its foot is the other
-// half (skeletonview.c)
+// half (skeletonview_sheet_view.c)
 void skeletonview_other_read(const SkeletonviewCtx *args);
-// While Sync is on, a press or a wheel in the other half of the foot puts its tab on show first (skeletonview.c)
+// While Sync is on, a press or a wheel in the other half of the foot puts its tab on show first
+// (skeletonview_sheet_view.c)
 void skeletonview_half_taken(const SkeletonviewCtx *args);
 // the view drawn (skeletonview_draw.c)
 void skeletonview_drawn(const WorkCfg *args);

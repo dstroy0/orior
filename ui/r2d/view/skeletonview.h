@@ -190,14 +190,18 @@
 #define R2D_SKELETONVIEW_FIELDS 3u
 // From R2D_SKELETONVIEW_PROPERTIES on, the properties under the tree. A selected path has Edit Path, Closed and
 // Constant Speed. The group Skins has New Skin, a `slot` has New Skin Placeholder, and a skin has Duplicate. From
-// R2D_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New, Create and Delete
+// R2D_SKELETONVIEW_PATH_TOOLS on, the tools of Edit Path: New, Create and Delete. From R2D_SKELETONVIEW_MESH_TOOLS on,
+// the words of Edit Mesh in the order of R2D_SKELETON_MESH_MODIFY
 #define R2D_SKELETONVIEW_PROPERTIES 76u
-#define R2D_SKELETONVIEW_PROPERTY_WORDS 3u
-#define R2D_SKELETONVIEW_PATH_TOOLS 79u
+#define R2D_SKELETONVIEW_PROPERTY_WORDS 5u
+#define R2D_SKELETONVIEW_PATH_TOOLS 81u
 #define R2D_SKELETONVIEW_PATH_TOOL_WORDS 3u
+#define R2D_SKELETONVIEW_MESH_TOOLS 84u
+#define R2D_SKELETONVIEW_MESH_TOOL_WORDS 10u
 _Static_assert((R2D_SKELETONVIEW_PROPERTIES + R2D_SKELETONVIEW_PROPERTY_WORDS <= R2D_SKELETONVIEW_PATH_TOOLS) &&
-                   (R2D_SKELETONVIEW_PATH_TOOLS + R2D_SKELETONVIEW_PATH_TOOL_WORDS <= R2D_SKELETONVIEW_ROWS),
-               "skeletonview.h: the properties and the tools of a path stand before the tree");
+                   (R2D_SKELETONVIEW_PATH_TOOLS + R2D_SKELETONVIEW_PATH_TOOL_WORDS <= R2D_SKELETONVIEW_MESH_TOOLS) &&
+                   (R2D_SKELETONVIEW_MESH_TOOLS + R2D_SKELETONVIEW_MESH_TOOL_WORDS <= R2D_SKELETONVIEW_ROWS),
+               "skeletonview.h: the properties and the tools of a path and of a mesh stand before the tree");
 _Static_assert((R2D_SKELETONVIEW_WORD + R2D_SKELETONVIEW_WORDS <= R2D_SKELETONVIEW_MODE) &&
                    (R2D_SKELETONVIEW_MODE + R2D_SKELETONVIEW_MODES <= R2D_SKELETONVIEW_KEYING) &&
                    (R2D_SKELETONVIEW_KEYING + R2D_SKELETONVIEW_TOOLS <= R2D_SKELETONVIEW_AUTO) &&

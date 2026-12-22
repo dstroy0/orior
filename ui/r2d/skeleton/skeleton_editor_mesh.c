@@ -28,11 +28,21 @@ unsigned int skeleton_editor_mesh_offered(void)
     return held ? editor->tree[editor->attachment_row].mesh : R2D_SKELETON_MESH_NONE;
 }
 
+void skeleton_editor_mesh_image_read(const Reddo2dAttachment *attachment, float *size_out)
+{
+    Reddo2dBakeImage image = {.width = 0u, .height = 0u};
+    const int found = EMBED_CALL(r2d_sheets.image, CliServersSheetsCfg, .path = g_skeleton_editor.path,
+                                 .name = attachment->path, .image_out = &image);
+    // The side of an image is under 2 to the 24, and a float holds it whole. The attachment can give its size, and the
+    // change refuses one with no size
+    size_out[0] = found ? (float)image.width : 0.0f;
+    size_out[1] = found ? (float)image.height : 0.0f;
+}
+
 // The change of the picked attachment in `skeleton` into a cell of the temporary tier
 static void mesh_change_made(const Reddo2dSkeleton *skeleton, void *context)
 {
     MeshRead *const read = (MeshRead *)context;
-    const SkeletonEditor *const editor = &g_skeleton_editor;
     unsigned int at = 0u;
     while ((at < skeleton->count.attachments) && (skeleton->attachments[at].line != read->line))
     {
@@ -43,14 +53,8 @@ static void mesh_change_made(const Reddo2dSkeleton *skeleton, void *context)
         return;
     }
     const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-    Reddo2dBakeImage image = {.width = 0u, .height = 0u};
-    if (!EMBED_CALL(r2d_sheets.image, CliServersSheetsCfg, .path = editor->path, .name = attachment->path,
-                    .image_out = &image))
-    {
-        // the attachment can give its size, and the change refuses one with no size
-        image.width = 0u;
-        image.height = 0u;
-    }
+    float size[2];
+    skeleton_editor_mesh_image_read(attachment, size);
     // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
     const size_t room = (size_t)read->run.length + MESH_ADDS;
     Reddo2dPose *const pose = skeleton_editor_vertices_posed(skeleton);
@@ -62,13 +66,11 @@ static void mesh_change_made(const Reddo2dSkeleton *skeleton, void *context)
         unsigned int line = 0u;
         int (*const change)(const Reddo2dEditCfg *) =
             (attachment->type == REDDO2D_ATTACHMENT_REGION) ? reddo2d_edit_mesh.made : reddo2d_edit_mesh.unmade;
-        const int made =
-            EMBED_CALL(change, Reddo2dEditCfg, .skeleton_read = skeleton, .pose_read = pose, .text = read->run.text,
-                       // a text under REDDO2D_FILE_BYTES fits an unsigned int
-                       .length = (unsigned int)read->run.length, .attachment = at,
-                       // the side of an image is under 2 to the 24, and a float holds it whole
-                       .image_width = (float)image.width, .image_height = (float)image.height, .out = &out,
-                       .places_out = places, .lines_out = &line, .owner = g_skeleton_owner);
+        const int made = EMBED_CALL(
+            change, Reddo2dEditCfg, .skeleton_read = skeleton, .pose_read = pose, .text = read->run.text,
+            // a text under REDDO2D_FILE_BYTES fits an unsigned int
+            .length = (unsigned int)read->run.length, .attachment = at, .image_width = size[0], .image_height = size[1],
+            .out = &out, .places_out = places, .lines_out = &line, .owner = g_skeleton_owner);
         skeleton_editor_run_made(&read->run, places, out.at, made ? line : 0u);
     }
     if (pose != NULL)

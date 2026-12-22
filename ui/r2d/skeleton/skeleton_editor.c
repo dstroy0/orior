@@ -55,6 +55,7 @@ void r2d_skeleton_editor_closed(const R2dSkeletonEditorCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_tabs[at], .src = s_tabs[s_tab_count], .bytes = NAME_MAX_LEN);
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = g_skeleton_editor.key, .other = args->key, .cap = NAME_MAX_LEN))
     {
+        skeleton_editor_mesh_dropped();
         r2d_skeleton_editor_released(args);
         skeleton_editor_changes_cleared();
         skeleton_editor_preview_closed();
@@ -84,6 +85,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     {
         return;
     }
+    skeleton_editor_mesh_dropped();
     r2d_skeleton_editor_released(args);
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = editor->path, .src = path, .cap = PATH_MAX_LEN);
     editor->head = (R2dSheetHead){0};
@@ -193,7 +195,7 @@ static int skeleton_sheet_read(void)
 
 int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
 {
-    const int read = skeleton_sheet_read();
+    const int read = skeleton_sheet_read() | skeleton_editor_mesh_left();
     const int advanced = skeleton_editor_advanced(args->now_ms);
     const int followed = skeleton_editor_sheet_followed();
     // the Dopesheet follows the cursor first, and while Sync is on, its read makes the Graph too
@@ -312,6 +314,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
     skeleton_editor_preview_shown(&args->shown_out->preview);
     skeleton_editor_deform_shown(args->shown_out);
     skeleton_editor_paths_new_shown(args->shown_out);
+    skeleton_editor_mesh_shown(&args->shown_out->mesh);
     skeleton_editor_sheet_viewed(&args->shown_out->sheet_from, &args->shown_out->sheet_across);
 }
 

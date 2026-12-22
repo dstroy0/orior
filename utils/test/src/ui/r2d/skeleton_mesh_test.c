@@ -3,6 +3,7 @@
 // skeleton_mesh_test.c: the meshes of the skeleton editor, on a tree of its own. The art is an SVG file with a box of 6
 // by 4 in the group `face`, and the region of the check leaves its size out. The check bakes the text through the store
 // of the sheets, which then gives the size of the image
+#include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/command_line/command_line.h"
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../ui/r2d/r2d.h"
@@ -145,6 +146,136 @@ static void mesh_checked(const char *key)
               "a region of shapes has no image, and so no Mesh");
 }
 
+// a press of Edit Mesh at `x`, `y`, with `clicks` presses in a row
+static unsigned int mesh_put(const char *key, float x, float y, unsigned int clicks)
+{
+    return EMBED_CALL(r2d_skeleton_mesh.pressed, R2dSkeletonEditorCfg, .key = key, .x = x, .y = y, .grip = 0.5f,
+                      .at = clicks);
+}
+
+// the drag of the last press to `x`, `y`, and what the editor then shows
+static int mesh_moved(const char *key, float x, float y)
+{
+    const int moved =
+        EMBED_CALL(r2d_skeleton_editor.dragged, R2dSkeletonEditorCfg, .key = key, .x = x, .y = y, .grip = 0.5f);
+    stepped(key);
+    return moved;
+}
+
+// the release of the last press, and what the editor then shows
+static void mesh_let_go(const char *key)
+{
+    EMBED_CALL(r2d_skeleton_editor.released, R2dSkeletonEditorCfg, .key = key);
+    stepped(key);
+}
+
+// the word `at` of Edit Mesh pressed, and what the editor then shows
+static int mesh_word(const char *key, unsigned int at)
+{
+    const int edited = EMBED_CALL(r2d_skeleton_mesh.picked, R2dSkeletonEditorCfg, .key = key, .at = at);
+    stepped(key);
+    return edited;
+}
+
+// 1 where the vertex `vertex` on show is at `x`, `y`, inside a hundredth of a pixel
+static int vertex_at(unsigned int vertex, float x, float y)
+{
+    const float *const place = &s_shown.mesh.places[2u * vertex];
+    return (vertex < s_shown.mesh.vertices) && ((arith_abs_f32(place[0] - x) + arith_abs_f32(place[1] - y)) < 0.01f);
+}
+
+// 1 where the text of the view `key` holds `line`
+static int view_holds(const char *key, const char *line)
+{
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = NULL);
+    const size_t length = length_of(line);
+    return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = CHECK_TEXT, .other = line,
+                      .other_cap = length + 1u, .other_len = length) != EMBED_FALSE;
+}
+
+// Edit Mesh with Deformed off. The image of 6 by 4 stands from 6, 6 to 12, 10 of the frame
+static void edit_checked(const char *key)
+{
+    cli_check(row_pressed(key, "m") && (mesh_pressed(key) == 10u), "the region is a mesh again");
+    stepped(key);
+    EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);
+    stepped(key);
+    cli_check((s_shown.mesh.editing == 1u) && (s_shown.mesh.tool == R2D_SKELETON_MESH_MODIFY) &&
+                  (s_shown.mesh.vertices == 4u) && (s_shown.mesh.hull == 4u) && vertex_at(0u, 6.0f, 6.0f) &&
+                  vertex_at(2u, 12.0f, 10.0f),
+              "Edit Mesh shows a vertex at each corner of the image");
+    cli_check((s_shown.frame->page >= REDDO2D_PAGES) && (s_shown.frame->width == 6u) && (s_shown.frame->height == 4u),
+              "the viewport shows the whole image from the pose bake");
+    cli_check((mesh_put(key, 6.1f, 6.0f, 1u) == R2D_SKELETON_PATH_PICKED) && mesh_moved(key, 7.6f, 7.0f) &&
+                  vertex_at(0u, 7.5f, 7.0f) && view_holds(key, "uvs 0.25 0.25 1 0 1 1 0 1\n") &&
+                  view_holds(key, "vertices -2 -2 4 -2 4 2 -2 2\n"),
+              "Modify moves a vertex on the image, and it keeps its place on the bone");
+    mesh_let_go(key);
+    cli_check((s_shown.frame->width == 6u) && (s_shown.frame->height == 4u), "the whole image stays after the move");
+    (void)mesh_word(key, R2D_SKELETON_MESH_CREATE);
+    cli_check((mesh_put(key, 10.0f, 8.0f, 1u) == R2D_SKELETON_PATH_EDITED) && mesh_moved(key, 11.9f, 6.1f) &&
+                  (s_shown.mesh.vertices == 5u) && (s_shown.mesh.line != NULL) && (s_shown.mesh.edges == 0u),
+              "Create puts an inner vertex at the press, and an edge follows the drag");
+    mesh_let_go(key);
+    cli_check((s_shown.mesh.line == NULL) && (s_shown.mesh.edges == 1u) && view_holds(key, "edges 4 1\n"),
+              "the release writes the edge to the vertex under the pointer");
+    cli_check((mesh_put(key, 10.0f, 8.0f, 1u) == R2D_SKELETON_PATH_PICKED) && mesh_moved(key, 8.5f, 9.0f),
+              "a drag begins");
+    mesh_let_go(key);
+    cli_check((s_shown.mesh.vertices == 6u) && (s_shown.mesh.edges == 2u) && vertex_at(5u, 8.5f, 9.0f),
+              "a drag that ends on no vertex makes a vertex and its edge");
+    (void)mesh_word(key, R2D_SKELETON_MESH_DELETE);
+    cli_check((mesh_put(key, 9.25f, 8.5f, 1u) == R2D_SKELETON_PATH_EDITED), "Delete takes a manual edge");
+    mesh_let_go(key);
+    cli_check((s_shown.mesh.vertices == 6u) && (s_shown.mesh.edges == 1u), "the vertices of a deleted edge stay");
+    cli_check((mesh_put(key, 8.5f, 9.0f, 1u) == R2D_SKELETON_PATH_EDITED), "Delete takes a vertex");
+    mesh_let_go(key);
+    (void)mesh_word(key, R2D_SKELETON_MESH_MODIFY);
+    cli_check((mesh_put(key, 10.0f, 8.0f, 2u) == R2D_SKELETON_PATH_EDITED), "a double press deletes a vertex");
+    mesh_let_go(key);
+    cli_check((s_shown.mesh.vertices == 4u) && (s_shown.mesh.edges == 0u), "a deleted vertex takes its edges with it");
+}
+
+// Deformed, New, Generate and Reset, and the end of the edit mode
+static void edit_words_checked(const char *key)
+{
+    (void)mesh_word(key, 9u);
+    cli_check((s_shown.mesh.options == (R2D_SKELETON_MESH_TRIANGLES | R2D_SKELETON_MESH_DEFORMED)) &&
+                  vertex_at(0u, 6.0f, 6.0f) && (s_shown.frame->page < REDDO2D_PAGES),
+              "Deformed shows the vertices at their places on the bone, over the frame of the store");
+    (void)mesh_word(key, 9u);
+    cli_check(vertex_at(0u, 7.5f, 7.0f), "with Deformed off, the vertices stand on the image again");
+    (void)mesh_word(key, R2D_SKELETON_MESH_NEW);
+    cli_check((s_shown.mesh.open == 1u) && (s_shown.mesh.vertices == 0u), "New begins with no vertex");
+    static const float s_hull[3][2] = {{6.0f, 6.0f}, {12.0f, 6.0f}, {9.0f, 9.0f}};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        (void)mesh_put(key, s_hull[at][0], s_hull[at][1], 1u);
+        mesh_let_go(key);
+    }
+    cli_check((s_shown.mesh.vertices == 3u) && view_holds(key, "uvs 0.25 0.25 1 0 1 1 0 1\n"),
+              "New holds its vertices, and the text keeps the mesh until the hull closes");
+    cli_check((mesh_put(key, 9.0f, 9.0f, 1u) == R2D_SKELETON_PATH_PICKED) && mesh_moved(key, 9.0f, 10.0f) &&
+                  vertex_at(2u, 9.0f, 10.0f),
+              "a drag moves a vertex of New");
+    mesh_let_go(key);
+    cli_check((mesh_put(key, 6.0f, 6.0f, 1u) == R2D_SKELETON_PATH_EDITED),
+              "a press on the first vertex closes the hull");
+    mesh_let_go(key);
+    cli_check((s_shown.mesh.open == 0u) && (s_shown.mesh.hull == 3u) && view_holds(key, "uvs 0 0 1 0 0.5 1\n"),
+              "the closed hull is the mesh of the text");
+    cli_check(mesh_word(key, R2D_SKELETON_MESH_RESET) && (s_shown.mesh.vertices == 4u) && vertex_at(0u, 6.0f, 6.0f),
+              "Reset leaves a vertex in each corner");
+    cli_check(mesh_word(key, R2D_SKELETON_MESH_GENERATE) && (s_shown.mesh.vertices > 4u), "Generate adds vertices");
+    EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);
+    stepped(key);
+    cli_check((s_shown.mesh.editing == 0u) && (s_shown.frame->page < REDDO2D_PAGES),
+              "Edit Mesh again ends the mode, and the frame of the store is back");
+    EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = key);
+    (void)row_pressed(key, "dot");
+    cli_check(s_shown.mesh.editing == 0u, "a press on another row ends Edit Mesh");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -169,5 +300,7 @@ int program_main(int word_count, char **words)
                .run = 1ULL);
     stepped(key);
     mesh_checked(key);
+    edit_checked(key);
+    edit_words_checked(key);
     return cli_on_check();
 }

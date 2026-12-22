@@ -22,8 +22,7 @@ static Color outlines_color(unsigned int color)
     return (Color)((color >> 8u) | (color << 24u));
 }
 
-// the line from the place x0, y0 to the place x1, y1 of the frame, in the color `color`
-static void outlines_line(const SkeletonviewCtx *args, float x0, float y0, float x1, float y1, Color color)
+void skeletonview_frame_line(const SkeletonviewCtx *args, float x0, float y0, float x1, float y1, Color color)
 {
     const SkeletonviewLaid *const laid = args->laid;
     EMBED_CALL(raster_color_x_0.line, RasterColorX0Cfg, .raster = args->work->raster,
@@ -55,7 +54,7 @@ static void outlines_curve(const SkeletonviewCtx *args, const float *places, con
         const float fourth = share * share * share;
         const float x = (first * p0[0]) + (second * p1[0]) + (third * p2[0]) + (fourth * p3[0]);
         const float y = (first * p0[1]) + (second * p1[1]) + (third * p2[1]) + (fourth * p3[1]);
-        outlines_line(args, last_x, last_y, x, y, color);
+        skeletonview_frame_line(args, last_x, last_y, x, y, color);
         last_x = x;
         last_y = y;
     }
@@ -74,7 +73,8 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
         for (unsigned int at = 0u; (at + open) < count; at += 1u)
         {
             const unsigned int next = ((at + 1u) < count) ? (at + 1u) : 0u;
-            outlines_line(args, own[2u * at], own[(2u * at) + 1u], own[2u * next], own[(2u * next) + 1u], color);
+            skeletonview_frame_line(args, own[2u * at], own[(2u * at) + 1u], own[2u * next], own[(2u * next) + 1u],
+                                    color);
         }
         return;
     }
@@ -88,8 +88,8 @@ static void outlines_one(const SkeletonviewCtx *args, const Reddo2dBakeOutline *
     }
 }
 
-// The mark of the vertex `vertex` of `places`, a square `half` pixels to each side of it, in the color `color`
-static void outlines_mark(const SkeletonviewCtx *args, const float *places, unsigned int vertex, int half, Color color)
+void skeletonview_frame_mark(const SkeletonviewCtx *args, const float *places, unsigned int vertex, int half,
+                             Color color)
 {
     const SkeletonviewLaid *const laid = args->laid;
     const int x = EMBED_CALL(skeletonview_placed, SkeletonviewCtx, .laid = laid, .place = places[2u * vertex],
@@ -115,8 +115,8 @@ static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutl
     {
         const float x = own[2u * knot];
         const float y = own[(2u * knot) + 1u];
-        outlines_line(args, x, y, own[2u * (knot - 1u)], own[(2u * (knot - 1u)) + 1u], color);
-        outlines_line(args, x, y, own[2u * (knot + 1u)], own[(2u * (knot + 1u)) + 1u], color);
+        skeletonview_frame_line(args, x, y, own[2u * (knot - 1u)], own[(2u * (knot - 1u)) + 1u], color);
+        skeletonview_frame_line(args, x, y, own[2u * (knot + 1u)], own[(2u * (knot + 1u)) + 1u], color);
     }
     const int knot_half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
     const int handle_half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 2);
@@ -124,7 +124,7 @@ static void outlines_vertices(const SkeletonviewCtx *args, const Reddo2dBakeOutl
     {
         const int lit = ((shown->vertex_picks[vertex / 64u] >> (vertex % 64u)) & 1ULL) != 0ULL;
         const int knot = !path || ((vertex % 3u) == 1u);
-        outlines_mark(args, own, vertex, knot ? knot_half : handle_half, lit ? picked : color);
+        skeletonview_frame_mark(args, own, vertex, knot ? knot_half : handle_half, lit ? picked : color);
     }
 }
 
@@ -158,6 +158,7 @@ void skeletonview_outlines_draw(const SkeletonviewCtx *args)
             outlines_vertices(args, outline, shown->outline_places);
         }
     }
+    skeletonview_mesh_edges_draw(args);
 }
 
 // The button `at` of R2D_SKELETON_TREE_DOT_* in `rect`. The skin icon of Spine stands in the color of a text of the

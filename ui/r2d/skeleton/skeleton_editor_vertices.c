@@ -105,6 +105,7 @@ void skeleton_editor_shape_followed(const Reddo2dSkeleton *skeleton)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     skeleton_editor_deform_followed();
+    skeleton_editor_mesh_followed(skeleton);
     if (editor->shape == 0u)
     {
         return;
@@ -138,8 +139,7 @@ static void vertices_text_read(const EachTextLengthCfg *args)
         &(SkeletonEditorRead){.text = args->text, .length = args->length, .use = read->use, .context = read});
 }
 
-// the place after the `count` line ends that follow `from` in the text of the read, NULL past its end
-static const char *vertices_lines_jumped(const SkeletonVertexRead *read, const char *from, unsigned long long count)
+const char *skeleton_editor_lines_jumped(const SkeletonVertexRead *read, const char *from, unsigned long long count)
 {
     const char *const end = read->text + read->length;
     // the walk jumps from each line end to the next
@@ -157,9 +157,9 @@ void skeleton_editor_vertices_span_kept(const SkeletonVertexRead *read, unsigned
 {
     SkeletonVertexWrite *const write = &s_vertex_write;
     const char *const end = read->text + read->length;
-    const char *const from = vertices_lines_jumped(read, read->text, (unsigned long long)line - 1ULL);
+    const char *const from = skeleton_editor_lines_jumped(read, read->text, (unsigned long long)line - 1ULL);
     const char *const last =
-        (from != NULL) ? vertices_lines_jumped(read, from, (unsigned long long)lines - 1ULL) : NULL;
+        (from != NULL) ? skeleton_editor_lines_jumped(read, from, (unsigned long long)lines - 1ULL) : NULL;
     if (last == NULL)
     {
         return;

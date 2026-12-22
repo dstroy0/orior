@@ -5,7 +5,7 @@
 //
 // A path has Edit Path, Closed and Constant Speed. The group Skins has New Skin, and a `slot` has New Skin Placeholder.
 // With a skin active, a bone or a constraint has Add to Skin, and one under the skin has Remove. A region of an image
-// and a mesh have Mesh, which is lit for a mesh
+// and a mesh have Mesh, which is lit for a mesh. A mesh has Edit Mesh and Reset too
 #include "skeletonview_internal.h"
 
 // The properties under the tree for each set of R2D_SKELETON_PROPERTIES_*, as Spine names them, and the count of each.
@@ -15,24 +15,28 @@
 // A `boundingbox` and a clip have their own edit, then the words of an attachment while Set Parent can take them. A
 // bone and a `slot` have the new `boundingbox` in setup mode. Mesh stands alone, or after the words of an attachment
 #define PROPERTIES_SETS 12u
+// The words of a path, and the most words of a polygon. Then come the words of an attachment before those of a mesh,
+// and the words of a mesh
+#define PROPERTIES_PATH_WORDS 3u
+#define PROPERTIES_ATTACHMENT_WORDS 2u
+#define PROPERTIES_MESH_WORDS 3u
 static const char *const s_property_words[PROPERTIES_SETS][R2D_SKELETONVIEW_PROPERTY_WORDS] = {
-    {"", "", ""},
-    {"Edit Path", "Closed", "Constant Speed"},
-    {"New Skin", "", ""},
-    {"New Skin Placeholder", "New Bounding Box", ""},
-    {"Add to Skin", "New Bounding Box", ""},
-    {"Remove", "", ""},
-    {"Duplicate", "", ""},
-    {"Set Parent", "New Skin Placeholder", "Mesh"},
-    {"Edit Bounding Box", "Set Parent", "New Skin Placeholder"},
-    {"Edit Clipping", "Set Parent", "New Skin Placeholder"},
-    {"New Bounding Box", "", ""},
-    {"Mesh", "", ""}};
+    {"", "", "", "", ""},
+    {"Edit Path", "Closed", "Constant Speed", "", ""},
+    {"New Skin", "", "", "", ""},
+    {"New Skin Placeholder", "New Bounding Box", "", "", ""},
+    {"Add to Skin", "New Bounding Box", "", "", ""},
+    {"Remove", "", "", "", ""},
+    {"Duplicate", "", "", "", ""},
+    {"Set Parent", "New Skin Placeholder", "Mesh", "Edit Mesh", "Reset"},
+    {"Edit Bounding Box", "Set Parent", "New Skin Placeholder", "", ""},
+    {"Edit Clipping", "Set Parent", "New Skin Placeholder", "", ""},
+    {"New Bounding Box", "", "", "", ""},
+    {"Mesh", "Edit Mesh", "Reset", "", ""}};
 static const unsigned int s_property_counts[PROPERTIES_SETS] = {
-    0u, R2D_SKELETONVIEW_PROPERTY_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u, 1u, 1u, 1u};
+    0u, PROPERTIES_PATH_WORDS, 1u, 1u, 1u, 1u, 1u, 2u, 1u, 1u, 1u, 1u};
 _Static_assert(
-    (R2D_SKELETONVIEW_PROPERTY_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) &&
-        (R2D_SKELETON_PROPERTIES_MESH < PROPERTIES_SETS),
+    (PROPERTIES_PATH_WORDS == (1u + R2D_SKELETON_SHAPE_KEYS)) && (R2D_SKELETON_PROPERTIES_MESH < PROPERTIES_SETS),
     "skeletonview_properties.c: Edit Path comes before a word for each key of a path, and each set has words");
 
 // the set of the properties of `shown`, the set with no words for a set past the table
@@ -55,8 +59,16 @@ static unsigned int properties_count(const R2dSkeletonEditorShown *shown)
     // the new `boundingbox` comes after the word of a `slot` and after Add to Skin
     const int boxes =
         ((set == R2D_SKELETON_PROPERTIES_SLOT) || (set == R2D_SKELETON_PROPERTIES_LINK)) && (shown->box_offered != 0u);
-    const int meshes = (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) && (shown->mesh_offered != R2D_SKELETON_MESH_NONE);
-    return parents ? R2D_SKELETONVIEW_PROPERTY_WORDS : (s_property_counts[set] + ((boxes || meshes) ? 1u : 0u));
+    // a region has Mesh alone, and a mesh has the edits of a mesh too
+    const unsigned int meshes = (shown->mesh_offered == R2D_SKELETON_MESH_ON)
+                                    ? PROPERTIES_MESH_WORDS
+                                    : ((shown->mesh_offered == R2D_SKELETON_MESH_OFF) ? 1u : 0u);
+    if (set == R2D_SKELETON_PROPERTIES_MESH)
+    {
+        return meshes;
+    }
+    const unsigned int after = (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? meshes : (boxes ? 1u : 0u);
+    return parents ? PROPERTIES_PATH_WORDS : (s_property_counts[set] + after);
 }
 
 void skeletonview_properties_laid(const SkeletonviewCtx *args)
@@ -139,16 +151,18 @@ void skeletonview_properties_draw(const SkeletonviewCtx *args)
     const unsigned int set = properties_set(args->shown);
     const int path = set == R2D_SKELETON_PROPERTIES_PATH;
     const unsigned int meshed = (args->shown->mesh_offered == R2D_SKELETON_MESH_ON) ? 1u : 0u;
-    const unsigned int third = (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? meshed : 0u;
+    const int attached = set == R2D_SKELETON_PROPERTIES_ATTACHMENT;
+    const unsigned int third = attached ? meshed : 0u;
     // Add to Skin and Set Parent are lit while their modes are on
     const unsigned int parents = (set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? args->shown->parenting : 0u;
     const unsigned int meshes = (set == R2D_SKELETON_PROPERTIES_MESH) ? meshed : parents;
     const unsigned int first = (set == R2D_SKELETON_PROPERTIES_LINK) ? args->shown->skin_adding : meshes;
     const int polygon = properties_polygon(set) != 0u;
-    const unsigned int second = polygon ? args->shown->parenting : 0u;
-    const unsigned int on[R2D_SKELETONVIEW_PROPERTY_WORDS] = {(path || polygon) ? args->shown->path_editing : first,
-                                                              path ? args->shown->shape_closed : second,
-                                                              path ? args->shown->shape_constant : third};
+    const unsigned int edited = (set == R2D_SKELETON_PROPERTIES_MESH) ? args->shown->mesh.editing : 0u;
+    const unsigned int second = polygon ? args->shown->parenting : edited;
+    const unsigned int on[R2D_SKELETONVIEW_PROPERTY_WORDS] = {
+        (path || polygon) ? args->shown->path_editing : first, path ? args->shown->shape_closed : second,
+        path ? args->shown->shape_constant : third, attached ? args->shown->mesh.editing : 0u, 0u};
     for (unsigned int at = 0u; at < properties_count(args->shown); at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->properties[at],
@@ -187,8 +201,22 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                 : EMBED_CALL(r2d_skeleton_editor.skin_removed, R2dSkeletonEditorCfg, .key = args->shown->key);
         return edited ? WORK_EDITED : WORK_TAKEN;
     }
-    const int last = index == (R2D_SKELETONVIEW_PROPERTIES + R2D_SKELETONVIEW_PROPERTY_WORDS - 1u);
-    if ((set == R2D_SKELETON_PROPERTIES_MESH) || ((set == R2D_SKELETON_PROPERTIES_ATTACHMENT) && last))
+    // Mesh, Edit Mesh and Reset stand alone, or after the words of an attachment
+    const unsigned int meshes =
+        R2D_SKELETONVIEW_PROPERTIES + ((set == R2D_SKELETON_PROPERTIES_ATTACHMENT) ? PROPERTIES_ATTACHMENT_WORDS : 0u);
+    const int meshed =
+        ((set == R2D_SKELETON_PROPERTIES_MESH) || (set == R2D_SKELETON_PROPERTIES_ATTACHMENT)) && (index >= meshes);
+    if (meshed && (index == (meshes + 1u)))
+    {
+        EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = args->shown->key);
+        return WORK_TAKEN;
+    }
+    if (meshed && (index == (meshes + 2u)))
+    {
+        return EMBED_CALL(r2d_skeleton_mesh.reset, R2dSkeletonEditorCfg, .key = args->shown->key) ? WORK_EDITED
+                                                                                                  : WORK_TAKEN;
+    }
+    if (meshed)
     {
         const unsigned int turned = EMBED_CALL(r2d_skeleton_mesh.turned, R2dSkeletonEditorCfg, .key = args->shown->key);
         if (turned != 0u)

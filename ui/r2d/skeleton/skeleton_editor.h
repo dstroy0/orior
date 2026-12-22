@@ -315,6 +315,44 @@ typedef struct
 #define R2D_SKELETON_MESH_NONE 0u
 #define R2D_SKELETON_MESH_OFF 1u
 #define R2D_SKELETON_MESH_ON 2u
+// The words of Edit Mesh of Spine in their order. Modify, Create and Delete are its tools. New, Reset and Generate
+// follow, and then the options. Each option is a bit in the order of its word
+#define R2D_SKELETON_MESH_MODIFY 0u
+#define R2D_SKELETON_MESH_CREATE 1u
+#define R2D_SKELETON_MESH_DELETE 2u
+#define R2D_SKELETON_MESH_NEW 3u
+#define R2D_SKELETON_MESH_RESET 4u
+#define R2D_SKELETON_MESH_GENERATE 5u
+#define R2D_SKELETON_MESH_TOOLS 6u
+#define R2D_SKELETON_MESH_WORDS 10u
+#define R2D_SKELETON_MESH_TRIANGLES 1u
+#define R2D_SKELETON_MESH_DIM 2u
+#define R2D_SKELETON_MESH_ISOLATE 4u
+#define R2D_SKELETON_MESH_DEFORMED 8u
+
+// The mesh of Edit Mesh as the viewport shows it. First come 1 where the edit mode is on, its tool and the bits of its
+// options. Then comes 1 for the open hull that New makes.
+//
+// The places of the vertices in the frame follow, x and y of each. Their count and the count of the vertices of the
+// hull come with them. Then come the manual edges and the triangles, as
+// the places of their vertices, each with its count. The bits of the selected vertices follow. Last are the two ends of
+// the edge that a drag makes, NULL for none
+typedef struct
+{
+    unsigned int editing;
+    unsigned int tool;
+    unsigned int options;
+    unsigned int open;
+    const float *places;
+    unsigned int vertices;
+    unsigned int hull;
+    const unsigned int *edge;
+    unsigned int edges;
+    const unsigned int *triangle;
+    unsigned int triangles;
+    const unsigned long long *picks;
+    const float *line;
+} R2dSkeletonMeshShown;
 // the options of the pane of Duplicate, a bit for each in the order of REDDO2D_DUPLICATE_* (edit.h)
 #define R2D_SKELETON_DUPLICATE_OPTIONS 4u
 
@@ -513,6 +551,7 @@ typedef struct
     unsigned int box_offered;
     // Mesh of the picked attachment, one of R2D_SKELETON_MESH_*
     unsigned int mesh_offered;
+    R2dSkeletonMeshShown mesh;
 } R2dSkeletonEditorShown;
 
 // The tab under the view `key` opened as a skeleton. 1, or 0 where R2D_SKELETON_EDITOR_TABS tabs are open as one
@@ -1159,14 +1198,42 @@ EMBED_TABLE_STORAGE R2dSkeletonParentNs r2d_skeleton_parent EMBED_UNUSED = {
 // mesh becomes a region, as one step of undo. The line of the attachment from 1, or 0 where the text does not change
 // (skeleton_editor_mesh.c)
 unsigned int r2d_skeleton_mesh_turned(const R2dSkeletonEditorCfg *args);
+// Edit Mesh of Spine turned on or off for the picked mesh. It goes on with the Modify tool and no selected vertex
+// (skeleton_editor_mesh_edit.c)
+void r2d_skeleton_mesh_edited(const R2dSkeletonEditorCfg *args);
+// The word `at` of Edit Mesh pressed, from R2D_SKELETON_MESH_MODIFY on. A tool becomes the tool, and an option turns.
+// New begins a new hull, and closes it where it is on. 1 where the text changed (skeleton_editor_mesh_tools.c)
+int r2d_skeleton_mesh_picked(const R2dSkeletonEditorCfg *args);
+// the next tool of Edit Mesh, as the right press of Spine gives it. New ends
+void r2d_skeleton_mesh_switched(const R2dSkeletonEditorCfg *args);
+// A press in Edit Mesh at `x`, `y` in the units of the pose, with `at` presses in a row. `adds` is 1 for Ctrl, and
+// `keep` has REDDO2D_EDIT_ANGLE for Shift. The answer is a R2D_SKELETON_PATH_* value
+unsigned int r2d_skeleton_mesh_pressed(const R2dSkeletonEditorCfg *args);
+// the selected vertices of Edit Mesh deleted. 1 where the text changed
+int r2d_skeleton_mesh_deleted(const R2dSkeletonEditorCfg *args);
+// Reset of the properties of a mesh: its vertices go where their UVs lie on the image, with no weights and no deform
+// keys. 1 where the text changed
+int r2d_skeleton_mesh_reset(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
     unsigned int (*turned)(const R2dSkeletonEditorCfg *args);
+    void (*edited)(const R2dSkeletonEditorCfg *args);
+    int (*picked)(const R2dSkeletonEditorCfg *args);
+    void (*switched)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*pressed)(const R2dSkeletonEditorCfg *args);
+    int (*deleted)(const R2dSkeletonEditorCfg *args);
+    int (*reset)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonMeshNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned);
+EMBED_TABLE_LAYOUT(R2dSkeletonMeshNs, turned, edited, picked, switched, pressed, deleted, reset);
 EMBED_TABLE_STORAGE R2dSkeletonMeshNs r2d_skeleton_mesh EMBED_UNUSED = {
     .turned = r2d_skeleton_mesh_turned,
+    .edited = r2d_skeleton_mesh_edited,
+    .picked = r2d_skeleton_mesh_picked,
+    .switched = r2d_skeleton_mesh_switched,
+    .pressed = r2d_skeleton_mesh_pressed,
+    .deleted = r2d_skeleton_mesh_deleted,
+    .reset = r2d_skeleton_mesh_reset,
 };
 
 // The bone of the statement at the line `line`, from 1, selected (skeleton_editor_picks.c). Where `adds` is 1, as

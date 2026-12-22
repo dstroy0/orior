@@ -160,6 +160,10 @@ static void drag_line_written(const EachTextLengthCfg *args)
 
 int r2d_skeleton_editor_dragged(const R2dSkeletonEditorCfg *args)
 {
+    if (skeleton_editor_mesh_held())
+    {
+        return skeleton_editor_mesh_dragged(args->x, args->y, args->grip, args->keep);
+    }
     if (skeleton_editor_paths_new_held())
     {
         return skeleton_editor_paths_new_dragged(args->key, args->x, args->y);
@@ -231,6 +235,7 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args)
     skeleton_editor_picks_released();
     skeleton_editor_vertices_released();
     skeleton_editor_paths_new_released();
+    skeleton_editor_mesh_released();
     g_skeleton_editor.plot_hold = 0;
     g_skeleton_editor.sheet_hold = 0;
     skeleton_editor_preview_released();

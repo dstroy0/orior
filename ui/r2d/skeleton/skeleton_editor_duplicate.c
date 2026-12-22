@@ -128,7 +128,7 @@ unsigned int skeleton_editor_run_put(const char *key, SkeletonEditorRun *run)
                                .length = run->bytes,
                                .from = run->ends[0],
                                .to = run->ends[1],
-                               .drag = VIEW_DRAG_NONE};
+                               .drag = run->drag};
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
         taken = EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &put, .err_msg = &err_msg) != 0;

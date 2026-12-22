@@ -129,3 +129,26 @@ void skeletonview_sheet_ruler_draw(const SkeletonviewCtx *args)
                    .text = number, .length = line.at, .color = palette->text_2);
     }
 }
+
+void skeletonview_other_read(const SkeletonviewCtx *args)
+{
+    *args->shown_out = *args->shown;
+    args->shown_out->tab =
+        (args->shown->tab == R2D_SKELETON_EDITOR_GRAPH) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH;
+    EMBED_CALL(skeletonview_laid, SkeletonviewCtx, .work = args->work, .shown = args->shown_out,
+               .laid_out = args->laid_out);
+}
+
+void skeletonview_half_taken(const SkeletonviewCtx *args)
+{
+    R2dSkeletonEditorShown shown;
+    SkeletonviewLaid laid;
+    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args->work, .shown_out = &shown, .laid_out = &laid);
+    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.other, .x = args->work->x,
+                   .y = args->work->y))
+    {
+        EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
+                   .at = (shown.tab == R2D_SKELETON_EDITOR_GRAPH) ? R2D_SKELETON_EDITOR_DOPESHEET
+                                                                  : R2D_SKELETON_EDITOR_GRAPH);
+    }
+}

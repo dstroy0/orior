@@ -22,6 +22,11 @@ unsigned int skeletonview_deselected(const SkeletonviewCtx *args)
         EMBED_CALL(r2d_skeleton_parent.turned, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
+    if (shown.mesh.editing != 0u)
+    {
+        EMBED_CALL(r2d_skeleton_mesh.edited, R2dSkeletonEditorCfg, .key = shown.key);
+        return WORK_TAKEN;
+    }
     if (shown.path_editing != 0u)
     {
         EMBED_CALL(r2d_skeleton_paths.turned, R2dSkeletonEditorCfg, .key = NULL);
@@ -57,6 +62,13 @@ unsigned int skeletonview_key(const WorkCfg *args)
                         cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL});
     if (removes)
     {
+        R2dSkeletonEditorShown shown;
+        EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
+        if (shown.mesh.editing != 0u)
+        {
+            return EMBED_CALL(r2d_skeleton_mesh.deleted, R2dSkeletonEditorCfg, .key = shown.key) ? WORK_EDITED
+                                                                                                 : WORK_TAKEN;
+        }
         return EMBED_CALL(r2d_skeleton_sheet.deleted, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_SHEET_KEYS)
                    ? WORK_EDITED
                    : WORK_TAKEN;

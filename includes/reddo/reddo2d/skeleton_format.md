@@ -453,6 +453,28 @@ region with no `width` and no `height` takes the size of its image from the last
 
 A region of shapes has no image, and thus no Mesh. A mesh that a linked mesh uses stays a mesh.
 
+A mesh has Edit Mesh and Reset after Mesh. Reset puts each vertex where its UVs lie on the image. The weights and the
+deform keys of the mesh go.
+
+Edit Mesh turns the edit mode of Spine on, and Edit Mesh again, Space or Escape turn it off. Modify, Create, Delete, New,
+Reset and Generate then float at the top of the viewport, with the options Triangles, Dim, Isolate and Deformed under
+them. The hull is cyan, and the manual edges are orange. With Triangles on, the automatic edges are gray and dashed.
+
+Modify moves the selected vertices, and they stay inside the image. Create puts a new vertex at a press. A drag from a
+vertex makes a manual edge to the vertex at the release, or to a new vertex there. Shift takes no vertex, and keeps the
+edge level or upright. Delete deletes a vertex or a manual edge.
+
+A double press on a vertex deletes it, and Ctrl puts a vertex into the selection or out of it. A press in empty space
+begins a box, and the Delete key deletes the selected vertices. A right press in the viewport changes the tool.
+
+New makes a new hull from the vertices that the user presses. A press on the first of three or more closes the hull, and
+so does New again. The mesh of the file stays until then. Reset leaves a vertex in each corner, and Generate adds
+vertices. New, Reset and Generate take away the weights and the deform keys.
+
+With Deformed off, the viewport shows the whole image, and a move of a vertex changes its UVs alone. With Deformed on, it
+shows the mesh as it looks outside of the edit mode, and a move changes the place of the vertex too. Dim makes the image
+faint, and Isolate hides each other attachment.
+
 In Edit Path, a press in empty space begins a box. At the release, the vertices of the path in the box become the
 selection, and with Ctrl they join it. Edit Path again, Space or Escape turn Edit Path off and keep the selection.
 

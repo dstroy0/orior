@@ -110,7 +110,8 @@ void skeleton_editor_picks_released(void)
         return;
     }
     editor->bone_boxing = 0;
-    if (skeleton_editor_paths_boxed(editor->bone_box, editor->box_adds))
+    if (skeleton_editor_paths_boxed(editor->bone_box, editor->box_adds) ||
+        skeleton_editor_mesh_boxed(editor->bone_box, editor->box_adds))
     {
         return;
     }

@@ -54,9 +54,7 @@ EMBED_INLINE void skeletonview_boxed(const SkeletonviewCtx *args)
     laid->box = (Rect){room.x + ((room.width - width) / 2), room.y + ((room.height - height) / 2), width, height};
 }
 
-// The view laid out in the panels, from the zoom and what the model shows. The tree fills the Hierarchy. In animate
-// mode the Dopesheet fills the Animation panel. The toolbar stands at the foot of the Scene
-EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
+void skeletonview_laid(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
     SkeletonviewLaid *const laid = args->laid_out;
@@ -104,29 +102,6 @@ void skeletonview_read(const SkeletonviewCtx *args)
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = args->shown_out);
     EMBED_CALL(skeletonview_laid, SkeletonviewCtx, .work = args->work, .shown = args->shown_out,
                .laid_out = args->laid_out);
-}
-
-void skeletonview_other_read(const SkeletonviewCtx *args)
-{
-    *args->shown_out = *args->shown;
-    args->shown_out->tab =
-        (args->shown->tab == R2D_SKELETON_EDITOR_GRAPH) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH;
-    EMBED_CALL(skeletonview_laid, SkeletonviewCtx, .work = args->work, .shown = args->shown_out,
-               .laid_out = args->laid_out);
-}
-
-void skeletonview_half_taken(const SkeletonviewCtx *args)
-{
-    R2dSkeletonEditorShown shown;
-    SkeletonviewLaid laid;
-    EMBED_CALL(skeletonview_read, SkeletonviewCtx, .work = args->work, .shown_out = &shown, .laid_out = &laid);
-    if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.other, .x = args->work->x,
-                   .y = args->work->y))
-    {
-        EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
-                   .at = (shown.tab == R2D_SKELETON_EDITOR_GRAPH) ? R2D_SKELETON_EDITOR_DOPESHEET
-                                                                  : R2D_SKELETON_EDITOR_GRAPH);
-    }
 }
 
 static int skeletonview_hit(const WorkCfg *args)
@@ -189,7 +164,8 @@ static int skeletonview_hit(const WorkCfg *args)
         const Rect *rects;
         unsigned int count;
         unsigned int first;
-    } parts[23] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+    } parts[24] = {{laid.path_tools, R2D_SKELETONVIEW_PATH_TOOL_WORDS, R2D_SKELETONVIEW_PATH_TOOLS},
+                   {laid.mesh_tools, R2D_SKELETONVIEW_MESH_TOOL_WORDS, R2D_SKELETONVIEW_MESH_TOOLS},
                    {laid.words, R2D_SKELETONVIEW_WORDS, R2D_SKELETONVIEW_WORD},
                    {&laid.posing, 1u, R2D_SKELETONVIEW_POSING},
                    {laid.modes, R2D_SKELETONVIEW_MODES, R2D_SKELETONVIEW_MODE},
@@ -372,8 +348,8 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         return EMBED_CALL(skeletonview_row_press, SkeletonviewCtx, .shown = &shown,
                           .at = args->index - R2D_SKELETONVIEW_ROWS);
     }
-    // Edit Path takes each press in the viewport, a double press too
-    if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && (shown.path_editing != 0u))
+    // Edit Path and Edit Mesh take each press in the viewport, a double press too
+    if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && ((shown.path_editing | shown.mesh.editing) != 0u))
     {
         return EMBED_CALL(skeletonview_paths_viewport_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .laid = &laid);
@@ -469,10 +445,12 @@ static unsigned int skeletonview_right_press(const WorkCfg *args)
     {
         return previewed;
     }
-    // in Edit Path, a right press in the viewport changes the tool, as in Spine
-    if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && (shown.path_editing != 0u))
+    // in Edit Path and Edit Mesh, a right press in the viewport changes the tool, as in Spine
+    if ((args->index == R2D_SKELETONVIEW_VIEWPORT) && ((shown.path_editing | shown.mesh.editing) != 0u))
     {
-        EMBED_CALL(r2d_skeleton_paths.switched, R2dSkeletonEditorCfg, .key = NULL);
+        void (*const switched)(const R2dSkeletonEditorCfg *) =
+            (shown.mesh.editing != 0u) ? r2d_skeleton_mesh.switched : r2d_skeleton_paths.switched;
+        EMBED_CALL(switched, R2dSkeletonEditorCfg, .key = NULL);
         return WORK_TAKEN;
     }
     return (shown.tab == R2D_SKELETON_EDITOR_GRAPH)

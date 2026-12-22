@@ -122,7 +122,7 @@ static void pose_text_read(const EachTextLengthCfg *args)
 
 // The pose bake of the text of the view begun, at the whole scale 1 of the bake of the servers. The art reads from the
 // folder of the file. A text past the bound of the servers begins nothing, and a refusal leaves the pose bake closed
-static void pose_sheet_begun(const EachTextLengthCfg *args)
+void skeleton_editor_pose_begun(const EachTextLengthCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     char folder[PATH_MAX_LEN];
@@ -155,6 +155,7 @@ static int pose_sheet_drawn(void)
         return 0;
     }
     skeleton_editor_posed(skeleton, pose);
+    skeleton_editor_mesh_posed(skeleton, pose);
     pose_bones_kept(skeleton, pose);
     unsigned int line = 0u;
     const unsigned int answer = EMBED_CALL(reddo2d_sheet.posed, Reddo2dSheetCfg, .sheet = &editor->pose_sheet,
@@ -180,7 +181,7 @@ static void pose_bones_posed(void)
     SkeletonEditor *const editor = &g_skeleton_editor;
     if (editor->pose_sheet.pose_bake.cell == NULL)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = pose_sheet_begun,
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = editor->key, .each = skeleton_editor_mesh_text,
                          .context = NULL);
         editor->posed_puts = editor->head.puts;
     }
@@ -194,7 +195,7 @@ static void pose_bones_posed(void)
 
 void skeleton_editor_changes_followed(void)
 {
-    const SkeletonEditor *const editor = &g_skeleton_editor;
+    SkeletonEditor *const editor = &g_skeleton_editor;
     const int lost = (editor->change_count != 0u) && ((editor->mode != R2D_SKELETON_EDITOR_ANIMATE) ||
                                                       (editor->span.frames == 0u) || (editor->at != editor->change_at));
     if (lost)
@@ -203,12 +204,13 @@ void skeleton_editor_changes_followed(void)
     }
     // A pose bake of an older put of the file reads the text again. With Hide viewport skin bones off, each bone is
     // active, and the pose bake shows the attachments of the skin bones
-    const int posing = (editor->change_count != 0u) || skeleton_editor_skinned() ||
+    const int posing = (editor->change_count != 0u) || skeleton_editor_skinned() || skeleton_editor_mesh_viewed() ||
                        (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
-    if (!posing || (editor->posed_puts != editor->head.puts))
+    if (!posing || ((editor->posed_puts != editor->head.puts) && !skeleton_editor_mesh_still()))
     {
         pose_sheet_ended();
     }
+    editor->posed_puts = editor->head.puts;
     if (posing)
     {
         pose_bones_posed();

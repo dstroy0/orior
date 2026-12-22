@@ -29,6 +29,7 @@ void skeletonview_paths_laid(const SkeletonviewCtx *args)
                     : 0;
         whole += widths[at];
     }
+    EMBED_CALL(skeletonview_mesh_laid, SkeletonviewCtx, .work = work, .shown = args->shown, .laid_out = laid);
     int x = laid->viewport.x + ((laid->viewport.width - whole) / 2);
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PATH_TOOL_WORDS; at += 1u)
     {
@@ -40,6 +41,7 @@ void skeletonview_paths_laid(const SkeletonviewCtx *args)
 void skeletonview_paths_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
+    skeletonview_mesh_draw(args);
     if (args->shown->path_editing == 0u)
     {
         return;
@@ -60,7 +62,7 @@ unsigned int skeletonview_paths_press(const SkeletonviewCtx *args)
     if ((index < R2D_SKELETONVIEW_PATH_TOOLS) ||
         (index >= (R2D_SKELETONVIEW_PATH_TOOLS + R2D_SKELETONVIEW_PATH_TOOL_WORDS)))
     {
-        return WORK_PASSED;
+        return skeletonview_mesh_press(args);
     }
     EMBED_CALL(r2d_skeleton_paths.picked, R2dSkeletonEditorCfg, .key = args->shown->key,
                .at = index - R2D_SKELETONVIEW_PATH_TOOLS);
@@ -70,6 +72,10 @@ unsigned int skeletonview_paths_press(const SkeletonviewCtx *args)
 unsigned int skeletonview_paths_viewport_press(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
+    if (args->shown->mesh.editing != 0u)
+    {
+        return skeletonview_mesh_viewport_press(args);
+    }
     if (EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = args->laid->box))
     {
         return WORK_TAKEN;
