@@ -28,9 +28,9 @@ void skeletonview_sheet_laid(const SkeletonviewCtx *args)
     // Toolbar and Rows of the Dopesheet hide its bar and its foot, and its names. The Graph keeps each, but while Sync
     // is on, Rows hides the names of each half, and so their columns agree
     const int sheet_tab = args->shown->tab == R2D_SKELETON_EDITOR_DOPESHEET;
-    const int synced = args->shown->sheet_settings[R2D_SKELETON_SETTING_SYNC];
-    const int toolbar = !sheet_tab || args->shown->sheet_settings[R2D_SKELETON_SETTING_TOOLBAR];
-    const int named = (!sheet_tab && !synced) || args->shown->sheet_settings[R2D_SKELETON_SETTING_ROWS];
+    const int synced = args->shown->view_settings[R2D_SKELETON_SETTING_SYNC];
+    const int toolbar = !sheet_tab || args->shown->view_settings[R2D_SKELETON_SETTING_TOOLBAR];
+    const int named = (!sheet_tab && !synced) || args->shown->view_settings[R2D_SKELETON_SETTING_ROWS];
     // the names take half of a narrow Dopesheet at most
     const int names = named ? ((sheet.width > (2 * wide)) ? wide : (sheet.width / 2)) : 0;
     const int head = toolbar ? ((sheet.height < bar) ? sheet.height : bar) : 0;

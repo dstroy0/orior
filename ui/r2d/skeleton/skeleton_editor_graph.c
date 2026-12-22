@@ -289,11 +289,11 @@ static unsigned int graph_curves_made(const Reddo2dSkeleton *skeleton, unsigned 
     {
         unsigned int rows_count = 0u;
         unsigned int keys_count = 0u;
-        (void)EMBED_CALL(reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .animation = animation,
-                         .expanded = places, .expansions = expansions, .rows_out = rows,
-                         .rows_room = R2D_SKELETON_EDITOR_SHEET_ROWS, .keys_out = sheet_keys,
-                         .keys_room = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
-                         .keys_count_out = &keys_count, .owner = g_skeleton_owner);
+        (void)EMBED_CALL(
+            reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = skeleton, .animation = animation,
+            .expanded = places, .expansions = expansions, .rows_out = rows, .rows_room = R2D_SKELETON_EDITOR_SHEET_ROWS,
+            .keys_out = sheet_keys, .keys_room = R2D_SKELETON_EDITOR_SHEET_KEYS, .rows_count_out = &rows_count,
+            .keys_count_out = &keys_count, .owner = g_skeleton_owner, .key_kept = skeleton_editor_active_kept);
         const GraphCurve curve = {skeleton, animation, NULL, sheet_keys, "", keys, points, out};
         records = graph_rows_put(&curve, rows, rows_count);
     }

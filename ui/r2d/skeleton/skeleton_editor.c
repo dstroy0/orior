@@ -124,6 +124,10 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->link_every = 0;
     editor->link_skin = REDDO2D_NONE;
     editor->skins_opened = 0ULL;
+    editor->bones_skinned = 0;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bones_shown, .val = 0xff, .bytes = sizeof(editor->bones_shown));
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->constraints_shown, .val = 0xff,
+               .bytes = sizeof(editor->constraints_shown));
     skeleton_editor_changes_cleared();
     // the count of every put is never this, and so the next step reads the head
     editor->count = ~0ULL;
@@ -135,20 +139,20 @@ void skeleton_editor_frame_read(void)
     const int animated = (editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (editor->span.frames != 0u);
     const unsigned int at = animated ? (editor->span.first + editor->at) : editor->head.setup;
     const int framed = (editor->head.refusal_length == 0u) && (editor->head.frames != 0u) && (at != REDDO2D_NONE);
-    if (!framed || !EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path,
-                               .puts = editor->head.puts, .at = at, .frame_out = &editor->frame))
+    if (!framed || !EMBED_CALL(r2d_sheets.frame, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                               .at = at, .frame_out = &editor->frame))
     {
         editor->frame = (R2dSheetFrame){0};
     }
-    if (!framed || !EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = editor->path,
-                               .puts = editor->head.puts, .at = at, .bones_out = editor->bones))
+    if (!framed || !EMBED_CALL(r2d_sheets.bones, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                               .at = at, .bones_out = editor->bones))
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bones, .val = 0u, .bytes = sizeof(editor->bones));
     }
-    const int outlined = framed && EMBED_CALL(r2d_sheets.outlines, CliServersSheetsCfg, .path = editor->path,
-                                              .puts = editor->head.puts, .at = at, .outlines_out = editor->outlines,
-                                              .places_out = editor->outline_places, .count = REDDO2D_SLOTS,
-                                              .room = R2D_SKELETON_OUTLINE_VERTICES);
+    const int outlined =
+        framed && EMBED_CALL(r2d_sheets.outlines, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+                             .at = at, .outlines_out = editor->outlines, .places_out = editor->outline_places,
+                             .count = REDDO2D_SLOTS, .room = R2D_SKELETON_OUTLINE_VERTICES);
     editor->outline_count = outlined ? editor->head.outlines : 0u;
     skeleton_editor_changes_followed();
 }
@@ -254,9 +258,12 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .sheet_offset = g_skeleton_editor.sheet_offset,
         .sheet_adjust = g_skeleton_editor.sheet_adjust,
         .sheet_current = g_skeleton_editor.sheet_current,
-        .sheet_settings = {skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLBAR),
-                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_ROWS),
-                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SYNC)},
+        .view_settings = {skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLBAR),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_ROWS),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SYNC),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_TREE_SKIN),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN)},
+        .bones_shown = g_skeleton_editor.bones_shown,
         .field_open = g_skeleton_editor.field_open,
         .field = g_skeleton_editor.field,
         .field_text = g_skeleton_editor.field_text,
@@ -314,6 +321,7 @@ unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];
+        const int shown = skeleton_editor_bone_shown(at);
         // the place of the press along the bone, from 0 at its origin to 1 at its tip
         const float across = bone->x1 - bone->x0;
         const float down = bone->y1 - bone->y0;
@@ -323,7 +331,7 @@ unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)
         const float off_x = args->x - (bone->x0 + (share * across));
         const float off_y = args->y - (bone->y0 + (share * down));
         const float far = (off_x * off_x) + (off_y * off_y);
-        const int nearer = far <= nearest;
+        const int nearer = shown && (far <= nearest);
         nearest = nearer ? far : nearest;
         line = nearer ? editor->head.bone_lines[at] : line;
     }

@@ -89,6 +89,16 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     // the tree takes the place of the active skin plus 1, and 0 for none
     const unsigned int skin = skeleton_editor_skin_of(skeleton);
     const unsigned int active = (skin != REDDO2D_NONE) ? (skin + 1u) : 0u;
+    EMBED_CALL(reddo2d_pose.active, Reddo2dPoseCfg, .skeleton_read = skeleton, .skin = skin,
+               .every_bone = !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN),
+               .bones_out = editor->bones_shown, .constraints_out = editor->constraints_shown);
+    const int hidden = skeleton_editor_setting_on(R2D_SKELETON_SETTING_TREE_SKIN);
+    int skinned = 0;
+    for (unsigned int at = 0u; at < skeleton->count.bones; at += 1u)
+    {
+        skinned = skinned || (skeleton->bones[at].value[REDDO2D_BONE_SKIN] != 0.0);
+    }
+    editor->bones_skinned = skinned;
     const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton,
                                           .active = active, .opened = editor->skins_opened);
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
@@ -101,9 +111,10 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     {
         return;
     }
-    editor->rows =
-        EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows, .room = count,
-                   .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active, .opened = editor->skins_opened);
+    editor->rows = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
+                              .room = count, .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active,
+                              .opened = editor->skins_opened, .bones_shown = hidden ? editor->bones_shown : NULL,
+                              .constraints_shown = hidden ? editor->constraints_shown : NULL);
     editor->skins_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
@@ -147,4 +158,19 @@ void skeleton_editor_tree_read(void)
 {
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = g_skeleton_editor.key, .each = tree_text_read,
                      .context = NULL);
+}
+
+int skeleton_editor_bone_shown(unsigned int bone)
+{
+    const unsigned long long *const bits = g_skeleton_editor.bones_shown;
+    // a place past the bones has no bit, and so shows
+    return (bone >= REDDO2D_BONES) || (((bits[bone >> 6u] >> (bone & 63u)) & 1ULL) != 0ULL);
+}
+
+int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline)
+{
+    (void)skeleton;
+    (void)timeline;
+    return (REDDO2D_SKELETON_KIND(target) != REDDO2D_SKELETON_BONE) ||
+           skeleton_editor_bone_shown(REDDO2D_SKELETON_INDEX(target));
 }

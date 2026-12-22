@@ -77,7 +77,7 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
                           : 0;
     const int top = rect.y + rect.height - sheet;
     // while Sync is on, the Graph takes the top half of the foot and the Dopesheet the half under it
-    const int synced = (sheet != 0) && args->shown->sheet_settings[R2D_SKELETON_SETTING_SYNC];
+    const int synced = (sheet != 0) && args->shown->view_settings[R2D_SKELETON_SETTING_SYNC];
     const int upper = synced ? (sheet / 2) : sheet;
     const Rect halves[2] = {{rect.x, top + upper, left, sheet - upper}, {rect.x, top, left, upper}};
     const int graph = args->shown->tab == R2D_SKELETON_EDITOR_GRAPH;

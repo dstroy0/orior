@@ -120,8 +120,10 @@ typedef struct
 #define R2D_SKELETON_SETTING_TOOLBAR 0u
 #define R2D_SKELETON_SETTING_ROWS 1u
 #define R2D_SKELETON_SETTING_SYNC 2u
-#define R2D_SKELETON_SETTINGS 3u
-#define R2D_SKELETON_SETTINGS_FIRST 0x3u
+#define R2D_SKELETON_SETTING_TREE_SKIN 3u
+#define R2D_SKELETON_SETTING_VIEWPORT_SKIN 4u
+#define R2D_SKELETON_SETTINGS 5u
+#define R2D_SKELETON_SETTINGS_FIRST 0x13u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u
@@ -353,8 +355,8 @@ typedef struct
 // filters are on and whether their menu is open. Then come whether Shift, Offset and Adjust of the Dopesheet are on.
 //
 // Then come the column at the left edge of the Dopesheet, the count of columns across it, and whether Current is on.
-// Column c holds the frame c. The view settings of the Dopesheet follow, 1 for each that is on, in the order of
-// R2D_SKELETON_SETTING_*.
+// Column c holds the frame c. The view settings of the Dopesheet and of the tree follow, 1 for each that is on, in the
+// order of R2D_SKELETON_SETTING_*. Then come the bits of the bones that the viewport shows, one for each bone.
 //
 // Last come the fields of the bar of the Dopesheet. First comes whether a field is open, and which,
 // R2D_SKELETON_FIELD_*. Then come its digits, their count, and whether its text is whole as the selection. Last come
@@ -434,7 +436,8 @@ typedef struct
     float sheet_from;
     float sheet_across;
     int sheet_current;
-    int sheet_settings[R2D_SKELETON_SETTINGS];
+    int view_settings[R2D_SKELETON_SETTINGS];
+    const unsigned long long *bones_shown;
     int field_open;
     unsigned int field;
     const char *field_text;
@@ -570,9 +573,14 @@ int r2d_skeleton_sheet_panned(const R2dSkeletonEditorCfg *args);
 // Current of Spine turned on or off. While it is on, the columns of the Dopesheet follow the frame on show in a
 // playback
 void r2d_skeleton_sheet_current_turned(const R2dSkeletonEditorCfg *args);
-// The view setting `at` of the Dopesheet turned on or off, R2D_SKELETON_SETTING_*. With Toolbar off, the Dopesheet
-// shows no bar and no strip at its foot. With Rows off, it shows no names, and its keys take the whole width. With
-// Sync on, the foot shows the Graph over the Dopesheet, and the Dopesheet shows the curves on show in the Graph alone
+// The view setting `at` of the Dopesheet or of the tree turned on or off, R2D_SKELETON_SETTING_*. With Toolbar off, the
+// Dopesheet shows no bar and no strip at its foot. With Rows off, it shows no names, and its keys take the whole width.
+// With Sync on, the foot shows the Graph over the Dopesheet, and the Dopesheet shows the curves on show in the Graph
+// alone.
+//
+// A skin bone or a skin constraint is not active where the active skin does not name it. With Hide skin bones and
+// constraints on, the tree shows no row for it. With Hide viewport skin bones on, the viewport, the Dopesheet and the
+// Graph show no bone that is not active. With it off, each bone is active, and so shows with its attachments
 void r2d_skeleton_sheet_setting_turned(const R2dSkeletonEditorCfg *args);
 // A drag of the edge `at` of the kept boxes begun, 2 for each box and 1 for the right edge, with the press at the
 // frame `place`. 1, or 0 for a box of one frame or no selection (skeleton_editor_box.c)

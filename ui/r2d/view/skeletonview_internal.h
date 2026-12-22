@@ -120,7 +120,7 @@ typedef struct
     Rect fields[R2D_SKELETON_FIELDS];
     Rect looping[R2D_SKELETONVIEW_LOOP_WORDS];
     Rect pane_parts[R2D_SKELETONVIEW_PREFERENCE_PARTS];
-    Rect pane_section;
+    Rect pane_sections[R2D_SKELETONVIEW_PREFERENCE_SECTIONS];
     Rect menu;
     Rect filters[R2D_SKELETONVIEW_FILTER_WORDS];
     Rect preview_parts[R2D_SKELETONVIEW_PREVIEW_PARTS];

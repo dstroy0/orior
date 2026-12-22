@@ -1649,10 +1649,9 @@ static void sheet_settings_checked(Work *work, const WindowFrame *frame, Glyphs 
                           ? 1u
                           : 0u;
     }
-    cli_check(first.sheet_settings[R2D_SKELETON_SETTING_TOOLBAR] && first.sheet_settings[R2D_SKELETON_SETTING_ROWS] &&
-                  !first.sheet_settings[R2D_SKELETON_SETTING_SYNC] && (play == 1u) && (copy == 1u) &&
-                  !shown_read().sheet_settings[R2D_SKELETON_SETTING_TOOLBAR] && (play_after == 0u) &&
-                  (copy_after == 0u),
+    cli_check(first.view_settings[R2D_SKELETON_SETTING_TOOLBAR] && first.view_settings[R2D_SKELETON_SETTING_ROWS] &&
+                  !first.view_settings[R2D_SKELETON_SETTING_SYNC] && (play == 1u) && (copy == 1u) &&
+                  !shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR] && (play_after == 0u) && (copy_after == 0u),
               "Toolbar starts on, and off it hides the bar of the Dopesheet and the strip at its foot");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TOOLBAR);
     const unsigned int named = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
@@ -1662,8 +1661,8 @@ static void sheet_settings_checked(Work *work, const WindowFrame *frame, Glyphs 
                                             .glyphs = glyphs, .x = names_x, .y = ruler_y);
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_ROWS);
     cli_check((named != R2D_SKELETONVIEW_RULER) && (unnamed == R2D_SKELETONVIEW_RULER) &&
-                  shown_read().sheet_settings[R2D_SKELETON_SETTING_TOOLBAR] &&
-                  shown_read().sheet_settings[R2D_SKELETON_SETTING_ROWS],
+                  shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR] &&
+                  shown_read().view_settings[R2D_SKELETON_SETTING_ROWS],
               "Rows off hides the names, and the ruler starts at the left edge. Each setting turns back on");
 }
 
@@ -1701,7 +1700,7 @@ static void preferences_checked(Work *work, const WindowFrame *frame, Glyphs *gl
         opened &&
             (EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                         .index = R2D_SKELETONVIEW_PREFERENCES + 3u, .x = toolbar_x, .y = toolbar_y) == WORK_TAKEN) &&
-            !shown_read().sheet_settings[R2D_SKELETON_SETTING_TOOLBAR],
+            !shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR],
         "the Preferences open over the view, and a press on Toolbar turns it off");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u);
@@ -1712,7 +1711,7 @@ static void preferences_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
     const unsigned int moved = EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
                                           .x = title_x - 200, .y = title_y + 40);
-    cli_check(shown_read().sheet_settings[R2D_SKELETON_SETTING_TOOLBAR] && shown_read().preferences_placed &&
+    cli_check(shown_read().view_settings[R2D_SKELETON_SETTING_TOOLBAR] && shown_read().preferences_placed &&
                   !shown_read().preferences_held && (moved == R2D_SKELETONVIEW_PREFERENCES + 1u),
               "a second press turns Toolbar on, and a drag of the title moves the pane with the pointer");
     cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 2u) == (int)WORK_TAKEN) &&
@@ -1817,7 +1816,7 @@ static void sync_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     int frame_y = 0;
     const int locked = part_found(work, frame, glyphs, R2D_SKELETONVIEW_LOCKING, &lock_x, &lock_y);
     const int framed = part_found(work, frame, glyphs, R2D_SKELETONVIEW_PLOTTING, &frame_x, &frame_y);
-    cli_check(synced.sheet_settings[R2D_SKELETON_SETTING_SYNC] && (synced.graph_rows > 0u) &&
+    cli_check(synced.view_settings[R2D_SKELETON_SETTING_SYNC] && (synced.graph_rows > 0u) &&
                   (synced.key_count == keys) && locked && (lock_y < middle) && framed && (frame_y < middle),
               "Sync shows the Graph over the Dopesheet, with the lock in the Graph alone");
     cli_check((synced.sheet_from == synced.plot[0] + 0.5f) && (synced.sheet_across == synced.plot[2]),
@@ -1835,7 +1834,7 @@ static void sync_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
               "with the dot of each curve off, the Dopesheet shows no key, and the dots on show them again");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SYNC);
     (void)EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_DOPESHEET);
-    cli_check(!shown_read().sheet_settings[R2D_SKELETON_SETTING_SYNC] && (shown_read().graph_rows == 0u) &&
+    cli_check(!shown_read().view_settings[R2D_SKELETON_SETTING_SYNC] && (shown_read().graph_rows == 0u) &&
                   (shown_read().key_count == keys),
               "Sync off gives back the tabs and each key");
 }
@@ -3084,6 +3083,50 @@ static void link_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the count of the rows of the tree of the kind `kind` named `name`
+static unsigned int tree_rows_counted(unsigned int kind, const char *name)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < shown.rows; at += 1u)
+    {
+        const int same =
+            (shown.tree[at].kind == kind) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown.tree[at].name,
+                                                        .other = name, .cap = REDDO2D_CHAIN_BYTES);
+        count += (unsigned int)(same != 0);
+    }
+    return count;
+}
+
+// The tree settings of Spine on a skeleton whose bone root.hat is a skin bone, with no active skin. At first, the
+// viewport hides the bone that is not active, and the tree shows its row. The two skins stay open, each with a row of
+// the bone. A press on Hide skin bones and constraints in the Preferences hides the row under root alone. With Hide
+// viewport skin bones off, each bone is active, and so the bone and its row show
+static void skins_hidden_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    const unsigned long long *bits = shown_read().bones_shown;
+    cli_check(!shown_read().view_settings[R2D_SKELETON_SETTING_TREE_SKIN] &&
+                  shown_read().view_settings[R2D_SKELETON_SETTING_VIEWPORT_SKIN] && ((bits[0] & 3ULL) == 1ULL) &&
+                  (tree_rows_counted(REDDO2D_TREE_BONE, "hat") == 3u),
+              "at first the viewport hides a skin bone that is not active, and the tree shows its row");
+    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_TREE_SKIN) ==
+               (int)WORK_TAKEN) &&
+                  shown_read().view_settings[R2D_SKELETON_SETTING_TREE_SKIN] &&
+                  (tree_rows_counted(REDDO2D_TREE_BONE, "hat") == 2u),
+              "a press on Hide skin bones and constraints hides the row of the bone that is not active");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_VIEWPORT_SKIN);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    bits = shown_read().bones_shown;
+    cli_check(!shown_read().view_settings[R2D_SKELETON_SETTING_VIEWPORT_SKIN] && ((bits[0] & 3ULL) == 3ULL) &&
+                  (tree_rows_counted(REDDO2D_TREE_BONE, "hat") == 3u),
+              "with Hide viewport skin bones off each bone is active, and the bone and its row show");
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_TREE_SKIN);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN);
+    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+}
+
 // A skin bone that two skins name. A press on its skin icon opens both skins and picks the bone under each of them, as
 // Spine does. Remove then takes it out of both skins as one step of undo, and its key `skin` goes too
 static void skins_every_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
@@ -3120,6 +3163,7 @@ static void skins_every_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
     view_input(key, &undo);
     cli_check(view_holds(key, s_helmed), "one undo takes back each statement of Remove");
+    skins_hidden_checked(work, frame, glyphs);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

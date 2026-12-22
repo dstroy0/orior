@@ -26,7 +26,8 @@ void skeleton_editor_posed(const Reddo2dSkeleton *skeleton, Reddo2dPose *pose)
     const SkeletonEditor *const editor = &g_skeleton_editor;
     // the place of the box of a skeleton is far inside the range of a float
     EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = skeleton, .pose = pose,
-               .skin = skeleton_editor_skin_of(skeleton), .x = (float)-skeleton->x, .y = (float)-skeleton->y);
+               .skin = skeleton_editor_skin_of(skeleton), .x = (float)-skeleton->x, .y = (float)-skeleton->y,
+               .every_bone = !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
     const unsigned int animation = ((editor->mode == R2D_SKELETON_EDITOR_ANIMATE) && (skeleton->fps > 0.0))
                                        ? skeleton_editor_animation_found(skeleton)
                                        : REDDO2D_NONE;
@@ -200,8 +201,10 @@ void skeleton_editor_changes_followed(void)
     {
         skeleton_editor_changes_cleared();
     }
-    // a pose bake of an older put of the file reads the text again
-    const int posing = (editor->change_count != 0u) || skeleton_editor_skinned();
+    // A pose bake of an older put of the file reads the text again. With Hide viewport skin bones off, each bone is
+    // active, and the pose bake shows the attachments of the skin bones
+    const int posing = (editor->change_count != 0u) || skeleton_editor_skinned() ||
+                       (editor->bones_skinned && !skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN));
     if (!posing || (editor->posed_puts != editor->head.puts))
     {
         pose_sheet_ended();

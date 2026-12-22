@@ -1,19 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeletonview_preferences.c: the floating Preferences of the skeleton view. The pane floats over each other part of
-// the view, and the view keeps it inside its edges. Its title and a close mark stand in its top row. Under them stands
-// the Dopesheet, with its view settings in the words of Spine.
+// the view, and the view keeps it inside its edges. Its title and a close mark stand in its top row. Under them stand
+// the Dopesheet and then the tree, each with its view settings in the words of Spine.
 //
 // A drag of the title moves the pane, and a press on the close mark closes it. A press on a setting turns it on or
 // off, and a setting is lit while it is on. A press on the ground of the pane does nothing
 #include "skeletonview_internal.h"
 
-// the title of the pane, and the name of the view whose settings it holds
+// the title of the pane, and the name of each view whose settings it holds
 static const char s_preferences_title[] = "Preferences";
-static const char s_preferences_section[] = "Dopesheet";
+static const char *const s_preferences_sections[R2D_SKELETONVIEW_PREFERENCE_SECTIONS] = {"Dopesheet", "Tree"};
 
 // the words of the settings, as Spine names them, in the order of R2D_SKELETON_SETTING_*
-static const char *const s_preferences_words[R2D_SKELETONVIEW_PREFERENCE_ROWS] = {"Toolbar", "Rows", "Sync"};
+static const char *const s_preferences_words[R2D_SKELETONVIEW_PREFERENCE_ROWS] = {
+    "Toolbar", "Rows", "Sync", "Hide skin bones and constraints", "Hide viewport skin bones"};
+
+// the first setting of the section after the Dopesheet, the first setting of the tree
+#define PREFERENCES_TREE_FIRST R2D_SKELETON_SETTING_TREE_SKIN
+_Static_assert(R2D_SKELETONVIEW_PREFERENCE_ROWS == R2D_SKELETON_SETTINGS,
+               "skeletonview_preferences.c: the pane has a row for each view setting of the editor");
 
 void skeletonview_preferences_laid(const SkeletonviewCtx *args)
 {
@@ -24,7 +30,10 @@ void skeletonview_preferences_laid(const SkeletonviewCtx *args)
     {
         laid->pane_parts[at] = (Rect){0, 0, 0, 0};
     }
-    laid->pane_section = (Rect){0, 0, 0, 0};
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREFERENCE_SECTIONS; at += 1u)
+    {
+        laid->pane_sections[at] = (Rect){0, 0, 0, 0};
+    }
     if (!shown->preferences_open)
     {
         return;
@@ -34,9 +43,12 @@ void skeletonview_preferences_laid(const SkeletonviewCtx *args)
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const int high = bar - (2 * gap);
     int widest = EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_preferences_title) + high;
-    const int section =
-        EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_preferences_section);
-    widest = (section > widest) ? section : widest;
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREFERENCE_SECTIONS; at += 1u)
+    {
+        const int section =
+            EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = s_preferences_sections[at]);
+        widest = (section > widest) ? section : widest;
+    }
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREFERENCE_ROWS; at += 1u)
     {
         const int width =
@@ -46,7 +58,9 @@ void skeletonview_preferences_laid(const SkeletonviewCtx *args)
     const Rect view = work->rect;
     // the rows of the pane are few, and the pane is a few hundred pixels at most
     const int width = widest + (2 * pad);
-    const int height = ((2 + (int)R2D_SKELETONVIEW_PREFERENCE_ROWS) * high) + (2 * pad) + gap;
+    const int height =
+        ((1 + (int)R2D_SKELETONVIEW_PREFERENCE_SECTIONS + (int)R2D_SKELETONVIEW_PREFERENCE_ROWS) * high) + (2 * pad) +
+        ((int)R2D_SKELETONVIEW_PREFERENCE_SECTIONS * gap);
     // a place of the pane is a few thousand pixels, far inside a float and an int
     const int placed_x = view.x + (int)shown->preferences_place[0];
     const int placed_y = view.y + (int)shown->preferences_place[1];
@@ -60,12 +74,18 @@ void skeletonview_preferences_laid(const SkeletonviewCtx *args)
     laid->pane_parts[0] = (Rect){x, y, width, height};
     laid->pane_parts[1] = (Rect){x + pad, y + pad, width - (2 * pad) - high, high};
     laid->pane_parts[2] = (Rect){x + width - pad - high, y + pad, high, high};
-    laid->pane_section = (Rect){x + pad, y + pad + high + gap, width - (2 * pad), high};
+    // each section stands over its settings, with a gap above it
+    int row_y = y + pad + high;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREFERENCE_ROWS; at += 1u)
     {
-        // a row of the pane is one of a few, far inside an int
-        laid->pane_parts[3u + at] =
-            (Rect){x + pad, laid->pane_section.y + ((int)(at + 1u) * high), width - (2 * pad), high};
+        const unsigned int section = (at < PREFERENCES_TREE_FIRST) ? 0u : 1u;
+        if ((at == 0u) || (at == PREFERENCES_TREE_FIRST))
+        {
+            laid->pane_sections[section] = (Rect){x + pad, row_y + gap, width - (2 * pad), high};
+            row_y += gap + high;
+        }
+        laid->pane_parts[3u + at] = (Rect){x + pad, row_y, width - (2 * pad), high};
+        row_y += high;
     }
 }
 
@@ -143,11 +163,17 @@ void skeletonview_preferences_draw(const SkeletonviewCtx *args)
                .text = s_preferences_title, .length = sizeof(s_preferences_title) - 1u, .color = palette->text);
     EMBED_CALL(skeletonview_control_draw, SkeletonviewCtx, .work = work, .rect = laid->pane_parts[2], .text = "close",
                .lit = 0ULL);
-    EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = laid->pane_section, .x = laid->pane_section.x,
-               .text = s_preferences_section, .length = sizeof(s_preferences_section) - 1u, .color = palette->text_2);
+    for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREFERENCE_SECTIONS; at += 1u)
+    {
+        const Rect section = laid->pane_sections[at];
+        const char *const words = s_preferences_sections[at];
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = section, .x = section.x, .text = words,
+                   .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = words),
+                   .color = palette->text_2);
+    }
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_PREFERENCE_ROWS; at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->pane_parts[3u + at],
-                   .text = s_preferences_words[at], .lit = (unsigned long long)(args->shown->sheet_settings[at] != 0));
+                   .text = s_preferences_words[at], .lit = (unsigned long long)(args->shown->view_settings[at] != 0));
     }
 }

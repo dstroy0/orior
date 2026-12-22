@@ -98,6 +98,9 @@ typedef struct
     unsigned int *tree_places;
     // the skins that a press on a skin icon opened, a bit for each place
     unsigned long long skins_opened;
+    unsigned long long bones_shown[REDDO2D_POSE_BONE_WORDS];
+    unsigned long long constraints_shown[REDDO2D_POSE_CONSTRAINT_WORDS];
+    int bones_skinned;
     // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
     // whether the last press in the tree picked the group Skins, and the row of that group. Last come the `slot` that
     // the last press picked and its row, REDDO2D_NONE for none
@@ -479,6 +482,11 @@ void skeleton_editor_sheet_current_kept(void);
 // 1 where the view setting `at` of the Dopesheet is on, R2D_SKELETON_SETTING_*. The editor keeps the settings that
 // differ from their first state (skeleton_editor_sheet_view.c)
 int skeleton_editor_setting_on(unsigned int at);
+// 1 where the bone `bone` is active and so shows in the viewport, the Dopesheet and the Graph. The read of the tree
+// finds the active bones (skeleton_editor_tree.c)
+int skeleton_editor_bone_shown(unsigned int bone);
+// 1 where the key of `target` shows in the Graph: a key of a bone that is active, or of any other record
+int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline);
 // While Sync is on, the columns of the Dopesheet and the frames of the plot of the Graph agree. A change of the plot
 // since the last call moves the columns, and then the plot takes the columns (skeleton_editor_sheet_view.c)
 void skeleton_editor_sync_viewed(void);

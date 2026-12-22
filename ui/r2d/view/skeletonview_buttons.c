@@ -171,7 +171,7 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
     const int side = last.height;
     // while Sync is on, the Dopesheet hides its lock and its filter button
     const int unlocked =
-        (args->shown->tab == R2D_SKELETON_EDITOR_DOPESHEET) && args->shown->sheet_settings[R2D_SKELETON_SETTING_SYNC];
+        (args->shown->tab == R2D_SKELETON_EDITOR_DOPESHEET) && args->shown->view_settings[R2D_SKELETON_SETTING_SYNC];
     const int lock = unlocked ? 0 : side;
     int place = last.x + last.width + (2 * pad);
     laid->locking[0] = (Rect){place, last.y, lock, lock};

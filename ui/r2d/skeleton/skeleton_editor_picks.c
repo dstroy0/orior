@@ -129,7 +129,8 @@ void skeleton_editor_picks_released(void)
     for (unsigned int at = 0u; at < bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &editor->bones[at];
-        const int inside = (bone->x0 >= left) && (bone->x0 <= right) && (bone->y0 >= top) && (bone->y0 <= bottom);
+        const int inside = skeleton_editor_bone_shown(at) && (bone->x0 >= left) && (bone->x0 <= right) &&
+                           (bone->y0 >= top) && (bone->y0 <= bottom);
         *picks_word(at) |= (unsigned long long)inside << (at % 64u);
     }
 }

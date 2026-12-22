@@ -112,6 +112,10 @@ EMBED_INLINE void skeletonview_viewport_draw(const SkeletonviewCtx *args)
     for (unsigned int at = 0u; at < head->bones; at += 1u)
     {
         const Reddo2dBakeBone *const bone = &shown->bones[at];
+        if ((shown->bones_shown != NULL) && (((shown->bones_shown[at >> 6u] >> (at & 63u)) & 1ULL) == 0ULL))
+        {
+            continue;
+        }
         // the line of the cursor is the line of a statement, from 1, and 0 for none
         const int picked =
             (shown->bone_picks != NULL) && (((shown->bone_picks[at / 64u] >> (at % 64u)) & 1ULL) != 0ULL);
