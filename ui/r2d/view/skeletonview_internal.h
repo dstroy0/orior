@@ -11,6 +11,7 @@
 #include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
 #include "../../../includes/window/icons.h"
+#include "../../gui/src/pane.h"
 #include "../skeleton/skeleton_editor.h"
 
 _Static_assert(R2D_SKELETONVIEW_FIELDS == R2D_SKELETON_FIELDS, "the view has a part for each field of the bar");
@@ -28,8 +29,9 @@ _Static_assert((R2D_SKELETONVIEW_ROWS + R2D_SKELETON_EDITOR_TREE_ROWS < R2D_SKEL
                    (R2D_SKELETONVIEW_PLOT_KEYS + R2D_SKELETON_GRAPH_KEYS <= R2D_SKELETONVIEW_PLOT_HANDLES),
                "the rows of the tree, the parts of the Dopesheet and the parts of the Graph stand apart");
 _Static_assert((R2D_SKELETONVIEW_PREVIEW + R2D_SKELETONVIEW_PREVIEW_PARTS <= R2D_SKELETONVIEW_ROW_BUTTONS) &&
+                   (R2D_SKELETONVIEW_DUPLICATE + R2D_SKELETONVIEW_DUPLICATE_PARTS <= R2D_SKELETONVIEW_ROW_ARROWS) &&
                    (R2D_SKELETON_EDITOR_TREE_ROWS < 0x100000u),
-               "the key buttons of the tree stand past the Preview");
+               "the key buttons of the tree stand past the Preview, and its arrows past the pane of Duplicate");
 _Static_assert((R2D_SKELETONVIEW_TABS == 2u) && (R2D_SKELETON_EDITOR_GRAPH == 1u),
                "the tabs of the view are the views of the foot of the editor, in their order");
 _Static_assert((R2D_SKELETONVIEW_CURVE_WORDS == 3u) && (REDDO2D_CURVE_LINEAR == 0u) && (REDDO2D_CURVE_STEPPED == 1u) &&
@@ -195,6 +197,18 @@ EMBED_INLINE void skeletonview_fill(const SkeletonviewCtx *args)
     EMBED_CALL(raster_rect_color.fill, RasterRectColorCfg, .raster = work->raster,
                .rect = EMBED_CALL(raster_one.rect_intersect, RasterOneCfg, .one = args->rect, .other = work->rect),
                .color = args->color);
+}
+
+// The box of the arrow of the row `rect` of the tree at the depth `at`, as the tree of tabvla steps it in
+// (ui/gui/src/explorer.c). The name of the row starts at its right
+EMBED_INLINE Rect skeletonview_row_arrow(const SkeletonviewCtx *args)
+{
+    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = GUI_PANE_PAD_LEFT);
+    const int guide = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = GUI_PANE_GUIDE);
+    const int twisty =
+        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_TWISTY);
+    // a depth is R2D_SKELETON_EDITOR_TREE_DEEPEST at most
+    return (Rect){args->rect.x + pad + ((int)args->at * guide), args->rect.y, twisty, args->rect.height};
 }
 
 // `rect` filled with the surface color inside a line of the line color, as a menu or a pane stands over the view

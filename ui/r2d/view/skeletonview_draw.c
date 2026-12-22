@@ -358,13 +358,40 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
                .color = palette->text_2);
 }
 
-// the row `at` of the tree, from the first row on show
+// the row at the place `at` among the rows of the tree on show, from the first row in view
 EMBED_INLINE Rect skeletonview_row_rect(const SkeletonviewCtx *args)
 {
     const SkeletonviewLaid *const laid = args->laid;
     // a tree holds a few thousand rows at most, and the place of a row is far inside an int
     const int down = ((int)args->at - (int)laid->first) * laid->row;
     return (Rect){laid->tree.x, laid->tree.y + down, laid->tree.width, laid->row};
+}
+
+// The lines and the arrow of the row `at` of the tree, as the tree of tabvla has them (gui_pane_guides and
+// explorer_row_draw in ui/gui/src). A line comes down from the arrow of each parent. A row with rows under it has an
+// arrow, which points down for an open row and to the right for a closed one
+EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
+{
+    const WorkCfg *const work = args->work;
+    const Rect rect = args->rect;
+    const R2dSkeletonTreeRow *const row = &args->shown->tree[args->at];
+    const int one = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = 1);
+    const int side = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = GUI_PANE_ARROW);
+    for (unsigned int level = 0u; level < row->depth; level += 1u)
+    {
+        const Rect over = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = level);
+        EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
+                   .rect = (Rect){over.x + ((over.width - one) / 2), rect.y, one, rect.height},
+                   .color = work->palette->line);
+    }
+    if (row->parent == 0u)
+    {
+        return;
+    }
+    const Rect box = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->depth);
+    EMBED_CALL(gui_pane.arrow_draw, GuiPaneCfg, .raster = work->raster, .x = box.x + ((box.width - side) / 2),
+               .y = box.y + ((box.height - side) / 2), .side = side, .open = row->closed == 0u,
+               .color = work->palette->text_2, .clip = work->rect);
 }
 
 // The tree drawn: its ground and the line at its left, then each row on show, stepped in by its depth. A group stands
@@ -379,13 +406,11 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = laid->tree, .color = palette->surface);
     EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work,
                .rect = (Rect){laid->tree.x, laid->tree.y, 1, laid->tree.height}, .color = palette->line);
-    const int pad = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
-    const int indent =
-        EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_INDENT);
     const int bottom = laid->tree.y + laid->tree.height;
     Rect rect = EMBED_CALL(skeletonview_row_rect, SkeletonviewCtx, .laid = laid, .at = laid->first);
-    for (unsigned int at = laid->first; (at < shown->rows) && (rect.y < bottom); at += 1u)
+    for (unsigned int place = laid->first; (place < shown->seen) && (rect.y < bottom); place += 1u)
     {
+        const unsigned int at = shown->tree_seen[place];
         const R2dSkeletonTreeRow *const row = &shown->tree[at];
         // a group shares the line of its first record. Thus only a press on the group lights it
         // a press on a skin icon lights the record under each of its skins
@@ -397,9 +422,11 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
         {
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->hover);
         }
-        // a depth is R2D_SKELETON_EDITOR_TREE_DEEPEST at most
+        EMBED_CALL(skeletonview_row_guides_draw, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .at = at);
+        const Rect arrow =
+            EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = work, .rect = rect, .at = row->depth);
         const int name_x = EMBED_CALL(skeletonview_row_skin_draw, SkeletonviewCtx, .work = work, .shown = shown,
-                                      .rect = rect, .at = at, .x = rect.x + pad + ((int)row->depth * indent));
+                                      .rect = rect, .at = at, .x = arrow.x + arrow.width);
         EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = name_x,
                    .text = row->name + row->hidden,
                    .length = cellul.len(

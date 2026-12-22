@@ -87,7 +87,7 @@ static int tree_room_taken(unsigned int count)
     {
         return 1;
     }
-    const size_t row_bytes = sizeof(R2dSkeletonTreeRow) + (2u * sizeof(unsigned int));
+    const size_t row_bytes = sizeof(R2dSkeletonTreeRow) + (3u * sizeof(unsigned int));
     char *const cell = g_platform_guard->persistent_buf_alloc((size_t)count * row_bytes, g_skeleton_owner);
     if (cell == NULL)
     {
@@ -97,10 +97,12 @@ static int tree_room_taken(unsigned int count)
     {
         g_platform_guard->buf_release(editor->tree, g_skeleton_owner);
     }
-    // the rows come first, then the shapes and the places. Each part is at the alignment of an unsigned int
+    // The rows come first, then the shapes, the places and the rows on show. Each part is at the alignment of an
+    // unsigned int
     editor->tree = (R2dSkeletonTreeRow *)(void *)cell;
     editor->tree_shapes = (unsigned int *)(void *)(cell + ((size_t)count * sizeof(R2dSkeletonTreeRow)));
     editor->tree_places = editor->tree_shapes + count;
+    editor->tree_seen = editor->tree_places + count;
     editor->tree_room = count;
     return 1;
 }
@@ -132,14 +134,21 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     const int every_skin = skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton,
                                           .active = active, .opened = editor->skins_opened);
+    // the rows of the last read have the state of each arrow, and the room can take their cell away
+    const SkeletonFolds folds = skeleton_editor_folds_taken();
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
     {
+        skeleton_editor_folds_ended(&folds);
         return;
     }
     Reddo2dTreeRow *const rows =
         g_platform_guard->temporary_buf_alloc((size_t)count * sizeof(Reddo2dTreeRow), g_skeleton_owner);
     if (rows == NULL)
     {
+        // a larger cell holds no row yet
+        editor->rows = 0u;
+        editor->seen = 0u;
+        skeleton_editor_folds_ended(&folds);
         return;
     }
     editor->rows = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
@@ -194,6 +203,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         skeleton_editor_link_found(at);
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
+    skeleton_editor_folds_put(&folds);
+    skeleton_editor_folds_ended(&folds);
     skeleton_editor_shape_followed(skeleton);
 }
 

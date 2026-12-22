@@ -68,7 +68,12 @@ EMBED_INLINE void skeletonview_laid(const SkeletonviewCtx *args)
     const int left = rect.width - side;
     laid->tree = (Rect){rect.x + left, rect.y, side, rect.height};
     laid->row = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_ROW);
-    laid->first = (work->work != NULL) ? work->work->scroll : work->work_read->scroll;
+    // the last row of the tree stands at its foot at the most, also after an arrow closes rows. The height is not
+    // negative
+    const unsigned int held = (unsigned int)(rect.height / ((laid->row > 0) ? laid->row : 1));
+    const unsigned int most = (args->shown->seen > held) ? (args->shown->seen - held) : 0u;
+    const unsigned int scroll = (work->work != NULL) ? work->work->scroll : work->work_read->scroll;
+    laid->first = (scroll < most) ? scroll : most;
     const int tall =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_SHEET_HEIGHT);
     // the Dopesheet takes half of a short view at most
@@ -153,10 +158,20 @@ static int skeletonview_hit(const WorkCfg *args)
     if (EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg, .rect = laid.tree, .x = args->x, .y = args->y))
     {
         // the place is inside the tree, and the row under it is not negative
-        const unsigned int row = laid.first + (unsigned int)((args->y - laid.tree.y) / ((laid.row > 0) ? laid.row : 1));
+        const unsigned int down = (unsigned int)((args->y - laid.tree.y) / ((laid.row > 0) ? laid.row : 1));
+        const unsigned int place = laid.first + down;
+        const unsigned int row = (place < shown.seen) ? shown.tree_seen[place] : shown.rows;
         // the row is on show, and its place is far inside an int
-        const Rect rect = {laid.tree.x, laid.tree.y + (((int)row - (int)laid.first) * laid.row), laid.tree.width,
-                           laid.row};
+        const Rect rect = {laid.tree.x, laid.tree.y + ((int)down * laid.row), laid.tree.width, laid.row};
+        if ((row < shown.rows) && (shown.tree[row].parent != 0u) &&
+            EMBED_CALL(glass_raster_rect.rect_holds, RasterRectCfg,
+                       .rect = EMBED_CALL(skeletonview_row_arrow, SkeletonviewCtx, .work = args, .rect = rect,
+                                          .at = shown.tree[row].depth),
+                       .x = args->x, .y = args->y))
+        {
+            *args->index_out = R2D_SKELETONVIEW_ROW_ARROWS + row;
+            return 1;
+        }
         const int buttoned = (row < shown.rows) && ((shown.tree[row].key_state != R2D_SKELETON_EDITOR_KEY_OFF) ||
                                                     (shown.tree[row].dot != R2D_SKELETON_TREE_DOT_NONE));
         const int keyed =
@@ -221,6 +236,28 @@ static int skeletonview_hit(const WorkCfg *args)
         return 1;
     }
     return 0;
+}
+
+// The tree shows the row of the bone at the cursor of the text `key`. A press in the viewport does this, as the
+// Hierarchy of Unity shows a pick of the Scene. The closed rows over it open, and the tree scrolls to it where it is
+// out of view
+static void skeletonview_row_revealed(const SkeletonviewCtx *args)
+{
+    Position cursor = {0ULL, 0ULL};
+    if (!EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = args->key, .cursor = &cursor))
+    {
+        return;
+    }
+    // the lines of a skeleton count from 1, and the line of the cursor from 0
+    const unsigned int place = EMBED_CALL(r2d_skeleton_fold.revealed, R2dSkeletonEditorCfg, .line = cursor.line + 1ULL);
+    const int row = (args->laid->row > 0) ? args->laid->row : 1;
+    // the height of the tree is not negative
+    const unsigned int held = (unsigned int)(args->laid->tree.height / row);
+    const int outside = (place < args->laid->first) || (place >= (args->laid->first + held));
+    if ((place != REDDO2D_NONE) && outside)
+    {
+        args->work->work->scroll = place;
+    }
 }
 
 // A press on a word of the toolbar picks it, and a press on a word of the mode switch sets the mode. A press on a
@@ -343,6 +380,14 @@ static unsigned int skeletonview_press(const WorkCfg *args)
         return EMBED_CALL(skeletonview_row_button_press, SkeletonviewCtx, .work = args, .shown = &shown,
                           .at = args->index - R2D_SKELETONVIEW_ROW_BUTTONS);
     }
+    // an arrow opens and closes the rows under its row, and Alt takes each row under them too, as in Unity
+    if ((args->index >= R2D_SKELETONVIEW_ROW_ARROWS) &&
+        (args->index < (R2D_SKELETONVIEW_ROW_ARROWS + R2D_SKELETON_EDITOR_TREE_ROWS)))
+    {
+        EMBED_CALL(r2d_skeleton_fold.turned, R2dSkeletonEditorCfg, .at = args->index - R2D_SKELETONVIEW_ROW_ARROWS,
+                   .every = (args->mods & MOD_ALT) != 0u);
+        return WORK_TAKEN;
+    }
     if ((args->index >= R2D_SKELETONVIEW_ROWS) && (args->index < R2D_SKELETONVIEW_SHEET))
     {
         const unsigned int row = args->index - R2D_SKELETONVIEW_ROWS;
@@ -373,9 +418,17 @@ static unsigned int skeletonview_press(const WorkCfg *args)
     {
         return EMBED_CALL(skeletonview_deselected, SkeletonviewCtx, .work = args);
     }
-    return (args->index == R2D_SKELETONVIEW_VIEWPORT)
-               ? EMBED_CALL(skeletonview_viewport_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid)
-               : WORK_TAKEN;
+    if (args->index != R2D_SKELETONVIEW_VIEWPORT)
+    {
+        return WORK_TAKEN;
+    }
+    const unsigned int picked =
+        EMBED_CALL(skeletonview_viewport_press, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (picked == WORK_CURSOR)
+    {
+        EMBED_CALL(skeletonview_row_revealed, SkeletonviewCtx, .work = args, .key = shown.key, .laid = &laid);
+    }
+    return picked;
 }
 
 // The wheel over the tree scrolls its rows, no further than its last row at its foot. The wheel over the rows of the
@@ -396,7 +449,7 @@ static unsigned int skeletonview_wheel(const WorkCfg *args)
     }
     // the rows on show are the tree's height over the height of a row, not negative
     const unsigned int seen = (unsigned int)(laid.tree.height / ((laid.row > 0) ? laid.row : 1));
-    const unsigned int most = (shown.rows > seen) ? (shown.rows - seen) : 0u;
+    const unsigned int most = (shown.seen > seen) ? (shown.seen - seen) : 0u;
     // the scroll and the rows are far fewer than an int counts
     const long long asked = (long long)laid.first + (long long)args->rows;
     // the scroll lies between 0 and `most`, inside an unsigned int

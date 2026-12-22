@@ -316,9 +316,15 @@ typedef struct
 // placeholder with Show all skin attachments on.
 //
 // The count of the bytes at the start of the name that the row leaves out stands before the name. With Hide skin names
-// on, that is the name of the active skin and its slash, and an ellipsis draws there. It is 0 for each other row
+// on, that is the name of the active skin and its slash, and an ellipsis draws there. It is 0 for each other row.
+//
+// The identity of the row comes first in the record. `parent` is 1 where the row has rows under it, and `closed` is 1
+// where its arrow hides them (skeleton_editor_fold.c)
 typedef struct
 {
+    unsigned long long id;
+    unsigned int parent;
+    unsigned int closed;
     unsigned int kind;
     unsigned int depth;
     unsigned int line;
@@ -482,6 +488,9 @@ typedef struct
     unsigned int shape_places_closed;
     unsigned int properties;
     unsigned int picked_row;
+    // the rows of the tree on show, as their places in the tree, and their count
+    const unsigned int *tree_seen;
+    unsigned int seen;
     unsigned int skin_adding;
     // whether the pane of Duplicate is open, the options that it shows, those that are on, and the name of the skin
     int duplicate_open;
@@ -676,6 +685,7 @@ struct R2dSkeletonEditorCfg
     const char *text;
     unsigned long long length;
     unsigned int keep;
+    int every;
 };
 
 typedef struct
@@ -1268,6 +1278,25 @@ EMBED_TABLE_STORAGE R2dSkeletonPreviewNs r2d_skeleton_preview EMBED_UNUSED = {
     .valued = r2d_skeleton_preview_valued,
     .switched = r2d_skeleton_preview_switched,
     .scrolled = r2d_skeleton_preview_scrolled,
+};
+
+// The row `at` of the tree closed or opened, the other of its two states. With `every`, each row under it
+// takes the same state, as Alt does in Unity
+void r2d_skeleton_fold_turned(const R2dSkeletonEditorCfg *args);
+// Each closed row over the record of the line `line` opened. The answer is the place of the row of the record among the
+// rows on show, or REDDO2D_NONE where the tree has no such row
+unsigned int r2d_skeleton_fold_revealed(const R2dSkeletonEditorCfg *args);
+
+// the arrows of the tree
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+    unsigned int (*revealed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonFoldNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonFoldNs, turned, revealed);
+EMBED_TABLE_STORAGE R2dSkeletonFoldNs r2d_skeleton_fold EMBED_UNUSED = {
+    .turned = r2d_skeleton_fold_turned,
+    .revealed = r2d_skeleton_fold_revealed,
 };
 
 // the clipboard of the keys

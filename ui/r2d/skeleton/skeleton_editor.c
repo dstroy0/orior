@@ -89,6 +89,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->head = (R2dSheetHead){0};
     editor->frame = (R2dSheetFrame){0};
     editor->rows = 0u;
+    editor->seen = 0u;
     editor->mode = R2D_SKELETON_EDITOR_SETUP;
     editor->span = (R2dSheetSpan){0};
     editor->at = 0u;
@@ -217,6 +218,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .axes = editor->axes,
         .tree = editor->tree,
         .rows = editor->rows,
+        .tree_seen = editor->tree_seen,
+        .seen = editor->seen,
         .mode = editor->mode,
         .span = &editor->span,
         .at = editor->at,

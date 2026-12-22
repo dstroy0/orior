@@ -90,12 +90,15 @@ typedef struct
     // The rows of the tree and their count, in a cell of the persistent tier. The draw reads the rows between two
     // reads of the text, and a cell of the movable tier gives it no fixed place. The cell has room for `tree_room`
     // rows, and a larger count takes a new cell. The same cell holds the attachment of each row that is a path, else
-    // REDDO2D_NONE. Last in it comes the place of the record of each row in the table of its kind
+    // REDDO2D_NONE. Then comes the place of the record of each row in the table of its kind. Last in it come the places
+    // of the rows on show, `seen` of them
     R2dSkeletonTreeRow *tree;
     unsigned int rows;
     unsigned int tree_room;
     unsigned int *tree_shapes;
     unsigned int *tree_places;
+    unsigned int *tree_seen;
+    unsigned int seen;
     // the skins that a press on a skin icon opened, a bit for each place
     unsigned long long skins_opened;
     unsigned long long bones_shown[REDDO2D_POSE_BONE_WORDS];
@@ -285,6 +288,17 @@ typedef struct
 int skeleton_editor_read(const SkeletonEditorRead *args);
 // the rows of the tree read again from the text of the view on show (skeleton_editor_tree.c)
 void skeleton_editor_tree_read(void);
+// the sorted identities of the closed rows of the tree, in a temporary cell, NULL for none
+typedef struct
+{
+    unsigned long long *ids;
+    unsigned int count;
+} SkeletonFolds;
+// The closed rows of the tree on show taken before a read makes its rows again. The put gives each new row its identity
+// and its state, and lists the rows on show. The end gives the cell back (skeleton_editor_fold.c)
+SkeletonFolds skeleton_editor_folds_taken(void);
+void skeleton_editor_folds_put(const SkeletonFolds *folds);
+void skeleton_editor_folds_ended(const SkeletonFolds *folds);
 // A read of the text of the view: the text, the use of its skeleton, and the place of a press or a move. The keys and
 // the grip of the press follow. The line of a row of the tree from 1 follows, then a key or a count of presses, and
 // whether a drag begins. The line from 1 of the statement of the selected attachment that the read finds comes next. A

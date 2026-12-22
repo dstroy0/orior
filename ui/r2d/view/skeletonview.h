@@ -66,6 +66,7 @@
 #define R2D_SKELETONVIEW_TREE 240
 #define R2D_SKELETONVIEW_ROW 22
 #define R2D_SKELETONVIEW_INDENT 14
+#define R2D_SKELETONVIEW_TWISTY 16
 #define R2D_SKELETONVIEW_ICON 16u
 #define R2D_SKELETONVIEW_SHEET_HEIGHT 200
 #define R2D_SKELETONVIEW_NAMES_WIDTH 160
@@ -166,6 +167,9 @@
 #define R2D_SKELETONVIEW_DUPLICATE 0xe00000u
 #define R2D_SKELETONVIEW_DUPLICATE_OK 5u
 #define R2D_SKELETONVIEW_DUPLICATE_PARTS 7u
+// From R2D_SKELETONVIEW_ROW_ARROWS on, the arrow of the row of the tree whose index is the number less
+// R2D_SKELETONVIEW_ROW_ARROWS. A row with no rows under it has none
+#define R2D_SKELETONVIEW_ROW_ARROWS 0xf00000u
 
 // the tabs of the foot, Dopesheet and Graph, and the words of the Graph, Frame and Auto. Then the curve buttons of the
 // Graph, its preset buttons, its axes buttons with Snapping, its handle modes, and Store and Swap. Then the modes of

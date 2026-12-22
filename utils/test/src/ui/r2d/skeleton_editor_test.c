@@ -31,6 +31,7 @@
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
+#include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../../../../../ui/r2d/view/skeletonview.h"
@@ -198,9 +199,9 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     const int tree_x = rect.x + rect.width - R2D_SKELETONVIEW_TREE;
     const int row_y = rect.y + (R2D_SKELETONVIEW_ROW / 2);
     cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
-                          .x = tree_x + 20, .y = row_y) == R2D_SKELETONVIEW_ROWS) &&
+                          .x = tree_x + 40, .y = row_y) == R2D_SKELETONVIEW_ROWS) &&
                   (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs,
-                              .x = tree_x + 20, .y = row_y + R2D_SKELETONVIEW_ROW) == R2D_SKELETONVIEW_ROWS + 1u),
+                              .x = tree_x + 40, .y = row_y + R2D_SKELETONVIEW_ROW) == R2D_SKELETONVIEW_ROWS + 1u),
               "the tree stands at the right of the view, a row of it under each pixel");
     const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     view_input(key, &on_bone);
@@ -3317,7 +3318,8 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     const int left = frame->editor.x + frame->editor.width - R2D_SKELETONVIEW_TREE;
     const int inset = R2D_SKELETONVIEW_ROW / 6;
     const int side = R2D_SKELETONVIEW_ROW - (2 * inset);
-    const int head_x = left + R2D_SKELETONVIEW_PAD + ((int)first.tree[head].depth * R2D_SKELETONVIEW_INDENT);
+    const int head_x =
+        left + GUI_PANE_PAD_LEFT + ((int)first.tree[head].depth * GUI_PANE_GUIDE) + R2D_SKELETONVIEW_TWISTY;
     const int hat_x = left + R2D_SKELETONVIEW_TREE - side - (2 * inset);
     const int head_y = frame->editor.y + ((int)head * R2D_SKELETONVIEW_ROW) + inset;
     const int hat_y = frame->editor.y + ((int)hat * R2D_SKELETONVIEW_ROW) + inset;
@@ -3354,6 +3356,108 @@ static void skin_names_checked(Raster *raster, Work *work, const WindowFrame *fr
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_NAMES);
     EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// 1 where the row `row` of the tree is on show, else 0
+static int row_seen(unsigned int row)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    unsigned int at = 0u;
+    while ((at < shown.seen) && (shown.tree_seen[at] != row))
+    {
+        at += 1u;
+    }
+    return at < shown.seen;
+}
+
+// The arrows of the tree. A press on the arrow of a bone hides the rows under it, and the row after them moves up. An
+// edit of the text keeps the row closed. A press on a bone in the viewport opens the rows over it. With Alt, an arrow
+// closes each row under its own too
+static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs, const Palette *palette)
+{
+    static const char s_fold[] = "skeleton fold\n"
+                                 "x -8\n"
+                                 "y -8\n"
+                                 "size 16 16\n"
+                                 "fps 2\n"
+                                 "bone root length 3\n"
+                                 "bone root.arm x 3 y 2 length 3\n"
+                                 "bone root.arm.hand x 2 length 2\n"
+                                 "bone tail x -5 y -5 length 2\n";
+    file_written("skel/fold.skeleton", s_fold);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/fold.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/fold.skeleton", s_fold, 1ULL);
+    (void)editor_stepped(key, "skel/fold.skeleton");
+    const unsigned int root = tree_row_found(REDDO2D_TREE_BONE, "root");
+    const unsigned int arm = tree_row_found(REDDO2D_TREE_BONE, "arm");
+    const unsigned int hand = tree_row_found(REDDO2D_TREE_BONE, "hand");
+    const unsigned int tail = tree_row_found(REDDO2D_TREE_BONE, "tail");
+    const R2dSkeletonEditorShown first = shown_read();
+    int x = 0;
+    int y = 0;
+    cli_check((first.seen == first.rows) && (first.tree[root].parent == 1u) && (first.tree[hand].parent == 0u) &&
+                  part_found(work, frame, glyphs, R2D_SKELETONVIEW_ROW_ARROWS + root, &x, &y) &&
+                  !part_found(work, frame, glyphs, R2D_SKELETONVIEW_ROW_ARROWS + hand, &x, &y),
+              "each row is on show at first, and a row has an arrow where it has rows under it");
+    memor.set(&(MemoriaCfg){
+        .dst = raster->pixels, .val = 0, .bytes = (unsigned long long)raster->width * raster->height * sizeof(Color)});
+    drawn(raster, work, frame, glyphs, palette);
+    // the line of the arrow of the root goes down through the rows under it, and not through the row of the tail
+    const int line_x = frame->editor.x + frame->editor.width - R2D_SKELETONVIEW_TREE + GUI_PANE_PAD_LEFT +
+                       ((R2D_SKELETONVIEW_TWISTY - 1) / 2);
+    // a row of the tree is a few rows down
+    const int top = frame->editor.y;
+    // the line at the left of the tree has the same color over the same ground
+    const Color line = pixel_at(raster, frame->editor.x + frame->editor.width - R2D_SKELETONVIEW_TREE, top);
+    cli_check((pixel_at(raster, line_x, top + ((int)arm * R2D_SKELETONVIEW_ROW) + 1) == line) &&
+                  (pixel_at(raster, line_x, top + ((int)hand * R2D_SKELETONVIEW_ROW) + 1) == line) &&
+                  (pixel_at(raster, line_x, top + ((int)tail * R2D_SKELETONVIEW_ROW) + 1) != line),
+              "a line goes down from the arrow of a bone through each row under it");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_ARROWS + arm) == (int)WORK_TAKEN) &&
+                  (shown_read().seen == (first.rows - 1u)) && !row_seen(hand) && row_seen(tail) &&
+                  (shown_read().tree[arm].closed == 1u),
+              "a press on the arrow of a bone hides the rows under it");
+    // the hand's row goes, and the tail's row takes its place
+    const int tree_x = frame->editor.x + frame->editor.width - 40;
+    cli_check(EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .glyphs = glyphs, .x = tree_x,
+                         .y = top + ((int)hand * R2D_SKELETONVIEW_ROW) + 1) == (R2D_SKELETONVIEW_ROWS + tail),
+              "the row after the hidden rows takes their place, and a press finds it there");
+    static const char s_longer[] = "skeleton fold\n"
+                                   "x -8\n"
+                                   "y -8\n"
+                                   "size 16 16\n"
+                                   "fps 2\n"
+                                   "bone base\n"
+                                   "bone root length 3\n"
+                                   "bone root.arm x 3 y 2 length 3\n"
+                                   "bone root.arm.hand x 2 length 2\n"
+                                   "bone tail x -5 y -5 length 2\n";
+    baked("skel/fold.skeleton", s_longer, 2ULL);
+    static const char s_base[] = "bone base\n";
+    const ViewInput typed = {
+        .type = VIEW_REPLACE, .text = s_base, .length = sizeof(s_base) - 1u, .from = {5ULL, 0ULL}, .to = {5ULL, 0ULL}};
+    view_input(key, &typed);
+    (void)editor_stepped(key, "skel/fold.skeleton");
+    const unsigned int moved = tree_row_found(REDDO2D_TREE_BONE, "arm");
+    cli_check((moved == (arm + 1u)) && (shown_read().tree[moved].closed == 1u) &&
+                  !row_seen(tree_row_found(REDDO2D_TREE_BONE, "hand")),
+              "an edit of the text that moves a closed row keeps it closed");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    cli_check((arm_pressed(work, frame, glyphs, 6.0f, 2.0f, 0u) == WORK_CURSOR) &&
+                  row_seen(tree_row_found(REDDO2D_TREE_BONE, "hand")),
+              "a press on a bone in the viewport opens the rows over it in the tree");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const unsigned int whole = tree_row_found(REDDO2D_TREE_BONE, "root");
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROW_ARROWS + whole, .mods = MOD_ALT);
+    cli_check((shown_read().tree[whole].closed == 1u) && (shown_read().tree[moved].closed == 1u) && !row_seen(moved),
+              "with Alt, an arrow closes each row under its own too");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_ARROWS + whole);
+    cli_check(row_seen(moved) && !row_seen(tree_row_found(REDDO2D_TREE_BONE, "hand")),
+              "a press with no Alt opens the one row, and the rows under it keep their state");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -3599,6 +3703,7 @@ int program_main(int word_count, char **words)
     skins_every_checked(&work, &frame, &glyphs);
     skins_keys_checked(&work, &frame, &glyphs);
     skin_names_checked(&raster, &work, &frame, &glyphs, palette);
+    folds_checked(&raster, &work, &frame, &glyphs, palette);
     duplicate_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

@@ -524,6 +524,11 @@ or the constraint, its key `skin` goes too.
 The row whose statement holds the cursor is lit. A press on a row puts the cursor on its statement, and thus a press on a bone's row selects the bone in
 the viewport. The wheel scrolls the rows.
 
+A row with rows under it has an arrow, and a line goes down from the arrow through those rows. A press on the arrow
+closes or opens the row (`skeleton_editor_fold.c`). A press with Alt gives each row under it the same state, as in the
+Hierarchy of Unity. A press on a bone in the viewport opens the rows over it, and the tree scrolls to its row. A row
+stays closed over an edit of the text while its name and the rows over it stay.
+
 The tree reads the text again at each new bake. A text that does not read keeps the tree of the last text that did.
 
 The mode switch of Spine stands at the top left of the viewport: Setup and Animate. Animate mode shows the active
