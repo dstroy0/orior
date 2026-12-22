@@ -330,3 +330,25 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args)
                ? WORK_EDITED
                : WORK_TAKEN;
 }
+
+int skeletonview_row_skin_draw(const SkeletonviewCtx *args)
+{
+    const R2dSkeletonTreeRow *const row = &args->shown->tree[args->at];
+    if (row->skin[0] == '\0')
+    {
+        return args->x;
+    }
+    const int pads =
+        2 * EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = R2D_SKELETONVIEW_PAD);
+    int x = args->x;
+    const char *const texts[2] = {row->skin, "/"};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = args->work, .rect = args->rect, .x = x,
+                   .text = texts[at],
+                   .length = EMBED_CALL(skeletonview_word_length, SkeletonviewCtx, .text = texts[at]),
+                   .color = args->work->palette->text_2);
+        x += EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = args->work, .text = texts[at]) - pads;
+    }
+    return x;
+}

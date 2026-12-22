@@ -116,13 +116,15 @@ void r2d_skeleton_sheet_setting_turned(const R2dSkeletonEditorCfg *args)
     {
         g_skeleton_editor.sheet_turned ^= 1u << args->at;
     }
-    // Hide viewport skin bones changes the active bones, and so the tree, the rows and the pose
-    if (args->at >= R2D_SKELETON_SETTING_TREE_SKIN)
+    // Each setting of the tree changes its rows. Hide viewport skin bones changes the active bones and the pose too
+    if (args->at >= R2D_SKELETON_SETTING_SKIN_ATTACHMENTS)
     {
         skeleton_editor_tree_read();
     }
-    // Sync changes the rows of the Dopesheet and whether the Graph has rows
-    if ((args->at == R2D_SKELETON_SETTING_SYNC) || (args->at == R2D_SKELETON_SETTING_VIEWPORT_SKIN))
+    // Sync changes the rows of the Dopesheet and whether the Graph has rows. The settings of the skins change the keys
+    // that each of them shows
+    if ((args->at == R2D_SKELETON_SETTING_SYNC) || (args->at == R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) ||
+        (args->at == R2D_SKELETON_SETTING_VIEWPORT_SKIN))
     {
         skeleton_editor_sheet_read();
     }

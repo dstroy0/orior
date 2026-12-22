@@ -145,6 +145,12 @@ static void placeholder_checked(void)
     cli_check(EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
                          .room = CHECK_ROOM, .deepest = 8u, .active = 9u) == CHECK_ROWS,
               "a place past the skins gives no active skin");
+    cli_check((EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = &s_skeleton, .rows_out = rows,
+                          .room = CHECK_ROOM, .deepest = 8u, .every_skin = 1u) == CHECK_ROWS + 1u) &&
+                  row_match(&rows[6], &s_required[6], 8u) &&
+                  row_match(&rows[7], &(TreeRequired){REDDO2D_TREE_ATTACHMENT, "cuff", 4u, 14u}, 8u) &&
+                  row_match(&rows[8], &s_required[7], 8u),
+              "with every skin, a placeholder shows the attachment of each skin but default, with no active skin");
 }
 
 int program_main(int word_count, char **words)

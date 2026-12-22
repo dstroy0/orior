@@ -190,7 +190,7 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
         const unsigned int place = animation->first_key + at;
         const Reddo2dKey *const key = &skeleton->keys[place];
         orders[count] = (DopesheetOrder){key->target, key->timeline, dopesheet_frame(key->time, skeleton->fps), place};
-        const int kept = (args->key_kept == NULL) || args->key_kept(skeleton, key->target, key->timeline);
+        const int kept = (args->key_kept == NULL) || args->key_kept(skeleton, key);
         // a key that shows adds 1, and another adds 0
         count += (unsigned int)(kept != 0);
     }

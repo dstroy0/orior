@@ -80,12 +80,13 @@ void skeleton_editor_sheet_target_found(const Reddo2dSkeleton *skeleton)
     s_sheet_target = target;
 }
 
-int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline)
+int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
 {
+    const unsigned int target = key->target;
+    const unsigned int timeline = key->timeline;
     const Reddo2dDopesheetRow row = {REDDO2D_DOPESHEET_TIMELINE, target, timeline, 0u, 0u, 0u, 0u};
     const int shown = ((s_sheet_target == REDDO2D_NONE) || (target == s_sheet_target)) &&
-                      skeleton_editor_sync_kept(target, timeline) &&
-                      skeleton_editor_active_kept(skeleton, target, timeline);
+                      skeleton_editor_sync_kept(target, timeline) && skeleton_editor_active_kept(skeleton, key);
     return shown && (skeleton_editor_filter_passed(skeleton, &row, 0u, R2D_SKELETON_EDITOR_DOPESHEET) ||
                      skeleton_editor_filter_passed(skeleton, &row, 1u, R2D_SKELETON_EDITOR_DOPESHEET));
 }

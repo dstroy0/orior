@@ -115,15 +115,17 @@ typedef struct
 #define R2D_SKELETON_EDITOR_GRAPH 1u
 #define R2D_SKELETON_EDITOR_FOOT 2u
 
-// The view settings of the Dopesheet, as Spine names them: Toolbar, Rows and Sync. Then their count, and their first
-// state with a bit for each that is on. Toolbar and Rows start on, and Sync starts off
+// The view settings, as Spine names them. Those of the Dopesheet are Toolbar, Rows and Sync. Those of the tree are Show
+// all skin attachments, Hide skin bones and constraints, and Hide viewport skin bones. Then come their count, and their
+// first state with a bit for each that is on. Toolbar, Rows and Hide viewport skin bones start on
 #define R2D_SKELETON_SETTING_TOOLBAR 0u
 #define R2D_SKELETON_SETTING_ROWS 1u
 #define R2D_SKELETON_SETTING_SYNC 2u
-#define R2D_SKELETON_SETTING_TREE_SKIN 3u
-#define R2D_SKELETON_SETTING_VIEWPORT_SKIN 4u
-#define R2D_SKELETON_SETTINGS 5u
-#define R2D_SKELETON_SETTINGS_FIRST 0x13u
+#define R2D_SKELETON_SETTING_SKIN_ATTACHMENTS 3u
+#define R2D_SKELETON_SETTING_TREE_SKIN 4u
+#define R2D_SKELETON_SETTING_VIEWPORT_SKIN 5u
+#define R2D_SKELETON_SETTINGS 6u
+#define R2D_SKELETON_SETTINGS_FIRST 0x23u
 
 // the kept boxes of the Dopesheet at most
 #define R2D_SKELETON_SHEET_BOXES 8u
@@ -306,7 +308,8 @@ typedef struct
 //
 // The button at its right comes next, one of R2D_SKELETON_TREE_DOT_*. A skin shows its visibility dot. A bone or a
 // constraint with `skin true` shows the skin icon. Then comes 1 where a press on the skin icon picked the row. Last
-// comes the name that the row shows
+// come the name that the row shows and the name of its skin. The skin is empty but for an attachment under a
+// placeholder with Show all skin attachments on
 typedef struct
 {
     unsigned int kind;
@@ -316,6 +319,7 @@ typedef struct
     unsigned int dot;
     unsigned int picked;
     char name[REDDO2D_CHAIN_BYTES];
+    char skin[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonTreeRow;
 
 // What the editor shows: the key of the view on show, the head of the sheet, the frame on show, and its bones. Then the
@@ -577,6 +581,10 @@ void r2d_skeleton_sheet_current_turned(const R2dSkeletonEditorCfg *args);
 // Dopesheet shows no bar and no strip at its foot. With Rows off, it shows no names, and its keys take the whole width.
 // With Sync on, the foot shows the Graph over the Dopesheet, and the Dopesheet shows the curves on show in the Graph
 // alone.
+//
+// With Show all skin attachments on, the tree shows the attachment of each skin under each placeholder. With it off,
+// the tree shows that of the active skin alone. The Dopesheet and the Graph then show no deform of the attachment of
+// another skin.
 //
 // A skin bone or a skin constraint is not active where the active skin does not name it. With Hide skin bones and
 // constraints on, the tree shows no row for it. With Hide viewport skin bones on, the viewport, the Dopesheet and the

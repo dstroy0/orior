@@ -6,7 +6,8 @@
 //
 // Under a `slot` come its attachments in the skin `default`. Its skin placeholders follow, as Spine shows them. First
 // comes one for each `placeholder` statement of the `slot`. Then comes one for each other name that another skin gives
-// an attachment of the `slot`. The attachment of the active skin stands under its placeholder.
+// an attachment of the `slot`. The attachment of the active skin stands under its placeholder. With `every_skin`, the
+// attachment of each skin but `default` stands there, in the order of the file.
 //
 // Then come the groups Skins, Constraints, Events and Animations, each with its records under it, in the order of the
 // file. The bones and the constraints of the active skin stand under it. A row of a record keeps the line of its
@@ -77,6 +78,7 @@ struct Reddo2dTreeCfg
     unsigned long long opened;
     const unsigned long long *bones_shown;
     const unsigned long long *constraints_shown;
+    unsigned int every_skin;
 };
 
 _Static_assert(REDDO2D_SKINS <= 64u, "a word holds a bit for each skin that the tree opens");

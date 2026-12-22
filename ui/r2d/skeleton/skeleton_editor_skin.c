@@ -123,7 +123,9 @@ int r2d_skeleton_editor_skinned(const R2dSkeletonEditorCfg *args)
     }
     const unsigned int place = editor->tree_places[args->at];
     editor->skin = (editor->skin == place) ? REDDO2D_NONE : place;
+    // the active skin chooses the bones and the attachments whose keys show
     skeleton_editor_tree_read();
+    skeleton_editor_sheet_read();
     skeleton_editor_frame_read();
     return 1;
 }

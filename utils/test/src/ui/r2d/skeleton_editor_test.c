@@ -3167,6 +3167,96 @@ static void skins_every_checked(Work *work, const WindowFrame *frame, Glyphs *gl
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// The keys of the skins. Crown has the skin bone hat and the path band, and helm has the path rim as crown has it. With
+// no active skin, the Dopesheet and the Graph show the keys of root alone. A press on the dot of crown shows those of
+// hat and of band too, and helm shows neither. Show all skin attachments shows the deform of band with no active skin,
+// and the attachment of each skin under its placeholder
+static void skins_keys_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_dressed[] = "skeleton dressed\n"
+                                    "size 16 16\n"
+                                    "fps 2\n"
+                                    "bone root length 4\n"
+                                    "bone root.hat y 4 skin true\n"
+                                    "slot root.trim\n"
+                                    "skin crown bones root.hat\n"
+                                    "attachment root.trim.rim path\n"
+                                    "vertices -8 3 -6 3 -4 3\n"
+                                    "vertices 4 3 6 3 8 3\n"
+                                    "end\n"
+                                    "attachment root.trim.band path\n"
+                                    "vertices -8 3 -6 3 -4 3\n"
+                                    "vertices 4 3 6 3 8 3\n"
+                                    "end\n"
+                                    "end\n"
+                                    "skin helm\n"
+                                    "attachment root.trim.rim path\n"
+                                    "vertices -8 3 -6 3 -4 3\n"
+                                    "vertices 4 3 6 3 8 3\n"
+                                    "end\n"
+                                    "end\n"
+                                    "animation sway\n"
+                                    "time 0\n"
+                                    "root.rotate(deg 0)\n"
+                                    "root.hat.rotate(deg 0)\n"
+                                    "root.trim.deform(band)\n"
+                                    "end\n";
+    file_written("skel/dressed.skeleton", s_dressed);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/dressed.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/dressed.skeleton", s_dressed, 1ULL);
+    (void)editor_stepped(key, "skel/dressed.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE + 1u);
+    cli_check(shown_read().sheet_rows == 2u, "with no active skin, the Dopesheet shows the overview and root alone");
+    const unsigned int crown = tree_row_found(REDDO2D_TREE_SKIN, "crown");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + crown) == (int)WORK_TAKEN) &&
+                  (shown_read().sheet_rows == 4u),
+              "a press on the dot of crown shows the keys of its skin bone and the deform of its path at once");
+    const unsigned int helm = tree_row_found(REDDO2D_TREE_SKIN, "helm");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + helm) == (int)WORK_TAKEN) &&
+                  (shown_read().sheet_rows == 2u),
+              "a press on the dot of helm hides the keys of crown at once");
+    const unsigned int dotted = tree_row_found(REDDO2D_TREE_SKIN, "helm");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + dotted);
+    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+    cli_check(
+        !shown_read().view_settings[R2D_SKELETON_SETTING_SKIN_ATTACHMENTS] &&
+            (pressed(work, frame, glyphs, R2D_SKELETONVIEW_PREFERENCES + 3u + R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) ==
+             (int)WORK_TAKEN) &&
+            (shown_read().sheet_rows == 3u),
+        "Show all skin attachments starts off, and a press on it shows the deform with no active skin");
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    const unsigned int rim = tree_row_found(REDDO2D_TREE_PLACEHOLDER, "rim");
+    const R2dSkeletonEditorShown every = shown_read();
+    cli_check(
+        (rim + 2u < every.rows) && (every.tree[rim + 1u].kind == REDDO2D_TREE_ATTACHMENT) &&
+            (every.tree[rim + 2u].kind == REDDO2D_TREE_ATTACHMENT) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = every.tree[rim + 1u].skin, .other = "crown",
+                       .cap = REDDO2D_CHAIN_BYTES) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = every.tree[rim + 2u].skin, .other = "helm",
+                       .cap = REDDO2D_CHAIN_BYTES) &&
+            (every.tree[rim].skin[0] == '\0') && (every.tree[rim + 1u].key_state == R2D_SKELETON_EDITOR_KEY_OFF),
+        "the attachment of each skin stands under the placeholder with the name of its skin, and with no key button");
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN);
+    cli_check(shown_read().sheet_rows == 3u,
+              "with Hide viewport skin bones off, the keys of the skin bone show with no active skin");
+    EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN);
+    EMBED_CALL(r2d_skeleton_preferences.turned, R2dSkeletonEditorCfg, .key = NULL);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_GRAPH);
+    const unsigned int graph = shown_read().graph_rows;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "crown"));
+    const unsigned int graph_crown = shown_read().graph_rows;
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "helm"));
+    cli_check((graph != 0u) && (graph_crown > graph) && (shown_read().graph_rows == graph),
+              "the Graph shows the curves of the skin bone while crown is active, and not while helm is");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_DOPESHEET);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_MODE);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
 // next frame shows the bone a quarter turn on. Then the play, the Dopesheet and the keys. Setup goes back, and a press
 // on the row of the animation makes it active again
@@ -3311,6 +3401,7 @@ int program_main(int word_count, char **words)
     skin_checked(&work, &frame, &glyphs);
     link_checked(&work, &frame, &glyphs);
     skins_every_checked(&work, &frame, &glyphs);
+    skins_keys_checked(&work, &frame, &glyphs);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 
     char bad_text[NAME_MAX_LEN];

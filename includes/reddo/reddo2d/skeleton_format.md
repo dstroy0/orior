@@ -449,6 +449,10 @@ Under a slot come its attachments in the skin `default`, then its skin placehold
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
 attachment of the slot, once for all the skins. The attachment of the active skin stands under its placeholder.
 
+With the view setting Show all skin attachments on, the attachment of each skin stands under the placeholder. Its row
+shows the name of its skin first, then a slash. The setting starts off. While it is off, the Dopesheet and the Graph
+show no `deform` key of an attachment that only other skins have.
+
 The bones and the constraints that the active skin names stand under its row, in the order of its keys. Each opened
 skin shows them too. A skin that is not active and not open shows no rows under it, as a closed node of Spine.
 
@@ -461,8 +465,8 @@ Remove takes a bone or a constraint out of the skin of its row. After a press on
 each opened skin. Remove shows with no active skin too.
 
 A skin bone or a skin constraint is active only where the active skin names it, as in Spine. The view settings of the
-tree in the Preferences are Hide skin bones and constraints and Hide viewport skin bones. The first starts off, and the
-second starts on, as Spine keeps it. With Hide skin bones and constraints on, the tree shows no row for a bone or a
+tree for them in the Preferences are Hide skin bones and constraints and Hide viewport skin bones. The first starts off,
+and the second starts on, as Spine keeps it. With Hide skin bones and constraints on, the tree shows no row for a bone or a
 constraint that is not active. The bones under such a bone show no rows too. The rows under a skin stay.
 
 With Hide viewport skin bones on, the viewport, the Dopesheet and the Graph show no bone that is not active. A press or

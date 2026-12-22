@@ -398,8 +398,9 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->hover);
         }
         // a depth is R2D_SKELETON_EDITOR_TREE_DEEPEST at most
-        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect,
-                   .x = rect.x + pad + ((int)row->depth * indent), .text = row->name,
+        const int name_x = EMBED_CALL(skeletonview_row_skin_draw, SkeletonviewCtx, .work = work, .shown = shown,
+                                      .rect = rect, .at = at, .x = rect.x + pad + ((int)row->depth * indent));
+        EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = rect, .x = name_x, .text = row->name,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = REDDO2D_CHAIN_BYTES}),
                    .color = (row->kind == REDDO2D_TREE_GROUP) ? palette->text_2 : palette->text);
         const Rect button = EMBED_CALL(skeletonview_row_key, SkeletonviewCtx, .rect = rect);

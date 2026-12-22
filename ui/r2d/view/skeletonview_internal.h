@@ -438,6 +438,9 @@ unsigned int skeletonview_properties_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args);
 // the button `at` of R2D_SKELETON_TREE_DOT_* drawn in `rect` at the right of a row of the tree
 void skeletonview_dot_draw(const SkeletonviewCtx *args);
+// The name of the skin of the row `at` of the tree drawn at `x` in the second text color. A slash follows it, as Spine
+// draws the path of a name. The answer is the place where the name of the row starts (skeletonview_outlines.c)
+int skeletonview_row_skin_draw(const SkeletonviewCtx *args);
 // the tools of Edit Path laid at the top of the viewport while Edit Path is on (skeletonview_paths.c)
 void skeletonview_paths_laid(const SkeletonviewCtx *args);
 // the tools of Edit Path drawn while it is on, with the tool lit

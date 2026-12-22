@@ -125,6 +125,7 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->link_skin = REDDO2D_NONE;
     editor->skins_opened = 0ULL;
     editor->bones_skinned = 0;
+    editor->skin_plain = REDDO2D_NONE;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->bones_shown, .val = 0xff, .bytes = sizeof(editor->bones_shown));
     EMBED_CALL(memor.set, MemoriaCfg, .dst = editor->constraints_shown, .val = 0xff,
                .bytes = sizeof(editor->constraints_shown));
@@ -261,6 +262,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .view_settings = {skeleton_editor_setting_on(R2D_SKELETON_SETTING_TOOLBAR),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_ROWS),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SYNC),
+                          skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_TREE_SKIN),
                           skeleton_editor_setting_on(R2D_SKELETON_SETTING_VIEWPORT_SKIN)},
         .bones_shown = g_skeleton_editor.bones_shown,

@@ -183,15 +183,15 @@
 // The parts of the floating Preferences from R2D_SKELETONVIEW_PREFERENCES: the ground, the title and the close mark.
 // Then comes each setting of the Dopesheet and of the tree, in the order of R2D_SKELETON_SETTING_*
 #define R2D_SKELETONVIEW_PREFERENCES 66u
-#define R2D_SKELETONVIEW_PREFERENCE_ROWS 5u
+#define R2D_SKELETONVIEW_PREFERENCE_ROWS 6u
 #define R2D_SKELETONVIEW_PREFERENCE_SECTIONS 2u
 #define R2D_SKELETONVIEW_PREFERENCE_PARTS (3u + R2D_SKELETONVIEW_PREFERENCE_ROWS)
 // From R2D_SKELETONVIEW_PROPERTIES on, the properties under the tree. They are Edit Path, Closed and Constant Speed of
 // the selected path, New Skin of the group Skins, or New Skin Placeholder of a `slot`. From R2D_SKELETONVIEW_PATH_TOOLS
 // on, the tools of Edit Path: New, Create and Delete
-#define R2D_SKELETONVIEW_PROPERTIES 74u
+#define R2D_SKELETONVIEW_PROPERTIES 75u
 #define R2D_SKELETONVIEW_PROPERTY_WORDS 3u
-#define R2D_SKELETONVIEW_PATH_TOOLS 77u
+#define R2D_SKELETONVIEW_PATH_TOOLS 78u
 #define R2D_SKELETONVIEW_PATH_TOOL_WORDS 3u
 _Static_assert((R2D_SKELETONVIEW_PREFERENCES + R2D_SKELETONVIEW_PREFERENCE_PARTS <= R2D_SKELETONVIEW_PROPERTIES) &&
                    (R2D_SKELETONVIEW_PROPERTIES + R2D_SKELETONVIEW_PROPERTY_WORDS <= R2D_SKELETONVIEW_PATH_TOOLS) &&

@@ -136,7 +136,7 @@ typedef struct
 // `expanded`, in their order, expands. The counts go to `rows_count_out` and `keys_count_out`. The sort takes a cell
 // from `owner`, and gives it back.
 //
-// Where `key_kept` is not NULL, a key shows only where it gives 1 for the place of its record and its timeline. The
+// Where `key_kept` is not NULL, a key shows only where it gives 1 for the key. The
 // overview then shows the keys that show, and a record with no key that shows has no row.
 //
 // The answer is REDDO2D_READ, REDDO2D_NO_CELL, or REDDO2D_TABLE_FULL where the rows or the keys pass their room. A
@@ -311,7 +311,7 @@ struct Reddo2dDopesheetCfg
     unsigned int preset;
     Reddo2dDopesheetEntry *partner;
     const Reddo2dDopesheetEntry *pasted;
-    int (*key_kept)(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline);
+    int (*key_kept)(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
     const char *record;
     double loop_from;
     double loop_to;

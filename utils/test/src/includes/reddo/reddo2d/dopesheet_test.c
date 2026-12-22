@@ -92,10 +92,10 @@ static unsigned int made(Reddo2dDopesheetRow *rows, unsigned int rows_room, Redd
 }
 
 // 1 for a key of the rotate of hero, and 0 for each other key
-static int rotate_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline)
+static int rotate_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
 {
     (void)skeleton;
-    return (target == ((REDDO2D_SKELETON_BONE << 24u) | 0u)) && (timeline == REDDO2D_TIMELINE_ROTATE);
+    return (key->target == ((REDDO2D_SKELETON_BONE << 24u) | 0u)) && (key->timeline == REDDO2D_TIMELINE_ROTATE);
 }
 
 static void dopesheet_checked(void)

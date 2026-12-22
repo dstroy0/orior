@@ -99,6 +99,11 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         skinned = skinned || (skeleton->bones[at].value[REDDO2D_BONE_SKIN] != 0.0);
     }
     editor->bones_skinned = skinned;
+    const unsigned int plain =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    const int defaulted = (plain != REDDO2D_NONE) && (REDDO2D_SKELETON_KIND(plain) == REDDO2D_SKELETON_SKIN);
+    editor->skin_plain = defaulted ? REDDO2D_SKELETON_INDEX(plain) : REDDO2D_NONE;
+    const int every_skin = skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     const unsigned int count = EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton,
                                           .active = active, .opened = editor->skins_opened);
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
@@ -114,7 +119,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     editor->rows = EMBED_CALL(reddo2d_tree.rows, Reddo2dTreeCfg, .skeleton_read = skeleton, .rows_out = rows,
                               .room = count, .deepest = R2D_SKELETON_EDITOR_TREE_DEEPEST, .active = active,
                               .opened = editor->skins_opened, .bones_shown = hidden ? editor->bones_shown : NULL,
-                              .constraints_shown = hidden ? editor->constraints_shown : NULL);
+                              .constraints_shown = hidden ? editor->constraints_shown : NULL,
+                              .every_skin = (unsigned int)(every_skin != 0));
     editor->skins_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
@@ -136,8 +142,15 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
             ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == REDDO2D_TREE_SKINS)) ? at : editor->skins_row;
         editor->slot_row =
             ((rows[at].kind == REDDO2D_TREE_SLOT) && (rows[at].place == editor->slot_picked)) ? at : editor->slot_row;
-        const int path = (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments) &&
+        const int attached =
+            (rows[at].kind == REDDO2D_TREE_ATTACHMENT) && (rows[at].place < skeleton->count.attachments);
+        const unsigned int owner = attached ? skeleton->attachments[rows[at].place].skin : REDDO2D_NONE;
+        // the viewport shows a path of the skin `default` or of the active skin, and an edit takes such a path alone
+        const int path = attached && ((owner == editor->skin_plain) || (owner == skin)) &&
                          (skeleton->attachments[rows[at].place].type == REDDO2D_ATTACHMENT_PATH);
+        const int owned = every_skin && (owner < skeleton->count.skins) && (owner != editor->skin_plain);
+        EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->skin, .src = owned ? skeleton->skins[owner].name : "",
+                   .cap = REDDO2D_CHAIN_BYTES);
         editor->tree_shapes[at] = path ? rows[at].place : REDDO2D_NONE;
         EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = row->name,
                    .src = EMBED_CALL(reddo2d_tree.name, Reddo2dTreeCfg, .skeleton_read = skeleton, .row = &rows[at]),
@@ -167,10 +180,22 @@ int skeleton_editor_bone_shown(unsigned int bone)
     return (bone >= REDDO2D_BONES) || (((bits[bone >> 6u] >> (bone & 63u)) & 1ULL) != 0ULL);
 }
 
-int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline)
+// 1 where the skin `skin` gives the `slot` of the deform key `key` its attachment, 0 for no skin
+static int tree_skin_deforms(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, unsigned int skin)
 {
-    (void)skeleton;
-    (void)timeline;
-    return (REDDO2D_SKELETON_KIND(target) != REDDO2D_SKELETON_BONE) ||
-           skeleton_editor_bone_shown(REDDO2D_SKELETON_INDEX(target));
+    return (skin < skeleton->count.skins) &&
+           (EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .skin = skin,
+                       .slot = REDDO2D_SKELETON_INDEX(key->target), .name = key->name) != REDDO2D_NONE);
+}
+
+int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    if (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_BONE)
+    {
+        return skeleton_editor_bone_shown(REDDO2D_SKELETON_INDEX(key->target));
+    }
+    return (key->timeline != REDDO2D_TIMELINE_DEFORM) ||
+           skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) ||
+           tree_skin_deforms(skeleton, key, g_skeleton_editor.skin_plain) ||
+           tree_skin_deforms(skeleton, key, skeleton_editor_skin_of(skeleton));
 }

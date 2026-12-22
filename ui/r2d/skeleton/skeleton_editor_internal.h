@@ -101,6 +101,7 @@ typedef struct
     unsigned long long bones_shown[REDDO2D_POSE_BONE_WORDS];
     unsigned long long constraints_shown[REDDO2D_POSE_CONSTRAINT_WORDS];
     int bones_skinned;
+    unsigned int skin_plain;
     // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
     // whether the last press in the tree picked the group Skins, and the row of that group. Last come the `slot` that
     // the last press picked and its row, REDDO2D_NONE for none
@@ -387,9 +388,9 @@ unsigned int skeleton_editor_statement_found(const Reddo2dSkeleton *skeleton, un
 // The selection and the record on show of the Dopesheet found from the cursor of the text in `skeleton`, before the
 // read of its rows (skeleton_editor_sheet_rows.c)
 void skeleton_editor_sheet_target_found(const Reddo2dSkeleton *skeleton);
-// 1 where the Dopesheet shows the keys of the timeline `timeline` of the record at the place `target`. The record
-// shows, and the filters of the Dopesheet show at least one curve of the timeline (skeleton_editor_sheet_rows.c)
-int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline);
+// 1 where the Dopesheet shows the key `key`. Its record shows, and the filters of the Dopesheet show at least one curve
+// of its timeline (skeleton_editor_sheet_rows.c)
+int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
 // The rows of the Dopesheet read again where the cursor moved to another line that holds no key, while the Dopesheet
 // is on show. 1 where this call read them again (skeleton_editor_sheet_rows.c)
 int skeleton_editor_sheet_tracked(void);
@@ -485,8 +486,10 @@ int skeleton_editor_setting_on(unsigned int at);
 // 1 where the bone `bone` is active and so shows in the viewport, the Dopesheet and the Graph. The read of the tree
 // finds the active bones (skeleton_editor_tree.c)
 int skeleton_editor_bone_shown(unsigned int bone);
-// 1 where the key of `target` shows in the Graph: a key of a bone that is active, or of any other record
-int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, unsigned int target, unsigned int timeline);
+// 1 where the active skin shows the key `key`. A key of a bone shows where the bone is active. A deform key shows where
+// the skin `default` or the active skin has its attachment, or where Show all skin attachments is on. Each other key
+// shows (skeleton_editor_tree.c)
+int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
 // While Sync is on, the columns of the Dopesheet and the frames of the plot of the Graph agree. A change of the plot
 // since the last call moves the columns, and then the plot takes the columns (skeleton_editor_sheet_view.c)
 void skeleton_editor_sync_viewed(void);

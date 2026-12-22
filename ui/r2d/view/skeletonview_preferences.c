@@ -13,11 +13,15 @@ static const char s_preferences_title[] = "Preferences";
 static const char *const s_preferences_sections[R2D_SKELETONVIEW_PREFERENCE_SECTIONS] = {"Dopesheet", "Tree"};
 
 // the words of the settings, as Spine names them, in the order of R2D_SKELETON_SETTING_*
-static const char *const s_preferences_words[R2D_SKELETONVIEW_PREFERENCE_ROWS] = {
-    "Toolbar", "Rows", "Sync", "Hide skin bones and constraints", "Hide viewport skin bones"};
+static const char *const s_preferences_words[R2D_SKELETONVIEW_PREFERENCE_ROWS] = {"Toolbar",
+                                                                                  "Rows",
+                                                                                  "Sync",
+                                                                                  "Show all skin attachments",
+                                                                                  "Hide skin bones and constraints",
+                                                                                  "Hide viewport skin bones"};
 
 // the first setting of the section after the Dopesheet, the first setting of the tree
-#define PREFERENCES_TREE_FIRST R2D_SKELETON_SETTING_TREE_SKIN
+#define PREFERENCES_TREE_FIRST R2D_SKELETON_SETTING_SKIN_ATTACHMENTS
 _Static_assert(R2D_SKELETONVIEW_PREFERENCE_ROWS == R2D_SKELETON_SETTINGS,
                "skeletonview_preferences.c: the pane has a row for each view setting of the editor");
 
