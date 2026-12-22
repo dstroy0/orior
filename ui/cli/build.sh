@@ -43,6 +43,7 @@ OBJCOPY="${OBJCOPY:-$(command -v llvm-objcopy > /dev/null 2>&1 && echo llvm-objc
 JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
 # every object bitcode and every program optimized whole at its link; the archive left is bitcode, for an LTO link
 source "$HERE/lto_words.sh"
+source "$TOP/ui/cli/compile_objects.sh"
 # the folder a build's objects and programs go in, beside the target's name
 BUILD_SUFFIX=""
 # ORIOR_SANITIZE=address, thread, undefined, memory, leak or hwaddress builds every object and link under that
@@ -320,82 +321,12 @@ mmgr_built() {
     done < <(find "$into/includes/mmgr/src" -path '*_host.dir/*' \( -name '*.obj' -o -name '*.o' \) | sort)
 }
 
-# Each source compiled for `target` into `objects`. A source compiles where it has no object, or one older than it.
-# It also compiles where its object has no list of the headers it read. So it does where a header on that list changed
-# since the last build. A change to this script compiles every source, as its words go into each compile. The compiler
-# writes each object's header list beside it as `<object>.d`.
-#
-# One find lists the headers that changed, and one grep finds the lists that name any of them. It matches a header by
-# its name alone, whichever slash the compiler wrote before it. A name that ends another header's name compiles that
-# header's readers too, and none less. The objects go into OBJECTS
+# each source compiled for `target` into `objects`, where its object there is not current (compile_objects.sh)
 compiled() {
     local target="$1" objects="$2"
     shift 2
     words_of "$target"
-    mkdir -p "$objects"
-    # The stamp of the last run that compiled every source, with the words of that run. A run that stops before its end
-    # writes no stamp, and the time of the folder moves with each object that it writes. Thus the stamp, not the
-    # folder, says what is current. Every source compiles again where no stamp is, where build.sh is newer than it, or
-    # where the words differ from it. A sanitized build also compiles every source where its ignore list is newer than
-    # the stamp. The list changes what each compile does, and it does not change the words
-    #
-    # The time of the stamp is the start of its run. A header can change while a run compiles its readers, and the next
-    # run then compiles those readers again. Thus this file takes its time here, and it becomes the stamp at the end
-    local stamp="$objects/compiled.stamp"
-    local begun="$objects/compiled.begun.$$"
-    local words_now
-    words_now="$(printf '%s\n' "${WORDS[@]}")"
-    printf '%s\n' "$words_now" > "$begun"
-    local every=""
-    if [[ ! -f "$stamp" ]] || [[ "${BASH_SOURCE[0]}" -nt "$stamp" ]] || [[ "$(cat "$stamp")" != "$words_now" ]] ||
-        { [[ -n "${IGNORED:-}" ]] && [[ "$IGNORED" -nt "$stamp" ]]; }; then
-        every=1
-    fi
-    local changed=""
-    if [[ -f "$stamp" ]]; then
-        # each name without its folders; sed, since the find of macOS has no -printf
-        changed="$(find "$TOP/ui" "$TOP/includes" -name '*.h' -newer "$stamp" 2>/dev/null | sed 's|.*/||')"
-    fi
-    # the objects whose lists name a changed header, one on each line between newlines, since macOS's bash 3.2 has no
-    # associative array
-    local stale=$'\n'
-    if [[ -n "$changed" ]]; then
-        local listed
-        while IFS= read -r listed; do
-            stale+="${listed%.d}"$'\n'
-        done < <(grep -r -l -F --include='*.d' -f <(printf '%s\n' "$changed") "$objects" 2>/dev/null)
-    fi
-    OBJECTS=()
-    local running=()
-    local failed="$objects/failed"
-    rm -f "$failed"
-    for source in "$@"; do
-        local relative="${source#"$TOP/"}"
-        local object="$objects/${relative//\//__}.o"
-        OBJECTS+=("$object")
-        if [[ -n "$every" ]] || [[ ! -f "$object" ]] || [[ ! -f "$object.d" ]] || [[ "$source" -nt "$object" ]] ||
-            [[ "$source" -nt "$stamp" ]] ||
-            [[ "$stale" == *$'\n'"$object"$'\n'* ]]; then
-            if [[ "${#running[@]}" -ge "$JOBS" ]]; then
-                wait "${running[0]}"
-                running=("${running[@]:1}")
-            fi
-            ( "${WORDS[@]}" -MMD -MF "$object.d" -o "$object" "$source" > "$object.log" 2>&1 ||
-                echo "$source $object.log" >> "$failed" ) &
-            running+=("$!")
-        fi
-    done
-    wait
-    if [[ -f "$failed" ]]; then
-        while read -r source log; do
-            echo "  build failed: ${source#"$TOP/"} did not compile"
-            tail -20 "$log"
-        done < "$failed"
-        rm -f "$begun"
-        exit 1
-    fi
-    # the move keeps the time of the file
-    mv -f "$begun" "$stamp"
+    compile_objects "$objects" "$@" || exit 1
 }
 
 # The runtime of gcov's counters for a coverage build of Linux, into GCOV_OBJECTS, and none for another build. Clang's
@@ -427,10 +358,18 @@ listed_into() {
     printf '%s\n' "${@#"$TOP/"}" > "$listed"
 }
 
-# the archive `archive` made anew of the objects after it
+# The archive `archive` made anew of the objects after it. It stays where it holds the same objects and is newer than each
+# of them. A link that reads it then has nothing to do again
 archived() {
-    local archive="$1"
+    local archive="$1" object newer=""
     shift
+    if [[ -f "$archive" ]] && [[ -f "$archive.objects" ]] &&
+        [[ "$(printf '%s\n' "${@#"$TOP/"}")" == "$(cat "$archive.objects")" ]]; then
+        for object in "$@"; do
+            [[ ! "$object" -nt "$archive" ]] || newer=1
+        done
+        [[ -n "$newer" ]] || return 0
+    fi
     rm -f "$archive"
     listed_into "$archive.objects" "$@"
     # Apple's ar takes no list file, and on Windows the words would not fit a command line
@@ -471,12 +410,20 @@ HOST_OBJECTS+=(${GCOV_OBJECTS[@]+"${GCOV_OBJECTS[@]}"})
 words_of "$HOST"
 mkdir -p "$BUNDLE"
 archived "$BUNDLE/library.a" "${HOST_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }
-"${WORDS[@]}" -o "$BUNDLE/plugins_bundle.o" "$HERE/src/bundle/plugins_bundle.c" || exit 1
-"$CC" "--target=$HOST" "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} -o "$BUNDLE/$BUNDLE_NAME$SUFFIX" \
-    "$BUNDLE/plugins_bundle.o" "$BUNDLE/library.a" \
-    "${LIBRARIES[@]}" || { echo "  build failed: the bundler did not link"; exit 1; }
-"$BUNDLE/$BUNDLE_NAME$SUFFIX" "$TOP/ui/plugins" "$HERE/toolchains.json" "$HERE/commands.json" \
-    "$HERE/src/scripts/host.js" "$HERE/release_notes.md" "$HERE/messages" "$OUT/plugins_bundled.c" || { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }
+# the bundler stays where it is newer than the library, its source and this script
+BUNDLER="$BUNDLE/$BUNDLE_NAME$SUFFIX"
+if [[ ! -f "$BUNDLER" ]] || [[ "$BUNDLE/library.a" -nt "$BUNDLER" ]] || [[ "${BASH_SOURCE[0]}" -nt "$BUNDLER" ]] ||
+    [[ "$HERE/src/bundle/plugins_bundle.c" -nt "$BUNDLER" ]]; then
+    "${WORDS[@]}" -o "$BUNDLE/plugins_bundle.o" "$HERE/src/bundle/plugins_bundle.c" || exit 1
+    "$CC" "--target=$HOST" "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} -o "$BUNDLER" \
+        "$BUNDLE/plugins_bundle.o" "$BUNDLE/library.a" \
+        "${LIBRARIES[@]}" || { echo "  build failed: the bundler did not link"; exit 1; }
+fi
+# the file of the bundle keeps its time where the bundler writes the same bytes again
+"$BUNDLER" "$TOP/ui/plugins" "$HERE/toolchains.json" "$HERE/commands.json" \
+    "$HERE/src/scripts/host.js" "$HERE/release_notes.md" "$HERE/messages" "$OUT/plugins_bundled.now" || { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }
+cmp -s "$OUT/plugins_bundled.now" "$OUT/plugins_bundled.c" ||
+    cp "$OUT/plugins_bundled.now" "$OUT/plugins_bundled.c" || exit 1
 
 # the program, for the target
 if [[ "$TARGET" = "$HOST" ]]; then
@@ -488,19 +435,21 @@ else
     gcov_built "$TARGET"
     TARGET_OBJECTS+=(${GCOV_OBJECTS[@]+"${GCOV_OBJECTS[@]}"})
 fi
-words_of "$TARGET"
-for source in "$OUT/plugins_bundled.c" "$HERE/src/command_line/impero.c"; do
-    name="$(basename "$source" .c)"
-    "${WORDS[@]}" -I "$HERE/src" -I "$TOP/includes" -o "$OUT/$name.o" "$source" ||
-        { echo "  build failed: $name.c did not compile"; exit 1; }
-done
-if [[ "$LIBRARY" = 1 ]]; then
-    rm -f "$OUT/$CLI_NAME.lib"
-    archived "$OUT/lib$CLI_NAME.a" "$OUT/plugins_bundled.o" "${TARGET_OBJECTS[@]}" \
+FOLDER_WORDS=(-I "$TOP/ui/cli/src" -I "$TOP/includes")
+compiled "$TARGET" "$OUT/program_objects" "$OUT/plugins_bundled.c" "$TOP/ui/cli/src/command_line/impero.c"
+FOLDER_WORDS=()
+BUNDLED_OBJECT="${OBJECTS[0]}"
+ENTRY_OBJECT="${OBJECTS[1]}"
+# the library comes with the program too, from the same objects
+if [[ "$LIBRARY" = 1 ]] || [[ "$WINDOW" != 1 ]]; then
+    archived "$OUT/lib$CLI_NAME.a" "$BUNDLED_OBJECT" "${TARGET_OBJECTS[@]}" \
         || { echo "  build failed: the library was not archived"; exit 1; }
-    case "$TARGET" in *msvc*) cp "$OUT/lib$CLI_NAME.a" "$OUT/$CLI_NAME.lib" ;; *) ;; esac
+    case "$TARGET" in
+        *msvc*) [[ ! "$OUT/lib$CLI_NAME.a" -nt "$OUT/$CLI_NAME.lib" ]] || cp "$OUT/lib$CLI_NAME.a" "$OUT/$CLI_NAME.lib" ;;
+        *) ;;
+    esac
     echo "  built ${OUT#"$TOP/"}/lib$CLI_NAME.a"
-    exit 0
+    [[ "$LIBRARY" != 1 ]] || exit 0
 fi
 # the window: its own sources, with the system's body for the target among them. The code compiles them as it compiles
 # the command line's, and links them with the same objects and the system's own libraries. On Windows, it is a program
@@ -546,7 +495,7 @@ if [[ "$WINDOW" = 1 ]]; then
             RESOURCES=("$OUT/$GUI_NAME.res") ;;
         *) ;;
     esac
-    listed_into "$OUT/$GUI_NAME.objects" "${OBJECTS[@]}" "$OUT/plugins_bundled.o" "${TARGET_OBJECTS[@]}" ${RESOURCES[@]+"${RESOURCES[@]}"}
+    listed_into "$OUT/$GUI_NAME.objects" "${OBJECTS[@]}" "$BUNDLED_OBJECT" "${TARGET_OBJECTS[@]}" ${RESOURCES[@]+"${RESOURCES[@]}"}
     ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} \
         -o "${OUT#"$TOP/"}/$GUI_NAME$SUFFIX" \
         "@${OUT#"$TOP/"}/$GUI_NAME.objects" "${LIBRARIES[@]}" ${GUI_LIBRARIES[@]+"${GUI_LIBRARIES[@]}"} ) \
@@ -555,7 +504,7 @@ if [[ "$WINDOW" = 1 ]]; then
     echo "  built ${OUT#"$TOP/"}/$GUI_NAME$SUFFIX"
     exit 0
 fi
-listed_into "$OUT/$CLI_NAME.objects" "$OUT/impero.o" "$OUT/plugins_bundled.o" "${TARGET_OBJECTS[@]}"
+listed_into "$OUT/$CLI_NAME.objects" "$ENTRY_OBJECT" "$BUNDLED_OBJECT" "${TARGET_OBJECTS[@]}"
 ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} \
     -o "${OUT#"$TOP/"}/$CLI_NAME$SUFFIX" "@${OUT#"$TOP/"}/$CLI_NAME.objects" \
     "${LIBRARIES[@]}" ) || { echo "  build failed: $CLI_NAME did not link"; exit 1; }

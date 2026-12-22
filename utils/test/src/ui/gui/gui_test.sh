@@ -16,8 +16,9 @@ fi
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
 # The folder of the checks, and the folder under build/ that they run in. A caller such as reddo2d_test.sh sets
-# ORIOR_CHECKS and ORIOR_CHECKS_RUN, and the script runs the checks of that folder in place of its own
-CHECKS="${ORIOR_CHECKS:-$HERE}"
+# ORIOR_CHECKS and ORIOR_CHECKS_RUN, and the script runs the checks of that folder in place of its own. The path of the
+# folder takes the form that TOP has
+CHECKS="$(cd "${ORIOR_CHECKS:-$HERE}" && pwd)" || exit 1
 CHECKS_RUN="${ORIOR_CHECKS_RUN:-gui_test}"
 CLI_CHECKS="$TOP/utils/test/src/ui/cli"
 WINDOW="$TOP/ui/gui/src"
@@ -70,6 +71,7 @@ WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)
 
 source "$HERE/../sanitized.sh"
 source "$TOP/ui/cli/lto_words.sh"
+source "$TOP/ui/cli/compile_objects.sh"
 # ORIOR_COVERAGE=1 builds the checks for the scan, as ui/cli/build.sh builds its own objects for it. Each module
 # compiles with the counters of gcov, into build/gui_test-coverage. Each check links the library that build.sh
 # builds for coverage, which holds the runtime of the counters, linux_gcov.c, on Linux. No object is bitcode, as gcov
@@ -83,8 +85,7 @@ if [ -n "${ORIOR_COVERAGE:-}" ]; then
     LINK_WORDS=(--coverage)
 fi
 
-bash "$TOP/ui/cli/build.sh" library "$HOST" || { echo "test exit 1"; exit 1; }
-# the program too, from the same objects: the sessions check starts it as a session's far end
+# the library, and the program from the same objects: the sessions check starts it as a session's far end
 bash "$TOP/ui/cli/build.sh" "$HOST" || { echo "test exit 1"; exit 1; }
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
 LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/lib$CLI_NAME.a"
@@ -101,9 +102,12 @@ if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]
     CLI="$TOP/ui/cli"
     "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$BUNDLE_NAME$SUFFIX" "$TOP/ui/plugins" \
         "$CLI/toolchains.json" "$BUNDLED_PROGRAM/commands.json" "$CLI/src/scripts/host.js" "$CLI/release_notes.md" \
-        "$CLI/messages" "$BUNDLED_PROGRAM/messages" "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c" ||
+        "$CLI/messages" "$BUNDLED_PROGRAM/messages" "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" ||
         { echo "  build failed: the bundler did not write ${ORIOR_CHECKS_PROGRAM}_bundled.c"; echo "test exit 1"; exit 1; }
     PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")
+    # the file keeps its time where the bundler writes the same bytes again
+    cmp -s "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" "${PROGRAM_BUNDLE[0]}" ||
+        cp "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" "${PROGRAM_BUNDLE[0]}" || exit 1
 fi
 sanitized_checks_begin
 # Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check
@@ -145,11 +149,11 @@ done
 [ "${#TESTS[@]}" -gt 0 ] || TESTS=("$CHECKS"/*_test.c)
 
 # A check takes -O1, which builds fast. A program of its own here, the bench, takes the window's own -O2. A coverage
-# build keeps them. The checks of the window wait on the clock, and at -O0 they answer too slowly for their waits
+# build keeps them. The word goes into OPTIMIZED. The checks of the window wait on the clock, and at -O0 they answer too slowly for their waits
 optimized_of() {
     case "$1" in
-        *_test.c) echo -O1 ;;
-        *) echo -O2 ;;
+        *_test.c) OPTIMIZED=-O1 ;;
+        *) OPTIMIZED=-O2 ;;
     esac
 }
 COMPILE_WORDS=("--target=$HOST" -std=c11 -g ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
@@ -178,106 +182,132 @@ pool_run() {
     "$@" &
 }
 
-# The modules, the checks' support and the check clock are the same in each check. The script compiles them once at
-# each optimization that a check takes, each object under a name from its path. Each check links them
-OBJECTS="$RUN/objects"
-SHARED=("${MODULES[@]}" "$CLI_CHECKS/cli_check.c" "$HERE/test_clock.c")
-# the sources of the program in `folder`, in each of its folders, without its main.c
+# The sources of the program of the check `test`, each on a line. A check can be of a program of its own in ui/<program>.
+# That is ORIOR_CHECKS_PROGRAM where the caller sets it, as r2d_test.sh sets it for each check of r2d. Else it is the
+# program that the name of a check `<program>_test.c` gives. The sources are those of each of its folders, without its
+# main.c. The check then holds the state that main.c defines
 program_sources() {
-    local folder="$1" source
-    while IFS= read -r source; do
-        case "$source" in
-            "$folder/main.c") ;;
-            *) echo "$source" ;;
-        esac
-    done < <(find "$folder" -name '*.c' | sort)
+    local name="$1" source
+    local program="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-${name%_test}}"
+    if [ -f "$program/build.sh" ] && [ -f "$program/main.c" ]; then
+        find "$program" -name '*.c' | sort | while IFS= read -r source; do
+            [ "$source" = "$program/main.c" ] || printf '%s\n' "$source"
+        done
+    fi
 }
-# Where the caller names the program, each check links it, and its sources compile once with the modules
-if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ]; then
-    while IFS= read -r source; do
-        SHARED+=("$source")
-    done < <(program_sources "$BUNDLED_PROGRAM")
-fi
-compile_one() {
-    local optimized="$1" source="$2" object="$3"
-    "$CC" "${COMPILE_WORDS[@]}" "$optimized" -I "$TOP/ui/cli/src" -I "$TOP/includes" -c -o "$object" "$source" > "$object.log" 2>&1 || : > "$object.failed"
+
+# The paths after the file $1 written into it, one quoted path to a line, which the compiler reads as its words. The list
+# of a program passes the length of a command line of Windows. A path in that file is not a word of the shell, and the
+# shell of Windows does not change it. Thus cygpath writes each path in the form of Windows there
+words_into() {
+    local file="$1"
+    shift
+    if command -v cygpath > /dev/null 2>&1; then
+        cygpath -m "$@" | sed 's/.*/"&"/' > "$file"
+    else
+        printf '"%s"\n' "$@" > "$file"
+    fi
 }
-# The optimizations whose objects the script compiled, each between spaces. The bash 3.2 of macOS has no reference to
-# a list by its name, and thus each folder's objects come again from the shared sources
-COMPILED=" "
-LIMIT="$PROCESSORS"
-for test in "${TESTS[@]}"; do
-    optimized="$(optimized_of "$test")"
-    case "$COMPILED" in
-        *" $optimized "*) continue ;;
-        *) ;;
-    esac
-    COMPILED="$COMPILED$optimized "
-    folder="$OBJECTS/${optimized#-}"
-    rm -rf "$folder"
-    mkdir -p "$folder"
-    for source in "${SHARED[@]}"; do
-        relative="${source#"$TOP"/}"
-        pool_run compile_one "$optimized" "$source" "$folder/${relative//\//_}.o"
-    done
+
+# The objects of every suite that this script runs lie in one folder for each optimization, as the words of their
+# compile are the same. A coverage build keeps its objects in the folder of its run, beside its counts
+OBJECT_FOLDER="$TOP/build/gui_objects$SANITIZE_SUFFIX"
+[ -z "$COVERAGE_SUFFIX" ] || OBJECT_FOLDER="$RUN/objects"
+SHARED=("${MODULES[@]}" "$CLI_CHECKS/cli_check.c" "$HERE/test_clock.c")
+COMPILE_WORDS+=(-I "$TOP/ui/cli/src" -I "$TOP/includes")
+JOBS="$PROCESSORS"
+
+# The sources of each optimization that a check takes: those that every check links, those of the programs, and the
+# checks. A source that two checks name compiles once
+for optimized in -O1 -O2; do
+    SOURCES=()
+    while IFS= read -r source; do
+        SOURCES+=("$source")
+    done < <(for test in "${TESTS[@]}"; do
+        optimized_of "$test"
+        if [ "$OPTIMIZED" = "$optimized" ]; then
+            printf '%s\n' "$test"
+            name="${test##*/}"
+            program_sources "${name%.c}"
+        fi
+    done | sort -u)
+    [ "${#SOURCES[@]}" -gt 0 ] || continue
+    WORDS=("$CC" "${COMPILE_WORDS[@]}" "$optimized" -c)
+    compile_objects "$OBJECT_FOLDER/${optimized#-}" "${SHARED[@]}" "${SOURCES[@]}" ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"} || true
 done
-wait
+# The objects that every check links, in one file of words for each optimization, with the newest of them. A source of
+# them that does not compile stops the run, and a source of one check stops that check alone
 SHARED_FAILED=0
-for failed in "$OBJECTS"/*/*.failed; do
-    [ -f "$failed" ] || continue
-    echo "  build failed: ${failed%.o.failed} did not compile"
-    tail -20 "${failed%.failed}.log"
-    SHARED_FAILED=1
+NEWEST_O1=""
+NEWEST_O2=""
+for optimized in O1 O2; do
+    [ -d "$OBJECT_FOLDER/$optimized" ] || continue
+    objects=()
+    newest=""
+    for source in "${SHARED[@]}"; do
+        object_of "$OBJECT_FOLDER/$optimized" "$source"
+        [ ! -f "$OBJECT.failed" ] || SHARED_FAILED=1
+        objects+=("$OBJECT")
+        if [ -z "$newest" ] || [ "$OBJECT" -nt "$newest" ]; then
+            newest="$OBJECT"
+        fi
+    done
+    words_into "$RUN/shared_$optimized.words" "${objects[@]}"
+    [ "$optimized" = O1 ] && NEWEST_O1="$newest" || NEWEST_O2="$newest"
 done
 if [ "$SHARED_FAILED" -ne 0 ]; then
     echo "test exit 1"
     exit 1
 fi
 
-# Each check compiled and linked against the shared objects, the links at once to $LINKS. A check that does not build
-# leaves its log and a mark.
-#
-# A check can be of a program of its own in ui/<program>. That is ORIOR_CHECKS_PROGRAM where the caller sets it, as
-# r2d_test.sh sets it for each check of r2d, and its objects are among the shared ones. Else it is the program that the
-# name of a check `<program>_test.c` gives. That check compiles every source of the program with it. The check holds
-# the state that main.c defines
+# Each check linked from its object, the shared objects and those of its program, the links at once to $LINKS. A check
+# that does not build leaves its log and a mark. A program that is newer than each object and the library stays
 link_one() {
-    local test="$1" name="$2" optimized="$3" source relative program
+    local test="$1" name="$2" optimized="${3#-}" source object OBJECT
     local objects=()
-    for source in "${SHARED[@]}"; do
-        relative="${source#"$TOP"/}"
-        objects+=("$OBJECTS/${optimized#-}/${relative//\//_}.o")
-    done
-    program="$TOP/ui/${name%_test}"
-    if [ -z "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$program/build.sh" ] && [ -f "$program/main.c" ]; then
-        while IFS= read -r source; do
-            objects+=("$source")
-        done < <(program_sources "$program")
+    local built="$RUN/$name$SUFFIX" newest="$NEWEST_O1"
+    [ "$optimized" = O1 ] || newest="$NEWEST_O2"
+    : > "$RUN/$name.log"
+    while IFS= read -r source; do
+        object_of "$OBJECT_FOLDER/$optimized" "$source"
+        if [ -f "$OBJECT.failed" ]; then
+            cat "$OBJECT.log" >> "$RUN/$name.log"
+            : > "$RUN/$name.failed"
+        fi
+        objects+=("$OBJECT")
+    done < <(printf '%s\n' "$test" ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"}; program_sources "$name")
+    [ ! -f "$RUN/$name.failed" ] || return 0
+    # the paths that the last link of the check took, which change where a source comes or goes
+    local taken="$RUN/$name.taken" now
+    now="$(printf '%s\n' "${objects[@]}"; cat "$RUN/shared_$optimized.words")"
+    if [ -f "$built" ] && [ -f "$taken" ] && [ ! "$LIBRARY" -nt "$built" ] && [ ! "$newest" -nt "$built" ] &&
+        [ ! "${BASH_SOURCE[0]}" -nt "$built" ] && [ "$(cat "$taken")" = "$now" ]; then
+        local newer=""
+        for object in "${objects[@]}"; do
+            [ ! "$object" -nt "$built" ] || newer=1
+        done
+        [ -n "$newer" ] || return 0
     fi
-    # The objects go to the compiler in a file of words, one quoted path to a line. The list of a program passes the
-    # length of a command line of Windows. A path in that file is not a word of the shell, and the shell of Windows
-    # does not change it. Thus cygpath writes each path in the form of Windows there
-    local words="$RUN/$name.words"
-    if command -v cygpath > /dev/null 2>&1; then
-        cygpath -m "${objects[@]}" | sed 's/.*/"&"/' > "$words"
-    else
-        printf '"%s"\n' "${objects[@]}" > "$words"
-    fi
-    "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "@$words" \
-        ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"} -I "$TOP/ui/cli/src" -I "$TOP/includes" \
-        "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
+    rm -f "$built"
+    words_into "$RUN/$name.words" "${objects[@]}"
+    "$CC" "${COMPILE_WORDS[@]}" "-$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$built" "@$RUN/$name.words" \
+        "@$RUN/shared_$optimized.words" "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
+    printf '%s\n' "$now" > "$taken"
 }
 LIMIT="$LINKS"
 for test in "${TESTS[@]}"; do
-    name="$(basename "$test" .c)"
+    name="${test##*/}"
+    name="${name%.c}"
     rm -f "$RUN/$name.failed"
-    pool_run link_one "$test" "$name" "$(optimized_of "$test")"
+    optimized_of "$test"
+    pool_run link_one "$test" "$name" "$OPTIMIZED"
 done
 wait
 
 # The checks run one at a time, in their order, as a check can open a window of its own
 for test in "${TESTS[@]}"; do
-    name="$(basename "$test" .c)"
+    name="${test##*/}"
+    name="${name%.c}"
     echo "== $name"
     if [ -f "$RUN/$name.failed" ]; then
         echo "  build failed: $name did not compile"

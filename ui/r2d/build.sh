@@ -48,6 +48,7 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/i
     -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)')
 source "$TOP/ui/cli/lto_words.sh"
+source "$TOP/ui/cli/compile_objects.sh"
 
 bash "$TOP/ui/cli/build.sh" library "$TARGET" || exit 1
 bash "$TOP/ui/cli/build.sh" window-library "$TARGET" || exit 1
@@ -63,8 +64,10 @@ HOST_SUFFIX=""
 case "$HOST" in *windows*) HOST_SUFFIX=".exe" ;; *) ;; esac
 CLI="$TOP/ui/cli"
 "$TOP/build/cli/$HOST/bundle/$BUNDLE_NAME$HOST_SUFFIX" "$TOP/ui/plugins" "$CLI/toolchains.json" "$HERE/commands.json" \
-    "$CLI/src/scripts/host.js" "$CLI/release_notes.md" "$CLI/messages" "$HERE/messages" "$OUT/r2d_bundled.c" ||
+    "$CLI/src/scripts/host.js" "$CLI/release_notes.md" "$CLI/messages" "$HERE/messages" "$OUT/r2d_bundled.now" ||
     { echo "  build failed: the bundler did not write r2d_bundled.c"; exit 1; }
+# the file keeps its time where the bundler writes the same bytes again
+cmp -s "$OUT/r2d_bundled.now" "$OUT/r2d_bundled.c" || cp "$OUT/r2d_bundled.now" "$OUT/r2d_bundled.c" || exit 1
 # on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
 case "$TARGET" in
     *windows*)
@@ -79,7 +82,12 @@ SOURCES=("$BODY" "$OUT/r2d_bundled.c")
 while IFS= read -r source; do
     SOURCES+=("$source")
 done < <(find "$HERE" -name '*.c' | sort)
-"$CC" "--target=$TARGET" -std=c11 -O2 -g -I "$CLI/src" -I "$TOP/includes" "${LTO_WORDS[@]}" "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" \
-    ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$OUT/$NAME$SUFFIX" \
-    "${SOURCES[@]}" "$OUT/lib$GUI_NAME.a" "$OUT/lib$CLI_NAME.a" "${LIBRARIES[@]}" || exit 1
+JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
+WORDS=("$CC" "--target=$TARGET" -std=c11 -O2 -g -c -I "$CLI/src" -I "$TOP/includes" "${LTO_WORDS[@]}" "${MMGR_WORDS[@]}"
+    "${WINDOW_WORDS[@]}" ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"})
+compile_objects "$OUT/r2d_objects" "${SOURCES[@]}" || exit 1
+# each path from the top of the tree, in a file of words, which keeps the command line inside what Windows takes
+printf '%s\n' "${OBJECTS[@]#"$TOP/"}" > "$OUT/r2d.objects"
+( cd "$TOP" && "$CC" "--target=$TARGET" -g ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "${OUT#"$TOP/"}/$NAME$SUFFIX" \
+    "@${OUT#"$TOP/"}/r2d.objects" "$OUT/lib$GUI_NAME.a" "$OUT/lib$CLI_NAME.a" "${LIBRARIES[@]}" ) || exit 1
 echo "$OUT/$NAME$SUFFIX"
