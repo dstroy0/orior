@@ -141,6 +141,65 @@ static void taken_checked(void)
               "the take of a path in a pose of the animation holds its deform");
 }
 
+// The deform key of a path of the skin red names that skin. The skin default has a path of the same name, and its key
+// at the same frame stays
+static void skin_checked(void)
+{
+    static const char s_red[] = "skeleton p\n"
+                                "fps 10\n"
+                                "bone root\n"
+                                "slot root.line attachment line\n"
+                                "skin default\n"
+                                "attachment root.line.line path\n"
+                                "vertices -1 0 0 0 1 0\n"
+                                "vertices 9 0 10 0 11 0\n"
+                                "end\n"
+                                "end\n"
+                                "skin red\n"
+                                "attachment root.line.line path\n"
+                                "vertices -1 0 0 0 1 0\n"
+                                "vertices 9 0 10 0 11 0\n"
+                                "end\n"
+                                "end\n"
+                                "animation bend\n"
+                                "time 0\n"
+                                "root.line.deform(line)\n"
+                                "end\n";
+    static const char s_keyed[] = "time 0\n"
+                                  "root.line.deform(line)\n"
+                                  "root.line.deform(line skin red)\n"
+                                  "vertices 1\n";
+    const unsigned int size = (unsigned int)(sizeof(s_red) - 1u);
+    Reddo2dDopesheetEntry entries[4];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    char text[256];
+    int keyed = text_read(s_red, size) &&
+                (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                            .text = s_red, .length = size, .body_out = &body, .entries_out = entries,
+                            .entries_room = 4u, .entries_count_out = &count, .owner = g_view_owner) == REDDO2D_READ);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = s_red + body.from, .bytes = body.bytes);
+    unsigned int length = body.bytes;
+    const unsigned int across[1] = {0u};
+    float numbers[12];
+    numbers_made(numbers, across, 1u, 1.0f);
+    // the attachments go by skin, and so the path of red comes second
+    keyed =
+        keyed && EMBED_CALL(reddo2d_dopesheet.deformed, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                            .animation = 0u, .slot = 0u, .attachment = 1u, .numbers_read = numbers, .frame = 0u,
+                            .entries = entries, .entries_count = count, .entries_room = 4u, .entries_count_out = &count,
+                            .text_out = text, .length = length, .text_room = sizeof(text), .length_out = &length);
+    char put[256];
+    unsigned int lines = 0u;
+    VerbaLinea out = mmgr_line_over(put, sizeof(put));
+    keyed = keyed && EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = text,
+                                .entries = entries, .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED,
+                                .shift = 0.0, .out = &out, .lines_out = &lines, .owner = g_view_owner);
+    cli_check(keyed && (count == 2u) && (out.at == (sizeof(s_keyed) - 1u)) &&
+                  (EMBED_CALL(memor.cmp, MemoriaCfg, .src = put, .other = s_keyed, .bytes = sizeof(s_keyed) - 1u) == 0),
+              "the deform key of a path of another skin names that skin, and the key of default stays");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -148,5 +207,6 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     deform_checked();
     taken_checked();
+    skin_checked();
     return cli_on_check();
 }

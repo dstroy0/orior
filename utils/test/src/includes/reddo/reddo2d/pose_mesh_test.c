@@ -28,6 +28,7 @@ static const char s_text[] = "skeleton cloth\n"
                              "vertices 0 0 4 0 0 4\n"
                              "end\n"
                              "attachment root.body.copy linkedmesh parent sheet\n"
+                             "attachment root.body.own linkedmesh parent sheet timelines false\n"
                              "attachment root.cloth.bent mesh\n"
                              "uvs 0 0 1 0 0 1\n"
                              "triangles 0 1 2\n"
@@ -35,10 +36,21 @@ static const char s_text[] = "skeleton cloth\n"
                              "end\n"
                              "attachment root.mark.dot point\n"
                              "end\n"
+                             "skin red\n"
+                             "attachment root.body.sheet mesh\n"
+                             "uvs 0 0 1 0 0 1\n"
+                             "triangles 0 1 2\n"
+                             "vertices 0 0 4 0 0 4\n"
+                             "end\n"
+                             "end\n"
                              "animation wave\n"
                              "time 0\n"
                              "root.body.deform(sheet offset 2)\n"
                              "vertices 2 2\n"
+                             "root.body.deform(sheet skin red offset 4)\n"
+                             "vertices 6\n"
+                             "root.body.deform(own)\n"
+                             "vertices 0 3\n"
                              "root.cloth.deform(bent offset 2)\n"
                              "vertices 2 0\n"
                              "time 1\n"
@@ -116,6 +128,16 @@ static void meshes_checked(void)
     cli_check(vertices_are(0u, sheet), "a linked mesh takes the vertices of its parent");
 }
 
+// the animation at the time 0 on the setup pose, with the attachment `name` of the skin `skin` on the first `slot`
+static void attached_at(unsigned int skin, const char *name)
+{
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
+    s_pose.slots[0].attachment = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg,
+                                            .skeleton_read = &s_skeleton, .skin = skin, .slot = 0u, .name = name);
+    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = 0.0);
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+}
+
 static void deforms_checked(void)
 {
     posed_at(0.5);
@@ -126,6 +148,15 @@ static void deforms_checked(void)
     posed_at(1.0);
     static const float rest[] = {10.0f, 20.0f, 14.0f, 20.0f, 10.0f, 24.0f};
     cli_check(vertices_are(0u, rest), "a deform key that gives no values adds 0");
+    static const float red[] = {10.0f, 20.0f, 14.0f, 20.0f, 16.0f, 24.0f};
+    attached_at(1u, "sheet");
+    cli_check(vertices_are(0u, red), "a deform key with a skin moves the mesh of that skin alone, at the same time");
+    static const float copy[] = {10.0f, 20.0f, 16.0f, 22.0f, 10.0f, 24.0f};
+    attached_at(0u, "copy");
+    cli_check(vertices_are(0u, copy), "a linked mesh with its timelines true moves with the keys of its parent");
+    static const float own[] = {10.0f, 23.0f, 14.0f, 20.0f, 10.0f, 24.0f};
+    attached_at(0u, "own");
+    cli_check(vertices_are(0u, own), "a linked mesh with its timelines false moves with keys of its own");
 }
 
 static void refusals_checked(void)

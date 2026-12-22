@@ -322,12 +322,9 @@ unsigned int skeleton_deforms_resolved(const Reddo2dSkeleton *skeleton, unsigned
             continue;
         }
         *line_out = key->line;
-        unsigned int found = REDDO2D_NONE;
-        for (unsigned int skin = 0u; (found == REDDO2D_NONE) && (skin < skeleton->count.skins); skin += 1u)
-        {
-            found = EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
-                               .name = key->name, .skin = skin, .slot = REDDO2D_SKELETON_INDEX(key->target));
-        }
+        const unsigned int found =
+            EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = key->name,
+                       .skin = key->skin, .slot = REDDO2D_SKELETON_INDEX(key->target));
         const unsigned int type = (found == REDDO2D_NONE) ? REDDO2D_NONE : skeleton->attachments[found].type;
         if ((type != REDDO2D_ATTACHMENT_MESH) && (type != REDDO2D_ATTACHMENT_LINKEDMESH) &&
             (type != REDDO2D_ATTACHMENT_PATH))

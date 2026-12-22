@@ -3199,7 +3199,7 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame, Glyphs *gly
                                     "time 0\n"
                                     "root.rotate(deg 0)\n"
                                     "root.hat.rotate(deg 0)\n"
-                                    "root.trim.deform(band)\n"
+                                    "root.trim.deform(band skin crown)\n"
                                     "end\n";
     file_written("skel/dressed.skeleton", s_dressed);
     char key_text[NAME_MAX_LEN];

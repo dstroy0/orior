@@ -99,12 +99,14 @@ static void dopesheet_deform_walked(const Reddo2dDopesheetCfg *args, DopesheetDe
 static int dopesheet_deform_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key)
 {
     const unsigned int target = (REDDO2D_SKELETON_SLOT << 24u) | args->slot;
-    return (key->target == target) && (key->timeline == REDDO2D_TIMELINE_DEFORM) &&
-           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key->name,
-                      .other = args->skeleton_read->attachments[args->attachment].name, .cap = REDDO2D_CHAIN_BYTES);
+    const Reddo2dAttachment *const attachment = &args->skeleton_read->attachments[args->attachment];
+    return (key->target == target) && (key->timeline == REDDO2D_TIMELINE_DEFORM) && (key->skin == attachment->skin) &&
+           EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key->name, .other = attachment->name,
+                      .cap = REDDO2D_CHAIN_BYTES);
 }
 
-// the statement of the deform key of the put, with its lines of `vertices`
+// the statement of the deform key of the put, with its lines of `vertices`. It names its skin where that is not
+// `default`
 static int dopesheet_deform_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out, unsigned int *lines)
 {
     const Reddo2dSkeleton *const skeleton = args->skeleton_read;
@@ -113,6 +115,12 @@ static int dopesheet_deform_put(const Reddo2dDopesheetCfg *args, VerbaLinea *out
     mmgr_line_put(out, skeleton->slots[args->slot].name);
     mmgr_line_put(out, ".deform(");
     mmgr_line_put(out, skeleton->attachments[args->attachment].name);
+    const char *const skin = skeleton->skins[skeleton->attachments[args->attachment].skin].name;
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skin, .other = "default", .cap = REDDO2D_CHAIN_BYTES))
+    {
+        mmgr_line_put(out, " skin ");
+        mmgr_line_put(out, skin);
+    }
     if ((walk.first != REDDO2D_NONE) && (walk.first != 0u))
     {
         mmgr_line_put(out, " offset ");

@@ -487,8 +487,8 @@ int skeleton_editor_setting_on(unsigned int at);
 // finds the active bones (skeleton_editor_tree.c)
 int skeleton_editor_bone_shown(unsigned int bone);
 // 1 where the active skin shows the key `key`. A key of a bone shows where the bone is active. A deform key shows where
-// the skin `default` or the active skin has its attachment, or where Show all skin attachments is on. Each other key
-// shows (skeleton_editor_tree.c)
+// its skin is `default` or the active skin, or where Show all skin attachments is on. Each other key shows
+// (skeleton_editor_tree.c)
 int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
 // While Sync is on, the columns of the Dopesheet and the frames of the plot of the Graph agree. A change of the plot
 // since the last call moves the columns, and then the plot takes the columns (skeleton_editor_sheet_view.c)

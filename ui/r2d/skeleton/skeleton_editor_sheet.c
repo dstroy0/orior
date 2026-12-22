@@ -113,25 +113,22 @@ int skeleton_editor_mark_held(unsigned long long mark)
     return (low < editor->mark_count) && (editor->marks[low] == mark);
 }
 
-// The mark of each path of `skeleton` that the deform key `key` at the frame `frame` keys, put from `marks` on in the
-// marks of the editor. A key keys each path of its `slot` with its name, in each skin. The answer is the count of
-// marks after the put, at most R2D_SKELETON_EDITOR_SHEET_KEYS
+// The mark of the path of `skeleton` that the deform key `key` at the frame `frame` keys, put at `marks` in the marks
+// of the editor. The key keys the path of its name in its skin. The answer is the count of marks after the put, at most
+// R2D_SKELETON_EDITOR_SHEET_KEYS
 static unsigned int sheet_deform_marked(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, unsigned int frame,
                                         unsigned int marks)
 {
-    SkeletonEditor *const editor = &g_skeleton_editor;
-    const unsigned int slot = REDDO2D_SKELETON_INDEX(key->target);
-    unsigned int count = marks;
-    for (unsigned int at = 0u; (at < skeleton->count.attachments) && (count < R2D_SKELETON_EDITOR_SHEET_KEYS); at += 1u)
+    const unsigned int at =
+        EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .skin = key->skin,
+                   .slot = REDDO2D_SKELETON_INDEX(key->target), .name = key->name);
+    if ((at == REDDO2D_NONE) || (skeleton->attachments[at].type != REDDO2D_ATTACHMENT_PATH) ||
+        (marks >= R2D_SKELETON_EDITOR_SHEET_KEYS))
     {
-        const Reddo2dAttachment *const attachment = &skeleton->attachments[at];
-        const int keyed = (attachment->slot == slot) && (attachment->type == REDDO2D_ATTACHMENT_PATH) &&
-                          EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name, .other = key->name,
-                                     .cap = REDDO2D_CHAIN_BYTES);
-        editor->marks[count] = SKELETON_EDITOR_DEFORM_MARK(at, frame);
-        count += (unsigned int)keyed;
+        return marks;
     }
-    return count;
+    g_skeleton_editor.marks[marks] = SKELETON_EDITOR_DEFORM_MARK(at, frame);
+    return marks + 1u;
 }
 
 // The mark of each key of a bone of the animation `animation` of `skeleton` into the marks of the editor, sorted once.
@@ -156,7 +153,7 @@ static void sheet_marks_put(const Reddo2dSkeleton *skeleton, unsigned int animat
         editor->marks[room ? marks : 0u] =
             room ? SKELETON_EDITOR_MARK(REDDO2D_SKELETON_INDEX(key->target), frame, tool) : editor->marks[0];
         editor->names[at] = (SkeletonEditorKeyName){key->line, SHEET_NAME(key->target, key->timeline, frame)};
-        // a key of a bone adds its mark, a deform key adds the mark of each path that it keys, and another key adds
+        // a key of a bone adds its mark, a deform key adds the mark of the path that it keys, and another key adds
         // nothing
         marks += (unsigned int)(bone && room);
         const int deform =

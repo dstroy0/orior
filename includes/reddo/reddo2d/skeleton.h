@@ -369,7 +369,8 @@ typedef struct
 // the key leaves the other handle of the key where it is.
 //
 // For an event key, `given` has a bit for each value that the key gives. Its `text` holds the place and the length
-// of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*
+// of its string, 0 for none. `name` is the mesh of a deform key, and its values are REDDO2D_DEFORM_*. `skin` is the
+// place of the skin of that mesh, 0 for each other key
 typedef struct
 {
     unsigned int target;
@@ -379,6 +380,7 @@ typedef struct
     float bezier[4];
     double value[REDDO2D_KEY_VALUES];
     char name[REDDO2D_CHAIN_BYTES];
+    unsigned int skin;
     unsigned int given;
     unsigned int text[2];
     unsigned int line;

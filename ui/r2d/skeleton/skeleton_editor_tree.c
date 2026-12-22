@@ -180,14 +180,6 @@ int skeleton_editor_bone_shown(unsigned int bone)
     return (bone >= REDDO2D_BONES) || (((bits[bone >> 6u] >> (bone & 63u)) & 1ULL) != 0ULL);
 }
 
-// 1 where the skin `skin` gives the `slot` of the deform key `key` its attachment, 0 for no skin
-static int tree_skin_deforms(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key, unsigned int skin)
-{
-    return (skin < skeleton->count.skins) &&
-           (EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .skin = skin,
-                       .slot = REDDO2D_SKELETON_INDEX(key->target), .name = key->name) != REDDO2D_NONE);
-}
-
 int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
 {
     if (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_BONE)
@@ -196,6 +188,5 @@ int skeleton_editor_active_kept(const Reddo2dSkeleton *skeleton, const Reddo2dKe
     }
     return (key->timeline != REDDO2D_TIMELINE_DEFORM) ||
            skeleton_editor_setting_on(R2D_SKELETON_SETTING_SKIN_ATTACHMENTS) ||
-           tree_skin_deforms(skeleton, key, g_skeleton_editor.skin_plain) ||
-           tree_skin_deforms(skeleton, key, skeleton_editor_skin_of(skeleton));
+           (key->skin == g_skeleton_editor.skin_plain) || (key->skin == skeleton_editor_skin_of(skeleton));
 }

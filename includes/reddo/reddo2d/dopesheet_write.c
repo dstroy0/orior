@@ -90,8 +90,8 @@ static int dopesheet_same_timeline(const Reddo2dKey *one, const Reddo2dKey *othe
 {
     const int deform = one->timeline == REDDO2D_TIMELINE_DEFORM;
     return (one->timeline == other->timeline) && (one->target == other->target) &&
-           (!deform ||
-            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name, .other = other->name, .cap = REDDO2D_CHAIN_BYTES));
+           (!deform || ((one->skin == other->skin) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = one->name,
+                                                                 .other = other->name, .cap = REDDO2D_CHAIN_BYTES)));
 }
 
 // The walk of the body of a take. It holds the keys of the skeleton, and the keys of the animation in the order of

@@ -81,10 +81,13 @@ static const char s_spine35[] =
     "\"bones\":[{\"name\":\"root\"}],"
     "\"slots\":[{\"name\":\"a\",\"bone\":\"root\",\"attachment\":\"m\"},{\"name\":\"b\",\"bone\":\"root\"}],"
     "\"skins\":{\"default\":{\"a\":{\"m\":{\"type\":\"mesh\",\"uvs\":[0,0,1,0,0,1],\"triangles\":[0,1,2],"
+    "\"vertices\":[0,0,4,0,0,4],\"hull\":3,\"width\":4,\"height\":4}}},"
+    "\"red\":{\"a\":{\"m\":{\"type\":\"mesh\",\"uvs\":[0,0,1,0,0,1],\"triangles\":[0,1,2],"
     "\"vertices\":[0,0,4,0,0,4],\"hull\":3,\"width\":4,\"height\":4}}}},"
     "\"animations\":{\"bend\":{\"bones\":{\"root\":{\"scale\":[{\"time\":0,\"x\":1,\"y\":1,"
     "\"curve\":[0.25,0,0.75,1]},{\"time\":2,\"x\":2,\"y\":3}]}},"
-    "\"deform\":{\"default\":{\"a\":{\"m\":[{\"time\":0,\"offset\":1,\"vertices\":[2,3]}]}}},"
+    "\"deform\":{\"default\":{\"a\":{\"m\":[{\"time\":0,\"offset\":1,\"vertices\":[2,3]}]}},"
+    "\"red\":{\"a\":{\"m\":[{\"time\":0,\"offset\":2,\"vertices\":[5]}]}}},"
     "\"drawOrder\":[{\"time\":1,\"offsets\":[{\"slot\":\"a\",\"offset\":1}]},{\"time\":2}]}}}";
 
 // A skeleton of the shape of version 4.3: one list of constraints, and a transform with a map of its properties
@@ -150,11 +153,20 @@ static const char s_text35[] = "skeleton shape35\n"
                                "vertices 0 0 4 0 0 -4\n"
                                "end\n"
                                "end\n"
+                               "skin red\n"
+                               "attachment root.a.m mesh width 4 height 4 hull 3\n"
+                               "uvs 0 0 1 0 0 1\n"
+                               "triangles 0 1 2\n"
+                               "vertices 0 0 4 0 0 -4\n"
+                               "end\n"
+                               "end\n"
                                "animation bend\n"
                                "time 0\n"
                                "root.scale(1 1) curve bezier 0.5 1 1.5 2 0.5 1 1.5 3\n"
                                "root.a.deform(m offset 1)\n"
                                "vertices -2 3\n"
+                               "root.a.deform(m skin red offset 2)\n"
+                               "vertices 5\n"
                                "time 1\n"
                                "root.a.draworder(1)\n"
                                "time 2\n"
@@ -280,8 +292,8 @@ static unsigned int skeleton_read_back(const char *text, unsigned int size, Redd
     Reddo2dSkeletonCounts counts;
     *line = 0u;
     *cell = NULL;
-    const unsigned int counted = EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text,
-                                            .length = size, .counts_out = &counts);
+    const unsigned int counted =
+        EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = size, .counts_out = &counts);
     if (counted != REDDO2D_READ)
     {
         return counted;
@@ -336,8 +348,8 @@ static void sample_baked(const CheckSample *sample, const char *bytes, unsigned 
     void *cell = NULL;
     unsigned int read_line = 0u;
     const unsigned int read_answer = skeleton_read_back(bytes, size, &skeleton, &cell, &read_line);
-    const embed_bool whole = (read_answer == REDDO2D_READ) && (skeleton.count.bones != 0u) &&
-                             (skeleton.count.animations != 0u);
+    const embed_bool whole =
+        (read_answer == REDDO2D_READ) && (skeleton.count.bones != 0u) && (skeleton.count.animations != 0u);
     if (cell != NULL)
     {
         g_platform_guard->buf_release(cell, g_view_owner);
@@ -524,8 +536,7 @@ static unsigned int png_read_back(const char *path, Raster *raster)
 static int image_named_as(const char *name, const char *file)
 {
     char named[REDDO2D_CHAIN_BYTES];
-    return (EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg, .name = name, .file_out = named) ==
-            REDDO2D_READ) &&
+    return (EMBED_CALL(reddo2d_spine.image_named, Reddo2dSpineCfg, .name = name, .file_out = named) == REDDO2D_READ) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = named, .other = file, .cap = REDDO2D_CHAIN_BYTES);
 }
 
@@ -598,8 +609,8 @@ static void cut_checked(void)
     // The page of the check is a few dozen bytes as a PNG, far inside s_file. The write puts bytes with no sign, which
     // each char of s_file holds the same
     (void)EMBED_CALL(reddo2d_png.written, Reddo2dPngCfg, .width = CUT_PAGE_WIDTH, .height = CUT_PAGE_HEIGHT,
-                     .raster = &page, .out = (unsigned char *)(void *)s_file, .room = sizeof(s_file),
-                     .size_out = &size, .owner = g_view_owner);
+                     .raster = &page, .out = (unsigned char *)(void *)s_file, .room = sizeof(s_file), .size_out = &size,
+                     .owner = g_view_owner);
     path_joined(folder, "page.png", "", path);
     (void)platform_file_written(path, s_file, size);
     path_joined(folder, "cut.atlas", "", path);
@@ -607,8 +618,8 @@ static void cut_checked(void)
     path_joined(folder, "cut.json", "", path);
     char refused[REDDO2D_ART_PATH];
     unsigned int line = 0u;
-    cli_check(EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = "./images/",
-                         .owner = g_view_owner, .line_out = &line, .path_out = refused) == REDDO2D_READ,
+    cli_check(EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = "./images/", .owner = g_view_owner,
+                         .line_out = &line, .path_out = refused) == REDDO2D_READ,
               "the atlas beside a JSON cuts into the folder of the art");
     Raster frame;
     path_joined(folder, "images/a", ".png", path);
@@ -647,8 +658,8 @@ static void cut_checked(void)
     path_joined(folder, "cut.atlas", "", path);
     (void)platform_file_removed(path);
     path_joined(folder, "none.json", "", path);
-    cli_check(EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = "./images/",
-                         .owner = g_view_owner, .line_out = &line, .path_out = refused) == REDDO2D_READ,
+    cli_check(EMBED_CALL(reddo2d_spine.cut, Reddo2dSpineCfg, .path = path, .images = "./images/", .owner = g_view_owner,
+                         .line_out = &line, .path_out = refused) == REDDO2D_READ,
               "a JSON with no atlas beside it cuts nothing");
 }
 
@@ -703,9 +714,9 @@ static void shapes_checked(void)
         // the text of a fixture is a few thousand bytes
         const unsigned int text_size =
             (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_file, .cap = CHECK_FILE);
-        const unsigned int read_answer =
-            (imported == REDDO2D_READ) ? skeleton_read_back(s_file, text_size, &skeleton, &cell, &read_line)
-                                       : REDDO2D_UNREAD;
+        const unsigned int read_answer = (imported == REDDO2D_READ)
+                                             ? skeleton_read_back(s_file, text_size, &skeleton, &cell, &read_line)
+                                             : REDDO2D_UNREAD;
         if (cell != NULL)
         {
             g_platform_guard->buf_release(cell, g_view_owner);
@@ -779,8 +790,7 @@ static void refusals_checked(void)
     unsigned int line = 0u;
     cli_check((fixture_imported("{\"skeleton\":", "cut", &line) == REDDO2D_MARKUP) && (s_file[0] == '\0'),
               "a file that does not read as JSON is a refusal, and the text stays empty");
-    cli_check(fixture_imported("{\"skeleton\":{\"spine\":\"2.1.27\"},\"bones\":[]}", "old", &line) ==
-                  REDDO2D_UNKNOWN,
+    cli_check(fixture_imported("{\"skeleton\":{\"spine\":\"2.1.27\"},\"bones\":[]}", "old", &line) == REDDO2D_UNKNOWN,
               "a version before 3.5 is a refusal");
     cli_check((fixture_imported("{\"skeleton\":{\"spine\":\"3.8.99\"},\n\"bones\":[{\"name\":\"root\"},\n"
                                 "{\"name\":\"arm\",\"parent\":\"hand\"}]}",

@@ -149,7 +149,8 @@ static void pose_bone_put(Reddo2dPose *pose, const PoseStep *step)
 }
 
 // Whether the deform key `key` moves the attachment of `slot`, as DeformTimeline of Spine finds it. The attachment is
-// the mesh or the path of the name of the key. Else it is a linked mesh that takes the deform keys of that mesh
+// the mesh, the linked mesh or the path of the name of the key in the skin of the key. Else it is a linked mesh that
+// takes the deform keys of that mesh
 static int pose_deformed(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, const Reddo2dKey *key)
 {
     if (slot->attachment == REDDO2D_NONE)
@@ -160,7 +161,9 @@ static int pose_deformed(const Reddo2dPose *pose, const Reddo2dPoseSlot *slot, c
     const int linked =
         (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) && (attachment->value[REDDO2D_ATTACHMENT_TIMELINES] != 0.0);
     attachment = linked ? &pose->skeleton->attachments[attachment->parent] : attachment;
-    return ((attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_PATH)) &&
+    return ((attachment->type == REDDO2D_ATTACHMENT_MESH) || (attachment->type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
+            (attachment->type == REDDO2D_ATTACHMENT_PATH)) &&
+           (attachment->skin == key->skin) &&
            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = attachment->name, .other = key->name,
                       .cap = REDDO2D_CHAIN_BYTES);
 }
@@ -315,8 +318,9 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args)
         // the deform keys of one `slot` make a timeline for each mesh that they name
         while ((end < animation->keys) && (keys[end].timeline == line) &&
                (whole || ((keys[end].target == keys[at].target) &&
-                          ((!deform) || EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[end].name,
-                                                   .other = keys[at].name, .cap = REDDO2D_CHAIN_BYTES)))))
+                          ((!deform) || ((keys[end].skin == keys[at].skin) &&
+                                         EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = keys[end].name,
+                                                    .other = keys[at].name, .cap = REDDO2D_CHAIN_BYTES))))))
         {
             end += 1u;
         }

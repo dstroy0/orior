@@ -318,13 +318,17 @@ scale multiplies it. A timeline holds the setup pose before its first key.
 | a `slot` | `rgba`, `rgb`, `alpha` | a color, a color of 6 digits, or a number from 0 to 1 |
 | a `slot` | `rgba2`, `rgb2` | a color and a dark color |
 | a `slot` | `draworder` | the places that the `slot` moves in the draw order |
-| a `slot` | `deform` | the name of a mesh, and `offset` with the place of the first value that moves |
+| a `slot` | `deform` | the name of a mesh, `skin` with the skin of the mesh, and `offset` with the place of the first value that moves |
 | an `ik` | `mix` | mix, softness, bendPositive, compress and stretch |
 | a `transform` | `mix` | mixRotate, mixX, mixY, mixScaleX, mixScaleY and mixShearY |
 | a `path` | `position`, `spacing` | one value |
 | a `path` | `mix` | mixRotate, mixX and mixY |
 | a `physics` | `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix` | one value |
 | a `physics` | `reset` | none |
+
+A key of `deform` moves the mesh or the path of one skin, as in Spine. `skin` is `default` where it is absent, and it
+comes before `offset`. A linked mesh with `timelines true` moves with the keys of its parent, and one with
+`timelines false` moves with keys of its own.
 
 The lines of `vertices` after a key of `deform` give its values, as Spine gives them. Each value adds to x or y of a
 vertex of the mesh, from the place of `offset`, 0 where it is absent. For a mesh with weights, each value adds to x or y

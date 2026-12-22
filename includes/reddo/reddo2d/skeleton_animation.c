@@ -261,19 +261,31 @@ static unsigned int skeleton_mixes_read(const Reddo2dSkeleton *skeleton, const R
     return REDDO2D_READ;
 }
 
-// The words of a deform key: the name of its mesh, then `offset` and the place of its first offset where it gives
-// one. The offsets come on the lines of `vertices` after it. The answer is REDDO2D_READ, or a refusal
+// The words of a deform key. The name of its mesh comes first, then `skin` and the skin of the mesh. Then come `offset`
+// and the place of its first offset. The skin is `default` where the key gives none. The sort of the names comes before
+// the read of the keys, and so the skin has its place here. The offsets come on the lines of `vertices` after the key.
+//
+// The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_deform_read(const SkeletonRead *read, const Reddo2dChain *chain, Reddo2dKey *key)
 {
-    if ((chain->arguments != 1u) && (chain->arguments != 3u))
+    if ((chain->arguments != 1u) && (chain->arguments != 3u) && (chain->arguments != 5u))
     {
         return REDDO2D_WORD_COUNT;
     }
     unsigned int answer = statement_name_set(key->name, skeleton_argument(chain, 0u));
-    if ((answer == REDDO2D_READ) && (chain->arguments == 3u))
+    const int skinned = (chain->arguments > 1u) && statement_word_is(skeleton_argument(chain, 1u), "skin");
+    const unsigned int found = EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = read->skeleton,
+                                          .name = skinned ? chain->argument[2] : "default");
+    if ((found == REDDO2D_NONE) || (REDDO2D_SKELETON_KIND(found) != REDDO2D_SKELETON_SKIN))
     {
-        answer = statement_word_is(skeleton_argument(chain, 1u), "offset")
-                     ? statement_number(skeleton_argument(chain, 2u), &key->value[REDDO2D_DEFORM_OFFSET])
+        return REDDO2D_NAME_UNKNOWN;
+    }
+    key->skin = REDDO2D_SKELETON_INDEX(found);
+    const unsigned int at = skinned ? 3u : 1u;
+    if ((answer == REDDO2D_READ) && (chain->arguments > at))
+    {
+        answer = statement_word_is(skeleton_argument(chain, at), "offset")
+                     ? statement_number(skeleton_argument(chain, at + 1u), &key->value[REDDO2D_DEFORM_OFFSET])
                      : REDDO2D_UNKNOWN;
     }
     const double offset = key->value[REDDO2D_DEFORM_OFFSET];

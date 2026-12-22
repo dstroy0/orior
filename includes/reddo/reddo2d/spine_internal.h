@@ -24,9 +24,9 @@
 // The count of the rows of a static table. The cast narrows a size_t, and no table of the import holds 100 rows
 #define SPINE_ROWS(rows_) (unsigned int)(sizeof(rows_) / sizeof((rows_)[0]))
 
-// A bone, a `slot` or a constraint of Spine. It holds its name in Spine and its chain in the text. It holds its place in
-// the order of the file, and its node in the JSON. Then come the kind of a constraint, as skeleton.h numbers it, and 0
-// for another record. Last are the mixes of a transform that act, as bits in the order of its mixes
+// A bone, a `slot` or a constraint of Spine. It holds its name in Spine and its chain in the text. It holds its place
+// in the order of the file, and its node in the JSON. Then come the kind of a constraint, as skeleton.h numbers it, and
+// 0 for another record. Last are the mixes of a transform that act, as bits in the order of its mixes
 typedef struct
 {
     char name[REDDO2D_CHAIN_BYTES];
@@ -45,8 +45,10 @@ typedef struct
 
 // A key of an animation. It holds its time, its place in the walk of the timelines, and its timeline as skeleton.h
 // numbers it. Then come its node in the JSON and the node of the next key of its timeline. A node of its own data
-// follows: the name of a mesh, or an offset of the draw order. Each node is 0 where the key has none. Last is its
-// target, a place in the table of the records of its timeline
+// follows: the name of a mesh, or an offset of the draw order. Then comes its target, a place in the table of the
+// records of its timeline.
+//
+// Last is the node of the skin of a deform key. Each node is 0 where the key has none
 typedef struct
 {
     double time;
@@ -56,6 +58,7 @@ typedef struct
     unsigned int next;
     unsigned int data;
     unsigned int target;
+    unsigned int skin;
 } SpineKey;
 
 // An import. It holds the text of the JSON with its tokens, the line of the text that it writes, and the version of
