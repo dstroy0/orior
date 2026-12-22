@@ -14,6 +14,7 @@ extern void test_a_check_of_the_tree_takes_no_place_of_an_open_file(void);
 extern void test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows(void);
 extern void test_a_read_under_the_count_of_an_older_put_refuses(void);
 extern void test_a_skeleton_bakes_once_for_each_text(void);
+extern void test_a_bake_that_its_caller_stops_puts_nothing(void);
 extern void test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame(void);
 extern void test_a_refusal_is_a_text_of_the_head_at_its_line(void);
 
@@ -97,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_skeleton_bakes_once_for_each_text");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_bake_that_its_caller_stops_puts_nothing");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_refusal_is_a_text_of_the_head_at_its_line");
@@ -113,8 +116,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows, "test_the_reads_of_a_sheet_give_its_animation_its_frame_and_its_rows", 124);
   run_test(test_a_read_under_the_count_of_an_older_put_refuses, "test_a_read_under_the_count_of_an_older_put_refuses", 147);
   run_test(test_a_skeleton_bakes_once_for_each_text, "test_a_skeleton_bakes_once_for_each_text", 173);
-  run_test(test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame, "test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame", 186);
-  run_test(test_a_refusal_is_a_text_of_the_head_at_its_line, "test_a_refusal_is_a_text_of_the_head_at_its_line", 205);
+  run_test(test_a_bake_that_its_caller_stops_puts_nothing, "test_a_bake_that_its_caller_stops_puts_nothing", 196);
+  run_test(test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame, "test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame", 219);
+  run_test(test_a_refusal_is_a_text_of_the_head_at_its_line, "test_a_refusal_is_a_text_of_the_head_at_its_line", 238);
 
   return UNITY_END();
 }

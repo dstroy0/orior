@@ -233,9 +233,18 @@ static int r2d_window_opened(R2d *r2d)
     return 1;
 }
 
-// The window run until it closes, with the pacer beside it. The pacer stops after the window
-static void r2d_run(R2d *r2d)
+// The window run until it closes, with the pacer and the baker beside it. Both stop after the window. A skeleton needs
+// the baker, and a game has no sheet. 1, or 0 with the reason said where the system starts no baker
+static int r2d_run(R2d *r2d)
 {
+    if (!r2d->game && !platform_worker_started(&r2d->baker, r2d_baker, r2d))
+    {
+        char reason[ERR_MSG_MAX_LEN];
+        VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
+        command_line_message_put(&(MessageCfg){.id = "r2d.no-baker", .out = &why});
+        (void)mmgr_line_finish(&why);
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = reason) == 0;
+    }
     const int paced = platform_worker_started(&r2d->pacer, r2d_paced, r2d);
     // The first frame, as tab draws it before its run (ui/gui/src/main.c). The size of the window came before the view
     // opened, and that frame did not draw. No wake comes before an input
@@ -247,6 +256,11 @@ static void r2d_run(R2d *r2d)
     {
         platform_worker_joined(&r2d->pacer);
     }
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->baked, .value = R2D_BAKER_ENDED);
+    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->baked});
+    // a worker that did not start is no wait
+    platform_worker_joined(&r2d->baker);
+    return 1;
 }
 
 // Each part given back that the start took, in the opposite order
@@ -301,8 +315,7 @@ int program_main(int word_count, char **words)
     if (r2d_commands_read(r2d) && r2d_view_opened(r2d) && r2d_parts_taken(r2d) && r2d_window_opened(r2d) &&
         r2d_door_opened(r2d))
     {
-        r2d_run(r2d);
-        exit = 0;
+        exit = r2d_run(r2d) ? 0 : 1;
     }
     r2d_door_closed(r2d);
     r2d_given(r2d);

@@ -183,6 +183,39 @@ void test_a_skeleton_bakes_once_for_each_text(void)
     TEST_ASSERT_EQUAL_UINT64(count, r2d_sheets_count());
 }
 
+// the calls that bake_stopped_at_second took
+static unsigned int s_stop_calls;
+
+// the stop of a bake at its second call, for the bake of the count 2 alone
+static int bake_stopped_at_second(unsigned long long run)
+{
+    s_stop_calls += 1u;
+    return (run == 2ULL) && (s_stop_calls >= 2u);
+}
+
+void test_a_bake_that_its_caller_stops_puts_nothing(void)
+{
+    static const char s_other[] = "skeleton other\nsize 16 16\nfps 2\nbone root\nslot root.body attachment square\n"
+                                  "skin default\nattachment root.body.square region\nrect -4 -4 8 8 color ff0000ff\n"
+                                  "end\nend\nanimation move\ntime 0\nroot.translate(px 0 0)\ntime 1\n"
+                                  "root.translate(px 4 0)\nend\n";
+    baked("/t/stop.skeleton", s_square, 1ULL);
+    const unsigned long long count = r2d_sheets_count();
+    s_stop_calls = 0u;
+    EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = "/t", .path = "/t/stop.skeleton", .text = s_other,
+               .size = CLI_UNITY_LENGTH(s_other), .run = 2ULL, .stopped = bake_stopped_at_second);
+    TEST_ASSERT_EQUAL_UINT(2u, s_stop_calls);
+    TEST_ASSERT_EQUAL_UINT64(count, r2d_sheets_count());
+    R2dSheetHead head;
+    TEST_ASSERT_TRUE(head_of("/t/stop.skeleton", &head));
+    TEST_ASSERT_EQUAL_STRING("dot", head.name);
+    // the same text bakes whole after the stop, and its sheet takes the place of the last one
+    EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = "/t", .path = "/t/stop.skeleton", .text = s_other,
+               .size = CLI_UNITY_LENGTH(s_other), .run = 3ULL, .stopped = bake_stopped_at_second);
+    TEST_ASSERT_TRUE(head_of("/t/stop.skeleton", &head));
+    TEST_ASSERT_EQUAL_STRING("other", head.name);
+}
+
 void test_a_bake_keeps_the_line_of_each_bone_and_its_place_in_each_frame(void)
 {
     baked("/t/bones.skeleton", s_square, 1ULL);

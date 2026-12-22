@@ -78,7 +78,8 @@ typedef struct CliServersSheetsCfg CliServersSheetsCfg;
 // The sheet of the skeleton at the whole path `path`, whose text is the `size` bytes at `text`, baked and put. A
 // refusal names the path from the top of the tree `root`, where the path is inside it. A text and art with
 // the digest of the last put bake nothing, and keep the refusal of that put. `run` is the count of the bakes of r2d. A
-// put of a lower count than the last put of the file puts nothing (servers_sheets_bake.c)
+// put of a lower count than the last put of the file puts nothing. Where `stopped` is not NULL, the bake asks it with
+// `run` before each frame, and an answer of 1 ends the bake with no put (servers_sheets_bake.c)
 void r2d_sheets_baked(const CliServersSheetsCfg *args);
 // the count of every put, which grows at each put of any file. A reader whose count changes reads its head again
 unsigned long long r2d_sheets_count(void);
@@ -109,6 +110,7 @@ struct CliServersSheetsCfg
     const char *text;
     unsigned long long size;
     unsigned long long run;
+    int (*stopped)(unsigned long long run);
     unsigned long long puts;
     unsigned int at;
     unsigned int page;

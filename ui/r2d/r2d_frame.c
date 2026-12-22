@@ -4,7 +4,8 @@
 // input that the chrome does not take goes to the skeleton view as the floated view of tab routes it
 // (ui/gui/src/window_floated_view.c). A key that the view passes runs its command of the catalog of r2d.
 //
-// Each frame runs the commands of the door and bakes the sheet again where the text changed. Then it steps the editor
+// Each frame runs the commands of the door, and asks the baker for the sheet where the text changed. The baker bakes on
+// a thread of its own, and the editor shows the last sheet until the new one is there. Then the frame steps the editor
 // and ticks the chrome. Where the window owes a frame, it draws the base, the view, and the chrome's parts over
 // them, in the order of tab (ui/gui/src/window_step.c). Last it tells the pacer the next wake
 #include "r2d.h"
@@ -13,18 +14,50 @@
 #define R2D_DOUBLE_CLICK_MS 500ULL
 #define R2D_CLICK_ADJACENT 4
 
+// whether the baker must stop the bake `run`: the window asked for a later one, or r2d ends
+static int r2d_bake_stopped(unsigned long long run)
+{
+    return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &g_r2d.baked) != run;
+}
+
 // The whole text of the view baked into its sheet, inside the call that reads the text. The bake reads the whole
 // path, and the editor reads the sheet at that path
 static void r2d_text_baked(const EachTextLengthCfg *args)
 {
-    // Explicit cast reads the context as the state that the call gave
-    R2d *const r2d = (R2d *)args->context;
-    r2d->bakes += 1ULL;
+    // Explicit cast reads the context as the count that the baker gave
+    const embed_atomic_word_value *const run = (const embed_atomic_word_value *)args->context;
+    const R2d *const r2d = &g_r2d;
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .root = r2d->root, .path = r2d->path, .text = args->text,
-               .size = args->length, .run = r2d->bakes);
+               .size = args->length, .run = *run, .stopped = r2d_bake_stopped);
 }
 
-// where the serial of the text of the view moved, the text read whole and its sheet baked again
+void r2d_baker(void *context)
+{
+    // Explicit cast reads the context as the state that the start gave
+    R2d *const r2d = (R2d *)context;
+    embed_atomic_word_value done = 0u;
+    for (;;)
+    {
+        embed_atomic_word_value asked =
+            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->baked);
+        if (asked == R2D_BAKER_ENDED)
+        {
+            return;
+        }
+        if (asked == done)
+        {
+            (void)embed_word_wait(
+                &(EmbedWordWaitCfg){.word = &r2d->baked, .old_value = asked, .nanoseconds = EMBED_WAIT_INFINITE});
+            continue;
+        }
+        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = r2d->view_key, .each = r2d_text_baked,
+                         .context = &asked);
+        done = asked;
+        EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
+    }
+}
+
+// where the serial of the text of the view moved, the baker asked for the sheet of the new text
 static void r2d_sheet_baked(R2d *r2d)
 {
     DocumentMarks marks;
@@ -33,8 +66,11 @@ static void r2d_sheet_baked(R2d *r2d)
         return;
     }
     r2d->baked_serial = marks.serial;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = r2d->view_key, .each = r2d_text_baked,
-                     .context = r2d);
+    r2d->bakes += 1ULL;
+    // Explicit cast takes the count of the bakes as a word, which no run of r2d fills
+    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->baked,
+               .value = (embed_atomic_word_value)r2d->bakes);
+    embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->baked});
 }
 
 // The frame drawn: the base, the view where the large name is not there, and the chrome's parts and the eye over them.

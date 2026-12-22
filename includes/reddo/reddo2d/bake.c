@@ -214,6 +214,13 @@ static void bake_roots_made(Bake *bake, unsigned int first, unsigned int count)
     }
 }
 
+// REDDO2D_STOPPED where the caller stops the bake before its next frame, and else REDDO2D_READ
+static unsigned int bake_stop_asked(const Bake *bake)
+{
+    const Reddo2dBakeCfg *const args = bake->args;
+    return ((args->stopped != NULL) && (args->stopped(args->context) != 0)) ? REDDO2D_STOPPED : REDDO2D_READ;
+}
+
 // The frame of the setup pose where the caller asks for it. Then the frames of each animation drawn in turn, one step
 // of the fps apart, from the start of the animation. The physics comes to rest at the start, and a loop goes from the
 // end back to 0. The answer is REDDO2D_READ, or the refusal of a frame
@@ -230,7 +237,10 @@ static unsigned int bake_animations_drawn(Bake *bake)
         const unsigned int first = bake->frames_count;
         for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < frames); index += 1u)
         {
-            answer = bake_frame_drawn(bake, animation, index, (double)index / skeleton->fps);
+            answer = bake_stop_asked(bake);
+            answer = (answer == REDDO2D_READ)
+                         ? bake_frame_drawn(bake, animation, index, (double)index / skeleton->fps)
+                         : answer;
         }
         if (answer == REDDO2D_READ)
         {
@@ -277,6 +287,11 @@ unsigned int bake_page_drawn(Bake *bake, unsigned int page, Raster *page_raster)
         for (unsigned int index = 0u; (answer == REDDO2D_READ) && (index < reach); index += 1u)
         {
             const BakeFrame *const frame = &bake->frames[first + index];
+            answer = bake_stop_asked(bake);
+            if (answer != REDDO2D_READ)
+            {
+                break;
+            }
             // the index of a frame widens to a double, which holds it whole
             bake_pose_stepped(bake, animation, (double)index / skeleton->fps);
             const int drawn = (frame->page == page) && (frame->alias == 0u);

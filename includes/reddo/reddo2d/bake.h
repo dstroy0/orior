@@ -28,6 +28,8 @@ typedef struct Reddo2dBakeCfg Reddo2dBakeCfg;
 // The call that takes the page `page` of a bake. Each pixel holds its colors multiplied by its alpha. The raster lasts
 // until the call returns
 typedef void (*Reddo2dBakePagePut)(void *context, unsigned int page, const Raster *raster);
+// The call that a bake makes before each frame, on the thread of the bake. 1 where the bake must stop there
+typedef int (*Reddo2dBakeStopped)(void *context);
 
 // A bone in a frame: the place of its origin, then the place of its tip one length along its matrix. Both are in the
 // pixels of the frame before its trim, down from its top
@@ -77,6 +79,7 @@ unsigned long long reddo2d_bake_bytes(const Reddo2dBakeCfg *args);
 // - REDDO2D_TABLE_FULL for frames past the room of the regions of the atlas, or pages past REDDO2D_PAGES.
 // - REDDO2D_TEXT_LONG for the name of a region or of a page past REDDO2D_CHAIN_BYTES.
 // - REDDO2D_NO_CELL where the pool has no cell, and the refusal of a paint at the line in `refused_out`.
+// - REDDO2D_STOPPED where `stopped` is not NULL and answered 1 with `context`. The bake then draws no more frames.
 //
 // Where `live` is not NULL, the skeleton plays live, and `live` holds its tables at their counts (live.h). The bake
 // then paints no frame. It fills the capsules and the joints of each frame instead. Each region still holds its pivot,
@@ -142,6 +145,7 @@ struct Reddo2dBakeCfg
     unsigned long long budget;
     Reddo2dAtlas *atlas;
     Reddo2dBakePagePut page_put;
+    Reddo2dBakeStopped stopped;
     void *context;
     const CellOwner *owner;
     unsigned int *refused_out;

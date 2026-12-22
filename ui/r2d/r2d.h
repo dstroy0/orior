@@ -14,8 +14,8 @@
 // R2d has its own catalog of commands (commands.json). Its door takes the commands of that catalog from the command
 // line and from the sessions. The door of tab takes the commands of tab in the same way (reach.h).
 //
-// Three threads run. The window thread takes the inputs and the commands of the door, steps the editor, and draws. The
-// grounds' thread paints the lattice. The pacer wakes the window at the next deadline of the chrome and the editor
+// Four threads run. The window thread takes the inputs and the commands of the door, steps the editor, and draws. The
+// grounds' thread paints the lattice. The baker bakes the sheet of a skeleton, and wakes the window. The pacer wakes the window at the next deadline of the chrome and the editor
 // (main.c, r2d_frame.c, r2d_chrome.c)
 #ifndef R2D_H
 #define R2D_H
@@ -59,6 +59,9 @@
 // greatest value ends the pacer as r2d ends
 #define R2D_PACER_STILL 0u
 #define R2D_PACER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
+// The word of the baker: the count of the bakes that the window asked for, 0 before the first. The greatest value ends
+// the baker as r2d ends
+#define R2D_BAKER_ENDED ((embed_atomic_word_value) ~(embed_atomic_word_value)0u)
 
 // The tools of the strip at their places. First come the two modes and the two views at the foot of animate mode.
 // Then come the play, the floating Preview and the floating Preferences
@@ -96,7 +99,7 @@
 // the count of presses in a row, with the time and place of the last press. Then the serial of the text last baked, and
 // the count of the bakes.
 //
-// Last, whether the door opened, and the pacer with its word, R2D_PACER_*
+// Last, whether the door opened, the pacer with its word, R2D_PACER_*, and the baker with its word, R2D_BAKER_ENDED
 typedef struct
 {
     char root[PATH_MAX_LEN];
@@ -138,6 +141,8 @@ typedef struct
     int door;
     embed_atomic_word paced;
     PlatformWorker pacer;
+    embed_atomic_word baked;
+    PlatformWorker baker;
 } R2d;
 
 // the one r2d of the program (main.c)
@@ -218,7 +223,10 @@ void r2d_tools_lit(const R2dCfg *args);
 // the skeleton. 1 where the skeleton went, 0 with the reason said, and REACH_NONE where `text` is another command
 // (r2d_import.c)
 int r2d_import_run(const R2dCfg *args);
-// The frame of the window: the sheet baked again where the text changed, the editor stepped, and the chrome ticked.
+// The baker: it bakes the sheet of the skeleton for each count that the window asks for, and wakes the window. A new
+// count or the end of r2d stops a bake before its next frame (r2d_frame.c)
+void r2d_baker(void *context);
+// The frame of the window: the baker asked for the sheet where the text changed, the editor stepped, and the chrome ticked.
 // Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the next
 // deadline (r2d_frame.c)
 void r2d_framed(const R2dCfg *args);
