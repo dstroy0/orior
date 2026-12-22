@@ -132,6 +132,7 @@ static void game_shown(GameCompositor *game)
 static void game_woken(void *context)
 {
     GameCompositor *const game = (GameCompositor *)context;
+    (void)EMBED_ATOMIC_EXCHANGE_32(&game->woken, 0u);
     if ((game->ended == 0u) && (EMBED_ATOMIC_EXCHANGE_32(&game->changed, 0u) != 0u))
     {
         game_restarted(game);
@@ -178,12 +179,27 @@ static unsigned int game_hit(const EachInputCfg *args)
     return HIT_CLIENT;
 }
 
+// the window off the screen or back on it: the next wake after it comes back shows the whole frame
+static void game_displayed(const CallbackCfgEachDisplayedCfg *args)
+{
+    GameCompositor *const game = (GameCompositor *)args->context;
+    game->whole = args->displayed ? 1u : game->whole;
+}
+
+// a change of the motion or the scheme of the system: a game has its own motion and its own colors
+static void game_motion(void *context)
+{
+    (void)context;
+}
+
 const SystemEvents g_game_events = {
     .sized = game_sized,
     .input = game_input,
     .woken = game_woken,
     .closing = game_closing,
     .hit = game_hit,
+    .displayed = game_displayed,
+    .motion = game_motion,
 };
 
 void game_paced(void *context)
@@ -195,6 +211,9 @@ void game_paced(void *context)
         {
             platform_paused(GAME_PAUSE_MS);
         }
-        EMBED_CALL(system_table.wake, SystemCfg, .system = game->system);
+        if (EMBED_ATOMIC_EXCHANGE_32(&game->woken, 1u) == 0u)
+        {
+            EMBED_CALL(system_table.wake, SystemCfg, .system = game->system);
+        }
     }
 }

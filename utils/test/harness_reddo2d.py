@@ -68,6 +68,18 @@ LIGHTS_FOLDER = os.path.join(ROOT, "build", "lights_try")
 LIGHTS_REPLAY = ("replay lights", "20 key A pressed", "40 key A released", "50 key D pressed", "51 key D released",
                  "1800 key Escape pressed")
 
+# The numbers of Windows. First is the message that a window answers with no work. Then come the message of a change of
+# the settings, and the setting of the animations. Last is the command of the system menu, with its minimize and its
+# restore. The button of a window in the taskbar sends the same commands
+WM_NULL = 0x0000
+WM_SETTINGCHANGE = 0x001A
+SPI_SETCLIENTAREAANIMATION = 0x1043
+WM_SYSCOMMAND = 0x0112
+SC_MINIMIZE = 0xF020
+SC_RESTORE = 0xF120
+# the name of the step that minimizes the window
+MINIMIZE_STEP = "the minimize"
+
 
 def checks_ran(script, names, label):
     """The checks of `script` run, each one that `names` gives or every one, and their count printed. The exit code"""
@@ -119,10 +131,52 @@ def cmd_demo(a):
     return code or (0 if same else 1)
 
 
+def window_kept(process, handle):
+    """Whether the game of `process` runs after its window `handle` gets a change of the settings, minimizes and
+    restores. Each of them is an event that the system gives the game. A host that is not Windows sends none, and the
+    answer is True"""
+    if os.name != "nt":
+        return True
+    import ctypes
+    import time
+
+    user32 = ctypes.windll.user32
+    user32.SendMessageTimeoutW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t,
+                                           ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p)
+    user32.PostMessageW.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t)
+    user32.IsIconic.argtypes = (ctypes.c_void_p,)
+    steps = (("the change of the settings",
+              lambda: user32.SendMessageTimeoutW(handle, WM_SETTINGCHANGE, SPI_SETCLIENTAREAANIMATION, 0, 0, 1000,
+                                                 None)),
+             (MINIMIZE_STEP, lambda: user32.PostMessageW(handle, WM_SYSCOMMAND, SC_MINIMIZE, 0)),
+             ("the restore", lambda: user32.PostMessageW(handle, WM_SYSCOMMAND, SC_RESTORE, 0)))
+    for name, step in steps:
+        step()
+        time.sleep(0.5)
+        # Windows keeps a program that faults for some seconds before its exit. A message to its window then waits for
+        # the exit, and Windows can answer it as the program ends. Thus the answer counts only while the program runs
+        answered = user32.SendMessageTimeoutW(handle, WM_NULL, 0, 0, 0, 10000, None)
+        time.sleep(0.5)
+        shown = user32.IsIconic(handle) == (1 if name == MINIMIZE_STEP else 0)
+        if answered and shown and (process.poll() is None):
+            continue
+        try:
+            print("lights: the game ended at %s, exit 0x%08X" % (name, process.wait(timeout=5) & 0xFFFFFFFF),
+                  flush=True)
+        except subprocess.TimeoutExpired:
+            print("lights: the window does not take %s" % name, flush=True)
+        return False
+    print("lights: the game runs after a change of the settings, a minimize and a restore", flush=True)
+    return True
+
+
 def cmd_lights(a):
     """The lights example played in its window from its replay. The window goes onto the harness's display, and after
     `at` seconds its pixels go to build/harness/NAME.png. Then the harness ends the game. The output of the game goes
-    to build/lights_try/lights.log, and the harness prints that log where the window does not show"""
+    to build/lights_try/lights.log, and the harness prints that log where the window does not show.
+
+    On Windows the harness then sends the window a change of the settings of the system, minimizes it and restores it.
+    The game must run after them"""
     import time
 
     import harness_window
@@ -151,7 +205,7 @@ def cmd_lights(a):
         path = harness_window.shot_path(a.to)
         width, height = harness_window.shot_written(handle, rect, 0, 0, path)
         print("lights: shot %d x %d: %s" % (width, height, path), flush=True)
-        return 0
+        return 0 if window_kept(process, handle) else 1
     finally:
         if process.poll() is None:
             process.terminate()

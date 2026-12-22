@@ -37,6 +37,9 @@
 // second that `--speed` gives come next, 0 for the speed of the game. Then it holds the window, the pacer thread and
 // the word that stops the pacer. It also holds the end of the game with the step whose digest differs.
 //
+// The pacer sets `woken` at a wake, and the window clears it as it takes the wake. While it is 1, the pacer sends no
+// other wake. Thus the queue of the window holds one wake at most, and a slow frame keeps no input back.
+//
 // The watch sets `changed` at a save, and `refused` is 1 while the files of the game refuse. `whole` is 1 where the
 // next wake draws the whole frame: at the start of a run, and after the window changes its size
 typedef struct
@@ -54,6 +57,7 @@ typedef struct
     System *system;
     PlatformWorker pacer;
     embed_atomic_u32 stopped;
+    embed_atomic_u32 woken;
     unsigned int ended;
     unsigned int differs;
     unsigned long long differs_step;

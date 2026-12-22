@@ -37,7 +37,9 @@ typedef struct
 // scale that the system draws at and the milliseconds of one refresh of its monitor. Also an input, the thread woken by
 // another, and the system's request to close. Also where the pointer on the input is, as thread.h names the places, for
 // the system's own drag and resize. Also the window gone off the screen, minimized or unmapped, `displayed` 0, or back
-// on it, 1. Also a change in the system's wish for less motion, or in its light or dark scheme
+// on it, 1. Also a change in the system's wish for less motion, or in its light or dark scheme.
+//
+// The system calls each of them with no test. A window that does nothing for an event gives a call that does nothing
 typedef struct
 {
     void (*sized)(const EachWidthHeightScaleCfg *args);
