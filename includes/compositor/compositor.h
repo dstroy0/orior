@@ -20,6 +20,7 @@
 #ifndef COMPOSITOR_H
 #define COMPOSITOR_H
 #include "../raster/raster.h"
+#include "embed_atomic.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"
 #include "skyline.h"
@@ -420,7 +421,7 @@ typedef struct
 typedef struct
 {
     Skyline skyline;
-    embed_u32 stamp;
+    embed_atomic_u32 stamp;
     int pinned;
 } CompositorPage;
 
@@ -472,11 +473,11 @@ typedef struct
     embed_u32 tile;
 } CompositorLightPlace;
 
-// A light tile: the place that it serves, plus 1, or 0 for none, and the stamp of the last compose that read it
+// A light tile, one word that the workers of a compose take by a compare and swap. The low half is the place that it
+// serves, plus 1, or 0 for none. The high half is the stamp of the last compose that read it
 typedef struct
 {
-    embed_u32 place;
-    embed_u32 stamp;
+    embed_atomic_u64 use;
 } CompositorLightTile;
 
 // A profile of the composes of a compositor: the clock that the caller gives, in nanoseconds, and the time of each
@@ -490,6 +491,33 @@ typedef struct
     embed_u32 lamps_kept;
 } CompositorProfile;
 
+// the most workers that make the tiles of a surface at once
+#define COMPOSITOR_LANES 16u
+
+// The work of a lit tile, which one worker of a compose holds alone. It holds the pixels of one command and the
+// normals, four floats a pixel. It holds the light of each blend style over the tile, three floats a pixel. It holds
+// the self plane, the stencil and the unshadow plane, three floats a pixel. It holds the texels of the light.
+//
+// Then comes what each lamp gives over a tile, which the layers of the tile share, with the digest of each. Then come
+// the lamps and the edges that reach the tile, with the terms of each edge, in the room of the lamps. Last come the
+// times of the worker, and the profile that takes them, NULL for none
+typedef struct
+{
+    embed_u32 *lamp_pixels;
+    float *lamp_normals;
+    float *lamp_field;
+    float *lamp_planes;
+    float *lamp_texels;
+    CompositorReach *lamp_reach;
+    embed_u64 *reach_digest;
+    embed_u32 *lamp_reaching;
+    embed_u32 *edge_reaching;
+    embed_u32 *edge_block;
+    CompositorWedge *edge_wedge;
+    CompositorProfile timed;
+    CompositorProfile *profile;
+} CompositorLane;
+
 // The sizes of a compositor. They are the widest and tallest surface, and the most commands that a layer records. Then
 // come the rectangles that the clip ring of a surface holds before it folds. Then come the retained tiles of all the
 // surfaces together. Then come the side of an atlas page in pixels, a power of 2 no more than 4096, and how many pages.
@@ -500,8 +528,12 @@ typedef struct
 // More sets than `lit` on one layer give the same pixels, as the tile makes the light of a set again. The lamps, the
 // freeform points and the caster edges go in a room that the caller gives (compositor_lamp.roomed).
 //
-// Last comes `light_tiles`, the light tiles that keep the light of the lamps from one compose to the next, about 51 KB
-// each. It is 0 for a compositor that keeps no light. Fewer light tiles than the lamps need give the same pixels
+// Then comes `light_tiles`, the light tiles that keep the light of the lamps from one compose to the next, about 51 KB
+// each. It is 0 for a compositor that keeps no light. Fewer light tiles than the lamps need give the same pixels.
+//
+// Last comes `workers`, the threads that make the tiles of a lit surface at once, the caller among them. It is
+// COMPOSITOR_LANES at most, and 0 is the same as 1. Each worker takes work of its own, about 1.6 MB. Any count gives
+// the same pixels
 struct CompositorLimitsCfg
 {
     embed_u32 width_max;
@@ -515,6 +547,7 @@ struct CompositorLimitsCfg
     embed_u32 items_max;
     embed_u32 lit;
     embed_u32 light_tiles;
+    embed_u32 workers;
 };
 
 // A layer of a surface. It holds the commands that it recorded last and the commands that it records now, with how many
@@ -590,18 +623,15 @@ typedef struct
 // entries past the ranges, with its mask. It is also the ranges and how many. It is the contrast tables that lift a
 // run, a byte of coverage to a byte for each band. Then is the stamp that each compose moves on.
 //
-// Last is the work of a lit tile, all surfaces share it. It holds a tile of one command's pixels and a tile of normals,
-// four floats a pixel. It holds the light of each blend style over the tile, three floats a pixel. It holds the self
-// plane, the stencil and the unshadow plane of the tile, three floats a pixel.
+// Then come the lanes and how many of them, and the list of the tiles that a compose makes. All surfaces share them.
 //
 // Then comes the light that the lamps keep (compositor_kept.c). It is a place for each lamp of a tile, a record of each
 // light tile, and the pixels of the light tiles. It is the count of the tiles of the largest surface, and the light
-// tile that the next lamp asks. It is also the stamp that each new image moves on. Then comes what each lamp gives over
-// a tile, which the layers of the tile share, with the digest of each.
+// tile that the next lamp asks. It is also the stamp that each new image moves on.
 //
-// Then come the lamps and the edges that reach the tile, with the terms of each edge, in the room of the lamps. The
-// room holds the lamps with their boxes, the points and the edges of each surface, at the counts that it names. The
-// caller owns the block of the room. Last is the profile that each compose adds its times to, NULL for none
+// Then comes the room of the lamps. The room holds the lamps with their boxes, the points and the edges of each
+// surface, at the counts that it names. The caller owns the block of the room. Last is the profile that each compose
+// adds its times to, NULL for none. A step that several workers do at once adds the mean of their times
 typedef struct
 {
     CompositorLimitsCfg limits;
@@ -620,23 +650,15 @@ typedef struct
     embed_u32 reserved;
     unsigned char contrast[COMPOSITOR_BANDS][256];
     embed_u32 stamp;
-    embed_u32 *lamp_pixels;
-    float *lamp_normals;
-    float *lamp_field;
-    float *lamp_planes;
-    float *lamp_texels;
+    CompositorLane lane[COMPOSITOR_LANES];
+    embed_u32 lanes;
+    embed_u32 *made_cell;
     CompositorLightPlace *light_place;
     CompositorLightTile *light_tile;
     float *light_pool;
     embed_u32 light_cells;
-    embed_u32 light_next;
+    embed_atomic_u32 light_next;
     embed_u32 image_stamp;
-    CompositorReach *lamp_reach;
-    embed_u64 *reach_digest;
-    embed_u32 *lamp_reaching;
-    embed_u32 *edge_reaching;
-    embed_u32 *edge_block;
-    CompositorWedge *edge_wedge;
     void *room;
     embed_u32 lamps_room;
     embed_u32 points_room;

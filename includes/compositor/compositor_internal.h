@@ -159,7 +159,8 @@ int compositor_part_draw(const CompositorPartCfg *args);
 // 2D renderer of Unity. They are multiply, additive, and each of the two with the red mask (compositor_lamp.c)
 void compositor_lamp_styles(CompositorStyle *style, const CompositorStyle *styles);
 // The layer `layer` of `surface_read` drawn over the tile `rect` of the target in the light of the lamps of the
-// surface. Then each lamp whose top layer it is adds its light in empty space (compositor_lamp.c)
+// surface. Then each lamp whose top layer it is adds its light in empty space. The call works in the lane `lane`
+// (compositor_lamp.c)
 void compositor_lamp_layer(const CompositorPartCfg *args);
 
 struct CompositorDrawCfg
@@ -182,6 +183,7 @@ struct CompositorPartCfg
     Compositor *compositor;
     const CompositorSurface *surface_read;
     const CompositorLayer *layer_read;
+    CompositorLane *lane;
     embed_u32 layer;
     const CompositorCommand *command;
     embed_u32 *target;

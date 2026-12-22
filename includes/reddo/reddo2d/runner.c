@@ -53,7 +53,8 @@ static unsigned int run_compositor_begun(Reddo2dRunner *runner, unsigned int sca
                                         .glyphs_max = REDDO2D_RUNNER_GLYPHS,
                                         .items_max = 1u,
                                         .lit = lit ? run_light_sets(&runner->play.game) : 0u,
-                                        .light_tiles = lit ? light_tiles : 0u};
+                                        .light_tiles = lit ? light_tiles : 0u,
+                                        .workers = lit ? platform_processors() : 0u};
     const embed_u64 bytes = compositor_compositor.bytes(&limits);
     runner->compositor_block = (bytes != 0u) ? g_platform_guard->persistent_buf_alloc(bytes, runner->owner) : NULL;
     const int begun = (runner->compositor_block != NULL) &&

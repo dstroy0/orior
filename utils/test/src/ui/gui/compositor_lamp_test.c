@@ -447,8 +447,8 @@ static void reached_checked(void)
                   (reached.box.width == 29) && (reached.box.height == 41) && (reached.tiles.x == 0) &&
                   (reached.tiles.y == 0) && (reached.tiles.width == 1) && (reached.tiles.height == 1),
               "a spot reaches the tile that its box covers");
-    cli_check((reached.edges == 3u) && (s_compositor.edge_reaching[0] == 0u) && (s_compositor.edge_reaching[1] == 1u) &&
-                  (s_compositor.edge_reaching[2] == 3u),
+    cli_check((reached.edges == 3u) && (s_compositor.lane[0].edge_reaching[0] == 0u) &&
+                  (s_compositor.lane[0].edge_reaching[1] == 1u) && (s_compositor.lane[0].edge_reaching[2] == 3u),
               "a spot reaches the edges that cast into its box, and no edge past the box or on its own line");
     cli_check(reached_read(0u, 1u, COMPOSITOR_CONTENT, &reached) && (reached.box.width == (embed_i32)TEST_WIDTH) &&
                   (reached.tiles.width == 1) && (reached.edges == 0u),
@@ -1098,6 +1098,107 @@ static void cones_checked(void)
     cli_check(same, "the light of a cone is the same where the tiles cut it at other places");
 }
 
+// The workers of the check, and the draws of its scene
+#define LANES_WORKERS 8u
+#define LANES_DRAWS 40u
+
+static unsigned char s_lanes_block[1u << 25u];
+static unsigned char s_lanes_room[1u << 18u];
+static embed_u32 s_lanes_raster[LANES_DRAWS][WIDE * WIDE];
+
+// The scene of the check of the workers, on a compositor of `workers` workers and `light_tiles` light tiles. Its boxes
+// move and its lamps change from draw to draw, and some draws are whole. The first run writes the raster of each draw.
+// Each other run compares its rasters with those. The answer is 1 where each call holds and each pixel is the same
+static int lanes_run(embed_u32 workers, embed_u32 light_tiles, int first)
+{
+    const CompositorLimitsCfg limits = {.width_max = WIDE,
+                                        .height_max = WIDE,
+                                        .commands_max = 64u,
+                                        .ring_max = 4u,
+                                        .tiles_max = 32u,
+                                        .atlas_side = 64u,
+                                        .atlas_pages = 2u,
+                                        .glyphs_max = 64u,
+                                        .items_max = 64u,
+                                        .lit = 1u,
+                                        .light_tiles = light_tiles,
+                                        .workers = workers};
+    const CompositorRoomCfg room = {&s_compositor, s_lanes_room, sizeof(s_lanes_room), 8u, 16u, 16u};
+    s_compositor = (Compositor){0};
+    // the pool has a tile for each cell of the backdrop, which is kept and which no lamp lights
+    int same = (compositor_compositor.bytes(&limits) <= sizeof(s_lanes_block)) &&
+               EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                          .block = s_lanes_block, .bytes = sizeof(s_lanes_block)) &&
+               compositor_lamp.roomed(&room) &&
+               EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                          .width = WIDE, .height = WIDE, .clear = TEST_CLEAR, .retained = 1u << COMPOSITOR_BACKDROP);
+    cli_check(same, "the compositor of the workers opens in its block");
+    for (embed_u32 at = 0u; (at < LANES_DRAWS) && same; at += 1u)
+    {
+        const float moved = (float)((at < 20u) ? at : (40u - at));
+        // the backdrop changes at each fourth draw, and the content at each draw
+        const embed_u32 layers[2] = {COMPOSITOR_BACKDROP, COMPOSITOR_CONTENT};
+        const embed_u32 sides[2] = {WIDE, 160u + (at % 7u)};
+        const embed_u32 colors[2] = {0xff000000u | ((at / 4u) * 0x040404u), 0xffc0a080u};
+        for (embed_u32 layer = 0u; layer < 2u; layer += 1u)
+        {
+            EMBED_CALL(compositor_compositor_record.begin, CompositorLayerCfg, .compositor = &s_compositor,
+                       .surface = 0u, .layer = layers[layer]);
+            same &= EMBED_CALL(compositor_compositor_record.fill, CompositorFillCfg, .compositor = &s_compositor,
+                               .surface = 0u, .layer = layers[layer], .x = 0, .y = 0,
+                               .width = COMPOSITOR_FIXED(sides[layer]), .height = COMPOSITOR_FIXED(WIDE),
+                               .color = colors[layer]);
+            (void)EMBED_CALL(compositor_compositor_record.end, CompositorLayerCfg, .compositor = &s_compositor,
+                             .surface = 0u, .layer = layers[layer]);
+        }
+        // the first lamp changes at each tenth draw, and the second stays
+        CompositorLamp lamps[2] = {wide_lamp((at / 10u) % 5u), wide_lamp(1u)};
+        lamps[0].volume = 0.3f;
+        lamps[0].volume_shadow = 0.8f;
+        lamps[1].x = 230.5f;
+        CompositorEdge edges[8];
+        wide_box(edges, 0u, 60.0f + (3.0f * moved), 100.0f);
+        wide_box(edges, 4u, 190.0f, 180.0f);
+        same &= EMBED_CALL(compositor_lamp.set, CompositorLampsCfg, .compositor = &s_compositor, .surface = 0u,
+                           .lamps = lamps, .count = 2u, .points = NULL, .point_count = 0u, .styles = NULL,
+                           .light_scale = ((at / 5u) % 4u == 3u) ? 0.5f : 1.0f) &&
+                casters_set(edges, 8u);
+        if ((at % 3u) == 0u)
+        {
+            EMBED_CALL(compositor_compositor.damage, CompositorDamageCfg, .compositor = &s_compositor, .surface = 0u,
+                       .rect = {0, 0, (embed_i32)WIDE, (embed_i32)WIDE});
+        }
+        (void)wide_composed(0u);
+        embed_u32 *const kept = s_lanes_raster[at];
+        if (first)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept, .src = s_wide[0], .bytes = sizeof(s_wide[0]));
+        }
+        same &= EMBED_CALL(memor.cmp, MemoriaCfg, .src = kept, .other = s_wide[0], .bytes = sizeof(s_wide[0])) == 0;
+    }
+    return same;
+}
+
+// Any count of workers gives the pixels of one, with light tiles for each lamp, with too few, and with none
+static void lanes_checked(void)
+{
+    cli_check(lanes_run(1u, 0u, 1), "one worker draws the scene of the check, and no lamp keeps its light");
+    cli_check(lanes_run(1u, 48u, 0), "one worker gives the same pixels where the lamps keep their light");
+    int same = 1;
+    for (embed_u32 round = 0u; round < 6u; round += 1u)
+    {
+        same &= lanes_run(2u + (round * 2u), 48u, 0);
+    }
+    cli_check(same, "several workers give the pixels of one");
+    same = 1;
+    for (embed_u32 round = 0u; round < 6u; round += 1u)
+    {
+        same &= lanes_run(LANES_WORKERS, 5u, 0);
+    }
+    cli_check(same, "several workers that contend for five light tiles give the pixels of one");
+    cli_check(lanes_run(LANES_WORKERS, 0u, 0), "several workers with no light tiles give the pixels of one");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -1126,5 +1227,6 @@ int program_main(int word_count, char **words)
     changes_checked();
     kept_checked();
     cones_checked();
+    lanes_checked();
     return cli_on_check();
 }

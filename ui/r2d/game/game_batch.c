@@ -267,7 +267,7 @@ int r2d_game_editor_edge(const R2dGameEditorCfg *args)
     }
     const Compositor *const compositor = &s_batches.runner->compositor;
     const CompositorEdge *const edge =
-        &compositor->surface[GAME_BATCH_SURFACE].edge[compositor->edge_reaching[args->index]];
+        &compositor->surface[GAME_BATCH_SURFACE].edge[compositor->lane[0].edge_reaching[args->index]];
     // an edge of a room lies far inside an int, and its fraction of a pixel does not show
     *args->body_out = (R2dGameEditorBody){.x0 = (int)edge->x0,
                                           .y0 = (int)edge->y0,

@@ -78,7 +78,7 @@ unsigned char *compositor_atlas_place(Compositor *compositor, unsigned char *pla
         // a page's side is at most 4096, inside the 65535 of a skyline
         skyline->page_width = limits->atlas_side;
         skyline->page_height = limits->atlas_side;
-        page->stamp = 0u;
+        EMBED_ATOMIC_STORE(&page->stamp, 0u);
         page->pinned = 0;
         EMBED_CALL(compositor_skyline.cleared, SkylineCfg, .skyline = skyline);
     }
@@ -245,8 +245,9 @@ EMBED_INLINE embed_u32 atlas_room(const AtlasCtx *args)
     embed_u32 oldest = compositor->limits.atlas_pages;
     for (embed_u32 page = 0u; page < compositor->limits.atlas_pages; page += 1u)
     {
-        if (!compositor->page[page].pinned && ((oldest == compositor->limits.atlas_pages) ||
-                                               (compositor->page[page].stamp < compositor->page[oldest].stamp)))
+        if (!compositor->page[page].pinned &&
+            ((oldest == compositor->limits.atlas_pages) ||
+             (EMBED_ATOMIC_LOAD(&compositor->page[page].stamp) < EMBED_ATOMIC_LOAD(&compositor->page[oldest].stamp))))
         {
             oldest = page;
         }
@@ -324,7 +325,7 @@ embed_u32 compositor_glyph_bake(const CompositorGlyphBakeCfg *args)
             __builtin_memcpy(bytes + ((embed_u64)(y + row) * side) + x, args->coverage + ((embed_u64)row * args->width),
                              args->width);
         }
-        compositor->page[page].stamp = compositor->stamp;
+        EMBED_ATOMIC_STORE(&compositor->page[page].stamp, compositor->stamp);
     }
     else if ((args->width != 0u) && (args->height != 0u))
     {
@@ -350,7 +351,7 @@ embed_u32 compositor_glyph_bake(const CompositorGlyphBakeCfg *args)
                              args->width);
         }
         taken->pinned |= (ranged != COMPOSITOR_NO_GLYPH);
-        taken->stamp = compositor->stamp;
+        EMBED_ATOMIC_STORE(&taken->stamp, compositor->stamp);
     }
     CompositorGlyphEntry *const put = &compositor->entry[entry];
     put->key = key;

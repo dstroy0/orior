@@ -130,7 +130,8 @@ typedef struct
     float blue;
 } LampLight;
 
-// The work of a lit tile: the compositor, the surface, the layer and its number, the target, its stride and the tile.
+// The work of a lit tile: the compositor and the lane of the worker, the surface, the layer and its number. It is the
+// target, its stride and the tile.
 // Then comes the work, the tile and the reach of a texel of the light about it, cut to the surface. The normals and the
 // planes of the shadows cover the work.
 //
@@ -143,6 +144,7 @@ typedef struct
 typedef struct
 {
     Compositor *compositor;
+    CompositorLane *lane;
     const CompositorSurface *surface;
     const CompositorLayer *layer;
     embed_u32 layer_index;
@@ -812,7 +814,7 @@ static void lamp_shape_fill(const LampTile *tile, const CompositorEdge *edge)
     const embed_i32 from_y = (embed_i32)arith_floor_whole_f32(top);
     const embed_i32 to_x = (embed_i32)arith_ceil_whole_f32(right);
     const embed_i32 to_y = (embed_i32)arith_ceil_whole_f32(bottom);
-    float *const planes = tile->compositor->lamp_planes;
+    float *const planes = tile->lane->lamp_planes;
     for (embed_i32 row = from_y; row < to_y; row += 1)
     {
         for (embed_i32 column = from_x; column < to_x; column += 1)
@@ -873,8 +875,8 @@ static float lamp_shadow_aimed(const LampTerms *terms, const CompositorEdge *edg
 static void lamp_cast(const LampTile *tile, const LampTerms *terms, float x, float y, CompositorReach *reach)
 {
     const CompositorLamp *const lamp = terms->lamp;
-    const embed_u32 *const reaching = tile->compositor->edge_reaching;
-    const CompositorWedge *const wedges = tile->compositor->edge_wedge;
+    const embed_u32 *const reaching = tile->lane->edge_reaching;
+    const CompositorWedge *const wedges = tile->lane->edge_wedge;
     reach->cast = terms->whole;
     reach->cast_other = terms->whole_other;
     const float way_x = x - lamp->x;
@@ -890,7 +892,7 @@ static void lamp_cast(const LampTile *tile, const LampTerms *terms, float x, flo
     float other = terms->whole_other;
     for (embed_u32 next = 0u; (next < terms->near) && (other < 1.0f); next += 1u)
     {
-        const embed_u32 at = tile->compositor->edge_block[next];
+        const embed_u32 at = tile->lane->edge_block[next];
         const CompositorEdge *const edge = &tile->surface->edge[reaching[at]];
         // an edge with self shadows adds nothing once the shadow of all the edges is full
         if (edge->self && (shadow >= 1.0f))
@@ -932,7 +934,7 @@ static void lamp_cast(const LampTile *tile, const LampTerms *terms, float x, flo
 // shapes the cast of the edges first
 static float lamp_shadow(const LampTile *tile, const LampTerms *terms, const CompositorReach *reach, embed_u32 place)
 {
-    const float *const plane = tile->compositor->lamp_planes + ((embed_u64)place * 3u);
+    const float *const plane = tile->lane->lamp_planes + ((embed_u64)place * 3u);
     const int stencil = plane[1] > 0.0f;
     const float curved = lamp_curve(stencil ? reach->cast_other : reach->cast, terms->shadow_power);
     const float projected = stencil ? (curved * (1.0f - plane[2])) : curved;
@@ -978,7 +980,7 @@ static int lamp_piece_draw(const LampTile *tile, const CompositorLayer *read, co
                              .surface_read = tile->surface,
                              .layer_read = read,
                              .command = command,
-                             .target = tile->compositor->lamp_pixels + lamp_work_place(tile, piece->x, piece->y),
+                             .target = tile->lane->lamp_pixels + lamp_work_place(tile, piece->x, piece->y),
                              .stride = (embed_u32)tile->work.width,
                              .rect = *piece,
                              .lamps = 1,
@@ -989,8 +991,8 @@ static int lamp_piece_draw(const LampTile *tile, const CompositorLayer *read, co
 // pixels of the part are clear after
 static void lamp_planes_part(const LampTile *tile, const CompositorCommand *command, const CompositorRect *part)
 {
-    embed_u32 *const pixels = tile->compositor->lamp_pixels;
-    float *const planes = tile->compositor->lamp_planes;
+    embed_u32 *const pixels = tile->lane->lamp_pixels;
+    float *const planes = tile->lane->lamp_planes;
     for (embed_i32 row = part->y; row < (part->y + part->height); row += 1)
     {
         for (embed_i32 column = part->x; column < (part->x + part->width); column += 1)
@@ -1019,7 +1021,7 @@ static void lamp_planes_part(const LampTile *tile, const CompositorCommand *comm
 static void lamp_planes_make(const LampTile *tile)
 {
     const CompositorSurface *const surface = tile->surface;
-    __builtin_memset(tile->compositor->lamp_planes, 0,
+    __builtin_memset(tile->lane->lamp_planes, 0,
                      (embed_u64)tile->work.width * (embed_u64)tile->work.height * 3ULL * sizeof(float));
     CompositorRect piece[9];
     const embed_u32 pieces = lamp_pieces(tile, piece);
@@ -1366,13 +1368,13 @@ static int lamp_terms_make(const LampTile *tile, const CompositorLamp *lamp, con
     }
     const float soft_cosine = arith_cos_f32(lamp_saturate(lamp->shadow_softness) * LAMP_SOFT_ANGLE);
     terms->soft_cosine = soft_cosine;
-    embed_u32 *const reaching = tile->compositor->edge_reaching;
+    embed_u32 *const reaching = tile->lane->edge_reaching;
     for (embed_u32 at = 0u; at < tile->surface->edges; at += 1u)
     {
         const CompositorEdge *const edge = &tile->surface->edge[at];
         if (edge->cast && (((edge->layers >> tile->layer_index) & 1u) != 0u) &&
             lamp_edge_reaches(terms, edge, lamp->x, lamp->y, soft_cosine) &&
-            (terms->aimed || lamp_wedge_make(lamp, edge, &tile->compositor->edge_wedge[terms->edges])))
+            (terms->aimed || lamp_wedge_make(lamp, edge, &tile->lane->edge_wedge[terms->edges])))
         {
             reaching[terms->edges] = at;
             terms->edges += 1u;
@@ -1418,7 +1420,7 @@ static void lamp_change_mark(const LampChange *change)
     {
         return;
     }
-    const LampTile tile = {.compositor = change->compositor, .surface = surface};
+    const LampTile tile = {.compositor = change->compositor, .lane = &change->compositor->lane[0], .surface = surface};
     const float soft_cosine = arith_cos_f32(lamp_saturate(lamp->shadow_softness) * LAMP_SOFT_ANGLE);
     // a tile is far inside an int
     const embed_i32 side = (embed_i32)COMPOSITOR_TILE;
@@ -1551,8 +1553,8 @@ static const CompositorImage *lamp_image(const Compositor *compositor, const Com
 static void lamp_normals_part(const LampTile *tile, const CompositorCommand *command, const CompositorRect *part)
 {
     const Compositor *const compositor = tile->compositor;
-    float *const normal = compositor->lamp_normals;
-    embed_u32 *const pixels = compositor->lamp_pixels;
+    float *const normal = tile->lane->lamp_normals;
+    embed_u32 *const pixels = tile->lane->lamp_pixels;
     const CompositorImage *const map = lamp_image(compositor, command, command->normals);
     // green is the way up the image, and down the surface is the other way
     const float sign_x = ((command->flip & COMPOSITOR_FLIP_ACROSS) != 0u) ? -1.0f : 1.0f;
@@ -1592,7 +1594,7 @@ static void lamp_normals_part(const LampTile *tile, const CompositorCommand *com
 // pixels, a piece at a time. The work pixels are clear after each command
 static void lamp_normals_make(const LampTile *tile)
 {
-    __builtin_memset(tile->compositor->lamp_normals, 0,
+    __builtin_memset(tile->lane->lamp_normals, 0,
                      (embed_u64)tile->work.width * (embed_u64)tile->work.height * 4ULL * sizeof(float));
     CompositorRect piece[9];
     const embed_u32 pieces = lamp_pieces(tile, piece);
@@ -1620,7 +1622,7 @@ static void lamp_normals_make(const LampTile *tile)
 static float lamp_facing(const LampTile *tile, const LampTerms *terms, embed_u32 place, float x, float y)
 {
     const CompositorLamp *const lamp = terms->lamp;
-    const float *const normal = tile->compositor->lamp_normals + ((embed_u64)place * 4u);
+    const float *const normal = tile->lane->lamp_normals + ((embed_u64)place * 4u);
     const float normal_length =
         arith_root_f32((normal[0] * normal[0]) + (normal[1] * normal[1]) + (normal[2] * normal[2]));
     if ((normal[3] <= 0.0f) || (normal_length < LAMP_NEAR))
@@ -1659,7 +1661,7 @@ static float lamp_facing(const LampTile *tile, const LampTerms *terms, embed_u32
 // box, and it covers none
 static int lamp_edge_covers(const LampTile *tile, const LampTerms *terms, embed_u32 at)
 {
-    const CompositorEdge *const edge = &tile->surface->edge[tile->compositor->edge_reaching[at]];
+    const CompositorEdge *const edge = &tile->surface->edge[tile->lane->edge_reaching[at]];
     const float edge_x = edge->x1 - edge->x0;
     const float edge_y = edge->y1 - edge->y0;
     const float aim_side = lamp_cross(edge_x, edge_y, terms->aim_x, terms->aim_y);
@@ -1673,7 +1675,7 @@ static int lamp_edge_covers(const LampTile *tile, const LampTerms *terms, embed_
                                    .second_y = terms->aim_y,
                                    .light_side = -aim_side,
                                    .orient = (aim_side < 0.0f) ? 1.0f : -1.0f};
-    const CompositorWedge wedge = terms->aimed ? aimed : tile->compositor->edge_wedge[at];
+    const CompositorWedge wedge = terms->aimed ? aimed : tile->lane->edge_wedge[at];
     const float corner_x[2] = {(float)terms->left - 0.5f, (float)terms->right + 1.5f};
     const float corner_y[2] = {(float)terms->top - 0.5f, (float)terms->bottom + 1.5f};
     int covers = 1;
@@ -1702,10 +1704,10 @@ static LampTerms lamp_block_make(const LampTile *tile, const LampTerms *terms, e
     block.right = right;
     block.top = top;
     block.bottom = bottom;
-    embed_u32 *const list = tile->compositor->edge_block;
+    embed_u32 *const list = tile->lane->edge_block;
     for (embed_u32 at = 0u; (at < terms->edges) && (block.whole_other < 1.0f); at += 1u)
     {
-        const CompositorEdge *const edge = &tile->surface->edge[tile->compositor->edge_reaching[at]];
+        const CompositorEdge *const edge = &tile->surface->edge[tile->lane->edge_reaching[at]];
         if (!lamp_edge_reaches(&block, edge, terms->lamp->x, terms->lamp->y, terms->soft_cosine))
         {
             continue;
@@ -1909,8 +1911,7 @@ static void lamp_texels_spread(const LampTile *tile, embed_u32 used, float *ligh
         {
             continue;
         }
-        const float *const texels =
-            tile->compositor->lamp_texels + ((embed_u64)style * COMPOSITOR_LAMP_TEXELS_ALL * 3u);
+        const float *const texels = tile->lane->lamp_texels + ((embed_u64)style * COMPOSITOR_LAMP_TEXELS_ALL * 3u);
         float *const field = light + ((embed_u64)style * COMPOSITOR_TILE_PIXELS * 3u);
         for (embed_i32 row = tile->rect.y; row < (tile->rect.y + tile->rect.height); row += 1)
         {
@@ -2013,7 +2014,7 @@ static embed_u64 lamp_digest(const LampTile *tile, const LampTerms *terms)
     }
     for (embed_u32 at = 0u; at < terms->edges; at += 1u)
     {
-        CompositorEdge edge = surface->edge[compositor->edge_reaching[at]];
+        CompositorEdge edge = surface->edge[tile->lane->edge_reaching[at]];
         // the place of a shape in the list changes no light
         edge.first = 0u;
         digest = EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .seed = digest, .bytes = &edge,
@@ -2055,8 +2056,8 @@ static void lamp_light_add(const LampTile *tile, const LampTerms *terms, embed_u
     const int lights = (kept == NULL) || empty;
     float *const target = (kept == NULL) ? field : kept;
     CompositorReach *const shared =
-        shares ? (compositor->lamp_reach + ((embed_u64)keeping * COMPOSITOR_LAMP_TEXELS_ALL)) : NULL;
-    const int filled = shares && (compositor->reach_digest[keeping] == given);
+        shares ? (tile->lane->lamp_reach + ((embed_u64)keeping * COMPOSITOR_LAMP_TEXELS_ALL)) : NULL;
+    const int filled = shares && (tile->lane->reach_digest[keeping] == given);
     if (lights && scaled)
     {
         lamp_texels_add(tile, terms, shared, filled, target);
@@ -2067,12 +2068,12 @@ static void lamp_light_add(const LampTile *tile, const LampTerms *terms, embed_u
     }
     if (lights && shares)
     {
-        compositor->reach_digest[keeping] = given;
+        tile->lane->reach_digest[keeping] = given;
     }
-    if (compositor->profile != NULL)
+    if (tile->lane->profile != NULL)
     {
-        compositor->profile->lamps_lit += 1u;
-        compositor->profile->lamps_kept += lights ? 0u : 1u;
+        tile->lane->profile->lamps_lit += 1u;
+        tile->lane->profile->lamps_kept += lights ? 0u : 1u;
     }
     if (kept == NULL)
     {
@@ -2098,7 +2099,7 @@ static void lamp_set_make(const LampTile *tile, embed_u32 reached, embed_u32 use
     const Compositor *const compositor = tile->compositor;
     const CompositorSurface *const surface = tile->surface;
     const int scaled = tile->texels_x != 0u;
-    float *const made = scaled ? compositor->lamp_texels : light;
+    float *const made = scaled ? tile->lane->lamp_texels : light;
     const embed_u64 floats = scaled ? (COMPOSITOR_LAMP_TEXELS_ALL * 3ULL) : (COMPOSITOR_TILE_PIXELS * 3ULL);
     for (embed_u32 style = 0u; style < COMPOSITOR_STYLES; style += 1u)
     {
@@ -2113,7 +2114,7 @@ static void lamp_set_make(const LampTile *tile, embed_u32 reached, embed_u32 use
     embed_u32 keeping = 0u;
     for (embed_u32 at = 0u; at < reached; at += 1u)
     {
-        const embed_u32 index = compositor->lamp_reaching[at];
+        const embed_u32 index = tile->lane->lamp_reaching[at];
         const CompositorLamp *const lamp = &surface->lamp[index];
         embed_u32 own = LAMP_NO_PLACE;
         if ((keeping < COMPOSITOR_KEPT_LAMPS) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL))
@@ -2149,18 +2150,18 @@ typedef struct
     embed_u32 next;
 } LampSets;
 
-// the clock of the profile of `compositor` in nanoseconds, or 0 where it has none
-static unsigned long long lamp_clock(const Compositor *compositor)
+// the clock of the profile of `lane` in nanoseconds, or 0 where it has none
+static unsigned long long lamp_clock(const CompositorLane *lane)
 {
-    return (compositor->profile != NULL) ? compositor->profile->clock_ns() : 0ULL;
+    return (lane->profile != NULL) ? lane->profile->clock_ns() : 0ULL;
 }
 
-// the time since `from` added to the step `step` of the profile of `compositor`, where it has one
-static void lamp_clocked(const Compositor *compositor, embed_u32 step, unsigned long long from)
+// the time since `from` added to the step `step` of the profile of `lane`, where it has one
+static void lamp_clocked(const CompositorLane *lane, embed_u32 step, unsigned long long from)
 {
-    if (compositor->profile != NULL)
+    if (lane->profile != NULL)
     {
-        compositor->profile->ns[step] += compositor->profile->clock_ns() - from;
+        lane->profile->ns[step] += lane->profile->clock_ns() - from;
     }
 }
 
@@ -2175,7 +2176,7 @@ static const float *lamp_set_light(const LampTile *tile, LampSets *sets, embed_u
     {
         if (sets->rendering[at] == command->rendering)
         {
-            return compositor->lamp_field + (at * set_floats);
+            return tile->lane->lamp_field + (at * set_floats);
         }
     }
     embed_u32 set = sets->next;
@@ -2189,10 +2190,10 @@ static const float *lamp_set_light(const LampTile *tile, LampSets *sets, embed_u
         sets->next = (sets->next + 1u) % compositor->limits.lit;
     }
     sets->rendering[set] = command->rendering;
-    float *const light = compositor->lamp_field + (set * set_floats);
-    const unsigned long long from = lamp_clock(compositor);
+    float *const light = tile->lane->lamp_field + (set * set_floats);
+    const unsigned long long from = lamp_clock(tile->lane);
     lamp_set_make(tile, reached, used, command->rendering, light);
-    lamp_clocked(compositor, COMPOSITOR_PROFILE_FIELD, from);
+    lamp_clocked(tile->lane, COMPOSITOR_PROFILE_FIELD, from);
     return light;
 }
 
@@ -2207,7 +2208,7 @@ static const float *lamp_set_light(const LampTile *tile, LampSets *sets, embed_u
 static void lamp_colors_draw(const LampTile *tile, embed_u32 used, embed_u32 reached)
 {
     Compositor *const compositor = tile->compositor;
-    embed_u32 *const pixels = compositor->lamp_pixels;
+    embed_u32 *const pixels = tile->lane->lamp_pixels;
     LampSets sets = {.count = 0u, .next = 0u};
     for (embed_u32 at = 0u; at < tile->layer->shown_count; at += 1u)
     {
@@ -2385,7 +2386,8 @@ int compositor_lamp_reached(const CompositorReachedCfg *args)
         reached.tiles.height =
             lamp_tiles_reached(box->y, box->height, compositor_lamp_reach(surface->height, surface->light_scale),
                                surface->rows, &reached.tiles.y);
-        const LampTile tile = {.compositor = compositor, .surface = surface, .layer_index = args->layer};
+        const LampTile tile = {
+            .compositor = compositor, .lane = &compositor->lane[0], .surface = surface, .layer_index = args->layer};
         LampTerms terms;
         reached.edges = lamp_terms_make(&tile, lamp, box, box, &terms, lamp_shadowed(lamp)) ? terms.edges : 0u;
     }
@@ -2404,8 +2406,10 @@ static embed_u32 lamp_top_layer(embed_u32 layers)
 void compositor_lamp_layer(const CompositorPartCfg *args)
 {
     Compositor *const compositor = args->compositor;
+    CompositorLane *const lane = args->lane;
     const CompositorSurface *const surface = args->surface_read;
     LampTile tile = {.compositor = compositor,
+                     .lane = lane,
                      .surface = surface,
                      .layer = args->layer_read,
                      .layer_index = args->layer,
@@ -2465,19 +2469,19 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
         {
             continue;
         }
-        compositor->lamp_reaching[reached] = at;
+        lane->lamp_reaching[reached] = at;
         reached += 1u;
         normals |= (lamp->normals != COMPOSITOR_NORMALS_OFF) && (lamp->kind != COMPOSITOR_LAMP_GLOBAL);
         shadows |= lamp_shadowed(lamp);
     }
     // the work pixels serve the work, and then the tile at the stride of a tile
     const embed_u64 work_pixels = (embed_u64)tile.work.width * (embed_u64)tile.work.height;
-    __builtin_memset(compositor->lamp_pixels, 0,
+    __builtin_memset(lane->lamp_pixels, 0,
                      ((work_pixels > COMPOSITOR_TILE_PIXELS) ? work_pixels : COMPOSITOR_TILE_PIXELS) *
                          sizeof(embed_u32));
     const int shown = args->layer_read->shown_count != 0u;
     // the planes of the shadows serve each lamp of the tile, and the volumes on an empty layer too
-    const unsigned long long planes_from = lamp_clock(compositor);
+    const unsigned long long planes_from = lamp_clock(lane);
     if (shadows)
     {
         lamp_planes_make(&tile);
@@ -2488,34 +2492,32 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
     }
     if (shown && (compositor->limits.light_tiles != 0u))
     {
-        tile.normals_digest =
-            normals ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = compositor->lamp_normals,
-                                 .count = work_pixels * 4ULL * sizeof(float))
-                    : 0ULL;
-        tile.planes_digest =
-            shadows ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = compositor->lamp_planes,
-                                 .count = work_pixels * 3ULL * sizeof(float))
-                    : 0ULL;
+        tile.normals_digest = normals
+                                  ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = lane->lamp_normals,
+                                               .count = work_pixels * 4ULL * sizeof(float))
+                                  : 0ULL;
+        tile.planes_digest = shadows
+                                 ? EMBED_CALL(compositor_kept_digest, CompositorDigestCfg, .bytes = lane->lamp_planes,
+                                              .count = work_pixels * 3ULL * sizeof(float))
+                                 : 0ULL;
     }
-    lamp_clocked(compositor, COMPOSITOR_PROFILE_PLANES, planes_from);
+    lamp_clocked(lane, COMPOSITOR_PROFILE_PLANES, planes_from);
     if (shown)
     {
         // the draw of the colors makes the fields that it needs, and the time of a field is no time of the color
-        const unsigned long long field =
-            (compositor->profile != NULL) ? compositor->profile->ns[COMPOSITOR_PROFILE_FIELD] : 0ULL;
-        const unsigned long long colors_from = lamp_clock(compositor);
+        const unsigned long long field = (lane->profile != NULL) ? lane->profile->ns[COMPOSITOR_PROFILE_FIELD] : 0ULL;
+        const unsigned long long colors_from = lamp_clock(lane);
         lamp_colors_draw(&tile, used, reached);
-        lamp_clocked(compositor, COMPOSITOR_PROFILE_COLOR, colors_from);
-        if (compositor->profile != NULL)
+        lamp_clocked(lane, COMPOSITOR_PROFILE_COLOR, colors_from);
+        if (lane->profile != NULL)
         {
-            compositor->profile->ns[COMPOSITOR_PROFILE_COLOR] -=
-                compositor->profile->ns[COMPOSITOR_PROFILE_FIELD] - field;
+            lane->profile->ns[COMPOSITOR_PROFILE_COLOR] -= lane->profile->ns[COMPOSITOR_PROFILE_FIELD] - field;
         }
     }
-    const unsigned long long volumes_from = lamp_clock(compositor);
+    const unsigned long long volumes_from = lamp_clock(lane);
     for (embed_u32 at = 0u; at < reached; at += 1u)
     {
-        const embed_u32 index = compositor->lamp_reaching[at];
+        const embed_u32 index = lane->lamp_reaching[at];
         const CompositorLamp *const lamp = &surface->lamp[index];
         if ((lamp->volume <= 0.0f) || (lamp_top_layer(lamp->layers) != args->layer))
         {
@@ -2527,5 +2529,5 @@ void compositor_lamp_layer(const CompositorPartCfg *args)
             lamp_volume_add(&tile, &terms);
         }
     }
-    lamp_clocked(compositor, COMPOSITOR_PROFILE_VOLUME, volumes_from);
+    lamp_clocked(lane, COMPOSITOR_PROFILE_VOLUME, volumes_from);
 }
