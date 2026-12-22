@@ -13,7 +13,20 @@
 #include "../gui/src/pages.h"
 #include "r2d.h"
 
+// The pool of r2d, the regions of the temporary tier among them. The editor keeps each page of the bake of its
+// skeleton, and a large skeleton of Spine gives 1 GiB of pages. A bake after an edit makes its pages before the store
+// gives back the last ones. Thus two bakes have to fit. The system gives a page only where r2d writes it
+#define R2D_POOL_BYTES (3ULL << 30u)
+
 R2d g_r2d;
+
+// the pool of r2d, which takes no size and no setting of another program
+unsigned long long program_pool_bytes(int count, char **words)
+{
+    (void)count;
+    (void)words;
+    return R2D_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+}
 
 void r2d_said(const R2dCfg *args)
 {

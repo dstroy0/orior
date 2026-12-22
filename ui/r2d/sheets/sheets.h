@@ -16,8 +16,9 @@
 #define R2D_SHEETS 8u
 // the bytes of the text of a refusal at most: a path, a line, and a reason of the answers of reddo2d
 #define R2D_SHEETS_REFUSAL (PATH_MAX_LEN + 192u)
-// the pixels of every frame of a bake at most, and the bytes of the text of a skeleton at most
-#define R2D_SHEETS_BUDGET (1ULL << 28u)
+// The bytes of the pages of a bake at most, and the bytes of the text of a skeleton at most. The pool of r2d holds two
+// bakes of that size (main.c)
+#define R2D_SHEETS_BUDGET (1ULL << 30u)
 #define R2D_SHEETS_TEXT (1ULL << 26u)
 
 // A frame of the sheet, from its region of the atlas: its page, and its place and size on the page. Then where the
