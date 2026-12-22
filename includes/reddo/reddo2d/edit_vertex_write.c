@@ -25,8 +25,7 @@ void edit_number_put(VerbaLinea *out, float value, double round)
     mmgr_line_general(out, rounded, 15u, 0u, EMBED_FALSE);
 }
 
-// the lines of `vertices` of `vertices_read` onto `out`, each after a line end and the `indent` bytes at `blank`
-static void edit_write_vertices(const Reddo2dEditCfg *args, const char *blank, unsigned int indent)
+void edit_vertices_put(const Reddo2dEditCfg *args, const char *blank, unsigned int indent)
 {
     const Reddo2dEditVertices *const set = args->vertices_read;
     VerbaLinea *const out = args->out;
@@ -149,7 +148,7 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
         // the statement stands alone, and takes a body with its own `end`. The blanks before it go before each line.
         // They lie inside the line, below REDDO2D_STATEMENT
         const unsigned int indent = (unsigned int)(statement.text - (text + at));
-        edit_write_vertices(args, text + at, indent);
+        edit_vertices_put(args, text + at, indent);
         edit_write_lengths(args, text + at, indent);
         mmgr_line_ch(out, '\n');
         (void)mmgr_line_put_n(out, text + at, indent);
@@ -169,7 +168,7 @@ int reddo2d_edit_vertices_written(const Reddo2dEditCfg *args)
         const unsigned int indent = (line.length != 0u) ? (unsigned int)(line.text - (text + at)) : 0u;
         if ((vertices || ended) && !written)
         {
-            edit_write_vertices(args, text + at, indent);
+            edit_vertices_put(args, text + at, indent);
             edit_write_lengths(args, text + at, indent);
             written = 1;
         }

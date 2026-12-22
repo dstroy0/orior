@@ -53,6 +53,13 @@ int edit_key_deforms(const Reddo2dKey *key, const Reddo2dAttachment *attachment)
 // (edit_vertex_write.c)
 void edit_number_put(VerbaLinea *out, float value, double round);
 
+// The lines of `vertices` of `vertices_read` onto `out`, each after a line end and the `indent` bytes at `blank`
+// (edit_vertex_write.c)
+void edit_vertices_put(const Reddo2dEditCfg *args, const char *blank, unsigned int indent);
+// The places of each vertex of `set` in its tables of numbers and of weights, into `numbers` and `weights`
+// (edit_knot.c)
+void edit_vertices_walked(const Reddo2dEditVertices *set, unsigned int *numbers, unsigned int *weights);
+
 // The count of the numbers of the vertex at the number `number` of `set`. A vertex has x and y, or the count of its
 // bones and x, y and the weight for each bone
 unsigned int edit_vertex_size(const Reddo2dEditVertices *set, unsigned int number);

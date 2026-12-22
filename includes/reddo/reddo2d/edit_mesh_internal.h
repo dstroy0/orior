@@ -1,0 +1,69 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// edit_mesh_internal.h: what the files of the mesh edit share. That is the transform of a region, the places of the
+// vertices in the world, and the run of the text (edit_mesh.c, edit_mesh_vertex.c, edit_mesh_build.c,
+// edit_mesh_write.c)
+#ifndef REDDO2D_EDIT_MESH_INTERNAL_H
+#define REDDO2D_EDIT_MESH_INTERNAL_H
+#include "edit_internal.h"
+#include "edit_mesh.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+
+// the values of the transform of a region: x, y, rotation, scaleX and scaleY, and their keys (edit_mesh.c)
+#define EDIT_MESH_VALUES 5u
+extern const char *const g_edit_mesh_transform[EDIT_MESH_VALUES];
+// the least size of a matrix and of a side of an image that the mesh edit divides by
+#define EDIT_MESH_SMALL 0.000000001
+
+// A vertex of the list of a new mesh. First comes its vertex in the old mesh, REDDO2D_NONE for a new one. Then come
+// whether it takes the shares of the triangle at its place, and its place on the image
+typedef struct
+{
+    unsigned int old;
+    unsigned int shares;
+    float x;
+    float y;
+} EditMeshEntry;
+
+// the list of the vertices of a new mesh, the hull first
+typedef struct
+{
+    unsigned int count;
+    unsigned int hull;
+    EditMeshEntry entry[REDDO2D_EDIT_VERTICES];
+} EditMeshList;
+
+// The width and the height of the image of the attachment into `size`. The keys that it gives come first, then the size
+// of the image in the arguments. 1, or 0 where a side has no size (edit_mesh.c)
+int edit_mesh_image_size(const Reddo2dEditCfg *args, const Reddo2dAttachment *attachment, double *size);
+// The move `world`, x and y, in the world as a move on the bone `bone` into `place`, through the inverse of its matrix.
+// A bone whose matrix has no inverse gives 0 (edit_mesh.c)
+void edit_mesh_turned_back(const Reddo2dPoseBone *bone, const double *world, float *place);
+// The statement at the byte `at` onto `out` with the type `type`, without `hull` and the keys of a transform
+// (edit_mesh_write.c)
+void edit_mesh_statement_put(const Reddo2dEditCfg *args, unsigned int at, const char *type);
+// the byte of the line `number` of the text, from 1 (edit_mesh_write.c)
+unsigned int edit_mesh_line_at(const Reddo2dEditCfg *args, unsigned int number);
+// The change of the text for the mesh `mesh_read`, or for the region of the transform `value` where it is not NULL. 1,
+// or 0 where `out` is full (edit_mesh_write.c)
+int edit_mesh_run_put(const Reddo2dEditCfg *args, const double *value);
+
+// The next five are in edit_mesh_build.c
+//
+// the place of the vertex `vertex` of `mesh` on its image, x and y, into `place`
+void edit_mesh_place(const Reddo2dEditMesh *mesh, unsigned int vertex, float *place);
+// The triangles of `mesh` made from its places on the image, its hull and its edges. 1, or 0 where it gives none
+int edit_mesh_triangled(Reddo2dEditMesh *mesh);
+// The manual edge from `one` to `other` put after the edges of `mesh`. An edge of the hull, an edge that is there and
+// an edge past the bound stay out
+void edit_mesh_edge_put(Reddo2dEditMesh *mesh, unsigned int one, unsigned int other);
+// The shares of the place `x`, `y` on the image in a triangle of `mesh`, into `share`. Of all the triangles, the
+// least share in this one is the greatest. The answer is that least share, and it is below 0 for a place outside the
+// hull
+double edit_mesh_shares(const Reddo2dEditMesh *mesh, float x, float y, Reddo2dEditMeshShare *share);
+// The mesh of the vertices of `list` into `mesh_out`, with the manual edges of `mesh_read` whose vertices stay. The
+// edge `skipped` stays out. 1, or 0 where the vertices pass a bound or give no triangles
+int edit_mesh_built(const Reddo2dEditCfg *args, const EditMeshList *list, unsigned int skipped);
+
+#endif

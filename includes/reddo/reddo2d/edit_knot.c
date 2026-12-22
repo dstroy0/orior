@@ -85,8 +85,7 @@ static unsigned int edit_knot_found(const Reddo2dEditCfg *args, float *share_out
     return found;
 }
 
-// The places of each vertex of `set` in its tables of numbers and of weights, into `numbers` and `weights`
-static void edit_knot_walked(const Reddo2dEditVertices *set, unsigned int *numbers, unsigned int *weights)
+void edit_vertices_walked(const Reddo2dEditVertices *set, unsigned int *numbers, unsigned int *weights)
 {
     unsigned int number = 0u;
     unsigned int weight = 0u;
@@ -158,7 +157,7 @@ static int edit_polygon_inserted(const Reddo2dEditCfg *args)
     }
     unsigned int numbers[REDDO2D_EDIT_VERTICES];
     unsigned int weights[REDDO2D_EDIT_VERTICES];
-    edit_knot_walked(from, numbers, weights);
+    edit_vertices_walked(from, numbers, weights);
     edit_vertices_emptied(args->vertices_out, from);
     int put = 1;
     for (unsigned int vertex = 0u; vertex < count; vertex += 1u)
@@ -195,7 +194,7 @@ int reddo2d_edit_knot_inserted(const Reddo2dEditCfg *args)
     const unsigned int nearer = (share < 0.5f) ? ((3u * curve) + 1u) : ((3u * next) + 1u);
     unsigned int numbers[REDDO2D_EDIT_VERTICES];
     unsigned int weights[REDDO2D_EDIT_VERTICES];
-    edit_knot_walked(from, numbers, weights);
+    edit_vertices_walked(from, numbers, weights);
     edit_vertices_emptied(args->vertices_out, from);
     int put = 1;
     for (unsigned int knot = 0u; knot < knots; knot += 1u)
@@ -227,7 +226,7 @@ int reddo2d_edit_vertex_deleted(const Reddo2dEditCfg *args)
     const unsigned int first = path ? ((args->vertex / 3u) * 3u) : args->vertex;
     unsigned int numbers[REDDO2D_EDIT_VERTICES];
     unsigned int weights[REDDO2D_EDIT_VERTICES];
-    edit_knot_walked(from, numbers, weights);
+    edit_vertices_walked(from, numbers, weights);
     edit_vertices_emptied(args->vertices_out, from);
     int put = 1;
     for (unsigned int vertex = 0u; vertex < from->vertices; vertex += 1u)

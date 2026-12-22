@@ -22,6 +22,8 @@
 #include "verba_scribo/verba_linea.h"
 
 typedef struct Reddo2dEditCfg Reddo2dEditCfg;
+// a mesh in an edit (edit_mesh.h)
+typedef struct Reddo2dEditMesh Reddo2dEditMesh;
 
 // The option of Set Parent of Spine for an attachment: a region takes the transform of the region that goes
 #define REDDO2D_PARENT_TRANSFORM 1u
@@ -257,18 +259,6 @@ int reddo2d_edit_placeholder_parented(const Reddo2dEditCfg *args);
 // The line of the attachment in the new text goes into `lines_out`. 1, or 0 where `slot` or `bone` is past its table,
 // no name is free, a chain is too long or `out` is full (edit_box.c)
 int reddo2d_edit_boundingbox_made(const Reddo2dEditCfg *args);
-// Mesh of Spine for the region `attachment` of `skeleton_read`, whose image is `image_width` by `image_height` where
-// the region gives no size. The region becomes a mesh with a vertex in each corner. The `length` bytes at `text` are
-// the text of the read. The change goes onto `out` as one run of the text, with its lines into `places_out` as
-// skin_duplicated gives them.
-//
-// The line of the attachment in the new text goes into `lines_out`. 1, or 0 for an attachment that is no region of an
-// image, an image with no size, or a full `out` (edit_mesh.c)
-int reddo2d_edit_mesh_made(const Reddo2dEditCfg *args);
-// The mesh `attachment` of `skeleton_read` back to a region, with the transform nearest to its vertices. Its deform
-// keys go. `pose_read` holds the world of the setup pose, which places the vertices with weights. The rest is as for
-// mesh_made. 0 also where a linked mesh has the mesh as its parent, or its UVs lie on one line (edit_mesh.c)
-int reddo2d_edit_mesh_unmade(const Reddo2dEditCfg *args);
 
 struct Reddo2dEditCfg
 {
@@ -310,6 +300,11 @@ struct Reddo2dEditCfg
     char *name_out;
     float image_width;
     float image_height;
+    const Reddo2dEditMesh *mesh_read;
+    const Reddo2dEditMesh *mesh_from_read;
+    Reddo2dEditMesh *mesh_out;
+    unsigned int vertex_to;
+    unsigned int edge;
     const CellOwner *owner;
 };
 
@@ -379,18 +374,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(Reddo2dEditVerticesNs, transformed);
 EMBED_TABLE_STORAGE Reddo2dEditVerticesNs reddo2d_edit_vertices EMBED_UNUSED = {
     .transformed = reddo2d_edit_vertices_transformed,
-};
-
-// the edits of a mesh
-typedef struct
-{
-    int (*made)(const Reddo2dEditCfg *args);
-    int (*unmade)(const Reddo2dEditCfg *args);
-} Reddo2dEditMeshNs;
-EMBED_TABLE_LAYOUT(Reddo2dEditMeshNs, made, unmade);
-EMBED_TABLE_STORAGE Reddo2dEditMeshNs reddo2d_edit_mesh EMBED_UNUSED = {
-    .made = reddo2d_edit_mesh_made,
-    .unmade = reddo2d_edit_mesh_unmade,
 };
 
 #endif
