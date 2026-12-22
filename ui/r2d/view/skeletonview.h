@@ -17,8 +17,9 @@
 // the bone has a change of the tool that no key holds. Auto Key stands on the hover's ground where it is on.
 //
 // The tree stands in the Hierarchy, at the left. Each row of it steps in by its depth. A group stands in the
-// second text color, and the row whose statement holds the cursor of the text stands on the hover's ground. The wheel
-// scrolls the rows of the tree. The Inspector shows the name of the selected row, then the words of its record.
+// second text color. The row whose statement holds the cursor of the text stands on the ground of a current row of the
+// explorer. The wheel scrolls the rows of the tree. The Inspector shows the name of the selected row, then the
+// words of its record.
 //
 // The mode switch, Setup and Animate, stands at the top left of the viewport, and its mode stands on the hover's
 // ground. In animate mode the viewport shows the active animation at the frame on show. The Dopesheet stands in the

@@ -7,6 +7,7 @@
 #include "gameview.h"
 #include "gameview_batch.h"
 #include "gameview_profile.h"
+#include "gameview_tree.h"
 #include "viewpanels.h"
 
 #include "../../../includes/window/image.h"
@@ -58,12 +59,11 @@ static void gameview_refusal_draw(const WorkCfg *args, const char *text, unsigne
     gameview_text_draw(args, line, text, length, args->palette->signal, rect);
 }
 
-// the panels of the view: the Scene and the Inspector
+// the panels of the view: the Hierarchy, the Scene and the Inspector
 static R2dViewPanels gameview_panels(const WorkCfg *args)
 {
     R2dViewPanels panels;
-    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = args, .laid_out = &panels,
-               .shows = R2D_PANEL_BIT(R2D_PANEL_INSPECTOR));
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = args, .laid_out = &panels, .shows = R2D_GAMEVIEW_PANELS);
     return panels;
 }
 
@@ -299,6 +299,7 @@ static void gameview_drawn(const WorkCfg *args)
     R2dGameEditorShown shown;
     const Rect place = gameview_laid(args, &shown);
     s_top = (s_top < shown.rows) ? s_top : 0u;
+    gameview_tree_draw(args, panels.body[R2D_PANEL_HIERARCHY]);
     gameview_inspector_draw(args, &shown);
     if (shown.refusal_length != 0u)
     {
@@ -332,7 +333,8 @@ static void gameview_drawn(const WorkCfg *args)
 }
 
 // Each point of a space between two panels is on that space. Each point of the frame is on the frame, which is 0. Each
-// row of the inspector that shows is 1 past its place among the rows. Each other point is on nothing
+// row of the inspector that shows is 1 past its place among the rows. A row of the Hierarchy and its arrow have the
+// numbers of gameview_tree.h. Each other point is on nothing
 static int gameview_hit(const WorkCfg *args)
 {
     const R2dViewPanels panels = gameview_panels(args);
@@ -340,6 +342,10 @@ static int gameview_hit(const WorkCfg *args)
     if (EMBED_CALL(r2d_view_panels.hit, R2dViewPanelsCfg, .work = args, .laid = &panels, .at_out = &space))
     {
         *args->index_out = R2D_PANEL_SPACES + space;
+        return 1;
+    }
+    if (gameview_tree_hit(args, panels.body[R2D_PANEL_HIERARCHY]))
+    {
         return 1;
     }
     R2dGameEditorShown shown;
@@ -365,7 +371,8 @@ static int gameview_hit(const WorkCfg *args)
     return 1;
 }
 
-// a press on the frame selects the nearest handle and holds it, and a press on a row opens its field
+// A press on the frame selects the nearest handle and holds it, and the row of the selection comes into the Hierarchy.
+// A press on a row of the Hierarchy selects it, and a press on a row of the inspector opens its field
 static unsigned int gameview_press(const WorkCfg *args)
 {
     if (args->index >= R2D_PANEL_SPACES)
@@ -373,6 +380,10 @@ static unsigned int gameview_press(const WorkCfg *args)
         const R2dViewPanels panels = gameview_panels(args);
         EMBED_CALL(r2d_view_panels.held, R2dViewPanelsCfg, .work = args, .laid = &panels,
                    .at = args->index - R2D_PANEL_SPACES);
+        return WORK_TAKEN;
+    }
+    if (gameview_tree_pressed(args))
+    {
         return WORK_TAKEN;
     }
     R2dGameEditorShown shown;
@@ -383,6 +394,7 @@ static unsigned int gameview_press(const WorkCfg *args)
         return WORK_TAKEN;
     }
     (void)EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = args->x - place.x, .y = args->y - place.y);
+    gameview_tree_followed(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]);
     return WORK_TAKEN;
 }
 
@@ -411,9 +423,14 @@ static void gameview_released(const WorkCfg *args)
     EMBED_CALL(r2d_game_editor.released, R2dGameEditorCfg, .key = NULL);
 }
 
-// the wheel moves the rows of the inspector, from the first row to the last
+// The wheel over the Hierarchy moves its rows. Elsewhere it moves the rows of the inspector, from the first row to the
+// last
 static unsigned int gameview_wheel(const WorkCfg *args)
 {
+    if (gameview_tree_wheel(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]))
+    {
+        return WORK_TAKEN;
+    }
     R2dGameEditorShown shown;
     (void)gameview_laid(args, &shown);
     const long long top = (long long)s_top + (long long)args->rows;

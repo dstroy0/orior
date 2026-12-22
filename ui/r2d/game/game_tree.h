@@ -1,0 +1,109 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// game_tree.h: the Hierarchy of the game editor, as the Hierarchy of the Unity editor shows a scene. The game editor
+// alone fills it (game_editor.c), and the view of the game draws it.
+//
+// The room stands at the top. Under it stand the layers of its map, then the lights that no object carries, then the
+// instances. Under an instance stands the light that its object carries. A row with rows under it opens and closes.
+//
+// The tree holds the selection of the editor, one row at each time. The room is the selection where nothing else is
+// (game_tree.c)
+#ifndef R2D_GAME_TREE_H
+#define R2D_GAME_TREE_H
+#include "../../../includes/reddo/reddo2d/play.h"
+
+typedef struct R2dGameTreeCfg R2dGameTreeCfg;
+
+// the kinds of a row
+#define R2D_GAME_TREE_ROOM 0u
+#define R2D_GAME_TREE_LAYER 1u
+#define R2D_GAME_TREE_LIGHT 2u
+#define R2D_GAME_TREE_INSTANCE 3u
+// the light that the object of the instance over it carries
+#define R2D_GAME_TREE_CARRIED 4u
+
+// A row: its kind and its name. `index` is the place of what the row names in the table of its kind. For a carried
+// light, it is the place of the instance. `line` is the line of the statement in the game, from 1, and 0 for a layer.
+//
+// `depth` counts the rows over it. `parent` is 1 where rows stand under it, and `closed` is 1 where they do not show.
+// `lit` is 1 for the selection. `id` is the identity that keeps the state of its arrow over a read
+typedef struct
+{
+    char name[REDDO2D_CHAIN_BYTES];
+    unsigned int kind;
+    unsigned int index;
+    unsigned int line;
+    unsigned int depth;
+    unsigned int parent;
+    unsigned int closed;
+    unsigned int lit;
+    unsigned long long id;
+} R2dGameTreeRow;
+
+// The rows of the room `room` of `play_read` read, after each read of the game. A row keeps the state of its arrow.
+// The selection stays on its statement:
+// - where the count of the rows of its kind stays, it stays at its place among them. An edit can change its name.
+// - else it goes to the row with its name, and the room is the selection where no row has that name
+void r2d_game_tree_read(const R2dGameTreeCfg *args);
+// The cell of the rows put on the temporary tier, before the runner of the editor takes its block again. A persistent
+// cell over that block would hold the pool apart, and a larger block would find no room. `placed` puts the cell back in
+// the same call of the editor. A pool with no temporary cell leaves the rows where they are
+void r2d_game_tree_lifted(const R2dGameTreeCfg *args);
+// The lifted cell put back on the persistent tier. A pool with no cell for it leaves the tree with no rows
+void r2d_game_tree_placed(const R2dGameTreeCfg *args);
+// The rows off show, as a refusal of the game leaves them. The state of each arrow stays for the next read
+void r2d_game_tree_hidden(const R2dGameTreeCfg *args);
+// the rows and the selection gone and their cell given back, as a close of the editor leaves them
+void r2d_game_tree_cleared(const R2dGameTreeCfg *args);
+// the count of the rows on show
+unsigned int r2d_game_tree_seen(const R2dGameTreeCfg *args);
+// The row at the place `at` of those on show into `row_out`. 1, or 0 past them
+int r2d_game_tree_row(const R2dGameTreeCfg *args);
+// The row at the place `at` of those on show closed or opened, the other of its two states. With `every`, each row
+// under it takes the same state, as Alt does in Unity
+void r2d_game_tree_turned(const R2dGameTreeCfg *args);
+// The row of the kind `kind` and the index `index` selected, and each closed row over it opened. The room
+// becomes the selection where the tree has no such row
+void r2d_game_tree_chosen(const R2dGameTreeCfg *args);
+// the row of the selection into `row_out`, on show or not. With no rows, it is a room with no name
+void r2d_game_tree_picked(const R2dGameTreeCfg *args);
+
+struct R2dGameTreeCfg
+{
+    const Reddo2dPlay *play_read;
+    unsigned int room;
+    unsigned int at;
+    int every;
+    unsigned int kind;
+    unsigned int index;
+    R2dGameTreeRow *row_out;
+};
+
+typedef struct
+{
+    void (*read)(const R2dGameTreeCfg *args);
+    void (*lifted)(const R2dGameTreeCfg *args);
+    void (*placed)(const R2dGameTreeCfg *args);
+    void (*hidden)(const R2dGameTreeCfg *args);
+    void (*cleared)(const R2dGameTreeCfg *args);
+    unsigned int (*seen)(const R2dGameTreeCfg *args);
+    int (*row)(const R2dGameTreeCfg *args);
+    void (*turned)(const R2dGameTreeCfg *args);
+    void (*chosen)(const R2dGameTreeCfg *args);
+    void (*picked)(const R2dGameTreeCfg *args);
+} R2dGameTreeNs;
+EMBED_TABLE_LAYOUT(R2dGameTreeNs, read, lifted, placed, hidden, cleared, seen, row, turned, chosen, picked);
+EMBED_TABLE_STORAGE R2dGameTreeNs r2d_game_tree EMBED_UNUSED = {
+    .read = r2d_game_tree_read,
+    .lifted = r2d_game_tree_lifted,
+    .placed = r2d_game_tree_placed,
+    .hidden = r2d_game_tree_hidden,
+    .cleared = r2d_game_tree_cleared,
+    .seen = r2d_game_tree_seen,
+    .row = r2d_game_tree_row,
+    .turned = r2d_game_tree_turned,
+    .chosen = r2d_game_tree_chosen,
+    .picked = r2d_game_tree_picked,
+};
+
+#endif

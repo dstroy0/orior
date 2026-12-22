@@ -8,6 +8,7 @@
 // begins the game again. A text that the read refuses shows its refusal with its path and its line, and no frame
 #include "../../../../../includes/editor/view.h"
 #include "../../../../../includes/window/block.h"
+#include "../../../../../ui/gui/src/pane.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/view/gameview.h"
@@ -129,8 +130,7 @@ static Rect panel_body(const WindowFrame *frame, unsigned int panel)
 {
     const WorkCfg work = {.frame = frame, .rect = frame->editor};
     R2dViewPanels laid;
-    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid,
-               .shows = R2D_PANEL_BIT(R2D_PANEL_INSPECTOR));
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid, .shows = R2D_GAMEVIEW_PANELS);
     return laid.body[panel];
 }
 
@@ -189,6 +189,11 @@ static void frame_checked(Raster *raster, const Work *work, const WindowFrame *f
                                   frame_top(frame, &shown) + ((int)shown.height / 2));
     cli_check((middle != palette->well) && (middle != 0u), "the hero's square stands at the middle of the frame");
     cli_check(pixel_at(raster, rect.x + 2, rect.y + 2) == palette->well, "the well stays round the frame");
+    const Rect tree = panel_body(frame, R2D_PANEL_HIERARCHY);
+    const int edge = tree.x + tree.width - 2;
+    cli_check((pixel_at(raster, edge, tree.y + 2) == palette->selection_idle) &&
+                  (pixel_at(raster, edge, tree.y + GUI_PANE_ROW + 2) == palette->surface),
+              "the row of the room is lit in the Hierarchy, and the next row is not");
 }
 
 // the text of a view copied into the text of the context, cut at its room

@@ -96,8 +96,9 @@ Ctrl+Shift+P and Ctrl+Alt+P. On a `.game` file, Play runs the game in the editor
 ends it, and the world begins again. On a skeleton, they move its animation.
 
 On a `.game` file, r2d shows the room as the game draws it. A press selects an instance or a light, and
-its handles move it. The inspector at the right shows the keys of the selection. Enter writes a key into
-the text.
+its handles move it. The Hierarchy at the left shows the room with its layers, its lights and its instances,
+and a press on a row selects it. An arrow opens or closes a row, and with Alt each row under it too. The
+Inspector at the right shows the keys of the selection. Enter writes a key into the text.
 
 The command `imp r2d r2d-batching` shows the light batches of the frame in place of the keys. A batch is a
 run of layers with the same lamps and the same casters. A press on a lamp shows its tiles and its edges.

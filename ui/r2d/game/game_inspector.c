@@ -206,31 +206,53 @@ static int inspector_row(unsigned int index, R2dGameEditorRow *row)
     return game_layer_rows_row(&(GameLayerRowsCfg){.index = index - s_inspector.count, .row_out = row});
 }
 
+// The rows of the instance `index` of the game: its line, then its object, its light and its selected point
+static void inspector_instance_read(const GameInspectorCfg *args)
+{
+    const Reddo2dGame *const game = args->game;
+    const Reddo2dPlacement *const placement = &game->placements[args->index];
+    const Reddo2dObject *const object = &game->objects[placement->object];
+    inspector_line_read(args->text, args->length, placement->at, placement->line);
+    inspector_line_read(args->text, args->length, object->at, object->line);
+    if (object->lamp != REDDO2D_NONE)
+    {
+        const Reddo2dLight *const light = &game->lights[object->lamp];
+        inspector_line_read(args->text, args->length, light->at, light->line);
+    }
+    if (args->point_line != 0u)
+    {
+        inspector_line_read(args->text, args->length, args->point_at, args->point_line);
+    }
+}
+
 void game_inspector_read(const GameInspectorCfg *args)
 {
     s_inspector.count = 0u;
     game_layer_rows_cleared(&(GameLayerRowsCfg){.index = 0u});
-    if ((args->selected == R2D_GAME_EDITOR_NONE) && (args->length <= REDDO2D_FILE_BYTES))
+    const int fits = args->length <= REDDO2D_FILE_BYTES;
+    if (fits && (args->kind == R2D_GAME_TREE_ROOM))
     {
         inspector_head_read(args->game, args->text, args->length);
-        game_layer_rows_read(&(GameLayerRowsCfg){.play_read = args->play_read, .room = args->room});
     }
-    if ((args->selected != R2D_GAME_EDITOR_NONE) && (args->length <= REDDO2D_FILE_BYTES))
+    if (fits && ((args->kind == R2D_GAME_TREE_ROOM) || (args->kind == R2D_GAME_TREE_LAYER)))
+    {
+        game_layer_rows_read(
+            &(GameLayerRowsCfg){.play_read = args->play_read,
+                                .room = args->room,
+                                .layer = (args->kind == R2D_GAME_TREE_LAYER) ? args->index : REDDO2D_NONE});
+    }
+    if (fits && (args->kind == R2D_GAME_TREE_INSTANCE))
+    {
+        inspector_instance_read(args);
+    }
+    if (fits && ((args->kind == R2D_GAME_TREE_LIGHT) || (args->kind == R2D_GAME_TREE_CARRIED)))
     {
         const Reddo2dGame *const game = args->game;
-        const Reddo2dPlacement *const placement = &game->placements[args->selected];
-        const Reddo2dObject *const object = &game->objects[placement->object];
-        inspector_line_read(args->text, args->length, placement->at, placement->line);
-        inspector_line_read(args->text, args->length, object->at, object->line);
-        if (object->lamp != REDDO2D_NONE)
-        {
-            const Reddo2dLight *const light = &game->lights[object->lamp];
-            inspector_line_read(args->text, args->length, light->at, light->line);
-        }
-        if (args->point_line != 0u)
-        {
-            inspector_line_read(args->text, args->length, args->point_at, args->point_line);
-        }
+        // the index of a carried light is that of its instance, whose object has a light
+        const unsigned int lamp = (args->kind == R2D_GAME_TREE_LIGHT)
+                                      ? args->index
+                                      : game->objects[game->placements[args->index].object].lamp;
+        inspector_line_read(args->text, args->length, game->lights[lamp].at, game->lights[lamp].line);
     }
     if ((s_inspector.editing != R2D_GAME_EDITOR_NONE) && (s_inspector.editing >= inspector_rows()))
     {

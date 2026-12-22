@@ -246,9 +246,9 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, G
     const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
     view_input(key, &on_bone);
     drawn(raster, work, frame, glyphs, palette);
-    cli_check((pixel_at(raster, tree_x + rect.width - 2, row_y) == palette->hover) &&
+    cli_check((pixel_at(raster, tree_x + rect.width - 2, row_y) == palette->selection_idle) &&
                   (pixel_at(raster, tree_x + rect.width - 2, row_y + R2D_SKELETONVIEW_ROW) == palette->surface),
-              "the row whose statement holds the cursor stands on the hover's ground");
+              "the row whose statement holds the cursor stands on the ground of a current row");
     Position cursor = {0ULL, 0ULL};
     cli_check((EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
                           .index = R2D_SKELETONVIEW_ROWS + 1u) == (int)WORK_CURSOR) &&
@@ -3842,8 +3842,9 @@ static void tree_cut_checked(Raster *raster, Work *work, const WindowFrame *fram
     (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + (unsigned int)cut);
     drawn(raster, work, frame, glyphs, palette);
     const int x = tree.x + tree.width - 2;
-    cli_check(pixel_at(raster, x, foot - 1) == palette->hover, "a press lights the part of the row that shows");
-    cli_check(pixel_at(raster, x, foot + R2D_PANEL_SPACE + 2) != palette->hover,
+    cli_check(pixel_at(raster, x, foot - 1) == palette->selection_idle,
+              "a press lights the part of the row that shows");
+    cli_check(pixel_at(raster, x, foot + R2D_PANEL_SPACE + 2) != palette->selection_idle,
               "the part of the row past the foot of the Hierarchy does not show");
     EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_ANIMATION,
                .size = R2D_PANEL_ANIMATION_HEIGHT);

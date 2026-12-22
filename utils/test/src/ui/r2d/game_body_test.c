@@ -88,8 +88,7 @@ static Rect panel_body(const WindowFrame *frame, unsigned int panel)
 {
     const WorkCfg work = {.frame = frame, .rect = frame->editor};
     R2dViewPanels laid;
-    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid,
-               .shows = R2D_PANEL_BIT(R2D_PANEL_INSPECTOR));
+    EMBED_CALL(r2d_view_panels.laid, R2dViewPanelsCfg, .work = &work, .laid_out = &laid, .shows = R2D_GAMEVIEW_PANELS);
     return laid.body[panel];
 }
 

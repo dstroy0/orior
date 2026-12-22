@@ -395,8 +395,8 @@ EMBED_INLINE void skeletonview_row_guides_draw(const SkeletonviewCtx *args)
 }
 
 // The tree drawn: its ground, then each row on show, stepped in by its depth. A group stands
-// in the second text color. The picked group stands on the hover's ground. With no group picked, each record whose
-// statement holds the cursor of the text stands there
+// in the second text color. The picked group stands on the ground of the current row of the explorer. With no
+// group picked, each record whose statement holds the cursor of the text stands there
 EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
 {
     const WorkCfg *const work = args->work;
@@ -418,7 +418,8 @@ EMBED_INLINE void skeletonview_tree_draw(const SkeletonviewCtx *args)
                                                        ((unsigned long long)row->line == args->lit)));
         if (lit)
         {
-            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect, .color = palette->hover);
+            EMBED_CALL(skeletonview_fill, SkeletonviewCtx, .work = work, .rect = rect,
+                       .color = palette->selection_idle);
         }
         EMBED_CALL(skeletonview_row_guides_draw, SkeletonviewCtx, .work = work, .shown = shown, .rect = rect, .at = at);
         const Rect arrow =

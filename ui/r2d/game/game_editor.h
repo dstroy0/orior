@@ -20,8 +20,8 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 // the bytes of the value of a key and of the field of an edit, with the 0 at the end
 #define R2D_GAME_EDITOR_VALUE_BYTES REDDO2D_CHAIN_BYTES
 
-// The rows of the inspector: the keys of an instance, then those of its object, its light and its selected point. With
-// no selection, they are the keys of each blend style and of the two scales of the head
+// The rows of the inspector: the keys of an instance, then those of its object, its light and its selected point. For
+// the room, they are the keys of each blend style and of the two scales of the head
 #define R2D_GAME_EDITOR_ROWS (REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS)
 
 // the answers of a key to the editor: it passes on, the editor takes it, or the text of the view changed
@@ -189,6 +189,9 @@ int r2d_game_editor_body(const R2dGameEditorCfg *args);
 // - an edge of those shapes inside half the grip, where it adds a point to the view `key`.
 // - the nearest handle inside the grip, which it selects and holds. Else no handle stays selected.
 int r2d_game_editor_pressed(const R2dGameEditorCfg *args);
+// The row `index` of those on show in the Hierarchy (game_tree.h) selected, and the rows of the inspector read for it.
+// An open edit of a row ends. This selects while the game plays too. 1, or 0 where the Hierarchy has no such row
+int r2d_game_editor_chosen(const R2dGameEditorCfg *args);
 // A move of the pointer to `x`, `y` on the frame while a press holds a handle or a point. It moves by the whole pixels
 // of the game that the pointer moved. The view `key` takes the new place as a replace of its statement. The first
 // replace of a drag begins a step of the undo, and each later one joins it. 1 where the text changed
@@ -315,6 +318,16 @@ EMBED_TABLE_STORAGE R2dGameEditorNs r2d_game_editor EMBED_UNUSED = {
     .profiling = r2d_game_editor_profiling,
     .moving = r2d_game_editor_moving,
     .sample = r2d_game_editor_sample,
+};
+
+// the selection of the editor by a row of its Hierarchy
+typedef struct
+{
+    int (*chosen)(const R2dGameEditorCfg *args);
+} R2dGameSelectionNs;
+EMBED_TABLE_LAYOUT(R2dGameSelectionNs, chosen);
+EMBED_TABLE_STORAGE R2dGameSelectionNs r2d_game_selection EMBED_UNUSED = {
+    .chosen = r2d_game_editor_chosen,
 };
 
 // the play of the editor (game_play.c)

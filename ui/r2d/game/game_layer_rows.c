@@ -39,11 +39,12 @@ typedef struct
     char name[R2D_GAME_EDITOR_VALUE_BYTES];
 } GameLayerRowsRow;
 
-// The rows of the layers and their count. Then the place of each key and of each layer in the text of the map, and
-// the layer after each layer among its siblings. Last, the whole path of the map
+// The rows of the layers, the first row on show and the count of those on show. Then the place of each key and of each
+// layer in the text of the map, and the layer after each layer among its siblings. Last, the whole path of the map
 typedef struct
 {
     GameLayerRowsRow rows[GAME_LAYER_ROWS_ROWS];
+    unsigned int first;
     unsigned int count;
     Reddo2dMapKey keys[REDDO2D_MAP_LAYERS * REDDO2D_MAP_KEYS];
     Reddo2dMapLayerPlace places[REDDO2D_MAP_LAYERS];
@@ -107,12 +108,16 @@ static Position layers_place(const char *text, unsigned int byte)
     return (Position){line, game_inspector_units(text + start, byte - start)};
 }
 
-// The name of the row `row`: the name of the layer `layer`, a blank and the name `key`. 1, or 0 past its bound
+// The name of the row `row`: the name of the layer `layer`, a blank and the name `key`. A layer of NULL leaves the
+// name `key` alone. 1, or 0 past its bound
 static int layers_named(GameLayerRowsRow *row, const char *layer, const char *key)
 {
     VerbaLinea name = mmgr_line_over(row->name, sizeof(row->name));
-    mmgr_line_put(&name, layer);
-    mmgr_line_ch(&name, ' ');
+    if (layer != NULL)
+    {
+        mmgr_line_put(&name, layer);
+        mmgr_line_ch(&name, ' ');
+    }
     mmgr_line_put(&name, key);
     return mmgr_line_finish(&name) != 0u;
 }
@@ -179,7 +184,7 @@ void game_layer_rows_read(const GameLayerRowsCfg *args)
     const unsigned int shown = ((answer == REDDO2D_READ) && (layers == map->layers_count)) ? layers : 0u;
     for (unsigned int layer = 0u; layer < shown; layer += 1u)
     {
-        const char *const name = map->layers[layer].name;
+        const char *const name = (args->layer == REDDO2D_NONE) ? map->layers[layer].name : NULL;
         GameLayerRowsRow *const rows = &s_layer_rows.rows[layer * GAME_LAYER_ROWS_EACH];
         layers_order_read(&rows[0], &s_layer_rows.places[layer], name, text);
         for (unsigned int key = 0u; key < REDDO2D_MAP_KEYS; key += 1u)
@@ -193,7 +198,9 @@ void game_layer_rows_read(const GameLayerRowsCfg *args)
             s_layer_rows.after[before] = layer;
         }
     }
-    s_layer_rows.count = shown * GAME_LAYER_ROWS_EACH;
+    const int alone = args->layer < shown;
+    s_layer_rows.first = alone ? (args->layer * GAME_LAYER_ROWS_EACH) : 0u;
+    s_layer_rows.count = (alone ? 1u : ((args->layer == REDDO2D_NONE) ? shown : 0u)) * GAME_LAYER_ROWS_EACH;
     g_platform_guard->buf_release(text, g_game_editor_owner);
 }
 
@@ -215,7 +222,7 @@ int game_layer_rows_row(const GameLayerRowsCfg *args)
     {
         return 0;
     }
-    *args->row_out = s_layer_rows.rows[args->index].shown;
+    *args->row_out = s_layer_rows.rows[s_layer_rows.first + args->index].shown;
     return 1;
 }
 
@@ -394,8 +401,9 @@ int game_layer_rows_entered(const GameLayerRowsCfg *args)
     {
         return 0;
     }
-    const unsigned int layer = args->index / GAME_LAYER_ROWS_EACH;
-    const unsigned int slot = args->index % GAME_LAYER_ROWS_EACH;
+    const unsigned int row = s_layer_rows.first + args->index;
+    const unsigned int layer = row / GAME_LAYER_ROWS_EACH;
+    const unsigned int slot = row % GAME_LAYER_ROWS_EACH;
     const Reddo2dMapKey *const found =
         (slot == 0u) ? NULL : &s_layer_rows.keys[(layer * REDDO2D_MAP_KEYS) + (slot - 1u)];
     if ((found != NULL) && (found->given == 0u) && (args->field_length == 0u))
@@ -411,10 +419,8 @@ int game_layer_rows_entered(const GameLayerRowsCfg *args)
     {
         return layers_moved(key, layer, args->field, args->field_length);
     }
-    GameLayerRowsEntry entry = {.key = found,
-                                .shown = &s_layer_rows.rows[args->index].shown,
-                                .field = args->field,
-                                .field_length = args->field_length};
+    GameLayerRowsEntry entry = {
+        .key = found, .shown = &s_layer_rows.rows[row].shown, .field = args->field, .field_length = args->field_length};
     (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = layers_entry_read, .context = &entry);
     return entry.ready ? layers_replaced(key, entry.put, entry.length, entry.from, entry.to) : 0;
 }

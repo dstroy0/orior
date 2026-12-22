@@ -9,11 +9,13 @@
 #include "game_batch.h"
 #include "game_body.h"
 #include "game_frame.h"
+#include "game_handle.h"
 #include "game_inspector.h"
 #include "game_play.h"
 #include "game_profile.h"
 #include "game_shape.h"
 #include "game_texts.h"
+#include "game_tree.h"
 
 #include "../../../includes/editor/document.h"
 #include "../../../includes/editor/view.h"
@@ -24,7 +26,10 @@
 
 // The editor. It holds the key of its view, the whole path of its file, and the serial of the text that it last read.
 // Then it holds the runner, and whether the runner holds a game. Then it holds the room of the last view in the pixels
-// of the window, and whether the next view draws the frame. Last, it holds the refusal and its bytes
+// of the window, and whether the next view draws the frame. Then it holds the refusal and its bytes.
+//
+// The Hierarchy holds the selection (game_tree.h), and `selected` is the instance of that selection. Last, it holds
+// the room of the world whose rows the Hierarchy holds
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -39,12 +44,7 @@ typedef struct
     char refusal[R2D_GAME_EDITOR_REFUSAL_BYTES];
     unsigned int refusal_length;
     unsigned int selected;
-    unsigned int held;
-    unsigned int written;
-    int pressed_x;
-    int pressed_y;
-    embed_i32 start_x;
-    embed_i32 start_y;
+    unsigned int room;
 } GameEditor;
 
 static GameEditor s_editor;
@@ -61,6 +61,30 @@ static GameShapeCfg editor_shape(const char *key)
                           .key = key};
 }
 
+// the row of the selection in the Hierarchy
+static R2dGameTreeRow editor_picked(void)
+{
+    R2dGameTreeRow row;
+    EMBED_CALL(r2d_game_tree.picked, R2dGameTreeCfg, .row_out = &row);
+    return row;
+}
+
+// The instance of the selection taken from the Hierarchy. It is that of an instance or of its carried light, and
+// R2D_GAME_EDITOR_NONE for each other kind
+static void editor_followed(void)
+{
+    const R2dGameTreeRow row = editor_picked();
+    const int instance = (row.kind == R2D_GAME_TREE_INSTANCE) || (row.kind == R2D_GAME_TREE_CARRIED);
+    s_editor.selected = instance ? row.index : R2D_GAME_EDITOR_NONE;
+}
+
+// the row of the kind `kind` and the index `index` selected in the Hierarchy
+static void editor_chosen(unsigned int kind, unsigned int index)
+{
+    EMBED_CALL(r2d_game_tree.chosen, R2dGameTreeCfg, .kind = kind, .index = index);
+    editor_followed();
+}
+
 // The rows of the inspector read for the selection and its selected point, from the `length` bytes at `text`
 static void editor_inspected(const char *text, unsigned long long length)
 {
@@ -70,8 +94,10 @@ static void editor_inspected(const char *text, unsigned long long length)
     shape.at_out = &point_at;
     shape.line_out = &point_line;
     (void)game_shape_line(&shape);
+    const R2dGameTreeRow row = editor_picked();
     game_inspector_read(&(GameInspectorCfg){.game = &s_editor.runner.play.game,
-                                            .selected = s_editor.selected,
+                                            .kind = row.kind,
+                                            .index = row.index,
                                             .text = text,
                                             .length = length,
                                             .point_at = point_at,
@@ -80,11 +106,11 @@ static void editor_inspected(const char *text, unsigned long long length)
                                             .room = s_editor.runner.world.room});
 }
 
-// the selection, its point, its drag and the rows of the inspector taken back
+// The room selected. The selected point, the drag and the rows of the inspector go with the last selection
 static void editor_unselected(void)
 {
-    s_editor.selected = R2D_GAME_EDITOR_NONE;
-    s_editor.held = 0u;
+    editor_chosen(R2D_GAME_TREE_ROOM, 0u);
+    game_handle_released(&(GameHandleCfg){.runner = NULL});
     game_shape_cleared(&(GameShapeCfg){.game = NULL});
     game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
 }
@@ -95,9 +121,11 @@ static unsigned int editor_room(unsigned int pixels)
     return (pixels != 0u) ? pixels : 1u;
 }
 
-// The refusal `answer` of the file `path` at the line `line`, 0 for none, written as a compiler gives a fault
+// The refusal `answer` of the file `path` at the line `line`, 0 for none, written as a compiler gives a fault. The
+// rows of the Hierarchy go off show with the game
 static void editor_refused(const char *path, unsigned int line, unsigned int answer)
 {
+    EMBED_CALL(r2d_game_tree.hidden, R2dGameTreeCfg, .at = 0u);
     VerbaLinea text = mmgr_line_over(s_editor.refusal, R2D_GAME_EDITOR_REFUSAL_BYTES);
     mmgr_line_put(&text, path);
     if (line != 0u)
@@ -132,12 +160,27 @@ static void editor_ended(void)
     s_editor.refusal_length = 0u;
 }
 
+// The rows of the Hierarchy read from the game, for the room of the world. Where the game no longer has the
+// selected statement, the room becomes the selection
+static void editor_tree_read(void)
+{
+    const unsigned int kind = editor_picked().kind;
+    s_editor.room = s_editor.runner.world.room;
+    EMBED_CALL(r2d_game_tree.read, R2dGameTreeCfg, .play_read = &s_editor.runner.play, .room = s_editor.room);
+    if (editor_picked().kind != kind)
+    {
+        editor_unselected();
+    }
+    editor_followed();
+}
+
 // The whole text of the view made into the game, inside the call that reads the text. The game that ran before ends
 // first. The runner holds the world as it begins
 static void editor_text_read(const EachTextLengthCfg *args)
 {
     (void)args->context;
     editor_ended();
+    EMBED_CALL(r2d_game_tree.lifted, R2dGameTreeCfg, .at = 0u);
     const char *refused = s_editor.path;
     unsigned int line = 0u;
     game_texts_begun(&(GameTextsCfg){.key = s_editor.key, .path = s_editor.path});
@@ -157,12 +200,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
         s_editor.owed = 1u;
         EMBED_CALL(reddo2d_runner.held, Reddo2dRunnerCfg, .runner = &s_editor.runner);
         game_body_read(&(GameBodyCfg){.world = &s_editor.runner.world});
-        // an edit that takes the selected statement out takes the selection with it
-        if ((s_editor.selected != R2D_GAME_EDITOR_NONE) &&
-            (s_editor.selected >= s_editor.runner.play.game.count.placements))
-        {
-            editor_unselected();
-        }
+        editor_tree_read();
         const GameShapeCfg shape = editor_shape(s_editor.key);
         game_shape_read(&shape);
         editor_inspected(args->text, args->length);
@@ -173,6 +211,7 @@ static void editor_text_read(const EachTextLengthCfg *args)
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
         editor_refused(refused, line, answer);
     }
+    EMBED_CALL(r2d_game_tree.placed, R2dGameTreeCfg, .at = 0u);
 }
 
 // the rows of the inspector read for the selection, inside the call that reads the text
@@ -180,6 +219,13 @@ static void editor_rows_read(const EachTextLengthCfg *args)
 {
     (void)args->context;
     editor_inspected(args->text, args->length);
+}
+
+// the rows of the inspector read again for the selection
+static void editor_rows_again(void)
+{
+    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_rows_read,
+                     .context = NULL);
 }
 
 int r2d_game_editor_opened(const R2dGameEditorCfg *args)
@@ -193,6 +239,7 @@ int r2d_game_editor_opened(const R2dGameEditorCfg *args)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_editor.key, .src = args->key, .cap = NAME_MAX_LEN);
     s_editor.read = 0u;
     editor_unselected();
+    EMBED_CALL(r2d_game_tree.cleared, R2dGameTreeCfg, .at = 0u);
     return 1;
 }
 
@@ -206,6 +253,23 @@ void r2d_game_editor_closed(const R2dGameEditorCfg *args)
     s_editor.key[0] = '\0';
     s_editor.read = 0u;
     editor_unselected();
+    EMBED_CALL(r2d_game_tree.cleared, R2dGameTreeCfg, .at = 0u);
+}
+
+// The Hierarchy read again where the world went into another room. A layer of the last room is no selection of the new
+// one
+static void editor_room_followed(void)
+{
+    if (s_editor.runner.world.room == s_editor.room)
+    {
+        return;
+    }
+    if (editor_picked().kind == R2D_GAME_TREE_LAYER)
+    {
+        editor_unselected();
+    }
+    editor_tree_read();
+    editor_rows_again();
 }
 
 // The steps that the world owes while the game plays. A world that ends begins again at the next step of the editor. 1
@@ -225,6 +289,7 @@ static int editor_moved(void)
     }
     s_editor.owed = 1u;
     s_editor.read = (ended != 0u) ? 0u : s_editor.read;
+    editor_room_followed();
     return 1;
 }
 
@@ -251,8 +316,9 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     return 1;
 }
 
-// The view made again at the largest whole scale that fits the room, where that scale moved. A refusal ends the game
-// and keeps its reason
+// The view made again at the largest whole scale that fits the room, where that scale moved. A larger block of the
+// runner needs the place over the last block. Thus the cells of the frame and of the Hierarchy leave that place first.
+// A refusal ends the game and keeps its reason
 static void editor_rescaled(void)
 {
     const unsigned int whole = EMBED_CALL(reddo2d_runner.scale, Reddo2dRunnerCfg, .runner_read = &s_editor.runner,
@@ -261,8 +327,11 @@ static void editor_rescaled(void)
     {
         return;
     }
+    game_frame_cleared(&(GameFrameCfg){.runner = NULL});
+    EMBED_CALL(r2d_game_tree.lifted, R2dGameTreeCfg, .at = 0u);
     const unsigned int answer = EMBED_CALL(reddo2d_runner.rescaled, Reddo2dRunnerCfg, .runner = &s_editor.runner,
                                            .scale = whole, .width_max = ~0u, .height_max = ~0u);
+    EMBED_CALL(r2d_game_tree.placed, R2dGameTreeCfg, .at = 0u);
     s_editor.owed = 1u;
     if (answer != REDDO2D_READ)
     {
@@ -372,39 +441,13 @@ int r2d_game_editor_moving(const R2dGameEditorCfg *args)
     return (s_editor.running != 0u) && game_play_moving(&(GamePlayCfg){.runner = NULL});
 }
 
-// The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of
-// the window
-static int editor_on_frame(embed_i32 place, embed_i32 view)
-{
-    // a place of a room and a whole scale give a pixel of the window far inside an int
-    return (int)((((long long)place - (long long)view) * (long long)s_editor.runner.scale) >> REDDO2D_FIXED_SHIFT);
-}
-
 int r2d_game_editor_handle(const R2dGameEditorCfg *args)
 {
-    if ((s_editor.running == 0u) || (args->index >= s_editor.runner.play.game.count.placements))
-    {
-        return 0;
-    }
-    const Reddo2dGame *const game = &s_editor.runner.play.game;
-    const Reddo2dPlacement *const placement = &game->placements[args->index];
-    const Reddo2dObject *const object = &game->objects[placement->object];
-    const Reddo2dWorld *const world = &s_editor.runner.world;
-    const int x = editor_on_frame(placement->x, world->view_x);
-    const int y = editor_on_frame(placement->y, world->view_y);
-    const int lit = object->light[0] != '\0';
-    // the light of an instance that faces back lies to the other side of its place, as the scene puts it
-    const int across = (object->value[REDDO2D_OBJECT_IMAGE_XSCALE] < 0) ? -1 : 1;
-    const int down = (object->value[REDDO2D_OBJECT_IMAGE_YSCALE] < 0) ? -1 : 1;
-    *args->handle_out = (R2dGameEditorHandle){
-        .x = x,
-        .y = y,
-        .line = placement->line,
-        .light_x = x + (across * editor_on_frame(object->value[REDDO2D_OBJECT_LIGHT_X], 0)),
-        .light_y = y + (down * editor_on_frame(object->value[REDDO2D_OBJECT_LIGHT_Y], 0)),
-        .lit = lit ? 1u : 0u,
-    };
-    return 1;
+    return (s_editor.running != 0u) && game_handle_of(&(GameHandleCfg){
+                                           .runner = &s_editor.runner,
+                                           .index = args->index,
+                                           .handle_out = args->handle_out,
+                                       });
 }
 
 int r2d_game_editor_point(const R2dGameEditorCfg *args)
@@ -432,46 +475,41 @@ int r2d_game_editor_pressed(const R2dGameEditorCfg *args)
     GameShapeCfg shape = editor_shape(s_editor.key);
     shape.x = args->x;
     shape.y = args->y;
+    game_handle_released(&(GameHandleCfg){.runner = NULL});
     if (game_shape_pressed(&shape))
     {
-        s_editor.held = 0u;
         game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_rows_read,
-                         .context = NULL);
+        editor_rows_again();
         return 1;
     }
     const unsigned int before = s_editor.selected;
-    unsigned int nearest = R2D_GAME_EDITOR_NONE;
-    long long least = (long long)R2D_GAME_EDITOR_GRIP * R2D_GAME_EDITOR_GRIP;
-    R2dGameEditorHandle handle;
-    for (unsigned int index = 0u;
-         EMBED_CALL(r2d_game_editor.handle, R2dGameEditorCfg, .index = index, .handle_out = &handle) != 0; index += 1u)
-    {
-        const long long across = (long long)handle.x - args->x;
-        const long long down = (long long)handle.y - args->y;
-        const long long distance = (across * across) + (down * down);
-        if (distance <= least)
-        {
-            least = distance;
-            nearest = index;
-        }
-    }
-    s_editor.selected = nearest;
-    s_editor.held = (nearest != R2D_GAME_EDITOR_NONE) ? 1u : 0u;
-    s_editor.written = 0u;
-    s_editor.pressed_x = args->x;
-    s_editor.pressed_y = args->y;
+    const unsigned int nearest =
+        (s_editor.running != 0u)
+            ? game_handle_nearest(&(GameHandleCfg){.runner = &s_editor.runner, .x = args->x, .y = args->y})
+            : R2D_GAME_EDITOR_NONE;
+    editor_chosen((nearest != R2D_GAME_EDITOR_NONE) ? R2D_GAME_TREE_INSTANCE : R2D_GAME_TREE_ROOM,
+                  (nearest != R2D_GAME_EDITOR_NONE) ? nearest : 0u);
     if (nearest != R2D_GAME_EDITOR_NONE)
     {
-        const Reddo2dPlacement *const placement = &s_editor.runner.play.game.placements[nearest];
-        s_editor.start_x = placement->x;
-        s_editor.start_y = placement->y;
+        game_handle_taken(&(GameHandleCfg){.runner = &s_editor.runner, .index = nearest, .x = args->x, .y = args->y});
     }
     // a press that leaves the shapes takes the selected point back, and so the rows read again
     game_inspector_cleared(&(GameInspectorCfg){.game = NULL});
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_editor.key, .each = editor_rows_read,
-                     .context = NULL);
+    editor_rows_again();
     return nearest != before;
+}
+
+int r2d_game_editor_chosen(const R2dGameEditorCfg *args)
+{
+    R2dGameTreeRow row;
+    if (!EMBED_CALL(r2d_game_tree.row, R2dGameTreeCfg, .at = args->index, .row_out = &row))
+    {
+        return 0;
+    }
+    editor_unselected();
+    editor_chosen(row.kind, row.index);
+    editor_rows_again();
+    return 1;
 }
 
 int r2d_game_editor_moved(const R2dGameEditorCfg *args)
@@ -483,28 +521,18 @@ int r2d_game_editor_moved(const R2dGameEditorCfg *args)
     {
         return 1;
     }
-    if ((s_editor.held == 0u) || (s_editor.running == 0u) || (s_editor.selected == R2D_GAME_EDITOR_NONE))
-    {
-        return 0;
-    }
-    const Reddo2dPlacement *const placement = &s_editor.runner.play.game.placements[s_editor.selected];
-    shape.x = args->x - s_editor.pressed_x;
-    shape.y = args->y - s_editor.pressed_y;
-    shape.at = placement->at;
-    shape.line = placement->line;
-    shape.place_x = (long long)s_editor.start_x >> REDDO2D_FIXED_SHIFT;
-    shape.place_y = (long long)s_editor.start_y >> REDDO2D_FIXED_SHIFT;
-    shape.drag = (s_editor.written != 0u) ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN;
-    const int taken = game_shape_placed(&shape);
-    s_editor.written = (taken || (s_editor.written != 0u)) ? 1u : 0u;
-    return taken;
+    return (s_editor.running != 0u) && (s_editor.selected != R2D_GAME_EDITOR_NONE) &&
+           game_handle_moved(&(GameHandleCfg){.runner = &s_editor.runner,
+                                              .index = s_editor.selected,
+                                              .x = args->x,
+                                              .y = args->y,
+                                              .key = s_editor.key});
 }
 
 void r2d_game_editor_released(const R2dGameEditorCfg *args)
 {
     (void)args;
-    s_editor.held = 0u;
-    s_editor.written = 0u;
+    game_handle_released(&(GameHandleCfg){.runner = NULL});
     game_shape_released(&(GameShapeCfg){.game = NULL});
 }
 

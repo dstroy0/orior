@@ -6,14 +6,19 @@
 #define R2D_GAME_INSPECTOR_H
 #include "../../../includes/reddo/reddo2d/play.h"
 #include "game_editor.h"
+#include "game_tree.h"
 
 typedef struct GameInspectorCfg GameInspectorCfg;
 
-// The rows of the selection `selected` of `game`, read from the `length` bytes at `text`. The rows of the line
-// `point_line` at `point_at` come last, where that line is not 0. A selection of R2D_GAME_EDITOR_NONE leaves the rows
-// of the head, then the rows of the layers of the map of the room `room` of `play_read` (game_layer_rows.h). Each blend
-// style and scale that a line gives shows its rows, and each other shows one row.
-// An edit ends where its row no longer stands
+// The rows of the selection of `game`, the row of the kind `kind` and the index `index` of the Hierarchy
+// (game_tree.h). They come from the `length` bytes at `text`:
+// - an instance has the rows of its line, of its object and of the light that the object carries.
+// - a light has the rows of its line, whether an object carries it or not.
+// - a layer of the map of the room `room` of `play_read` has its own rows (game_layer_rows.h).
+// - the room has the rows of the head, then the rows of each layer. Each blend style and scale that a line gives shows
+//   its rows, and each other shows one row.
+// The rows of the line `point_line` at `point_at` come after those of an instance, where that line is not 0. An edit
+// ends where its row no longer stands
 void game_inspector_read(const GameInspectorCfg *args);
 // the rows and the edit gone, as a close or a refusal of the game leaves them
 void game_inspector_cleared(const GameInspectorCfg *args);
@@ -28,7 +33,8 @@ unsigned long long game_inspector_units(const char *text, unsigned long long byt
 struct GameInspectorCfg
 {
     const Reddo2dGame *game;
-    unsigned int selected;
+    unsigned int kind;
+    unsigned int index;
     const char *text;
     unsigned long long length;
     R2dGameEditorShown *shown_out;
