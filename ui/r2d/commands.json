@@ -15,7 +15,9 @@
         { "label": "menu.edit.undo", "command": "undo", "keys": "Ctrl+Z" },
         { "label": "menu.edit.redo", "command": "redo", "keys": "Ctrl+Y", "also": "Ctrl+Shift+Z" },
         "-",
-        { "label": "menu.edit.r2d-play", "command": "r2d-play" },
+        { "label": "menu.edit.r2d-play", "command": "r2d-play", "keys": "Ctrl+P" },
+        { "label": "menu.edit.r2d-pause", "command": "r2d-pause", "keys": "Ctrl+Shift+P" },
+        { "label": "menu.edit.r2d-step", "command": "r2d-step", "keys": "Ctrl+Alt+P" },
         "-",
         { "label": "menu.edit.r2d-preferences", "command": "r2d-preferences", "keys": "Ctrl+," }
       ]

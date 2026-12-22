@@ -91,6 +91,10 @@ r2d has the chrome of tabvla: the lattice, the glass, the bar, the controls and 
 down the left holds its tools: Setup, Animate, Dopesheet, Graph and Play. The status bar shows the
 state of the editor.
 
+The toolbar under the menus has Play, Pause and Step, as in the Unity editor. Their keys are Ctrl+P,
+Ctrl+Shift+P and Ctrl+Alt+P. On a `.game` file, Play runs the game in the editor with no input. Play again
+ends it, and the world begins again. On a skeleton, they move its animation.
+
 On a `.game` file, r2d shows the room as the game draws it. A press selects an instance or a light, and
 its handles move it. The inspector at the right shows the keys of the selection. Enter writes a key into
 the text.
@@ -98,7 +102,7 @@ the text.
 The command `imp r2d r2d-batching` shows the light batches of the frame in place of the keys. A batch is a
 run of layers with the same lamps and the same casters. A press on a lamp shows its tiles and its edges.
 
-The command `imp r2d r2d-profiler` shows the 2D profiler in place of the keys, and the game runs. Each row
+The command `imp r2d r2d-profiler` shows the 2D profiler in place of the keys, and the game plays. Each row
 gives the last value and the greatest value. The first rows are the times of the frame, its physics, its
 gather, and the planes, field, color and volume of its light. The last rows count the lamps, the edges and
 the commands. A press on a row puts it into the chart at the foot of the frame.

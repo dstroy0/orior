@@ -13,6 +13,8 @@
 // mode, the view at the foot or the play, and the strip lights the tools of that state. Preview and Preferences each
 // open and close their window, and the strip lights the tool of each open window.
 //
+// Play, Pause and Step stand at the middle of the toolbar. Pause holds the animation, and Step moves it by one frame.
+//
 // The menu bar has the titles of the Unity editor. A press on a title opens its menu, a press on a row runs its
 // command, and a press off the menus closes them. In animate mode the status bar shows the animation and its frame at
 // its right
@@ -433,6 +435,72 @@ static void r2d_menus_checked(R2d *r2d)
     r2d_viewed(r2d);
 }
 
+// The place of the button of the toolbar whose command is `command` into `place`, found along the row a pixel at a
+// time. 1, or 0 where the toolbar has no such button
+static int r2d_button_found(R2d *r2d, const char *command, Input *place)
+{
+    const Rect row = r2d->frame.reader_bar;
+    for (int x = row.x; x < (row.x + row.width); x += 1)
+    {
+        Rect button;
+        const char *found = "";
+        *place = (Input){.type = INPUT_DOWN, .x = x, .y = row.y + (row.height / 2)};
+        if ((EMBED_CALL(r2d_toolbar_tip, R2dCfg, .r2d = r2d, .input = place, .rects_out = &button,
+                        .command_out = &found) != NULL) &&
+            r2d_words_same(found, command))
+        {
+            *place = r2d_middle(button);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// the button of the toolbar whose command is `command` pressed, and the state of the editor read. 1 where it took it
+static int r2d_button_pressed(R2d *r2d, const char *command)
+{
+    Input place;
+    const int taken =
+        r2d_button_found(r2d, command, &place) && EMBED_CALL(r2d_chrome_pressed, R2dCfg, .r2d = r2d, .input = &place);
+    r2d_drawn_here(r2d);
+    return taken;
+}
+
+// Play, Pause and Step of the toolbar, for a skeleton of two frames
+static void r2d_toolbar_checked(R2d *r2d)
+{
+    Input play;
+    Input pause;
+    Input step;
+    cli_check(r2d_button_found(r2d, "r2d-play", &play) && r2d_button_found(r2d, "r2d-pause", &pause) &&
+                  r2d_button_found(r2d, "r2d-step", &step) && (play.x < pause.x) && (pause.x < step.x) &&
+                  (pause.x >= (R2D_TEST_MIDDLE_X - 1)) && (pause.x <= (R2D_TEST_MIDDLE_X + 1)) &&
+                  (pause.y > (r2d->frame.top_menu.y + r2d->frame.top_menu.height)) && (pause.y < r2d->frame.editor.y),
+              "Play, Pause and Step stand at the middle of the row under the titles");
+    cli_check((r2d_hit_at(r2d, play.x, play.y) == HIT_CLIENT) && r2d_pointer_at(r2d, play.x, play.y, POINTER_HAND),
+              "a button of the toolbar is the client's, and the pointer on it is the hand");
+    cli_check(
+        r2d_tip_shows(r2d, command_line_message("menu.edit.r2d-pause"), (Rect){pause.x - 13, pause.y - 13, 26, 26}),
+        "a rest on Pause shows its name");
+    cli_check(r2d_button_pressed(r2d, "r2d-pause") && r2d_button_pressed(r2d, "r2d-step") &&
+                  (r2d->shown.playing == 0) && (r2d->paused_way == 0),
+              "with no play, Pause and Step do nothing");
+    cli_check(r2d_button_pressed(r2d, "r2d-play") && (r2d->shown.mode == R2D_SKELETON_EDITOR_ANIMATE) &&
+                  (r2d->shown.playing == 1),
+              "Play plays the animation from the setup mode too");
+    cli_check(r2d_button_pressed(r2d, "r2d-pause") && (r2d->shown.playing == 0) && (r2d->paused_way == 1),
+              "Pause holds the animation");
+    const unsigned int at = r2d->shown.at;
+    cli_check(r2d_button_pressed(r2d, "r2d-step") && (r2d->shown.at != at) && (r2d->paused_way == 1),
+              "Step moves the animation by one frame, and the pause stays on");
+    cli_check(r2d_button_pressed(r2d, "r2d-pause") && (r2d->shown.playing == 1) && (r2d->paused_way == 0),
+              "Pause again lets the animation go on");
+    cli_check(r2d_button_pressed(r2d, "r2d-play") && (r2d->shown.playing == 0) && (r2d->paused_way == 0),
+              "Play again ends the play");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    r2d_drawn_here(r2d);
+}
+
 // the row of Preferences whose key is `key`, and the count of the rows where none is
 static unsigned int r2d_row_of(const R2d *r2d, const char *key)
 {
@@ -565,6 +633,7 @@ int program_main(int word_count, char **words)
     r2d_pointer_checked(r2d);
     r2d_tips_checked(r2d);
     r2d_menus_checked(r2d);
+    r2d_toolbar_checked(r2d);
     r2d_strip_checked(r2d);
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);

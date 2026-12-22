@@ -120,6 +120,7 @@ const IconShape icons_shapes[] = {
     {"minimize", {"M3.5 8h9", NULL, NULL}, NULL, 0u, 0},
     {"more", {NULL, NULL, NULL}, s_more_dots, 3u, 0},
     {"next", {"M6 3.5 10.5 8 6 12.5", NULL, NULL}, NULL, 0u, 0},
+    {"pause", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M4 3h3v10H4zM9 3h3v10H9z"},
     {"pipeline", {"M1.5 6h3.2v4H1.5zM6.4 6h3.2v4H6.4zM11.3 6h3.2v4h-3.2z", "M4.7 8h1.7M9.6 8h1.7", NULL}, NULL, 0u, 0},
     {"play", {NULL, NULL, NULL}, NULL, 0u, 0, NULL, "M4 2.5v11L13 8z"},
     {"plugins",

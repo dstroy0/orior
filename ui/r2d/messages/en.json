@@ -3,8 +3,10 @@
   "messages": {
     "menu.assets": "Assets",
     "menu.assets.import-spine": "Import Spine Skeleton",
+    "menu.edit.r2d-pause": "Pause",
     "menu.edit.r2d-play": "Play",
     "menu.edit.r2d-preferences": "Preferences",
+    "menu.edit.r2d-step": "Step",
     "menu.preferences.spine": "Spine",
     "menu.preferences.spine.hide-skin-bones": "Hide skin bones and constraints",
     "menu.preferences.spine.hide-skin-names": "Hide skin names",

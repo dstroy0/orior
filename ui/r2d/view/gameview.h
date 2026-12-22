@@ -14,7 +14,7 @@
 // While the light batches are open, the inspector shows them in place of the keys. A press on the row of a lamp shows
 // the tiles that it reaches and its caster edges over the frame (gameview_batch.c).
 //
-// While the 2D profiler is open, the inspector shows its times and its counts in place of the keys, and the game moves.
+// While the 2D profiler is open, the inspector shows its times and its counts in place of the keys.
 // A chart of the last frames stands at the foot of the frame. A press on a row puts it into the chart
 // (gameview_profile.c)
 #ifndef R2D_GAMEVIEW_H

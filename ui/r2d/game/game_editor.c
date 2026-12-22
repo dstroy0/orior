@@ -10,6 +10,7 @@
 #include "game_body.h"
 #include "game_frame.h"
 #include "game_inspector.h"
+#include "game_play.h"
 #include "game_profile.h"
 #include "game_shape.h"
 #include "game_texts.h"
@@ -207,18 +208,23 @@ void r2d_game_editor_closed(const R2dGameEditorCfg *args)
     editor_unselected();
 }
 
-// The steps that the world owes while the 2D profiler is open. A world that ends begins again at the next step of the
-// editor. 1 where the world moved
+// The steps that the world owes while the game plays. A world that ends begins again at the next step of the editor. 1
+// where the world moved
 static int editor_moved(void)
 {
-    const int moved = (s_editor.running != 0u) ? game_profile_stepped(&(GameProfileCfg){.runner = &s_editor.runner})
-                                               : GAME_PROFILE_STILL;
-    if (moved == GAME_PROFILE_STILL)
+    const unsigned int due = (s_editor.running != 0u) ? game_play_due(&(GamePlayCfg){.runner = &s_editor.runner}) : 0u;
+    if (due == 0u)
     {
         return 0;
     }
+    game_profile_begun(&(GameProfileCfg){.runner = &s_editor.runner});
+    unsigned int ended = 0u;
+    for (unsigned int step = 0u; (step < due) && (ended == 0u); step += 1u)
+    {
+        ended = EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = &s_editor.runner);
+    }
     s_editor.owed = 1u;
-    s_editor.read = (moved == GAME_PROFILE_ENDED) ? 0u : s_editor.read;
+    s_editor.read = (ended != 0u) ? 0u : s_editor.read;
     return 1;
 }
 
@@ -231,7 +237,8 @@ int r2d_game_editor_step(const R2dGameEditorCfg *args)
     {
         return 0;
     }
-    if ((s_editor.read != 0u) && (marks.serial == s_editor.serial) &&
+    const int again = game_play_again(&(GamePlayCfg){.runner = NULL});
+    if (!again && (s_editor.read != 0u) && (marks.serial == s_editor.serial) &&
         !game_texts_changed(&(GameTextsCfg){.play_read = &s_editor.runner.play}))
     {
         return editor_moved();
@@ -312,12 +319,14 @@ void r2d_game_editor_view(const R2dGameEditorCfg *args)
     game_body_shown(&(GameBodyCfg){.shown_out = shown});
     game_batch_shown(&(GameBatchCfg){.shown_out = shown});
     game_profile_shown(&(GameProfileCfg){.shown_out = shown});
+    shown->playing = (unsigned int)EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
 }
 
-// 1 where the light batches or the 2D profiler stand in place of the keys and the handles, else 0
+// 1 where no handle shows: the light batches or the 2D profiler are open, or the game plays. Else 0
 static int editor_listed(void)
 {
-    return game_batch_open(&(GameBatchCfg){.runner = NULL}) || game_profile_open(&(GameProfileCfg){.runner = NULL});
+    return game_batch_open(&(GameBatchCfg){.runner = NULL}) || game_profile_open(&(GameProfileCfg){.runner = NULL}) ||
+           EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL);
 }
 
 // The open edit of a row ended with nothing written, as the key Escape ends it, and the drag let go
@@ -342,15 +351,13 @@ void r2d_game_editor_batched(const R2dGameEditorCfg *args)
 
 void r2d_game_editor_profiled(const R2dGameEditorCfg *args)
 {
-    (void)args;
     editor_let_go();
     if (game_batch_open(&(GameBatchCfg){.runner = NULL}))
     {
         game_batch_turned(&(GameBatchCfg){.runner = NULL});
     }
     game_profile_turned(&(GameProfileCfg){.runner = NULL});
-    // the next step reads the text again, and the world begins again with it
-    s_editor.read = 0u;
+    game_play_profiled(&(GamePlayCfg){.on = r2d_game_editor_profiling(args)});
 }
 
 int r2d_game_editor_profiling(const R2dGameEditorCfg *args)
@@ -361,7 +368,8 @@ int r2d_game_editor_profiling(const R2dGameEditorCfg *args)
 
 int r2d_game_editor_moving(const R2dGameEditorCfg *args)
 {
-    return (s_editor.running != 0u) && r2d_game_editor_profiling(args);
+    (void)args;
+    return (s_editor.running != 0u) && game_play_moving(&(GamePlayCfg){.runner = NULL});
 }
 
 // The place `place` across or down, in 16.16 of the room, on the frame whose view starts at `view`, in the pixels of

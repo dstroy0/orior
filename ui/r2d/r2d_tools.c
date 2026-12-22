@@ -75,11 +75,6 @@ static void tools_skeleton_used(unsigned int at)
         EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg,
                    .at = (at == R2D_TOOL_DOPESHEET) ? R2D_SKELETON_EDITOR_DOPESHEET : R2D_SKELETON_EDITOR_GRAPH);
     }
-    else if (at == R2D_TOOL_PLAY)
-    {
-        (void)EMBED_CALL(r2d_skeleton_editor.played, R2dSkeletonEditorCfg, .control = R2D_SKELETON_EDITOR_PLAY,
-                         .now_ms = clock_milliseconds());
-    }
     else if (at == R2D_TOOL_PREVIEW)
     {
         EMBED_CALL(r2d_skeleton_preview.turned, R2dSkeletonEditorCfg, .key = NULL);

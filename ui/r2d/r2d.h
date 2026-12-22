@@ -83,8 +83,9 @@
 #define R2D_GAME_TOOL_PREFERENCES 2u
 #define R2D_GAME_TOOLS 3u
 
-// the rectangles of the hit test that the caption gives way to: the titles, the open menus, and the eye in the bar
-#define R2D_HIT_CLIENTS (MENUBAR_TITLES + MENUBAR_MENU_LEVELS + 1u)
+// the rectangles of the hit test that the caption gives way to: the titles, the open menus, the toolbar, and
+// the eye in the bar
+#define R2D_HIT_CLIENTS (MENUBAR_TITLES + MENUBAR_MENU_LEVELS + 2u)
 
 // what holds the view: nothing, a press of the left button, or a press of the right button
 #define R2D_HELD_NONE 0u
@@ -133,6 +134,8 @@ typedef struct
     const Palette *palette;
     GuiChrome chrome;
     GuiMenubar menubar;
+    unsigned int toolbar_pointed;
+    int paused_way;
     Tip tip;
     int owed;
     GuiPreferencesView preferences_view;
@@ -182,6 +185,7 @@ typedef struct
     unsigned int at;
     Rect *rects_out;
     int asking;
+    const char **command_out;
 } R2dCfg;
 
 // the tools of a strip at their places, and their count
@@ -229,6 +233,23 @@ int r2d_menus_keyed(const R2dCfg *args);
 // the end of a rest on a row, which opens the rows beside it (r2d_menus.c)
 void r2d_menus_ticked(const R2dCfg *args);
 
+// 1 where the command `text` is of no use now, and else 0. Step needs a game that plays, or the animate mode of a
+// skeleton. Pause needs the play of a skeleton. No command of the other type of file is of use (r2d_toolbar.c)
+int r2d_toolbar_off(const R2dCfg *args);
+// 1 where the place of `input` is on a button of the toolbar, and else 0 (r2d_toolbar.c)
+int r2d_toolbar_holds(const R2dCfg *args);
+// the press `input` on a button of the toolbar, which runs its command. 1 where a button took it (r2d_toolbar.c)
+int r2d_toolbar_pressed(const R2dCfg *args);
+// the button under the move `input` marked, and none for a NULL input (r2d_toolbar.c)
+void r2d_toolbar_moved(const R2dCfg *args);
+// The label of the button at the place of `input`, with its rectangle in `rects_out` and its command in `command_out`.
+// NULL where no button is there (r2d_toolbar.c)
+const char *r2d_toolbar_tip(const R2dCfg *args);
+// the command `text` run where it is one of the toolbar: 1, and else 0 (r2d_toolbar.c)
+int r2d_toolbar_run(const R2dCfg *args);
+// the buttons of the toolbar drawn, after a read of the state `shown` of the skeleton editor (r2d_toolbar.c)
+void r2d_toolbar_drawn(const R2dCfg *args);
+
 // the text `text` written to the standard error (main.c)
 void r2d_said(const R2dCfg *args);
 // The refusal `text` said after the path of the file, by the message r2d.refused, with the end of a line. The answer is
@@ -271,11 +292,11 @@ void r2d_baker(void *context);
 // ticked. Where the window owes a frame, the chrome and the view drawn and the raster shown. Then the pacer told the
 // next deadline (r2d_frame.c)
 void r2d_framed(const R2dCfg *args);
-// the pacer, which wakes the window at each deadline that the window gives it, until r2d ends (r2d_chrome.c)
+// the pacer, which wakes the window at each deadline that the window gives it, until r2d ends (r2d_pacer.c)
 void r2d_paced(void *context);
-// the word of the pacer for the next wake: each refresh, a wait to the next deadline, or still (r2d_chrome.c)
+// the word of the pacer for the next wake: each refresh, a wait to the next deadline, or still (r2d_pacer.c)
 embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args);
-// the pacer told the word of the next wake, where the word changed and r2d does not end (r2d_chrome.c)
+// the pacer told the word of the next wake, where the word changed and r2d does not end (r2d_pacer.c)
 void r2d_pace_told(const R2dCfg *args);
 // The chrome begun with the tools of r2d, its eye home in the bar and the claim's switch on. The frame holds one view,
 // with no tools in the bar. The paint of the lattice wakes the window. 1, or 0 where the lattice has no place

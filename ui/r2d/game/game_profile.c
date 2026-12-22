@@ -60,26 +60,13 @@ void game_profile_cleared(const GameProfileCfg *args)
     s_profiler.selected = R2D_GAME_EDITOR_NONE;
 }
 
-int game_profile_stepped(const GameProfileCfg *args)
+void game_profile_begun(const GameProfileCfg *args)
 {
-    if (s_profiler.open == 0u)
+    if (s_profiler.open != 0u)
     {
-        return GAME_PROFILE_STILL;
+        s_profiler.filled = (Reddo2dProfile){.ns = {0ULL}, .count = {0u}};
+        args->runner->profile = &s_profiler.filled;
     }
-    Reddo2dRunner *const runner = args->runner;
-    const unsigned int due = EMBED_CALL(reddo2d_runner.due, Reddo2dRunnerCfg, .runner = runner);
-    if (due == 0u)
-    {
-        return GAME_PROFILE_STILL;
-    }
-    s_profiler.filled = (Reddo2dProfile){.ns = {0ULL}, .count = {0u}};
-    runner->profile = &s_profiler.filled;
-    unsigned int ended = 0u;
-    for (unsigned int step = 0u; (step < due) && (ended == 0u); step += 1u)
-    {
-        ended = EMBED_CALL(reddo2d_runner.stepped, Reddo2dRunnerCfg, .runner = runner);
-    }
-    return (ended != 0u) ? GAME_PROFILE_ENDED : GAME_PROFILE_MOVED;
 }
 
 void game_profile_kept(const GameProfileCfg *args)

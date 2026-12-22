@@ -3,7 +3,7 @@
 // game_editor.h: the editor of a .game of reddo2d, over the text of a view. The runner of reddo2d (runner.h) makes
 // the game from the text of the view. The other files of the game read from beside its path. The runner holds the
 // world as it begins and does not step it. Thus the editor shows the room of the first placement still. The world steps
-// only while the 2D profiler is open (game_profile.h).
+// only while the game plays (game_play.h), as in the play mode of the Unity editor.
 //
 // Each change of the text begins the game again. The frame of the room comes at the largest whole scale that fits
 // the room that the window gives. A text that the read refuses gives its refusal in place of the frame. The refusal
@@ -84,7 +84,7 @@ typedef struct
 // Then come the tiles that the lamp reaches, counted in tiles of COMPOSITOR_TILE pixels, and the count of its edges.
 //
 // Last comes the 2D profiler: whether it is open, and its selected row, R2D_GAME_EDITOR_NONE for none. Then come the
-// count of the frames that it keeps and the greatest value of its chart
+// count of the frames that it keeps and the greatest value of its chart. After it comes whether the game plays
 typedef struct
 {
     char key[NAME_MAX_LEN];
@@ -112,6 +112,7 @@ typedef struct
     unsigned int profile_row;
     unsigned int samples;
     unsigned long long sample_most;
+    unsigned int playing;
 } R2dGameEditorShown;
 
 // A point of a shape of the selection: a point of its freeform or mesh light, then a point of its shape caster. It
@@ -166,7 +167,7 @@ int r2d_game_editor_opened(const R2dGameEditorCfg *args);
 void r2d_game_editor_closed(const R2dGameEditorCfg *args);
 // The step of the editor of the view `key`, at the whole path `path` of its file. Where the text of the view changed,
 // the game begins again on that text. It begins again also where the view of another text file of the game opens,
-// changes or closes (game_texts.h). While the 2D profiler is open, the world takes the steps that its clock owes. A
+// changes or closes (game_texts.h). While the game plays, the world takes the steps that its clock owes. A
 // world that ends begins again at the next step. 1 where the frame or the refusal changed
 int r2d_game_editor_step(const R2dGameEditorCfg *args);
 // The frame laid for a room `width` by `height` in the pixels of the window, at the largest whole scale that fits it.
@@ -182,8 +183,8 @@ int r2d_game_editor_point(const R2dGameEditorCfg *args);
 // the body `index` of the physics of the room into `body_out`. 1, or 0 where the room has no such body
 int r2d_game_editor_body(const R2dGameEditorCfg *args);
 // A press at `x`, `y` on the frame, in the pixels of the window. 1 where the selection or the text changed. While the
-// light batches or the 2D profiler are open, no handle shows, and the press does nothing. Else the press goes to the
-// first of these that it finds:
+// light batches or the 2D profiler are open, or the game plays, no handle shows, and the press does nothing. Else the
+// press goes to the first of these that it finds:
 // - a point of the shapes of the selection inside R2D_GAME_EDITOR_GRIP, which it selects and holds until the release.
 // - an edge of those shapes inside half the grip, where it adds a point to the view `key`.
 // - the nearest handle inside the grip, which it selects and holds. Else no handle stays selected.
@@ -221,14 +222,24 @@ int r2d_game_editor_batching(const R2dGameEditorCfg *args);
 // The edge `index` of the selected lamp of the light batches into `body_out`, after r2d_game_editor_view. 1, or 0 where
 // the lamp has no such edge
 int r2d_game_editor_edge(const R2dGameEditorCfg *args);
-// The 2D profiler opened, or closed where it is open. The world begins again at the next step. An open edit of a row
-// ends, and the light batches close. While it is open, the world steps, and the rows of the inspector are the times and
-// the counts of its frames. A press on a row puts it into the chart (game_profile.h)
+// The 2D profiler opened, or closed where it is open. An open edit of a row ends, and the light batches close. An open
+// starts a play where the game does not play, and the close ends that play. While it is open, the rows of the inspector
+// are the times and the counts of the frames. A press on a row puts it into the chart (game_profile.h)
 void r2d_game_editor_profiled(const R2dGameEditorCfg *args);
 // 1 where the 2D profiler is open, else 0
 int r2d_game_editor_profiling(const R2dGameEditorCfg *args);
-// 1 where the 2D profiler is open over a game that runs, and thus each refresh of the window can owe a step. Else 0
+// 1 where a game that runs plays with no pause, and thus each refresh of the window can owe a step. Else 0
 int r2d_game_editor_moving(const R2dGameEditorCfg *args);
+// The play of the game started, or ended where it plays. The world begins again with each (game_play.c)
+void r2d_game_editor_played(const R2dGameEditorCfg *args);
+// The pause put on, or taken off where it is on. A pause before a play makes the play begin with the pause
+void r2d_game_editor_paused(const R2dGameEditorCfg *args);
+// one step of the world of a game that plays, with the pause put on
+void r2d_game_editor_stepped(const R2dGameEditorCfg *args);
+// 1 where the game plays, with a pause or not, else 0
+int r2d_game_editor_playing(const R2dGameEditorCfg *args);
+// 1 where the pause is on, else 0
+int r2d_game_editor_pausing(const R2dGameEditorCfg *args);
 // The value of the frame `index` in the chart of the 2D profiler into `sample_out`, where 0 is the oldest frame. A time
 // is in nanoseconds. 1, or 0 where the profiler keeps no such frame
 int r2d_game_editor_sample(const R2dGameEditorCfg *args);
@@ -304,6 +315,24 @@ EMBED_TABLE_STORAGE R2dGameEditorNs r2d_game_editor EMBED_UNUSED = {
     .profiling = r2d_game_editor_profiling,
     .moving = r2d_game_editor_moving,
     .sample = r2d_game_editor_sample,
+};
+
+// the play of the editor (game_play.c)
+typedef struct
+{
+    void (*played)(const R2dGameEditorCfg *args);
+    void (*paused)(const R2dGameEditorCfg *args);
+    void (*stepped)(const R2dGameEditorCfg *args);
+    int (*playing)(const R2dGameEditorCfg *args);
+    int (*pausing)(const R2dGameEditorCfg *args);
+} R2dGamePlayNs;
+EMBED_TABLE_LAYOUT(R2dGamePlayNs, played, paused, stepped, playing, pausing);
+EMBED_TABLE_STORAGE R2dGamePlayNs r2d_game_play EMBED_UNUSED = {
+    .played = r2d_game_editor_played,
+    .paused = r2d_game_editor_paused,
+    .stepped = r2d_game_editor_stepped,
+    .playing = r2d_game_editor_playing,
+    .pausing = r2d_game_editor_pausing,
 };
 
 #endif

@@ -3,7 +3,7 @@
 // r2d_chrome.c: the chrome of r2d, on the thread of the window. R2d holds one GuiChrome, as tab does, and makes the
 // calls of tab in the order of tab (ui/gui/src/window.c, window_step.c, window_input.c and thread.c). The frame holds
 // one view alone, with no tools in the bar. The bar, the strip and the status bar always show, as in the Unity editor.
-// The menu bar stands in the bar (r2d_menus.c).
+// The menu bar stands in the bar (r2d_menus.c), and the toolbar in the row under it (r2d_toolbar.c).
 //
 // The strip holds the tools of the editor of the file (r2d_tools.c). Each tool runs its command of the menus, as a key
 // or the door runs it.
@@ -14,15 +14,6 @@
 #include "../../includes/window/lights.h"
 #include "r2d.h"
 #include "view/viewpanels.h"
-
-// The word of the pacer for a wake at each refresh: the chrome moves or an animation plays. A word past it is a wait
-// of its value less R2D_PACER_DELAYED milliseconds. The longest wait is R2D_PACER_LONGEST_MS, and the window then
-// reads its deadlines again
-#define R2D_PACER_REFRESH 1u
-#define R2D_PACER_DELAYED 2u
-#define R2D_PACER_LONGEST_MS 1000ULL
-// the pause of the pacer where the system has no refresh to wait for
-#define R2D_PAUSE_MS 16ULL
 
 // The items of the status bar, from the right: the frame on show, then the active animation
 #define R2D_ITEM_FRAME 0u
@@ -93,6 +84,9 @@ int r2d_chrome_begun(const R2dCfg *args)
     r2d->chrome.strip_edge = 0;
     EMBED_CALL(wordmark_still_table.land, WordmarkStillCfg, .wordmark = &r2d->chrome.wordmark);
     r2d->frame.single_view = 1;
+    // the row of the toolbar stands under the titles from the first size on
+    r2d->frame.reader_bar_shown = 1;
+    EMBED_CALL(r2d_toolbar_moved, R2dCfg, .r2d = r2d);
     r2d->frame.top_menu_tools_count = 0u;
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &r2d->menubar);
     EMBED_CALL(window_tip.init, TipCfg, .tip = &r2d->tip);
@@ -166,6 +160,9 @@ unsigned int r2d_chrome_hit(const R2dCfg *args)
     Rect client[R2D_HIT_CLIENTS];
     ViewHits hits = {.client = client,
                      .clients = EMBED_CALL(r2d_menus_clients, R2dCfg, .r2d = args->r2d, .rects_out = client)};
+    // the row of the toolbar is the client's too, as in tab
+    client[hits.clients] = r2d->frame.reader_bar;
+    hits.clients += 1u;
     EMBED_CALL(gui_chrome.hits, GuiChromeCfg, .chrome_read = &r2d->chrome, .frame_read = &r2d->frame, .hits = &hits,
                .time_ms = clock_milliseconds());
     return EMBED_CALL(gui_chrome.hit_of, GuiChromeCfg, .hits_read = &hits, .x = args->input->x, .y = args->input->y);
@@ -200,6 +197,11 @@ int r2d_chrome_pointed(const R2dCfg *args)
         return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = input->x,
                           .y = input->y, .shape = POINTER_ARROW, .shown = 1);
     }
+    if (r2d_toolbar_holds(args))
+    {
+        return EMBED_CALL(pointer_place_table.place, PointerPlaceCfg, .pointer = &r2d->pointer, .x = input->x,
+                          .y = input->y, .shape = POINTER_HAND, .shown = 1);
+    }
     unsigned int shape = EMBED_CALL(gui_chrome.pointer_shape, GuiChromeCfg, .hit = r2d_chrome_hit(args));
     unsigned int at = 0u;
     if (shape == POINTER_SHAPES)
@@ -221,6 +223,11 @@ int r2d_chrome_pressed(const R2dCfg *args)
     if (EMBED_CALL(gui_chrome.top_band, GuiChromeCfg, .chrome = &r2d->chrome, .frame = &r2d->frame,
                    .palette = r2d->palette, .menubar = &r2d->menubar, .glyphs = &r2d->glyphs, .x = input->x,
                    .y = input->y, .time_ms = clock_milliseconds()))
+    {
+        r2d->owed = 1;
+        return 1;
+    }
+    if (r2d_toolbar_pressed(args))
     {
         r2d->owed = 1;
         return 1;
@@ -300,6 +307,10 @@ int r2d_command_run(const R2dCfg *args)
     {
         return r2d_view_saved(r2d);
     }
+    if (r2d_toolbar_run(args))
+    {
+        return 1;
+    }
     const unsigned int at = r2d_tool_of(args);
     if (at == r2d_tool_set(args)->count)
     {
@@ -376,6 +387,15 @@ static void r2d_tip_pointed(R2d *r2d, int x, int y)
         label = "orior";
         anchor = EMBED_CALL(wordmark_frame.logo_square, WordmarkFrameCfg, .frame = &r2d->frame, .now_ms = now_ms);
     }
+    else
+    {
+        const char *command = NULL;
+        const Input place = {.type = INPUT_MOVED, .x = x, .y = y};
+        CommandLineItem item;
+        label = EMBED_CALL(r2d_toolbar_tip, R2dCfg, .r2d = r2d, .input = &place, .rects_out = &anchor,
+                           .command_out = &command);
+        keys = ((command != NULL) && menus_named(&(MenusCfg){.name = command, .item = &item})) ? item.keys : NULL;
+    }
     r2d->owed = EMBED_CALL(tip_pointer.point, TipPointCfg, .tip = &r2d->tip, .label = label, .keys = keys,
                            .anchor = anchor, .beside = beside, .time_ms = now_ms) ||
                 r2d->owed;
@@ -384,6 +404,7 @@ static void r2d_tip_pointed(R2d *r2d, int x, int y)
 void r2d_chrome_moved(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
+    r2d_toolbar_moved(args);
     if (args->input == NULL)
     {
         EMBED_CALL(r2d_chrome_tip_cleared, R2dCfg, .r2d = r2d);
@@ -451,6 +472,7 @@ void r2d_chrome_parts(const R2dCfg *args)
                .status = &status, .time_ms = now_ms);
     EMBED_CALL(gui_menubar_glyphs_frame.titles_draw, GuiMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,
                .raster = r2d->raster, .glyphs = &r2d->glyphs, .palette = r2d->palette, .frame = &r2d->frame);
+    r2d_toolbar_drawn(args);
     EMBED_CALL(gui_chrome.wordmark, GuiChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
                .palette = r2d->palette, .raster = r2d->raster, .glyphs = &r2d->glyphs, .icons = &r2d->icons,
                .time_ms = now_ms);
@@ -461,99 +483,4 @@ void r2d_chrome_parts(const R2dCfg *args)
     EMBED_CALL(tip_raster.draw, TipRasterCfg, .tip = &r2d->tip, .raster = r2d->raster, .glyphs = &r2d->glyphs,
                .palette = r2d->palette, .bounds = (Rect){0, 0, (int)r2d->frame.width, (int)r2d->frame.height},
                .scale = r2d->frame.scale);
-}
-
-embed_atomic_word_value r2d_chrome_paced(const R2dCfg *args)
-{
-    const R2d *const r2d = args->r2d;
-    const unsigned long long playing = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
-    const int moving = r2d->game && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL);
-    if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving)
-    {
-        return R2D_PACER_REFRESH;
-    }
-    const unsigned long long now_ms = clock_milliseconds();
-    unsigned long long deadlines[GUI_CHROME_WAKES];
-    EMBED_CALL(gui_chrome.deadlines, GuiChromeCfg, .chrome_read = &r2d->chrome, .buttons_more_read = NULL,
-               .deadlines_out = deadlines, .time_ms = now_ms);
-    // the end of the rest of a tip is a deadline beside those of the chrome
-    unsigned long long next_ms = EMBED_CALL(window_tip_read.deadline_ms, TipReadCfg, .tip_read = &r2d->tip);
-    // the next frame of Preferences, while its window is open
-    const unsigned long long preferences_ms = r2d_preferences_deadline_ms(args);
-    next_ms =
-        ((preferences_ms != 0ULL) && ((next_ms == 0ULL) || (preferences_ms < next_ms))) ? preferences_ms : next_ms;
-    // the end of the rest on a row of a menu
-    const unsigned long long rest_ms = menus_rest_due();
-    next_ms = ((rest_ms != 0ULL) && ((next_ms == 0ULL) || (rest_ms < next_ms))) ? rest_ms : next_ms;
-    for (unsigned int at = 0u; at < GUI_CHROME_WAKES; at += 1u)
-    {
-        if ((deadlines[at] != 0ULL) && ((next_ms == 0ULL) || (deadlines[at] < next_ms)))
-        {
-            next_ms = deadlines[at];
-        }
-    }
-    if (next_ms == 0ULL)
-    {
-        return R2D_PACER_STILL;
-    }
-    // a deadline that passed waits the least, 1 millisecond
-    const unsigned long long wait_ms = (next_ms > now_ms) ? (next_ms - now_ms) : 1ULL;
-    return (embed_atomic_word_value)(((wait_ms < R2D_PACER_LONGEST_MS) ? wait_ms : R2D_PACER_LONGEST_MS) +
-                                     R2D_PACER_DELAYED);
-}
-
-void r2d_paced(void *context)
-{
-    // Explicit cast reads the context as the state that the start gave
-    R2d *const r2d = (R2d *)context;
-    for (;;)
-    {
-        const embed_atomic_word_value paced =
-            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->paced);
-        if (paced == R2D_PACER_ENDED)
-        {
-            return;
-        }
-        if (paced == R2D_PACER_STILL)
-        {
-            (void)embed_word_wait(
-                &(EmbedWordWaitCfg){.word = &r2d->paced, .old_value = paced, .nanoseconds = EMBED_WAIT_INFINITE});
-            continue;
-        }
-        if (paced == R2D_PACER_REFRESH)
-        {
-            if (system_refresh_wait() == 0)
-            {
-                platform_paused(R2D_PAUSE_MS);
-            }
-            EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
-            continue;
-        }
-        // A wait for the deadline, which a new word ends first. Where the word is the same at the end, the deadline
-        // came: the word goes still and the window wakes. The wait is no longer than R2D_PACER_LONGEST_MS, far inside
-        // the nanoseconds of a word
-        (void)embed_word_wait(
-            &(EmbedWordWaitCfg){.word = &r2d->paced,
-                                .old_value = paced,
-                                .nanoseconds = (embed_word)(paced - R2D_PACER_DELAYED) * (embed_word)1000000u});
-        embed_atomic_word_value expected = paced;
-        if (EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &r2d->paced,
-                       .expected = &expected, .value = R2D_PACER_STILL))
-        {
-            EMBED_CALL(system_table.wake, SystemCfg, .system = r2d->system);
-        }
-    }
-}
-
-void r2d_pace_told(const R2dCfg *args)
-{
-    R2d *const r2d = args->r2d;
-    const embed_atomic_word_value next = r2d_chrome_paced(args);
-    const embed_atomic_word_value was =
-        EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &r2d->paced);
-    if ((was != R2D_PACER_ENDED) && (was != next))
-    {
-        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &r2d->paced, .value = next);
-        embed_word_wake(&(EmbedWordWakeCfg){.word = &r2d->paced});
-    }
 }

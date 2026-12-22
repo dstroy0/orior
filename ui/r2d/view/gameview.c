@@ -288,7 +288,8 @@ static void gameview_inspector_draw(const WorkCfg *args, const R2dGameEditorShow
 
 // The view drawn: the panels, then the frame in the middle of the Scene with its handles, or the refusal in its place.
 // While the light batches are open, the tiles and the edges of the selected lamp stand in place of the handles. While
-// the 2D profiler is open, its chart stands there. No part of them goes past the Scene
+// the 2D profiler is open, its chart stands there. While the game plays, no handle shows. No part of them goes past the
+// Scene
 static void gameview_drawn(const WorkCfg *args)
 {
     const R2dViewPanels panels = gameview_panels(args);
@@ -318,6 +319,11 @@ static void gameview_drawn(const WorkCfg *args)
     if (shown.batching != 0u)
     {
         gameview_batch_draw(&scene, place, &shown);
+        return;
+    }
+    // the instances of a game that plays leave the places of their handles
+    if (shown.playing != 0u)
+    {
         return;
     }
     gameview_bodies_draw(&scene, place, &shown);

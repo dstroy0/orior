@@ -3,6 +3,9 @@
 // game_profile_test.c: the 2D profiler of the game editor, on a tree of its own. A room of 320 by 180 has a global
 // light and a hero that moves across with a spot light. A crate casts the box of its mask.
 //
+// Play makes the world step on its clock, Pause holds it, and Step moves it by one step. Play again puts back the world
+// as it begins.
+//
 // The command r2d-profiler opens the profiler in place of the keys, and the world steps on its clock. Each frame gives
 // its times and its counts: two lamps, the four sides of the crate and the commands. The time of a frame holds the
 // times of its steps. The chart draws a bar for each frame, and the bars of a count that stays are as tall as it.
@@ -221,6 +224,64 @@ static void chart_checked(Work *work, const WindowFrame *frame, Raster *raster, 
     (void)EMBED_CALL(r2d_game_editor.row_pressed, R2dGameEditorCfg, .index = ROW_COMMANDS);
 }
 
+// The steps of the editor of the view `key` until the world moves, with what it then shows. 1 where it moved
+static int world_moves(const WindowFrame *frame, const char *key, const char *path, R2dGameEditorShown *shown)
+{
+    int moved = 0;
+    for (unsigned int wait = 0u; (wait < WAITS) && !moved; wait += 1u)
+    {
+        platform_paused(WAIT_MS);
+        moved = EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
+    }
+    shown_read(frame, shown);
+    return moved;
+}
+
+// 1 where the middle row of the frame is not that of the world as it begins
+static int middle_moved(const R2dGameEditorShown *shown)
+{
+    return middle_read(shown, s_moved) &&
+           (memor.cmp(&(MemoriaCfg){.src = s_begun, .other = s_moved, .bytes = shown->width * sizeof(Color)}) != 0);
+}
+
+// Play, Pause and Step of a game, with the world as it begins before and after
+static void play_checked(const WindowFrame *frame, const char *key, const char *path)
+{
+    R2dGameEditorShown shown;
+    cli_check((command_run("r2d-step") == 1) && !EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
+              "with no play, Step owes no step");
+    cli_check((command_run("r2d-play") == 1) && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
+              "Play plays the game");
+    (void)EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path);
+    cli_check(world_moves(frame, key, path, &shown) && (shown.playing != 0u) && (shown.profiling == 0u) &&
+                  middle_moved(&shown),
+              "the world of a game that plays moves, with no profiler");
+    // the scale is far inside an int
+    cli_check(!EMBED_CALL(r2d_game_editor.pressed, R2dGameEditorCfg, .x = 172 * (int)shown.scale,
+                          .y = 100 * (int)shown.scale),
+              "a press on the frame takes no handle while the game plays");
+    cli_check((command_run("r2d-pause") == 1) && EMBED_CALL(r2d_game_play.playing, R2dGameEditorCfg, .key = NULL) &&
+                  !EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
+              "Pause holds the play");
+    platform_paused(50ULL);
+    cli_check(!EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path),
+              "the world stays still while the pause is on");
+    cli_check((command_run("r2d-step") == 1) &&
+                  EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path) &&
+                  !EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path),
+              "Step moves the world by one step, and the pause stays on");
+    cli_check((command_run("r2d-pause") == 1) && world_moves(frame, key, path, &shown),
+              "Pause again lets the world go on");
+    cli_check((command_run("r2d-profiler") == 1) && (command_run("r2d-profiler") == 1) &&
+                  EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
+              "the profiler opened and closed while the game plays leaves the play");
+    cli_check((command_run("r2d-play") == 1) && !EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL) &&
+                  EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = key, .path = path),
+              "Play again ends the play, and the world begins again");
+    shown_read(frame, &shown);
+    cli_check((shown.playing == 0u) && !middle_moved(&shown), "the editor shows the world as it begins");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -275,6 +336,7 @@ int program_main(int word_count, char **words)
                   !EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL),
               "the world stays still while no profiler is open");
     g_r2d.game = 1;
+    play_checked(&frame, key, path);
     cli_check(command_run("r2d-profiler") == 1, "the command opens the profiler");
     EMBED_CALL(r2d_tools_lit, R2dCfg, .r2d = &g_r2d);
     cli_check((g_r2d.chrome.side_menu.window_lit == (1u << R2D_GAME_TOOL_PROFILER)) &&
