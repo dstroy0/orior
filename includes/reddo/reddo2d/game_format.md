@@ -415,14 +415,18 @@ between the places before the step and after it, as it puts the instance.
 Unity uses one global light for each blend style on each layer. So two global lights with one blend style and a layer
 in common stop the read at the line of the second.
 
-A negative `image_xscale` or `image_yscale` mirrors the light of the instance. It mirrors its place from the
-instance, its direction, and the points of a freeform or a mesh light. The sprite of a sprite light goes to the other
-side of the place, and its colors do not mirror.
+The light of an instance takes the scale and the turn of the instance. The `image_xscale` and the `image_yscale` scale
+its place from the instance, the points of a freeform or a mesh light, and the box of a sprite light. The `image_angle`
+then turns them, and it turns the direction and the shadow angle. The radius, the falloff and the shadow length keep
+their pixels.
 
-A shadow caster takes its shape from its source, as Unity's Shadow Caster 2D does. A `collider_2d` caster is the
-mask of the instance, mirrored as the collisions mirror it. A `shape_editor` caster is the shape of the `caster_point`
-statements of its object, in their order, in pixels from the place of the instance. A child object takes the points
-of its parent where it has none of its own.
+A negative scale mirrors the place, the direction and the points. The sprite of a sprite light goes to the other side
+of the place, and its colors do not mirror. A sprite light or a mesh light with a scale of 0 lights nothing.
+
+A shadow caster takes its shape from its source, as Unity's Shadow Caster 2D does. A `collider_2d` caster is the box
+of the mask of the instance, as the collisions take it. A `shape_editor` caster is the shape of the `caster_point`
+statements of its object, in their order, in pixels from the place of the instance. The points take the scale and the
+turn of the instance. A child object takes the points of its parent where it has none of its own.
 
 A shape of 1 or 2 points stops the game at the line of the object. A `shape_editor` caster with no points is the
 mask of the instance. A `caster_point` of an object of another source stops the game at the line of the point.
@@ -458,7 +462,7 @@ side or at a corner.
 
 Each corner that the outline keeps is the corner farthest from the lines between the corners before it. It stops where
 no corner is more than half of the diagonal of a pixel from those lines. Thus a stair of single pixels goes, and an arm
-one pixel wide keeps its corners. The outline mirrors with the instance.
+one pixel wide keeps its corners. The outline takes the scale and the turn of the instance.
 
 Each frame of each sprite of pixels has its outline at each alpha cutoff of the `sprite_renderer` casters. Thus a change
 of the sprite or the mask in the play casts the shape of the new frame. The outlines take one cell at their count when
@@ -526,7 +530,7 @@ the line of the object.
 
 Only a spot, a freeform or a mesh light names a cookie. The box of a spot is its outer radius on each side. The box of a
 freeform light holds its points and its falloff band. The box of a mesh light holds its points. Up in the cookie is the
-direction of the light.
+direction of the light. The box turns with the instance.
 
 A sprite light or a cookie shows the frame that the whole part of the image index of its instance names. The frame
 keeps to the frames of the sprite, as the draw of the sprite keeps it. So the light plays with the animation of the

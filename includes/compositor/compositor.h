@@ -200,7 +200,7 @@ typedef struct
 // A spot, a freeform lamp or a mesh lamp with `cookie` 1 reads that rectangle too, as the Light2D material of Unity
 // samples a texture by UV0. Its box then turns about its middle with the way that the lamp faces, and the lamp faces up
 // in the box as it lies. A place outside the box takes the nearest texel. The cookie multiplies the color and the share
-// of the lamp.
+// of the lamp. A sprite lamp with `cookie` 1 turns its box in the same way, and it lights nothing past that box.
 //
 // `shadow_strength` is the share of the light that the casters block, 0 for no shadow. `shadow_softness` widens the
 // edge of a shadow, from 0 to 1, and `shadow_falloff` shapes that edge. `volume` is the strength of the light in empty

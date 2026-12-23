@@ -306,7 +306,7 @@ static int lamp_edge_whole(const CompositorEdge *edge, embed_u32 at, embed_u32 c
 static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, embed_u32 point_count)
 {
     const int pointed = (lamp->kind == COMPOSITOR_LAMP_FREEFORM) || (lamp->kind == COMPOSITOR_LAMP_MESH);
-    const int cookied = (lamp->kind == COMPOSITOR_LAMP_SPOT) || pointed;
+    const int cookied = (lamp->kind == COMPOSITOR_LAMP_SPOT) || (lamp->kind == COMPOSITOR_LAMP_SPRITE) || pointed;
     if ((lamp->kind >= COMPOSITOR_LAMP_KINDS) || (lamp->style >= COMPOSITOR_STYLES) ||
         (lamp->overlap > COMPOSITOR_OVERLAP_ALPHA_BLEND) || (lamp->normals > COMPOSITOR_NORMALS_ACCURATE) ||
         (lamp->cookie > 1u) || ((lamp->cookie == 1u) && !cookied))
@@ -338,7 +338,8 @@ static int lamp_valid(const Compositor *compositor, const CompositorLamp *lamp, 
     return 1;
 }
 
-// The box that a lamp lights, as the mesh of its light covers it in Unity. A global lamp lights the whole surface
+// The box that a lamp lights, as the mesh of its light covers it in Unity. A global lamp lights the whole surface. The
+// turned box of a sprite lamp has a box along the axes that holds it
 static LampExtent lamp_extent(const CompositorSurface *surface, const CompositorLamp *lamp,
                               const CompositorPoint *points)
 {
@@ -381,6 +382,20 @@ static LampExtent lamp_extent(const CompositorSurface *surface, const Compositor
         top = lamp->top;
         right = lamp->left + lamp->wide;
         bottom = lamp->top + lamp->high;
+        const float way = arith_root_f32((lamp->facing_x * lamp->facing_x) + (lamp->facing_y * lamp->facing_y));
+        if ((lamp->cookie == 1u) && (way >= LAMP_NEAR))
+        {
+            const float lean_x = arith_abs_f32(lamp->facing_x) / way;
+            const float lean_y = arith_abs_f32(lamp->facing_y) / way;
+            const float half_wide = 0.5f * ((lamp->wide * lean_y) + (lamp->high * lean_x));
+            const float half_high = 0.5f * ((lamp->wide * lean_x) + (lamp->high * lean_y));
+            const float middle_x = lamp->left + (0.5f * lamp->wide);
+            const float middle_y = lamp->top + (0.5f * lamp->high);
+            left = middle_x - half_wide;
+            top = middle_y - half_high;
+            right = middle_x + half_wide;
+            bottom = middle_y + half_high;
+        }
     }
     return (LampExtent){left, top, right, bottom};
 }
@@ -1146,8 +1161,8 @@ static LampLight lamp_cookie_texel(const LampTile *tile, const CompositorLamp *l
 // The light of the lamp of `terms` at the place `x`, `y`, as the lights of Unity give it (Light2D.shader,
 // LightingUtility.hlsl). A spot takes the multiplier of its inner radius and its cone, then the falloff curve. A
 // freeform lamp is whole inside its polygon and fades over its band, then the falloff curve. A mesh lamp is whole
-// inside its triangles. A sprite lamp takes the nearest texel of its cookie. A spot, a freeform lamp or a mesh lamp
-// with a cookie multiplies by the texel of its turned box
+// inside its triangles. A sprite lamp takes the nearest texel of its cookie, and it lights nothing past its box. A
+// spot, a freeform lamp or a mesh lamp with a cookie multiplies by the texel of its turned box
 static LampLight lamp_light(const LampTile *tile, const LampTerms *terms, float x, float y)
 {
     const CompositorLamp *const lamp = terms->lamp;
@@ -1202,8 +1217,14 @@ static LampLight lamp_light(const LampTile *tile, const LampTerms *terms, float 
     }
     else
     {
-        const float across = (x - lamp->left) / lamp->wide;
-        const float down = (y - lamp->top) / lamp->high;
+        // a turned box goes about its middle. Its up is the way that the lamp faces
+        const int turned = lamp->cookie == 1u;
+        const float from_x = x - (lamp->left + (0.5f * lamp->wide));
+        const float from_y = y - (lamp->top + (0.5f * lamp->high));
+        const float right = (from_x * -terms->cookie_y) + (from_y * terms->cookie_x);
+        const float ahead = (from_x * terms->cookie_x) + (from_y * terms->cookie_y);
+        const float across = turned ? (0.5f + (right / lamp->wide)) : ((x - lamp->left) / lamp->wide);
+        const float down = turned ? (0.5f - (ahead / lamp->high)) : ((y - lamp->top) / lamp->high);
         if ((across < 0.0f) || (across >= 1.0f) || (down < 0.0f) || (down >= 1.0f))
         {
             return light;

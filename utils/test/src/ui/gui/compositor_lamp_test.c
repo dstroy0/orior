@@ -274,6 +274,16 @@ static void cookies_checked(void)
     cli_check(lamps_set(&lamp, 1u, square, 4u) && (composed() == 1u) && (at_raster(32u, 24u) == 0xff800000u) &&
                   (at_raster(32u, 40u) == 0xff008000u),
               "a freeform lamp with a cookie takes its cookie over its box");
+    lamp.kind = COMPOSITOR_LAMP_SPRITE;
+    lamp.left = 16.0f;
+    lamp.top = 24.0f;
+    lamp.wide = 32.0f;
+    lamp.high = 16.0f;
+    lamp.facing_x = 1.0f;
+    cli_check(lamps_set(&lamp, 1u, NULL, 0u) && (composed() == 1u) && (at_raster(36u, 18u) == 0xff800000u) &&
+                  (at_raster(28u, 45u) == 0xff008000u) && (at_raster(20u, 32u) == 0xff000000u) &&
+                  (at_raster(44u, 32u) == 0xff000000u) && (at_raster(36u, 14u) == 0xff000000u),
+              "a sprite lamp with a turned box lights the turned box alone, its top row ahead");
     lamp.wide = 0.0f;
     cli_check(!lamps_set(&lamp, 1u, square, 4u), "a cookie over an empty box is refused");
 }

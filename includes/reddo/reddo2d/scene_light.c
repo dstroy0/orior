@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // scene_light.c: the lamps and the shadow casters of a draw. Each global light of the game is one lamp. Each instance
-// in the world whose object names a light of another kind carries one lamp, at its place between the steps. A negative
-// image scale turns the lamp over on its way: its place from the instance, its direction, its points and its box. A key
-// of the light that names a variable takes that variable of the instance.
+// in the world whose object names a light of another kind carries one lamp, at its place between the steps. The scales
+// and the turn of the instance move the place of its lamp, the points of the lamp and the box of a sprite. Its
+// direction takes the turn and the mirror alone, and its radius and its falloff keep their pixels. A key of the light
+// that names a variable takes that variable of the instance.
 //
 // The lamps sort once by their light order, the least first. Then the casters come, inside the box that the lamps with
 // shadows reach. All places go to the pixels of the window.
@@ -68,6 +69,27 @@ typedef struct
     int reached;
 } LightGather;
 
+// The place of an instance for its light and its caster. First its place in the window. Then the way of a pixel across
+// in 0 and 2 of `matrix`, and of a pixel down in 1 and 3, as scene_matrix gives them. `turn` has the same ways at a
+// length of 1.
+//
+// `size` has the size of each scale. `up` is the way up of the instance with its turn and no mirror. `plain` is 1 where
+// the instance has a scale of 1 or -1 and no turn
+typedef struct
+{
+    float x;
+    float y;
+    float matrix[4];
+    float turn[4];
+    float size[2];
+    float up[2];
+    int plain;
+} LightPlace;
+
+// the place of a light or a box that no instance moves
+static const LightPlace s_still = {
+    0.0f, 0.0f, {1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}, {0.0f, -1.0f}, 1};
+
 // a value in 16.16 as a float
 static float light_float(embed_i32 value)
 {
@@ -88,6 +110,30 @@ static float light_window(const LightGather *gather, embed_i32 place, embed_i32 
     return light_float(place - view) * gather->scale;
 }
 
+// The place of the row `row` between the steps, in the window of `gather`. The ways of its matrix go times `scale`
+static LightPlace light_placed(const LightGather *gather, unsigned int row, float scale)
+{
+    const SceneView *const view = gather->view;
+    const Reddo2dWorld *const world = view->world;
+    const float across = (world->image_xscale[row] < 0) ? -1.0f : 1.0f;
+    const float down = (world->image_yscale[row] < 0) ? -1.0f : 1.0f;
+    const float cosine = light_float(world->turn_cosine[row]);
+    const float sine = light_float(world->turn_sine[row]);
+    LightPlace place = {
+        .x = light_window(gather, scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x),
+        .y = light_window(gather, scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y),
+        .turn = {across * cosine, down * sine, -across * sine, down * cosine},
+        .size = {across * light_float(world->image_xscale[row]), down * light_float(world->image_yscale[row])},
+        .up = {-sine, -cosine},
+        .plain = scene_plain(world, row)};
+    scene_matrix(world, row, place.matrix);
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        place.matrix[at] *= scale;
+    }
+    return place;
+}
+
 // the box from `left`, `top` to `right`, `bottom` added to the box that the lamps with shadows reach
 static void light_reached(LightGather *gather, float left, float top, float right, float bottom)
 {
@@ -101,18 +147,19 @@ static void light_reached(LightGather *gather, float left, float top, float righ
     gather->reached = 1;
 }
 
-// The points of the freeform or mesh `light` after the points of the gather, from the place `place` of the window and
-// turned over as it says. They go into the scene where `put` is 1. The box of the points and the band of `falloff`
-// pixels goes into `box`
-static void light_points_put(LightGather *gather, const Reddo2dLight *light, const float place[4], float falloff,
+// The points of the freeform or mesh `light` after the points of the gather, through the matrix of `place`. They go
+// into the scene where `put` is 1. The box of the points and the band of `falloff` pixels goes into `box`
+static void light_points_put(LightGather *gather, const Reddo2dLight *light, const LightPlace *place, float falloff,
                              int put, float box[4])
 {
     const Reddo2dGame *const game = gather->view->world->game;
     for (unsigned int at = 0u; at < light->points; at += 1u)
     {
         const Reddo2dLightPoint *const from = &game->light_points[light->point_first + at];
-        const CompositorPoint point = {place[0] + (place[2] * light_float(from->x) * gather->scale),
-                                       place[1] + (place[3] * light_float(from->y) * gather->scale)};
+        const float x = light_float(from->x);
+        const float y = light_float(from->y);
+        const CompositorPoint point = {place->x + (((place->matrix[0] * x) + (place->matrix[1] * y)) * gather->scale),
+                                       place->y + (((place->matrix[2] * x) + (place->matrix[3] * y)) * gather->scale)};
         if (put)
         {
             gather->view->scene->lamp_points[gather->points + at] = point;
@@ -126,6 +173,41 @@ static void light_points_put(LightGather *gather, const Reddo2dLight *light, con
     box[1] -= falloff;
     box[2] += falloff;
     box[3] += falloff;
+}
+
+// The box of the points of the freeform or mesh `light` and of its band of `falloff` pixels, into `box`. It is in the
+// pixels of the window, from the place of the light. It has the size of each scale, and no turn and no mirror
+static void light_points_sized(const LightGather *gather, const Reddo2dLight *light, const LightPlace *place,
+                               float falloff, float box[4])
+{
+    const Reddo2dGame *const game = gather->view->world->game;
+    for (unsigned int at = 0u; at < light->points; at += 1u)
+    {
+        const Reddo2dLightPoint *const from = &game->light_points[light->point_first + at];
+        const float x = place->size[0] * light_float(from->x) * gather->scale;
+        const float y = place->size[1] * light_float(from->y) * gather->scale;
+        box[0] = ((at == 0u) || (x < box[0])) ? x : box[0];
+        box[1] = ((at == 0u) || (y < box[1])) ? y : box[1];
+        box[2] = ((at == 0u) || (x > box[2])) ? x : box[2];
+        box[3] = ((at == 0u) || (y > box[3])) ? y : box[3];
+    }
+    box[0] -= falloff;
+    box[1] -= falloff;
+    box[2] += falloff;
+    box[3] += falloff;
+}
+
+// The box of `lamp` that turns about its middle, from the box `sized` that light_points_sized gives. The middle of the
+// box takes the turn and the mirror of `place`, and its sides keep their lengths
+static void light_box_turned(CompositorLamp *lamp, const LightPlace *place, const float sized[4])
+{
+    const float middle_x = 0.5f * (sized[0] + sized[2]);
+    const float middle_y = 0.5f * (sized[1] + sized[3]);
+    lamp->cookie = 1u;
+    lamp->wide = sized[2] - sized[0];
+    lamp->high = sized[3] - sized[1];
+    lamp->left = place->x + (place->turn[0] * middle_x) + (place->turn[1] * middle_y) - (0.5f * lamp->wide);
+    lamp->top = place->y + (place->turn[2] * middle_x) + (place->turn[3] * middle_y) - (0.5f * lamp->high);
 }
 
 // The image and the rectangle of a drawn frame of the sprite `sprite` of the scene on `lamp`. The frame is the whole
@@ -148,19 +230,40 @@ static const Reddo2dSceneFrame *light_frame_put(const Reddo2dScene *scene, unsig
 }
 
 // The cookie of the sprite light `index` on `lamp`: the frame of its sprite that the image index `image` shows. It
-// covers the box of the frame from the place of the lamp, and the box goes into `box`
+// covers the box of the frame from the place of the lamp. With a turn or a scale, the box turns about its middle, and
+// the lamp faces up as the turn gives it. The box along the axes that holds it goes into `box`
 static void light_cookie_put(const LightGather *gather, unsigned int index, embed_i32 image, CompositorLamp *lamp,
-                             const float place[4], float box[4])
+                             const LightPlace *place, float box[4])
 {
     const Reddo2dScene *const scene = gather->view->scene;
     const Reddo2dSceneFrame *const frame = light_frame_put(scene, scene->light_sprite[index], image, lamp);
+    if (!place->plain)
+    {
+        const float sized[4] = {place->size[0] * (float)frame->left, place->size[1] * (float)frame->top,
+                                place->size[0] * ((float)frame->left + (float)frame->width),
+                                place->size[1] * ((float)frame->top + (float)frame->height)};
+        light_box_turned(lamp, place, sized);
+        lamp->facing_x = place->up[0];
+        lamp->facing_y = place->up[1];
+        const float lean_x = arith_abs_f32(lamp->facing_x);
+        const float lean_y = arith_abs_f32(lamp->facing_y);
+        const float half_wide = 0.5f * ((lamp->wide * lean_y) + (lamp->high * lean_x));
+        const float half_high = 0.5f * ((lamp->wide * lean_x) + (lamp->high * lean_y));
+        const float middle_x = lamp->left + (0.5f * lamp->wide);
+        const float middle_y = lamp->top + (0.5f * lamp->high);
+        box[0] = middle_x - half_wide;
+        box[1] = middle_y - half_high;
+        box[2] = middle_x + half_wide;
+        box[3] = middle_y + half_high;
+        return;
+    }
     // the size of a frame lies inside its page, far inside an embed_i32
     const embed_i32 width = (embed_i32)frame->width;
     const embed_i32 height = (embed_i32)frame->height;
-    const embed_i32 left = (place[2] < 0.0f) ? -(frame->left + width) : frame->left;
-    const embed_i32 top = (place[3] < 0.0f) ? -(frame->top + height) : frame->top;
-    lamp->left = place[0] + (float)left;
-    lamp->top = place[1] + (float)top;
+    const embed_i32 left = (place->turn[0] < 0.0f) ? -(frame->left + width) : frame->left;
+    const embed_i32 top = (place->turn[3] < 0.0f) ? -(frame->top + height) : frame->top;
+    lamp->left = place->x + (float)left;
+    lamp->top = place->y + (float)top;
     lamp->wide = (float)width;
     lamp->high = (float)height;
     box[0] = lamp->left;
@@ -220,13 +323,18 @@ static const embed_i32 *light_bound(const Reddo2dWorld *world, unsigned int row,
 }
 
 // The lamp of the light `index` of the game with the values `value` and the image index `image`, at the place `place`
-// of the window. The place is x and y, then -1 or 1 across and down where the instance turns over. The lamp and its
-// points go into the scene where they fit in its room. The gather counts them in every case
+// of the window. The lamp and its points go into the scene where they fit in its room. The gather counts them in every
+// case. A sprite or a mesh of no area lights nothing, and it gives no lamp
 static void light_put(LightGather *gather, unsigned int index, const embed_i32 *value, embed_i32 image,
-                      const float place[4])
+                      const LightPlace *place)
 {
     Reddo2dScene *const scene = gather->view->scene;
     const Reddo2dLight *const light = &gather->view->world->game->lights[index];
+    const int faced = (light->kind == REDDO2D_LIGHT_SPRITE) || (light->kind == REDDO2D_LIGHT_MESH);
+    if (faced && ((place->size[0] == 0.0f) || (place->size[1] == 0.0f)))
+    {
+        return;
+    }
     const int freeform = light->kind == REDDO2D_LIGHT_FREEFORM;
     const int pointed = freeform || (light->kind == REDDO2D_LIGHT_MESH);
     const unsigned int points = pointed ? light->points : 0u;
@@ -239,7 +347,7 @@ static void light_put(LightGather *gather, unsigned int index, const embed_i32 *
     // the bits of a color go as they are
     const embed_u32 color = (embed_u32)value[REDDO2D_LIGHT_COLOR] & 0x00ffffffu;
     // The alpha of a shadow scales its strength, and the side softness scales the softness at its sides. An aimed
-    // light sends its shadows at its angle, turned over with the instance as its direction is
+    // light sends its shadows at its angle, turned with the instance as its direction is
     const float strength =
         light_float(value[REDDO2D_LIGHT_SHADOW_STRENGTH]) * light_float(value[REDDO2D_LIGHT_SHADOW_ALPHA]);
     const float softness = light_float(value[REDDO2D_LIGHT_SHADOW_SOFTNESS]);
@@ -247,41 +355,43 @@ static void light_put(LightGather *gather, unsigned int index, const embed_i32 *
     const float aim = light_float(value[REDDO2D_LIGHT_SHADOW_ANGLE]) * LIGHT_RADIANS;
     // a global light of Unity lights every rendering layer, and the 0 of a lamp is each layer
     const embed_u32 rendering = (light->kind == REDDO2D_LIGHT_GLOBAL) ? 0u : light->rendering;
-    CompositorLamp made = {.kind = light->kind,
-                           .layers = light->layers,
-                           .style = light_code(value[REDDO2D_LIGHT_BLEND_STYLE]),
-                           .overlap = light_code(value[REDDO2D_LIGHT_OVERLAP]),
-                           .color = (alpha << 24u) | color,
-                           .intensity = light_float(value[REDDO2D_LIGHT_INTENSITY]),
-                           .x = place[0],
-                           .y = place[1],
-                           .facing_x = place[2] * arith_cos_f32(turn),
-                           .facing_y = -place[3] * arith_sin_f32(turn),
-                           .inner_radius = light_float(value[REDDO2D_LIGHT_INNER_RADIUS]) * scale,
-                           .outer_radius = light_float(value[REDDO2D_LIGHT_OUTER_RADIUS]) * scale,
-                           .inner_angle = light_float(value[REDDO2D_LIGHT_INNER_ANGLE]),
-                           .outer_angle = light_float(value[REDDO2D_LIGHT_OUTER_ANGLE]),
-                           .falloff = light_float(value[REDDO2D_LIGHT_FALLOFF]) * scale,
-                           .falloff_strength = light_float(value[REDDO2D_LIGHT_FALLOFF_STRENGTH]),
-                           .first_point = gather->points,
-                           .point_count = points,
-                           .shadow_strength = shadows ? strength : 0.0f,
-                           .shadow_softness = softness * light_float(value[REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS]),
-                           .shadow_falloff = light_float(value[REDDO2D_LIGHT_SHADOW_FALLOFF]),
-                           .volume = light_float(value[REDDO2D_LIGHT_VOLUME]),
-                           .volume_shadow = shadows ? light_float(value[REDDO2D_LIGHT_VOLUME_SHADOW]) : 0.0f,
-                           .normals = light_code(value[REDDO2D_LIGHT_NORMALS]),
-                           .normal_distance = light_float(value[REDDO2D_LIGHT_NORMAL_DISTANCE]) * scale,
-                           .shadow_color = (embed_u32)value[REDDO2D_LIGHT_SHADOW_COLOR] & 0x00ffffffu,
-                           .volume_color = (embed_u32)value[REDDO2D_LIGHT_VOLUME_COLOR] & 0x00ffffffu,
-                           .shadow_length = light_float(value[REDDO2D_LIGHT_SHADOW_LENGTH]) * scale,
-                           .shadow_way_x = aimed ? (place[2] * arith_cos_f32(aim)) : 0.0f,
-                           .shadow_way_y = aimed ? (-place[3] * arith_sin_f32(aim)) : 0.0f,
-                           .shadow_back = softness * light_float(value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS]),
-                           .rendering = rendering};
+    const float *const way = place->turn;
+    CompositorLamp made = {
+        .kind = light->kind,
+        .layers = light->layers,
+        .style = light_code(value[REDDO2D_LIGHT_BLEND_STYLE]),
+        .overlap = light_code(value[REDDO2D_LIGHT_OVERLAP]),
+        .color = (alpha << 24u) | color,
+        .intensity = light_float(value[REDDO2D_LIGHT_INTENSITY]),
+        .x = place->x,
+        .y = place->y,
+        .facing_x = (way[0] * arith_cos_f32(turn)) - (way[1] * arith_sin_f32(turn)),
+        .facing_y = (way[2] * arith_cos_f32(turn)) - (way[3] * arith_sin_f32(turn)),
+        .inner_radius = light_float(value[REDDO2D_LIGHT_INNER_RADIUS]) * scale,
+        .outer_radius = light_float(value[REDDO2D_LIGHT_OUTER_RADIUS]) * scale,
+        .inner_angle = light_float(value[REDDO2D_LIGHT_INNER_ANGLE]),
+        .outer_angle = light_float(value[REDDO2D_LIGHT_OUTER_ANGLE]),
+        .falloff = light_float(value[REDDO2D_LIGHT_FALLOFF]) * scale,
+        .falloff_strength = light_float(value[REDDO2D_LIGHT_FALLOFF_STRENGTH]),
+        .first_point = gather->points,
+        .point_count = points,
+        .shadow_strength = shadows ? strength : 0.0f,
+        .shadow_softness = softness * light_float(value[REDDO2D_LIGHT_SHADOW_SIDE_SOFTNESS]),
+        .shadow_falloff = light_float(value[REDDO2D_LIGHT_SHADOW_FALLOFF]),
+        .volume = light_float(value[REDDO2D_LIGHT_VOLUME]),
+        .volume_shadow = shadows ? light_float(value[REDDO2D_LIGHT_VOLUME_SHADOW]) : 0.0f,
+        .normals = light_code(value[REDDO2D_LIGHT_NORMALS]),
+        .normal_distance = light_float(value[REDDO2D_LIGHT_NORMAL_DISTANCE]) * scale,
+        .shadow_color = (embed_u32)value[REDDO2D_LIGHT_SHADOW_COLOR] & 0x00ffffffu,
+        .volume_color = (embed_u32)value[REDDO2D_LIGHT_VOLUME_COLOR] & 0x00ffffffu,
+        .shadow_length = light_float(value[REDDO2D_LIGHT_SHADOW_LENGTH]) * scale,
+        .shadow_way_x = aimed ? ((way[0] * arith_cos_f32(aim)) - (way[1] * arith_sin_f32(aim))) : 0.0f,
+        .shadow_way_y = aimed ? ((way[2] * arith_cos_f32(aim)) - (way[3] * arith_sin_f32(aim))) : 0.0f,
+        .shadow_back = softness * light_float(value[REDDO2D_LIGHT_SHADOW_BACK_SOFTNESS]),
+        .rendering = rendering};
     CompositorLamp *const lamp = &made;
-    float box[4] = {place[0] - lamp->outer_radius, place[1] - lamp->outer_radius, place[0] + lamp->outer_radius,
-                    place[1] + lamp->outer_radius};
+    float box[4] = {place->x - lamp->outer_radius, place->y - lamp->outer_radius, place->x + lamp->outer_radius,
+                    place->y + lamp->outer_radius};
     // a mesh light has no band
     if (pointed)
     {
@@ -292,15 +402,26 @@ static void light_put(LightGather *gather, unsigned int index, const embed_i32 *
         light_cookie_put(gather, index, image, lamp, place, box);
     }
     // The cookie of a spot, a freeform or a mesh light covers the box that the light lights. The read keeps a cookie
-    // off the other kinds. A light that lights no box has no cookie
-    if ((scene->light_cookie[index] != REDDO2D_NONE) && (box[2] > box[0]) && (box[3] > box[1]))
+    // off the other kinds. A light that lights no box has no cookie. The cookie of points with a turn or a scale
+    // covers their box before the turn, and it turns with them
+    const int sized = pointed && !place->plain;
+    float cover[4] = {box[0], box[1], box[2], box[3]};
+    if (sized)
+    {
+        light_points_sized(gather, light, place, freeform ? lamp->falloff : 0.0f, cover);
+    }
+    if ((scene->light_cookie[index] != REDDO2D_NONE) && (cover[2] > cover[0]) && (cover[3] > cover[1]))
     {
         (void)light_frame_put(scene, scene->light_cookie[index], image, lamp);
         lamp->cookie = 1u;
-        lamp->left = box[0];
-        lamp->top = box[1];
-        lamp->wide = box[2] - box[0];
-        lamp->high = box[3] - box[1];
+        lamp->left = cover[0];
+        lamp->top = cover[1];
+        lamp->wide = cover[2] - cover[0];
+        lamp->high = cover[3] - cover[1];
+        if (sized)
+        {
+            light_box_turned(lamp, place, cover);
+        }
     }
     if ((light->kind != REDDO2D_LIGHT_GLOBAL) && ((lamp->shadow_strength > 0.0f) || (lamp->volume_shadow > 0.0f)))
     {
@@ -325,7 +446,7 @@ static int light_alive(const Reddo2dWorld *world, unsigned int row)
 }
 
 // The lamp of each instance in the world whose object names a light other than a global light. The lamp is at the
-// place of the instance between the steps, plus the place of the light. That place turns over with the instance
+// place of the instance between the steps, plus the place of the light through the matrix of the instance
 static void light_instances(LightGather *gather)
 {
     const SceneView *const view = gather->view;
@@ -339,17 +460,13 @@ static void light_instances(LightGather *gather)
         {
             continue;
         }
-        const float across = (world->image_xscale[row] < 0) ? -1.0f : 1.0f;
-        const float down = (world->image_yscale[row] < 0) ? -1.0f : 1.0f;
-        const embed_i32 x = scene_between(world->xprevious[row], world->x[row], view->alpha);
-        const embed_i32 y = scene_between(world->yprevious[row], world->y[row], view->alpha);
-        const float place[4] = {light_window(gather, x, view->view_x) +
-                                    (across * light_float(object->value[REDDO2D_OBJECT_LIGHT_X]) * gather->scale),
-                                light_window(gather, y, view->view_y) +
-                                    (down * light_float(object->value[REDDO2D_OBJECT_LIGHT_Y]) * gather->scale),
-                                across, down};
+        LightPlace place = light_placed(gather, row, 1.0f);
+        const float x = light_float(object->value[REDDO2D_OBJECT_LIGHT_X]);
+        const float y = light_float(object->value[REDDO2D_OBJECT_LIGHT_Y]);
+        place.x += ((place.matrix[0] * x) + (place.matrix[1] * y)) * gather->scale;
+        place.y += ((place.matrix[2] * x) + (place.matrix[3] * y)) * gather->scale;
         embed_i32 value[REDDO2D_LIGHT_VALUES];
-        light_put(gather, object->lamp, light_bound(world, row, object, value), world->image_index[row], place);
+        light_put(gather, object->lamp, light_bound(world, row, object, value), world->image_index[row], &place);
     }
 }
 
@@ -426,10 +543,9 @@ typedef struct
     unsigned int count;
 } LightShape;
 
-// The point `at` of `shape` as a place of the window. The first two of `place` are the place of the instance in the
-// window. The last two are the scale of the window across and down, negative where the image scale turns it. The
-// corners of a box take the place 0, 0 and the scale 1
-static void light_point(const LightShape *shape, unsigned int at, const float place[4], float point[2])
+// The point `at` of `shape` as a place of the window, through the matrix of `place`. That matrix has the scale of the
+// window in it. The corners of a box take the place s_still
+static void light_point(const LightShape *shape, unsigned int at, const LightPlace *place, float point[2])
 {
     float local[2];
     if (shape->corners != NULL)
@@ -448,8 +564,8 @@ static void light_point(const LightShape *shape, unsigned int at, const float pl
         local[0] = light_float(shape->points[at].x);
         local[1] = light_float(shape->points[at].y);
     }
-    point[0] = place[0] + (place[2] * local[0]);
-    point[1] = place[1] + (place[3] * local[1]);
+    point[0] = place->x + (place->matrix[0] * local[0]) + (place->matrix[1] * local[1]);
+    point[1] = place->y + (place->matrix[2] * local[0]) + (place->matrix[3] * local[1]);
 }
 
 // The way from `from` to `to` turned a quarter toward the inside of a shape, at a length of 1, into `normal`. `sign` is
@@ -467,7 +583,7 @@ static void light_inward(const float from[2], const float to[2], float sign, flo
 // a shape in. Each of the two edges at the point moves in by `trim`, and the point goes where the two moved edges
 // meet. At a sharp corner that place lies far out, and there the move is twice the trim at most. `sign` is as
 // light_inward takes it
-static void light_trimmed(const LightShape *shape, unsigned int at, const float place[4], float trim, float sign,
+static void light_trimmed(const LightShape *shape, unsigned int at, const LightPlace *place, float trim, float sign,
                           float point[2])
 {
     const unsigned int count = shape->count;
@@ -493,9 +609,10 @@ static void light_trimmed(const LightShape *shape, unsigned int at, const float 
 
 // The edges of `shape` of the caster `caster`, where it meets the reach of the lamps. `place` is as light_point takes
 // it, and each point goes in by the trim of the caster first. A shape that keeps no area after the trim, or that the
-// trim turns inside out, gives no edge. Where one side alone of `place` turns, each edge goes the other way. Thus the
-// outside stays at the right of each edge, as Unity winds a shape
-static void light_polygon(LightGather *gather, const LightShape *shape, const float place[4], const LightCaster *caster)
+// trim turns inside out, gives no edge. Where the matrix of `place` mirrors the shape, each edge goes the other way.
+// Thus the outside stays at the right of each edge, as Unity winds a shape
+static void light_polygon(LightGather *gather, const LightShape *shape, const LightPlace *place,
+                          const LightCaster *caster)
 {
     const unsigned int count = shape->count;
     if (count < 3u)
@@ -532,7 +649,8 @@ static void light_polygon(LightGather *gather, const LightShape *shape, const fl
     {
         return;
     }
-    const int back = (place[2] < 0.0f) != (place[3] < 0.0f);
+    const float *const way = place->matrix;
+    const int back = ((way[0] * way[3]) - (way[1] * way[2])) < 0.0f;
     const embed_u32 first = gather->edges;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -553,8 +671,7 @@ static void light_rectangle(LightGather *gather, const float box[4], const Light
 {
     const float corners[4][2] = {{box[0], box[1]}, {box[0], box[3]}, {box[2], box[3]}, {box[2], box[1]}};
     const LightShape shape = {NULL, NULL, corners, 4u};
-    const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
-    light_polygon(gather, &shape, still, caster);
+    light_polygon(gather, &shape, &s_still, caster);
 }
 
 // the four edges of the box of the mask of the caster at the row `row` of the world
@@ -633,8 +750,7 @@ static void light_body_put(LightBodies *bodies)
         corners[at][1] = bodies->origin[1] + (bodies->axis[1] * local[at][0]) + (bodies->axis[0] * local[at][1]);
     }
     const LightShape shape = {NULL, NULL, (const float (*)[2])corners, 4u};
-    const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
-    light_polygon(bodies->gather, &shape, still, bodies->caster);
+    light_polygon(bodies->gather, &shape, &s_still, bodies->caster);
     bodies->open = 0;
 }
 
@@ -693,18 +809,12 @@ static void light_bodies(LightGather *gather, const SceneLive *instance, const L
     light_body_put(&bodies);
 }
 
-// The edges of `shape` of the caster at the row `row` of the world, from the place of its instance. A negative image
-// scale turns the points over about the instance
+// The edges of `shape` of the caster at the row `row` of the world, from the place of its instance. The points take the
+// scale and the turn of the instance
 static void light_shape(LightGather *gather, unsigned int row, const LightShape *shape, const LightCaster *caster)
 {
-    const SceneView *const view = gather->view;
-    const Reddo2dWorld *const world = view->world;
-    const float place[4] = {
-        light_window(gather, scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x),
-        light_window(gather, scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y),
-        (world->image_xscale[row] < 0) ? -gather->scale : gather->scale,
-        (world->image_yscale[row] < 0) ? -gather->scale : gather->scale};
-    light_polygon(gather, shape, place, caster);
+    const LightPlace place = light_placed(gather, row, gather->scale);
+    light_polygon(gather, shape, &place, caster);
 }
 
 // The way of each corner of the shape of a capsule from the center of its end, along the capsule and across it. The
@@ -748,8 +858,7 @@ static void light_limb(void *context, const SceneCapsule *capsule)
         corners[at][1] = end[1] + (radius * ((corner[0] * along[1]) + (corner[1] * along[0])));
     }
     const LightShape shape = {NULL, NULL, (const float (*)[2])corners, 8u};
-    const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
-    light_polygon(gather, &shape, still, limbs->caster);
+    light_polygon(gather, &shape, &s_still, limbs->caster);
 }
 
 // The edges of the sprite renderer caster at the row `row` of the world, of the object `named`. The sprite is the mask
@@ -1074,12 +1183,11 @@ static LightGather light_gathered(const SceneView *view)
     const Reddo2dGame *const game = view->world->game;
     const Reddo2dScene *const scene = view->scene;
     LightGather gather = {view, (float)view->scale, 0u, 0u, 0u, {0.0f, 0.0f, 0.0f, 0.0f}, 0};
-    const float still[4] = {0.0f, 0.0f, 1.0f, 1.0f};
     for (unsigned int light = 0u; light < game->count.lights; light += 1u)
     {
         if (game->lights[light].kind == REDDO2D_LIGHT_GLOBAL)
         {
-            light_put(&gather, light, game->lights[light].value, 0, still);
+            light_put(&gather, light, game->lights[light].value, 0, &s_still);
         }
     }
     light_instances(&gather);

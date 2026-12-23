@@ -6,7 +6,11 @@
 //
 // The place of a turned instance goes between its places before and after a step. The frame is in the pixels of the
 // window, and thus the scale of the window goes on the place alone. The filter of the page of the atlas gives the
-// pixels between two texels
+// pixels between two texels.
+//
+// The light of an instance and the points of its caster take the scale and the turn too. The radius of a spot keeps
+// its pixels at each scale. A sprite light gives a box that turns about its middle, with its way up in the way that it
+// faces
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -42,15 +46,18 @@ static embed_u32 s_tiles[16u * 8u];
 static embed_u32 s_sky[8u * 8u];
 static Color s_pixels[CHECK_WIDTH * CHECK_HEIGHT];
 
-// The game of the check with the keys `keys` on the line of the hero. The hero stands at 12, 12
-#define CHECK_GAME(keys)                                                                                               \
+// The game of the check with the lines `lights` before its objects, and the keys `keys` on the line of the hero. The
+// hero stands at 12, 12
+#define CHECK_LIT(lights, keys)                                                                                        \
     "game turn\n"                                                                                                      \
     "view 32 24\n"                                                                                                     \
     "atlas a a.atlas\n"                                                                                                \
-    "map one maps/one.tmx\n"                                                                                           \
-    "object hero sprite_index a.hero" keys "\n"                                                                        \
+    "map one maps/one.tmx\n" lights "object hero sprite_index a.hero" keys "\n"                                        \
     "object coin sprite_index a.coin depth 10\n"                                                                       \
     "instance coin 4 4\n"
+
+// the game of the check with no light
+#define CHECK_GAME(keys) CHECK_LIT("", keys)
 
 // the hero with its pivot at 1, 4, and the coin, with no pivot
 static const char s_atlas_text[] = "a.png\n"
@@ -281,22 +288,166 @@ static void filtered_checked(void)
         "MipMapNearestLinear takes the nearest texel, as the first word of the pair is the filter inside an image");
 }
 
+// whether `value` lies inside a thousandth of `expected`
+static int near(float value, float expected)
+{
+    const float gap = value - expected;
+    return (gap < 0.001f) && (gap > -0.001f);
+}
+
+// whether the first lamp of the surface is at `x`, `y` and faces `facing_x`, `facing_y`
+static int lamp_is(float x, float y, float facing_x, float facing_y)
+{
+    const CompositorLamp *const lamp = &s_compositor.surface[0].lamp[0];
+    return (s_compositor.surface[0].lamps == 1u) && near(lamp->x, x) && near(lamp->y, y) &&
+           near(lamp->facing_x, facing_x) && near(lamp->facing_y, facing_y);
+}
+
+// whether the first lamp of the surface has a box from `left`, `top` of `wide` by `high` pixels, turned as `cookie`
+// says
+static int lamp_boxed(float left, float top, float wide, float high, embed_u32 cookie)
+{
+    const CompositorLamp *const lamp = &s_compositor.surface[0].lamp[0];
+    return near(lamp->left, left) && near(lamp->top, top) && near(lamp->wide, wide) && near(lamp->high, high) &&
+           (lamp->cookie == cookie);
+}
+
+// whether the edge `edge` of the surface goes from x0, y0 to x1, y1
+static int edge_is(unsigned int edge, float x0, float y0, float x1, float y1)
+{
+    const CompositorEdge *const at = &s_compositor.surface[0].edge[edge];
+    return (edge < s_compositor.surface[0].edges) && near(at->x0, x0) && near(at->y0, y0) && near(at->x1, x1) &&
+           near(at->y1, y1);
+}
+
+// whether the point `point` of the lamps of the surface is `x`, `y`
+static int point_is(unsigned int point, float x, float y)
+{
+    const CompositorPoint *const at = &s_compositor.surface[0].point[point];
+    return near(at->x, x) && near(at->y, y);
+}
+
+// the spot that the hero carries, and the keys of the hero that name it, 2 pixels across and 1 pixel up
+#define CHECK_TORCH "light torch spot outer_radius 10 inner_radius 4 shadow_angle 0 direction 0\n"
+#define CHECK_CARRIES " light torch light_x 2 light_y -1"
+
+// the three points of the caster of the hero, after the keys `keys` of its line
+#define CHECK_CASTER(keys)                                                                                             \
+    CHECK_CARRIES " shadow_caster shape_editor" keys                                                                   \
+                  "\ncaster_point hero 0 0\ncaster_point hero 4 0\ncaster_point hero 4 2"
+
+// The first lamp of the surface. A draw can move the lamps into a new room, and so each read takes the pointer again
+static const CompositorLamp *first_lamp(void)
+{
+    return &s_compositor.surface[0].lamp[0];
+}
+
+static void spot_checked(void)
+{
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES), s_atlas_text) && lamp_is(14.0f, 11.0f, 1.0f, 0.0f),
+              "the light of an instance with no turn is at the place of the light and faces its direction");
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES " image_angle 90"), s_atlas_text) &&
+                  lamp_is(11.0f, 10.0f, 0.0f, -1.0f) && near(first_lamp()->shadow_way_x, 0.0f) &&
+                  near(first_lamp()->shadow_way_y, -1.0f),
+              "the turn of an instance turns the place, the direction and the shadow angle of its light");
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES " image_xscale 2"), s_atlas_text) &&
+                  lamp_is(16.0f, 11.0f, 1.0f, 0.0f) && near(first_lamp()->outer_radius, 10.0f) &&
+                  near(first_lamp()->inner_radius, 4.0f),
+              "the scale of an instance moves its light and keeps the radius and the length of the direction");
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES " image_xscale -1"), s_atlas_text) &&
+                  lamp_is(10.0f, 11.0f, -1.0f, 0.0f),
+              "a scale of -1 mirrors the place and the direction of the light");
+}
+
+static void caster_checked(void)
+{
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CASTER("")), s_atlas_text) &&
+                  edge_is(0u, 12.0f, 12.0f, 16.0f, 12.0f),
+              "the points of a caster with no turn go from the place of the instance");
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CASTER(" image_angle 90")), s_atlas_text) &&
+                  edge_is(0u, 12.0f, 12.0f, 12.0f, 8.0f) && edge_is(1u, 12.0f, 8.0f, 14.0f, 8.0f),
+              "the turn of an instance turns the points of its caster");
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CASTER(" image_angle 90 image_xscale -2")), s_atlas_text) &&
+                  edge_is(0u, 12.0f, 20.0f, 12.0f, 12.0f),
+              "a caster that a scale mirrors keeps its outside at the right of each edge at each turn");
+    cli_check(shown_of(CHECK_LIT(CHECK_TORCH, CHECK_CASTER(" image_yscale 0")), s_atlas_text) &&
+                  (s_compositor.surface[0].edges == 0u),
+              "a caster of an instance with a scale of 0 casts nothing");
+}
+
+static void pool_checked(void)
+{
+    static const char s_points[] = CHECK_LIT("light pool freeform falloff 2\nlight_point pool 0 0\n"
+                                             "light_point pool 4 0\nlight_point pool 4 2\n",
+                                             " light pool image_angle 90 image_xscale 2");
+    cli_check(shown_of(s_points, s_atlas_text) && point_is(0u, 12.0f, 12.0f) && point_is(1u, 12.0f, 4.0f) &&
+                  point_is(2u, 14.0f, 4.0f) && near(s_compositor.surface[0].lamp[0].falloff, 2.0f),
+              "the points of a freeform light take the scale and the turn, and its falloff keeps its pixels");
+    static const char s_cookie[] = CHECK_LIT("light pool freeform falloff 2 cookie a.coin\nlight_point pool 0 0\n"
+                                             "light_point pool 4 0\nlight_point pool 4 2\n",
+                                             " light pool image_angle 90 image_xscale 2");
+    cli_check(shown_of(s_cookie, s_atlas_text) && lamp_boxed(7.0f, 5.0f, 12.0f, 6.0f, 1u) &&
+                  lamp_is(12.0f, 12.0f, -1.0f, 0.0f),
+              "the cookie of a freeform light covers the box of the light before the turn, and turns with it");
+}
+
+static void halo_checked(void)
+{
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    cli_check(shown_of(CHECK_LIT("light halo sprite sprite a.hero\n", " light halo"), s_atlas_text) &&
+                  lamp_boxed(11.0f, 8.0f, 4.0f, 4.0f, 0u),
+              "a sprite light with no turn covers the box of its sprite");
+    cli_check(shown_of(CHECK_LIT("light halo sprite sprite a.hero\n", " light halo image_xscale -1"), s_atlas_text) &&
+                  lamp_boxed(9.0f, 8.0f, 4.0f, 4.0f, 0u),
+              "a scale of -1 moves the box of a sprite light to the other side");
+    static const char s_turned[] = CHECK_LIT("light_render_scale 1\nlight halo sprite sprite a.hero\n",
+                                             " light halo image_angle 90 image_xscale 2");
+    cli_check(shown_of(s_turned, s_atlas_text) && lamp_boxed(6.0f, 8.0f, 8.0f, 4.0f, 1u) &&
+                  lamp_is(12.0f, 12.0f, -1.0f, 0.0f),
+              "a sprite light turns the scaled box of its sprite about its middle");
+    cli_check(red_at(8u, 6u) && red_at(11u, 13u) && !red_at(7u, 10u) && !red_at(12u, 10u) && !red_at(8u, 5u),
+              "a turned sprite light lights the turned sprite and no pixel past it");
+    static const char s_flat[] =
+        CHECK_LIT("light sun global\nlight halo sprite sprite a.hero\n", " light halo image_xscale 0");
+    cli_check(shown_of(s_flat, s_atlas_text) && (surface->lamps == 1u) &&
+                  (surface->lamp[0].kind == COMPOSITOR_LAMP_GLOBAL) && (s_pixels[CHECK_WIDTH + 1u] == CHECK_WHITE),
+              "a sprite light on an instance with a scale of 0 gives no lamp, and the sun still lights");
+    static const char s_line[] = CHECK_LIT("light sun global\nlight sheet mesh\nlight_point sheet 0 0\n"
+                                           "light_point sheet 4 0\nlight_point sheet 4 2\n",
+                                           " light sheet image_xscale 0 image_angle 45");
+    cli_check(shown_of(s_line, s_atlas_text) && (surface->lamps == 1u) &&
+                  (surface->lamp[0].kind == COMPOSITOR_LAMP_GLOBAL),
+              "a mesh light on an instance with a scale of 0 gives no lamp");
+}
+
+// The compositor of the check begun with its surface open, with lamps where `lit` is 1: the answer
+static int compositor_begun(unsigned int lit)
+{
+    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u, lit};
+    const embed_u32 retained = (lit != 0u) ? 0u : ((1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR));
+    const int begun =
+        EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
+                   .block = s_block, .bytes = sizeof(s_block)) &&
+        EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                   .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK, .retained = retained);
+    images_given();
+    return begun;
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
     (void)words;
-    const CompositorLimitsCfg limits = {64u, 64u, 64u, 4u, 8u, 64u, 1u, 64u, 64u};
-    cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
-                         .block = s_block, .bytes = sizeof(s_block)) &&
-                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
-                             .width = CHECK_WIDTH, .height = CHECK_HEIGHT, .clear = CHECK_BLACK,
-                             .retained = (1u << REDDO2D_LAYER_FAR) | (1u << REDDO2D_LAYER_NEAR)) &&
-                  (map_read() == REDDO2D_READ),
+    cli_check(compositor_begun(0u) && (map_read() == REDDO2D_READ),
               "the compositor of the check begins, and its map reads");
-    images_given();
     turned_checked();
     scaled_checked();
     filtered_checked();
+    cli_check(compositor_begun(1u), "the compositor of the lights begins");
+    spot_checked();
+    caster_checked();
+    pool_checked();
+    halo_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return cli_on_check();
 }
