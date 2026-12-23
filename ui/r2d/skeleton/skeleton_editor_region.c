@@ -8,6 +8,7 @@
 // transform of a region, and thus animate mode moves none. The writes of one drag undo as one step
 #include "skeleton_editor_internal.h"
 
+#include "../../../includes/arith/arith.h"
 #include "../../../includes/editor/view.h"
 #include "../../../includes/platform/platform.h"
 
@@ -61,10 +62,29 @@ int skeleton_editor_region_dragged(const R2dSkeletonEditorCfg *args)
     const unsigned int changed =
         EMBED_CALL(reddo2d_edit.moved, Reddo2dEditCfg, .drag = &s_region_drag.drag, .x = args->x, .y = args->y,
                    .grip = args->grip, .keep = args->keep, .values_out = &values);
+    skeleton_editor_region_snapped(&values, changed);
     const int taken = skeleton_editor_line_written(args->key, s_region_drag.line, &values, changed,
                                                    s_region_drag.written ? VIEW_DRAG_MOVED : VIEW_DRAG_BEGUN);
     s_region_drag.written = s_region_drag.written || taken;
     return taken;
+}
+
+void r2d_skeleton_pixels_turned(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    g_skeleton_editor.pixels = !g_skeleton_editor.pixels;
+}
+
+void skeleton_editor_region_snapped(Reddo2dPoseValues *values, unsigned int changed)
+{
+    const unsigned int place = REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y);
+    if (!g_skeleton_editor.pixels || ((changed & place) == 0u))
+    {
+        return;
+    }
+    // a rounded 0 below 0 adds 0 and loses its sign
+    values->x = (arith_round_f32(values->x * 2.0f) * 0.5f) + 0.0f;
+    values->y = (arith_round_f32(values->y * 2.0f) * 0.5f) + 0.0f;
 }
 
 void skeleton_editor_region_released(void)

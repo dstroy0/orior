@@ -185,6 +185,8 @@
 #define R2D_SKELETONVIEW_COMPENSATE_WORDS 2u
 // the Create tool, under the Pose tool
 #define R2D_SKELETONVIEW_CREATING 0x1400000u
+// the word Pixels after the words of Compensation, in setup mode alone
+#define R2D_SKELETONVIEW_PIXELS 0x1600000u
 // the parts of the pane of the paste from R2D_SKELETONVIEW_PASTE: the ground, then World and Local
 #define R2D_SKELETONVIEW_PASTE 0x1500000u
 #define R2D_SKELETONVIEW_PASTE_WORLD 1u

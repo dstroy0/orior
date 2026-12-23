@@ -453,6 +453,9 @@ With Rotate, Translate or Scale in setup mode, a mark shows on the tip of a sele
 A drag from there changes the `length` of each selected bone, and with Alt each child bone goes with the tip. A press
 of the right button in the viewport picks the tool before.
 
+Pixels after Images and Bones is Pixels of Spine, for pixel art. While it is on, each tool, number field and paste puts
+a region at whole and half pixels alone. The bones and the other attachments keep each place.
+
 Ctrl+C copies the transforms of the selected bones and attachments, or the places of the selected vertices. The copy has
 the values of each one and its place in the world. Ctrl+V asks for World or Local, and Escape closes the question. Local
 gives the values, and World puts each one at its copied place in the world.

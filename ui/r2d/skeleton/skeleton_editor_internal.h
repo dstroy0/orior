@@ -177,6 +177,8 @@ typedef struct
     // a count that grows as the changes of the bones do
     unsigned long long change_serial;
     int auto_key;
+    // whether Pixels is on, 1 or 0
+    int pixels;
     // the options of Compensation that are on, REDDO2D_COMPENSATE_* of edit.h
     unsigned int compensate;
     unsigned long long marks[R2D_SKELETON_EDITOR_SHEET_KEYS];
@@ -1000,6 +1002,9 @@ void skeleton_editor_transforms_dropped(void);
 int skeleton_editor_transforms_asking(void);
 // 1 while the pointer is on the viewport (skeleton_editor_bone.c)
 int skeleton_editor_bone_pointing(void);
+// The place of a region in `values` rounded to a whole or a half pixel. It acts while Pixels is on and `changed` has a
+// bit of the place (skeleton_editor_region.c)
+void skeleton_editor_region_snapped(Reddo2dPoseValues *values, unsigned int changed);
 // a new selection put on the history of the selection (skeleton_editor_selects.c)
 void skeleton_editor_selects_followed(void);
 // the history and the groups of the selection emptied (skeleton_editor_selects.c)

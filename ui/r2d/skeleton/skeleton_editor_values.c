@@ -424,6 +424,7 @@ static int values_put(unsigned int at, char act, float operand, float base, unsi
     }
     else
     {
+        skeleton_editor_region_snapped(&read.values, read.changed);
         changed = skeleton_editor_line_written(editor->key, read.line, &read.values, read.changed, drag);
     }
     (void)skeleton_editor_values_followed();

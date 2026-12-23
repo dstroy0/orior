@@ -50,6 +50,9 @@ EMBED_INLINE void skeletonview_bar_draw(const SkeletonviewCtx *args)
                    .text = r2d_skeletonview_words[at], .lit = (unsigned long long)picked);
     }
     EMBED_CALL(skeletonview_values_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = laid);
+    // a flag is 1 or 0
+    EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = laid->pixels,
+               .text = r2d_skeletonview_pixels, .lit = (unsigned long long)args->shown->pixels);
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_COMPENSATE_WORDS; at += 1u)
     {
         const int acts = ((args->shown->compensated >> at) & 1u) != 0u;

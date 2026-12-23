@@ -4452,6 +4452,66 @@ static void slotted_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Pixels of Spine. While it is on, a drag puts a region at whole and half pixels, alone and with another region. A
+// number field does the same, and a bone keeps each place
+static void pixels_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs)
+{
+    static const char s_tiles[] = "skeleton tiles\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root\n"
+                                  "slot root.one attachment one\n"
+                                  "slot root.two attachment two\n"
+                                  "skin default\n"
+                                  "attachment root.one.one region x -4 y 0 width 4 height 4\n"
+                                  "rect -2 -2 4 4 color ff0000ff\n"
+                                  "end\n"
+                                  "attachment root.two.two region x 4 y 0 width 4 height 4\n"
+                                  "rect -2 -2 4 4 color 00ff00ff\n"
+                                  "end\n"
+                                  "end\n";
+    file_written("skel/tiles.skeleton", s_tiles);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/tiles.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/tiles.skeleton", s_tiles, 1ULL);
+    (void)editor_stepped(key, "skel/tiles.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.picked, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_TRANSLATE,
+               .axes = REDDO2D_AXES_LOCAL);
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_PIXELS) == (int)WORK_TAKEN) && shown_read().pixels,
+              "the toolbar turns Pixels on");
+    (void)arm_pressed(work, frame, glyphs, -4.0f, 1.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -2.7f, 1.1f);
+    cli_check(view_holds(key, "one.one region x -2.5 y 0 width 4 height 4\n"),
+              "with Pixels a drag puts a region at a whole or a half pixel");
+    arm_undone(work, frame, glyphs, key);
+    row_added(work, frame, glyphs, tree_row_found(REDDO2D_TREE_ATTACHMENT, "two"));
+    (void)arm_pressed(work, frame, glyphs, -4.0f, 1.0f, 0u);
+    (void)arm_moved(work, frame, glyphs, -2.7f, 1.1f);
+    cli_check(view_holds(key, "one.one region x -2.5 y 0 ") && view_holds(key, "two.two region x 5.5 y 0 "),
+              "with Pixels a drag puts each selected region at a whole or a half pixel");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "one"));
+    (void)editor_stepped(key, "skel/tiles.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES + 1u);
+    (void)field_typed(work, frame, glyphs, "1.8");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "one.one region x 2 y 0 "), "with Pixels a number field rounds the place of a region");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_BONE, "root"));
+    (void)editor_stepped(key, "skel/tiles.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_VALUES + 1u);
+    (void)field_typed(work, frame, glyphs, "1.8");
+    (void)key_typed(work, frame, glyphs, "Enter");
+    cli_check(view_holds(key, "bone root x 1.8"), "Pixels leaves the place of a bone as it is");
+    arm_undone(work, frame, glyphs, key);
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_PIXELS);
+    cli_check(!shown_read().pixels, "a second press turns Pixels off");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // the thing of the row `name` of the kind `kind` alone in the selection, and then the row `other` with it where it is
 // not NULL
 static void rows_picked(Work *work, const WindowFrame *frame, Glyphs *glyphs, unsigned int kind, const char *name,
@@ -5104,6 +5164,7 @@ int program_main(int word_count, char **words)
     items_checked(&work, &frame, &glyphs);
     slotted_checked(&work, &frame, &glyphs);
     paste_checked(&work, &frame, &glyphs);
+    pixels_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);
     outlines_checked(&raster, &work, &frame, &glyphs, palette);
 

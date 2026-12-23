@@ -335,6 +335,7 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
         .duplicate_options = editor->duplicate_options,
         .duplicate_skin = editor->skin_picked,
         .resize_name = skeleton_editor_resize_shown(),
+        .pixels = editor->pixels,
         .pasting = skeleton_editor_transforms_asking(),
         .pointed = skeleton_editor_bone_pointing(),
         .parenting = skeleton_editor_parenting() ? 1u : 0u};

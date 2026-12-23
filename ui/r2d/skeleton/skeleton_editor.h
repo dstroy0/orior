@@ -618,6 +618,8 @@ typedef struct
     const char *duplicate_skin;
     // the name of the mesh that the pane of the image resize asks for, NULL while the pane does not show
     const char *resize_name;
+    // whether Pixels is on
+    int pixels;
     // whether the pane of the paste asks for World or Local, and whether the pointer is on the viewport
     int pasting;
     int pointed;
@@ -1316,6 +1318,19 @@ typedef struct
 EMBED_TABLE_LAYOUT(R2dSkeletonResizeNs, answered);
 EMBED_TABLE_STORAGE R2dSkeletonResizeNs r2d_skeleton_resize EMBED_UNUSED = {
     .answered = r2d_skeleton_resize_answered,
+};
+
+// Pixels of Spine turned on or off. While it is on, a tool puts a region at whole and half pixels alone
+// (skeleton_editor_region.c)
+void r2d_skeleton_pixels_turned(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    void (*turned)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonPixelsNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonPixelsNs, turned);
+EMBED_TABLE_STORAGE R2dSkeletonPixelsNs r2d_skeleton_pixels EMBED_UNUSED = {
+    .turned = r2d_skeleton_pixels_turned,
 };
 
 // Copy of Spine for the selection of the view `key`. The selected vertices go first, else the bones and the

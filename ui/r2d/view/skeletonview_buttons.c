@@ -110,6 +110,11 @@ void skeletonview_rows_laid(const SkeletonviewCtx *args)
         laid->compensating[at] = (Rect){under, axes.y + axes.height + gap, width, shows ? high : 0};
         under += shows ? (width + gap) : 0;
     }
+    // a region changes in setup mode alone, and so Pixels stands there alone
+    const int snapping =
+        animate ? 0
+                : EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = r2d_skeletonview_pixels);
+    laid->pixels = (Rect){under, axes.y + axes.height + gap, snapping, animate ? 0 : high};
     x = laid->viewport.x + pad;
     for (unsigned int at = 0u; at < R2D_SKELETONVIEW_MODES; at += 1u)
     {

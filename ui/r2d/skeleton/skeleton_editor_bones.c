@@ -42,6 +42,8 @@ typedef struct
 } SkeletonBones;
 
 static SkeletonBones s_bones;
+// a bit for each attachment of the last begins that is a region
+static unsigned long long s_bones_regions[BONES_ATTACHMENT_WORDS];
 
 // the read of a write: the change, and the run of the text
 typedef struct
@@ -75,8 +77,10 @@ unsigned int skeleton_editor_item_begun(const SkeletonEditorPress *press, unsign
     if (EMBED_CALL(reddo2d_edit_region.begun, Reddo2dEditCfg, .pose_read = press->pose, .attachment = shown,
                    .tool = press->tool, .axes = press->axes, .x = press->x, .y = press->y, .drag = drag))
     {
+        s_bones_regions[(shown / 64u) % BONES_ATTACHMENT_WORDS] |= 1ULL << (shown % 64u);
         return shown;
     }
+    s_bones_regions[(shown / 64u) % BONES_ATTACHMENT_WORDS] &= ~(1ULL << (shown % 64u));
     if (!skeleton_editor_vertices_numbered(skeleton, press->pose, slot, NULL, drag))
     {
         return REDDO2D_NONE;
@@ -198,6 +202,11 @@ void skeleton_editor_items_put(SkeletonEditorBones *set, unsigned int attachment
     {
         set->item[set->items] =
             (Reddo2dEditItem){.attachment = attachment, .from = *from, .to = *values, .changed = changed & BONES_ITEM};
+        const unsigned long long word = s_bones_regions[(attachment / 64u) % BONES_ATTACHMENT_WORDS];
+        if (((word >> (attachment % 64u)) & 1ULL) != 0ULL)
+        {
+            skeleton_editor_region_snapped(&set->item[set->items].to, changed);
+        }
         set->items += 1u;
     }
 }
