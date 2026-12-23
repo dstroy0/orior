@@ -3,7 +3,9 @@
 // edit.c: the transform tools of the setup mode of Spine on one bone. Rotate and Shear add the turn of the pointer to
 // the value of the statement. Translate moves the origin in the world, and the parent gives the place back. Scale
 // stretches the matrix of the bone along its axes. The values come back from that matrix through the parent, as the
-// pose gives them (pose_internal.h). The statement takes the new values through its words (statement.h)
+// pose gives them (pose_internal.h). The statement takes the new values through its words (statement.h).
+//
+// The number fields of the toolbar read and set the values of a tool in its axes, from the same record of a drag
 #include "edit.h"
 #include "pose_internal.h"
 #include "statement.h"
@@ -176,6 +178,116 @@ unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args)
         values->shear_x = drag->local.shear_x + (drag->shear_x ? turn : 0.0f);
         values->shear_y = drag->local.shear_y + (drag->shear_x ? 0.0f : turn);
         return REDDO2D_EDIT_BIT(drag->shear_x ? REDDO2D_BONE_SHEAR_X : REDDO2D_BONE_SHEAR_Y);
+    }
+}
+
+// The degrees `turn` brought into 0 to 360, without 360
+static float edit_circled(float turn)
+{
+    const float circled = turn - (arith_floor_f32(turn / 360.0f) * 360.0f);
+    // a turn just under 0 can round up to a whole circle
+    return (circled < 360.0f) ? circled : 0.0f;
+}
+
+unsigned int reddo2d_edit_values_read(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditDrag *const drag = args->drag;
+    const Reddo2dPoseValues *const local = &drag->local;
+    const int world = args->axes == REDDO2D_AXES_WORLD;
+    float *const value = args->transform_out;
+    value[1] = 0.0f;
+    switch (args->tool)
+    {
+    case REDDO2D_TOOL_ROTATE:
+        value[0] = world ? edit_circled(arith_atan2_f32(drag->world.c, drag->world.a) * POSE_DEGREES) : local->rotation;
+        return 1u;
+    case REDDO2D_TOOL_TRANSLATE:
+        value[0] = world ? (drag->world.x - args->pose_read->x) : local->x;
+        value[1] = world ? (drag->world.y - args->pose_read->y) : local->y;
+        if (args->axes == REDDO2D_AXES_LOCAL)
+        {
+            // the place goes onto the axes of the bone, which its rotation turns
+            const float cosine = pose_cos(local->rotation);
+            const float sine = pose_sin(local->rotation);
+            value[0] = (local->x * cosine) + (local->y * sine);
+            value[1] = (local->y * cosine) - (local->x * sine);
+        }
+        return 2u;
+    case REDDO2D_TOOL_SCALE:
+        value[0] = local->scale_x;
+        value[1] = local->scale_y;
+        return 2u;
+    default:
+        value[0] = local->shear_x;
+        value[1] = local->shear_y;
+        return 2u;
+    }
+}
+
+// The rotation of the bone of `drag` that turns its axis x to `turn` degrees in the world, nearest to its rotation now.
+// The parent gives the axis back where the bone takes its whole matrix. Else the bone turns by the change of the angle
+static float edit_rotation_world(const Reddo2dEditDrag *drag, float turn)
+{
+    const Reddo2dEditMatrix *const parent = &drag->parent;
+    const float now = arith_atan2_f32(drag->world.c, drag->world.a) * POSE_DEGREES;
+    const float change = pose_wrapped(edit_circled(turn) - edit_circled(now));
+    const float whole = (parent->a * parent->d) - (parent->b * parent->c);
+    if ((drag->local.inherit != REDDO2D_INHERIT_NORMAL) || (arith_abs_f32(whole) <= EDIT_SMALL))
+    {
+        return drag->local.rotation + (edit_turn_sign(drag) * change);
+    }
+    const float inverse = 1.0f / whole;
+    const float cosine = pose_cos(turn);
+    const float sine = pose_sin(turn);
+    const float across = ((cosine * parent->d) - (sine * parent->b)) * inverse;
+    const float down = ((sine * parent->a) - (cosine * parent->c)) * inverse;
+    // a scale below 0 points the axis the other way
+    const float flipped = (drag->local.scale_x < 0.0f) ? 180.0f : 0.0f;
+    const float rotation = (arith_atan2_f32(down, across) * POSE_DEGREES) - drag->local.shear_x - flipped;
+    return drag->local.rotation + pose_wrapped(edit_circled(rotation - drag->local.rotation));
+}
+
+unsigned int reddo2d_edit_values_put(const Reddo2dEditCfg *args)
+{
+    const Reddo2dEditDrag *const drag = args->drag;
+    Reddo2dPoseValues *const values = args->values_out;
+    const int second = args->options != 0u;
+    const int world = args->axes == REDDO2D_AXES_WORLD;
+    *values = drag->local;
+    switch (args->tool)
+    {
+    case REDDO2D_TOOL_ROTATE:
+        values->rotation = world ? edit_rotation_world(drag, args->x) : args->x;
+        return REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION);
+    case REDDO2D_TOOL_TRANSLATE:
+        if (world)
+        {
+            // the move in the world from the place of the drag is that of the one number
+            const float place[2] = {drag->world.x - args->pose_read->x, drag->world.y - args->pose_read->y};
+            return edit_translated(drag, drag->from_x + (second ? 0.0f : (args->x - place[0])),
+                                   drag->from_y + (second ? (args->x - place[1]) : 0.0f), values);
+        }
+        if (args->axes == REDDO2D_AXES_LOCAL)
+        {
+            const float cosine = pose_cos(values->rotation);
+            const float sine = pose_sin(values->rotation);
+            const float across = second ? ((values->x * cosine) + (values->y * sine)) : args->x;
+            const float down = second ? args->x : ((values->y * cosine) - (values->x * sine));
+            values->x = (across * cosine) - (down * sine);
+            values->y = (across * sine) + (down * cosine);
+            return REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y);
+        }
+        values->x = second ? values->x : args->x;
+        values->y = second ? args->x : values->y;
+        return REDDO2D_EDIT_BIT(second ? REDDO2D_BONE_Y : REDDO2D_BONE_X);
+    case REDDO2D_TOOL_SCALE:
+        values->scale_x = second ? values->scale_x : args->x;
+        values->scale_y = second ? args->x : values->scale_y;
+        return REDDO2D_EDIT_BIT(second ? REDDO2D_BONE_SCALE_Y : REDDO2D_BONE_SCALE_X);
+    default:
+        values->shear_x = second ? values->shear_x : args->x;
+        values->shear_y = second ? args->x : values->shear_y;
+        return REDDO2D_EDIT_BIT(second ? REDDO2D_BONE_SHEAR_Y : REDDO2D_BONE_SHEAR_X);
     }
 }
 

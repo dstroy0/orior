@@ -153,6 +153,17 @@ void reddo2d_edit_begun(const Reddo2dEditCfg *args);
 // counts where the press is more than `grip` from the origin along that axis. The answer holds the bit of each value
 // that the move changes
 unsigned int reddo2d_edit_moved(const Reddo2dEditCfg *args);
+// The numbers of the toolbar of Spine for the tool `tool` in the axes `axes`, two into `transform_out`. `drag` is a
+// drag of the bone of `pose_read` at its begin, with any tool. The answer is the count of the numbers, 1 for Rotate and
+// else 2.
+//
+// Rotate gives the rotation of the statement, and in the axes World the angle of the axis x from 0 to 360. Translate
+// gives the place from the parent, in the axes of the parent or of the bone, or from the origin of the world. Scale and
+// Shear give the values of the statement in each of the axes
+unsigned int reddo2d_edit_values_read(const Reddo2dEditCfg *args);
+// The number `x` put as the first number that values_read gives, or as the second where `options` is 1. The new values
+// of the bone go into `values_out`. The answer holds the bit of each value that changes
+unsigned int reddo2d_edit_values_put(const Reddo2dEditCfg *args);
 // The drag of the Pose tool on the `count` bones at `bones` of `pose_read` begun into `chain`, the first bone first.
 // Each bone is an ancestor of the next, and a count past REDDO2D_BONES takes the first REDDO2D_BONES. The tip of the
 // last bone lies at its length along its axis x, or one unit along it where it has no length (edit_chain.c)
@@ -388,6 +399,18 @@ EMBED_TABLE_STORAGE Reddo2dEditNs reddo2d_edit EMBED_UNUSED = {
     .attachment_parented = reddo2d_edit_attachment_parented,
     .placeholder_parented = reddo2d_edit_placeholder_parented,
     .attachment_made = reddo2d_edit_attachment_made,
+};
+
+// the numbers of the tools in the toolbar
+typedef struct
+{
+    unsigned int (*read)(const Reddo2dEditCfg *args);
+    unsigned int (*put)(const Reddo2dEditCfg *args);
+} Reddo2dEditValuesNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditValuesNs, read, put);
+EMBED_TABLE_STORAGE Reddo2dEditValuesNs reddo2d_edit_values EMBED_UNUSED = {
+    .read = reddo2d_edit_values_read,
+    .put = reddo2d_edit_values_put,
 };
 
 // the tools of the toolbar on the vertices of an attachment

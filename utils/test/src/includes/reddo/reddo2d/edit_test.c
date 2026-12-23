@@ -10,6 +10,9 @@
 // The statement of a bone takes each new value in the place of its key. A key that it leaves out goes at its end. A
 // quoted value loses its quotes, and a value near 0 writes 0. A statement of another kind writes nothing.
 //
+// The numbers of the toolbar read in the axes Local, Parent and World. A number that goes in reads
+// back the same, also under a parent that turns, stretches and reflects.
+//
 // The Pose tool turns one bone to point at the pointer, and under a parent that reflects the turn goes the other way.
 // On a chain, the tip of the last bone reaches a pointer in reach, and a chain points straight at a pointer past it
 #include "../../../../../../includes/arith/arith.h"
@@ -227,6 +230,86 @@ static void written_checked(void)
               "a statement of another kind writes nothing");
 }
 
+// 1 where the numbers of `tool` on the bone `name` in `axes` are `one` and `other`
+static int numbers_are(const char *name, unsigned int tool, unsigned int axes, float one, float other)
+{
+    Reddo2dEditDrag drag = begun(name, tool, axes, 0.0f, 0.0f);
+    float value[2];
+    const unsigned int count = EMBED_CALL(reddo2d_edit_values.read, Reddo2dEditCfg, .pose_read = &s_pose, .drag = &drag,
+                                          .tool = tool, .axes = axes, .transform_out = value);
+    return (count == ((tool == REDDO2D_TOOL_ROTATE) ? 1u : 2u)) && near(value[0], one) && near(value[1], other);
+}
+
+// the number `number` put on the bone `name` as the number `at` of `tool` in `axes`, with the new values into `values`
+static unsigned int number_put(const char *name, unsigned int tool, unsigned int axes, unsigned int at, float number,
+                               Reddo2dPoseValues *values)
+{
+    Reddo2dEditDrag drag = begun(name, tool, axes, 0.0f, 0.0f);
+    return EMBED_CALL(reddo2d_edit_values.put, Reddo2dEditCfg, .pose_read = &s_pose, .drag = &drag, .tool = tool,
+                      .axes = axes, .options = at, .x = number, .values_out = values);
+}
+
+// 1 where each number of Rotate and Translate goes onto the finger in each of the axes and reads back the same
+static int numbers_return(void)
+{
+    static const float s_numbers[2] = {33.0f, 7.0f};
+    const unsigned int finger = bone_of("root.flip.finger");
+    int same = 1;
+    for (unsigned int each = 0u; each < 9u; each += 1u)
+    {
+        const unsigned int axes = each % 3u;
+        const unsigned int tool = (each < 3u) ? REDDO2D_TOOL_ROTATE : REDDO2D_TOOL_TRANSLATE;
+        const unsigned int at = (each < 6u) ? 0u : 1u;
+        Reddo2dPoseValues values;
+        (void)number_put("root.flip.finger", tool, axes, at, s_numbers[at], &values);
+        s_pose.bones[finger].local = values;
+        EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+        Reddo2dEditDrag drag = begun("root.flip.finger", tool, axes, 0.0f, 0.0f);
+        float value[2];
+        (void)EMBED_CALL(reddo2d_edit_values.read, Reddo2dEditCfg, .pose_read = &s_pose, .drag = &drag, .tool = tool,
+                         .axes = axes, .transform_out = value);
+        same = same && near(value[at], s_numbers[at]);
+    }
+    return same;
+}
+
+static void numbers_checked(void)
+{
+    cli_check(numbers_are("root.arm", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_LOCAL, 90.0f, 0.0f) &&
+                  numbers_are("root.flip.finger", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_PARENT, 0.0f, 0.0f) &&
+                  numbers_are("root.flip.finger", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_WORLD, 180.0f, 0.0f),
+              "Rotate gives the rotation of the bone, and in the axes World the angle of its axis x");
+    cli_check(numbers_are("root.arm", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_PARENT, 5.0f, 0.0f) &&
+                  numbers_are("root.arm", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_LOCAL, 0.0f, -5.0f) &&
+                  numbers_are("root.arm.hand", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_WORLD, 15.0f, 30.0f),
+              "Translate gives the place from the parent in either axes, or from the origin of the world");
+    cli_check(numbers_are("root.flip", REDDO2D_TOOL_SCALE, REDDO2D_AXES_WORLD, -1.0f, 1.0f) &&
+                  numbers_are("root.arm", REDDO2D_TOOL_SHEAR, REDDO2D_AXES_LOCAL, 0.0f, 0.0f),
+              "Scale and Shear give the values of the statement");
+    Reddo2dPoseValues values;
+    cli_check((number_put("root.arm", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_PARENT, 1u, 3.0f, &values) ==
+               REDDO2D_EDIT_BIT(REDDO2D_BONE_Y)) &&
+                  near(values.x, 5.0f) && near(values.y, 3.0f),
+              "a number in the axes Parent changes its one value");
+    (void)number_put("root.arm.hand", REDDO2D_TOOL_TRANSLATE, REDDO2D_AXES_WORLD, 1u, 35.0f, &values);
+    cli_check(near(values.x, 15.0f) && near(values.y, 0.0f), "a number in the axes World goes through the parent");
+    (void)number_put("root.flip.finger", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_WORLD, 0u, 270.0f, &values);
+    cli_check(near(values.rotation, -90.0f), "a rotation in the axes World goes through a parent that reflects");
+    cli_check((number_put("root.arm", REDDO2D_TOOL_ROTATE, REDDO2D_AXES_LOCAL, 0u, 450.0f, &values) ==
+               REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION)) &&
+                  near(values.rotation, 450.0f),
+              "a rotation past a whole turn stays as it is typed");
+    cli_check((number_put("root.arm", REDDO2D_TOOL_SCALE, REDDO2D_AXES_LOCAL, 1u, 2.0f, &values) ==
+               REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y)) &&
+                  near(values.scale_x, 1.0f) && near(values.scale_y, 2.0f),
+              "a number of Scale changes its one axis");
+    s_pose.bones[bone_of("root.flip")].local.rotation = 25.0f;
+    s_pose.bones[bone_of("root.flip")].local.scale_y = 2.0f;
+    EMBED_CALL(reddo2d_pose.world, Reddo2dPoseCfg, .pose = &s_pose);
+    cli_check(numbers_return(), "each number reads back the same under a parent that turns, stretches and reflects");
+    (void)posed();
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -237,6 +320,7 @@ int program_main(int word_count, char **words)
     translate_checked();
     scale_checked();
     shear_checked();
+    numbers_checked();
     written_checked();
     pose_checked();
     return cli_on_check();
