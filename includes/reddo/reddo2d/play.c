@@ -16,12 +16,19 @@ static const char s_skeleton_end[] = ".skeleton";
 static const char s_spine_end[] = ".json";
 static const char s_spine_binary_end[] = ".skel";
 _Static_assert(sizeof(s_spine_end) == sizeof(s_spine_binary_end), "the two ends of a file of Spine have one length");
+// the pixel of a companion where no image has one: the flat normal, and white
+#define PLAY_NORMAL_FLAT 0xff8080ffu
+#define PLAY_MASK_WHITE 0xffffffffu
 
-// A bake of the play. It holds the table of its pages and the owner of their cells. Its answer is REDDO2D_NO_CELL
-// where a page found no cell
+// A bake of the play. It holds the play and the place of the atlas. It holds the table of its pages, and the table of
+// its companions, NULL for the list of the play. Then it holds the owner of their cells. Its answer is REDDO2D_NO_CELL
+// where a page or a companion found no cell, and REDDO2D_TABLE_FULL where a companion found no room in its table
 typedef struct
 {
+    Reddo2dPlay *play;
+    unsigned int file;
     Raster *pages;
+    Raster *companions;
     const CellOwner *owner;
     unsigned int answer;
 } PlayBake;
@@ -220,6 +227,55 @@ static void play_page_put(void *context, unsigned int page, const Raster *raster
     bake->pages[page] = (Raster){.width = raster->width, .height = raster->height, .pixels = pixels};
 }
 
+// Whether `raster` is the pixels of no companion of the kind `kind` alone: the flat normal, or white (bake.h)
+static int play_companion_plain(unsigned int kind, const Raster *raster)
+{
+    const Color none = (kind == REDDO2D_COMPANION_NORMALS) ? PLAY_NORMAL_FLAT : PLAY_MASK_WHITE;
+    const size_t pixels = (size_t)raster->width * raster->height;
+    // a raster of one color is the same as itself one pixel on
+    return (pixels != 0u) && (raster->pixels[0] == none) &&
+           ((pixels == 1u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = raster->pixels, .other = raster->pixels + 1u,
+                                          .bytes = (pixels - 1u) * sizeof(Color)) == 0));
+}
+
+// The copy of the companion `kind` of the page `page` of a bake. It goes into the list of the play, or into the table
+// of the bake where the bake has one. Its cell is persistent, as the compositor reads the pixels while the play lasts.
+// A companion with nothing on it takes no cell and no place
+static void play_companion_put(void *context, unsigned int kind, unsigned int page, const Raster *raster)
+{
+    PlayBake *const bake = (PlayBake *)context;
+    Reddo2dPlay *const play = bake->play;
+    if (play_companion_plain(kind, raster))
+    {
+        return;
+    }
+    const int listed = bake->companions == NULL;
+    const int full = listed ? (play->companions_count == (REDDO2D_COMPANIONS * REDDO2D_SCENE_BASES))
+                            : (page >= REDDO2D_SCENE_IMAGES);
+    if (full)
+    {
+        bake->answer = REDDO2D_TABLE_FULL;
+        return;
+    }
+    const unsigned long long bytes = (unsigned long long)raster->width * raster->height * sizeof(Color);
+    Color *const pixels = (Color *)g_platform_guard->persistent_buf_alloc(bytes, bake->owner);
+    if (pixels == NULL)
+    {
+        bake->answer = REDDO2D_NO_CELL;
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pixels, .src = raster->pixels, .bytes = (size_t)bytes);
+    const Raster copy = {.width = raster->width, .height = raster->height, .pixels = pixels};
+    if (!listed)
+    {
+        bake->companions[(kind * REDDO2D_SCENE_IMAGES) + page] = copy;
+        return;
+    }
+    play->companions[play->companions_count] =
+        (Reddo2dPlayCompanion){.file = bake->file, .page = page, .kind = kind, .raster = copy};
+    play->companions_count += 1u;
+}
+
 // One cell of the play for the tables of the atlas `file`, `regions` regions and then `pages` pages. The cell lasts
 // while the play does. The answer is REDDO2D_READ or REDDO2D_NO_CELL
 static unsigned int play_atlas_laid(Reddo2dPlay *play, unsigned int file, unsigned int regions, unsigned int pages,
@@ -354,8 +410,8 @@ static unsigned int play_spine_imported(Reddo2dPlay *play, const char *path, con
     return (cut == REDDO2D_READ) ? cut : play_refused(play, (refused[0u] != '\0') ? refused : path, line, cut);
 }
 
-unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live, Raster *pages,
-                              const CellOwner *owner)
+unsigned int play_sheet_baked(Reddo2dPlay *play, unsigned int file, const char *path, unsigned int scale,
+                              unsigned int live, Raster *pages, Raster *companions, const CellOwner *owner)
 {
     char folder[REDDO2D_MAP_PATH_BYTES];
     (void)play_beside(folder, path, ".");
@@ -388,12 +444,13 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
         platform_text_ended(&imported);
         return answer;
     }
-    PlayBake bake = {pages, owner, REDDO2D_READ};
+    PlayBake bake = {play, file, pages, companions, owner, REDDO2D_READ};
     unsigned int line = 0u;
     unsigned int step = REDDO2D_SHEET_SKELETON;
     answer = EMBED_CALL(reddo2d_sheet.made, Reddo2dSheetCfg, .text = text, .length = length, .folder = folder,
                         .page_side = REDDO2D_BAKE_SIDE, .scale = scale, .live = live, .page_put = play_page_put,
-                        .context = &bake, .sheet = &play->sheet, .owner = owner, .line_out = &line, .step_out = &step);
+                        .companion_put = play_companion_put, .context = &bake, .sheet = &play->sheet, .owner = owner,
+                        .line_out = &line, .step_out = &step);
     g_platform_guard->buf_release(read, owner);
     platform_text_ended(&imported);
     if ((answer == REDDO2D_READ) && (bake.answer != REDDO2D_READ))
@@ -414,7 +471,7 @@ unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int 
 static unsigned int play_skeleton_baked(Reddo2dPlay *play, unsigned int file, const char *path, const CellOwner *owner)
 {
     play->baked[file] = 1u;
-    unsigned int answer = play_sheet_baked(play, path, 1u, 1u, play->pages[file], owner);
+    unsigned int answer = play_sheet_baked(play, file, path, 1u, 1u, play->pages[file], NULL, owner);
     if (answer != REDDO2D_READ)
     {
         return answer;
@@ -592,6 +649,12 @@ void reddo2d_play_ended(const Reddo2dPlayCfg *args)
         play->live_cells[file] = NULL;
         play->lives[file] = (Reddo2dLive){0};
     }
+    for (unsigned int at = 0u; at < play->companions_count; at += 1u)
+    {
+        g_platform_guard->buf_release(play->companions[at].raster.pixels, args->owner);
+        play->companions[at].raster.pixels = NULL;
+    }
+    play->companions_count = 0u;
     if (play->font_read != 0u)
     {
         EMBED_CALL(font_program.release, FontProgramCfg, .program = &play->font);

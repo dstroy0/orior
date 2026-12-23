@@ -24,11 +24,19 @@ unsigned int play_text_read(const Reddo2dPlay *play, const char *path, const Cel
                             unsigned int *length_out);
 // The refusal `answer` of the file `path` at `line` put into `play`. The answer is `answer` (play.c)
 unsigned int play_refused(Reddo2dPlay *play, const char *path, unsigned int line, unsigned int answer);
-// The skeleton at `path` baked at the whole scale `scale` through the sheet of `play`, its pages put into `pages`. At
-// REDDO2D_READ the atlas of the sheet holds the regions, and the caller ends the sheet. Other answers put a refusal
-// into the play at the file, the skeleton or its art (play.c)
-unsigned int play_sheet_baked(Reddo2dPlay *play, const char *path, unsigned int scale, unsigned int live, Raster *pages,
-                              const CellOwner *owner);
+// The rasters that a bake at a larger scale gives its companions into: a page of an image of a scene for each kind
+#define PLAY_COMPANIONS (REDDO2D_COMPANIONS * REDDO2D_SCENE_IMAGES)
+// The skeleton at `path`, the atlas `file` of `play`, baked at the whole scale `scale` through the sheet of the play.
+// Its pages go into `pages`. At REDDO2D_READ the atlas of the sheet holds the regions, and the caller ends the sheet.
+//
+// The normal maps and the masks of its pages go into the list of the play where `companions` is NULL. Else they go into
+// the PLAY_COMPANIONS rasters at `companions`, the pages of one kind after those of the other. Each has a cell of its
+// own on the persistent tier. A companion that is flat normals alone, or white alone, takes no cell and stays out. The
+// light reads the same with none.
+//
+// Other answers put a refusal into the play at the file, the skeleton or its art (play.c)
+unsigned int play_sheet_baked(Reddo2dPlay *play, unsigned int file, const char *path, unsigned int scale,
+                              unsigned int live, Raster *pages, Raster *companions, const CellOwner *owner);
 // Each PNG image of the scene of `play` read, its colors multiplied by their alpha. An SVG image waits for
 // play_images_drawn. The answer is REDDO2D_READ, or a refusal put into the play (play_image.c)
 unsigned int play_images_read(Reddo2dPlay *play, const CellOwner *owner);

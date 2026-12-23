@@ -109,7 +109,8 @@ static unsigned int scale_skeleton_baked(Reddo2dPlay *play, unsigned int file, u
         return play_refused(play, play->game_path, play->game.atlases[file].line, REDDO2D_TEXT_LONG);
     }
     Raster pages[REDDO2D_PAGES] = {{0}};
-    unsigned int answer = play_sheet_baked(play, path, scale, 0u, pages, owner);
+    Raster companions[PLAY_COMPANIONS] = {{0}};
+    unsigned int answer = play_sheet_baked(play, file, path, scale, 0u, pages, companions, owner);
     if (answer == REDDO2D_READ)
     {
         answer = scale_bake_framed(play, file, first, pages);
@@ -119,6 +120,10 @@ static unsigned int scale_skeleton_baked(Reddo2dPlay *play, unsigned int file, u
     for (unsigned int page = 0u; page < REDDO2D_PAGES; page += 1u)
     {
         g_platform_guard->buf_release(pages[page].pixels, owner);
+    }
+    for (unsigned int at = 0u; at < PLAY_COMPANIONS; at += 1u)
+    {
+        g_platform_guard->buf_release(companions[at].pixels, owner);
     }
     return answer;
 }

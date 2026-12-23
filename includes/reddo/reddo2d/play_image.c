@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// play_image.c: the images of a play. A page of a skeleton that the play baked is the page of the bake. Each PNG
-// image reads from its file once, onto the persistent tier. The multiply of a PNG by the alpha goes a pixel at a time.
-// The red and the blue lanes go in one word and the green lane in another, each rounded as the compositor rounds.
+// play_image.c: the images of a play. A page of a skeleton that the play baked is the page of the bake. Its normal map
+// and its mask are those of the bake too. Each PNG image reads from its file once, onto the persistent tier. The
+// multiply of a PNG by the alpha goes a pixel at a time. The red and the blue lanes go in one word and the green lane
+// in another, each rounded as the compositor rounds.
 //
 // The drawn images are at the scale of the window. An SVG paints once at that scale. A PNG at a larger scale takes
 // each pixel as a square of that side, through the scale of the raster. A PNG page with the linear filter keeps its own
@@ -173,15 +174,45 @@ static int image_baked(const Reddo2dPlay *play, unsigned int image)
     return (named->kind == REDDO2D_SCENE_PAGE) && (play->baked[named->file] != 0u);
 }
 
+// whether the image `image` of the scene of `play` is the normal map or the mask of a page that the play baked
+static int image_companion_baked(const Reddo2dPlay *play, unsigned int image)
+{
+    return image_companion(play, image) && image_baked(play, play->scene.images[image].part);
+}
+
+// the normal map or the mask `image` of a baked page of `play` from the list of the play, with no pixels where the bake
+// gave none. The list has the cell of its pixels
+static Raster image_companion_found(const Reddo2dPlay *play, unsigned int image)
+{
+    const Reddo2dSceneImage *const named = &play->scene.images[image];
+    const Reddo2dSceneImage *const base = &play->scene.images[named->part];
+    const unsigned int kind =
+        (named->kind == REDDO2D_SCENE_NORMALS) ? REDDO2D_COMPANION_NORMALS : REDDO2D_COMPANION_MASK;
+    Raster found = {0};
+    for (unsigned int at = 0u; at < play->companions_count; at += 1u)
+    {
+        const Reddo2dPlayCompanion *const companion = &play->companions[at];
+        const int same =
+            (companion->file == base->file) && (companion->page == base->part) && (companion->kind == kind);
+        found = same ? companion->raster : found;
+    }
+    return found;
+}
+
 // The PNG image `image` of the scene of `play` read from its file into a cell of the play, at its own size. An SVG
 // image paints here at the scale 1 only where a sprite caster traces it. A normal map or a mask reads only where its
-// file is on the disk and the play did not bake its image. Its colors are values, and the read does not multiply them
-// by the alpha. The answer is REDDO2D_READ, or a refusal put into the play
+// file is on the disk. That of a baked page is the raster of the bake, and it reads no file. Its colors are values, and
+// the read does not multiply them by the alpha. The answer is REDDO2D_READ, or a refusal put into the play
 static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const CellOwner *owner)
 {
     const Reddo2dSceneImage *const named = &play->scene.images[image];
     const int companion = image_companion(play, image);
     play->images[image] = companion ? (Raster){0} : play->images[image];
+    if (image_companion_baked(play, image))
+    {
+        play->images[image] = image_companion_found(play, image);
+        return REDDO2D_READ;
+    }
     char path[REDDO2D_MAP_PATH_BYTES];
     unsigned int answer = image_path(play, image, path);
     if ((answer != REDDO2D_READ) || image_is_svg(path))
@@ -191,7 +222,7 @@ static unsigned int image_read(Reddo2dPlay *play, unsigned int image, const Cell
                    : answer;
     }
     unsigned long long size = 0ULL;
-    if (companion && (image_baked(play, named->part) || !platform_file_size(path, &size)))
+    if (companion && !platform_file_size(path, &size))
     {
         return REDDO2D_READ;
     }
@@ -300,7 +331,8 @@ unsigned int play_images_drawn(Reddo2dPlay *play, unsigned int scale, const Cell
     }
     for (unsigned int image = 0u; (answer == REDDO2D_READ) && (image < play->scene.images_count); image += 1u)
     {
-        const int baked = image_baked(play, image);
+        // a companion of a baked page comes with the bake at the scale, as its page does
+        const int baked = image_baked(play, image) || image_companion_baked(play, image);
         const int own = (scale > 1u) && image_own_size(play, image);
         play->scene.image_step[image] = own ? scale : 1u;
         const int absent = image_companion(play, image) && (play->images[image].pixels == NULL);

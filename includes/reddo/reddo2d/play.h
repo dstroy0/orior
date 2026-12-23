@@ -27,9 +27,23 @@ typedef struct Reddo2dPlayCfg Reddo2dPlayCfg;
 // that file, and then the play reads the file
 typedef int (*Reddo2dOpenTexts)(const char *path, void (*each)(const EachTextLengthCfg *args), void *context);
 
+// A companion of a page that a bake of the play gave: the place of its atlas, its page and its kind
+// (REDDO2D_COMPANION_*). Then comes its raster in a cell of the play
+typedef struct
+{
+    unsigned int file;
+    unsigned int page;
+    unsigned int kind;
+    Raster raster;
+} Reddo2dPlayCompanion;
+
 // A play. It holds the path of its game, and the open texts that an editor gives in place of its files, NULL for none.
 // It holds the game, and the cell of the tables of the game. It holds each atlas, and the cell of its regions and its
 // pages. It holds whether the atlas is a skeleton that the play baked, with the pages of the bake.
+//
+// It holds the normal maps and the masks of those pages in one list, with their count. A page with no companion is not
+// in the list. A scene names REDDO2D_SCENE_BASES pages at most, and each has two of them at most. A skeleton that two
+// atlases name bakes two times and counts two times.
 //
 // It holds the live limbs of a skeleton of strokes alone, and their cell (live.h). It holds each map, and the list of
 // the atlases and of the maps that the scene and the world take.
@@ -51,6 +65,8 @@ typedef struct
     void *atlas_cells[REDDO2D_MAPS];
     unsigned int baked[REDDO2D_MAPS];
     Raster pages[REDDO2D_MAPS][REDDO2D_PAGES];
+    Reddo2dPlayCompanion companions[REDDO2D_COMPANIONS * REDDO2D_SCENE_BASES];
+    unsigned int companions_count;
     Reddo2dLive lives[REDDO2D_MAPS];
     void *live_cells[REDDO2D_MAPS];
     Reddo2dMap maps[REDDO2D_MAPS];

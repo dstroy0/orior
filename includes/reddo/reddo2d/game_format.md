@@ -577,9 +577,13 @@ Each image of the game can have a normal map and a mask beside it. A page, a til
 or `<name>.svg` has its normal map in `<name>_n.png` and its mask in `<name>_m.png`. Each is a PNG at the size of the
 image, and its colors are values. Thus the alpha does not multiply them.
 
-An image with no such file has none, and a page that the game bakes from a skeleton has none. A sprite on a layer that
-a light lights reads the normal map and the mask of its page. A normal map or a mask of another size stops the game at
-its start.
+An image with no such file has none. A sprite on a layer that a light lights reads the normal map and the mask of its
+page. A normal map or a mask of another size stops the game at its start.
+
+A page that the game bakes from a skeleton takes them from the art of the skeleton. The image `<path>` of the art has
+its normal map in the image `<path>_n` and its mask in the image `<path>_m`. Each is a PNG file or a group of the SVG
+file, as the image is. An image of that art with no such image shows the flat normal and white. A skeleton of strokes
+alone has none.
 
 | Key | Value | Default |
 |---|---|---|
