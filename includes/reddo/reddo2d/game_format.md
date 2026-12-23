@@ -170,7 +170,10 @@ stay in the pixels of the view. Thus a replay gives the same steps at each size 
 
 The instances draw in the order of their depth, the greatest depth first. `image_xscale` and `image_yscale` scale the
 sprite about its origin, and a negative one also mirrors it. `image_angle` then turns it about its origin. A scale of 0
-draws nothing. A sprite with live limbs takes the mirror alone.
+draws nothing.
+
+Live limbs take the scale and the turn at each end of each capsule. A capsule has one radius, and it takes the greater
+of the two scales. Live limbs with a ragdoll take the mirror alone.
 
 `image_alpha` is the opacity of the sprite. `image_blend` multiplies each color of the sprite, as GameMaker tints a
 sprite, and white keeps the colors.

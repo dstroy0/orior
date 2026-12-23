@@ -245,7 +245,7 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 // The room and the instances of `world_read` recorded into the layers of `surface` of `compositor`, from the far
 // layer to the front layer. Each place is the share `alpha` of the way from its place before the step to its place
 // after, in 16.16 from 0 to 1. An instance draws its frame through its image scale and its turn, both as they are after
-// the step. Live limbs take the sign of the image scale alone.
+// the step. Live limbs take them too, and live limbs with a ragdoll take the sign of the image scale alone.
 //
 // A game with lights gives the compositor its lamps, its blend styles and the edges of its shadow casters before the
 // record (scene_light.c). They take their cell from `owner` at their counts. A region on a layer that a lamp lights

@@ -694,7 +694,7 @@ static void light_box(LightGather *gather, unsigned int row, const LightCaster *
 }
 
 // The four edges of the box of the points of the bones of the live instance `instance`. Unity takes the bounds of the
-// bones of a Sprite Skin the same way. A rig with no points gives no box
+// bones of a Sprite Skin the same way. A rig with no points gives no box, and an instance with a scale of 0 gives none
 static void light_skin(LightGather *gather, const SceneLive *instance, const LightCaster *caster)
 {
     const unsigned int points = instance->live->rig->points;
@@ -710,7 +710,7 @@ static void light_skin(LightGather *gather, const SceneLive *instance, const Lig
         box[2] = ((point == 0u) || (x > box[2])) ? x : box[2];
         box[3] = ((point == 0u) || (y > box[3])) ? y : box[3];
     }
-    if (points != 0u)
+    if ((points != 0u) && (instance->size != 0))
     {
         light_rectangle(gather, box, caster);
     }

@@ -10,7 +10,10 @@
 //
 // The light of an instance and the points of its caster take the scale and the turn too. The radius of a spot keeps
 // its pixels at each scale. A sprite light gives a box that turns about its middle, with its way up in the way that it
-// faces
+// faces.
+//
+// The live limbs of an instance with no ragdoll take the scale and the turn at each end of a capsule. The radius of a
+// capsule takes the greater of the two scales. Live limbs with a ragdoll take the mirror alone
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
@@ -420,6 +423,104 @@ static void halo_checked(void)
               "a mesh light on an instance with a scale of 0 gives no lamp");
 }
 
+// The live limbs of the hero: one slot of one capsule from 0, 0 to 4, 2, on a bone at 1, -3 from the root. Its rig has
+// 3 points: the root, a point 4 pixels across and a point 2 pixels down. The body of the slot goes from the first point
+// to the second
+static Reddo2dLiveCapsule s_limb = {0, 0, REDDO2D_FIXED(4), REDDO2D_FIXED(2), REDDO2D_FIXED(1), CHECK_RED};
+static Reddo2dLiveJoint s_limb_joint = {0u,
+                                        1u,
+                                        {REDDO2D_FIXED(1), 0, 0, REDDO2D_FIXED(1), REDDO2D_FIXED(1), REDDO2D_FIXED(-3)},
+                                        REDDO2D_FIXED(1),
+                                        CHECK_WHITE};
+static unsigned char s_limb_order[1] = {0u};
+static Reddo2dLiveRig s_limb_rig = {3u, {REDDO2D_LIVE_NO_POINT, 0u, 0u}, {0u}, {0u}, {{0, 0}},
+                                    0u, {{{0}, 0u, 0u, 0u, 0, 0}}};
+static Reddo2dLiveBody s_limb_body[1] = {{0u, 1u}};
+static embed_i32 s_limb_targets[REDDO2D_LIVE_POINTS * 2u] = {0, 0, REDDO2D_FIXED(4), 0, 0, REDDO2D_FIXED(2)};
+static const Reddo2dLive s_limbs = {&s_limb, 1u,          &s_limb_joint, s_limb_order,   1u,
+                                    1u,      &s_limb_rig, s_limb_body,   s_limb_targets, s_limb_targets};
+
+// The game `text` shown with the live limbs of the check as the sprite of the hero: the answer. The torch reaches them
+static int limbs_shown(const char *text)
+{
+    if (!shown_of(text, s_atlas_text))
+    {
+        return 0;
+    }
+    const unsigned int sprite = s_world.sprite[row_of("hero")];
+    s_scene.live_frame[s_scene.first[sprite]] = 0u;
+    s_scene.live[sprite] = &s_limbs;
+    const int whole = drawn(REDDO2D_FIXED(1)) == 0u;
+    s_scene.live[sprite] = NULL;
+    return whole;
+}
+
+// Whether the hero shows one capsule of the radius `radius` from x0, y0 to x1, y1, all in pixels. The first end is the
+// top one. The box of a capsule goes the radius and half a pixel past each end
+static int capsule_is(embed_i32 x0, embed_i32 y0, embed_i32 x1, embed_i32 y1, embed_i32 radius)
+{
+    const CompositorCommand *const command = &instances_shown()->shown[1];
+    const embed_i32 out = REDDO2D_FIXED(radius) + (REDDO2D_FIXED(1) / 2);
+    const embed_i32 left = (x0 < x1) ? x0 : x1;
+    const embed_i32 right = (x0 < x1) ? x1 : x0;
+    const embed_u32 flip = (x0 > x1) ? COMPOSITOR_FLIP_ACROSS : 0u;
+    return (instances_shown()->shown_count == 2u) && (command->type == COMPOSITOR_CAPSULE) &&
+           (command->x == (REDDO2D_FIXED(left) - out)) && (command->y == (REDDO2D_FIXED(y0) - out)) &&
+           (command->width == (REDDO2D_FIXED(right - left) + (2 * out))) &&
+           (command->height == (REDDO2D_FIXED(y1 - y0) + (2 * out))) && (command->flip == flip) &&
+           (command->count == (embed_u32)REDDO2D_FIXED(radius));
+}
+
+static void limbs_checked(void)
+{
+    cli_check(limbs_shown(CHECK_LIT(CHECK_TORCH, "")) && capsule_is(13, 9, 17, 11, 1),
+              "live limbs with no turn stand at the place of their pose");
+    cli_check(limbs_shown(CHECK_LIT(CHECK_TORCH, " image_xscale -1")) && capsule_is(11, 9, 7, 11, 1),
+              "a scale of -1 mirrors live limbs");
+    cli_check(limbs_shown(CHECK_LIT(CHECK_TORCH, " image_angle 90")) && capsule_is(11, 7, 9, 11, 1),
+              "a turn of 90 degrees turns each end of live limbs about the instance");
+    cli_check(limbs_shown(CHECK_LIT(CHECK_TORCH, " image_angle 90 image_xscale 2 image_yscale 3")) &&
+                  capsule_is(9, 2, 3, 10, 3),
+              "live limbs take the scale and then the turn, and their radius takes the greater scale");
+    cli_check(limbs_shown(CHECK_LIT(CHECK_TORCH, " image_yscale 0")) && (instances_shown()->shown_count == 1u),
+              "live limbs with a scale of 0 draw nothing");
+    cli_check(limbs_shown(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES " shadow_caster sprite_skin image_angle 90")) &&
+                  edge_is(0u, 12.0f, 8.0f, 12.0f, 12.0f) && edge_is(2u, 14.0f, 12.0f, 14.0f, 8.0f),
+              "a sprite skin casts the box of the turned points of its bones");
+    cli_check(
+        limbs_shown(CHECK_LIT(CHECK_TORCH, CHECK_CARRIES " shadow_caster sprite_skin image_angle 45 image_xscale 0")) &&
+            (s_compositor.surface[0].edges == 0u),
+        "a sprite skin with a scale of 0 casts nothing");
+}
+
+// The hero takes a ragdoll whose bone goes down from 10, 10 to 10, 14, and then a turn and a scale
+static void ragdoll_checked(void)
+{
+    cli_check(limbs_shown(CHECK_LIT(CHECK_TORCH, "")), "the live limbs of the ragdoll show");
+    const unsigned int hero = row_of("hero");
+    const unsigned int sprite = s_world.sprite[hero];
+    PhysicsRagdoll *const ragdoll = &s_world.ragdolls[0];
+    ragdoll->count = 2u;
+    for (unsigned int point = 0u; point < 2u; point += 1u)
+    {
+        ragdoll->x[point] = REDDO2D_FIXED(10);
+        ragdoll->y[point] = (point == 0u) ? REDDO2D_FIXED(10) : REDDO2D_FIXED(14);
+        ragdoll->x_previous[point] = ragdoll->x[point];
+        ragdoll->y_previous[point] = ragdoll->y[point];
+    }
+    s_world.ragdoll[hero] = 0u;
+    s_world.ragdoll_live[0] = &s_limbs;
+    s_scene.live[sprite] = &s_limbs;
+    cli_check((drawn(REDDO2D_FIXED(1)) == 0u) && capsule_is(10, 10, 8, 14, 1),
+              "the capsule of a body turns onto the bone of the ragdoll");
+    s_world.image_xscale[hero] = REDDO2D_FIXED(2);
+    s_world.turn_cosine[hero] = 0;
+    s_world.turn_sine[hero] = REDDO2D_FIXED(1);
+    cli_check((drawn(REDDO2D_FIXED(1)) == 0u) && capsule_is(10, 10, 8, 14, 1),
+              "live limbs with a ragdoll take no scale and no turn");
+    s_scene.live[sprite] = NULL;
+}
+
 // The compositor of the check begun with its surface open, with lamps where `lit` is 1: the answer
 static int compositor_begun(unsigned int lit)
 {
@@ -448,6 +549,8 @@ int program_main(int word_count, char **words)
     caster_checked();
     pool_checked();
     halo_checked();
+    limbs_checked();
+    ragdoll_checked();
     EMBED_CALL(reddo2d_map.ended, Reddo2dMapCfg, .map = &s_map, .owner = g_view_owner);
     return cli_on_check();
 }

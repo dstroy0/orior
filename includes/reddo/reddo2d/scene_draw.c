@@ -338,12 +338,11 @@ static void draw_capsule(void *context, const SceneCapsule *capsule)
     const DrawLive *const live = context;
     SceneDraw *const draw = live->draw;
     const embed_u32 light = draw_product(capsule->light, live->light);
-    // a radius of a limb times the scale of the window stays inside 32767 pixels
     const int recorded = EMBED_CALL(
         compositor_compositor_record.capsule, CompositorCapsuleCfg, .compositor = draw->compositor,
         .surface = draw->surface, .layer = REDDO2D_LAYER_INSTANCES, .x0 = draw_scaled(draw, capsule->x0, 0),
         .y0 = draw_scaled(draw, capsule->y0, 0), .x1 = draw_scaled(draw, capsule->x1, 0),
-        .y1 = draw_scaled(draw, capsule->y1, 0), .radius = capsule->radius * draw->scale,
+        .y1 = draw_scaled(draw, capsule->y1, 0), .radius = draw_scaled(draw, capsule->radius, 0),
         .color = draw_product(capsule->color, light), .shadow = live->role.shadow, .cutoff = live->role.cutoff,
         .caster_layers = live->role.caster_layers, .rendering = live->role.rendering, .unlit = live->role.unlit);
     draw->refused += recorded ? 0u : 1u;
