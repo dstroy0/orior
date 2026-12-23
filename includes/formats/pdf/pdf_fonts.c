@@ -175,7 +175,8 @@ static void file_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font, Pdf
     unsigned long long size = 0ULL;
     const PdfValue truetype = pdf_key(document, descriptor, "FontFile2");
     const PdfValue compact = pdf_key(document, descriptor, "FontFile3");
-    const PdfValue file = (truetype.bytes != NULL) ? truetype : compact;
+    const PdfValue packed = (truetype.bytes != NULL) ? truetype : compact;
+    const PdfValue file = (packed.bytes != NULL) ? packed : pdf_key(document, descriptor, "FontFile");
     if ((file.bytes == NULL) || (pdf_stream(document, file, &bytes, &size) != PDF_STREAM_BYTES) || (size < 12ULL))
     {
         return;
@@ -183,6 +184,11 @@ static void file_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font, Pdf
     if (pdf_cff_read(bytes, size, &font->cff))
     {
         font->kind = PDF_FONT_CFF;
+        return;
+    }
+    if (packed.bytes == NULL)
+    {
+        font->kind = pdf_type1_read(document, bytes, size, &font->type1) ? PDF_FONT_TYPE1 : PDF_FONT_NONE;
         return;
     }
     // the font reads whole where it has a character map of Unicode, and its outlines read without one too
@@ -328,6 +334,13 @@ static void simple_read(PdfDocument *document, PdfFonts *fonts, PdfFont *font)
             glyph = (length != 0u) ? pdf_cff_named(&font->cff, name, length) : 0u;
             glyph = ((glyph == 0u) && (names.different[code].bytes == NULL)) ? pdf_cff_code(&font->cff, code) : glyph;
             glyph = ((glyph == 0u) && font->cff.by_cid) ? pdf_cff_cid(&font->cff, code) : glyph;
+        }
+        else if (font->kind == PDF_FONT_TYPE1)
+        {
+            const char *name = NULL;
+            const unsigned int length = name_of(&names, code, &name);
+            glyph = (length != 0u) ? pdf_type1_named(&font->type1, name, length) : 0u;
+            glyph = ((glyph == 0u) && (names.different[code].bytes == NULL)) ? font->type1.code[code] : glyph;
         }
         // a font has at most 65536 glyphs
         font->glyph[code] = (unsigned short)glyph;
@@ -528,6 +541,12 @@ void pdf_font_outline(PdfFonts *fonts, const PdfFont *font, unsigned int glyph, 
     {
         pdf_matrix_joined(font->cff.matrix, matrix, joined);
         pdf_cff_outline(&font->cff, glyph, joined, path);
+        return;
+    }
+    if (font->kind == PDF_FONT_TYPE1)
+    {
+        pdf_matrix_joined(font->type1.matrix, matrix, joined);
+        pdf_type1_outline(&font->type1, glyph, joined, path);
         return;
     }
     if (font->kind != PDF_FONT_TRUETYPE)

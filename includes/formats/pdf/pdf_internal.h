@@ -3,8 +3,8 @@
 // pdf_internal.h: the parts of the PDF reader. A value of the file is a range of its text, and no part builds a tree.
 //
 // The values are in pdf_values.c, the objects and the pages in pdf_places.c, and the streams in pdf_filters.c. The paths
-// are in pdf_scan.c, and the colors and the functions in pdf_colors.c. A compact font is in pdf_cff.c, the names of the
-// glyphs in pdf_names.c, and the glyph of each code in pdf_fonts.c. The images are in pdf_images.c, and the content of a
+// are in pdf_scan.c, and the colors and the functions in pdf_colors.c. A compact font is in pdf_cff.c, and a font of
+// Type 1 in pdf_type1.c. The names of the glyphs are in pdf_names.c, and the glyph of each code in pdf_fonts.c. The images are in pdf_images.c, and the content of a
 // page in pdf_page.c. The copy of a page for another PDF is in pdf_form.c.
 //
 // One document lives for one call. Its cells stand in the order of their takes, and go back from the last to the first
@@ -310,6 +310,38 @@ unsigned int pdf_cff_named(const PdfCff *cff, const char *name, unsigned int len
 // the glyph that the font's own encoding gives the code `code`
 unsigned int pdf_cff_code(const PdfCff *cff, unsigned int code);
 
+// A program of a font of Type 1: its place in the plain part of the font, and its count of bytes. The program of a glyph
+// has the place of its name too
+typedef struct
+{
+    unsigned long long at;
+    unsigned long long length;
+    unsigned long long name;
+    unsigned int name_length;
+} PdfType1Part;
+
+// A font of Type 1 (pdf_type1.c): its private part out of its cipher, and its programs. The subroutines come first, and
+// then the glyphs. `lead` is the count of bytes before each program that say nothing, below 0 for programs with no
+// cipher. Then the matrix of its glyphs, and the glyph that its own encoding gives each code
+typedef struct
+{
+    const unsigned char *bytes;
+    unsigned long long size;
+    PdfType1Part *part;
+    unsigned int subrs;
+    unsigned int glyphs;
+    int lead;
+    float matrix[6];
+    unsigned short code[256];
+} PdfType1;
+
+// The font file `bytes` read. 1, or 0 where it is no font of Type 1. Its cells are cells of the document
+int pdf_type1_read(PdfDocument *document, const unsigned char *bytes, unsigned long long size, PdfType1 *font);
+// the glyph with the name `name` of `length` bytes, counted from 1, 0 where there is none
+unsigned int pdf_type1_named(const PdfType1 *font, const char *name, unsigned int length);
+// the outline of that glyph put into `path` through `matrix`, from the units of the glyph to pixels
+void pdf_type1_outline(const PdfType1 *font, unsigned int glyph, const float *matrix, PdfPath *path);
+
 // The names of the glyphs (pdf_names.c). The name of the code `code` in the encoding `encoding`, NULL where it has none
 #define PDF_ENCODING_STANDARD 0u
 #define PDF_ENCODING_WIN 1u
@@ -320,11 +352,13 @@ const char *pdf_standard_string(unsigned int string);
 // the character of the glyph `name` of `length` bytes, 0 where the name gives none
 unsigned int pdf_name_character(const char *name, unsigned int length);
 
-// The kinds of a font: none that reads, a compact font, and a TrueType font. Last, a font whose glyphs are contents
+// The kinds of a font: none that reads, a compact font, and a TrueType font. Then a font whose glyphs are contents, and
+// a font of Type 1
 #define PDF_FONT_NONE 0u
 #define PDF_FONT_CFF 1u
 #define PDF_FONT_TRUETYPE 2u
 #define PDF_FONT_CONTENT 3u
+#define PDF_FONT_TYPE1 4u
 
 // One font of the page. It holds its dictionary, which names it, and its kind. `wide` is 1 where a code has two bytes.
 // `advance` holds the width of each code or CID in thousandths, `advances` of them, and `otherwise` that of any other.
@@ -346,6 +380,7 @@ typedef struct
     const unsigned char *cid_glyph;
     unsigned long long cid_glyphs;
     PdfCff cff;
+    PdfType1 type1;
     Font truetype;
     float matrix[6];
 } PdfFont;

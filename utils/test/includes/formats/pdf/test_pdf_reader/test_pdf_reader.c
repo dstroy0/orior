@@ -249,6 +249,165 @@ void test_a_glyph_that_is_a_content_takes_the_color_and_the_width_of_the_text(vo
     pixel_is(55u, 40u, 0xff0000u, 0);
 }
 
+// The font of Type 1 that the case below draws. An operator of a program stands here as OP, and one after the byte 12 as
+// OP_ESCAPED. Any smaller value is a number. A program ends with -OP
+#define OP 100000
+#define OP_ESCAPED 200000
+#define PROGRAM_BYTES 384u
+
+// the byte `plain` under the cipher of Type 1, with the key moved on
+static unsigned int ciphered(unsigned int *key, unsigned int plain)
+{
+    const unsigned int cipher = (plain ^ (*key >> 8u)) & 0xffu;
+    *key = (((cipher + *key) * 52845u) + 22719u) & 0xffffu;
+    return cipher;
+}
+
+// the program `program`, up to its end, put under its cipher after the `at` bytes of `out`
+static unsigned int program_put(const int *program, unsigned char *out, unsigned int at)
+{
+    unsigned char plain[PROGRAM_BYTES] = {0u};
+    // four bytes that say nothing come first
+    unsigned int count = 4u;
+    for (unsigned int one = 0u; program[one] != -OP; one += 1u)
+    {
+        const int value = program[one];
+        if (value >= OP)
+        {
+            // an operator is one byte, and the byte 12 comes before one of the second kind
+            plain[count] = 12u;
+            count += (value >= OP_ESCAPED) ? 1u : 0u;
+            plain[count] = (unsigned char)(value % OP);
+            count += 1u;
+        }
+        else if ((value >= -107) && (value <= 107))
+        {
+            // the form of one byte
+            plain[count] = (unsigned char)(value + 139);
+            count += 1u;
+        }
+        else
+        {
+            // the forms of two bytes, a sign and a magnitude over 107
+            const unsigned int size = (unsigned int)((value > 0) ? value : -value) - 108u;
+            plain[count] = (unsigned char)(((value > 0) ? 247u : 251u) + (size >> 8u));
+            plain[count + 1u] = (unsigned char)(size & 0xffu);
+            count += 2u;
+        }
+    }
+    unsigned int key = 4330u;
+    for (unsigned int byte = 0u; byte < count; byte += 1u)
+    {
+        out[at + byte] = (unsigned char)ciphered(&key, plain[byte]);
+    }
+    return count;
+}
+
+// `lead`, the count of the program `program`, the word RD and that program put after the `at` bytes of `out`. The
+// result is the count of bytes after them
+static unsigned int part_put(const char *lead, const int *program, unsigned char *out, unsigned int at)
+{
+    unsigned char bytes[PROGRAM_BYTES];
+    char text[64];
+    const unsigned int count = program_put(program, bytes, 0u);
+    VerbaLinea line = {text, sizeof(text), 0ULL};
+    mmgr_line_put(&line, lead);
+    mmgr_line_decimal(&line, count, 1u);
+    mmgr_line_put(&line, " RD ");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line));
+    // the lead and the program are far inside an unsigned int
+    const unsigned int length = (unsigned int)line.at;
+    memor.cpy(&(MemoriaCfg){.dst = out + at, .src = text, .bytes = length});
+    memor.cpy(&(MemoriaCfg){.dst = out + at + length, .src = bytes, .bytes = count});
+    memor.cpy(&(MemoriaCfg){.dst = out + at + length + count, .src = " ND\n", .bytes = 4u});
+    return at + length + count + 4u;
+}
+
+void test_a_font_of_type_1_draws_its_glyphs_its_flex_and_its_accents(void)
+{
+    // the subroutines 0 to 3 are those of a flex and of new hints, and 4 is the box of 500 by 500
+    static const int s_subrs[5][24] = {
+        {3, 0, OP_ESCAPED + 16, OP_ESCAPED + 17, OP_ESCAPED + 17, OP_ESCAPED + 33, OP + 11, -OP},
+        {0, 1, OP_ESCAPED + 16, OP + 11, -OP},
+        {0, 2, OP_ESCAPED + 16, OP + 11, -OP},
+        {OP + 11, -OP},
+        {500, OP + 6, 500, OP + 7, -500, OP + 6, OP + 9, OP + 11, -OP},
+    };
+    // the letter a: its left side is at 100, and its box starts there. It asks for new hints on its way
+    static const int s_letter[] = {100, 600, OP + 13, 0, OP + 22, 3, 1, 3, OP_ESCAPED + 16, OP_ESCAPED + 17, OP + 10,
+                                   4, OP + 10, OP + 14, -OP};
+    // the accent: a box of 200 by 200 whose left side is at 50
+    static const int s_accent[] = {50, 300, OP + 13, 0, OP + 4, 200, OP + 6, 200, OP + 7, -200, OP + 6, OP + 9,
+                                   OP + 14, -OP};
+    // the letter with the accent over it, whose left side goes to 300 across and 700 up
+    static const int s_accented[] = {100, 600, OP + 13, 50, 200, 700, 97, 193, OP_ESCAPED + 6, -OP};
+    // a box of 800 by 400 whose top is a flex that goes up to 500 in its middle
+    static const int s_flexed[] = {0, 1000, OP + 13, 0, OP + 22, 400, OP + 7, 1, OP + 10,
+                                   400, 0, OP + 21, 2, OP + 10, -200, 0, OP + 21, 2, OP + 10,
+                                   0, 100, OP + 21, 2, OP + 10, 200, 0, OP + 21, 2, OP + 10,
+                                   200, 0, OP + 21, 2, OP + 10, 0, -100, OP + 21, 2, OP + 10,
+                                   200, 0, OP + 21, 2, OP + 10, 50, 800, 400, 0, OP + 10,
+                                   -400, OP + 7, OP + 9, OP + 14, -OP};
+    static unsigned char s_private[4096];
+    static char s_objects[1u << 13u];
+    static const char s_lead[] = "xxxxdup /Private 9 dict dup begin /RD {string currentfile exch readstring pop} def\n"
+                                 "/lenIV 4 def /Subrs 5 array\n";
+    static const char *const s_numbers[5] = {"dup 0 ", "dup 1 ", "dup 2 ", "dup 3 ", "dup 4 "};
+    unsigned int size = sizeof(s_lead) - 1u;
+    memor.cpy(&(MemoriaCfg){.dst = s_private, .src = s_lead, .bytes = size});
+    for (unsigned int subr = 0u; subr < 5u; subr += 1u)
+    {
+        size = part_put(s_numbers[subr], s_subrs[subr], s_private, size);
+    }
+    size = part_put("ND 2 index /CharStrings 4 dict dup begin\n/a ", s_letter, s_private, size);
+    size = part_put("/grave ", s_accent, s_private, size);
+    size = part_put("/agrave ", s_accented, s_private, size);
+    size = part_put("/bump ", s_flexed, s_private, size);
+    memor.cpy(&(MemoriaCfg){.dst = s_private + size, .src = "end end\n", .bytes = 8u});
+    size += 8u;
+    // the clear part gives the codes b and c, and the private part goes under its cipher as hex digits
+    static const char s_clear[] = "%!PS-AdobeFont-1.0: Boxes\n/FontMatrix [0.001 0 0 0.001 0 0] readonly def\n"
+                                  "/Encoding 256 array 0 1 255 {1 index exch /.notdef put} for\ndup 97 /a put\n"
+                                  "dup 98 /agrave put\ndup 99 /bump put\nreadonly def\ncurrentfile eexec\n";
+    VerbaLinea line = {s_objects, sizeof(s_objects), 0ULL};
+    mmgr_line_put(&line, "5 0 obj << /Type /Font /Subtype /Type1 /FirstChar 97 /LastChar 99 /Widths [600 600 1000] "
+                         "/FontDescriptor 6 0 R >> endobj\n6 0 obj << /Type /FontDescriptor /Flags 4 /FontFile 7 0 R >> "
+                         "endobj\n7 0 obj << /Length ");
+    mmgr_line_decimal(&line, (sizeof(s_clear) - 1u) + (2u * size), 1u);
+    mmgr_line_put(&line, " >> stream\n");
+    mmgr_line_put(&line, s_clear);
+    unsigned int key = 55665u;
+    for (unsigned int byte = 0u; byte < size; byte += 1u)
+    {
+        static const char s_digits[] = "0123456789abcdef";
+        const unsigned int cipher = ciphered(&key, s_private[byte]);
+        mmgr_line_ch(&line, s_digits[cipher >> 4u]);
+        mmgr_line_ch(&line, s_digits[cipher & 0xfu]);
+    }
+    mmgr_line_put(&line, "\nendstream endobj\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line));
+    file_made("/Font << /T 5 0 R >>", "1 0 0 rg BT /T 50 Tf 0 10 Td (ab) Tj ET 0 0 1 rg BT /T 100 Tf 10 50 Td (c) Tj ET",
+              s_objects);
+    TEST_ASSERT_EQUAL_UINT(PDF_READ, page_drawn(0u));
+    // the letter a goes from 5 to 30 across, and from 10 to 35 up
+    pixel_is(3u, 80u, 0xffffffu, 0);
+    pixel_is(6u, 80u, 0xff0000u, 0);
+    pixel_is(28u, 66u, 0xff0000u, 0);
+    pixel_is(32u, 80u, 0xffffffu, 0);
+    // its second place starts at 30, thus its box starts at 35
+    pixel_is(36u, 80u, 0xff0000u, 0);
+    pixel_is(58u, 80u, 0xff0000u, 0);
+    pixel_is(62u, 80u, 0xffffffu, 0);
+    // the accent starts at 45 across and at 45 up, with 10 on a side
+    pixel_is(43u, 53u, 0xffffffu, 0);
+    pixel_is(46u, 53u, 0xff0000u, 0);
+    pixel_is(58u, 53u, 0xffffffu, 0);
+    // the top of the box is 90 up at its sides, and 100 up in its middle
+    pixel_is(12u, 5u, 0xffffffu, 0);
+    pixel_is(12u, 12u, 0x0000ffu, 0);
+    pixel_is(50u, 3u, 0x0000ffu, 0);
+}
+
 void test_the_head_gives_the_pages_and_a_file_that_is_no_pdf_refuses(void)
 {
     PdfHead head = {0};
