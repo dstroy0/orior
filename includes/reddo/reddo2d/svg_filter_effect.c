@@ -71,8 +71,9 @@ static void effect_moved(const SvgFilter *filter, const embed_u32 *from, embed_u
         embed_u32 *const row = to + ((size_t)(unsigned int)y * filter->width);
         const int first = rows_inside ? inner_from : width;
         const int end = rows_inside ? inner_to : width;
-        effect_moved_edge(filter, from, row, (const int[4]){0, first, whole_x, near_y}, (const embed_u32[2]){share_x, share_y});
-        effect_moved_edge(filter, from, row, (const int[4]){end, width, whole_x, near_y}, (const embed_u32[2]){share_x, share_y});
+        const embed_u32 shares[2] = {share_x, share_y};
+        effect_moved_edge(filter, from, row, (const int[4]){0, first, whole_x, near_y}, shares);
+        effect_moved_edge(filter, from, row, (const int[4]){end, width, whole_x, near_y}, shares);
         if (first >= end)
         {
             continue;

@@ -26,9 +26,10 @@ extern "C"
 #define POOL_BUDGET_KEY "memory-budget"
 
     // The window's pool from the setting POOL_BUDGET_KEY in orior's settings, up to the next 32 MiB. The call reads
-    // the settings into a static buffer and takes no cell, as the pool is not there yet. It gives the bytes that the
-    // platform places, the regions of the temporary tier aside. It gives g_program_pool_bytes where the settings hold
-    // no budget, where the budget is past the bounds, or where the settings are past the buffer
+    // the settings into a static buffer and takes no cell, as the pool is not there yet. It gives the bytes of the
+    // pool whole, the regions of the temporary tier among them. Each program has regions of its own size, and thus the
+    // program takes them off. The call gives POOL_BYTES where the settings hold no budget, where the budget is past
+    // the bounds, or where the settings are past the buffer
     unsigned long long pool_budget_bytes(void);
 
     // the pool opened at the first call and emptied for a request of `bytes`, which the pool has to cover. 1, or 0

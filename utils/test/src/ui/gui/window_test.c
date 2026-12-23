@@ -3496,7 +3496,7 @@ static void memory_budget_checked(void)
     char folder[PATH_MAX_LEN];
     (void)EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder);
     char value_text[NAME_MAX_LEN];
-    cli_check(asked("memory-budget", "12") && (pool_budget_bytes() == g_program_pool_bytes),
+    cli_check(asked("memory-budget", "12") && (pool_budget_bytes() == POOL_BYTES),
               "a budget under the least saves nothing, and the pool keeps its own size");
     cli_check(asked("memory-budget", "500"), "a budget inside the bounds runs");
     StateEntries entries = state_entries_alloc(&(StateEntriesCfg){.folder = folder, .owner = g_view_owner});
@@ -3504,13 +3504,13 @@ static void memory_budget_checked(void)
         .entries = &entries, .key = POOL_BUDGET_KEY, .out = value_text, .capacity = sizeof(value_text)});
     cli_check((saved != NULL) && same(saved, "500"), "and goes into its setting");
     state_entries_release(&(StateEntriesCfg){.entries = &entries});
-    cli_check(pool_budget_bytes() == ((512ULL << 20u) - (unsigned long long)MMGR_CARCER_REGION_AREA),
+    cli_check(pool_budget_bytes() == (512ULL << 20u),
               "the pool's read of the setting gives the budget up to the next 32 MiB");
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)state_value_save(
         &(StateValueCfg){.folder = folder, .key = POOL_BUDGET_KEY, .value = NULL, .err_msg = &err_msg});
-    cli_check(pool_budget_bytes() == g_program_pool_bytes, "with no budget set, the pool keeps its own size");
+    cli_check(pool_budget_bytes() == POOL_BYTES, "with no budget set, the pool keeps its own size");
 }
 
 // View, Hide Tool Strip Until Its Edge. The switch takes the side_menu away with no edit under way, and the bar and the

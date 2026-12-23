@@ -5,8 +5,8 @@
 // Filtering"). A box keeps a running sum. Thus each pixel is one add and one subtract, whatever the width.
 //
 // The boxes go across each row first, in place. The boxes down then take BLUR_COLUMNS columns at a time. Each column of
-// such a block is a row of the work, and the block goes back after its boxes. The vector form holds the four channels of a pixel in four lanes. Both
-// forms take the same sums and give the same pixels
+// such a block is a row of the work, and the block goes back after its boxes. The vector form holds the four channels of
+// a pixel in four lanes. Both forms take the same sums and give the same pixels
 #include "compositor_internal.h"
 
 #include "../arith/arith.h"

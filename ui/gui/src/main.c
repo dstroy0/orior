@@ -407,7 +407,7 @@ unsigned long long program_pool_bytes(int count, char **words)
 {
     (void)count;
     (void)words;
-    return pool_budget_bytes();
+    return pool_budget_bytes() - (unsigned long long)MMGR_CARCER_REGION_AREA;
 }
 
 int program_main(int word_count, char **words)

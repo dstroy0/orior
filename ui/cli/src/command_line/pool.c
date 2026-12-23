@@ -115,13 +115,13 @@ unsigned long long pool_budget_bytes(void)
     unsigned long long size = 0ULL;
     if (!EMBED_CALL(folder_internal.home_folder, FolderCtx, .folder_out = folder))
     {
-        return g_program_pool_bytes;
+        return POOL_BYTES;
     }
     mmgr_line_put(&named, folder);
     mmgr_line_put(&named, "/settings.json");
     if ((mmgr_line_finish(&named) == 0ULL) || !platform_file_read(path, s_settings, CLI_POOL_BUDGET_SETTINGS, &size))
     {
-        return g_program_pool_bytes;
+        return POOL_BYTES;
     }
     s_settings[size] = '\0';
     static const char s_key[] = "\"" POOL_BUDGET_KEY "\"";
@@ -129,7 +129,7 @@ unsigned long long pool_budget_bytes(void)
         cellul.find(&(CatenaFinitaCfg){.src = s_settings, .cap = size, .other = s_key, .other_cap = sizeof(s_key)});
     if (key == NULL)
     {
-        return g_program_pool_bytes;
+        return POOL_BYTES;
     }
     // The key is inside the settings, and its place is not negative. Its value is the digits past the colon and quote
     const unsigned long long after = (unsigned long long)(key - s_settings) + (sizeof(s_key) - 1u);
@@ -140,10 +140,10 @@ unsigned long long pool_budget_bytes(void)
         text_text_number(&(TextAtSizeCfg){.text = s_settings, .at = at, .size = size, .end = &end});
     if ((end == at) || (mib < POOL_BUDGET_LEAST_MIB) || (mib > POOL_BUDGET_MOST_MIB))
     {
-        return g_program_pool_bytes;
+        return POOL_BYTES;
     }
     const unsigned long long rounded = ((mib + 31ULL) / 32ULL) * 32ULL;
-    return (rounded << 20u) - (unsigned long long)MMGR_CARCER_REGION_AREA;
+    return rounded << 20u;
 }
 
 int pool_made(unsigned long long bytes)
