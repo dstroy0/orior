@@ -6,7 +6,8 @@
 // room finds in its map. An impulse takes a speed across and down, and the event of its rule must have `self`.
 //
 // A text takes a word or a variable, and a place in the view. A health bar takes an amount or a variable, and its
-// corners in the view. The source of a value from a variable is here too
+// corners in the view. The source of a value from a variable is here too. So is the parent that an action gives to an
+// instance
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -87,8 +88,9 @@ unsigned int game_healthbar_read(const Reddo2dGame *game, const Reddo2dRule *rul
     return (answer == REDDO2D_READ) ? statement_fixed(number, &action->value[0]) : answer;
 }
 
-// The words of a place after a name: `<name> [relative] [px] <x> <y>`. A relative place is from the place of `self`,
-// which the event of the rule `rule` must have. The answer is REDDO2D_READ, or a refusal
+// The words of a place after a name: `<name> [relative | child] [px] <x> <y>`. A relative place is from the place of
+// `self`, and a place of a child is inside `self`. The event of the rule `rule` must then have `self`. The answer is
+// REDDO2D_READ, or a refusal
 static unsigned int world_place_read(const Reddo2dRule *rule, const Reddo2dChain *chain, Reddo2dAction *action)
 {
     const unsigned int count = chain->arguments;
@@ -96,15 +98,17 @@ static unsigned int world_place_read(const Reddo2dRule *rule, const Reddo2dChain
     {
         return REDDO2D_WORD_COUNT;
     }
-    const unsigned int relative = statement_word_is(game_word(chain->argument[1]), "relative") ? 1u : 0u;
-    action->place = relative ? REDDO2D_PLACE_RELATIVE : REDDO2D_PLACE_ROOM;
-    // the words between the object and the place are `relative`, then `px`, each where the line gives it
+    const int relative = statement_word_is(game_word(chain->argument[1]), "relative");
+    const int child = statement_word_is(game_word(chain->argument[1]), "child");
+    action->place = relative ? REDDO2D_PLACE_RELATIVE : (child ? REDDO2D_PLACE_CHILD : REDDO2D_PLACE_ROOM);
+    // the words between the object and the place are `relative` or `child`, then `px`, each where the line gives it
+    const unsigned int from_self = (relative || child) ? 1u : 0u;
     const unsigned int between = count - 3u;
-    const unsigned int px = 1u + relative;
-    const int fits = (between == relative) ||
-                     ((between == (relative + 1u)) && statement_word_is(game_word(chain->argument[px]), "px"));
+    const unsigned int px = 1u + from_self;
+    const int fits = (between == from_self) ||
+                     ((between == (from_self + 1u)) && statement_word_is(game_word(chain->argument[px]), "px"));
     const int self = (rule->object != REDDO2D_NONE) || (rule->subject != REDDO2D_NONE);
-    return (!fits || ((relative != 0u) && !self)) ? REDDO2D_UNKNOWN : REDDO2D_READ;
+    return (!fits || ((from_self != 0u) && !self)) ? REDDO2D_UNKNOWN : REDDO2D_READ;
 }
 
 // The object and the place of an instance that an action makes: `<object> [relative] [px] <x> <y>`, `<object> bone
@@ -142,7 +146,8 @@ static unsigned int world_bone_read(const Reddo2dRule *rule, const Reddo2dChain 
     const unsigned int answer = world_place_read(rule, chain, action);
     const int self = (rule->object != REDDO2D_NONE) || (rule->subject != REDDO2D_NONE);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = action->name, .src = chain->argument[0], .bytes = REDDO2D_CHAIN_BYTES);
-    return ((answer == REDDO2D_READ) && !self) ? REDDO2D_UNKNOWN : answer;
+    const int fits = self && (action->place != REDDO2D_PLACE_CHILD);
+    return ((answer == REDDO2D_READ) && !fits) ? REDDO2D_UNKNOWN : answer;
 }
 
 // The two values of an impulse of the rule `rule`, from the chain `chain` into `action`. Each is a number, or a
@@ -187,6 +192,36 @@ static unsigned int world_impulse_read(const Reddo2dGame *game, const Reddo2dRul
     return answer;
 }
 
+unsigned int game_parent_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                              Reddo2dAction *action)
+{
+    const unsigned int count = chain->arguments;
+    if ((count != 1u) && (count != 2u))
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    const int local = (count == 2u) && statement_word_is(game_word(chain->argument[1]), "local");
+    if ((chain->unit != REDDO2D_UNIT_NONE) || ((count == 2u) && !local))
+    {
+        return REDDO2D_UNKNOWN;
+    }
+    action->place = local ? REDDO2D_PLACE_CHILD : REDDO2D_PLACE_ROOM;
+    action->source = REDDO2D_SOURCE_NUMBER;
+    const StatementWord who = game_word(chain->argument[0]);
+    if (statement_word_is(who, "none"))
+    {
+        return REDDO2D_READ;
+    }
+    const int self = statement_word_is(who, "self");
+    const int other = statement_word_is(who, "other");
+    const unsigned int whose = (rule->object != REDDO2D_NONE) ? rule->object : rule->subject;
+    action->source = self ? REDDO2D_SOURCE_SELF : (other ? REDDO2D_SOURCE_OTHER : REDDO2D_SOURCE_OBJECT);
+    action->source_object =
+        self ? whose : (other ? rule->other : game_named(game, chain->argument[0], REDDO2D_GAME_OBJECT));
+    // a rule has an other object in a collision alone
+    return (action->source_object == REDDO2D_NONE) ? REDDO2D_NAME_UNKNOWN : REDDO2D_READ;
+}
+
 // The values of an action of the game of the rule `rule`. The answer is REDDO2D_READ, or a refusal
 unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
                              Reddo2dAction *action)
@@ -199,7 +234,8 @@ unsigned int game_world_read(const Reddo2dGame *game, const Reddo2dRule *rule, c
     case REDDO2D_VERB_INSTANCE_CREATE:
         answer = world_create_read(game, rule, chain, action);
         // a place at a bone or at the contact has no numbers
-        if ((answer != REDDO2D_READ) || (action->place >= REDDO2D_PLACE_BONE))
+        if ((answer != REDDO2D_READ) || (action->place == REDDO2D_PLACE_BONE) ||
+            (action->place == REDDO2D_PLACE_CONTACT))
         {
             return answer;
         }

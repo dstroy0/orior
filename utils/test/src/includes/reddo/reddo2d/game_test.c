@@ -551,6 +551,58 @@ static void parents_checked(void)
               "an instance is no parent of its own, and neither an object nor an instance with no name is one");
 }
 
+// the action of the first rule of a collision of two objects `a` and `b`
+static const Reddo2dAction *met_action(void)
+{
+    return &rule_of(REDDO2D_EVENT_COLLISION, index_of("a"))->action;
+}
+
+// The rules that give an instance a parent, make a child, or name a local value
+static void children_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((read_of("game g\nobject a\nobject b\ncollision.a.b self.parent.set(other)\n", &line) == REDDO2D_READ) &&
+                  (met_action()->verb == REDDO2D_VERB_PARENT_SET) && (met_action()->target == REDDO2D_TARGET_SELF) &&
+                  (met_action()->source == REDDO2D_SOURCE_OTHER) && (met_action()->place == REDDO2D_PLACE_ROOM),
+              "an instance takes the other one of a collision as its parent");
+    cli_check((read_of("game g\nobject a\nobject b\nobject c\ncollision.a.b c.parent.set(self local)\n", &line) ==
+               REDDO2D_READ) &&
+                  (met_action()->target == REDDO2D_TARGET_OBJECT) && (met_action()->object == index_of("c")) &&
+                  (met_action()->source == REDDO2D_SOURCE_SELF) && (met_action()->place == REDDO2D_PLACE_CHILD),
+              "each instance of an object takes `self` as its parent, with its local values");
+    cli_check(
+        (read_of("game g\nobject a\nobject b\nobject c\ncollision.a.b self.parent.set(c)\n", &line) == REDDO2D_READ) &&
+            (met_action()->source == REDDO2D_SOURCE_OBJECT) && (met_action()->source_object == index_of("c")) &&
+            (read_of("game g\nobject a\nobject b\ncollision.a.b self.parent.set(none)\n", &line) == REDDO2D_READ) &&
+            (met_action()->source == REDDO2D_SOURCE_NUMBER),
+        "a parent is the first instance of an object, or none");
+    cli_check((read_of("game g\nobject a\nobject b\ncollision.a.b instance.create(b child px 3 -4)\n", &line) ==
+               REDDO2D_READ) &&
+                  (met_action()->place == REDDO2D_PLACE_CHILD) && (met_action()->value[0] == REDDO2D_FIXED(3)) &&
+                  (met_action()->value[1] == REDDO2D_FIXED(-4)),
+              "a new instance comes as a child at its place inside `self`");
+    cli_check(
+        (read_of("game g\nobject a\nobject b\ncollision.a.b self.local_angle.add(rad 1)\n", &line) == REDDO2D_READ) &&
+            (met_action()->variable == REDDO2D_VARIABLE_LOCAL_ANGLE) &&
+            (read_of("game g\nobject a\nobject b\ncollision.a.b self.local_y.set(px 2)\n", &line) == REDDO2D_READ) &&
+            (met_action()->variable == REDDO2D_VARIABLE_LOCAL_Y),
+        "a local turn takes degrees or radians, and a local place takes pixels");
+    cli_check(refused("game g\nobject a\nstep.a self.parent.set()\n", REDDO2D_WORD_COUNT, 3u) &&
+                  refused("game g\nobject a\nstep.a self.parent.set(none local 1)\n", REDDO2D_WORD_COUNT, 3u) &&
+                  refused("game g\nobject a\nstep.a self.parent.set(none far)\n", REDDO2D_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\nstep.a self.parent.set(px 1)\n", REDDO2D_UNKNOWN, 3u),
+              "a parent is one word, with `local` after it or nothing");
+    cli_check(refused("game g\nobject a\nstep.a self.parent.set(b)\n", REDDO2D_NAME_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\nstep.a self.parent.set(other)\n", REDDO2D_NAME_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\nstep.a self.parent.set(none) self.destroy\n", REDDO2D_UNKNOWN, 3u),
+              "a parent is an object of the game, `other` is that of a collision, and a parent is no condition");
+    cli_check(refused("game g\nobject a\nstep instance.create(a child px 1 2)\n", REDDO2D_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\nstep.a skeleton_bone_state_set(b child px 1 2)\n", REDDO2D_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\nstep.a self.local_x.set(deg 2)\n", REDDO2D_UNKNOWN, 3u) &&
+                  refused("game g\nobject a\nvariable a local_x 2\n", REDDO2D_UNKNOWN, 3u),
+              "a child needs an instance, a bone goes to no child, and a local value is a variable of the world");
+}
+
 // the codes of the variables that the world keeps have room for one more below the codes of the alarms
 _Static_assert(REDDO2D_VARIABLE_ALARM > (REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY + 1u),
                "a new variable of the world must have a code");
@@ -836,5 +888,6 @@ int program_main(int word_count, char **words)
     bound_lights_checked();
     placements_checked();
     parents_checked();
+    children_checked();
     return cli_on_check();
 }

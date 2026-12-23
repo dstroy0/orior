@@ -99,6 +99,10 @@ embed_i32 world_variable(const Reddo2dWorld *world, unsigned int row, unsigned i
     {
         return REDDO2D_FIXED(world->alarm[variable - REDDO2D_VARIABLE_ALARM][row]);
     }
+    if (REDDO2D_VARIABLE_OF_PARENT(variable))
+    {
+        return world_tree_local(world, row, variable - REDDO2D_VARIABLE_LOCAL_X);
+    }
     switch (variable)
     {
     case REDDO2D_VARIABLE_X:
@@ -187,6 +191,11 @@ void world_variable_put(Reddo2dWorld *world, unsigned int row, unsigned int vari
     {
         // an alarm counts whole steps, and a part of a step rounds to the nearest. The read gives no time below 0
         world->alarm[variable - REDDO2D_VARIABLE_ALARM][row] = (embed_i32)((value + 32768) >> 16);
+        return;
+    }
+    if (REDDO2D_VARIABLE_OF_PARENT(variable))
+    {
+        world_tree_local_put(world, row, variable - REDDO2D_VARIABLE_LOCAL_X, value);
         return;
     }
     switch (variable)

@@ -437,7 +437,7 @@ the game at the line of the child.
 A child moves, turns and scales with its parent, as the Transform of Unity does. Its own rules and its own motion read
 and write its values in the room, and it keeps its new values inside its parent. A child with a turn in a parent with
 two sizes of scale has a skew, and it draws with it. The end of a parent ends each of its children, with their destroy
-events. An instance that a rule creates has no parent.
+events. An instance that comes in the play has no parent until a rule gives it one (Actions and conditions).
 
 The children take the change of their parents two times in a step: after the solid tiles stop the instances, and before
 the view moves. Thus a rule reads the place that a child had at the last of the two. The solid tiles do not stop a child
@@ -688,17 +688,27 @@ An action or a condition is a chain: who it moves, a dot, the verb, and the valu
 | `<variable>.multiply(<value>)` | the variable takes its product with the value, which has no unit |
 | `alarm.<n>.set(<steps>)` | the alarm counts down from the steps; `s` or `ms` before a time |
 | `destroy` | the instance goes |
+| `parent.set(<who>)` | the instance gets a parent, and it stays at its place in the room |
+| `parent.set(<who> local)` | the instance gets a parent, and it keeps its values inside its parent |
 | `<variable>.below(<value>)`, `.above`, `.equal` | a condition: the variable is below, above or equal to the value |
 | `number.below(<value>)`, `.above`, `.equal` | a condition of an object: the count of its instances |
 
 The variables that the world keeps are `x`, `y`, `hspeed`, `vspeed`, `speed`, `direction`, `gravity`,
 `gravity_direction`, `friction`, `image_index`, `image_speed`, `image_xscale`, `image_yscale`, `image_alpha`, `depth`,
-`visible`, `sprite_index`, `mask_index`, `strength`, `damping`, `phy_mass`, `phy_rotation`, `phy_angular_velocity` and
-`image_angle`. `sprite_index` and `mask_index` take a sprite, and they take `set` alone. A `strength` or a `damping`
+`visible`, `sprite_index`, `mask_index`, `strength`, `damping`, `phy_mass`, `phy_rotation`, `phy_angular_velocity`,
+`image_angle`, `local_x`, `local_y`, `local_xscale`, `local_yscale` and `local_angle`. `sprite_index` and `mask_index`
+take a sprite, and they take `set` alone. A `strength` or a `damping`
 stays from 0 to 1. A place or a speed can have `px` before it, and a turn can have `deg` or `rad` before it.
 
 A scale and an `image_angle` keep the value that a rule writes. An `add` that takes an `image_angle` past 32767 or below
 -32768 takes whole turns off, and thus the turn stays the same.
+
+The variables from `local_x` to `local_angle` are the place, the scales and the turn of a child inside its parent. An
+instance with no parent has its values of the room in them.
+
+The `<who>` of `parent.set` is `none`, `self`, `other` in a collision, or an object, whose first instance is the parent.
+`none` takes the instance out of its parent. A parent that is the instance itself, or that is below it, changes nothing.
+Where the object has no instance, the action does nothing.
 
 `phy_mass` is the mass of the body, and a write does not change it. `phy_rotation` is the angle of the body in
 degrees, and `phy_angular_velocity` is its spin in degrees for each second.
@@ -721,6 +731,7 @@ These actions name no instance.
 |---|---|
 | `instance.create(<object> px <x> <y>)` | an instance of the object comes at the place |
 | `instance.create(<object> relative px <x> <y>)` | an instance comes at the place from `self`, by its scales and then its turn |
+| `instance.create(<object> child px <x> <y>)` | an instance comes as a child of `self`, at the place inside `self` |
 | `instance.create(<object> bone <bone>)` | an instance comes at the end of the limb of the `ik` of `self` whose target is the bone |
 | `instance.create(<object> contact)` | in a collision, an instance comes at the middle of the overlap of the masks |
 | `view.follow(<object>)` | the view follows the first instance of the object |
@@ -739,6 +750,9 @@ These actions name no instance.
 A relative place needs an event with an instance. The place takes the `image_xscale` and the `image_yscale` of `self`,
 and then it turns by the `image_angle` of `self`. Where the `image_xscale` is -1, the place across goes the other way.
 The new instance takes both scales and the turn of `self` before its create event runs.
+
+A child also needs an event with an instance. The scales and the turn of its object are its local values. An instance
+that goes gets no child, as the child would go with it.
 
 A place at a bone also needs an event with an instance. The end of the limb is the fist of an arm or the foot of a leg.
 It is where the ragdoll was at the end of the step before. An instance with no ragdoll, or with no `ik` of that target,

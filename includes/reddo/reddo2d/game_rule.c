@@ -22,7 +22,7 @@ static const char s_links_end[] = " \t\r(";
 #define GAME_LAYER_VERBS 4u
 
 // The rows of the verbs, in the order of their bytes, which the check of the rows holds
-#define GAME_VERBS 22u
+#define GAME_VERBS 23u
 static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOVE},
                                                    {"*.add", REDDO2D_VERB_ADD},
                                                    {"*.below", REDDO2D_VERB_BELOW},
@@ -40,6 +40,7 @@ static const Reddo2dVerbRow s_verbs[GAME_VERBS] = {{"*.above", REDDO2D_VERB_ABOV
                                                    {"layer.*.hspeed.set", GAME_VERB_LAYER + 1u},
                                                    {"layer.*.vspeed.add", GAME_VERB_LAYER + 2u},
                                                    {"layer.*.vspeed.set", GAME_VERB_LAYER + 3u},
+                                                   {"parent.set", REDDO2D_VERB_PARENT_SET},
                                                    {"physics_apply_impulse", REDDO2D_VERB_PHYSICS_APPLY_IMPULSE},
                                                    {"room.goto", REDDO2D_VERB_ROOM_GOTO},
                                                    {"skeleton_bone_state_set", REDDO2D_VERB_SKELETON_BONE_STATE_SET},
@@ -71,7 +72,12 @@ static const char *const s_kept[] = {"x",
                                      "phy_mass",
                                      "phy_rotation",
                                      "phy_angular_velocity",
-                                     "image_angle"};
+                                     "image_angle",
+                                     "local_x",
+                                     "local_y",
+                                     "local_xscale",
+                                     "local_yscale",
+                                     "local_angle"};
 static const StatementWords s_kept_words = {s_kept, (unsigned int)(sizeof(s_kept) / sizeof(s_kept[0]))};
 _Static_assert((sizeof(s_kept) / sizeof(s_kept[0])) <= REDDO2D_VARIABLE_ALARM,
                "the codes of the variables that the world keeps must stay below the codes of the alarms");
@@ -282,9 +288,10 @@ static unsigned int game_event_read(const Reddo2dGame *game, Reddo2dRule *rule, 
 static unsigned int game_variable_units(unsigned int variable)
 {
     const int place = (variable <= REDDO2D_VARIABLE_SPEED) || (variable == REDDO2D_VARIABLE_GRAVITY) ||
-                      (variable == REDDO2D_VARIABLE_FRICTION);
+                      (variable == REDDO2D_VARIABLE_FRICTION) || (variable == REDDO2D_VARIABLE_LOCAL_X) ||
+                      (variable == REDDO2D_VARIABLE_LOCAL_Y);
     const int turn = (variable == REDDO2D_VARIABLE_DIRECTION) || (variable == REDDO2D_VARIABLE_GRAVITY_DIRECTION) ||
-                     (variable == REDDO2D_VARIABLE_IMAGE_ANGLE);
+                     (variable == REDDO2D_VARIABLE_IMAGE_ANGLE) || (variable == REDDO2D_VARIABLE_LOCAL_ANGLE);
     const int time = (variable >= REDDO2D_VARIABLE_ALARM) && (variable < REDDO2D_VARIABLE_OWN);
     return place ? GAME_UNITS_PLACE : (turn ? GAME_UNITS_TURN : (time ? GAME_UNITS_TIME : GAME_UNITS_NONE));
 }
@@ -430,6 +437,10 @@ static unsigned int game_action_read(const Reddo2dGame *game, Reddo2dRule *rule,
     if (action->verb == REDDO2D_VERB_DESTROY)
     {
         return (chain.arguments == 0u) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
+    }
+    if (action->verb == REDDO2D_VERB_PARENT_SET)
+    {
+        return game_parent_read(game, rule, &chain, action);
     }
     if (alarm)
     {

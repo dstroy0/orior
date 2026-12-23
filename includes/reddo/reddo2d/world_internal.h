@@ -59,8 +59,17 @@ void world_unweighed(Reddo2dWorld *world, unsigned int row);
 void world_tree_followed(Reddo2dWorld *world, unsigned int jumps);
 // The tables of the parents of the new row `row`, which has no parent (world_tree.c)
 void world_tree_made(Reddo2dWorld *world, unsigned int row);
-// The row `row` put into the parent `up`, with the values that it has as its local values (world_tree.c)
-void world_tree_placed(Reddo2dWorld *world, unsigned int row, unsigned int up);
+// The row `row` put into the parent `up`, with the values that it has as its local values. The pass comes first where a
+// row above it changed, and `jumps` is that of the pass (world_tree.c)
+void world_tree_placed(Reddo2dWorld *world, unsigned int row, unsigned int up, unsigned int jumps);
+// The row `row` put into the parent `up`, or into none for REDDO2D_NONE. It keeps its place in the room, or its local
+// values where `local` is 1. A row that is not in the world, and a parent that would close a ring, change nothing
+// (world_tree.c)
+void world_tree_parented(Reddo2dWorld *world, unsigned int row, unsigned int up, int local);
+// The value `value` of the row `row` inside its parent, in the order of a Transform, and its write. A row with no
+// parent reads and writes its value of the room (world_tree.c)
+embed_i32 world_tree_local(const Reddo2dWorld *world, unsigned int row, unsigned int value);
+void world_tree_local_put(Reddo2dWorld *world, unsigned int row, unsigned int value, embed_i32 number);
 // the row at the top of the tree of the row `row`, itself where it has no parent (world_tree.c)
 unsigned int world_tree_top(const Reddo2dWorld *world, unsigned int row);
 // The rows that went taken out of the tables of the parents, with the new row of each parent. The pass comes before

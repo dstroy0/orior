@@ -238,6 +238,16 @@ extern const char *const g_reddo2d_room_layers[REDDO2D_ROOM_LAYERS];
 #define REDDO2D_VARIABLE_PHY_ANGULAR_VELOCITY 23u
 // the turn of the sprite in degrees, as GameMaker turns: 90 is up
 #define REDDO2D_VARIABLE_IMAGE_ANGLE 24u
+// The place, the scales and the turn of the instance inside its parent, in the order of the values of a Transform. An
+// instance with no parent has its values of the room in them
+#define REDDO2D_VARIABLE_LOCAL_X 25u
+#define REDDO2D_VARIABLE_LOCAL_Y 26u
+#define REDDO2D_VARIABLE_LOCAL_XSCALE 27u
+#define REDDO2D_VARIABLE_LOCAL_YSCALE 28u
+#define REDDO2D_VARIABLE_LOCAL_ANGLE 29u
+// whether the variable `variable_` is one of an instance inside its parent
+#define REDDO2D_VARIABLE_OF_PARENT(variable_)                                                                          \
+    (((variable_) >= REDDO2D_VARIABLE_LOCAL_X) && ((variable_) <= REDDO2D_VARIABLE_LOCAL_ANGLE))
 // the codes below the alarms that no variable has are free for a variable that the world keeps
 #define REDDO2D_VARIABLE_ALARM 32u
 #define REDDO2D_VARIABLE_OWN 40u
@@ -292,9 +302,13 @@ _Static_assert((REDDO2D_VARIABLE_ALARM + REDDO2D_ALARMS) == REDDO2D_VARIABLE_OWN
 #define REDDO2D_VERB_SKELETON_BONE_STATE_SET 17u
 // the verb that plays a sound of the game once, as GameMaker plays one
 #define REDDO2D_VERB_AUDIO_PLAY_SOUND 18u
+// the verb that gives an instance a parent or takes it out of its parent, as SetParent of Unity does
+#define REDDO2D_VERB_PARENT_SET 19u
 
 // whether the verb `verb` is an action of the game, which names no instance
-#define REDDO2D_VERB_OF_GAME(verb_) (((verb_) >= REDDO2D_VERB_INSTANCE_CREATE) && ((verb_) != REDDO2D_VERB_MULTIPLY))
+#define REDDO2D_VERB_OF_GAME(verb_)                                                                                    \
+    (((verb_) >= REDDO2D_VERB_INSTANCE_CREATE) && ((verb_) != REDDO2D_VERB_MULTIPLY) &&                                \
+     ((verb_) != REDDO2D_VERB_PARENT_SET))
 
 // Where the value of an action or a condition comes from. It is a number of its line, or a variable of `self` or of
 // `other`. It is also a variable of the first instance of an object, in the order of the rows of the world
@@ -305,11 +319,12 @@ _Static_assert((REDDO2D_VARIABLE_ALARM + REDDO2D_ALARMS) == REDDO2D_VARIABLE_OWN
 
 // Where an instance that an action makes comes. It comes at a place of the room, or at a place from `self`. It can also
 // come at the end of the limb of an `ik` of `self` that its target bone names. In a collision, it can come at the
-// middle of the overlap of the masks of `self` and `other`
+// middle of the overlap of the masks of `self` and `other`. It can also come as a child, at a place inside `self`
 #define REDDO2D_PLACE_ROOM 0u
 #define REDDO2D_PLACE_RELATIVE 1u
 #define REDDO2D_PLACE_BONE 2u
 #define REDDO2D_PLACE_CONTACT 3u
+#define REDDO2D_PLACE_CHILD 4u
 
 // Who an action moves: the instance of the event, the other instance of a collision, each instance of an object, or
 // no instance
@@ -485,6 +500,9 @@ typedef struct
 // REDDO2D_SOURCE_OBJECT and the code of the variable. The second value of an impulse can also come from a variable,
 // and `second_source`, `second_object` and `second_variable` say which. `place` says where a new instance comes. A
 // place at a bone takes the bone as its name.
+//
+// A `parent.set` takes its parent from its source, and REDDO2D_SOURCE_NUMBER is no parent. Its place is
+// REDDO2D_PLACE_CHILD where the instance keeps its local values, else REDDO2D_PLACE_ROOM.
 //
 // A text takes the word that it draws as its name, and REDDO2D_NONE as its variable. A text of a variable takes its
 // name, and its source gives the variable. Its values are its place in the view, in whole pixels. A health bar takes

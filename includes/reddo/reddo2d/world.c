@@ -391,7 +391,7 @@ static void world_placed(Reddo2dWorld *world, unsigned int index)
     world_tree_made(world, row);
     if (up != REDDO2D_NONE)
     {
-        world_tree_placed(world, row, up);
+        world_tree_placed(world, row, up, 1u);
     }
     world_kind_run(world, row, REDDO2D_EVENT_CREATE);
 }
@@ -408,8 +408,11 @@ void reddo2d_world_put(const Reddo2dWorldCfg *args)
     const embed_i32 y = world->y[row];
     world_variable_put(world, row, args->variable, args->value);
     // the digest has the turns from now on, as a turned instance can be in the world
-    world->turns |= (args->variable == REDDO2D_VARIABLE_IMAGE_ANGLE) ? 1u : 0u;
-    if ((args->variable == REDDO2D_VARIABLE_X) || (args->variable == REDDO2D_VARIABLE_Y))
+    const int turned =
+        (args->variable == REDDO2D_VARIABLE_IMAGE_ANGLE) || (args->variable == REDDO2D_VARIABLE_LOCAL_ANGLE);
+    world->turns |= turned ? 1u : 0u;
+    const int moved = (world->x[row] != x) || (world->y[row] != y);
+    if (moved || (args->variable == REDDO2D_VARIABLE_X) || (args->variable == REDDO2D_VARIABLE_Y))
     {
         world->xprevious[row] = world->x[row];
         world->yprevious[row] = world->y[row];
@@ -464,16 +467,20 @@ unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
         world->turns |= (game->placements[at].value[REDDO2D_PLACEMENT_IMAGE_ANGLE] != 0) ? 1u : 0u;
         world->nested |= (game->placements[at].parent != REDDO2D_NONE) ? 1u : 0u;
     }
-    // a parent can turn its children
-    world->turns |= world->nested;
     for (unsigned int rule = 0u; rule < game->count.rules; rule += 1u)
     {
         const Reddo2dAction *const action = &game->rules[rule].action;
-        world->turns |= (action->variable == REDDO2D_VARIABLE_IMAGE_ANGLE) ? 1u : 0u;
+        const int turned =
+            (action->variable == REDDO2D_VARIABLE_IMAGE_ANGLE) || (action->variable == REDDO2D_VARIABLE_LOCAL_ANGLE);
+        const int made = (action->verb == REDDO2D_VERB_INSTANCE_CREATE) && (action->place == REDDO2D_PLACE_CHILD);
+        world->turns |= turned ? 1u : 0u;
+        world->nested |= (made || (action->verb == REDDO2D_VERB_PARENT_SET)) ? 1u : 0u;
         const int sprite =
             (action->variable == REDDO2D_VARIABLE_SPRITE_INDEX) || (action->variable == REDDO2D_VARIABLE_MASK_INDEX);
         world->rule_sprite[rule] = sprite ? world_sprite_found(world, action->name) : REDDO2D_NONE;
     }
+    // a parent can turn its children
+    world->turns |= world->nested;
     const unsigned int answer = world_keys_merged(world);
     if (answer != REDDO2D_READ)
     {

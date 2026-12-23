@@ -8,6 +8,9 @@
 // - A row whose parent changed since the last pass takes new values from its local values and its parent.
 // - Each other row keeps its values. Thus a row at rest does not drift.
 //
+// A rule can write a local value, give a row another parent, or make a child. Such a write works through the Transform
+// that the parent had at the last pass, as the next pass takes the same way back.
+//
 // The pass goes over each row after the row of its parent, in any order of the rows. It walks with a table of rows and
 // no recursion
 #include "memoria_operor/memoria_operor.h"
@@ -38,7 +41,7 @@ static Reddo2dTransform tree_transform(const Reddo2dWorld *world, unsigned int r
 }
 
 // the Transform of the row from the table `values` of 6 values, with no cosines and no sines
-static Reddo2dTransform tree_kept(embed_i32 (*values)[REDDO2D_INSTANCES], unsigned int row)
+static Reddo2dTransform tree_kept(const embed_i32 (*values)[REDDO2D_INSTANCES], unsigned int row)
 {
     return (Reddo2dTransform){.x = values[0][row],
                               .y = values[1][row],
@@ -74,7 +77,7 @@ static int tree_still(const Reddo2dWorld *world, unsigned int row)
 }
 
 // The Transform of the row at the last pass. A row with the turn of the last pass has its cosines and its sines
-static Reddo2dTransform tree_before(Reddo2dWorld *world, unsigned int row)
+static Reddo2dTransform tree_before(const Reddo2dWorld *world, unsigned int row)
 {
     Reddo2dTransform before = tree_kept(world->passed, row);
     if (tree_level(world, row))
@@ -106,6 +109,46 @@ static void tree_leveled(Reddo2dWorld *world, unsigned int row, const Reddo2dTra
     }
 }
 
+// The Transform of the row inside its parent, that of the room for a row with no parent. A row that changed since the
+// last pass takes it through the Transform of its parent at that pass
+static Reddo2dTransform tree_local(const Reddo2dWorld *world, unsigned int row)
+{
+    const unsigned int up = world->parent[row];
+    const Reddo2dTransform now = tree_transform(world, row);
+    if (up == REDDO2D_NONE)
+    {
+        return now;
+    }
+    Reddo2dTransform local = tree_kept(world->local, row);
+    if (!tree_still(world, row))
+    {
+        const Reddo2dTransform before = tree_before(world, up);
+        // a parent with no area gives no way back, and the local values stay
+        (void)EMBED_CALL(reddo2d_transform.in, Reddo2dTransformCfg, .parent = &before, .world = &now, .out = &local);
+    }
+    return local;
+}
+
+// The Transform `local` of the row inside its parent put into the row, with its values of the room
+static void tree_local_put(Reddo2dWorld *world, unsigned int row, const Reddo2dTransform *local)
+{
+    const unsigned int up = world->parent[row];
+    Reddo2dTransform next = *local;
+    if (up == REDDO2D_NONE)
+    {
+        EMBED_CALL(reddo2d_transform.turned, Reddo2dTransformCfg, .transform = &next);
+    }
+    else
+    {
+        const Reddo2dTransform before = tree_before(world, up);
+        EMBED_CALL(reddo2d_transform.out, Reddo2dTransformCfg, .parent = &before, .local = local, .out = &next);
+    }
+    world->x[row] = next.x;
+    world->y[row] = next.y;
+    tree_leveled(world, row, &next);
+    tree_put(world->local, row, local);
+}
+
 // The row `row` with a parent joined with it, after the pass went over the parent. Where `jumps` is 1, a row that goes
 // with its parent has no way between its two places
 static void tree_row_followed(Reddo2dWorld *world, unsigned int row, unsigned int jumps)
@@ -113,11 +156,7 @@ static void tree_row_followed(Reddo2dWorld *world, unsigned int row, unsigned in
     const unsigned int up = world->parent[row];
     if (!tree_still(world, row))
     {
-        const Reddo2dTransform now = tree_transform(world, row);
-        const Reddo2dTransform before = tree_before(world, up);
-        Reddo2dTransform local = tree_kept(world->local, row);
-        // a parent with no area gives no way back, and the local values stay
-        (void)EMBED_CALL(reddo2d_transform.in, Reddo2dTransformCfg, .parent = &before, .world = &now, .out = &local);
+        const Reddo2dTransform local = tree_local(world, row);
         tree_put(world->local, row, &local);
     }
     if (tree_still(world, up))
@@ -193,31 +232,102 @@ void world_tree_made(Reddo2dWorld *world, unsigned int row)
     tree_put(world->passed, row, &now);
 }
 
-void world_tree_placed(Reddo2dWorld *world, unsigned int row, unsigned int up)
+// Whether the row and each row above it have the values of the last pass, and 1 for REDDO2D_NONE. Where one of them has
+// other values, the pass must come before a change of a parent
+static int tree_settled(const Reddo2dWorld *world, unsigned int row)
 {
-    // a row above that changed since the last pass moves the parent, and the pass must come first
     int still = 1;
-    for (unsigned int above = up; above != REDDO2D_NONE; above = world->parent[above])
+    for (unsigned int above = row; above != REDDO2D_NONE; above = world->parent[above])
     {
         still = still && tree_still(world, above);
     }
-    if (!still)
+    return still;
+}
+
+void world_tree_placed(Reddo2dWorld *world, unsigned int row, unsigned int up, unsigned int jumps)
+{
+    if (!tree_settled(world, up))
     {
-        world_tree_followed(world, 1u);
+        world_tree_followed(world, jumps);
     }
     const Reddo2dTransform local = tree_transform(world, row);
-    const Reddo2dTransform parent = tree_transform(world, up);
-    Reddo2dTransform next = {0};
-    EMBED_CALL(reddo2d_transform.out, Reddo2dTransformCfg, .parent = &parent, .local = &local, .out = &next);
-    world->x[row] = next.x;
-    world->y[row] = next.y;
-    world->xprevious[row] = next.x;
-    world->yprevious[row] = next.y;
-    tree_leveled(world, row, &next);
     world->parent[row] = up;
     world->children[up] += 1u;
-    tree_put(world->local, row, &local);
+    tree_local_put(world, row, &local);
+    world->xprevious[row] = world->x[row];
+    world->yprevious[row] = world->y[row];
+    const Reddo2dTransform next = tree_transform(world, row);
     tree_put(world->passed, row, &next);
+}
+
+void world_tree_parented(Reddo2dWorld *world, unsigned int row, unsigned int up, int local)
+{
+    unsigned int above = up;
+    while ((above != REDDO2D_NONE) && (above != row))
+    {
+        above = world->parent[above];
+    }
+    const int alive = ((world->flags[row] & REDDO2D_ALIVE) != 0u) &&
+                      ((up == REDDO2D_NONE) || ((world->flags[up] & REDDO2D_ALIVE) != 0u));
+    if (!alive || (above == row) || (world->parent[row] == up))
+    {
+        return;
+    }
+    // the pass with no way between, at the end, must find each other row at rest
+    if (local || !tree_settled(world, row) || !tree_settled(world, up))
+    {
+        world_tree_followed(world, 0u);
+    }
+    const Reddo2dTransform now = tree_transform(world, row);
+    Reddo2dTransform kept = local ? tree_local(world, row) : now;
+    const unsigned int before = world->parent[row];
+    if (before != REDDO2D_NONE)
+    {
+        world->children[before] -= 1u;
+    }
+    if (up != REDDO2D_NONE)
+    {
+        world->children[up] += 1u;
+    }
+    world->parent[row] = up;
+    if (local)
+    {
+        tree_local_put(world, row, &kept);
+        world->xprevious[row] = world->x[row];
+        world->yprevious[row] = world->y[row];
+        world_ragdoll_carried(world, row, (embed_i64)world->x[row] - now.x, (embed_i64)world->y[row] - now.y);
+        // the rows below it go with it, with no way between their places
+        world_tree_followed(world, 1u);
+        return;
+    }
+    if (up != REDDO2D_NONE)
+    {
+        const Reddo2dTransform parent = tree_transform(world, up);
+        // a parent with no area gives no way back, and the values of the room become the local values
+        (void)EMBED_CALL(reddo2d_transform.in, Reddo2dTransformCfg, .parent = &parent, .world = &now, .out = &kept);
+    }
+    tree_put(world->local, row, &kept);
+}
+
+// the place of the value `value` of `transform`, in the order of its values
+static embed_i32 *tree_value(Reddo2dTransform *transform, unsigned int value)
+{
+    embed_i32 *const values[REDDO2D_TRANSFORM_VALUES] = {&transform->x,      &transform->y,     &transform->xscale,
+                                                         &transform->yscale, &transform->angle, &transform->shear};
+    return values[value];
+}
+
+embed_i32 world_tree_local(const Reddo2dWorld *world, unsigned int row, unsigned int value)
+{
+    Reddo2dTransform local = tree_local(world, row);
+    return *tree_value(&local, value);
+}
+
+void world_tree_local_put(Reddo2dWorld *world, unsigned int row, unsigned int value, embed_i32 number)
+{
+    Reddo2dTransform local = tree_local(world, row);
+    *tree_value(&local, value) = number;
+    tree_local_put(world, row, &local);
 }
 
 unsigned int world_tree_top(const Reddo2dWorld *world, unsigned int row)

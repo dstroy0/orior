@@ -129,6 +129,12 @@ static embed_i32 rule_value(const Reddo2dWorld *world, unsigned int rule, embed_
 static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row, embed_i32 number)
 {
     const Reddo2dAction *const action = &world->game->rules[rule].action;
+    if (action->verb == REDDO2D_VERB_PARENT_SET)
+    {
+        // the number is a row of the world, and -1 is REDDO2D_NONE
+        world_tree_parented(world, row, (unsigned int)number, action->place == REDDO2D_PLACE_CHILD);
+        return;
+    }
     if (action->verb == REDDO2D_VERB_DESTROY)
     {
         world_gone(world, row);
@@ -140,7 +146,8 @@ static void rule_put(Reddo2dWorld *world, unsigned int rule, unsigned int row, e
     // thus the picture does not jump
     const embed_i64 sum = (embed_i64)held + (embed_i64)value;
     const int past = (sum > 2147483647LL) || (sum < -2147483648LL);
-    const int unwound = past && (action->variable == REDDO2D_VARIABLE_IMAGE_ANGLE);
+    const int unwound = past && ((action->variable == REDDO2D_VARIABLE_IMAGE_ANGLE) ||
+                                 (action->variable == REDDO2D_VARIABLE_LOCAL_ANGLE));
     // the rest of whole turns is inside 360 degrees, and any other sum keeps its low 32 bits
     const embed_i32 added =
         unwound ? (embed_i32)(sum % REDDO2D_FIXED(360)) : (embed_i32)((embed_u32)held + (embed_u32)value);
@@ -189,12 +196,17 @@ static void rule_contact(const Reddo2dWorld *world, unsigned int self, unsigned 
 
 // The instance of the action `action` made, at the place of rule_placed, at the end of a limb of `self`, or at the
 // contact of `self` and `other`. A limb that `self` does not have puts the instance at the place of `self`. The new
-// instance takes the scale and the turn of `self` where its place comes from `self`
+// instance takes the scale and the turn of `self` where its place comes from `self`.
+//
+// A child goes into `self` with the values of its object as its local values. A `self` that is not in the world gets no
+// child
 static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, unsigned int other)
 {
     const int from_self = action->place != REDDO2D_PLACE_ROOM;
     const int contact = action->place == REDDO2D_PLACE_CONTACT;
-    if ((from_self && (self == REDDO2D_NONE)) || (contact && (other == REDDO2D_NONE)))
+    const int child = action->place == REDDO2D_PLACE_CHILD;
+    if ((from_self && (self == REDDO2D_NONE)) || (contact && (other == REDDO2D_NONE)) ||
+        (child && ((world->flags[self] & REDDO2D_ALIVE) == 0u)))
     {
         return;
     }
@@ -218,7 +230,11 @@ static void rule_created(Reddo2dWorld *world, const Reddo2dAction *action, unsig
     {
         return;
     }
-    if (from_self)
+    if (child)
+    {
+        world_tree_placed(world, row, self, 0u);
+    }
+    else if (from_self)
     {
         world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_XSCALE, world->image_xscale[self]);
         world_variable_put(world, row, REDDO2D_VARIABLE_IMAGE_YSCALE, world->image_yscale[self]);
@@ -292,6 +308,21 @@ static void rule_world_put(Reddo2dWorld *world, unsigned int rule, unsigned int 
     }
 }
 
+// The number that the action `action` takes from its source for the rows `self` and `other`, into `number`. The number
+// of a `parent.set` is the row of the parent, and -1 for none. The answer is 1, or 0 for a source with no instance
+static int rule_number(const Reddo2dWorld *world, const Reddo2dAction *action, unsigned int self, unsigned int other,
+                       embed_i32 *number)
+{
+    if (action->verb != REDDO2D_VERB_PARENT_SET)
+    {
+        return world_sourced(world, action, self, other, number);
+    }
+    const unsigned int up = rule_source_row(world, action->source, action->source_object, self, other);
+    // a row is below REDDO2D_INSTANCES, and REDDO2D_NONE goes as -1
+    *number = (embed_i32)up;
+    return (action->source == REDDO2D_SOURCE_NUMBER) || (up != REDDO2D_NONE);
+}
+
 // The rule `rule` run for the rows `self` and `other`: its action, where each of its conditions holds. An action of an
 // object moves each instance of the object that is in the world
 static void rule_run(Reddo2dWorld *world, unsigned int rule, unsigned int self, unsigned int other)
@@ -312,7 +343,7 @@ static void rule_run(Reddo2dWorld *world, unsigned int rule, unsigned int self, 
     }
     // the value of the source comes once, before the action moves any instance
     embed_i32 number = 0;
-    if (!world_sourced(world, &held->action, self, other, &number))
+    if (!rule_number(world, &held->action, self, other, &number))
     {
         return;
     }

@@ -140,6 +140,11 @@ unsigned int game_source_read(const Reddo2dGame *game, const Reddo2dRule *rule, 
 // is REDDO2D_READ, or a refusal (game_world.c)
 unsigned int game_healthbar_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
                                  Reddo2dAction *action);
+// The parent of a `parent.set` of the rule `rule`, from the chain `chain` into `action`. It is `none`, `self`, `other`
+// in a collision, or an object, whose first instance is the parent. The answer is REDDO2D_READ, or a refusal
+// (game_world.c)
+unsigned int game_parent_read(const Reddo2dGame *game, const Reddo2dRule *rule, const Reddo2dChain *chain,
+                              Reddo2dAction *action);
 // The variable of the star `star` of an instance of the object `object` into `variable`. The answer is REDDO2D_READ,
 // or REDDO2D_NAME_UNKNOWN (game_rule.c)
 unsigned int game_variable_found(const Reddo2dGame *game, unsigned int object, const char *star,

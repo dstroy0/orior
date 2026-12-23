@@ -4105,3 +4105,6 @@ number	source
 0x100b	includes/reddo/reddo2d/map_grid.h
 0x100c	utils/test/src/includes/reddo/reddo2d/map_grid_test.c
 0x100d	utils/test/src/includes/reddo/reddo2d/scene_tiles_test.c
+0x100e	includes/reddo/reddo2d/edit_bone_parent.c
+0x100f	utils/test/src/includes/reddo/reddo2d/edit_bone_parent_test.c
+0x1010	utils/test/src/includes/reddo/reddo2d/world_parent_test.c
