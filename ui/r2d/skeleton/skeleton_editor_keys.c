@@ -106,6 +106,52 @@ static unsigned int keys_row_found(unsigned int at)
     return found;
 }
 
+// the lines of the keys under the pressed key
+static unsigned int s_keys_under[R2D_SKELETON_EDITOR_SHEET_KEYS];
+
+// The lines of the keys of the row of the key `at` at its frame into s_keys_under, sorted. A press on a key of the
+// overview or of a record selects the keys under it, as in Spine. The answer is their count
+static unsigned int keys_under_found(unsigned int at)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    const unsigned int row = keys_row_found(at);
+    if (row == REDDO2D_NONE)
+    {
+        return 0u;
+    }
+    const R2dSkeletonSheetRow *const held = &editor->sheet[row];
+    unsigned int count = 0u;
+    for (unsigned int key = held->first; key < (held->first + held->keys); key += 1u)
+    {
+        // a key at another frame leaves its place to the next key
+        s_keys_under[count] = editor->keys[key].line;
+        count += (unsigned int)(editor->keys[key].frame == editor->keys[at].frame);
+    }
+    return skeleton_editor_lines_sorted(s_keys_under, count);
+}
+
+// The keys under the key `at` chosen. With `adds` they leave a selection that holds the key, and join one that does
+// not. Without `adds`, a key outside the selection makes them the whole selection
+static void keys_under_chosen(unsigned int at, int adds)
+{
+    SkeletonEditor *const editor = &g_skeleton_editor;
+    const int held = skeleton_editor_key_selected(editor->keys[at].line);
+    const unsigned int under = keys_under_found(at);
+    const unsigned int before = ((adds == 0) && !held) ? 0u : editor->selections;
+    unsigned int kept = 0u;
+    for (unsigned int each = 0u; each < before; each += 1u)
+    {
+        editor->selection[kept] = editor->selection[each];
+        kept += (unsigned int)!skeleton_editor_line_held(s_keys_under, under, editor->selection[each]);
+    }
+    // the selection holds only the lines of keys, each once, and thus the keys outside it have room
+    const unsigned int joined = ((adds != 0) && held) ? 0u : under;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &editor->selection[kept], .src = s_keys_under,
+               .bytes = (size_t)joined * sizeof(unsigned int));
+    editor->selections = kept + joined;
+    skeleton_editor_selection_sorted();
+}
+
 unsigned long long r2d_skeleton_sheet_keyed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
@@ -119,7 +165,7 @@ unsigned long long r2d_skeleton_sheet_keyed(const R2dSkeletonEditorCfg *args)
     const unsigned int frame = key->frame;
     // a press on a key outside the selection ends the kept boxes
     editor->sheet_box_count = ((args->adds != 0) || skeleton_editor_key_selected(line)) ? editor->sheet_box_count : 0u;
-    skeleton_editor_line_chosen(line, args->adds);
+    keys_under_chosen(args->at, args->adds);
     (void)r2d_skeleton_sheet_framed(&(R2dSkeletonEditorCfg){.at = frame});
     return line;
 }
@@ -458,8 +504,8 @@ int r2d_skeleton_sheet_deleted(const R2dSkeletonEditorCfg *args)
     SkeletonEditor *const editor = &g_skeleton_editor;
     if (args->at < editor->key_count)
     {
-        editor->selection[0] = editor->keys[args->at].line;
-        editor->selections = 1u;
+        editor->selections = 0u;
+        keys_under_chosen(args->at, 0);
     }
     s_keys_take.held = 0;
     if (!skeleton_editor_keys_taken())

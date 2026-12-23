@@ -152,6 +152,8 @@ struct System
 #define SYSTEM_XK_INSERT 0xff63u
 #define SYSTEM_XK_MENU 0xff67u
 #define SYSTEM_XK_KP_ENTER 0xff8du
+#define SYSTEM_XK_KP_ADD 0xffabu
+#define SYSTEM_XK_KP_SUBTRACT 0xffadu
 #define SYSTEM_XK_F1 0xffbeu
 #define SYSTEM_XK_F12 0xffc9u
 #define SYSTEM_XK_SHIFT_L 0xffe1u
@@ -635,7 +637,8 @@ EMBED_INLINE int system_key_named(const SystemX11Ctx *args)
                    {SYSTEM_XK_PAGE_UP, "PageUp"}, {SYSTEM_XK_PAGE_DOWN, "PageDown"}, {SYSTEM_XK_BACKSPACE, "Backspace"},
                    {SYSTEM_XK_DELETE, "Delete"},  {SYSTEM_XK_RETURN, "Enter"},       {SYSTEM_XK_KP_ENTER, "Enter"},
                    {SYSTEM_XK_TAB, "Tab"},        {SYSTEM_XK_ISO_LEFT_TAB, "Tab"},   {SYSTEM_XK_ESCAPE, "Escape"},
-                   {SYSTEM_XK_SPACE, "Space"},    {SYSTEM_XK_INSERT, "Insert"},      {SYSTEM_XK_MENU, "ContextMenu"}};
+                   {SYSTEM_XK_SPACE, "Space"},    {SYSTEM_XK_INSERT, "Insert"},      {SYSTEM_XK_MENU, "ContextMenu"},
+                   {SYSTEM_XK_KP_ADD, "+"},       {SYSTEM_XK_KP_SUBTRACT, "-"}};
     const embed_u32 key = args->key;
     for (unsigned int at = 0u; at < sizeof(s_named) / sizeof(s_named[0]); at += 1u)
     {

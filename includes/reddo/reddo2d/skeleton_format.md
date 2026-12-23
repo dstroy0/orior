@@ -688,8 +688,17 @@ attachments of the `slot`, in the viewport. A press of the right button on the d
 no key holds them. The Preview and the bake show each attachment.
 
 The tree stands at the right, as Spine's tree does (`tree.h`). Each root bone comes first, in the order of the file.
-Under a bone come its slots, then its child bones. The groups Skins, Constraints, Events and Animations follow, each
-with its records under it.
+Under a bone come its slots, then its child bones. The groups Skins, Constraints, Draw Order, Events and Animations
+follow, each with its records under it.
+
+Draw Order has a row for each `slot`, as in Spine. A `slot` higher in the list draws on top of those below. A drag moves
+a `slot` up or down in the list. The keys `+` and `-` move the `slot` of the selection by one place, and with Shift by 5.
+In setup mode the `slot` statements take the new order, and each key of the draw order keeps its order
+(`dopesheet_order.c`).
+
+In animate mode a move is a change that no key holds. The key button of Draw Order keys the order on show, and so do `K`
+and Auto Key. The key has a `draworder` statement for each `slot` that moves, and one with 0 for the order of the setup
+pose. The list shows the order at the frame on show, and the Dopesheet has one row for it.
 
 Under a slot come its attachments in the skin `default`, then its skin placeholders, as Spine shows them. The
 placeholders of the `placeholder` statements come first. Then comes each other name that another skin gives an
@@ -833,6 +842,7 @@ timeline. The line is straight for linear, dotted for stepped, and bent for bezi
 each new bake.
 
 A press on the ruler shows its frame. A press on a key selects it, shows its frame, and puts the cursor on its statement.
+A press on a key of the overview or of a record selects each key under it, as in Spine.
 A press on the name of a timeline picks its tool, and a press on another name puts the cursor on its statement. The
 wheel scrolls the rows.
 
@@ -851,6 +861,9 @@ Space, Escape and a double press in the viewport end the selection of a bone, an
 A drag of a selected key moves each selected key by whole frames, no earlier than 0. With Shift the keys move with the
 pointer, and their times take four places after the point. Ctrl and Shift at the start of the drag copy the keys, and
 the copies move. A double press on a key deletes it, and Delete deletes the selected keys.
+
+The draw order has one row, Draw Order, after the records. It shows with no selection, with a `slot` as the selection
+or with Draw Order as the selection. A key of it moves, copies and leaves as one, with each of its statements.
 
 Each edit of the keys writes the body of the animation again (`dopesheet.h`). The keys go in the order of their times,
 and a `time` leads each time with keys. Two keys at the same time share one `time`, with the curve of the first of

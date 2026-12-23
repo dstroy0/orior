@@ -292,10 +292,11 @@ unsigned int skeletonview_row_button_press(const SkeletonviewCtx *args)
         return WORK_TAKEN;
     }
     const unsigned int kind = (row < shown->rows) ? shown->tree[row].kind : REDDO2D_TREE_ATTACHMENT;
-    int (*const keyed)(const R2dSkeletonEditorCfg *) =
-        (kind == REDDO2D_TREE_SLOT)
-            ? r2d_skeleton_visible.keyed
-            : ((kind == REDDO2D_TREE_BONE) ? r2d_skeleton_key.boned : r2d_skeleton_key.deformed);
+    int (*const keyed)(const R2dSkeletonEditorCfg *) = ((kind == REDDO2D_TREE_SLOT) || (kind == REDDO2D_TREE_DRAWN))
+                                                           ? r2d_skeleton_visible.keyed
+                                                       : (kind == REDDO2D_TREE_GROUP) ? r2d_skeleton_draw_order.keyed
+                                                       : (kind == REDDO2D_TREE_BONE)  ? r2d_skeleton_key.boned
+                                                                                      : r2d_skeleton_key.deformed;
     return EMBED_CALL(keyed, R2dSkeletonEditorCfg, .key = shown->key, .at = row) ? WORK_EDITED : WORK_TAKEN;
 }
 
@@ -323,6 +324,10 @@ unsigned int skeletonview_row_press(const SkeletonviewCtx *args)
     if ((row >= shown->rows) || (shown->tree[row].line == 0u))
     {
         return WORK_TAKEN;
+    }
+    if (shown->tree[row].kind == REDDO2D_TREE_DRAWN)
+    {
+        EMBED_CALL(skeletonview_drawn_pressed, SkeletonviewCtx, .work = args->work, .at = row);
     }
     if ((shown->tree[row].kind == REDDO2D_TREE_BONE) ||
         ((shown->tree[row].kind == REDDO2D_TREE_ATTACHMENT) && (shown->tree[row].clip == R2D_SKELETON_TREE_CLIP_ON)))

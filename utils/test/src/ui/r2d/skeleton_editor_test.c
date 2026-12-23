@@ -6065,6 +6065,181 @@ static void slot_keys_checked(Raster *raster, Work *work, const WindowFrame *fra
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the names of the `count` rows under Draw Order, from the front, as `names` with a blank after each
+static int drawn_named(unsigned int count, const char *names)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    const unsigned int group = tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
+    char text[CHECK_COPY];
+    VerbaLinea line = mmgr_line_over(text, sizeof(text));
+    int drawn = (group + count) < shown.rows;
+    for (unsigned int at = 0u; drawn && (at < count); at += 1u)
+    {
+        drawn = shown.tree[group + 1u + at].kind == REDDO2D_TREE_DRAWN;
+        mmgr_line_put(&line, shown.tree[group + 1u + at].name);
+        mmgr_line_ch(&line, ' ');
+    }
+    (void)mmgr_line_finish(&line);
+    return drawn && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .other = names, .cap = CHECK_COPY);
+}
+
+// a drag of the row of the `slot` `name` under Draw Order to the edge `edge` of the row of `over`, 0 for its top
+static void drawn_dragged(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *name, const char *over,
+                          int edge)
+{
+    int x = 0;
+    int y = 0;
+    int height = 0;
+    const unsigned int to = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_DRAWN, over);
+    (void)part_found(work, frame, glyphs, to, &x, &y);
+    int part_x = x;
+    int part_y = y;
+    (void)part_found(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_DRAWN, name), &part_x,
+                     &part_y);
+    // the row over a row starts one height before it
+    const unsigned int group = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
+    int first_x = 0;
+    int first_y = 0;
+    (void)part_found(work, frame, glyphs, group, &first_x, &first_y);
+    (void)part_found(work, frame, glyphs, group + 1u, &x, &height);
+    height -= first_y;
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs,
+                     .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_DRAWN, name), .x = part_x,
+                     .y = part_y + 2);
+    (void)moved_to(work, frame, glyphs, part_x, y + (edge * height) + 2, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .glyphs = glyphs);
+}
+
+// Draw Order of the tree. The `slot` in front stands first. A drag puts a `slot` between two others, and + and - move
+// the `slot` of the selection. Setup mode writes the order of the `slot` statements. Animate mode has a change that no
+// key holds, and a key button
+static void draw_order_checked(Raster *raster, Work *work, const WindowFrame *frame, Glyphs *glyphs,
+                               const Palette *palette)
+{
+    static const char s_stack[] = "skeleton stack\n"
+                                  "x -8\n"
+                                  "y -8\n"
+                                  "size 16 16\n"
+                                  "fps 2\n"
+                                  "bone root\n"
+                                  "slot root.red attachment card\n"
+                                  "slot root.lime attachment card\n"
+                                  "slot root.blue attachment card\n"
+                                  "skin default\n"
+                                  "attachment root.red.card region\n"
+                                  "rect 2 2 4 4 color ff0000ff\n"
+                                  "end\n"
+                                  "attachment root.lime.card region\n"
+                                  "rect 2 2 4 4 color 00ff00ff\n"
+                                  "end\n"
+                                  "attachment root.blue.card region\n"
+                                  "rect 2 2 4 4 color 0000ffff\n"
+                                  "end\n"
+                                  "end\n"
+                                  "animation wave\n"
+                                  "time 0\n"
+                                  "root.rotate(deg 0)\n"
+                                  "end\n";
+    file_written("skel/stack.skeleton", s_stack);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/stack.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/stack.skeleton", s_stack, 1ULL);
+    (void)editor_stepped(key, "skel/stack.skeleton");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "wave"));
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(drawn_named(3u, "blue lime red "), "Draw Order lists each slot, that in front first");
+    cli_check((pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_DRAWN, "red")) ==
+               (int)WORK_CURSOR) &&
+                  (shown_read().properties == R2D_SKELETON_PROPERTIES_SLOT) && shown_read().slot.offered &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_DRAWN, "red")),
+              "a press on a slot of Draw Order picks it there, with its properties");
+    drawn_dragged(work, frame, glyphs, "red", "blue", 0);
+    cli_check(
+        view_holds(key, "slot root.lime attachment card\nslot root.blue attachment card\nslot root.red attachment "
+                        "card\n") &&
+            drawn_named(3u, "red blue lime ") && (shown_read().picked_row == tree_row_found(REDDO2D_TREE_DRAWN, "red")),
+        "a drag to the top puts the slot in front, and the pick stays on it");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "slot root.red attachment card\nslot root.lime attachment card\n") &&
+                  drawn_named(3u, "blue lime red ") &&
+                  (shown_read().picked_row == tree_row_found(REDDO2D_TREE_DRAWN, "red")),
+              "one undo takes the order back, with the pick");
+    cli_check((key_typed(work, frame, glyphs, "=") == (int)WORK_EDITED) && drawn_named(3u, "blue red lime ") &&
+                  (key_typed(work, frame, glyphs, "Shift+=") == (int)WORK_EDITED) &&
+                  drawn_named(3u, "red blue lime ") && (key_typed(work, frame, glyphs, "=") == (int)WORK_TAKEN),
+              "+ moves the slot one place to the front, and with Shift by five, up to the front");
+    cli_check((key_typed(work, frame, glyphs, "Shift+-") == (int)WORK_EDITED) && drawn_named(3u, "blue lime red ") &&
+                  view_holds(key, "slot root.red attachment card\nslot root.lime attachment card\n"),
+              "- moves it to the back");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "card"));
+    cli_check((key_typed(work, frame, glyphs, "=") == (int)WORK_EDITED) && drawn_named(3u, "blue red lime ") &&
+                  (key_typed(work, frame, glyphs, "-") == (int)WORK_EDITED) && drawn_named(3u, "blue lime red "),
+              "the keys move the slot of a selected attachment");
+    // a dot of Draw Order is that of the `slot` in the hierarchy
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_CLIPS + tree_row_found(REDDO2D_TREE_DRAWN, "lime"));
+    cli_check((shown_read().tree[tree_row_found(REDDO2D_TREE_SLOT, "lime")].viewport == R2D_SKELETON_TREE_DOT_OFF) &&
+                  (shown_read().tree[tree_row_found(REDDO2D_TREE_DRAWN, "lime")].viewport == R2D_SKELETON_TREE_DOT_OFF),
+              "the visibility dot of a slot is the same in Draw Order and in the hierarchy");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROW_CLIPS + tree_row_found(REDDO2D_TREE_SLOT, "lime"));
+
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/stack.skeleton");
+    const unsigned int button = R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
+    const unsigned int group = tree_row_found(REDDO2D_TREE_GROUP, "Draw Order");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + group);
+    cli_check((shown_read().picked_row == group) && (shown_read().properties != R2D_SKELETON_PROPERTIES_SKINS),
+              "a press on Draw Order selects it");
+    cli_check(shown_read().tree[group].key_state == R2D_SKELETON_EDITOR_KEY_NONE,
+              "animate mode shows a key button next to Draw Order");
+    drawn_dragged(work, frame, glyphs, "red", "lime", 0);
+    (void)editor_stepped(key, "skel/stack.skeleton");
+    drawn(raster, work, frame, glyphs, palette);
+    const Rect box = arm_box(frame);
+    cli_check(!view_holds(key, "draworder") && drawn_named(3u, "blue red lime ") &&
+                  (shown_read().tree[group].key_state == R2D_SKELETON_EDITOR_KEY_CHANGED) &&
+                  (pixel_at(raster, arm_pixel(box, 4.0f), arm_row(box, 4.0f)) == 0xff0000ffu),
+              "a drag in animate mode is a change that no key holds");
+    drawn_dragged(work, frame, glyphs, "blue", "lime", 1);
+    (void)editor_stepped(key, "skel/stack.skeleton");
+    drawn(raster, work, frame, glyphs, palette);
+    cli_check(drawn_named(3u, "red lime blue ") &&
+                  (pixel_at(raster, arm_pixel(box, 4.0f), arm_row(box, 4.0f)) == 0xffff0000u),
+              "the viewport shows the new order");
+    cli_check((pressed(work, frame, glyphs, button) == (int)WORK_EDITED) &&
+                  view_holds(key, "root.rotate(deg 0)\nroot.lime.draworder(0)\nroot.blue.draworder(-2)\nend\n") &&
+                  (shown_read().tree[group].key_state == R2D_SKELETON_EDITOR_KEY_KEYED) &&
+                  drawn_named(3u, "red lime blue "),
+              "the key button keys the order, with a statement for each slot that moves");
+    cli_check((shown_read().sheet_rows == 2u) && (shown_read().sheet[1].expands == 0u) &&
+                  (shown_read().sheet[1].keys == 2u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = shown_read().sheet[1].name, .other = "Draw Order",
+                             .cap = REDDO2D_CHAIN_BYTES),
+              "the Dopesheet has one row for the draw order, with no arrow");
+    (void)EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg, .at = shown_read().sheet[1].first);
+    const R2dSkeletonEditorShown chosen = shown_read();
+    cli_check((chosen.keys[chosen.sheet[1].first].selected != 0u) &&
+                  (chosen.keys[chosen.sheet[1].first + 1u].selected != 0u) && (chosen.sheet[0].keys == 2u),
+              "a press on a key of the draw order selects each of its statements");
+    cli_check(EMBED_CALL(r2d_skeleton_sheet.deleted, R2dSkeletonEditorCfg, .at = chosen.sheet[1].first) &&
+                  view_holds(key, "time 0\nroot.rotate(deg 0)\nend\n"),
+              "a double press deletes the whole key of the draw order");
+    arm_undone(work, frame, glyphs, key);
+    cli_check(view_holds(key, "root.lime.draworder(0)\nroot.blue.draworder(-2)\nend\n"), "one undo takes it back");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(drawn_named(3u, "blue lime red "), "setup mode shows the order of the setup pose");
+    (void)pressed(work, frame, glyphs, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_DRAWN, "red"));
+    cli_check((key_typed(work, frame, glyphs, "=") == (int)WORK_EDITED) &&
+                  view_holds(key, "slot root.lime attachment card\nslot root.red attachment card\n") &&
+                  !view_holds(key, "root.lime.draworder(0)\nroot.blue.draworder(-2)\n"),
+              "a new order of the setup pose gives the key new moves");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_ANIMATE);
+    (void)editor_stepped(key, "skel/stack.skeleton");
+    cli_check(drawn_named(3u, "red lime blue "), "the key keeps its order across a new order of the setup pose");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -6181,6 +6356,7 @@ int program_main(int word_count, char **words)
     camera_checked(&raster, &work, &frame, &glyphs, palette);
     bone_keys_checked(&raster, &work, &frame, &glyphs, palette);
     slot_keys_checked(&raster, &work, &frame, &glyphs, palette);
+    draw_order_checked(&raster, &work, &frame, &glyphs, palette);
     bone_parent_checked(&work, &frame, &glyphs);
     bone_split_checked(&work, &frame, &glyphs);
     bone_checked(&raster, &work, &frame, &glyphs, palette);

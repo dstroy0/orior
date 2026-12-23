@@ -749,6 +749,15 @@ unsigned int skeletonview_split_press(const SkeletonviewCtx *args);
 unsigned int skeletonview_split_moved(const SkeletonviewCtx *args);
 unsigned int skeletonview_split_key(const SkeletonviewCtx *args);
 void skeletonview_split_draw(const SkeletonviewCtx *args);
+// A press on the row `at` of a `slot` under Draw Order, which begins a drag to its new place. The next two end the drag
+// and take a move of it, and the release puts the `slot` there. The last two answer 1 where the drag has the pointer.
+// Then come the draw of the line at the new place, and a key of the draw order (skeletonview_draw_order.c)
+void skeletonview_drawn_pressed(const SkeletonviewCtx *args);
+void skeletonview_drawn_dropped(void);
+int skeletonview_drawn_moved(const SkeletonviewCtx *args);
+int skeletonview_drawn_released(void);
+void skeletonview_drawn_draw(const SkeletonviewCtx *args);
+unsigned int skeletonview_drawn_key(const SkeletonviewCtx *args);
 // A press on the row of a bone, which begins a drag onto its new parent. Each other press ends that drag. The next two
 // take a move and the release, and answer 1 where the drag has it. Then comes a press in the viewport while Set Parent
 // is on. Last comes the draw of the row of the new parent (skeletonview_parent.c)

@@ -42,6 +42,25 @@ typedef struct
 
 static SkeletonSelects s_selects;
 
+// the slots of the selection `select` put at their new numbers `places`
+static void selects_moved(SkeletonSelect *select, const unsigned int *places, unsigned int count)
+{
+    skeleton_editor_drawn_bits_moved(select->slot_picks, places, count);
+    select->first = (select->first < count) ? places[select->first] : select->first;
+}
+
+void skeleton_editor_selects_slots_moved(const unsigned int *places, unsigned int count)
+{
+    for (unsigned int at = 0u; at < s_selects.count; at += 1u)
+    {
+        selects_moved(&s_selects.history[at], places, count);
+    }
+    for (unsigned int at = 0u; at < R2D_SKELETON_SELECT_GROUPS; at += 1u)
+    {
+        selects_moved(&s_selects.groups[at], places, count);
+    }
+}
+
 // 1 where a row of the kind `kind` can be a selection of the history. A group and an animation select no record
 static int selects_kind(unsigned int kind)
 {

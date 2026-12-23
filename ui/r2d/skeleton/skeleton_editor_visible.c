@@ -202,7 +202,8 @@ void skeleton_editor_visible_states(void)
             held->key_state =
                 (editor->changed[place] != 0u) ? R2D_SKELETON_EDITOR_KEY_CHANGED : R2D_SKELETON_EDITOR_KEY_OFF;
         }
-        if (animate && (held->kind == REDDO2D_TREE_SLOT) && (place < s_visible.slots))
+        const int slotted = (held->kind == REDDO2D_TREE_SLOT) || (held->kind == REDDO2D_TREE_DRAWN);
+        if (animate && slotted && (place < s_visible.slots))
         {
             const VisibleKey *const key = visible_key(place);
             const unsigned int keyed = ((key != NULL) && (key->frame == editor->at)) ? R2D_SKELETON_EDITOR_KEY_KEYED
@@ -415,8 +416,10 @@ int r2d_skeleton_visible_turned(const R2dSkeletonEditorCfg *args)
 int r2d_skeleton_visible_keyed(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    const int slotted = (args->at < editor->rows) && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT) &&
-                        (editor->tree[args->at].key_state != R2D_SKELETON_EDITOR_KEY_OFF);
+    const int slotted =
+        (args->at < editor->rows) &&
+        ((editor->tree[args->at].kind == REDDO2D_TREE_SLOT) || (editor->tree[args->at].kind == REDDO2D_TREE_DRAWN)) &&
+        (editor->tree[args->at].key_state != R2D_SKELETON_EDITOR_KEY_OFF);
     const unsigned int slot = slotted ? editor->tree_places[args->at] : REDDO2D_NONE;
     if (slot >= s_visible.slots)
     {

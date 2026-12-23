@@ -145,7 +145,10 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     const unsigned int count =
         EMBED_CALL(reddo2d_tree.counted, Reddo2dTreeCfg, .skeleton_read = skeleton, .active = active,
                    .opened = editor->skins_opened, .every_skin = (unsigned int)(every_skin != 0));
-    // the rows of the last read have the state of each arrow, and the room can take their cell away
+    // the rows of the last read have the state of each arrow, and the room can take their cell away. The picked
+    // attachment keeps its pick by its identity, as a new order of the slots moves its row
+    const unsigned long long attachment =
+        (editor->attachment_row < editor->rows) ? editor->tree[editor->attachment_row].id : 0ULL;
     const SkeletonFolds folds = skeleton_editor_folds_taken(0u);
     const SkeletonFolds hidden_folds = skeleton_editor_folds_taken(1u);
     if ((count > R2D_SKELETON_EDITOR_TREE_ROWS) || !tree_room_taken(count))
@@ -170,7 +173,8 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
                               .opened = editor->skins_opened, .bones_shown = hidden ? editor->bones_shown : NULL,
                               .constraints_shown = hidden ? editor->constraints_shown : NULL,
                               .every_skin = (unsigned int)(every_skin != 0));
-    editor->skins_row = REDDO2D_NONE;
+    skeleton_editor_drawn_followed(skeleton);
+    editor->group_row = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
     editor->skin_row = REDDO2D_NONE;
     editor->link_row = REDDO2D_NONE;
@@ -194,10 +198,13 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
             (!in_skin && tree_skinned(skeleton, &rows[at])) ? R2D_SKELETON_TREE_DOT_SKIN : R2D_SKELETON_TREE_DOT_NONE;
         row->picked = 0u;
         editor->tree_places[at] = rows[at].place;
-        editor->skins_row =
-            ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == REDDO2D_TREE_SKINS)) ? at : editor->skins_row;
-        editor->slot_row =
-            ((rows[at].kind == REDDO2D_TREE_SLOT) && (rows[at].place == editor->slot_picked)) ? at : editor->slot_row;
+        editor->group_row = ((rows[at].kind == REDDO2D_TREE_GROUP) && (rows[at].place == editor->group_picked))
+                                ? at
+                                : editor->group_row;
+        editor->slot_row = ((rows[at].kind == (editor->slot_drawn ? REDDO2D_TREE_DRAWN : REDDO2D_TREE_SLOT)) &&
+                            (rows[at].place == editor->slot_picked))
+                               ? at
+                               : editor->slot_row;
         // the picked skin keeps its pick by its name, and an edit of the text can move its place
         const int skinned = (rows[at].kind == REDDO2D_TREE_SKIN) && (rows[at].place < skeleton->count.skins) &&
                             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = skeleton->skins[rows[at].place].name,
@@ -229,8 +236,13 @@ static void tree_rows_made(const Reddo2dSkeleton *skeleton, void *context)
     }
     g_platform_guard->buf_release(rows, g_skeleton_owner);
     skeleton_editor_folds_put(&folds, &hidden_folds);
+    for (unsigned int at = 0u; (attachment != 0ULL) && (at < editor->rows); at += 1u)
+    {
+        editor->attachment_row = (editor->tree[at].id == attachment) ? at : editor->attachment_row;
+    }
     skeleton_editor_folds_ended(&hidden_folds);
     skeleton_editor_folds_ended(&folds);
+    skeleton_editor_drawn_rows();
     skeleton_editor_hidden_read();
     skeleton_editor_visible_setup(skeleton);
     skeleton_editor_shape_followed(skeleton);

@@ -110,14 +110,15 @@ typedef struct
     int bones_skinned;
     unsigned int skin_plain;
     // The active skin, REDDO2D_NONE for none, and the count of the puts of the file that the pose bake read. Then
-    // whether the last press in the tree picked the group Skins, and the row of that group. Last come the `slot` that
-    // the last press picked and its row, REDDO2D_NONE for none
+    // the group that the last press in the tree picked and its row, REDDO2D_NONE for none. Last come the `slot` that
+    // the last press picked and its row, REDDO2D_NONE for none, and 1 for a press on its row under Draw Order
     unsigned int skin;
     unsigned long long posed_puts;
-    int skins_picked;
-    unsigned int skins_row;
+    unsigned int group_picked;
+    unsigned int group_row;
     unsigned int slot_picked;
     unsigned int slot_row;
+    int slot_drawn;
     // The name of the skin that the last press in the tree picked, empty for none, and its row. Then come whether the
     // pane of Duplicate is open, the options that the skin has a use for, and the options that are on
     char skin_picked[REDDO2D_CHAIN_BYTES];
@@ -857,6 +858,31 @@ void skeleton_editor_slot_keying(void);
 int skeleton_editor_slot_put(const Reddo2dSkeleton *skeleton, unsigned int animation, const Reddo2dPose *pose,
                              SkeletonKeysTake *take, unsigned int *any);
 void skeleton_editor_slot_keyed(int written);
+// The bits `bits` of `count` slots put at the new numbers `places` of the slots (skeleton_editor_draw_order.c). The
+// next calls are in that file too
+void skeleton_editor_drawn_bits_moved(unsigned long long *bits, const unsigned int *places, unsigned int count);
+// The picked slots of the editor found again in `skeleton` by their names, as a new draw order gives new numbers
+void skeleton_editor_drawn_followed(const Reddo2dSkeleton *skeleton);
+// The row of Draw Order found in the new rows of the tree
+void skeleton_editor_drawn_rows(void);
+// The keys of the draw order of the animation `animation` of `skeleton` read
+void skeleton_editor_drawn_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);
+// The rows under Draw Order put in the order on show, and the state of its key button
+void skeleton_editor_drawn_states(void);
+// 1 where the draw order has a change that no key holds, and that change lost
+int skeleton_editor_drawn_held(void);
+void skeleton_editor_drawn_cleared(void);
+// the change of the draw order put into `pose`
+void skeleton_editor_drawn_posed(Reddo2dPose *pose);
+// The change then takes a key at the next put of keys. The next two put that key and end the put, as the calls for the
+// attachments do
+void skeleton_editor_drawn_keying(void);
+int skeleton_editor_drawn_put(const Reddo2dSkeleton *skeleton, unsigned int animation, SkeletonKeysTake *take,
+                              unsigned int *any);
+void skeleton_editor_drawn_keyed(int written);
+// The slots of each selection of the history and of the groups put at their new numbers `places`
+// (skeleton_editor_selects.c)
+void skeleton_editor_selects_slots_moved(const unsigned int *places, unsigned int count);
 // The `inherit` keys of the animation `animation` of `skeleton` read (skeleton_editor_inherit.c). The next calls are in
 // that file too
 void skeleton_editor_inherit_keys(const Reddo2dSkeleton *skeleton, unsigned int animation);

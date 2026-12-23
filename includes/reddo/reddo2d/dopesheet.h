@@ -47,6 +47,9 @@
 #define REDDO2D_DOPESHEET_EASE_IN 5u
 #define REDDO2D_DOPESHEET_PRESETS 6u
 
+// the place of the record of the draw order, past those of the events
+#define REDDO2D_DOPESHEET_DRAW_ORDER REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVENT + 1u, 0u)
+
 typedef struct Reddo2dDopesheetCfg Reddo2dDopesheetCfg;
 
 // The body of an animation in its text, between its statement and its `end`. It holds the place of its first byte in
@@ -141,6 +144,9 @@ typedef struct
 //
 // The answer is REDDO2D_READ, REDDO2D_NO_CELL, or REDDO2D_TABLE_FULL where the rows or the keys pass their room. A
 // full table holds the rows and the keys that fit
+//
+// The keys of the draw order have one row, a record at REDDO2D_DOPESHEET_DRAW_ORDER with the name Draw Order. It has
+// the line of its first key, and it does not expand
 unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args);
 // The name that the row `row` shows. It is the name of the animation, or the last link of a bone or a `slot`. Else it
 // is the name of the record, or the verb of a timeline
@@ -227,6 +233,16 @@ int reddo2d_dopesheet_faded(const Reddo2dDopesheetCfg *args);
 // The first line of the run goes into `lines_out`, and the line after its last one follows it there. The answer is 1,
 // or 0 where `out` has no room (dopesheet_tint.c)
 int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args);
+// The draw order `order_read` keyed at the frame `frame`, among the `entries_count` keys at `entries` of a take, as a
+// key of a bone goes. `order_read` has the `slot` at each place, the back first. One key takes a statement for each
+// `slot` that moves. The answer is 1, or 0 where the order does not hold each `slot` once or a room is full
+// (dopesheet_order.c)
+int reddo2d_dopesheet_ordered(const Reddo2dDopesheetCfg *args);
+// The draw order `order_read` given to the setup pose of `skeleton_read`. The `length` bytes at `text` are the text of
+// the skeleton. The `slot` statements take their new order on the same lines, and each key of the draw order keeps its
+// order. The changed lines go onto `out` as one run, and `lines_out` takes its lines, as `tinted` gives them. The
+// answer is 1, or 0 where the order is not new, does not hold each `slot` once, or has no room (dopesheet_order.c)
+int reddo2d_dopesheet_reordered(const Reddo2dDopesheetCfg *args);
 // The curve `value` of the key `entry` of the `entries_count` keys at `entries` of a take set to `number`, in the unit
 // of the curve. The `length` bytes at `text_out` are the bytes of the take. The lines of the key go after them, with
 // the new value in its statement, inside `text_room` bytes. The new length goes into `length_out`.
@@ -362,6 +378,7 @@ struct Reddo2dDopesheetCfg
     unsigned int attachment;
     unsigned int inherit;
     const float *numbers_read;
+    const unsigned int *order_read;
 };
 
 typedef struct
@@ -387,9 +404,12 @@ typedef struct
     int (*colored)(const Reddo2dDopesheetCfg *args);
     int (*faded)(const Reddo2dDopesheetCfg *args);
     int (*tinted)(const Reddo2dDopesheetCfg *args);
+    int (*ordered)(const Reddo2dDopesheetCfg *args);
+    int (*reordered)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, name, record, taken, written, tool, keyed, valued, handled, curved, shaped,
-                   pasted, offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted);
+                   pasted, offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
+                   reordered);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
     .name = reddo2d_dopesheet_name,
@@ -412,6 +432,8 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .colored = reddo2d_dopesheet_colored,
     .faded = reddo2d_dopesheet_faded,
     .tinted = reddo2d_dopesheet_tinted,
+    .ordered = reddo2d_dopesheet_ordered,
+    .reordered = reddo2d_dopesheet_reordered,
 };
 
 #endif

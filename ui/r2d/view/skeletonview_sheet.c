@@ -138,7 +138,7 @@ int skeletonview_sheet_hit(const SkeletonviewCtx *args)
     }
     const int mark = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_INDENT) +
                      EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_PAD);
-    const int marked = (shown->sheet[row].kind == REDDO2D_DOPESHEET_RECORD) && (work->x < laid->names.x + mark);
+    const int marked = (shown->sheet[row].expands != 0u) && (work->x < laid->names.x + mark);
     *work->index_out = (marked ? R2D_SKELETONVIEW_MARKS : R2D_SKELETONVIEW_NAMES) + row;
     return 1;
 }
@@ -320,7 +320,7 @@ EMBED_INLINE void sheet_curve_draw(const SkeletonviewCtx *args)
     }
 }
 
-// The name of the row `at` in `rect`: the mark of a record, which points down for an expanded record, then its name. A
+// The name of the row `at` in `rect`: the mark of a record that can expand, down for an expanded one, then its name. A
 // timeline steps in and stands in the second text color
 EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
 {
@@ -331,7 +331,7 @@ EMBED_INLINE void sheet_name_draw(const SkeletonviewCtx *args)
     const int indent =
         EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_INDENT);
     const int timeline = row->kind == REDDO2D_DOPESHEET_TIMELINE;
-    if (row->kind == REDDO2D_DOPESHEET_RECORD)
+    if (row->expands != 0u)
     {
         // an icon's side is far inside an int and stays positive at any scale
         const unsigned int icon = (unsigned int)indent;

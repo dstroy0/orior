@@ -29,14 +29,18 @@
 #define REDDO2D_TREE_PLACEHOLDER 8u
 // the active skin under a placeholder that it has no attachment for, with the place of the placeholder
 #define REDDO2D_TREE_VACANT 9u
-#define REDDO2D_TREE_KINDS 10u
+// a `slot` under Draw Order
+#define REDDO2D_TREE_DRAWN 10u
+#define REDDO2D_TREE_KINDS 11u
 
-// the places of the groups, each the kind of its records less REDDO2D_TREE_SKIN
+// The places of the groups. Each of the first four is the kind of its records less REDDO2D_TREE_SKIN. Draw Order
+// stands after Constraints, and has a row for each `slot`, that in front first
 #define REDDO2D_TREE_SKINS 0u
 #define REDDO2D_TREE_CONSTRAINTS 1u
 #define REDDO2D_TREE_EVENTS 2u
 #define REDDO2D_TREE_ANIMATIONS 3u
-#define REDDO2D_TREE_GROUPS 4u
+#define REDDO2D_TREE_DRAW_ORDER 4u
+#define REDDO2D_TREE_GROUPS 5u
 
 typedef struct Reddo2dTreeCfg Reddo2dTreeCfg;
 

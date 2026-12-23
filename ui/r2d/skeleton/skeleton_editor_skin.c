@@ -66,7 +66,7 @@ unsigned int skeleton_editor_properties(void)
     }
     // Add to Skin takes the active skin, and Remove the skins of the rows of the pick
     const int held = skeleton_editor_link_held();
-    if (editor->skins_picked)
+    if (editor->group_picked == REDDO2D_TREE_SKINS)
     {
         return R2D_SKELETON_PROPERTIES_SKINS;
     }
@@ -101,9 +101,9 @@ unsigned int skeleton_editor_properties(void)
 unsigned int skeleton_editor_picked_row(void)
 {
     const SkeletonEditor *const editor = &g_skeleton_editor;
-    if (editor->skins_picked)
+    if (editor->group_picked != REDDO2D_NONE)
     {
-        return editor->skins_row;
+        return editor->group_row;
     }
     if (editor->slot_picked != REDDO2D_NONE)
     {
@@ -164,9 +164,12 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
     const int inside = args->at < editor->rows;
-    editor->skins_picked = inside && (editor->tree[args->at].kind == REDDO2D_TREE_GROUP) &&
-                           (editor->tree_places[args->at] == REDDO2D_TREE_SKINS);
-    const int slot = inside && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT);
+    const int ordered = editor->group_picked == REDDO2D_TREE_DRAW_ORDER;
+    const int group = inside && (editor->tree[args->at].kind == REDDO2D_TREE_GROUP);
+    editor->group_picked = group ? editor->tree_places[args->at] : REDDO2D_NONE;
+    editor->group_row = group ? args->at : REDDO2D_NONE;
+    editor->slot_drawn = inside && (editor->tree[args->at].kind == REDDO2D_TREE_DRAWN);
+    const int slot = editor->slot_drawn || (inside && (editor->tree[args->at].kind == REDDO2D_TREE_SLOT));
     editor->slot_picked = slot ? editor->tree_places[args->at] : REDDO2D_NONE;
     editor->slot_row = slot ? args->at : REDDO2D_NONE;
     const int skin = inside && (editor->tree[args->at].kind == REDDO2D_TREE_SKIN);
@@ -178,6 +181,11 @@ void r2d_skeleton_editor_tree_picked(const R2dSkeletonEditorCfg *args)
     editor->attachment_row = attached ? args->at : REDDO2D_NONE;
     editor->parenting = 0;
     skeleton_editor_link_picked(args->at);
+    // the Dopesheet shows the record of the draw order with Draw Order as the selection
+    if (ordered != (editor->group_picked == REDDO2D_TREE_DRAW_ORDER))
+    {
+        skeleton_editor_sheet_read();
+    }
 }
 
 // The count of the line breaks of the `length` bytes at `text`. The walk jumps from each line break to the next

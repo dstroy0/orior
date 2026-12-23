@@ -27,13 +27,19 @@ static const char *tint_verb(unsigned int timeline)
     return whole ? (dark ? ".rgba2" : ".rgba") : (dark ? ".rgb2" : ".rgb");
 }
 
-// Whether the key `key` is a color key of the `slot` of `args` that the turn changes
-static int tint_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key)
+// The place from `from` on of the next key of the `slot` of `args` on the timeline `timeline`, the count of the keys
+// for none. The keys of one timeline of a `slot` go by their time, and so by their line
+static unsigned int tint_key_next(const Reddo2dDopesheetCfg *args, unsigned int timeline, unsigned int from)
 {
-    const unsigned int whole = (args->tint != 0u) ? REDDO2D_TIMELINE_RGBA : REDDO2D_TIMELINE_RGBA2;
-    const unsigned int plain = (args->tint != 0u) ? REDDO2D_TIMELINE_RGB : REDDO2D_TIMELINE_RGB2;
-    return (key->target == ((REDDO2D_SKELETON_SLOT << 24u) | args->slot)) &&
-           ((key->timeline == whole) || (key->timeline == plain));
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const unsigned int target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_SLOT, args->slot);
+    unsigned int at = from;
+    while ((at < skeleton->count.keys) &&
+           ((skeleton->keys[at].target != target) || (skeleton->keys[at].timeline != timeline)))
+    {
+        at += 1u;
+    }
+    return at;
 }
 
 // The `length` bytes at `rest` after the brackets of a key, put onto `out` with its curve for the turn. `lights` is the
@@ -115,26 +121,37 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args)
     const unsigned int slot_line = skeleton->slots[args->slot].line;
     unsigned int first = slot_line;
     unsigned int last = slot_line;
-    for (unsigned int at = 0u; at < skeleton->count.keys; at += 1u)
+    // the timelines that the turn changes, with the place of the next key of each
+    const unsigned int timelines[2] = {(args->tint != 0u) ? REDDO2D_TIMELINE_RGBA : REDDO2D_TIMELINE_RGBA2,
+                                       (args->tint != 0u) ? REDDO2D_TIMELINE_RGB : REDDO2D_TIMELINE_RGB2};
+    unsigned int keys[2] = {0u, 0u};
+    for (unsigned int each = 0u; each < 2u; each += 1u)
     {
-        const Reddo2dKey *const key = &skeleton->keys[at];
-        const int hit = tint_hit(args, key);
-        first = (hit && (key->line < first)) ? key->line : first;
-        last = (hit && (key->line > last)) ? key->line : last;
+        for (unsigned int at = tint_key_next(args, timelines[each], 0u); at < skeleton->count.keys;
+             at = tint_key_next(args, timelines[each], at + 1u))
+        {
+            const unsigned int line = skeleton->keys[at].line;
+            first = (line < first) ? line : first;
+            last = (line > last) ? line : last;
+        }
+        keys[each] = tint_key_next(args, timelines[each], 0u);
     }
-    // the read gives the keys in the order of their lines, and thus one pass over the lines meets each of them
-    unsigned int key_at = 0u;
     unsigned int at = 0u;
     int put = 1;
     for (unsigned int number = 1u; put && (at < args->length) && (number <= last); number += 1u)
     {
         const StatementLine line = statement_line(args->text, args->length, at);
-        while ((key_at < skeleton->count.keys) &&
-               ((skeleton->keys[key_at].line < number) || !tint_hit(args, &skeleton->keys[key_at])))
+        // each line has one statement, and thus one key at most
+        const Reddo2dKey *key = NULL;
+        for (unsigned int each = 0u; each < 2u; each += 1u)
         {
-            key_at += 1u;
+            if ((keys[each] < skeleton->count.keys) && (skeleton->keys[keys[each]].line == number))
+            {
+                key = &skeleton->keys[keys[each]];
+                keys[each] = tint_key_next(args, timelines[each], keys[each] + 1u);
+            }
         }
-        const int keyed = (key_at < skeleton->count.keys) && (skeleton->keys[key_at].line == number);
+        const int keyed = key != NULL;
         if ((number == slot_line) || keyed)
         {
             // the blanks before a statement stay
@@ -149,7 +166,7 @@ int reddo2d_dopesheet_tinted(const Reddo2dDopesheetCfg *args)
         }
         else if (keyed)
         {
-            put = tint_key_put(&skeleton->keys[key_at], line, args->tint != 0u, args->out);
+            put = tint_key_put(key, line, args->tint != 0u, args->out);
             mmgr_line_ch(args->out, '\n');
         }
         else if (number >= first)

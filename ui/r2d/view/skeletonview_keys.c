@@ -137,6 +137,11 @@ unsigned int skeletonview_key(const WorkCfg *args)
     {
         return (stepped == 2) ? WORK_EDITED : WORK_TAKEN;
     }
+    const unsigned int ordered = EMBED_CALL(skeletonview_drawn_key, SkeletonviewCtx, .work = args);
+    if (ordered != WORK_PASSED)
+    {
+        return ordered;
+    }
     const int deselects = cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Space", .cap = 16ULL}) ||
                           cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL});
     if (deselects)

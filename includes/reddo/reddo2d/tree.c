@@ -12,9 +12,10 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the titles of the groups, as Spine names them, and the words of the kinds
-static const char *const s_groups[REDDO2D_TREE_GROUPS] = {"Skins", "Constraints", "Events", "Animations"};
-static const char *const s_kinds[REDDO2D_TREE_KINDS] = {
-    "bone", "slot", "attachment", "group", "skin", "constraint", "event", "animation", "placeholder", "attachment"};
+static const char *const s_groups[REDDO2D_TREE_GROUPS] = {"Skins", "Constraints", "Events", "Animations", "Draw Order"};
+static const char *const s_kinds[REDDO2D_TREE_KINDS] = {"bone",        "slot",       "attachment", "group",
+                                                        "skin",        "constraint", "event",      "animation",
+                                                        "placeholder", "attachment", "slot"};
 
 // The rows as the walk puts them: the skeleton, the rows and their room and count, and the deepest depth. The skin
 // `default` and the active skin follow, REDDO2D_NONE for none, and the opened skins. Then come the child bones and the
@@ -57,7 +58,7 @@ unsigned int reddo2d_tree_counted(const Reddo2dTreeCfg *args)
         named += tree_skin_open(args->active, args->opened, skin) ? args->skeleton_read->skins[skin].links : 0u;
     }
     const unsigned int each = (args->every_skin != 0u) ? 3u : 2u;
-    return REDDO2D_TREE_GROUPS + count->bones + count->slots + (each * count->attachments) + count->skins +
+    return REDDO2D_TREE_GROUPS + count->bones + (2u * count->slots) + (each * count->attachments) + count->skins +
            count->constraints + count->events + count->animations + named;
 }
 
@@ -327,6 +328,19 @@ static void tree_group_put(TreeWalk *walk, unsigned int group, unsigned int kind
     }
 }
 
+// The group Draw Order with each `slot` under it. The last `slot` of the file draws in front, and it stands first
+static void tree_order_put(TreeWalk *walk)
+{
+    const Reddo2dSkeleton *const skeleton = walk->skeleton;
+    const unsigned int slots = skeleton->count.slots;
+    tree_put(walk, REDDO2D_TREE_GROUP, REDDO2D_TREE_DRAW_ORDER, 0u,
+             (slots > 0u) ? skeleton->slots[slots - 1u].line : 0u);
+    for (unsigned int at = slots; at > 0u; at -= 1u)
+    {
+        tree_put(walk, REDDO2D_TREE_DRAWN, at - 1u, 1u, skeleton->slots[at - 1u].line);
+    }
+}
+
 // The group Skins with each skin under it. The bones and the constraints of the active skin and of each opened skin
 // follow its row, one deeper, in the order of its keys. Each keeps the line of its own statement
 static void tree_skins_put(TreeWalk *walk)
@@ -376,6 +390,7 @@ unsigned int reddo2d_tree_rows(const Reddo2dTreeCfg *args)
     tree_bones_put(&walk);
     tree_skins_put(&walk);
     tree_group_put(&walk, REDDO2D_TREE_CONSTRAINTS, REDDO2D_TREE_CONSTRAINT, skeleton->count.constraints);
+    tree_order_put(&walk);
     tree_group_put(&walk, REDDO2D_TREE_EVENTS, REDDO2D_TREE_EVENT, skeleton->count.events);
     tree_group_put(&walk, REDDO2D_TREE_ANIMATIONS, REDDO2D_TREE_ANIMATION, skeleton->count.animations);
     return walk.count;
@@ -398,6 +413,7 @@ const char *reddo2d_tree_name(const Reddo2dTreeCfg *args)
     case REDDO2D_TREE_BONE:
         return tree_link_last(skeleton->bones[row->place].name);
     case REDDO2D_TREE_SLOT:
+    case REDDO2D_TREE_DRAWN:
         return tree_link_last(skeleton->slots[row->place].name);
     case REDDO2D_TREE_ATTACHMENT:
     case REDDO2D_TREE_PLACEHOLDER:

@@ -54,7 +54,7 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 // can show the names of its keys, at most the words of a statement less 2. The editor takes a cell at the count of the
 // rows of the file. Then the deepest depth of a row
 #define R2D_SKELETON_EDITOR_TREE_ROWS                                                                                  \
-    (REDDO2D_TREE_GROUPS + REDDO2D_BONES + REDDO2D_SLOTS + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +                \
+    (REDDO2D_TREE_GROUPS + REDDO2D_BONES + (2u * REDDO2D_SLOTS) + (3u * REDDO2D_ATTACHMENTS) + REDDO2D_SKINS +         \
      REDDO2D_CONSTRAINTS + REDDO2D_EVENTS + REDDO2D_ANIMATIONS + (REDDO2D_SKINS * (REDDO2D_WORDS - 2u)))
 #define R2D_SKELETON_EDITOR_TREE_DEEPEST 16u
 
@@ -87,12 +87,14 @@ typedef struct R2dSkeletonEditorCfg R2dSkeletonEditorCfg;
 #define R2D_SKELETON_EDITOR_SHEET_KEYS 8192u
 #define R2D_SKELETON_EDITOR_EXPANDED 64u
 
-// A row of the Dopesheet: its kind, one of REDDO2D_DOPESHEET_*, 1 for an expanded row or else 0, and the line of its
-// statement from 1. Then the place of its first key in the keys of the Dopesheet, and the count of its keys. Last come
-// the name that it shows, and the whole name of its record, empty for the overview
+// A row of the Dopesheet: its kind, one of REDDO2D_DOPESHEET_*. Then come 1 for a row that can expand or else 0, 1 for
+// an expanded row or else 0, and the line of its statement from 1. Then the place of its first key in the keys of the
+// Dopesheet, and the count of its keys. Last come the name that it shows, and the whole name of its record, empty for
+// the overview
 typedef struct
 {
     unsigned int kind;
+    unsigned int expands;
     unsigned int expanded;
     unsigned int line;
     unsigned int first;
@@ -854,9 +856,9 @@ int r2d_skeleton_editor_played(const R2dSkeletonEditorCfg *args);
 int r2d_skeleton_sheet_framed(const R2dSkeletonEditorCfg *args);
 // the row `at` of the Dopesheet collapsed where it shows its timelines, and else expanded
 void r2d_skeleton_sheet_expanded(const R2dSkeletonEditorCfg *args);
-// The key `at` of the Dopesheet selected, and its frame put on show. With `adds`, the selection keeps its keys and the
-// key leaves it where it holds it, else joins it. Without `adds`, the key alone stays selected where the selection
-// does not hold it. Its row is the row of Ctrl+A.
+// The key `at` of the Dopesheet selected with each key of its row at its frame, and its frame put on show. With `adds`,
+// the selection keeps its keys and the key leaves it where it holds it, else joins it. Without `adds`, the key alone
+// stays selected where the selection does not hold it. Its row is the row of Ctrl+A.
 //
 // The answer is the line of its statement from 1, and 0 where the Dopesheet has no such key
 unsigned long long r2d_skeleton_sheet_keyed(const R2dSkeletonEditorCfg *args);
@@ -997,6 +999,8 @@ struct R2dSkeletonEditorCfg
     int every;
     int on;
     float zoom;
+    unsigned int to;
+    int steps;
 };
 
 typedef struct
@@ -1569,6 +1573,32 @@ EMBED_TABLE_STORAGE R2dSkeletonSlotNs r2d_skeleton_slot EMBED_UNUSED = {
     .tinted = r2d_skeleton_slot_tinted,
     .blended = r2d_skeleton_slot_blended,
     .separated = r2d_skeleton_slot_separated,
+};
+
+// The `slot` of the row `at` under Draw Order put into the gap `to` of the list, 0 over its first row. Setup mode
+// writes the new order. Animate mode holds it as a change, or keys it with Auto Key. 1 where the text changed
+// (skeleton_editor_draw_order.c). The next three are in that file too
+int r2d_skeleton_draw_order_placed(const R2dSkeletonEditorCfg *args);
+// 1 where the selection has a `slot`: the picked `slot`, or that of the picked attachment
+int r2d_skeleton_draw_order_offered(const R2dSkeletonEditorCfg *args);
+// that `slot` moved by `steps` places toward the front, or toward the back below 0, as far as the list goes
+int r2d_skeleton_draw_order_stepped(const R2dSkeletonEditorCfg *args);
+// the draw order on show keyed at the frame on show. 1 where the text changed
+int r2d_skeleton_draw_order_keyed(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*placed)(const R2dSkeletonEditorCfg *args);
+    int (*offered)(const R2dSkeletonEditorCfg *args);
+    int (*stepped)(const R2dSkeletonEditorCfg *args);
+    int (*keyed)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonDrawOrderNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonDrawOrderNs, placed, offered, stepped, keyed);
+EMBED_TABLE_STORAGE R2dSkeletonDrawOrderNs r2d_skeleton_draw_order EMBED_UNUSED = {
+    .placed = r2d_skeleton_draw_order_placed,
+    .offered = r2d_skeleton_draw_order_offered,
+    .stepped = r2d_skeleton_draw_order_stepped,
+    .keyed = r2d_skeleton_draw_order_keyed,
 };
 
 // The pane `at` of R2D_SKELETON_BONE_PANE_* opened, or closed where it is open (skeleton_editor_bone_color.c). The next

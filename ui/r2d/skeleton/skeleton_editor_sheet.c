@@ -62,6 +62,9 @@ static void sheet_rows_put(const Reddo2dSkeleton *skeleton, unsigned int animati
     {
         R2dSkeletonSheetRow *const row = &editor->sheet[at];
         row->kind = rows[at].kind;
+        // the draw order has one timeline, and its record shows the keys of it
+        row->expands = (unsigned int)((rows[at].kind == REDDO2D_DOPESHEET_RECORD) &&
+                                      (rows[at].target != REDDO2D_DOPESHEET_DRAW_ORDER));
         row->expanded = rows[at].expanded;
         row->line = rows[at].line;
         row->first = rows[at].first;
@@ -213,6 +216,7 @@ static void sheet_rows_made(const Reddo2dSkeleton *skeleton, void *context)
         sheet_marks_put(skeleton, animation);
         skeleton_editor_visible_keys(skeleton, animation);
         skeleton_editor_inherit_keys(skeleton, animation);
+        skeleton_editor_drawn_keys(skeleton, animation);
         skeleton_editor_separate_read(skeleton, animation);
     }
     if (keys != NULL)
@@ -390,7 +394,7 @@ int r2d_skeleton_sheet_framed(const R2dSkeletonEditorCfg *args)
 void r2d_skeleton_sheet_expanded(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    if ((args->at >= editor->sheet_rows) || (editor->sheet[args->at].kind != REDDO2D_DOPESHEET_RECORD))
+    if ((args->at >= editor->sheet_rows) || (editor->sheet[args->at].expands == 0u))
     {
         return;
     }

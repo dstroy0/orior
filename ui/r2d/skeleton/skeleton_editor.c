@@ -120,9 +120,10 @@ void r2d_skeleton_editor_shown(const R2dSkeletonEditorCfg *args)
     editor->shown_count = 0u;
     editor->plot[2] = 0.0f;
     editor->skin = REDDO2D_NONE;
-    editor->skins_picked = 0;
+    editor->group_picked = REDDO2D_NONE;
     editor->slot_picked = REDDO2D_NONE;
     editor->slot_row = REDDO2D_NONE;
+    editor->slot_drawn = 0;
     editor->skin_picked[0] = '\0';
     editor->skin_row = REDDO2D_NONE;
     editor->duplicate_open = 0;
@@ -221,6 +222,8 @@ void r2d_skeleton_editor_view(const R2dSkeletonEditorCfg *args)
 {
     skeleton_editor_sync_viewed();
     skeleton_editor_deform_states();
+    // the rows of the draw order go to their places before the slots get their states
+    skeleton_editor_drawn_states();
     skeleton_editor_visible_states();
     skeleton_editor_skin_states();
     skeleton_editor_picks_states();

@@ -85,7 +85,11 @@ int skeleton_editor_sheet_key_kept(const Reddo2dSkeleton *skeleton, const Reddo2
     const unsigned int target = key->target;
     const unsigned int timeline = key->timeline;
     const Reddo2dDopesheetRow row = {REDDO2D_DOPESHEET_TIMELINE, target, timeline, 0u, 0u, 0u, 0u};
-    const int shown = ((s_sheet_target == REDDO2D_NONE) || (target == s_sheet_target)) &&
+    // The draw order is of all the slots, and its record shows with one of them or with Draw Order as the selection
+    const int related =
+        (timeline == REDDO2D_TIMELINE_DRAWORDER) && ((REDDO2D_SKELETON_KIND(s_sheet_target) == REDDO2D_SKELETON_SLOT) ||
+                                                     (g_skeleton_editor.group_picked == REDDO2D_TREE_DRAW_ORDER));
+    const int shown = ((s_sheet_target == REDDO2D_NONE) || (target == s_sheet_target) || related) &&
                       skeleton_editor_sync_kept(target, timeline) && skeleton_editor_active_kept(skeleton, key);
     return shown && (skeleton_editor_filter_passed(skeleton, &row, 0u, R2D_SKELETON_EDITOR_DOPESHEET) ||
                      skeleton_editor_filter_passed(skeleton, &row, 1u, R2D_SKELETON_EDITOR_DOPESHEET));

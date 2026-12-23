@@ -338,5 +338,12 @@ int program_main(int word_count, char **words)
     cli_check(tint_matches(s_plain, s_both, 1u, s_dark, s_tinted),
               "Tint Black on gives the slot and each of its keys a black dark color");
     cli_check(tint_matches(s_dark, s_tinted, 0u, s_plain, s_both), "Tint Black off takes each dark color out");
+    cli_check(tint_matches(s_plain,
+                           "time 0\nroot.hand.rgb(ff0000)\ntime 0.4\nroot.hand.rgba(00ff00ff)\ntime 1\n"
+                           "root.hand.rgb(0000ff)\n",
+                           1u, s_dark,
+                           "time 0\nroot.hand.rgb2(ff0000 000000)\ntime 0.4\nroot.hand.rgba2(00ff00ff 000000)\n"
+                           "time 1\nroot.hand.rgb2(0000ff 000000)\n"),
+              "keys with an alpha between keys with none take the dark color too");
     return cli_on_check();
 }

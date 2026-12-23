@@ -573,6 +573,7 @@ void skeletonview_drawn(const WorkCfg *args)
     hierarchy.rect = laid.tree;
     EMBED_CALL(skeletonview_tree_draw, SkeletonviewCtx, .work = &hierarchy, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_parent_draw, SkeletonviewCtx, .work = &hierarchy, .shown = &shown, .laid = &laid);
+    EMBED_CALL(skeletonview_drawn_draw, SkeletonviewCtx, .work = &hierarchy, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_properties_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid, .lit = lit);
     EMBED_CALL(skeletonview_bone_keys_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     EMBED_CALL(skeletonview_slot_keys_draw, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);

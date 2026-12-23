@@ -6,6 +6,7 @@
 // own, each value goes through its own curve. A bone takes its values from its setup pose: a turn, a place and a shear
 // add to it, and a scale multiplies it
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "draw_order.h"
 #include "pose_internal.h"
 
 // the keys of one timeline: the first, and the place after the last
@@ -238,49 +239,18 @@ static void pose_constraint_put(Reddo2dPose *pose, const PoseStep *step)
 static void pose_order_put(Reddo2dPose *pose, const Reddo2dKey *keys, unsigned int first, unsigned int end)
 {
     const unsigned int slots = pose->skeleton->count.slots;
-    unsigned int order[REDDO2D_SLOTS];
-    unsigned int unmoved[REDDO2D_SLOTS];
-    unsigned int unmoved_count = 0u;
-    unsigned int original = 0u;
-    for (unsigned int at = 0u; at < slots; at += 1u)
+    long long places[REDDO2D_SLOTS];
+    for (unsigned int slot = 0u; slot < slots; slot += 1u)
     {
-        order[at] = REDDO2D_NONE;
+        places[slot] = DRAW_ORDER_UNMOVED;
     }
     for (unsigned int at = first; at < end; at += 1u)
     {
         const unsigned int slot = REDDO2D_SKELETON_INDEX(keys[at].target);
-        while (original < slot)
-        {
-            unmoved[unmoved_count] = original;
-            unmoved_count += 1u;
-            original += 1u;
-        }
         // a place in the draw order is a whole number far inside 32 bits
-        const long long place = (long long)original + (long long)keys[at].value[0];
-        if ((place >= 0) && (place < (long long)slots) && (order[place] == REDDO2D_NONE))
-        {
-            order[place] = original;
-            original += 1u;
-        }
+        places[slot] = (long long)slot + (long long)keys[at].value[0];
     }
-    while (original < slots)
-    {
-        unmoved[unmoved_count] = original;
-        unmoved_count += 1u;
-        original += 1u;
-    }
-    for (unsigned int at = slots; at > 0u; at -= 1u)
-    {
-        if ((order[at - 1u] == REDDO2D_NONE) && (unmoved_count > 0u))
-        {
-            unmoved_count -= 1u;
-            order[at - 1u] = unmoved[unmoved_count];
-        }
-    }
-    for (unsigned int at = 0u; at < slots; at += 1u)
-    {
-        pose->order[at] = order[at];
-    }
+    draw_order_made(places, slots, pose->order);
 }
 
 // The keys of the draw order from `first` to `end`, which go by time: the keys of the last time at or before `time`

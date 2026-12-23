@@ -1,0 +1,259 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// dopesheet_order_test.c: the check of the draw order. The moves of an order make the same order again. A key takes a
+// statement for each `slot` that moves, in the place of the key that the frame has. A new order of the setup pose puts
+// the `slot` statements in that order, and each key keeps its order. The Dopesheet has one row for the draw order
+#include "../../../../../../includes/platform/platform.h"
+#include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
+#include "../../../../../../includes/reddo/reddo2d/draw_order.h"
+#include "../../../../../../includes/reddo/reddo2d/pose.h"
+#include "../../../ui/cli/cli_check.h"
+
+// the cell of the tables of the check, at the alignment of a double
+#define CHECK_CELL_DOUBLES (1u << 16u)
+// the room of the keys of a take, and the bytes of its text
+#define CHECK_KEYS 16u
+#define CHECK_TEXT 2048u
+// the slots of the skeleton of the check, and the slots of the round of each order
+#define CHECK_SLOTS 4u
+#define CHECK_ROUND 5u
+static double s_cell[CHECK_CELL_DOUBLES];
+static Reddo2dSkeleton s_skeleton;
+static Reddo2dPose s_pose;
+
+static const char s_head[] = "skeleton o\n"
+                             "fps 10\n"
+                             "bone root\n"
+                             "slot root.a color ff0000ff\n"
+                             "slot root.b\n"
+                             "bone root.arm\n"
+                             "slot root.arm.c\n"
+                             "slot root.d\n"
+                             "animation go\n";
+static const char s_turned_head[] = "skeleton o\n"
+                                    "fps 10\n"
+                                    "bone root\n"
+                                    "slot root.b\n"
+                                    "slot root.a color ff0000ff\n"
+                                    "bone root.arm\n"
+                                    "slot root.arm.c\n"
+                                    "slot root.d\n"
+                                    "animation go\n";
+
+// The text of an animation with the head `head` and the body `body` read into the skeleton of the check. The whole text
+// goes into `whole`, CHECK_TEXT bytes. The answer is its length, 0 where it does not read whole
+static unsigned int body_read(const char *head, const char *body, char *whole)
+{
+    VerbaLinea joined = mmgr_line_over(whole, CHECK_TEXT);
+    (void)mmgr_line_put(&joined, head);
+    (void)mmgr_line_put(&joined, body);
+    (void)mmgr_line_put(&joined, "end\n");
+    // the text of the check is far inside an unsigned int
+    const unsigned int length = (unsigned int)joined.at;
+    Reddo2dSkeletonCounts counts;
+    unsigned int line = 0u;
+    if ((EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = whole, .length = length,
+                    .counts_out = &counts) != REDDO2D_READ) ||
+        (EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts) > sizeof(s_cell)))
+    {
+        return 0u;
+    }
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = s_cell, .skeleton = &s_skeleton);
+    const int read = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = whole, .length = length,
+                                .skeleton = &s_skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+    return read ? length : 0u;
+}
+
+// 1 where the `length` bytes at `text` are the text `wanted`
+static int text_same(const char *text, size_t length, const char *wanted)
+{
+    return (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = wanted, .cap = CHECK_TEXT) == length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = wanted, .bytes = length) == 0);
+}
+
+// each order of CHECK_ROUND slots taken to its moves and back. 1 where each comes back
+static int orders_kept(void)
+{
+    unsigned int numbers = 1u;
+    for (unsigned int at = 0u; at < CHECK_ROUND; at += 1u)
+    {
+        numbers *= CHECK_ROUND;
+    }
+    int kept = 1;
+    unsigned int wholes = 0u;
+    for (unsigned int number = 0u; number < numbers; number += 1u)
+    {
+        // the digits of the number are the slots of the order
+        unsigned int order[CHECK_ROUND];
+        unsigned int rest = number;
+        for (unsigned int at = 0u; at < CHECK_ROUND; at += 1u)
+        {
+            order[at] = rest % CHECK_ROUND;
+            rest /= CHECK_ROUND;
+        }
+        if (draw_order_whole(order, CHECK_ROUND))
+        {
+            long long places[CHECK_ROUND];
+            unsigned int made[CHECK_ROUND];
+            const unsigned int moves = draw_order_moves(order, CHECK_ROUND, places);
+            draw_order_made(places, CHECK_ROUND, made);
+            wholes += 1u;
+            kept = kept && (moves < CHECK_ROUND) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = made, .other = order, .bytes = sizeof(order)) == 0);
+        }
+    }
+    // the orders of 5 slots are 120
+    return kept && (wholes == 120u);
+}
+
+// The order `order` keyed at the frame 4 of the body `body`. 1 where the body is then `wanted`
+static int key_matches(const char *body_text, const unsigned int *order, const char *wanted)
+{
+    char whole[CHECK_TEXT];
+    Reddo2dDopesheetEntry entries[CHECK_KEYS];
+    Reddo2dDopesheetBody body;
+    unsigned int count = 0u;
+    const unsigned int length = body_read(s_head, body_text, whole);
+    if ((length == 0u) ||
+        (EMBED_CALL(reddo2d_dopesheet.taken, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .text = whole, .length = length, .body_out = &body, .entries_out = entries,
+                    .entries_room = CHECK_KEYS, .entries_count_out = &count, .owner = g_view_owner) != REDDO2D_READ))
+    {
+        return 0;
+    }
+    static char s_text[2u * CHECK_TEXT];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_text, .src = whole + body.from, .bytes = body.bytes);
+    unsigned int bytes = body.bytes;
+    const int ordered = EMBED_CALL(reddo2d_dopesheet.ordered, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                                   .order_read = order, .frame = 4u, .entries = entries, .entries_count = count,
+                                   .entries_room = CHECK_KEYS, .entries_count_out = &count, .text_out = s_text,
+                                   .length = bytes, .text_room = sizeof(s_text), .length_out = &bytes);
+    char text[CHECK_TEXT];
+    VerbaLinea put = mmgr_line_over(text, sizeof(text));
+    unsigned int lines = 0u;
+    return ordered &&
+           EMBED_CALL(reddo2d_dopesheet.written, Reddo2dDopesheetCfg, .body = &body, .text = s_text, .entries = entries,
+                      .entries_count = count, .write = REDDO2D_DOPESHEET_MOVED, .shift = 0.0, .out = &put,
+                      .lines_out = &lines, .owner = g_view_owner) &&
+           text_same(text, put.at, wanted);
+}
+
+static void keys_checked(void)
+{
+    static const unsigned int s_swapped[CHECK_SLOTS] = {0u, 2u, 1u, 3u};
+    static const unsigned int s_setup[CHECK_SLOTS] = {0u, 1u, 2u, 3u};
+    static const unsigned int s_turned[CHECK_SLOTS] = {3u, 2u, 1u, 0u};
+    static const unsigned int s_twice[CHECK_SLOTS] = {0u, 0u, 2u, 3u};
+    cli_check(key_matches("time 0\nroot.rotate(deg 0)\n", s_swapped,
+                          "time 0\nroot.rotate(deg 0)\ntime 0.4\nroot.arm.c.draworder(-1)\n"),
+              "a key of the draw order has a statement for the slot that moves");
+    cli_check(key_matches("time 0.4\nroot.a.draworder(2)\nroot.rotate(deg 0)\nroot.b.draworder(2)\n", s_turned,
+                          "time 0.4\nroot.b.draworder(1)\nroot.arm.c.draworder(-1)\nroot.d.draworder(-3)\n"
+                          "root.rotate(deg 0)\n"),
+              "a new key takes the place of each statement of the key at its frame");
+    cli_check(key_matches("time 0\nroot.a.draworder(2)\n", s_setup,
+                          "time 0\nroot.a.draworder(2)\ntime 0.4\nroot.a.draworder(0)\n"),
+              "a key with the order of the setup pose has one move of 0");
+    cli_check(!key_matches("time 0\nroot.a.draworder(2)\n", s_twice, ""),
+              "an order that holds a slot twice takes no key");
+}
+
+// the draw order of the skeleton of the check at the time `time`, the slots by their names, into `names`
+static void order_named(double time, const char **names)
+{
+    EMBED_CALL(reddo2d_pose.setup, Reddo2dPoseCfg, .skeleton_read = &s_skeleton, .pose = &s_pose, .skin = 0u);
+    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = time);
+    for (unsigned int at = 0u; at < CHECK_SLOTS; at += 1u)
+    {
+        names[at] = s_skeleton.slots[s_pose.order[at]].name;
+    }
+}
+
+static void setup_checked(void)
+{
+    static const unsigned int s_order[CHECK_SLOTS] = {1u, 0u, 2u, 3u};
+    static const unsigned int s_same[CHECK_SLOTS] = {0u, 1u, 2u, 3u};
+    static const char s_body[] = "time 0\nroot.rotate(deg 0)\nroot.d.draworder(-3)\nroot.a.draworder(1)\ntime 1\n"
+                                 "root.a.draworder(0)\n";
+    static const char s_wanted[] = "time 0\nroot.rotate(deg 0)\nroot.a.draworder(0)\nroot.d.draworder(-3)\ntime 1\n"
+                                   "root.a.draworder(-1)\n";
+    // the lines of the text before the first statement that moves, and the bytes of those lines
+    static const char s_before[] = "skeleton o\nfps 10\nbone root\n";
+    char whole[CHECK_TEXT];
+    char text[CHECK_TEXT];
+    const unsigned int length = body_read(s_head, s_body, whole);
+    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    (void)mmgr_line_put(&out, s_before);
+    unsigned int lines[2] = {0u, 0u};
+    const int made = (length != 0u) && EMBED_CALL(reddo2d_dopesheet.reordered, Reddo2dDopesheetCfg,
+                                                  .skeleton_read = &s_skeleton, .order_read = s_order, .text = whole,
+                                                  .length = length, .out = &out, .lines_out = lines);
+    // the run ends with the last key, and the `end` of the animation follows it
+    (void)mmgr_line_put(&out, "end\n");
+    char wanted[CHECK_TEXT];
+    char first[2][REDDO2D_CHAIN_BYTES * CHECK_SLOTS];
+    const char *names[CHECK_SLOTS];
+    for (unsigned int turn = 0u; turn < 2u; turn += 1u)
+    {
+        VerbaLinea named = mmgr_line_over(first[turn], sizeof(first[turn]));
+        const int read =
+            body_read((turn == 0u) ? s_head : s_turned_head, (turn == 0u) ? s_body : s_wanted, wanted) != 0u;
+        for (unsigned int key = 0u; read && (key < 2u); key += 1u)
+        {
+            order_named((double)key, names);
+            for (unsigned int at = 0u; at < CHECK_SLOTS; at += 1u)
+            {
+                mmgr_line_put(&named, names[at]);
+                mmgr_line_ch(&named, ' ');
+            }
+        }
+        (void)mmgr_line_finish(&named);
+    }
+    cli_check(made && (lines[0] == 4u) && (lines[1] == 16u) && text_same(text, out.at, wanted),
+              "a new order of the setup pose puts the slot statements in it, and gives each key new moves");
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0],
+                         .other = "root.d root.a root.b root.arm.c root.a root.b root.arm.c root.d ",
+                         .cap = sizeof(first[0])) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = first[0], .other = first[1], .cap = sizeof(first[0])),
+              "each key keeps its order across a new order of the setup pose");
+    VerbaLinea none = mmgr_line_over(text, sizeof(text));
+    cli_check((body_read(s_head, s_body, whole) != 0u) &&
+                  !EMBED_CALL(reddo2d_dopesheet.reordered, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton,
+                              .order_read = s_same, .text = whole, .length = length, .out = &none, .lines_out = lines),
+              "the order that the setup pose has changes nothing");
+}
+
+static void row_checked(void)
+{
+    char whole[CHECK_TEXT];
+    Reddo2dDopesheetRow rows[8];
+    Reddo2dDopesheetKey keys[CHECK_KEYS];
+    unsigned int rows_count = 0u;
+    unsigned int keys_count = 0u;
+    static const unsigned int s_expanded[1] = {REDDO2D_DOPESHEET_DRAW_ORDER};
+    const int made =
+        (body_read(s_head, "time 0\nroot.d.draworder(-3)\nroot.a.draworder(1)\ntime 1\nroot.a.draworder(0)\n", whole) !=
+         0u) &&
+        (EMBED_CALL(reddo2d_dopesheet.made, Reddo2dDopesheetCfg, .skeleton_read = &s_skeleton, .animation = 0u,
+                    .expanded = s_expanded, .expansions = 1u, .rows_out = rows, .rows_room = 8u, .keys_out = keys,
+                    .keys_room = CHECK_KEYS, .rows_count_out = &rows_count, .keys_count_out = &keys_count,
+                    .owner = g_view_owner) == REDDO2D_READ);
+    cli_check(made && (rows_count == 2u) && (rows[1].keys == 3u) && (rows[1].line == 12u) && (rows[1].expanded == 0u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg,
+                             .src = EMBED_CALL(reddo2d_dopesheet.name, Reddo2dDopesheetCfg,
+                                               .skeleton_read = &s_skeleton, .row = &rows[1]),
+                             .other = "Draw Order", .cap = 16u),
+              "the draw order has one row in the Dopesheet, with the keys of each slot");
+}
+
+int program_main(int word_count, char **words)
+{
+    (void)word_count;
+    (void)words;
+    (void)pool_made(POOL_BYTES);
+    cli_check(orders_kept(), "the moves of each order of five slots make the order again");
+    keys_checked();
+    setup_checked();
+    row_checked();
+    return cli_on_check();
+}

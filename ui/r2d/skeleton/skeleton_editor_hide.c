@@ -41,6 +41,16 @@ void skeleton_editor_hidden_read(void)
             s_hidden.slots[place / 64u] |= 1ULL << (place % 64u);
         }
     }
+    // the rows of the draw order stand after the hierarchy, and take the dots of its slots
+    for (unsigned int at = 0u; at < editor->rows; at += 1u)
+    {
+        const unsigned int place = editor->tree_places[at];
+        if ((editor->tree[at].kind == REDDO2D_TREE_DRAWN) && (place < REDDO2D_SLOTS))
+        {
+            const int off = ((s_hidden.slots[place / 64u] >> (place % 64u)) & 1ULL) != 0ULL;
+            editor->tree[at].viewport = off ? R2D_SKELETON_TREE_DOT_OFF : R2D_SKELETON_TREE_DOT_ON;
+        }
+    }
     for (unsigned int word = 0u; word < REDDO2D_POSE_BONE_WORDS; word += 1u)
     {
         editor->bones_viewed[word] = editor->bones_shown[word] & ~s_hidden.bones[word];
@@ -79,19 +89,34 @@ void skeleton_editor_hidden_posed(Reddo2dPose *pose)
     }
 }
 
+// The row whose dot the row `row` shows. A `slot` under Draw Order shows that of its row in the hierarchy
+static unsigned int hide_row(unsigned int row)
+{
+    const SkeletonEditor *const editor = &g_skeleton_editor;
+    unsigned int found = row;
+    for (unsigned int at = 0u; (row < editor->rows) && (editor->tree[row].kind == REDDO2D_TREE_DRAWN) && (at < row);
+         at += 1u)
+    {
+        const int own =
+            (editor->tree[at].kind == REDDO2D_TREE_SLOT) && (editor->tree_places[at] == editor->tree_places[row]);
+        found = own ? at : found;
+    }
+    return found;
+}
+
 void r2d_skeleton_hide_turned(const R2dSkeletonEditorCfg *args)
 {
     SkeletonEditor *const editor = &g_skeleton_editor;
-    if ((args->at >= editor->rows) || (editor->tree[args->at].viewport == R2D_SKELETON_TREE_DOT_NONE))
+    const unsigned int row = hide_row(args->at);
+    if ((row >= editor->rows) || (editor->tree[row].viewport == R2D_SKELETON_TREE_DOT_NONE))
     {
         return;
     }
-    const unsigned int state = (editor->tree[args->at].viewport == R2D_SKELETON_TREE_DOT_ON) ? R2D_SKELETON_TREE_DOT_OFF
-                                                                                             : R2D_SKELETON_TREE_DOT_ON;
-    const unsigned int depth = editor->tree[args->at].depth;
-    editor->tree[args->at].viewport = state;
-    for (unsigned int at = args->at + 1u; args->every && (at < editor->rows) && (editor->tree[at].depth > depth);
-         at += 1u)
+    const unsigned int state =
+        (editor->tree[row].viewport == R2D_SKELETON_TREE_DOT_ON) ? R2D_SKELETON_TREE_DOT_OFF : R2D_SKELETON_TREE_DOT_ON;
+    const unsigned int depth = editor->tree[row].depth;
+    editor->tree[row].viewport = state;
+    for (unsigned int at = row + 1u; args->every && (at < editor->rows) && (editor->tree[at].depth > depth); at += 1u)
     {
         const int dotted = editor->tree[at].viewport != R2D_SKELETON_TREE_DOT_NONE;
         editor->tree[at].viewport = dotted ? state : R2D_SKELETON_TREE_DOT_NONE;

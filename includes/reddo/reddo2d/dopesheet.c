@@ -58,6 +58,9 @@ static unsigned int dopesheet_frame(double time, double fps)
     return (frames > 0.0) ? (unsigned int)(frames + 0.5) : 0u;
 }
 
+// the name of the record of the draw order, as Spine has it
+static const char s_draw_order[] = "Draw Order";
+
 // the line of the record at `target`, a bone, a `slot`, a constraint or an event
 static unsigned int dopesheet_record_line(const Reddo2dSkeleton *skeleton, unsigned int target)
 {
@@ -138,14 +141,17 @@ static void dopesheet_records_put(DopesheetWalk *walk, const Reddo2dDopesheetCfg
         {
             to += 1u;
         }
-        Reddo2dDopesheetRow *const record = dopesheet_row_put(walk, REDDO2D_DOPESHEET_RECORD, target, REDDO2D_NONE,
-                                                              dopesheet_record_line(walk->skeleton, target));
+        const int drawn = target == REDDO2D_DOPESHEET_DRAW_ORDER;
+        const unsigned int line =
+            drawn ? walk->skeleton->keys[walk->orders[from].key].line : dopesheet_record_line(walk->skeleton, target);
+        Reddo2dDopesheetRow *const record =
+            dopesheet_row_put(walk, REDDO2D_DOPESHEET_RECORD, target, REDDO2D_NONE, line);
         if (record == NULL)
         {
             return;
         }
         dopesheet_keys_put(walk, record, from, to);
-        record->expanded = (unsigned int)dopesheet_expanded(args, target);
+        record->expanded = (unsigned int)(!drawn && dopesheet_expanded(args, target));
         unsigned int part = (record->expanded != 0u) ? from : to;
         while ((part < to) && !walk->full)
         {
@@ -189,7 +195,10 @@ unsigned int reddo2d_dopesheet_made(const Reddo2dDopesheetCfg *args)
     {
         const unsigned int place = animation->first_key + at;
         const Reddo2dKey *const key = &skeleton->keys[place];
-        orders[count] = (DopesheetOrder){key->target, key->timeline, dopesheet_frame(key->time, skeleton->fps), place};
+        // the keys of the draw order of each `slot` go on one record
+        const int drawn = key->timeline == REDDO2D_TIMELINE_DRAWORDER;
+        orders[count] = (DopesheetOrder){drawn ? REDDO2D_DOPESHEET_DRAW_ORDER : key->target, key->timeline,
+                                         dopesheet_frame(key->time, skeleton->fps), place};
         const int kept = (args->key_kept == NULL) || args->key_kept(skeleton, key);
         // a key that shows adds 1, and another adds 0
         count += (unsigned int)(kept != 0);
@@ -229,6 +238,10 @@ const char *reddo2d_dopesheet_name(const Reddo2dDopesheetCfg *args)
     {
         return EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = row->timeline);
     }
+    if (row->target == REDDO2D_DOPESHEET_DRAW_ORDER)
+    {
+        return s_draw_order;
+    }
     // the kinds of the table of names map to the kinds of the tree, each record of its own kind
     static const unsigned int s_tree_kinds[REDDO2D_SKELETON_EVENT + 1u] = {
         REDDO2D_TREE_BONE, REDDO2D_TREE_BONE, REDDO2D_TREE_SLOT, REDDO2D_TREE_CONSTRAINT, REDDO2D_TREE_EVENT};
@@ -246,6 +259,10 @@ const char *reddo2d_dopesheet_record(const Reddo2dDopesheetCfg *args)
     if (args->row->kind == REDDO2D_DOPESHEET_OVERVIEW)
     {
         return "";
+    }
+    if (target == REDDO2D_DOPESHEET_DRAW_ORDER)
+    {
+        return s_draw_order;
     }
     switch (REDDO2D_SKELETON_KIND(target))
     {
