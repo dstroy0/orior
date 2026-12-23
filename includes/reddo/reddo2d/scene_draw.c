@@ -237,9 +237,21 @@ static void draw_part(SceneDraw *draw, embed_i32 x, embed_i32 y, const float mat
     draw->refused += recorded ? 0u : 1u;
 }
 
+// the place `place` of the room in 16.16, at its nearest whole pixel where `game` snaps its sprites, else as it is
+static embed_i64 draw_snapped(const Reddo2dGame *game, embed_i64 place)
+{
+    if (game->grid_snapping != REDDO2D_SNAPPING_PIXEL)
+    {
+        return place;
+    }
+    // a place is a sum of a few terms of 32 bits, and thus the product fits 64
+    return ((place + (SCENE_WHOLE / 2)) >> REDDO2D_FIXED_SHIFT) * SCENE_WHOLE;
+}
+
 // The top left in 16.16 of the layer `at` of `map` in the view of the draw. The view of the world moves it by the share
-// that its parallax gives. Its speed moves it by a place between the two steps. A view of an editor then sees it from
-// its own place. An offset has no bound but its 32 bits, and thus the sums take 64
+// that its parallax gives. Its speed moves it by a place between the two steps. Its place in the room then snaps where
+// the game snaps. A view of an editor sees it from its own place. An offset has no bound but its 32 bits, and thus the
+// sums take 64
 static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned int at, embed_i64 *x, embed_i64 *y)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
@@ -249,8 +261,10 @@ static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned i
     // each term has 32 bits, and thus their sum fits 64
     const embed_i64 place_x = (embed_i64)layer->offset_x + moved_x + draw->own_x;
     const embed_i64 place_y = (embed_i64)layer->offset_y + moved_y + draw->own_y;
-    *x = place_x - (((embed_i64)draw->own_x * layer->parallax_x) / SCENE_WHOLE) - draw->view_x;
-    *y = place_y - (((embed_i64)draw->own_y * layer->parallax_y) / SCENE_WHOLE) - draw->view_y;
+    const embed_i64 share_x = ((embed_i64)draw->own_x * layer->parallax_x) / SCENE_WHOLE;
+    const embed_i64 share_y = ((embed_i64)draw->own_y * layer->parallax_y) / SCENE_WHOLE;
+    *x = draw_snapped(world->game, place_x - share_x) - draw->view_x;
+    *y = draw_snapped(world->game, place_y - share_y) - draw->view_y;
 }
 
 // The tile that the animation `animation` of `tileset` shows at the time `time` in milliseconds. A frame shows from its
@@ -601,7 +615,8 @@ static void draw_live(SceneDraw *draw, unsigned int row, unsigned int sprite, em
     scene_live_walked(&view, &instance, draw_capsule, &live);
 }
 
-// The instance at the row `row` with the sprite `sprite`, at its frame and its place between the two steps
+// The instance at the row `row` with the sprite `sprite`, at its frame and its place between the two steps. That place
+// snaps where the game snaps
 static void draw_instance(SceneDraw *draw, unsigned int row, unsigned int sprite)
 {
     const Reddo2dWorld *const world = draw->world;
@@ -609,8 +624,10 @@ static void draw_instance(SceneDraw *draw, unsigned int row, unsigned int sprite
     const Reddo2dObject *const object = &world->game->objects[world->object[row]];
     const embed_i32 blend = object->value[REDDO2D_OBJECT_IMAGE_BLEND];
     const DrawRole role = draw_role(object);
-    const embed_i32 x = scene_seen(scene_between(world->xprevious[row], world->x[row], draw->alpha), draw->view_x);
-    const embed_i32 y = scene_seen(scene_between(world->yprevious[row], world->y[row], draw->alpha), draw->view_y);
+    const embed_i64 place_x = scene_between(world->xprevious[row], world->x[row], draw->alpha);
+    const embed_i64 place_y = scene_between(world->yprevious[row], world->y[row], draw->alpha);
+    const embed_i32 x = scene_seen(draw_snapped(world->game, place_x), draw->view_x);
+    const embed_i32 y = scene_seen(draw_snapped(world->game, place_y), draw->view_y);
     if (scene->live[sprite] != NULL)
     {
         draw_live(draw, row, sprite, x, y, draw_tinted(world->image_alpha[row], blend), role);
@@ -672,9 +689,13 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
 {
     const Reddo2dWorld *const world = args->world_read;
     const embed_i32 alpha = draw_inside(args->alpha, 0, SCENE_WHOLE);
-    const Reddo2dSceneView own = {scene_between(world->view_xprevious, world->view_x, alpha),
-                                  scene_between(world->view_yprevious, world->view_y, alpha), world->view_width,
-                                  world->view_height, NULL};
+    const embed_i64 own_x = scene_between(world->view_xprevious, world->view_x, alpha);
+    const embed_i64 own_y = scene_between(world->view_yprevious, world->view_y, alpha);
+    // The view of the world snaps as its sprites do. It lies inside 32767 pixels, and thus the snap holds in 32 bits.
+    // The view of an editor stays at its place
+    const Reddo2dSceneView own = {(embed_i32)draw_snapped(world->game, own_x),
+                                  (embed_i32)draw_snapped(world->game, own_y), world->view_width, world->view_height,
+                                  NULL};
     const Reddo2dSceneView *const seen = (args->seen != NULL) ? args->seen : &own;
     SceneDraw draw = {args->scene, world, args->compositor, args->surface, seen->x, seen->y, alpha,
                       // the scale of a window is a small whole number

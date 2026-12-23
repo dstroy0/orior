@@ -292,6 +292,76 @@ static void drawn_checked(void)
               "a layer draws between the two places that its speed gives");
 }
 
+// the hero at `place` across the room in both of its steps, and the view of the world at `view`, each in 16.16
+static void snap_placed(unsigned int hero, embed_i32 place, embed_i32 view)
+{
+    s_world.x[hero] = place;
+    s_world.xprevious[hero] = place;
+    s_world.view_x = view;
+    s_world.view_xprevious = view;
+}
+
+// The world drawn with the snap `snapping`. The answer is the place across of the hero, and the place across of the
+// first tile of the ground goes into `ground`
+static embed_i32 snap_drawn(unsigned int snapping, embed_i32 *ground)
+{
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    s_game.grid_snapping = snapping;
+    (void)drawn(REDDO2D_FIXED(1));
+    *ground = surface->layer[REDDO2D_LAYER_NEAR].shown[0].x;
+    return surface->layer[REDDO2D_LAYER_INSTANCES].shown[1].x;
+}
+
+// The places of the hero and of the ground, with no snap and with the snap. A region starts at a whole pixel of the
+// window, and thus a region with no snap rounds down. The snap goes to the nearest pixel. A sprite with a scale keeps
+// the parts of a pixel where the game does not snap. Only the draw snaps, and the world keeps each place
+static void snapped_checked(void)
+{
+    const unsigned int hero = row_of("hero");
+    embed_i32 ground = 0;
+    s_world.hspeed[hero] = 0;
+    snap_placed(hero, REDDO2D_FIXED(12) + 0xA000, 0);
+    cli_check(snap_drawn(REDDO2D_SNAPPING_NONE, &ground) == REDDO2D_FIXED(11),
+              "a sprite with no snap starts at the whole pixel before it");
+    cli_check(snap_drawn(REDDO2D_SNAPPING_PIXEL, &ground) == REDDO2D_FIXED(12),
+              "0.625 of a pixel snaps to the next pixel");
+    snap_placed(hero, REDDO2D_FIXED(12) + 0x6000, 0);
+    cli_check((snap_drawn(REDDO2D_SNAPPING_PIXEL, &ground) == REDDO2D_FIXED(11)) &&
+                  (s_world.x[hero] == (REDDO2D_FIXED(12) + 0x6000)),
+              "0.375 snaps back, and the world keeps its place");
+    // the view snaps to 0. The hero then stands at 13 in the view, less its pivot, and the ground stands at 0
+    snap_placed(hero, REDDO2D_FIXED(12) + 0xA000, 0x4000);
+    cli_check((snap_drawn(REDDO2D_SNAPPING_NONE, &ground) == REDDO2D_FIXED(11)) && (ground == REDDO2D_FIXED(-1)),
+              "a view with no snap moves the sprites and the tiles by its part of a pixel");
+    cli_check((snap_drawn(REDDO2D_SNAPPING_PIXEL, &ground) == REDDO2D_FIXED(12)) && (ground == 0) &&
+                  (s_world.view_x == 0x4000),
+              "the view snaps as a sprite does, and the world keeps its view");
+    // the view of an editor keeps its place, and the room under it snaps
+    const Reddo2dSceneView seen = {0x4000, 0, REDDO2D_FIXED(CHECK_WIDTH), REDDO2D_FIXED(CHECK_HEIGHT), NULL};
+    snap_placed(hero, REDDO2D_FIXED(12) + 0xA000, 0);
+    (void)EMBED_CALL(reddo2d_scene.drawn, Reddo2dSceneCfg, .scene = &s_scene, .owner = g_view_owner,
+                     .world_read = &s_world, .compositor = &s_compositor, .surface = 0u, .alpha = REDDO2D_FIXED(1),
+                     .seen = &seen);
+    const CompositorSurface *const surface = &s_compositor.surface[0];
+    cli_check((surface->layer[REDDO2D_LAYER_NEAR].shown[0].x == REDDO2D_FIXED(-1)) &&
+                  (surface->layer[REDDO2D_LAYER_INSTANCES].shown[1].x == REDDO2D_FIXED(11)),
+              "the view of an editor does not snap");
+    s_world.layer_x[1] = 0x9000;
+    s_world.layer_xprevious[1] = 0x9000;
+    cli_check((snap_drawn(REDDO2D_SNAPPING_NONE, &ground) != 0) && (ground == 0),
+              "a layer with no snap starts at the whole pixel before it");
+    cli_check((snap_drawn(REDDO2D_SNAPPING_PIXEL, &ground) != 0) && (ground == REDDO2D_FIXED(1)),
+              "a layer of the map snaps to the nearest pixel");
+    s_world.layer_x[1] = 0;
+    s_world.layer_xprevious[1] = 0;
+    s_world.image_xscale[hero] = REDDO2D_FIXED(2);
+    cli_check(snap_drawn(REDDO2D_SNAPPING_NONE, &ground) == (REDDO2D_FIXED(10) + 0xA000),
+              "a sprite with a scale and no snap keeps its part of a pixel");
+    cli_check(snap_drawn(REDDO2D_SNAPPING_PIXEL, &ground) == REDDO2D_FIXED(11), "a sprite with a scale snaps too");
+    s_world.image_xscale[hero] = REDDO2D_FIXED(1);
+    s_game.grid_snapping = REDDO2D_SNAPPING_NONE;
+}
+
 // A game of three lights: the sun over all, a spot on the hero, and the coin as the sprite of a light. The box of the
 // mask of the hero is a caster, and the light of the coin draws first
 static const char s_lit_text[] = "game lit\n"
@@ -1073,6 +1143,7 @@ int program_main(int word_count, char **words)
     (void)pool_made(POOL_BYTES);
     made_checked();
     drawn_checked();
+    snapped_checked();
     lights_checked();
     outlines_checked();
     meshes_checked();

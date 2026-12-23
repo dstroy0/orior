@@ -117,8 +117,9 @@ Reference Resolution. Each statement takes one word and comes once at most.
 | `retro_aa` | bilinear: the edges of the pixels are softer, and the picture shimmers less |
 | `point` | the nearest pixel: the pixels stay sharp |
 
-The window shows each `crop_frame` as `windowbox`, and each `grid_snapping` as `none`. Thus the three statements change
-no pixel.
+The window shows each `crop_frame` as `windowbox`. Thus `filter_mode` changes no pixel, and `upscale_render_texture`
+shows as `none`. The snap of `pixel_snapping` also moves the view and each layer of the map to a whole pixel. The
+lights stay at their places in the room.
 
 ## Maps
 
