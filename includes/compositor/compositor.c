@@ -734,15 +734,17 @@ int compositor_capsule(const CompositorCapsuleCfg *args)
     const embed_i64 top = ((args->y0 < args->y1) ? args->y0 : args->y1) - out;
     const embed_i64 bottom = ((args->y0 < args->y1) ? args->y1 : args->y0) + out;
     const embed_i64 reach = COMPOSITOR_CAPSULE_REACH << COMPOSITOR_FIXED_SHIFT;
-    if ((args->radius < 0) || (left < -reach) || (top < -reach) || (right > reach) || (bottom > reach) ||
+    // two places inside the reach can be two times the reach apart
+    const int sides = ((right - left) <= reach) && ((bottom - top) <= reach);
+    if ((args->radius < 0) || !sides || (left < -reach) || (top < -reach) || (right > reach) || (bottom > reach) ||
         !compositor_shadow_valid(args->shadow, args->cutoff, args->caster_layers))
     {
         return 0;
     }
     // the top end is at the right where the line goes down to the left
     const int turned = (args->y0 < args->y1) ? (args->x0 > args->x1) : (args->x1 > args->x0);
-    // Each side of the box lies inside the reach, and its 16.16 fits an int. The shadow role, the cutoff and the caster
-    // layers each fit a byte
+    // Each place and each side of the box stays inside the reach, and its 16.16 fits an int. The shadow role, the
+    // cutoff and the caster layers each fit a byte
     const CompositorCommand command = {.type = COMPOSITOR_CAPSULE,
                                        .color = args->color,
                                        .x = (embed_i32)left,

@@ -5,7 +5,8 @@
 // line of no length is a disc. A slant line goes from its top end to its bottom end, at the right or at the left.
 //
 // The vector row gives the pixels of the scalar row. The same capsule again marks no tile, and a capsule that moves
-// marks its tiles. A radius below 0 records nothing
+// marks its tiles. A radius below 0 records nothing, and a box with a side past 32767 pixels
+// records nothing
 #include "../../../../../includes/compositor/compositor.h"
 #include "../cli/cli_check.h"
 
@@ -120,6 +121,9 @@ static void refusals_checked(void)
     cli_check(!capsule_composed(10.0f, 10.0f, 20.0f, 10.0f, -1.0f, &marked) &&
                   !capsule_composed(10.0f, 10.0f, 32767.0f, 10.0f, 1.0f, &marked),
               "a radius below 0 or a place past 32767 pixels records nothing");
+    cli_check(!capsule_composed(-20000.0f, 10.0f, 20000.0f, 10.0f, 1.0f, &marked) &&
+                  !capsule_composed(10.0f, -20000.0f, 10.0f, 20000.0f, 1.0f, &marked),
+              "a box with a side past 32767 pixels records nothing");
 }
 
 int program_main(int word_count, char **words)
@@ -129,9 +133,8 @@ int program_main(int word_count, char **words)
     const CompositorLimitsCfg limits = {256u, 192u, 64u, 4u, 32u, 64u, 2u, 64u, 64u};
     cli_check(EMBED_CALL(compositor_compositor.init, CompositorInitCfg, .compositor = &s_compositor, .limits = limits,
                          .block = s_block, .bytes = sizeof(s_block)) &&
-                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor,
-                             .surface = 0u, .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = 0xff000000u,
-                             .retained = 0u),
+                  EMBED_CALL(compositor_surface.open, CompositorSurfaceCfg, .compositor = &s_compositor, .surface = 0u,
+                             .width = TEST_WIDTH, .height = TEST_HEIGHT, .clear = 0xff000000u, .retained = 0u),
               "the compositor and its surface open");
     across_checked();
     disc_checked();

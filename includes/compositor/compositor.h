@@ -737,8 +737,8 @@ int compositor_sprite(const CompositorSpriteCfg *args);
 // share of the color that the distance from its middle to the edge gives, from 0 to 1. A line of no length is a disc.
 // `shadow`, `cutoff`, `caster_layers`, `rendering` and `unlit` are as for a region.
 //
-// The result is 1, or 0 as for a fill. It is 0 where the radius is below 0, or the box passes 32767 pixels. It is 0
-// for a shadow part that a region refuses
+// The result is 1, or 0 as for a fill. It is 0 where the radius is below 0, or where a place or a side of the box
+// passes 32767 pixels. It is 0 for a shadow part that a region refuses
 int compositor_capsule(const CompositorCapsuleCfg *args);
 // `count` pixels of the capsule from `from_x`, `from_y` to `to_x`, `to_y` with the radius `radius` into `pixels`. The
 // middle of the first pixel is at x, y, and the next pixels go across. Each pixel is `color` times its share. The call
