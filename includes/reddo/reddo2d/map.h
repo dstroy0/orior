@@ -47,6 +47,12 @@ typedef struct Reddo2dMapCfg Reddo2dMapCfg;
 #define REDDO2D_MAP_TMX 0u
 #define REDDO2D_MAP_TMJ 1u
 
+// the orientation of a map, in the words of Tiled
+#define REDDO2D_MAP_ORTHOGONAL 0u
+#define REDDO2D_MAP_ISOMETRIC 1u
+#define REDDO2D_MAP_STAGGERED 2u
+#define REDDO2D_MAP_HEXAGONAL 3u
+
 // A layer in the order of the file. It holds what it is, its name, and its offset in 16.16 pixels. Its parallax is
 // 16.16, 1 for a layer that moves with the view. Its opacity is 16.16 from 0 to 1, and visible is 1 or 0. A layer of
 // tiles holds its first gid in the gids of the map, a layer of objects its first object, each with its count. A layer
@@ -119,8 +125,15 @@ typedef struct
 #define REDDO2D_MAP_CELLS (2u + REDDO2D_MAP_TILESETS)
 
 // A map as the read gives it. It holds its size in tiles, and the width and the height of a tile in pixels, each
-// above 0. Then come its tables, each with its count. They are the layers, the tilesets, the objects, and the gids of
-// its layers of tiles, layer after layer. Last of them are the flags of the tilesets in the map file.
+// above 0.
+//
+// Then it holds its orientation, a code of REDDO2D_MAP_ORTHOGONAL and those after it. A hexagonal map holds the side of
+// its hexagon in pixels. A staggered or hexagonal map holds 1 where it staggers on x, else 0 for y. Then it holds 1
+// where the first row or column moves, as the index `even` of Tiled has it. The read takes an orthogonal map alone, and
+// gives each of these four a 0.
+//
+// Then come its tables, each with its count. They are the layers, the tilesets, the objects, and the gids of its layers
+// of tiles, layer after layer. Last of them are the flags of the tilesets in the map file.
 //
 // The finish gives the names of the flags in order, each a bit, and the bits of each gid. Then it gives the bits of
 // each place, the flips that the gids of its layers hold, and the grid of the solid tiles. Last are the cells of the
@@ -131,6 +144,10 @@ typedef struct
     unsigned int height;
     unsigned int tile_width;
     unsigned int tile_height;
+    unsigned int orientation;
+    unsigned int hex_side;
+    unsigned int stagger_x;
+    unsigned int stagger_even;
     Reddo2dMapLayer *layers;
     unsigned int layers_count;
     Reddo2dMapTileset *tilesets;
