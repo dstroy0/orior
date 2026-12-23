@@ -4086,3 +4086,7 @@ number	source
 0x0ff8	utils/test/src/includes/reddo/reddo2d/unity_project_test.c
 0x0ff9	utils/test/src/includes/reddo/reddo2d/unity_texture_test.c
 0x0ffa	utils/test/src/includes/reddo/reddo2d/unity_yaml_test.c
+0x0ffb	includes/reddo/reddo2d/edit_slots.c
+0x0ffc	includes/reddo/reddo2d/edit_transform.c
+0x0ffd	utils/test/src/includes/reddo/reddo2d/edit_slots_test.c
+0x0ffe	utils/test/src/includes/reddo/reddo2d/runner_seen_test.c

@@ -44,6 +44,17 @@ _Static_assert(REDDO2D_LAYER_FRONT < COMPOSITOR_LAYERS, "the layers of a light a
 #define REDDO2D_TEXT_FACE 0u
 #define REDDO2D_TEXT_COLOR 0xffffffffu
 
+// The view of an editor, its top left and its size in 16.16 of the room. A draw shows it in place of the view of the
+// world. Each thing stands where the view of the world has it. Thus a layer with a parallax goes with the view of
+// the world, and the two views show the same place of it
+typedef struct
+{
+    embed_i32 x;
+    embed_i32 y;
+    embed_i32 width;
+    embed_i32 height;
+} Reddo2dSceneView;
+
 // What an image of a scene is: a page of an atlas, the image of a tileset, or the image of an image layer. Then the
 // normal map and the mask of one of those images, `<name>_n.png` and `<name>_m.png` beside its file
 #define REDDO2D_SCENE_PAGE 0u
@@ -255,9 +266,12 @@ unsigned int reddo2d_scene_texts(const Reddo2dSceneCfg *args);
 //
 // A game with lights gives the compositor its lamps, its blend styles and the edges of its shadow casters before the
 // record (scene_light.c). They take their cell from `owner` at their counts. A region on a layer that a lamp lights
-// then reads its normal map and its mask, where its image has them. The answer is the count of the commands that the
-// compositor refused, 0 for a whole draw. It also counts each lamp and edge that the compositor refused. Where the pool
-// has no cell for them, it counts each lamp and edge of the draw, and the draw lights none
+// then reads its normal map and its mask, where its image has them. The draw shows the view `seen`, or the view of the
+// world where it is NULL.
+//
+// The answer is the count of the commands that the compositor refused, 0 for a whole draw. It also counts each lamp and
+// edge that the compositor refused. Where the pool has no cell for them, it counts each lamp and edge of the draw, and
+// the draw lights none
 unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args);
 // The texts of the draw of the GUI of `world_read` laid into `scene` at the places of the window. The view shows at the
 // whole scale `scale` with its top left at `left`, `top`, and `clip` is the view in the window. The rules of the game
@@ -298,6 +312,7 @@ struct Reddo2dSceneCfg
     unsigned int image;
     Reddo2dSceneFrame *frame_out;
     const Raster *images;
+    const Reddo2dSceneView *seen;
 };
 
 typedef struct

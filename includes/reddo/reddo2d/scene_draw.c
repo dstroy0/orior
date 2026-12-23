@@ -27,7 +27,8 @@
 
 // A draw. It holds the scene, the world, the surface of the compositor and the view in 16.16. Then it holds the
 // share of the way between the two steps and the scale of the drawn frames. Then it holds the count of the commands
-// that the compositor refused. Last are the bits of the layers that a lamp lights
+// that the compositor refused. Then come the bits of the layers that a lamp lights. Last are the size of the view and
+// the place of the view of the world, in 16.16
 typedef struct
 {
     Reddo2dScene *scene;
@@ -40,6 +41,10 @@ typedef struct
     embed_i32 scale;
     unsigned int refused;
     embed_u32 lit;
+    embed_i32 width;
+    embed_i32 height;
+    embed_i32 own_x;
+    embed_i32 own_y;
 } SceneDraw;
 
 // `value` over `size`, rounded down, with `size` above 0
@@ -192,17 +197,20 @@ static void draw_part(SceneDraw *draw, embed_i32 x, embed_i32 y, const float mat
     draw->refused += recorded ? 0u : 1u;
 }
 
-// The top left in 16.16 of the layer `at` of `map`, moved by the share of the view that its parallax gives. It also
-// moves by the place that its speed gives, between the two steps
+// The top left in 16.16 of the layer `at` of `map` in the view of the draw. The view of the world moves it by the share
+// that its parallax gives. Its speed moves it by a place between the two steps. A view of an editor then sees it from
+// its own place
 static void draw_origin(const SceneDraw *draw, const Reddo2dMap *map, unsigned int at, embed_i32 *x, embed_i32 *y)
 {
     const Reddo2dMapLayer *const layer = &map->layers[at];
     const Reddo2dWorld *const world = draw->world;
     const embed_i32 moved_x = scene_between(world->layer_xprevious[at], world->layer_x[at], draw->alpha);
     const embed_i32 moved_y = scene_between(world->layer_yprevious[at], world->layer_y[at], draw->alpha);
-    // a view inside 32767 pixels times a parallax stays inside 32 bits after the shift
-    *x = layer->offset_x + moved_x - (embed_i32)(((embed_i64)draw->view_x * layer->parallax_x) / SCENE_WHOLE);
-    *y = layer->offset_y + moved_y - (embed_i32)(((embed_i64)draw->view_y * layer->parallax_y) / SCENE_WHOLE);
+    // each term has 32 bits, and thus their sum fits 64
+    const embed_i64 place_x = (embed_i64)layer->offset_x + moved_x + draw->own_x;
+    const embed_i64 place_y = (embed_i64)layer->offset_y + moved_y + draw->own_y;
+    *x = scene_seen(place_x - (((embed_i64)draw->own_x * layer->parallax_x) / SCENE_WHOLE), draw->view_x);
+    *y = scene_seen(place_y - (((embed_i64)draw->own_y * layer->parallax_y) / SCENE_WHOLE), draw->view_y);
 }
 
 // The tile of the gid `raw` of `map`, with its flips, at the top left of its cell `x`, `y` in 16.16. A tile taller
@@ -251,10 +259,9 @@ static void draw_tiles(SceneDraw *draw, const Reddo2dMap *map, unsigned int file
     embed_i32 origin_y = 0;
     draw_origin(draw, map, at, &origin_x, &origin_y);
     const embed_i32 left = draw_inside(draw_floored(-origin_x, size) - reach, 0, columns);
-    const embed_i32 right = draw_inside(draw_floored(draw->world->view_width - 1 - origin_x, size) + 1, 0, columns);
+    const embed_i32 right = draw_inside(draw_floored(draw->width - 1 - origin_x, size) + 1, 0, columns);
     const embed_i32 top = draw_inside(draw_floored(-origin_y, size), 0, rows);
-    const embed_i32 bottom =
-        draw_inside(draw_floored(draw->world->view_height - 1 - origin_y, size) + 1 + reach, 0, rows);
+    const embed_i32 bottom = draw_inside(draw_floored(draw->height - 1 - origin_y, size) + 1 + reach, 0, rows);
     const embed_u32 place = draw->scene->layer_place[file][at];
     const embed_u32 light = draw_light(layer->opacity);
     for (embed_i32 row = top; row < bottom; row += 1)
@@ -410,8 +417,8 @@ static void draw_instances(SceneDraw *draw)
         const Reddo2dObject *const object = &world->game->objects[world->object[row]];
         const embed_i32 blend = object->value[REDDO2D_OBJECT_IMAGE_BLEND];
         const DrawRole role = draw_role(object);
-        const embed_i32 x = scene_between(world->xprevious[row], world->x[row], draw->alpha) - draw->view_x;
-        const embed_i32 y = scene_between(world->yprevious[row], world->y[row], draw->alpha) - draw->view_y;
+        const embed_i32 x = scene_seen(scene_between(world->xprevious[row], world->x[row], draw->alpha), draw->view_x);
+        const embed_i32 y = scene_seen(scene_between(world->yprevious[row], world->y[row], draw->alpha), draw->view_y);
         if (scene->live[sprite] != NULL)
         {
             draw_live(draw, row, sprite, x, y, draw_tinted(world->image_alpha[row], blend), role);
@@ -447,11 +454,14 @@ unsigned int reddo2d_scene_drawn(const Reddo2dSceneCfg *args)
 {
     const Reddo2dWorld *const world = args->world_read;
     const embed_i32 alpha = draw_inside(args->alpha, 0, SCENE_WHOLE);
-    SceneDraw draw = {args->scene, world, args->compositor, args->surface,
-                      scene_between(world->view_xprevious, world->view_x, alpha),
-                      scene_between(world->view_yprevious, world->view_y, alpha), alpha,
+    const Reddo2dSceneView own = {scene_between(world->view_xprevious, world->view_x, alpha),
+                                  scene_between(world->view_yprevious, world->view_y, alpha), world->view_width,
+                                  world->view_height};
+    const Reddo2dSceneView *const seen = (args->seen != NULL) ? args->seen : &own;
+    SceneDraw draw = {args->scene, world, args->compositor, args->surface, seen->x, seen->y, alpha,
                       // the scale of a window is a small whole number
-                      (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u, 0u};
+                      (args->scene->drawn_scale == 0u) ? 1 : (embed_i32)args->scene->drawn_scale, 0u, 0u, seen->width,
+                      seen->height, own.x, own.y};
     const SceneView view = {draw.scene,  draw.world, draw.compositor, draw.surface, draw.view_x,
                             draw.view_y, draw.alpha, draw.scale,      args->owner};
     draw.refused += scene_lamps_set(&view, &draw.lit);

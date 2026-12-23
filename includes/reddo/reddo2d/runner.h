@@ -66,12 +66,23 @@ typedef struct
     unsigned int count[REDDO2D_PROFILE_COUNTS];
 } Reddo2dProfile;
 
+// The view of an editor in place of the view of the game. First its top left in 16.16 of the room, then the size of the
+// raster that shows it, in pixels
+typedef struct
+{
+    embed_i32 x;
+    embed_i32 y;
+    unsigned int width;
+    unsigned int height;
+} Reddo2dRunnerSeen;
+
 // A runner. It holds the play, the world and the pads. It holds the compositor of the view with its block, and the
 // raster of the view at its whole scale. Then it holds the clock of the steps, its last read, and the steps since the
 // start. Then it holds the mixer of the sounds of the play, the device that plays it, and the owner of the cells of
 // the runner.
 //
-// Last is the profile that the steps and the draw fill, NULL for none. A begin sets it to NULL
+// Then comes the profile that the steps and the draw fill, NULL for none. A begin sets it to NULL. Last is the view of
+// an editor, whose width is 0 while the runner shows the view of the game
 typedef struct
 {
     Reddo2dPlay play;
@@ -88,17 +99,25 @@ typedef struct
     AudioDevice device;
     const CellOwner *owner;
     Reddo2dProfile *profile;
+    Reddo2dRunnerSeen seen;
 } Reddo2dRunner;
 
 // The game at `path` made into `runner` with the cells of `owner`, and its world begun. Its view comes at the largest
 // whole scale that fits `width` by `height`, 1 at least, and no larger than `width_max` by `height_max`. The answer is
 // REDDO2D_READ, or a refusal with its file in `path_out` and its line in `line_out`, 0 for none. A refusal gives back
-// each cell that the call took. Where `text` is not NULL, its `length` bytes are the game in place of its file. Where
-// `open_texts` is not NULL, the text files of the game read through it, as reddo2d_play_made reads them
+// each cell that the call took.
+//
+// Where `text` is not NULL, its `length` bytes are the game in place of its file. Where
+// `open_texts` is not NULL, the text files of the game read through it, as reddo2d_play_made reads them. Where `seen`
+// is not NULL, the runner begins with that view at the scale `scale`
 unsigned int reddo2d_runner_begun(const Reddo2dRunnerCfg *args);
 // The view of `runner`, its compositor, the drawn set of its play and its texts made again at the whole scale `scale`.
 // The world goes on. The answer is REDDO2D_READ, or a refusal of the play, and a refusal gives back each cell of the
-// runner
+// runner.
+//
+// Where `seen` is not NULL, the runner shows that view of the room in place of the view of the game. The world keeps
+// its own view, and no step changes. A view that moves at the same scale takes no cell. A view that changes its size
+// takes none where its cells have the room
 unsigned int reddo2d_runner_rescaled(const Reddo2dRunnerCfg *args);
 // the largest whole scale of the view of `runner_read` that fits `width` by `height`, 1 at least
 unsigned int reddo2d_runner_scale(const Reddo2dRunnerCfg *args);
@@ -152,6 +171,7 @@ struct Reddo2dRunnerCfg
     CompositorRect *made_out;
     const char **path_out;
     unsigned int *line_out;
+    const Reddo2dRunnerSeen *seen;
 };
 
 typedef struct

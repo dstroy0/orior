@@ -20,6 +20,19 @@ EMBED_INLINE embed_i32 scene_between(embed_i32 before, embed_i32 after, embed_i3
     return before + (embed_i32)((((embed_i64)after - (embed_i64)before) * alpha) / SCENE_WHOLE);
 }
 
+// The most of a place in a view in 16.16. A view is far smaller, and thus a thing past it does not show
+#define SCENE_FAR (32767LL * SCENE_WHOLE)
+
+// The place `place` of the room from the place `view` of a view, in 16.16. A view of an editor can be far from it, and
+// the answer then stops at SCENE_FAR
+EMBED_INLINE embed_i32 scene_seen(embed_i64 place, embed_i64 view)
+{
+    const embed_i64 way = place - view;
+    const embed_i64 raised = (way < -SCENE_FAR) ? -SCENE_FAR : way;
+    // a place inside SCENE_FAR holds in 32 bits
+    return (embed_i32)((raised > SCENE_FAR) ? SCENE_FAR : raised);
+}
+
 // The matrix of the row `row` of `world`: a place of the instance goes to the room by its scale and then by its turn.
 // The way of a pixel across is in 0 and 2, and the way of a pixel down is in 1 and 3
 EMBED_INLINE void scene_matrix(const Reddo2dWorld *world, unsigned int row, float matrix[4])

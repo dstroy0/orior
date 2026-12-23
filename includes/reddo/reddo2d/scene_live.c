@@ -106,7 +106,7 @@ static embed_i32 live_ragdoll_point(const SceneView *view, const PhysicsRagdoll 
 {
     const embed_i32 *const before = down ? ragdoll->y_previous : ragdoll->x_previous;
     const embed_i32 *const after = down ? ragdoll->y : ragdoll->x;
-    return scene_between(before[point], after[point], view->alpha) - (down ? view->view_y : view->view_x);
+    return scene_seen(scene_between(before[point], after[point], view->alpha), down ? view->view_y : view->view_x);
 }
 
 // The place of the point `point` in the pose that the capsules draw, from the root of the frame and through the matrix

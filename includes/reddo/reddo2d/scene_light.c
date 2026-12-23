@@ -878,9 +878,10 @@ static void light_renderer(LightGather *gather, unsigned int row, unsigned int n
     }
     if (scene->live[sprite] != NULL)
     {
-        const SceneLive instance = scene_live_made(
-            view, row, sprite, scene_between(world->xprevious[row], world->x[row], view->alpha) - view->view_x,
-            scene_between(world->yprevious[row], world->y[row], view->alpha) - view->view_y);
+        const SceneLive instance =
+            scene_live_made(view, row, sprite,
+                            scene_seen(scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x),
+                            scene_seen(scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y));
         LightLimbs limbs = {gather, caster};
         scene_live_walked(view, &instance, light_limb, &limbs);
         return;
@@ -915,9 +916,10 @@ static void light_caster(LightGather *gather, unsigned int row, const Reddo2dObj
     const unsigned int sprite = world->sprite[row];
     const int live = (sprite < scene->sprites_count) && (scene->live[sprite] != NULL);
     const SceneLive instance =
-        live ? scene_live_made(view, row, sprite,
-                               scene_between(world->xprevious[row], world->x[row], view->alpha) - view->view_x,
-                               scene_between(world->yprevious[row], world->y[row], view->alpha) - view->view_y)
+        live ? scene_live_made(
+                   view, row, sprite,
+                   scene_seen(scene_between(world->xprevious[row], world->x[row], view->alpha), view->view_x),
+                   scene_seen(scene_between(world->yprevious[row], world->y[row], view->alpha), view->view_y))
              : (SceneLive){0};
     const int bodies = (source == REDDO2D_CASTER_COLLIDER_2D) && live && (instance.ragdoll != NULL);
     const int skinned = (source == REDDO2D_CASTER_SPRITE_SKIN) && live;
