@@ -374,7 +374,7 @@
       ["bibliographystyle", "skip", 1],
       ["bigskip", "skipamount", "bigskipamount"],
       ["bottomrule", "tablerule", "heavyrulewidth", "aboverulesep", "belowbottomsep"],
-      ["brokenpenalty", "assign"],
+      ["brokenpenalty", "penalty", "broken"],
       ["caption", "caption"],
       ["captionabove", "caption", 1],
       ["captionbelow", "caption", 2],

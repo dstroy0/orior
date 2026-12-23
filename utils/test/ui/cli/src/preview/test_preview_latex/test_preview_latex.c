@@ -1896,3 +1896,38 @@ void test_the_space_around_a_long_table_shrinks_as_the_length_that_sets_it(void)
     TEST_ASSERT_GREATER_THAN_UINT(lines_kept("6pt"), named);
     TEST_ASSERT_LESS_THAN_UINT(35u, named);
 }
+
+// The count of the spaces above a paragraph that leave its lines on two pages. The penalty after a line that ends in a
+// hyphen is `penalty`
+static unsigned int paragraphs_parted(const char *penalty)
+{
+    unsigned int parted = 0u;
+    for (unsigned int above = 480u; above < 550u; above += 2u)
+    {
+        char whole[1024];
+        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        mmgr_line_put(&line, "\\documentclass{article}\n\\setlength{\\textwidth}{60pt}\n\\clubpenalty=0\n"
+                             "\\widowpenalty=0\n\\brokenpenalty=");
+        mmgr_line_put(&line, penalty);
+        mmgr_line_put(&line, "\n\\begin{document}\nTop\n\n\\vspace{");
+        mmgr_line_decimal(&line, above, 1u);
+        mmgr_line_put(&line, "pt}\n\\noindent Abcdefghij-klmnopqrs\n\\end{document}\n");
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+        CliPreviewItems items;
+        positioned(whole, &items);
+        CliPreviewItem first = {0};
+        CliPreviewItem second = {0};
+        TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Abcdefghij-", &first));
+        TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "klmnopqrs", &second));
+        parted += (page_of(&first) != page_of(&second)) ? 1u : 0u;
+        released(&items);
+    }
+    return parted;
+}
+
+void test_a_page_ends_after_a_hyphen_where_brokenpenalty_allows_it(void)
+{
+    // the word is wider than the measure, and thus its line ends at its hyphen
+    TEST_ASSERT_GREATER_THAN_UINT(0u, paragraphs_parted("0"));
+    TEST_ASSERT_EQUAL_UINT(0u, paragraphs_parted("10000"));
+}

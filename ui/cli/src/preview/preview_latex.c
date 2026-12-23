@@ -308,12 +308,13 @@ static const unsigned int s_block_lengths[LAY_BLOCK_LENGTHS] = {
 #define LAY_INFINITE 0x7fffffffffffffffLL
 
 // The penalties of a page break inside a paragraph, in the order of LayState's penalties. The first comes after its
-// first line, and the second before its last line. The third comes before its last line ahead of a display. A
-// penalty of LAY_NO_BREAK forbids the break
+// first line, and the second before its last line. The third comes before its last line ahead of a display. The
+// fourth comes after a line that ends inside a word. A penalty of LAY_NO_BREAK forbids the break
 #define LAY_CLUB 0u
 #define LAY_WIDOW 1u
 #define LAY_DISPLAY_WIDOW 2u
-#define LAY_PENALTIES 3u
+#define LAY_BROKEN 3u
+#define LAY_PENALTIES 4u
 #define LAY_NO_BREAK 10000
 
 // The ten sizes of the type, from \tiny to \Huge, and the baselineskip of each, in hundredths of a point. The plugin's
@@ -2994,6 +2995,7 @@ static int units_set(unsigned int first, unsigned int units)
             else
             {
                 s_set[out] = made;
+                s_set[out].hyphenated = 1;
             }
         }
         if (finishes && (broken != 0u) && (first == 0u) && !s_lay.no_pages)
@@ -3261,13 +3263,20 @@ static void words_extent(unsigned int from, unsigned int to, int *height_out, in
     }
 }
 
-// Whether the page may break above the line `line` of a paragraph of `lines` lines, counted from 0. The penalty after
-// the first line and the penalty `widow` before the last forbid it where they are LAY_NO_BREAK
-static int line_breakable(unsigned int line, unsigned int lines, int widow)
+// The penalty of a page break above the line `line` of a paragraph of `lines` lines, counted from 0. TeX adds the
+// penalty after the first line, the penalty `widow` before the last, and the one after a line that ends inside a word.
+// `breaks` holds the end of each line, the last line's first. The sum is LAY_NO_BREAK at most
+static int line_penalty(const unsigned int *breaks, unsigned int line, unsigned int lines, int widow)
 {
-    const int club = (line == 1u) && (s_lay.penalties[LAY_CLUB] >= LAY_NO_BREAK);
-    const int last = (line != 0u) && (line + 1u == lines) && (widow >= LAY_NO_BREAK);
-    return !club && !last;
+    if (line == 0u)
+    {
+        return 0;
+    }
+    // each penalty is LAY_NO_BREAK at most, and the sum is far inside an int
+    int penalty = (line == 1u) ? s_lay.penalties[LAY_CLUB] : 0;
+    penalty += (line + 1u == lines) ? widow : 0;
+    penalty += s_words[breaks[lines - line] - 1u].hyphenated ? s_lay.penalties[LAY_BROKEN] : 0;
+    return (penalty < LAY_NO_BREAK) ? penalty : LAY_NO_BREAK;
 }
 
 // The page broken above the line `line` of the open paragraph where the lines that it keeps pass the foot. They run up
@@ -3291,7 +3300,7 @@ static void lines_kept(const unsigned int *breaks, unsigned int lines, unsigned 
         depth = below;
         pending = 0;
         at += 1u;
-    } while ((at < lines) && !line_breakable(at, lines, widow));
+    } while ((at < lines) && (line_penalty(breaks, at, lines, widow) >= LAY_NO_BREAK));
     if (at > line + 1u)
     {
         page_fit(pen + depth_beyond(depth));
@@ -3361,13 +3370,12 @@ static void para_end(void)
     {
         const unsigned int end = breaks[line - 1u];
         const unsigned int index = lines - line;
-        if (line_breakable(index, lines, widow))
+        const int penalty = line_penalty(breaks, index, lines, widow);
+        // the break above the first line keeps the penalty that the text before it left
+        s_lay.break_penalty = (index > 0u) ? penalty : s_lay.break_penalty;
+        if (penalty < LAY_NO_BREAK)
         {
             lines_kept(breaks, lines, index, widow);
-        }
-        else
-        {
-            s_lay.break_penalty = LAY_NO_BREAK;
         }
         const int last_line = (end == count) || s_words[end - 1u].forced;
         line_set(start, end, start == 0u, !last_line, align);
@@ -8318,8 +8326,10 @@ static void entry_set(const LayContent *entry, int first, unsigned int at)
     const LayScope saved = scope_saved();
     const int club = s_lay.penalties[LAY_CLUB];
     const int widow = s_lay.penalties[LAY_WIDOW];
+    const int broken = s_lay.penalties[LAY_BROKEN];
     s_lay.penalties[LAY_CLUB] = LAY_NO_BREAK;
     s_lay.penalties[LAY_WIDOW] = LAY_NO_BREAK;
+    s_lay.penalties[LAY_BROKEN] = LAY_NO_BREAK;
     const unsigned int size = s_sizes[LAY_NORMAL];
     const int left = s_lay.page_left + em(s_entry_indent[level]);
     const int title_left = left + em(s_entry_room[level]);
@@ -8365,6 +8375,7 @@ static void entry_set(const LayContent *entry, int first, unsigned int at)
     para_end();
     s_lay.penalties[LAY_CLUB] = club;
     s_lay.penalties[LAY_WIDOW] = widow;
+    s_lay.penalties[LAY_BROKEN] = broken;
     scope_restored(&saved);
 }
 
@@ -10935,6 +10946,7 @@ static void pass_run(void)
     s_lay.penalties[LAY_CLUB] = 150;
     s_lay.penalties[LAY_WIDOW] = 150;
     s_lay.penalties[LAY_DISPLAY_WIDOW] = 50;
+    s_lay.penalties[LAY_BROKEN] = 100;
     s_lay.number_depth = 3u;
     s_lay.head_raise = lay_len(LEN_HEADSEP);
     g_cli_latex.placed_count = 0u;
@@ -11162,7 +11174,7 @@ static const LayNamedValue s_way_names[] = {
 static const LayNamedValue s_family_names[] = {{"mono", LAY_MONO}, {"roman", LAY_ROMAN}, {"sans", LAY_SANS}};
 static const LayNamedValue s_shape_names[] = {{"caps", LAY_CAPS}, {"italic", LAY_ITALIC}, {"upright", LAY_UPRIGHT}};
 static const LayNamedValue s_penalty_names[] = {
-    {"club", LAY_CLUB}, {"displaywidow", LAY_DISPLAY_WIDOW}, {"widow", LAY_WIDOW}};
+    {"broken", LAY_BROKEN}, {"club", LAY_CLUB}, {"displaywidow", LAY_DISPLAY_WIDOW}, {"widow", LAY_WIDOW}};
 static const LayNamedValue s_slot_names[] = {
     {"center", LAY_SLOT_CENTER}, {"inner", LAY_SLOT_INNER}, {"outer", LAY_SLOT_OUTER}};
 static const LayNamedValue s_rows_names[] = {
