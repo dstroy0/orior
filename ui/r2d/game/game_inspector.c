@@ -80,7 +80,8 @@ _Static_assert(R2D_GAME_EDITOR_ROWS >= (4u * REDDO2D_GAME_KEYS), "the rows hold 
 
 // the words before the value of each head statement that the inspector shows, at its REDDO2D_HEAD_* code
 static const char *const s_head_words[REDDO2D_HEAD_GAME] = {
-    "blend_style 0", "blend_style 1", "blend_style 2", "blend_style 3", "hdr_emulation_scale", "light_render_scale"};
+    "blend_style 0",      "blend_style 1", "blend_style 2", "blend_style 3", "hdr_emulation_scale",
+    "light_render_scale", "crop_frame",    "grid_snapping", "filter_mode"};
 
 static GameInspector s_inspector = {.editing = R2D_GAME_EDITOR_NONE, .instance = REDDO2D_NONE};
 static Reddo2dGameKey s_keys[REDDO2D_GAME_KEYS];
@@ -187,9 +188,9 @@ static void inspector_line_read(const char *text, unsigned long long length, uns
     {
         s_inspector.rows[first + key].end = end;
     }
-    // the second word of a scale is its value, and that of each other statement is its name
-    const int named = (kind != (R2D_GAME_SECTION_HEAD + REDDO2D_HEAD_HDR)) &&
-                      (kind != (R2D_GAME_SECTION_HEAD + REDDO2D_HEAD_LIGHT_SCALE));
+    // the second word of a head statement past the blend styles is its value, and that of each other statement is its
+    // name
+    const int named = (kind < (R2D_GAME_SECTION_HEAD + REDDO2D_HEAD_HDR)) || (kind >= R2D_GAME_SECTION_LAYER);
     EMBED_CALL(r2d_game_sections.added, R2dGameSectionsCfg, .kind = kind, .row = first, .text = text + at,
                .length = inspector_head_bytes(text, length, at, named));
     s_inspector.count = first + count;

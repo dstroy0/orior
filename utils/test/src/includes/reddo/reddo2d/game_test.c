@@ -840,6 +840,35 @@ static void light_refusals_checked(void)
               "a second light render scale is a refusal");
 }
 
+// the statements of the camera: the crop of the frame, the snap to the grid and the filter
+static void camera_checked(void)
+{
+    unsigned int line = 0u;
+    cli_check((read_of("game g\n", &line) == REDDO2D_READ) && (s_game.crop_frame == REDDO2D_CROP_WINDOWBOX) &&
+                  (s_game.grid_snapping == REDDO2D_SNAPPING_NONE) && (s_game.filter_mode == REDDO2D_FILTER_RETRO_AA) &&
+                  (s_game.head[REDDO2D_HEAD_CROP].line == 0u),
+              "a game with no camera statement keeps the whole scale in a window box");
+    cli_check((read_of("game g\ncrop_frame stretch_fill\ngrid_snapping pixel_snapping\nfilter_mode point\n", &line) ==
+               REDDO2D_READ) &&
+                  (s_game.crop_frame == 4u) && (s_game.grid_snapping == 1u) && (s_game.filter_mode == 1u) &&
+                  (s_game.head[REDDO2D_HEAD_CROP].line == 2u) && (s_game.head[REDDO2D_HEAD_CROP].at == 7u) &&
+                  (s_game.head[REDDO2D_HEAD_SNAPPING].line == 3u) && (s_game.head[REDDO2D_HEAD_FILTER].line == 4u),
+              "each camera statement reads its word and keeps its place");
+    cli_check((read_of("game g\ncrop_frame none\ngrid_snapping upscale_render_texture\nfilter_mode retro_aa\n",
+                       &line) == REDDO2D_READ) &&
+                  (s_game.crop_frame == REDDO2D_CROP_NONE) && (s_game.grid_snapping == REDDO2D_SNAPPING_UPSCALE) &&
+                  (s_game.filter_mode == REDDO2D_FILTER_RETRO_AA),
+              "the first word of each table reads too");
+    cli_check(refused("game g\ncrop_frame wide\n", REDDO2D_UNKNOWN, 2u) &&
+                  refused("game g\ngrid_snapping on\n", REDDO2D_UNKNOWN, 2u) &&
+                  refused("game g\nfilter_mode linear\n", REDDO2D_UNKNOWN, 2u),
+              "a word that the table of the statement does not hold is a refusal");
+    cli_check(refused("game g\ncrop_frame none\ncrop_frame none\n", REDDO2D_TWICE, 3u), "a crop comes once");
+    cli_check(refused("game g\nfilter_mode\n", REDDO2D_WORD_COUNT, 2u) &&
+                  refused("game g\ngrid_snapping none none\n", REDDO2D_WORD_COUNT, 2u),
+              "a camera statement takes one word");
+}
+
 // A spot light with three keys that name variables, one of them a variable that the world keeps. An object and its
 // child carry it, and the child has one more variable of its own
 static const char s_bound_text[] = "game g\n"
@@ -957,6 +986,7 @@ int program_main(int word_count, char **words)
     refusals_checked();
     lights_checked();
     light_refusals_checked();
+    camera_checked();
     bound_lights_checked();
     tilemaps_checked();
     tilemap_refusals_checked();

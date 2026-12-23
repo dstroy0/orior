@@ -516,12 +516,31 @@ typedef struct
     unsigned int inverted;
 } Reddo2dStyle;
 
+// How the view fills the window, as the Crop Frame of the Pixel Perfect Camera of Unity. The codes go in the order of
+// the words of the statement `crop_frame`
+#define REDDO2D_CROP_NONE 0u
+#define REDDO2D_CROP_PILLARBOX 1u
+#define REDDO2D_CROP_LETTERBOX 2u
+#define REDDO2D_CROP_WINDOWBOX 3u
+#define REDDO2D_CROP_STRETCH_FILL 4u
+
+// The Grid Snapping of that camera, then its Filter Mode. The codes go in the order of the words of their statements
+#define REDDO2D_SNAPPING_NONE 0u
+#define REDDO2D_SNAPPING_PIXEL 1u
+#define REDDO2D_SNAPPING_UPSCALE 2u
+#define REDDO2D_FILTER_RETRO_AA 0u
+#define REDDO2D_FILTER_POINT 1u
+
 // The head statements that an editor finds by their place. Each blend style is at its index. Then come the HDR
-// emulation scale, the light render scale and the statement `game`
+// emulation scale and the light render scale. Then come the crop, the snap and the filter of the camera. Last is the
+// statement `game`
 #define REDDO2D_HEAD_HDR REDDO2D_STYLES
 #define REDDO2D_HEAD_LIGHT_SCALE (REDDO2D_STYLES + 1u)
-#define REDDO2D_HEAD_GAME (REDDO2D_STYLES + 2u)
-#define REDDO2D_HEADS (REDDO2D_STYLES + 3u)
+#define REDDO2D_HEAD_CROP (REDDO2D_STYLES + 2u)
+#define REDDO2D_HEAD_SNAPPING (REDDO2D_STYLES + 3u)
+#define REDDO2D_HEAD_FILTER (REDDO2D_STYLES + 4u)
+#define REDDO2D_HEAD_GAME (REDDO2D_STYLES + 5u)
+#define REDDO2D_HEADS (REDDO2D_STYLES + 6u)
 
 // the line of a head statement from 1, 0 where no line gives it, and the place of its line in the text
 typedef struct
@@ -615,8 +634,9 @@ typedef struct
 // A game as the read gives it: its name and its head, then its tables, each with its count, at the room of `room`.
 // The head holds the path of the font of its texts, empty where none, with its size in pixels and its line. Then it
 // holds the blend styles of its lights, with a bit for each style that a line gives. Then it holds the HDR emulation
-// scale and the light render scale, each in 16.16, 0 where no line gives it. Last it holds the place of each head
-// statement, at its REDDO2D_HEAD_* code.
+// scale and the light render scale, each in 16.16, 0 where no line gives it. Then it holds the crop, the snap and the
+// filter of its camera, each a code of REDDO2D_CROP_*, REDDO2D_SNAPPING_* or REDDO2D_FILTER_*. Last it holds the place
+// of each head statement, at its REDDO2D_HEAD_* code.
 //
 // The names are in the order of their bytes. The rules go by their event, their object, their other object, their
 // detail, their state and their key. Inside that, they keep the order of the file
@@ -633,6 +653,9 @@ typedef struct
     unsigned int styles_given;
     embed_i32 hdr_scale;
     embed_i32 light_scale;
+    unsigned int crop_frame;
+    unsigned int grid_snapping;
+    unsigned int filter_mode;
     Reddo2dHeadPlace head[REDDO2D_HEADS];
     Reddo2dGameCounts room;
     Reddo2dGameCounts count;

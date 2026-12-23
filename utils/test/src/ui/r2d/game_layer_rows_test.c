@@ -35,8 +35,8 @@ int r2d_refused(const R2dCfg *args)
 
 static char s_root[PATH_MAX_LEN];
 
-// the rows of the head of a game that gives no head statement: four blend styles and two scales
-#define LAYERS_HEAD_ROWS 6u
+// the rows of the head of a game that gives no head statement, one for each statement
+#define LAYERS_HEAD_ROWS REDDO2D_HEAD_GAME
 
 // the rows of a layer: its order, then its seven keys. The tint is the last of them
 #define LAYERS_EACH 8u

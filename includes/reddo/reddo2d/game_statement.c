@@ -27,7 +27,10 @@ static const char *const s_statements[GAME_STATEMENTS] = {"game",
                                                           "caster_point",
                                                           "hdr_emulation_scale",
                                                           "light_render_scale",
-                                                          "tilemap"};
+                                                          "tilemap",
+                                                          "crop_frame",
+                                                          "grid_snapping",
+                                                          "filter_mode"};
 const StatementWords g_game_statements = {s_statements, GAME_STATEMENTS};
 
 // the words that the name of an object must not begin with
@@ -44,6 +47,16 @@ static const StatementWords s_object_tables[3] = {
     {s_casters, (unsigned int)(sizeof(s_casters) / sizeof(s_casters[0]))},
     {s_castings, (unsigned int)(sizeof(s_castings) / sizeof(s_castings[0]))},
     {s_materials, (unsigned int)(sizeof(s_materials) / sizeof(s_materials[0]))}};
+
+// The words of the statements of the camera. First come the crops, in the order of REDDO2D_CROP_*. Then come the snaps,
+// in the order of REDDO2D_SNAPPING_*, and the filters, in the order of REDDO2D_FILTER_*
+static const char *const s_crops[] = {"none", "pillarbox", "letterbox", "windowbox", "stretch_fill"};
+static const char *const s_snappings[] = {"none", "pixel_snapping", "upscale_render_texture"};
+static const char *const s_filters[] = {"retro_aa", "point"};
+static const StatementWords s_camera_words[3] = {
+    {s_crops, (unsigned int)(sizeof(s_crops) / sizeof(s_crops[0]))},
+    {s_snappings, (unsigned int)(sizeof(s_snappings) / sizeof(s_snappings[0]))},
+    {s_filters, (unsigned int)(sizeof(s_filters) / sizeof(s_filters[0]))}};
 
 // The keys of an object. The sprite, the mask, the light, the caster layers and the rendering layers are texts. Each
 // other key is a value of REDDO2D_OBJECT_*
@@ -363,6 +376,23 @@ static unsigned int game_head_kept(const GameRead *read, unsigned int head, unsi
     return answer;
 }
 
+// The word of the head statement `head` as its code in `table`, into `code`, from the line of `read` at `at`. The
+// answer is REDDO2D_READ, or REDDO2D_WORD_COUNT for a line that has not one word. It is REDDO2D_UNKNOWN for a word that
+// the table does not hold, or REDDO2D_TWICE where a line before it gives the statement
+static unsigned int game_word_read(const GameRead *read, unsigned int head, unsigned int at, const StatementWord *words,
+                                   unsigned int count, const StatementWords *table, unsigned int *code)
+{
+    if (count != 2u)
+    {
+        return REDDO2D_WORD_COUNT;
+    }
+    if (read->game->head[head].line != 0u)
+    {
+        return REDDO2D_TWICE;
+    }
+    return game_head_kept(read, head, at, statement_code(words[1], table, code));
+}
+
 unsigned int game_statement_read(GameRead *read, const StatementWord *words, unsigned int count, unsigned int at)
 {
     Reddo2dGame *const game = read->game;
@@ -418,6 +448,12 @@ unsigned int game_statement_read(GameRead *read, const StatementWord *words, uns
     case GAME_STATEMENT_LIGHT_SCALE:
         return game_head_kept(read, REDDO2D_HEAD_LIGHT_SCALE, at,
                               game_scale_read(words, count, 0.0625, 1.0, &game->light_scale));
+    case GAME_STATEMENT_CROP:
+        return game_word_read(read, REDDO2D_HEAD_CROP, at, words, count, &s_camera_words[0], &game->crop_frame);
+    case GAME_STATEMENT_SNAPPING:
+        return game_word_read(read, REDDO2D_HEAD_SNAPPING, at, words, count, &s_camera_words[1], &game->grid_snapping);
+    case GAME_STATEMENT_FILTER:
+        return game_word_read(read, REDDO2D_HEAD_FILTER, at, words, count, &s_camera_words[2], &game->filter_mode);
     default:
         return game_variable_read(read, words, count, at);
     }

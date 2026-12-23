@@ -75,6 +75,9 @@ The first statement is `game` and a name. These statements can follow it at the 
 |---|---|---|
 | `view <width> <height>` | the size of the view in pixels, from 1 to 4096 | 320 180 |
 | `speed <steps>` | the steps of each second, from 1 to 240 | 60 |
+| `crop_frame <mode>` | how the view fills the window (The camera) | `windowbox` |
+| `grid_snapping <mode>` | how the sprites align to the pixels of the view (The camera) | `none` |
+| `filter_mode <mode>` | how `stretch_fill` filters the view (The camera) | `retro_aa` |
 | `atlas <name> <path>` | an atlas of reddo2d, or a skeleton that the game bakes at its start | none |
 | `map <name> <path>` | a map of Tiled, a `.tmx` or a `.tmj` file | none |
 | `font <path> <size>` | the `.pen` font of the texts of the game, at its size in pixels, from 4 to 256 | none |
@@ -89,6 +92,33 @@ The first statement is `game` and a name. These statements can follow it at the 
 
 A path goes from the folder of the game. The first map is the room where the game starts. A game with no map has a
 room the size of its view.
+
+## The camera
+
+Three statements of the head are properties of the Pixel Perfect Camera of Unity. The `view` of the game is its
+Reference Resolution. Each statement takes one word and comes once at most.
+
+| `crop_frame` | How the view fills a window that is wider or taller than the view |
+|---|---|
+| `none` | no crop: the view is open across and down |
+| `pillarbox` | bars at the left and the right, and the view is open down |
+| `letterbox` | bars at the top and the bottom, and the view is open across |
+| `windowbox` | bars at each side |
+| `stretch_fill` | the view stretches to the window |
+
+| `grid_snapping` | How the sprites align |
+|---|---|
+| `none` | a sprite stands at its place |
+| `pixel_snapping` | a sprite draws at the nearest whole pixel of the view, and its place in the world stays |
+| `upscale_render_texture` | the view draws at the scale 1, and its picture then takes the scale of the window |
+
+| `filter_mode` | How `stretch_fill` filters the view |
+|---|---|
+| `retro_aa` | bilinear: the edges of the pixels are softer, and the picture shimmers less |
+| `point` | the nearest pixel: the pixels stay sharp |
+
+The window shows each `crop_frame` as `windowbox`, and each `grid_snapping` as `none`. Thus the three statements change
+no pixel.
 
 ## Maps
 

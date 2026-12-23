@@ -330,6 +330,10 @@ unsigned int reddo2d_game_read(const Reddo2dGameCfg *args)
     game->styles_given = 0u;
     game->hdr_scale = 0;
     game->light_scale = 0;
+    // a game with no statement of the camera shows its view at a whole scale in a window box, with no snap
+    game->crop_frame = REDDO2D_CROP_WINDOWBOX;
+    game->grid_snapping = REDDO2D_SNAPPING_NONE;
+    game->filter_mode = REDDO2D_FILTER_RETRO_AA;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = game->head, .val = 0, .bytes = sizeof(game->head));
     GameRead read = {.game = game, .text = args->text};
     unsigned int answer = game_verbs_sorted() ? REDDO2D_READ : REDDO2D_UNKNOWN;

@@ -23,7 +23,7 @@ typedef struct R2dGameEditorCfg R2dGameEditorCfg;
 #define R2D_GAME_EDITOR_VALUE_BYTES REDDO2D_CHAIN_BYTES
 
 // The rows of the inspector: the keys of an instance, then those of its object, its light and its selected point. For
-// the room, they are the keys of each blend style and of the two scales of the head
+// the room, they are the keys of each statement of the head but `game`
 #define R2D_GAME_EDITOR_ROWS (REDDO2D_HEAD_GAME * REDDO2D_GAME_KEYS)
 
 // the answers of a key to the editor: it passes on, the editor takes it, or the text of the view changed

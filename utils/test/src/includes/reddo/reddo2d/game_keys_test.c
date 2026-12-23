@@ -5,7 +5,8 @@
 // one. A key takes the next word as its value.
 //
 // A blend style gives its mask and the word `inverted` alone. A `tilemap` gives its map and its layer by their place,
-// then its keys. A line that is not a statement, or a key that the table does not hold, is a refusal
+// then its keys. A statement of the camera gives its mode by its place. A line that is not a statement, or a key that
+// the table does not hold, is a refusal
 #include "../../../../../../includes/reddo/reddo2d/game.h"
 #include "../../../ui/cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -18,7 +19,10 @@ static const char s_text[] = "game keys\n"
                              "light torch spot color ff8000 intensity 2\n"
                              "; a comment\n"
                              "object hero wobble 3\n"
-                             "tilemap one \"back wall\" tile_anchor_x 0 rendering_layers 2\n";
+                             "tilemap one \"back wall\" tile_anchor_x 0 rendering_layers 2\n"
+                             "crop_frame letterbox\n"
+                             "grid_snapping pixel_snapping\n"
+                             "filter_mode point\n";
 
 static Reddo2dGameKey s_keys[REDDO2D_GAME_KEYS];
 static unsigned int s_count;
@@ -105,5 +109,11 @@ int program_main(int word_count, char **words)
                   row_holds("layer", "back wall", 0u) && row_holds("tile_anchor_x", "0", 1u) &&
                   row_holds("rendering_layers", "2", 1u) && row_empty("sort_order") && row_empty("material"),
               "a tilemap gives its map and its layer by their place, then the nine keys of its table");
+    static const char *const s_modes[3] = {"letterbox", "pixel_snapping", "point"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        cli_check((keys_read(9u + at) == REDDO2D_READ) && (s_count == 1u) && row_holds("mode", s_modes[at], 0u),
+                  "a statement of the camera gives its mode by its place");
+    }
     return cli_on_check();
 }

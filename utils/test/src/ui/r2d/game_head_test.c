@@ -165,7 +165,7 @@ static void head_checked(const WindowFrame *frame)
 {
     R2dGameEditorShown shown;
     shown_read(frame, &shown);
-    cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == 9u),
+    cli_check((shown.selected == R2D_GAME_EDITOR_NONE) && (shown.rows == 12u),
               "with no selection the inspector shows the rows of the head");
     cli_check(row_holds(0u, "blend_style 0", "", 0u) && row_holds(5u, "blend_style 2", "", 0u) &&
                   row_holds(6u, "blend_style 3", "", 0u) && row_holds(8u, "light_render_scale", "", 0u),
@@ -174,6 +174,30 @@ static void head_checked(const WindowFrame *frame)
                   row_holds(3u, "mask", "", 0u) && row_holds(4u, "inverted", "", 0u),
               "a given blend style shows the keys of its line");
     cli_check(row_holds(7u, "scale", "2", 1u), "the given HDR emulation scale shows its value");
+    cli_check(row_holds(9u, "crop_frame", "", 0u) && row_holds(10u, "grid_snapping", "", 0u) &&
+                  row_holds(11u, "filter_mode", "", 0u),
+              "the statements of the camera come after the light render scale");
+}
+
+// Enter on the row of the crop writes its line. The line then has a section with the word of the statement as its head,
+// and its mode as its one row
+static void crop_checked(Work *work, const WindowFrame *frame, Glyphs *glyphs, const char *key)
+{
+    row_pressed(work, frame, glyphs, 9u);
+    (void)text_sent(work, frame, glyphs, "letterbox");
+    cli_check((key_sent(work, frame, glyphs, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "game head\ncrop_frame letterbox\nview 32 24\n") && editor_stepped(key),
+              "Enter on the row of the crop writes its line");
+    R2dGameEditorShown shown;
+    shown_read(frame, &shown);
+    cli_check((shown.rows == 12u) && row_holds(9u, "mode", "letterbox", 1u), "the given crop shows its mode");
+    R2dGameSectionLine line = {0};
+    const unsigned int at = line_of(9u);
+    cli_check((at > 0u) && EMBED_CALL(r2d_game_sections.line, R2dGameSectionsCfg, .at = at - 1u, .line_out = &line) &&
+                  (line.head == 1u) && (line.length == 10u) &&
+                  (memor.cmp(&(MemoriaCfg){.src = line.text, .other = "crop_frame", .bytes = 10u}) == 0),
+              "the head of its section is the word of the statement alone");
+    cli_check(undone(key) && editor_stepped(key), "one undo takes the crop back");
 }
 
 int program_main(int word_count, char **words)
@@ -221,11 +245,12 @@ int program_main(int word_count, char **words)
     R2dGameEditorShown shown;
     cli_check(editor_stepped(key), "the step reads the new blend style");
     shown_read(&frame, &shown);
-    cli_check((shown.rows == 12u) && row_holds(5u, "index", "2", 1u) && row_holds(6u, "mode", "multiply", 1u),
+    cli_check((shown.rows == 15u) && row_holds(5u, "index", "2", 1u) && row_holds(6u, "mode", "multiply", 1u),
               "the new blend style shows the keys of its line");
     cli_check(undone(key) && view_holds(key, "game head\nview 32 24\n") && editor_stepped(key),
               "one undo takes the line back");
     head_checked(&frame);
+    crop_checked(&work, &frame, &glyphs, key);
     row_pressed(&work, &frame, &glyphs, 8u);
     cli_check(key_sent(&work, &frame, &glyphs, "Enter") == (int)WORK_TAKEN,
               "an empty field on a head statement that no line gives writes nothing");
