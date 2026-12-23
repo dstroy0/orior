@@ -82,6 +82,9 @@ void world_ragdolls_given(Reddo2dWorld *world);
 void world_ragdolls_stepped(Reddo2dWorld *world, unsigned int count);
 // Each ragdoll starts at the pose of its row, at rest, with the limits of its joints. Nothing steps (world_ragdoll.c)
 void world_ragdolls_posed(Reddo2dWorld *world);
+// The ragdoll of the row `row`, its targets and its planted feet moved by `x`, `y` in 16.16. Each point keeps its speed
+// (world_ragdoll.c)
+void world_ragdoll_carried(Reddo2dWorld *world, unsigned int row, embed_i64 x, embed_i64 y);
 // The reaches of the rig of `live` on the targets of `ragdoll`, the ragdoll `at` of the row `row`, for one step. A
 // limp row plants no foot (world_reach.c)
 void world_ragdoll_reached(Reddo2dWorld *world, unsigned int row, unsigned int at, const Reddo2dLive *live,

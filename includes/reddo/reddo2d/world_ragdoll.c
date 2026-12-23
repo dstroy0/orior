@@ -433,6 +433,35 @@ void world_ragdoll_moved(Reddo2dWorld *world, unsigned int row, embed_i32 x, emb
     }
 }
 
+void world_ragdoll_carried(Reddo2dWorld *world, unsigned int row, embed_i64 x, embed_i64 y)
+{
+    const unsigned int at = world->ragdoll[row];
+    if ((at == REDDO2D_NONE) || (world->ragdoll_live[at] == NULL))
+    {
+        return;
+    }
+    PhysicsRagdoll *const ragdoll = &world->ragdolls[at];
+    // each place stays near the place of the row, and thus each sum fits 32 bits
+    for (unsigned int point = 0u; point < ragdoll->count; point += 1u)
+    {
+        ragdoll->x[point] = (embed_i32)(ragdoll->x[point] + x);
+        ragdoll->y[point] = (embed_i32)(ragdoll->y[point] + y);
+        ragdoll->x_previous[point] = (embed_i32)(ragdoll->x_previous[point] + x);
+        ragdoll->y_previous[point] = (embed_i32)(ragdoll->y_previous[point] + y);
+        ragdoll->target_x[point] = (embed_i32)(ragdoll->target_x[point] + x);
+        ragdoll->target_y[point] = (embed_i32)(ragdoll->target_y[point] + y);
+        ragdoll->target_x_previous[point] = (embed_i32)(ragdoll->target_x_previous[point] + x);
+        ragdoll->target_y_previous[point] = (embed_i32)(ragdoll->target_y_previous[point] + y);
+    }
+    for (unsigned int reach = 0u; reach < REDDO2D_LIVE_REACHES; reach += 1u)
+    {
+        const int planted = (world->reaches_planted[at] & (1u << reach)) != 0u;
+        embed_i32 *const plant = world->plant_place[at][reach];
+        plant[0] = planted ? (embed_i32)(plant[0] + x) : plant[0];
+        plant[1] = planted ? (embed_i32)(plant[1] + y) : plant[1];
+    }
+}
+
 void world_ragdoll_pushed(Reddo2dWorld *world, unsigned int row, unsigned int other, embed_i32 x, embed_i32 y)
 {
     if (row == REDDO2D_NONE)

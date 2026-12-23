@@ -152,6 +152,9 @@ unsigned int reddo2d_runner_stepped(const Reddo2dRunnerCfg *args);
 //
 // The view of an editor draws without what `hidden` hides, NULL for nothing. The view of the game draws everything
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args);
+// The share of the way from the last step of `runner_read` to its next step, in 16.16 and below 1. The draw of a frame
+// poses the scene there
+embed_i32 reddo2d_runner_share(const Reddo2dRunnerCfg *args);
 // each cell of `runner` given back: the device of the sounds closes first, then the view, the compositor and the play
 void reddo2d_runner_ended(const Reddo2dRunnerCfg *args);
 
@@ -198,9 +201,10 @@ typedef struct
     void (*ended)(const Reddo2dRunnerCfg *args);
     void (*sounded)(const Reddo2dRunnerCfg *args);
     int (*moved)(const Reddo2dRunnerCfg *args);
+    embed_i32 (*share)(const Reddo2dRunnerCfg *args);
 } Reddo2dRunnerNs;
 EMBED_TABLE_LAYOUT(Reddo2dRunnerNs, begun, rescaled, scale, started, held, due, input, stepped, drawn, ended, sounded,
-                   moved);
+                   moved, share);
 EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .begun = reddo2d_runner_begun,
     .rescaled = reddo2d_runner_rescaled,
@@ -214,6 +218,7 @@ EMBED_TABLE_STORAGE Reddo2dRunnerNs reddo2d_runner EMBED_UNUSED = {
     .ended = reddo2d_runner_ended,
     .sounded = reddo2d_runner_sounded,
     .moved = reddo2d_runner_moved,
+    .share = reddo2d_runner_share,
 };
 
 #endif

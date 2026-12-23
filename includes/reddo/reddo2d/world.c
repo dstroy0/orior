@@ -342,6 +342,27 @@ static void world_placed(Reddo2dWorld *world, unsigned int index)
     world_kind_run(world, row, REDDO2D_EVENT_CREATE);
 }
 
+void reddo2d_world_put(const Reddo2dWorldCfg *args)
+{
+    Reddo2dWorld *const world = args->world;
+    const unsigned int row = args->row;
+    if (row >= world->count)
+    {
+        return;
+    }
+    const embed_i32 x = world->x[row];
+    const embed_i32 y = world->y[row];
+    world_variable_put(world, row, args->variable, args->value);
+    // the digest has the turns from now on, as a turned instance can be in the world
+    world->turns |= (args->variable == REDDO2D_VARIABLE_IMAGE_ANGLE) ? 1u : 0u;
+    if ((args->variable == REDDO2D_VARIABLE_X) || (args->variable == REDDO2D_VARIABLE_Y))
+    {
+        world->xprevious[row] = world->x[row];
+        world->yprevious[row] = world->y[row];
+        world_ragdoll_carried(world, row, (embed_i64)world->x[row] - x, (embed_i64)world->y[row] - y);
+    }
+}
+
 unsigned int reddo2d_world_begun(const Reddo2dWorldCfg *args)
 {
     Reddo2dWorld *const world = args->world;

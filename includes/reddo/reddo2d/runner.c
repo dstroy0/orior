@@ -409,14 +409,20 @@ static embed_i32 run_length(const Reddo2dRunner *runner, unsigned int pixels)
     return (embed_i32)((length > (32767LL * PHYSICS_ONE)) ? (32767LL * PHYSICS_ONE) : length);
 }
 
+embed_i32 reddo2d_runner_share(const Reddo2dRunnerCfg *args)
+{
+    const PhysicsClock *const clock = &args->runner_read->clock;
+    // the rest of a step is below one step, and thus its share is below 65536
+    return (embed_i32)((clock->remaining / clock->step) * (float)PHYSICS_ONE);
+}
+
 void reddo2d_runner_drawn(const Reddo2dRunnerCfg *args)
 {
     Reddo2dRunner *const runner = args->runner;
     CompositorProfile lit = {.clock_ns = platform_clock_ns};
     const int profiled = runner->profile != NULL;
     const unsigned long long from = profiled ? platform_clock_ns() : 0ULL;
-    // the rest of a step is below one step, and thus its share is below 65536
-    const embed_i32 alpha = (embed_i32)((runner->clock.remaining / runner->clock.step) * (float)PHYSICS_ONE);
+    const embed_i32 alpha = reddo2d_runner_share(&(Reddo2dRunnerCfg){.runner_read = runner});
     const Reddo2dWorld *const world = &runner->world;
     const Reddo2dRunnerSeen seen = runner->seen;
     const int edited = seen.width != 0u;
