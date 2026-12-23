@@ -4146,3 +4146,13 @@ number	source
 0x1034	utils/test/src/ui/r2d/game_copy_test.c
 0x1035	utils/test/ui/cli/src/preview/test_latex_hyphen/test_latex_hyphen.c
 0x1036	utils/test/ui/cli/src/preview/test_latex_hyphen/unity_runner.c
+0x1037	includes/reddo/reddo2d/dopesheet_constraint.c
+0x1038	includes/reddo/reddo2d/dopesheet_event.c
+0x1039	includes/reddo/reddo2d/edit_constraint.c
+0x103a	includes/reddo/reddo2d/edit_event.c
+0x103b	utils/test/src/includes/reddo/reddo2d/dopesheet_constraint_test.c
+0x103c	utils/test/src/includes/reddo/reddo2d/dopesheet_event_test.c
+0x103d	utils/test/src/includes/reddo/reddo2d/edit_constraint_test.c
+0x103e	utils/test/src/ui/r2d/r2d_popup_test.c
+0x103f	utils/test/ui/cli/src/preview/test_latex_pictures/test_latex_pictures.c
+0x1040	utils/test/ui/cli/src/preview/test_latex_pictures/unity_runner.c

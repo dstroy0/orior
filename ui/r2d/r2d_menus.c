@@ -5,6 +5,8 @@
 // (window_input.c, window_step.c, window_pointer.c and window_tabs.c in ui/gui/src).
 //
 // A press on a title opens its menu, and a press on a row runs its command. A press on neither closes each open menu.
+// A right press on the Hierarchy opens the menu of the row at the pointer, as in the Unity editor.
+//
 // Alt with the first letter of a title opens its menu, and the arrows, Enter and Escape work in an open menu. A row
 // that is of no use to the file on show does nothing and shows faded
 #include "../gui/src/thread.h"
@@ -134,6 +136,21 @@ int r2d_menus_pressed(const R2dCfg *args)
         (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = chosen.command, .asking = 1);
     }
     return 1;
+}
+
+void r2d_menus_popped(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const Input *const input = args->input;
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
+                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
+    if (EMBED_CALL(window_work.menu, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
+                   .index = index, .x = input->x, .y = input->y))
+    {
+        menus_own_open(&(MenusCfg){
+            .rows = NULL, .count = menus_own_count(), .place = MENU_PLACE_POINT, .x = input->x, .y = input->y});
+        menus_placed(r2d);
+    }
 }
 
 void r2d_menus_moved(const R2dCfg *args)

@@ -241,6 +241,9 @@ void r2d_menus_moved(const R2dCfg *args);
 int r2d_menus_wheeled(const R2dCfg *args);
 // the key `text` where the menus take it: 1, and else 0 (r2d_menus.c)
 int r2d_menus_keyed(const R2dCfg *args);
+// the menu that the view has at the place of `input`, opened at that place. Nothing where the view has none
+// (r2d_menus.c)
+void r2d_menus_popped(const R2dCfg *args);
 // the end of a rest on a row, which opens the rows beside it (r2d_menus.c)
 void r2d_menus_ticked(const R2dCfg *args);
 
@@ -290,7 +293,8 @@ void r2d_tool_used(const R2dCfg *args);
 void r2d_tools_lit(const R2dCfg *args);
 // The command `text` of Import Spine Skeleton, with the paths of its files from the top of the tree as its words. The
 // files import as r2d_import_files gives it. Where a person chose the command with no word, the picker of the system
-// opens. 1 where each file went, 0 with each reason shown, and REACH_NONE where `text` is another command (r2d_import.c)
+// opens. 1 where each file went, 0 with each reason shown, and REACH_NONE where `text` is another command
+// (r2d_import.c)
 int r2d_import_run(const R2dCfg *args);
 // The `count` files at `words`, each a JSON or a binary of Spine at its path from the top of the tree, imported in
 // their order. Each imports into a skeleton beside it, and the atlases beside it cut into the folder of the art. A file
@@ -363,6 +367,9 @@ unsigned int r2d_chrome_hit(const R2dCfg *args);
 // chrome on a side or a control, the hand on a tool of the strip, and else the arrow. 1 where the pointer changed
 // (r2d_chrome.c)
 int r2d_chrome_pointed(const R2dCfg *args);
+// A press of the right button at the place of `input`: to the view, which can take it and hold it. Where the view
+// passes it, the menu of the view opens there (r2d_frame.c)
+void r2d_right_pressed(const R2dCfg *args);
 // The pointer over the main window, or the one over Preferences while it shows there, sent to the surface. Tab sends
 // its own in the same way (ui/gui/src/thread.c). A new shape or bake sends the picture,
 // and a move sends the place alone. On the window thread alone (r2d_frame.c)

@@ -444,6 +444,12 @@ static unsigned int gameview_right_press(const WorkCfg *args)
     return gameview_camera_press(args, BUTTON_RIGHT);
 }
 
+// the menu of a right press that the view passed: that of the Hierarchy
+static int gameview_menu(const WorkCfg *args)
+{
+    return gameview_tree_menu(args, gameview_panels(args).body[R2D_PANEL_HIERARCHY]);
+}
+
 // a press of the middle button
 static unsigned int gameview_middle_press(const WorkCfg *args)
 {
@@ -567,6 +573,7 @@ const WorkTable r2d_gameview_table = {
     .wheel = gameview_wheel,
     .key = gameview_key,
     .text = gameview_text_typed,
+    .menu = gameview_menu,
     .moved = gameview_moved,
     .released = gameview_released,
     .right_press = gameview_right_press,

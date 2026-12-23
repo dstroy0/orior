@@ -182,6 +182,22 @@ static void r2d_clicks_counted(R2d *r2d, const Input *input)
     r2d->clicked_y = input->y;
 }
 
+void r2d_right_pressed(const R2dCfg *args)
+{
+    R2d *const r2d = args->r2d;
+    const Input *const input = args->input;
+    const unsigned int index = EMBED_CALL(window_work.hit, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame,
+                                          .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
+    const unsigned int answer =
+        EMBED_CALL(window_work.right_press, WorkCfg, .work = &r2d->work, .frame = &r2d->frame, .glyphs = &r2d->glyphs,
+                   .index = index, .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
+    r2d->held = (answer != WORK_PASSED) ? R2D_HELD_RIGHT : R2D_HELD_NONE;
+    if (answer == WORK_PASSED)
+    {
+        r2d_menus_popped(args);
+    }
+}
+
 // A press of the right or the middle button, where the view takes it, holds the view until the release of it. A press
 // of the left button on the view holds it until the release. Each move while it holds goes to the view
 static void r2d_pressed(R2d *r2d, const Input *input)
@@ -194,10 +210,7 @@ static void r2d_pressed(R2d *r2d, const Input *input)
                                           .glyphs = &r2d->glyphs, .x = input->x, .y = input->y);
     if (input->button == BUTTON_RIGHT)
     {
-        const unsigned int answer = EMBED_CALL(window_work.right_press, WorkCfg, .work = &r2d->work,
-                                               .frame = &r2d->frame, .glyphs = &r2d->glyphs, .index = index,
-                                               .x = input->x, .y = input->y, .mods = input->mods, .clicks = 1u);
-        r2d->held = (answer != WORK_PASSED) ? R2D_HELD_RIGHT : R2D_HELD_NONE;
+        EMBED_CALL(r2d_right_pressed, R2dCfg, .r2d = r2d, .input = input);
         return;
     }
     if (input->button == BUTTON_MIDDLE)

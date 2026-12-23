@@ -27,6 +27,9 @@ int gameview_tree_hit(const WorkCfg *args, Rect body);
 // or an eye goes off or on, with each row under it where Alt is not down. A row becomes the selection of the editor. 1,
 // or 0 where the number is none of these
 int gameview_tree_pressed(const WorkCfg *args);
+// The menu of the place of the work, built as the own rows of the menus. The row under that place becomes the
+// selection, and past the rows the selection is the room. 1, or 0 where the place is not in `body`
+int gameview_tree_menu(const WorkCfg *args, Rect body);
 // The place of the pointer with no press, which shows the hand and the eye of the row under it. Off `body`, the pointer
 // shows no hand and no eye
 void gameview_tree_pointed(const WorkCfg *args, Rect body);
