@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // font_features.c: three features of a font that XeTeX shapes with. The kern feature of GPOS gives the kern between
-// two glyphs. The liga feature of GSUB joins glyphs into a ligature. Its onum feature gives old style figures. font.c
+// two glyphs. The liga feature of GSUB joins glyphs into a ligature. Its onum feature gives old style figures, and smcp small capitals. font.c
 // finds the subtables of each as it reads the font
 #include "font.h"
 
@@ -23,7 +23,8 @@ EMBED_INLINE unsigned int font_value_bytes(const FontPairCtx *args)
     return 2u * (s_bits[args->glyph & 15u] + s_bits[(args->glyph >> 4u) & 15u]);
 }
 
-// The index of the glyph `glyph` in the coverage table at `at`, found by halves. 0xffffffff where it is not covered
+// The index of the glyph `glyph` in the coverage table at `at`, found by halves. It is 0xffffffff where the table
+// does not hold the glyph
 EMBED_INLINE unsigned int font_coverage(const FontPairCtx *args)
 {
     const Font *font = args->font;
@@ -325,18 +326,20 @@ unsigned int font_ligature_parts(const FontPartsCfg *args)
     return 0u;
 }
 
-unsigned int font_oldstyle(const FontGlyphCfg *args)
+// The glyph that the single substitutions of `feature` give for the glyph of `args`. Each lookup changes the glyph
+// that its first subtable covers, and a glyph that none covers stays
+static unsigned int font_single(const FontGlyphCfg *args, const FontFeature *feature)
 {
     const Font *font = args->font;
     unsigned int glyph = args->glyph;
     unsigned int done = 0xffffffffu;
-    for (unsigned int index = 0u; index < font->oldstyle.count; index += 1u)
+    for (unsigned int index = 0u; index < feature->count; index += 1u)
     {
-        if (font->oldstyle.lookup[index] == done)
+        if (feature->lookup[index] == done)
         {
             continue;
         }
-        const unsigned long long at = font->oldstyle.place[index];
+        const unsigned long long at = feature->place[index];
         const unsigned int format = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = at);
         const unsigned long long coverage = at + EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = at + 2u);
         const unsigned int covered = EMBED_CALL(font_coverage, FontPairCtx, .font = font, .at = coverage, .glyph = glyph);
@@ -353,7 +356,17 @@ unsigned int font_oldstyle(const FontGlyphCfg *args)
         {
             glyph = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = at + 6u + (covered * 2ULL));
         }
-        done = font->oldstyle.lookup[index];
+        done = feature->lookup[index];
     }
     return glyph;
+}
+
+unsigned int font_oldstyle(const FontGlyphCfg *args)
+{
+    return font_single(args, &args->font->oldstyle);
+}
+
+unsigned int font_smallcap(const FontGlyphCfg *args)
+{
+    return font_single(args, &args->font->smallcaps);
 }

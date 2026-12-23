@@ -45,9 +45,10 @@ typedef struct
 
 // The tables of a font, as read: its bytes, the tag and place of each table, and its units, ascent and descent. Then
 // the form of its loca, and its count of glyphs and of metrics.
+//
 // Then its character map as ranges. Each range holds its first and last character, and the glyph that draws the first.
-// Last, three features: the pair adjustments of kern in GPOS, the ligatures of liga in GSUB and the old style
-// figures of onum in GSUB
+// Last, four features. They are the pair adjustments of kern in GPOS and the ligatures of liga in GSUB. Then come the
+// old style figures of onum and the small capitals of smcp, both in GSUB
 typedef struct
 {
     const unsigned char *data;
@@ -66,6 +67,7 @@ typedef struct
     FontFeature kern;
     FontFeature ligature;
     FontFeature oldstyle;
+    FontFeature smallcaps;
 } Font;
 
 // the glyphs that one outline places at most, each with a matrix of its own
@@ -123,6 +125,8 @@ unsigned int font_ligature_parts(const FontPartsCfg *args);
 // The old style figure of the onum feature for the glyph `glyph`. Each lookup of the feature changes the glyph that
 // its first subtable covers. A glyph that no subtable covers stays as it is (font_features.c)
 unsigned int font_oldstyle(const FontGlyphCfg *args);
+// The small capital of the smcp feature for the glyph `glyph`, as font_oldstyle gives a figure (font_features.c)
+unsigned int font_smallcap(const FontGlyphCfg *args);
 // The outline of a glyph, put after the contours of `out` in font units, with `matrix` after the matrices of `out`.
 // The matrix is [a, b, c, d, e, f]. It gives x' = a x + c y + e, y' = b x + d y + f, in pixels with y up. A glyph past
 // FONT_OUTLINE_MATRICES puts no contour (font_outline.c)
@@ -267,10 +271,12 @@ EMBED_TABLE_STORAGE FontLigatureNs font_join EMBED_UNUSED = {
 typedef struct
 {
     unsigned int (*oldstyle)(const FontGlyphCfg *args);
+    unsigned int (*smallcap)(const FontGlyphCfg *args);
 } FontFigureNs;
-EMBED_TABLE_LAYOUT(FontFigureNs, oldstyle);
+EMBED_TABLE_LAYOUT(FontFigureNs, oldstyle, smallcap);
 EMBED_TABLE_STORAGE FontFigureNs font_figure EMBED_UNUSED = {
     .oldstyle = font_oldstyle,
+    .smallcap = font_smallcap,
 };
 
 typedef struct

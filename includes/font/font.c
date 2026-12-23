@@ -249,7 +249,7 @@ EMBED_INLINE void font_feature_read(const FontCtx *args)
                        .feature = args->feature, .indices = named, .count = &names);
         }
     }
-    // the lookups apply in the order of their indices, so the walk goes over the lookup list and keeps the named ones
+    // The lookups apply in the order of their indices. Thus the walk goes over the lookup list and keeps the named ones
     const unsigned int lookup_count = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = lookups);
     for (unsigned int lookup = 0u; lookup < lookup_count; lookup += 1u)
     {
@@ -331,13 +331,16 @@ int font_read(const FontDataCfg *args)
     font->descent = (float)EMBED_CALL(font_at.i16, FontAtCfg, .font = font, .at = hhea + 6u);
     font->metrics = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = hhea + 34u);
     font->glyphs = EMBED_CALL(font_at.u16, FontAtCfg, .font = font, .at = maxp + 4u);
-    // XeTeX shapes with the kern and liga features, and with onum where fontspec asks for old style figures
+    // XeTeX shapes with the kern and liga features. It takes onum where fontspec asks for old style figures, and smcp
+    // for small capitals
     EMBED_CALL(font_feature_read, FontCtx, .font = font, .tag = "GPOS", .feature = "kern", .kind = 2u, .extension = 9u,
                .feature_out = &font->kern);
     EMBED_CALL(font_feature_read, FontCtx, .font = font, .tag = "GSUB", .feature = "liga", .kind = 4u, .extension = 7u,
                .feature_out = &font->ligature);
     EMBED_CALL(font_feature_read, FontCtx, .font = font, .tag = "GSUB", .feature = "onum", .kind = 1u, .extension = 7u,
                .feature_out = &font->oldstyle);
+    EMBED_CALL(font_feature_read, FontCtx, .font = font, .tag = "GSUB", .feature = "smcp", .kind = 1u, .extension = 7u,
+               .feature_out = &font->smallcaps);
     return EMBED_CALL(font_cmap_read, FontCtx, .font_out = font);
 }
 

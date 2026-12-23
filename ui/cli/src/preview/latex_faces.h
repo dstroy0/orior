@@ -20,14 +20,26 @@
 // the math face's file, from the tree's top, where the plugin names none
 #define LATEX_MATH_FACE_PATH "ui/fonts/orior_math.ttf"
 
+// The files that a text names for its families, as fontspec builds them from a name and its options. The kinds are the
+// sans, the monospace and the serif. Each has its regular, bold, italic and bold italic, empty where the text names
+// none
+#define LATEX_FACE_KINDS 3u
+#define LATEX_FACE_NAME 64u
+typedef struct
+{
+    char name[LATEX_FACE_KINDS][4][LATEX_FACE_NAME];
+} LatexFaceNames;
+
 // The faces that the plugin of the text names, chosen as each layout starts. The plugin's typeset section holds them
-// under fonts: sans, mono, serif and math, each an array of families. A family is its files: regular, bold, italic and
+// under fonts: sans, mono, serif and math, each a list of families. A family is its files: regular, bold, italic and
 // bold italic, and the math face's one file. The first family whose regular file is there wins.
 //
 // A name with a slash is a path, whole from a root or a drive, else from the plugin's folder, then from the tree's top.
 // Any other name is a file in the plugin's folder or in the system's font folders. A kind that the plugin names none
-// of takes the system's sans or monospace, or the math face of the tree. A choice that changed lets go of the files
-void latex_faces_chosen(void);
+// of takes the system's sans or monospace, or the math face of the tree. A choice that changed lets go of the files.
+//
+// A family that the text names in `named` comes before the plugin's families, where its regular file is there
+void latex_faces_chosen(const LatexFaceNames *named);
 // how many times the choice changed, for a caller that keeps what it read of the files
 unsigned int latex_faces_changes(void);
 // the path of the file `file`, empty where the system has none
@@ -56,6 +68,12 @@ unsigned int latex_file_ligature(unsigned int file, const unsigned int *codes, u
 // The character of the old style figure of the character `code` in the file `file`, as its onum feature gives it.
 // A character with none stays as it is
 unsigned int latex_file_oldstyle(unsigned int file, unsigned int code);
+// The character of the small capital of the character `code` in the file `file`, as its smcp feature gives it.
+// A character with none stays as it is
+unsigned int latex_file_smallcap(unsigned int file, unsigned int code);
+// The character that the old style figure or the small capital `code` of the file `file` stands for. A character that
+// is neither stays as it is
+unsigned int latex_file_plain(unsigned int file, unsigned int code);
 // The characters that the ligature character `code` of the file `file` joins, into `codes_out` of
 // LATEX_LIGATURE_LONGEST. The result is their count, 0 where `code` is no ligature of the liga feature
 unsigned int latex_file_ligature_parts(unsigned int file, unsigned int code, unsigned int *codes_out);

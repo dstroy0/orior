@@ -551,7 +551,7 @@
       ["thispagestyle", "pagestyle", 1],
       ["tiny", "size"],
       ["title", "title"],
-      ["today", "nothing"],
+      ["today", "today"],
       ["tolerance", "tolerance", 1],
       ["toprule", "tablerule", "heavyrulewidth", "abovetopsep", "belowrulesep"],
       ["tracinglostchars", "assign"],
@@ -1140,7 +1140,10 @@
         "\\defaultaddspace=.5em"
       ],
       "classicthesis": [
-        "\\setlength\\titleunit{.469em}"
+        "\\fontdimen5\\font=.469em",
+        "\\setlength\\titleunit{.469em}",
+        "\\RequirePackage{booktabs}",
+        "\\fontdimen5\\font=.430em"
       ],
       "longtable": [
         "\\LTleft=\\fill",

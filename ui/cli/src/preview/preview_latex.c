@@ -31,6 +31,9 @@
 // break inside one formula
 #define LAY_WORDS 4096u
 
+// The fill of the space of a contents entry, whose room takes leaders. No other space fills so much
+#define LAY_LEADERS 1000
+
 // The most pieces of the words of a paragraph that its lines break between, and the most places where one word breaks.
 // Then the penalty of a break after a hyphen, as \hyphenpenalty and \exhyphenpenalty give it. Then what two lines
 // in a row that end in hyphens add. Last, what a hyphen at the end of the line before the last adds
@@ -97,15 +100,13 @@
 #define LAY_LIST_LENGTHS 4u
 #define LAY_MATH_BREAKS 64u
 
-// An interword space with its stretch, its shrink and its added space after a sentence, in thousandths of an em. The
-// space is the text face's space, and the others are a half and thirds of it, as Computer Modern sets them
+// An interword space with its stretch and its shrink, in thousandths of an em. The space is the text face's space, and
+// the others are a half and a third of it, as Computer Modern sets them
 #define LAY_SPACE (s_space)
 static int s_space;
 #define LAY_STRETCH (LAY_SPACE / 2)
 #define LAY_SHRINK (LAY_SPACE / 3)
-#define LAY_EXTRA (LAY_SPACE / 3)
-// the margins of a quote and a rule's thickness, in thousandths of an em
-#define LAY_QUOTE 2500
+// a rule's thickness, in thousandths of an em
 #define LAY_RULE 40
 
 // a point in the layout's unit, which is a thousandth of a hundredth of a point
@@ -2387,16 +2388,19 @@ static void glyph_put(unsigned int code, unsigned int size, int raise, unsigned 
     glyph_face_put(code, size, raise, at, LATEX_FACE_MATH, 0u);
 }
 
+// The character that shows `code` in the face `face` of the family `family` with the flags `flags`. A family that
+// fontspec sets with old style figures takes them from the font's onum feature
+static unsigned int figure_shown(unsigned int code, unsigned int family, unsigned int face, unsigned int flags)
+{
+    const int figure = (code >= '0') && (code <= '9') && (family <= LAY_MONO) && s_lay.family_oldstyle[family];
+    return figure ? latex_file_oldstyle(latex_file_of(preview_face(face), flags), code) : code;
+}
+
 // the character `code` at `size` pixels put at the end of the open word in the window's face of the type now
 static void text_glyph_put(unsigned int code, unsigned int size, int raise, unsigned int at)
 {
     const LayFont *const font = &s_lay.scope.font;
-    unsigned int shown = code;
-    // a family that fontspec sets with old style figures takes them from the font's onum feature
-    if ((code >= '0') && (code <= '9') && (font->family <= LAY_MONO) && s_lay.family_oldstyle[font->family])
-    {
-        shown = latex_file_oldstyle(latex_file_of(preview_face(text_face(font)), text_flags(font)), code);
-    }
+    const unsigned int shown = figure_shown(code, font->family, text_face(font), text_flags(font));
     glyph_face_put(shown, family_size(font->family, size), raise, at, text_face(font), text_flags(font));
 }
 
@@ -2431,8 +2435,8 @@ static int space_factor(unsigned int code)
 }
 
 // The character `code` of the text put in the window's face of the type now. An ASCII letter first takes the case of
-// the type. A small letter of small capitals goes as a capital at four fifths of the size. A letterspaced type puts its
-// space after the letter. Under `\frenchspacing` a mark that ends a sentence counts as any other character
+// the type. Small capitals come from the font's smcp feature. In a font that has none, a small letter goes as a capital
+// at four fifths of the size. A letterspaced type puts its space after the letter. Under `\frenchspacing` a mark that ends a sentence counts as any other character
 static void text_char(unsigned int code, unsigned int at)
 {
     const LayFont *const font = &s_lay.scope.font;
@@ -2447,10 +2451,14 @@ static void text_char(unsigned int code, unsigned int at)
         cased = code + 32u;
     }
     unsigned int shown = cased;
-    if ((font->shape == LAY_CAPS) && (cased >= 'a') && (cased <= 'z'))
+    if (font->shape == LAY_CAPS)
     {
-        shown = cased - 32u;
-        size = (size * 4u + 2u) / 5u;
+        shown = latex_file_smallcap(latex_file_of(preview_face(text_face(font)), text_flags(font)), cased);
+        if ((shown == cased) && (cased >= 'a') && (cased <= 'z'))
+        {
+            shown = cased - 32u;
+            size = (size * 4u + 2u) / 5u;
+        }
     }
     text_glyph_put(shown, size, font->raise, at);
     if ((font->tracking != 0) && (s_lay.words != 0u) && !s_lay.quiet)
@@ -2522,10 +2530,13 @@ static void text_space(unsigned int at)
         return;
     }
     const int factor = s_lay.sf;
-    const int extra = (factor >= 2000) ? LAY_EXTRA * size : 0;
+    // The letter-spacing widens the space of the font, and the other parameters of the space are shares of that. The
+    // word before the space holds the letter-spacing already
+    const int spread = font->tracking * size;
+    const int extra = (factor >= 2000) ? ((LAY_SPACE * size) + spread) / 3 : 0;
     // the space factor is 999 or more, and the shrink divides by it
-    glue_put((LAY_SPACE * size) + extra, length_share(LAY_STRETCH * size, factor),
-             (int)(((long long)LAY_SHRINK * size * 1000LL) / factor), 0, 0, at);
+    glue_put((LAY_SPACE * size) + extra, length_share((LAY_STRETCH * size) + (spread / 2), factor),
+             (int)((((long long)LAY_SHRINK * size) + (spread / 3)) * 1000LL / factor), 0, 0, at);
 }
 
 // The badness of a line `natural` wide in `width` with `stretch` and `shrink`, as the badness function of TeX counts
@@ -2587,6 +2598,25 @@ static void label_emit(long long baseline)
     const unsigned int count = g_cli_latex.placed_count - first;
     glyphs_emit(first, count, s_lay.label_right - s_lay.label_width, baseline, s_lay.para_line);
     g_cli_latex.placed_count = first;
+}
+
+static void row_emit(const LatexPlaced *glyphs, unsigned int count, int x, long long baseline);
+
+// The leaders of a contents entry from `from` to `to` at the baseline `baseline`: a dot in each box of half an em and
+// the dot's width. The boxes stand on a pitch from the text block's left, as \leaders sets them
+static void leaders_put(long long from, long long to, long long baseline)
+{
+    const unsigned int size = s_lay.scope.font.size;
+    const int dot = text_advance('.', size, LATEX_FACE_SERIF, 0u);
+    const int pitch = (500 * (int)size) + dot;
+    const LatexPlaced dots = {
+        .code = '.', .size = size, .width = dot, .role = CLI_PREVIEW_ROLE_TEXT, .face = LATEX_FACE_SERIF};
+    // a place on a line is far inside an int
+    const int start = (int)from - s_lay.page_left;
+    for (int box = (((start + pitch - 1) / pitch) * pitch) + s_lay.page_left; box + pitch <= (int)to; box += pitch)
+    {
+        row_emit(&dots, 1u, box + ((pitch - dot) / 2), baseline);
+    }
 }
 
 static void notes_due(unsigned int from, unsigned int to);
@@ -2671,6 +2701,10 @@ static void line_set(unsigned int from, unsigned int to, int first, int justify,
         {
             const long long cut = (-extra < shrink) ? -extra : shrink;
             glue -= (cut * word->shrink) / shrink;
+        }
+        if (word->fill >= LAY_LEADERS)
+        {
+            leaders_put(x, x + glue, baseline);
         }
         x += glue;
     }
@@ -3527,6 +3561,7 @@ static unsigned int option_read(unsigned int at, unsigned int to, unsigned int r
 #define T_PAGEFOOT 89u
 #define T_HYPHENATION 90u
 #define T_LISTLEVEL 91u
+#define T_TODAY 92u
 
 // the most commands and environments that the plugin gives
 #define LAY_COMMANDS 1024u
@@ -3732,6 +3767,9 @@ static int length_of_name(unsigned int from, unsigned int to)
 
 static int length_expression(unsigned int from, unsigned int to);
 
+// the parts of 1 that a length keeps of the number before its unit
+#define LAY_DECIMALS 100000LL
+
 // A length read from the range from `from` to before `to`, in the layout's unit. It is a number and a unit, or a share
 // of a named length, or an expression of \dimexpr. The units are pt, bp, em, ex, cm, mm, in, pc, dd, cc and sp. The
 // call returns 0 where none reads
@@ -3757,12 +3795,12 @@ int latex_length_read(unsigned int from, unsigned int to)
     unsigned long long whole_end = walk_at;
     const unsigned long long whole =
         EMBED_CALL(text_at_size.number, TextAtSizeCfg, .text = text, .at = walk_at, .size = to, .end = &whole_end);
-    // the thousandths of the number: its whole part and up to three digits after its point
-    long long value = (long long)whole * 1000LL;
+    // the number in units of 1 / LAY_DECIMALS: its whole part and up to five digits after its point
+    long long value = (long long)whole * LAY_DECIMALS;
     unsigned int place = (unsigned int)whole_end;
     if ((place < to) && (text[place] == '.'))
     {
-        long long scale = 100LL;
+        long long scale = LAY_DECIMALS / 10LL;
         place += 1u;
         while ((place < to) && (text[place] >= '0') && (text[place] <= '9'))
         {
@@ -3771,7 +3809,7 @@ int latex_length_read(unsigned int from, unsigned int to)
             place += 1u;
         }
     }
-    value = ((place == walk_at) || (place == walk_at + 1u && text[walk_at] == '.')) ? 1000LL : value;
+    value = ((place == walk_at) || (place == walk_at + 1u && text[walk_at] == '.')) ? LAY_DECIMALS : value;
     place = latex_blank_end(place, to);
     const unsigned int unit_end =
         (place < to) && (text[place] == '\\') ? latex_name_end(place + 1u, to) : place + ((place + 2u <= to) ? 2u : 0u);
@@ -3825,7 +3863,7 @@ int latex_length_read(unsigned int from, unsigned int to)
         milli = (value * (long long)LATEX_BODY * 7227LL) / 1000LL;
     }
     // a length on the page is far inside what an int holds in the layout's unit
-    return sign * (int)milli;
+    return sign * (int)(milli / (LAY_DECIMALS / 1000LL));
 }
 
 // A number read from `text` between `from` and `to`, in thousandths. It reads the whole part and up to three digits
@@ -4731,7 +4769,7 @@ static void page_number_written(char out[LATEX_NUMBER])
 }
 
 // The cases of the type that \spacedallcaps, \spacedlowsmallcaps and the case commands set. Each holds its case, and
-// whether it sets small capitals. Then its letter-spacing in thousandths of an em, as classicthesis gives \textls
+// whether it sets small capitals. Then its letter-spacing in thousandths of an em, as classicthesis sets it in XeTeX
 typedef struct
 {
     unsigned int letters;
@@ -4740,8 +4778,8 @@ typedef struct
 } LayCased;
 
 static const LayCased s_cased[4] = {
-    {LAY_UPPER, 0, 160},
-    {LAY_LOWER, 1, 80},
+    {LAY_UPPER, 0, 180},
+    {LAY_LOWER, 1, 140},
     {LAY_UPPER, 0, 0},
     {LAY_LOWER, 0, 0},
 };
@@ -4872,7 +4910,9 @@ static void row_captured(LayMark *row, const LayFont *font, const LayCased *case
     }
     title_walked(title, 1, at);
     s_lay.capturing = 0;
-    row->width = words_kept(words, row->glyph, LAY_MARK, &row->count);
+    // no letter-spacing stands after the last letter
+    row->width = words_kept(words, row->glyph, LAY_MARK, &row->count) -
+                 ((cased != NULL) ? cased->tracking * (int)font->size : 0);
     row->height = 0;
     row->depth = 0;
     for (unsigned int word = words; word < s_lay.words; word += 1u)
@@ -5309,9 +5349,9 @@ static void label_string(const char *bytes, unsigned int length)
     const LayFont *const font = &s_lay.scope.font;
     for (unsigned int at = 0u; (at < length) && (s_lay.label_count < LAY_LABEL); at += 1u)
     {
-        const unsigned int code = (unsigned char)bytes[at];
         const unsigned int face = text_face(font);
         const unsigned int flags = text_flags(font);
+        const unsigned int code = figure_shown((unsigned char)bytes[at], font->family, face, flags);
         const int advance = text_advance(code, font->size, face, flags);
         s_lay.label[s_lay.label_count] = (LatexPlaced){.code = code,
                                                        .size = font->size,
@@ -5496,7 +5536,7 @@ static void list_opened(int vertical, const int *parsep)
 }
 
 // The space under a list or a quote as it ends, before its scope goes: the topsep, and the partopsep where it is
-// `vertical`
+// `vertical`. The center environment and its kin take the same space above and under them
 static void list_closed(int vertical)
 {
     int part_stretch = 0;
@@ -5652,7 +5692,7 @@ typedef struct
 //
 // Then each column's width, the left and the right of its
 // cell, and the left and the right of its text. A part of a long table has its range, and whether the table has it.
-// Then the place where the body starts, the height of the foot, the table's width and its left, and the thickness of a
+// Then the place where the body starts, the height of the foot, and whether the page now began in the table. Then the table's width and its left, and the thickness of a
 // bar. Then the struts of a row, the source's line, and whether the table is long. Last, the cells that span columns
 typedef struct
 {
@@ -5671,6 +5711,7 @@ typedef struct
     int has_part[LAY_PARTS];
     unsigned int body;
     int foot_height;
+    int turned;
     int total;
     int left;
     int rule;
@@ -6220,11 +6261,16 @@ static void table_row_set(LayTable *table, unsigned int from, unsigned int to, i
     table_rules_set(table, rules, rule_count);
     if (body && table->long_table && (cells > 0u) && !s_lay.page_fresh && !s_lay.no_pages)
     {
-        if (vertical_bottom() + s_lay.pending + height + depth + kept + table->foot_height > text_foot())
+        // The depth of a page's last box can go past the foot by \maxdepth, and a rule under the row ends that.
+        // The command \LT@start sets \maxdepth to 0 for a table with a foot. TeX reads that at the start of a page
+        const int whole = (kept > 0) || ((table->foot_height > 0) && table->turned);
+        const int below = whole ? depth + kept : depth_beyond(depth);
+        if (vertical_bottom() + s_lay.pending + height + below + table->foot_height > text_foot())
         {
             table_part_set(table, LAY_FOOT);
             // longtable puts a \vss under the rows of a page
             page_forced();
+            table->turned = 1;
             notes_flush(0);
             table_part_set(table, LAY_HEAD);
             cells = table_row_read(table, from, to, rules, &rule_count, &height, &depth);
@@ -6312,6 +6358,26 @@ static void table_parts_found(LayTable *table, unsigned int from, unsigned int t
     }
 }
 
+// A new page started for the long table `table`, as \LT@start of longtable starts one. The rows of the table go up to
+// before `to`. The page ends where its rest does not hold the first head, the foot and the first row
+static void table_start_fit(const LayTable *table, unsigned int to)
+{
+    if (s_lay.page_fresh || s_lay.no_pages || (table->body >= to))
+    {
+        return;
+    }
+    const unsigned int head = table->has_part[LAY_FIRSTHEAD] ? LAY_FIRSTHEAD : LAY_HEAD;
+    const int above = table->has_part[head] ? table_range_height(table, table->part[head][0], table->part[head][1]) : 0;
+    unsigned int row[2];
+    (void)table_row_next(table->body, to, row);
+    const int first = table_range_height(table, row[0], row[1]);
+    if (vertical_bottom() + s_lay.pending + above + first + table->foot_height > text_foot())
+    {
+        page_forced();
+        notes_flush(0);
+    }
+}
+
 // The table of the column specification from `spec_from` to before `spec_to` and the rows from `from` to before `to`.
 // The call sets a long table where `long_table`. It breaks across pages, with its head over the rows of each page and
 // its foot under them. A table of any other kind moves whole to the next page where the rest of this page holds it not
@@ -6326,7 +6392,12 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
     LayTable table = {0};
     table.long_table = long_table;
     table_spec_read(&table, spec_from, spec_to, 0u);
-    table.cols = (table.cols == 0u) ? 1u : table.cols;
+    if (table.cols == 0u)
+    {
+        // a table with no columns named is one centered column, as \maketitle sets the authors
+        table.cols = 1u;
+        table.align[0] = 'c';
+    }
     // a rule is a tenth of a point at least
     table.rule = (lay_len(LEN_ARRAYRULEWIDTH) > (LAY_PT / 10)) ? lay_len(LEN_ARRAYRULEWIDTH) : (LAY_PT / 10);
     // A row's strut is 0.7 of a baseline high and 0.3 deep, as \strutbox is, at the spread baselines. Then
@@ -6352,6 +6423,8 @@ static void tabular_set(unsigned int spec_from, unsigned int spec_to, unsigned i
         vskip(lay_len(LEN_LTPRE));
         table.foot_height =
             table.has_part[LAY_FOOT] ? table_range_height(&table, table.part[LAY_FOOT][0], table.part[LAY_FOOT][1]) : 0;
+        table_start_fit(&table, to);
+        table.turned = s_lay.page_fresh;
     }
     else
     {
@@ -6755,31 +6828,96 @@ static void qed_set(unsigned int at)
     glyph_put(0x25A1u, size, 0, at);
 }
 
-// the title, the authors and the date set as \maketitle sets them
+static void page_ended(int recto, int floats);
+
+// The date of the local clock put in the open paragraph as \today writes it: the month, the day and the year
+static void today_put(unsigned int at)
+{
+    static const char *const s_months[12] = {"January", "February", "March",     "April",   "May",      "June",
+                                             "July",    "August",   "September", "October", "November", "December"};
+    PlatformCalendar now = {0};
+    if (s_lay.quiet || !platform_calendar_read(&now) || (now.month == 0u) || (now.month > 12u))
+    {
+        return;
+    }
+    char day[LATEX_NUMBER];
+    char year[LATEX_NUMBER];
+    number_written(now.day, 0u, day);
+    number_written(now.year, 0u, year);
+    const char *const month = s_months[now.month - 1u];
+    text_string(month, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = month, .cap = LATEX_NUMBER}), at);
+    text_space(at);
+    text_string(day, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = day, .cap = LATEX_NUMBER}), at);
+    text_char(',', at);
+    text_space(at);
+    text_string(year, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = year, .cap = LATEX_NUMBER}), at);
+}
+
+// the type of a part of the title, at the place `size` of the sizes
+static void title_font(unsigned int size)
+{
+    s_lay.scope.font = (LayFont){.family = LAY_ROMAN, .size = s_sizes[size], .role = CLI_PREVIEW_ROLE_TEXT};
+}
+
+// The title, the authors and the date set as the article class's \maketitle sets them, on a page of their own start. An
+// empty line comes first, then 2em. The title is at \LARGE, and the authors are the rows of a table at \large, 1.5em
+// under it. The date is at \large, 1em under them, and 1.5em ends it. A text with no \date takes the date now
 static void title_set(unsigned int at)
 {
     para_end();
-    const LayScope saved = scope_saved();
-    static const unsigned int s_part_sizes[3] = {7u, 5u, 5u};
-    static const int s_after[3] = {1500, 1000, 1500};
-    vskip(em(2000));
-    s_lay.scope.align = LAY_CENTER;
-    for (unsigned int part = 0u; part < 3u; part += 1u)
+    if (s_lay.quiet)
     {
-        if (!s_lay.part_had[part] || (s_lay.part_to[part] <= s_lay.part_from[part]))
-        {
-            continue;
-        }
-        s_lay.scope.font =
-            (LayFont){.family = LAY_ROMAN, .size = s_sizes[s_part_sizes[part]], .role = CLI_PREVIEW_ROLE_TEXT};
+        return;
+    }
+    page_ended(0, 0);
+    const LayScope saved = scope_saved();
+    s_lay.scope.align = LAY_CENTER;
+    (void)vertical_line(0, 0);
+    vskip(em(2000));
+    list_closed(1);
+    if (s_lay.part_to[0] > s_lay.part_from[0])
+    {
+        title_font(7u);
         s_lay.no_indent = 1;
         para_open(at);
-        s_lay.para_heading = part == 0u;
-        walk(s_lay.part_from[part], s_lay.part_to[part], 1u);
+        s_lay.para_heading = 1;
+        walk(s_lay.part_from[0], s_lay.part_to[0], 1u);
         para_end();
-        vskip(em(s_after[part]));
     }
+    vskip(em(1500));
+    if (s_lay.part_to[1] > s_lay.part_from[1])
+    {
+        // The table is one box on its first row's baseline, with the glue between lines above it. The \lineskip there
+        // is half an em of the type
+        title_font(5u);
+        const int skip = baseline_skip();
+        const int height = (int)((700LL * (long long)skip) / 1000LL);
+        const int between = skip - height - ((s_lay.depth > 0) ? s_lay.depth : 0);
+        vskip((between >= 0) ? between : (int)s_lay.scope.font.size * 500);
+        const long long first = vertical_bottom() + s_lay.pending + height;
+        tabular_set(0u, 0u, s_lay.part_from[1], s_lay.part_to[1], at, 0);
+        // a table is a few pages high at most, far inside an int
+        s_lay.depth = (int)(vertical_bottom() - first);
+        s_lay.pen = first;
+    }
+    vskip(em(1000));
+    s_lay.no_indent = 1;
+    title_font(5u);
+    if (!s_lay.part_had[2])
+    {
+        today_put(at);
+    }
+    else
+    {
+        walk(s_lay.part_from[2], s_lay.part_to[2], 1u);
+    }
+    // the group of the date ends before its paragraph, whose lines thus take the baselineskip of the text
+    title_font(LAY_NORMAL);
+    para_end();
+    list_closed(1);
+    vskip(em(1500));
     scope_restored(&saved);
+    s_lay.no_indent = 0;
 }
 
 // ---- the pages ----
@@ -6981,15 +7119,16 @@ static void notes_flush(int all)
 }
 
 // The ASCII bytes `bytes` as a row of glyphs of the text face at `size` in the role `role`, put into `out` from its
-// left. The return is how wide the row is
-static int ascii_row(const char *bytes, unsigned int size, unsigned int role, LatexPlaced out[LATEX_NUMBER],
-                     unsigned int *count_out)
+// left. Where `figures`, the roman family's own figures show. The return is how wide the row is
+static int ascii_row(const char *bytes, unsigned int size, unsigned int role, int figures,
+                     LatexPlaced out[LATEX_NUMBER], unsigned int *count_out)
 {
     const unsigned int length = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = bytes, .cap = LATEX_NUMBER - 1u});
     int width = 0;
     for (unsigned int place = 0u; place < length; place += 1u)
     {
-        const unsigned int code = (unsigned char)bytes[place];
+        const unsigned int byte = (unsigned char)bytes[place];
+        const unsigned int code = figures ? figure_shown(byte, LAY_ROMAN, LATEX_FACE_SERIF, 0u) : byte;
         const int advance = text_advance(code, size, LATEX_FACE_SERIF, 0u);
         out[place] = (LatexPlaced){
             .code = code, .size = size, .x = width, .width = advance, .role = role, .face = LATEX_FACE_SERIF};
@@ -7212,7 +7351,7 @@ static void page_close(unsigned int end)
     page_number_written(written);
     LatexPlaced number[LATEX_NUMBER];
     unsigned int count = 0u;
-    const int width = ascii_row(written, size, CLI_PREVIEW_ROLE_TEXT, number, &count);
+    const int width = ascii_row(written, size, CLI_PREVIEW_ROLE_TEXT, 1, number, &count);
     if (style == LAY_STYLE_HEADINGS)
     {
         heads_set(verso, number, count, width, size);
@@ -8046,7 +8185,7 @@ static void chapter_lined(const char *number, unsigned int length, const LayTitl
         rule += length_share(skip, LAY_LINED_NUMBER);
         LatexPlaced glyphs[LATEX_NUMBER];
         unsigned int count = 0u;
-        const int width = ascii_row(number, 7u * s_sizes[LAY_NORMAL], CLI_PREVIEW_ROLE_QUIET, glyphs, &count);
+        const int width = ascii_row(number, 7u * s_sizes[LAY_NORMAL], CLI_PREVIEW_ROLE_QUIET, 0, glyphs, &count);
         if (!s_lay.quiet)
         {
             row_emit(glyphs, count, left + s_lay.page_width - width, rule - length_share(skip, LAY_LINED_RAISE));
@@ -8144,121 +8283,94 @@ static void chapter_set(int numbered, int listed, int marked, const LayTitle *ti
     }
 }
 
+
 // The indent and the room for the number of an entry of each level of the contents, as tocloft sets them. Each is
 // in thousandths of an em. Then the length that goes above an entry of each level
 static const int s_entry_indent[4] = {0, 1500, 3800, 7000};
 static const int s_entry_room[4] = {1500, 2300, 3200, 4100};
 static const unsigned int s_entry_before[4] = {LEN_CFTBEFORECHAPSKIP, LEN_CFTBEFORESECSKIP, LEN_CFTBEFORESUBSECSKIP,
                                                LEN_CFTBEFORESUBSUBSECSKIP};
-
-// the place in the row `row` past the glyphs from `start` that fit in `room` from the glyph at `start`. The break
-// comes where a gap parts two words. A first word wider than the room goes whole
-static unsigned int row_fit(const LayMark *row, unsigned int start, int room)
-{
-    const int origin = row->glyph[start].x;
-    unsigned int fit = start;
-    for (unsigned int at = start + 1u; at <= row->count; at += 1u)
-    {
-        const LatexPlaced *const last = &row->glyph[at - 1u];
-        if (last->x + last->width - origin > room)
-        {
-            return (fit > start) ? fit : at;
-        }
-        const int parted = (at == row->count) || (row->glyph[at].x > last->x + last->width);
-        fit = parted ? at : fit;
-    }
-    return row->count;
-}
-
-// One entry of the contents set on lines of its own. Its number goes at its level's indent and its title in the room
-// after that, broken to the measure less \@tocrmarg. The last line of the title takes dots to the number of its page,
-// flush right at that measure. The dots stand on a pitch of an em and the dot's width, from the text block's left.
+// One entry of the contents set as a paragraph, as \@dottedtocline sets it. Its number goes at its level's indent, and
+// its title in the room after that. Each line ends \@tocrmarg before the text block's right. The last line takes dots
+// to the number of its page, flush right in a box \@pnumwidth wide. No page breaks inside an entry.
+//
 // Under classicthesis a chapter's title goes in letterspaced small capitals and a page's number in the link's color
 static void entry_set(const LayContent *entry, int first, unsigned int at)
 {
+    if (s_lay.quiet)
+    {
+        return;
+    }
     const unsigned int level = (entry->level < 4u) ? entry->level : 3u;
     if (!first)
     {
         vskip(lay_len(s_entry_before[level]));
     }
+    const LayScope saved = scope_saved();
+    const int club = s_lay.penalties[LAY_CLUB];
+    const int widow = s_lay.penalties[LAY_WIDOW];
+    s_lay.penalties[LAY_CLUB] = LAY_NO_BREAK;
+    s_lay.penalties[LAY_WIDOW] = LAY_NO_BREAK;
     const unsigned int size = s_sizes[LAY_NORMAL];
     const int left = s_lay.page_left + em(s_entry_indent[level]);
     const int title_left = left + em(s_entry_room[level]);
-    const int right = s_lay.page_left + s_lay.page_width - lay_len(LEN_TOCRMARG);
-    LatexPlaced number[LATEX_NUMBER];
-    unsigned int number_count = 0u;
-    (void)ascii_row(entry->number, size, CLI_PREVIEW_ROLE_TEXT, number, &number_count);
-    LatexPlaced page[LATEX_NUMBER];
-    unsigned int page_count = 0u;
+    s_lay.scope.left = title_left;
+    s_lay.scope.width = (s_lay.page_left + s_lay.page_width) - lay_len(LEN_TOCRMARG) - title_left;
+    s_lay.scope.align = LAY_JUSTIFY;
+    s_lay.scope.ragged_skip = 0;
+    length_set(LEN_PARSKIP, 0);
+    s_lay.scope.font = (LayFont){.family = LAY_ROMAN, .size = size, .role = CLI_PREVIEW_ROLE_TEXT};
+    label_string(entry->number,
+                 (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = entry->number, .cap = LATEX_NUMBER}));
+    s_lay.label_right = left + s_lay.label_width;
+    s_lay.label_pending = 1;
     // where hyperref colors its links, the page number links, and the whole entry where linktocpage is off
     const unsigned int linked = link_role_of(s_lay.link_role);
-    const unsigned int title_role = s_lay.toc_page_linked ? CLI_PREVIEW_ROLE_TEXT : linked;
-    const int page_width = ascii_row(entry->page, size, linked, page, &page_count);
-    static LayMark s_row;
-    const LayFont font = {
-        .family = LAY_ROMAN, .bold = (!s_lay.thesis && (level == 0u)) ? 1u : 0u, .size = size, .role = title_role};
-    row_captured(&s_row, &font, (s_lay.thesis && (level == 0u)) ? &s_cased[1] : NULL, "", 0, &entry->title, at);
-    // the number stands flush right in a box \@pnumwidth wide. The leaders and the last line of the title end at the
-    // box
-    const int boxed = right - lay_len(LEN_PNUMWIDTH);
-    const int last_room = boxed - title_left;
-    unsigned int start = 0u;
-    int line_first = 1;
-    for (;;)
+    const LayFont font = {.family = LAY_ROMAN,
+                          .bold = (!s_lay.thesis && (level == 0u)) ? 1u : 0u,
+                          .size = size,
+                          .role = s_lay.toc_page_linked ? CLI_PREVIEW_ROLE_TEXT : linked};
+    s_lay.scope.font = font;
+    s_lay.no_indent = 1;
+    para_open(at);
+    const int cased = s_lay.thesis && (level == 0u);
+    if (cased)
     {
-        unsigned int end = row_fit(&s_row, start, right - title_left);
-        const int rest = (s_row.count > start) ? s_row.glyph[s_row.count - 1u].x + s_row.glyph[s_row.count - 1u].width -
-                                                     s_row.glyph[start].x
-                                               : 0;
-        const int last = (end >= s_row.count) && (rest <= last_room);
-        end = ((end >= s_row.count) && !last) ? row_fit(&s_row, start, last_room) : end;
-        const long long baseline = vertical_line(700 * (int)size, 200 * (int)size);
-        const int origin = (s_row.count > start) ? s_row.glyph[start].x : 0;
-        if (line_first && !s_lay.quiet)
-        {
-            row_emit(number, number_count, left, baseline);
-        }
-        line_first = 0;
-        if (!s_lay.quiet)
-        {
-            row_emit(s_row.glyph + start, end - start, title_left - origin, baseline);
-        }
-        if (!last && (end < s_row.count))
-        {
-            start = end;
-            continue;
-        }
-        if (s_lay.quiet)
-        {
-            break;
-        }
-        const int ended =
-            title_left + ((end > start) ? s_row.glyph[end - 1u].x + s_row.glyph[end - 1u].width - origin : 0);
-        const int dot = text_advance('.', size, LATEX_FACE_SERIF, 0u);
-        const int pitch = (500 * (int)size) + dot;
-        const int number_left = right - page_width;
-        LatexPlaced dots[1] = {
-            {.code = '.', .size = size, .width = dot, .role = CLI_PREVIEW_ROLE_TEXT, .face = LATEX_FACE_SERIF}};
-        for (int box = (((ended - s_lay.page_left) + pitch - 1) / pitch) * pitch + s_lay.page_left;
-             box + pitch <= boxed; box += pitch)
-        {
-            row_emit(dots, 1u, box + ((pitch - dot) / 2), baseline);
-        }
-        row_emit(page, page_count, number_left, baseline);
-        break;
+        cased_set(&s_cased[1]);
     }
+    title_walked(&entry->title, 1, at);
+    // no letter-spacing stands after the last letter of the title
+    glue_put(cased ? -s_cased[1].tracking * (int)size : 0, 0, 0, LAY_LEADERS, 1, at);
+    s_lay.scope.font = (LayFont){.family = LAY_ROMAN, .size = size, .role = linked};
+    text_string(entry->page, (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = entry->page, .cap = LATEX_NUMBER}), at);
+    if (s_lay.words != 0u)
+    {
+        LayWord *const box = &s_words[s_lay.words - 1u];
+        const int lead = lay_len(LEN_PNUMWIDTH) - box->width;
+        for (unsigned int glyph = 0u; (lead > 0) && (glyph < box->count); glyph += 1u)
+        {
+            g_cli_latex.placed[box->first + glyph].x += lead;
+        }
+        box->width += (lead > 0) ? lead : 0;
+    }
+    para_end();
+    s_lay.penalties[LAY_CLUB] = club;
+    s_lay.penalties[LAY_WIDOW] = widow;
+    scope_restored(&saved);
 }
 
 // The table of contents set as a chapter of its own, marked but not listed, then each entry that the first pass
-// recorded. Under classicthesis the first entry sits a quarter of a baseline above where text after a chapter's head
-// begins, as the shipped PDFs measure it
+// recorded. Under classicthesis the first entry's baseline stands under the place where a chapter's text begins. The
+// space is 0.7em less a quarter of a baseline, as the shipped PDFs measure it. The height of the entry's line does
+// not move it
 static void contents_set(unsigned int at)
 {
     const LayTitle title = {.literal = "Contents"};
     chapter_set(0, 0, 1, &title, at);
     if (s_lay.thesis)
     {
-        s_lay.pen -= length_share((int)s_skips[LAY_NORMAL] * LATEX_MILLI, 255);
+        s_lay.pen += em(700) - length_share((int)s_skips[LAY_NORMAL] * LATEX_MILLI, 255) - baseline_skip();
+        s_lay.depth = 0;
     }
     int first = 1;
     for (unsigned int entry = 0u; entry < s_content_count; entry += 1u)
@@ -9158,8 +9270,13 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         walk(after_name, end, depth + 1u);
         break;
     case E_ABSTRACT: {
+        // The heading is a center environment at \small that takes back half an em under it. The text is a quotation
+        static const int s_parsep[3] = {0, LAY_PT, 0};
         para_end();
+        const int margin = list_margin_now();
         s_lay.scope.font.size = s_sizes[3];
+        const int size = (int)s_sizes[3];
+        list_closed(1);
         s_lay.scope.align = LAY_CENTER;
         s_lay.scope.font.bold = 1u;
         s_lay.no_indent = 1;
@@ -9167,14 +9284,19 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         s_lay.para_heading = 1;
         text_string("Abstract", 8u, at);
         para_end();
-        vskip(em(500));
         s_lay.scope.font.bold = 0u;
         s_lay.scope.align = LAY_JUSTIFY;
-        s_lay.scope.left += em(LAY_QUOTE);
-        s_lay.scope.width -= 2 * em(LAY_QUOTE);
+        list_closed(1);
+        list_opened(1, s_parsep);
+        vskip(-size * 500);
+        s_lay.scope.left += margin;
+        s_lay.scope.width -= 2 * margin;
+        length_set(LEN_PARINDENT, size * 1500);
+        s_lay.no_indent = 0;
         walk(after_name, end, depth + 1u);
         para_end();
-        topsep_put();
+        list_closed(1);
+        text_goes_on();
         break;
     }
     case E_LIST:
@@ -9200,17 +9322,19 @@ static unsigned int environment_read(unsigned int at, unsigned int to, unsigned 
         text_goes_on();
         break;
     }
-    case E_ALIGN:
+    case E_ALIGN: {
+        const int vertical = !s_lay.para_open && !s_lay.continued;
         para_end();
-        topsep_put();
+        list_closed(vertical);
         s_lay.scope.align = environment->value;
         s_lay.scope.ragged_skip = 0;
         s_lay.no_indent = 1;
         walk(after_name, end, depth + 1u);
         para_end();
-        topsep_put();
+        list_closed(vertical);
         text_goes_on();
         break;
+    }
     case E_VERBATIM: {
         s_lay.scope.font.family = LAY_MONO;
         unsigned int body = after_name;
@@ -9861,6 +9985,9 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         }
         return after;
     }
+    case T_TODAY:
+        today_put(at);
+        return after;
     case T_LISTLEVEL: {
         // the depth of a list, then the assignments that a list at that depth makes
         unsigned int level_end = 0u;
@@ -10270,7 +10397,7 @@ static unsigned int command_read(unsigned int at, unsigned int to, unsigned int 
         contents_set(at);
         return after;
     case T_FONTSPEC: {
-        // the font's name passes, as the window sets each family in a face that the system holds
+        // the font's name passes, as face_names_read chose the family's files before the layout
         unsigned int before[2];
         unsigned int font_name[2];
         unsigned int past = option_read(args_at, to, before);
@@ -11132,6 +11259,7 @@ static const LayAction s_command_actions[] = {
     {"textblock", T_TEXTBLOCK, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"theoremstyle", T_THEOREMSTYLE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"title", T_TITLE, {V_NUMBER, V_NUMBER, V_NUMBER}},
+    {"today", T_TODAY, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"tolerance", T_TOLERANCE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"underline", T_UNDERLINE, {V_NUMBER, V_NUMBER, V_NUMBER}},
     {"url", T_URL, {V_NUMBER, V_NUMBER, V_NUMBER}},
@@ -11288,6 +11416,113 @@ int latex_command_kept(const char *name, unsigned int length)
     return (found < s_command_count) && (s_commands[found].handler == T_SIZE);
 }
 
+// The file of a style into `out` of LATEX_FACE_NAME. That is the pattern `pattern` with the font's name `name` in the
+// place of its star, then the ending `ending`. Each is a range of the text. The file is empty where it passes its
+// bound
+static void face_name_written(char *out, const unsigned int pattern[2], const unsigned int name[2],
+                              const unsigned int ending[2])
+{
+    const char *const text = g_cli_latex.text;
+    const unsigned int star = (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = text,
+                                                       .at = pattern[0], .size = pattern[1], .set = "*");
+    VerbaLinea line = {.out = out, .capacity = LATEX_FACE_NAME};
+    (void)mmgr_line_put_n(&line, text + pattern[0], star - pattern[0]);
+    if (star < pattern[1])
+    {
+        (void)mmgr_line_put_n(&line, text + name[0], name[1] - name[0]);
+        (void)mmgr_line_put_n(&line, text + star + 1u, pattern[1] - (star + 1u));
+    }
+    (void)mmgr_line_put_n(&line, text + ending[0], ending[1] - ending[0]);
+    const int whole = mmgr_line_finish(&line) != 0ULL;
+    out[0] = whole ? out[0] : '\0';
+}
+
+// The files of the family that one \setmainfont, \setsansfont or \setmonofont names, into `files`. Its arguments run
+// from `at` to before `to`. The options give an ending and a pattern for each style, as fontspec reads them. The font
+// reader takes TrueType outlines alone, thus only the ending .ttf gives files
+static void face_family_read(char files[4][LATEX_FACE_NAME], unsigned int at, unsigned int to)
+{
+    static const char *const s_keys[4] = {"UprightFont", "BoldFont", "ItalicFont", "BoldItalicFont"};
+    unsigned int option[2][2];
+    unsigned int name[2];
+    unsigned int ending[2] = {0u, 0u};
+    unsigned int pattern[4][2] = {{0u, 0u}, {0u, 0u}, {0u, 0u}, {0u, 0u}};
+    unsigned int past = arg_read(option_read(at, to, option[0]), to, name);
+    past = option_read(past, to, option[1]);
+    for (unsigned int list = 0u; list < 2u; list += 1u)
+    {
+        for (unsigned int place = option[list][0]; place < option[list][1];)
+        {
+            unsigned int key[2];
+            unsigned int value[2];
+            place = option_next(place, option[list][1], key, value);
+            const int ends = range_named(key[0], key[1], "Extension");
+            ending[0] = ends ? value[0] : ending[0];
+            ending[1] = ends ? value[1] : ending[1];
+            for (unsigned int style = 0u; style < 4u; style += 1u)
+            {
+                const int styled = range_named(key[0], key[1], s_keys[style]);
+                pattern[style][0] = styled ? value[0] : pattern[style][0];
+                pattern[style][1] = styled ? value[1] : pattern[style][1];
+            }
+        }
+    }
+    memor.set(&(MemoriaCfg){.dst = files, .val = 0, .bytes = 4u * LATEX_FACE_NAME});
+    // a name with a slash is a path, and a text chooses none
+    const unsigned int slash =
+        (unsigned int)EMBED_CALL(text_at_size_classes.to_any, TextAtSizeClassesCfg, .text = g_cli_latex.text,
+                                 .at = name[0], .size = name[1], .set = "/\\");
+    if (!range_named(ending[0], ending[1], ".ttf") || (name[1] <= name[0]) || (slash < name[1]))
+    {
+        return;
+    }
+    // with no pattern of its own, the upright font is the name
+    face_name_written(files[0], (pattern[0][1] > pattern[0][0]) ? pattern[0] : name, name, ending);
+    for (unsigned int style = 1u; style < 4u; style += 1u)
+    {
+        if (pattern[style][1] > pattern[style][0])
+        {
+            face_name_written(files[style], pattern[style], name, ending);
+        }
+    }
+}
+
+// The files of the families that the text names with the commands of fontspec, into `named`. The last command of a
+// family holds
+static void face_names_read(LatexFaceNames *named)
+{
+    // the kinds of the faces in the order of the families: the serif, the sans and the monospace
+    static const unsigned int s_kinds[LATEX_FACE_KINDS] = {2u, 0u, 1u};
+    const char *const text = g_cli_latex.text;
+    const unsigned int length = g_cli_latex.length;
+    for (unsigned int command = 0u; command < s_command_count; command += 1u)
+    {
+        const LayCommand *const row = &s_commands[command];
+        if ((row->handler != T_FONTSPEC) || ((unsigned int)row->value >= LATEX_FACE_KINDS))
+        {
+            continue;
+        }
+        const unsigned int bytes =
+            (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = row->name, .cap = LATEX_NAME});
+        for (unsigned int at = 0u; at < length;)
+        {
+            const char *const found = cellul.find(&(CatenaFinitaCfg){
+                .src = text + at, .cap = length - at, .other = row->name, .other_cap = LATEX_NAME, .other_len = bytes});
+            if (found == NULL)
+            {
+                break;
+            }
+            // a place inside the text is far inside what a word holds
+            const unsigned int place = (unsigned int)(found - text);
+            at = place + bytes;
+            if ((place > 0u) && (text[place - 1u] == '\\') && (latex_name_end(place, length) == at))
+            {
+                face_family_read(named->name[s_kinds[row->value]], at, length);
+            }
+        }
+    }
+}
+
 // the movable cell `cell` released, none where it is NULL
 static void cell_released(const CarcerMovableEntry *cell)
 {
@@ -11306,7 +11541,6 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     g_cli_latex.plugin = args->plugin;
     rules_loaded();
     latex_hyphens_loaded();
-    latex_faces_chosen();
     // the files that the text reads go in the places of their commands, before the definitions read it
     unsigned int source_length = whole_length;
     char *const joined = latex_joined(args->text, whole_length, args->folder, &source_length);
@@ -11326,6 +11560,9 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     // the expansion is no longer than the source's bytes and its macros' bodies, far inside a word
     g_cli_latex.length = (unsigned int)expanded_length;
     g_cli_latex.folder = args->folder;
+    LatexFaceNames named = {0};
+    face_names_read(&named);
+    latex_faces_chosen(&named);
     // the first pass reads the labels, then sorts them once, the first of two with one key kept
     g_cli_latex.recording = 1;
     g_cli_latex.labels = 0u;

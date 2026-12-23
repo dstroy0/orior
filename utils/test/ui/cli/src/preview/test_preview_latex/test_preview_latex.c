@@ -8,6 +8,7 @@
 // paragraph that justifies each line but its last. They show a display with its number that a reference reads, a
 // fraction's rule, a list's labels and a table's rules. Then a macro of the text that expands, and a command that
 // the layout does not know, which shows in the signal
+#include "includes/platform/platform.h"
 #include "includes/utf8/utf8.h"
 #include "ui/cli/src/preview/latex_faces.h"
 #include "ui/cli/src/preview/preview.h"
@@ -1592,4 +1593,270 @@ void test_a_paragraph_after_a_list_takes_its_indent_after_a_blank_line_alone(voi
     released(&items);
     TEST_ASSERT_INT_WITHIN(2, before.x - 1500, joined.x);
     TEST_ASSERT_INT_WITHIN(2, before.x, parted.x);
+}
+
+// the space between the head's baseline and the first row's in a table of booktabs under the packages `packages`
+static int table_head_apart(const char *packages)
+{
+    char whole[1024];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass{article}\n");
+    mmgr_line_put(&line, packages);
+    mmgr_line_put(&line, "\\begin{document}\n\\begin{tabular}{ll}\n\\toprule\nName & Meaning \\\\\n\\midrule\n"
+                         "Key & Value \\\\\n\\bottomrule\n\\end{tabular}\n\\end{document}\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(whole, &items);
+    const int apart = rows_apart(&items, "Name", "Key");
+    released(&items);
+    return apart;
+}
+
+void test_the_rules_of_booktabs_take_the_ex_of_the_font_that_loads_the_package(void)
+{
+    // A row has a baselineskip of 12pt. The seps are 0.4ex and 0.65ex, and the rule is 0.5pt thick. The ex of LaTeX's
+    // own font is 4.30pt at 10pt. The package classicthesis spreads the lines by 1.05, and loads booktabs in a font
+    // whose ex is 4.69pt. A later load of booktabs changes nothing
+    TEST_ASSERT_INT_WITHIN(2, 1200 + 50 + 452, table_head_apart("\\usepackage{booktabs}\n"));
+    TEST_ASSERT_INT_WITHIN(2, 1260 + 50 + 492, table_head_apart("\\usepackage{classicthesis}\n"));
+    TEST_ASSERT_INT_WITHIN(2, 1260 + 50 + 492,
+                           table_head_apart("\\usepackage{classicthesis}\n\\usepackage{booktabs}\n"));
+}
+
+void test_small_capitals_take_the_glyphs_that_the_font_has_for_them(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\pagestyle{empty}\n\\begin{document}\n\\textsc{nnnn}\n"
+               "\\end{document}\n",
+               &items);
+    TEST_ASSERT_EQUAL_UINT(1u, items_of(&items, CLI_PREVIEW_ITEM_TEXT));
+    CliPreviewItem run = {0};
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        run = (item.type == CLI_PREVIEW_ITEM_TEXT) ? item : run;
+    }
+    released(&items);
+    // a font with no smcp feature shows a capital at four fifths of the size
+    const unsigned int file = latex_file_of(run.face, 0u);
+    const unsigned int small = latex_file_smallcap(file, 'n');
+    int advance = 0;
+    TEST_ASSERT_TRUE(latex_file_advance(file, (small != 'n') ? small : 'N', (small != 'n') ? 1000u : 800u, &advance));
+    TEST_ASSERT_INT_WITHIN(2, (4 * advance) / 1000, run.width);
+    // the small capital and the old style figure read back as the letter and the figure that they stand for
+    TEST_ASSERT_EQUAL_UINT('n', latex_file_plain(file, small));
+    TEST_ASSERT_EQUAL_UINT('7', latex_file_plain(file, latex_file_oldstyle(file, '7')));
+    TEST_ASSERT_EQUAL_UINT('A', latex_file_plain(file, 'A'));
+}
+
+void test_maketitle_and_the_abstract_stand_where_the_article_class_puts_them(void)
+{
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\begin{document}\nTop\n\\end{document}\n", &items);
+    CliPreviewItem top = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Top", &top));
+    released(&items);
+    positioned("\\documentclass{article}\n\\title{Title}\n\\author{Author \\\\ Second}\n\\date{Moment}\n"
+               "\\begin{document}\n\\maketitle\n\\begin{abstract}\nWords\n\\end{abstract}\n\\end{document}\n",
+               &items);
+    CliPreviewItem title = {0};
+    TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Title", &title));
+    // The page has an empty line on its first baseline. The title is 2em and its own baselineskip of 22pt under that
+    TEST_ASSERT_INT_WITHIN(2, 2000 + 2200, baseline_of(&title) - baseline_of(&top));
+    // The first author is 1.5em and a baselineskip of 14pt under the title, and each row has the height of its strut
+    TEST_ASSERT_INT_WITHIN(2, 1500 + 1400, rows_apart(&items, "Title", "Author"));
+    TEST_ASSERT_INT_WITHIN(2, 1400, rows_apart(&items, "Author", "Second"));
+    // The strut is 4.2pt deep. The date is 1em and a \lineskip of 1pt under it, and a capital is about 8pt high
+    TEST_ASSERT_INT_WITHIN(100, 420 + 1000 + 100 + 800, rows_apart(&items, "Second", "Moment"));
+    // the center environment ends with 10pt, then 1.5em, and the abstract has a baselineskip of 11pt
+    TEST_ASSERT_INT_WITHIN(2, 1000 + 1500 + 1100, rows_apart(&items, "Moment", "Abstract"));
+    // the center environment ends with 10pt less half an em of 9pt
+    TEST_ASSERT_INT_WITHIN(2, 1100 + 1000 - 450, rows_apart(&items, "Abstract", "Words"));
+    released(&items);
+}
+
+void test_a_title_with_no_date_takes_the_date_of_the_clock(void)
+{
+    static const char s_text[] =
+        "\\documentclass{article}\n\\title{Title}\n%s\\begin{document}\n\\maketitle\n\\end{document}\n";
+    PlatformCalendar now = {0};
+    TEST_ASSERT_TRUE(platform_calendar_read(&now) != 0);
+    char year[8];
+    VerbaLinea line = {.out = year, .capacity = sizeof(year)};
+    mmgr_line_decimal(&line, now.year, 1u);
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    static const char *const s_dates[3] = {"", "\\date{\\today}\n", "\\date{}\n"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        char whole[256];
+        line = (VerbaLinea){.out = whole, .capacity = sizeof(whole)};
+        const unsigned long long before =
+            (unsigned long long)(cellul.chr(&(CatenaFinitaCfg){.src = s_text, .cap = sizeof(s_text), .byte = '%'}) -
+                                 s_text);
+        (void)mmgr_line_put_n(&line, s_text, before);
+        mmgr_line_put(&line, s_dates[at]);
+        mmgr_line_put(&line, s_text + before + 2u);
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+        CliPreviewItems items;
+        positioned(whole, &items);
+        TEST_ASSERT_EQUAL_UINT((at < 2u) ? 1u : 0u, runs_reading(&items, year, NULL));
+        released(&items);
+    }
+}
+
+// The space from the first letter of the text of the command `command` to its last, for two letters n. The advance of
+// the capital goes into `advance_out`
+static int letters_apart(const char *command, unsigned int *advance_out)
+{
+    char whole[512];
+    VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+    mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{classicthesis}\n\\pagestyle{empty}\n\\begin{document}\n");
+    mmgr_line_put(&line, command);
+    mmgr_line_put(&line, "{nn}\n\\end{document}\n");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    CliPreviewItems items;
+    positioned(whole, &items);
+    CliPreviewItem letter[2] = {{0}, {0}};
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < items.items; at += 1u)
+    {
+        const CliPreviewItem item = item_of(&items, at);
+        if ((item.type == CLI_PREVIEW_ITEM_TEXT) && (count < 2u))
+        {
+            letter[count] = item;
+            count += 1u;
+        }
+    }
+    released(&items);
+    TEST_ASSERT_EQUAL_UINT(2u, count);
+    int advance = 0;
+    const unsigned int file = latex_file_of(letter[0].face, 0u);
+    TEST_ASSERT_TRUE(latex_file_advance(file, 'N', 1000u, &advance));
+    // the font can kern the pair
+    advance += latex_file_kern(file, 'N', 'N', 1000u);
+    *advance_out = (unsigned int)(advance / 1000);
+    return letter[1].x - letter[0].x;
+}
+
+void test_the_capitals_of_classicthesis_stand_apart_as_xetex_spaces_them(void)
+{
+    // the capitals take 0.18em, thus 1.8pt at 10pt, after the advance of the letter
+    unsigned int advance = 0u;
+    const int apart = letters_apart("\\spacedallcaps", &advance);
+    TEST_ASSERT_INT_WITHIN(3, (int)advance + 180, apart);
+}
+
+void test_an_entry_of_the_contents_breaks_its_lines_as_a_paragraph(void)
+{
+    // each width sets the entry once in the contents and the title once in its heading, and no line parts "(R8)"
+    static const char *const s_widths[] = {"100pt", "106pt", "112pt", "118pt", "124pt", "130pt", "136pt", "142pt",
+                                           "148pt", "154pt", "160pt", "166pt", "172pt", "178pt", "184pt", "190pt"};
+    unsigned int lines = 0u;
+    for (unsigned int at = 0u; at < sizeof(s_widths) / sizeof(s_widths[0]); at += 1u)
+    {
+        char whole[512];
+        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        mmgr_line_put(&line, "\\documentclass{article}\n\\setlength{\\textwidth}{");
+        mmgr_line_put(&line, s_widths[at]);
+        mmgr_line_put(&line, "}\n\\begin{document}\n\\tableofcontents\n\\newpage\n"
+                             "\\section{Samples in one lattice (R8)}\n\\end{document}\n");
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+        CliPreviewItems items;
+        positioned(whole, &items);
+        TEST_ASSERT_EQUAL_UINT(2u, runs_reading(&items, "(R8)", NULL));
+        lines += (runs_reading(&items, ".", NULL) != 0u) ? 1u : 0u;
+        released(&items);
+    }
+    TEST_ASSERT_TRUE(lines > 0u);
+}
+
+void test_a_text_sets_its_monospace_in_the_family_that_it_names(void)
+{
+    // the files that fontspec builds from the name, its extension and its patterns
+    CliPreviewItems items;
+    positioned("\\documentclass{article}\n\\usepackage{fontspec}\n\\setmonofont{DejaVuSansMono}[\nExtension=.ttf,\n"
+               "UprightFont=*,\nBoldFont=*-Bold,\n]\n\\begin{document}\n\\texttt{Mono}\n\\end{document}\n",
+               &items);
+    released(&items);
+    const char *const named = latex_file_path(LATEX_FILE_CODE);
+    const int there = cellul.find(&(CatenaFinitaCfg){.src = named, .cap = 1024u, .other = "DejaVuSansMono.ttf"}) != NULL;
+    char kept[1024];
+    memor.cpy(&(MemoriaCfg){.dst = kept, .src = named, .bytes = sizeof(kept)});
+    kept[sizeof(kept) - 1u] = '\0';
+    // a name that no file has leaves the family of the plugin, and a text that names none has it too
+    positioned("\\documentclass{article}\n\\usepackage{fontspec}\n\\setmonofont{NoSuchFamily}[Extension=.ttf]\n"
+               "\\begin{document}\n\\texttt{Mono}\n\\end{document}\n",
+               &items);
+    released(&items);
+    char absent[1024];
+    memor.cpy(&(MemoriaCfg){.dst = absent, .src = latex_file_path(LATEX_FILE_CODE), .bytes = sizeof(absent)});
+    absent[sizeof(absent) - 1u] = '\0';
+    positioned("\\documentclass{article}\n\\begin{document}\n\\texttt{Mono}\n\\end{document}\n", &items);
+    released(&items);
+    TEST_ASSERT_EQUAL_STRING(absent, latex_file_path(LATEX_FILE_CODE));
+    if (!there)
+    {
+        // a system without the family sets the text in the plugin's
+        TEST_ASSERT_EQUAL_STRING(absent, kept);
+    }
+}
+
+void test_a_long_table_keeps_its_head_and_its_first_row_on_one_page(void)
+{
+    // The text above moves the table through the foot of the page. The top rule, the head and the first row stay on one
+    // page at each place of the table
+    static const char *const s_spaces[] = {"464pt", "468pt", "472pt", "476pt", "480pt", "484pt",
+                                           "488pt", "492pt", "496pt", "500pt", "504pt", "508pt"};
+    unsigned int pages = 0u;
+    for (unsigned int at = 0u; at < sizeof(s_spaces) / sizeof(s_spaces[0]); at += 1u)
+    {
+        char whole[512];
+        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        mmgr_line_put(&line, "\\documentclass{article}\n\\usepackage{booktabs,longtable}\n\\begin{document}\nTop\n\n"
+                             "\\vspace{");
+        mmgr_line_put(&line, s_spaces[at]);
+        mmgr_line_put(&line, "}\n\\begin{longtable}{ll}\n\\toprule\nName & Meaning \\\\\n\\midrule\n\\endhead\n"
+                             "Key & Value \\\\\nLast & Value \\\\\n\\end{longtable}\n\\end{document}\n");
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+        CliPreviewItems items;
+        positioned(whole, &items);
+        CliPreviewItem name = {0};
+        CliPreviewItem key = {0};
+        TEST_ASSERT_TRUE(runs_reading(&items, "Name", &name) >= 1u);
+        TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Key", &key));
+        int rule = 0x7fffffff;
+        for (unsigned int one = 0u; one < items.items; one += 1u)
+        {
+            const CliPreviewItem item = item_of(&items, one);
+            rule = ((item.type == CLI_PREVIEW_ITEM_RULE) && (item.y < rule)) ? item.y : rule;
+        }
+        released(&items);
+        TEST_ASSERT_EQUAL_INT(page_of(&key), rule / PAGE_PITCH);
+        pages |= 1u << (unsigned int)page_of(&key);
+    }
+    // the table stands on the first page at some of the places, and on the second at others
+    TEST_ASSERT_EQUAL_UINT(3u, pages);
+}
+
+void test_a_length_keeps_the_decimals_of_its_number(void)
+{
+    // the word starts after 0.5298 of the measure, and 0.5290 of the measure is less
+    static const char *const s_shares[] = {"0.5298", "0.5290"};
+    int left[2] = {0, 0};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        char whole[256];
+        VerbaLinea line = {.out = whole, .capacity = sizeof(whole)};
+        mmgr_line_put(&line, "\\documentclass{article}\n\\begin{document}\n\\noindent\\hspace*{");
+        mmgr_line_put(&line, s_shares[at]);
+        mmgr_line_put(&line, "\\linewidth}Word\n\\end{document}\n");
+        TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+        CliPreviewItems items;
+        positioned(whole, &items);
+        CliPreviewItem word = {0};
+        TEST_ASSERT_EQUAL_UINT(1u, runs_reading(&items, "Word", &word));
+        left[at] = word.x;
+        released(&items);
+    }
+    TEST_ASSERT_GREATER_THAN_INT(left[1], left[0]);
 }

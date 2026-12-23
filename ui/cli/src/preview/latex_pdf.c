@@ -529,8 +529,8 @@ static long long pdf_em(const Font *font, long long units)
 }
 
 // The ToUnicode CMap of the file `file`, as the object `number`. Each used glyph that a character maps to has that
-// character. A ligature has the characters that it joins. Thus a reader copies its letters. The result is 1, or 0
-// where the pool cannot meet its cells
+// character. A ligature has the characters that it joins, and an old style figure or a small capital has the one that
+// it stands for. Thus a reader copies the letters. The result is 1, or 0 where the pool cannot meet its cells
 static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int number)
 {
     const PdfFile *const one = &write->files[file];
@@ -574,7 +574,7 @@ static int pdf_to_unicode(PdfWrite *write, unsigned int file, unsigned int numbe
         }
         if (joined == 0u)
         {
-            pdf_units(out, marks[glyph] & PDF_CHARACTER);
+            pdf_units(out, latex_file_plain(file, marks[glyph] & PDF_CHARACTER));
         }
         mmgr_line_put(out, ">\n");
         block += 1u;

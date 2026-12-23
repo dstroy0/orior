@@ -173,8 +173,8 @@ static void faces_row_found(const LatexRow *row, void *context)
 
 // The paths of each kind found, first among the plugin's families. A kind that the plugin names none of takes the
 // system's own. Those are the sans and the monospace that the window finds, and the math face of the tree. A serif
-// that no family gives falls back to the sans when a caller asks for the file
-static void faces_paths_found(const char *folder)
+// that no family gives falls back to the sans when a caller asks for the file. A family of `named` comes first
+static void faces_paths_found(const char *folder, const LatexFaceNames *named)
 {
     for (unsigned int kind = 0u; kind < 4u; kind += 1u)
     {
@@ -183,6 +183,15 @@ static void faces_paths_found(const char *folder)
         {
             s_files[walk.first + style].path[0] = '\0';
             s_files[walk.first + style].looked = 1;
+        }
+        for (unsigned int style = 0u; (named != NULL) && (kind < LATEX_FACE_KINDS) && (style < 4u); style += 1u)
+        {
+            const char *const name = named->name[kind][style];
+            const unsigned int length =
+                (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_FACE_NAME});
+            const int there = ((style == 0u) || walk.found) &&
+                              faces_named(folder, name, length, s_files[walk.first + style].path);
+            walk.found = walk.found || there;
         }
         (void)latex_rows_read(&(LatexRowsCfg){.table = s_kinds[kind], .each = faces_row_found, .context = &walk});
         if (walk.found || (kind == 2u))
@@ -215,7 +224,7 @@ static void faces_paths(unsigned int file)
 {
     if (!s_files[file].looked)
     {
-        faces_paths_found(NULL);
+        faces_paths_found(NULL, NULL);
     }
 }
 
@@ -232,7 +241,7 @@ static void faces_released(void)
     }
 }
 
-void latex_faces_chosen(void)
+void latex_faces_chosen(const LatexFaceNames *named)
 {
     char folder[PATH_MAX_LEN];
     (void)latex_plugin_folder(folder);
@@ -245,12 +254,22 @@ void latex_faces_chosen(void)
                                    1ULL + cellul.len(&(CatenaFinitaCfg){.src = s_kinds[kind], .cap = LATEX_NAME}));
         (void)latex_rows_read(&(LatexRowsCfg){.table = s_kinds[kind], .each = faces_row_stamped, .context = &walk});
     }
+    for (unsigned int kind = 0u; kind < LATEX_FACE_KINDS; kind += 1u)
+    {
+        for (unsigned int style = 0u; style < 4u; style += 1u)
+        {
+            const char *const name = named->name[kind][style];
+            walk.stamp = faces_stamped(
+                walk.stamp, name,
+                1ULL + cellul.len(&(CatenaFinitaCfg){.src = name, .cap = LATEX_FACE_NAME - 1u}));
+        }
+    }
     if (s_chosen && (walk.stamp == s_stamp))
     {
         return;
     }
     faces_released();
-    faces_paths_found(folder);
+    faces_paths_found(folder, named);
     s_stamp = walk.stamp;
     s_chosen = 1;
     s_changes += 1u;
@@ -482,6 +501,14 @@ unsigned int latex_file_ligature_parts(unsigned int file, unsigned int code, uns
     return count;
 }
 
+// The character of the glyph `changed` that a feature gives for the glyph `glyph` of the character `code` in the file
+// `file`. Where the feature changes nothing, or where no character reaches the glyph, `code` stays
+static unsigned int file_changed(unsigned int file, unsigned int code, unsigned int glyph, unsigned int changed)
+{
+    const unsigned int shown = (changed < latex_file_font(file)->glyphs) ? s_files[file].characters[changed] : 0u;
+    return ((glyph != 0u) && (changed != glyph) && (shown != 0u)) ? shown : code;
+}
+
 unsigned int latex_file_oldstyle(unsigned int file, unsigned int code)
 {
     const Font *const font = latex_file_font(file);
@@ -490,9 +517,37 @@ unsigned int latex_file_oldstyle(unsigned int file, unsigned int code)
         return code;
     }
     const unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = code);
-    const unsigned int figure = EMBED_CALL(font_figure.oldstyle, FontGlyphCfg, .font = font, .glyph = glyph);
-    const unsigned int shown = (figure < font->glyphs) ? s_files[file].characters[figure] : 0u;
-    return ((glyph != 0u) && (figure != glyph) && (shown != 0u)) ? shown : code;
+    return file_changed(file, code, glyph,
+                        EMBED_CALL(font_figure.oldstyle, FontGlyphCfg, .font = font, .glyph = glyph));
+}
+
+unsigned int latex_file_smallcap(unsigned int file, unsigned int code)
+{
+    const Font *const font = latex_file_font(file);
+    if ((font == NULL) || (font->smallcaps.count == 0u) || (s_files[file].characters == NULL))
+    {
+        return code;
+    }
+    const unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = font, .character = code);
+    return file_changed(file, code, glyph,
+                        EMBED_CALL(font_figure.smallcap, FontGlyphCfg, .font = font, .glyph = glyph));
+}
+
+unsigned int latex_file_plain(unsigned int file, unsigned int code)
+{
+    // the features change characters below U+0250, the end of the Latin letters, into characters of private use
+    if ((code < 0xe000u) || (code > 0xf8ffu))
+    {
+        return code;
+    }
+    for (unsigned int plain = 0x21u; plain < 0x250u; plain += 1u)
+    {
+        if ((latex_file_oldstyle(file, plain) == code) || (latex_file_smallcap(file, plain) == code))
+        {
+            return plain;
+        }
+    }
+    return code;
 }
 
 void latex_file_ink(unsigned int file, unsigned int code, unsigned int size, int *top_out, int *foot_out)
